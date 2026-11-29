@@ -287,14 +287,16 @@ Collections (adjust fields as needed, but keep this shape):
 Full table: [ADR 0005](adr/0005-3d-cluster-one-screen.md) §5. Every kind of content has a thing in the scene, a
 view in the panel, and a real command.
 - **Cluster** = Sohan's career. Name: `sohan-cluster`. The **control plane** (apiserver, etcd, scheduler,
-  controller-manager) sits in the middle and animates real request flows.
+  controller-manager) sits in the middle and animates real request flows. In the terminal they are the
+  kubeadm static pods in `kube-system` (`etcd-control-plane` and so on; short names work too).
 - **Nodes** = organizations/eras, drawn as hexagon platforms: `capgemini`, `northeastern`, `mastercontrol`
   (labels: `role=work|education|teaching`). A node is declared by the `node` field of an experience or
   education entry. Older eras (`mumbai` for the Bachelor's, `sparks-foundation` for the 2020 internship) set
   `cluster: false`: they appear as faded, cordoned nodes at the edge (`Ready,SchedulingDisabled`), with
-  their projects on them.
+  their projects on them. A built-in `personal` node (`role=personal`) holds side projects.
 - **Pods** = projects, scheduled on the node where they were built. Pod status mirrors project status.
-  Projects with no node wait as Pending pods next to the scheduler ("unscheduled").
+  Only planned projects have no node: they wait as Pending pods next to the scheduler ("unscheduled"), and
+  `describe` says why (`Unschedulable`).
 - **Inside a pod** (`kubectl exec -it <pod> -- sh`): the container (name, purpose), a ConfigMap (the tech
   stack), a Secret (the project write-up, base64 until decoded), a Service (links as ports), and Events
   (dates and related updates).
@@ -328,12 +330,17 @@ view in the panel, and a real command.
 | `kubectl config use-context plain` | Switches to plain view |
 | `kubectl version` | Site version from `package.json` + build commit SHA |
 | `kubectl get all` | Overview of everything |
+| `kubectl get pods -n kube-system` | The control plane's static pods |
+| `kubectl describe pod <component> -n kube-system` | What a control plane component does here |
+| `kubectl get cs` | Component health, after kubectl's deprecation warning |
+| `kubectl describe certificate <id>` / `achievement <id>` | One certification or achievement |
+| `kubectl get pods -l skill=<name> -n projects` | Pods that used a skill; the map lights them up |
 | `clear`, Ctrl+L | Clear terminal |
 
 **Scene commands** ([ADR 0005](adr/0005-3d-cluster-one-screen.md)), added with the stage that needs them:
-`get pods -l skill=<name>` and `get cs` (Stage 4); `exec -it <pod> -- sh`, `exit`, and inside a pod
-`get configmap`, `get secret` (with a decode step), `describe svc`, `get events` (Stage 5);
-`describe certificate <id>`, `describe achievement <id>` (Stage 4); `delete pod`, `scale`,
+the rows above marked by the control plane, certificates, achievements, and skills (Stage 4, done in 4a);
+`exec -it <pod> -- sh`, `exit`, and inside a pod `get configmap`, `get secret` (with a decode step),
+`describe svc`, `get events --for pod/<slug>` (Stage 4, the pod interior); `delete pod`, `scale`,
 `rollout restart` (Stage 6, with self-healing and chaos).
 
 ### Terminal behavior
@@ -365,7 +372,7 @@ view in the panel, and a real command.
 
 ---
 
-## 9. Boot sequence (Stage 5)
+## 9. Boot sequence (Stage 4)
 
 On first load of `/` (not on mobile, not with reduced motion): about 2–3 seconds of the 3D cluster coming
 up: the control plane, then nodes joining (`NotReady` → `Ready`) and pods starting, with a few terminal lines. Skippable with any key or click,
@@ -634,16 +641,18 @@ and table names run in place without leaving `/` (section 4, "One playground").
 The 3D scene ([ADR 0005](adr/0005-3d-cluster-one-screen.md)) behind the `cluster3d` flag, lazy-loaded on screens of
 at least 1024×700 with WebGL: hexagon nodes, pods, the control plane, cordoned past eras, unscheduled pods,
 certificates and achievement markers, request packets and kubelet heartbeats, selection with camera glide and
-a floating label, skills as label selectors, and two-way sync with the terminal, panel, and `?run=` URL. A 2D
+a floating label, skills as label selectors, the boot sequence (section 9), going inside a pod (`exec`:
+container, ConfigMap, Secret, Service, Events), and two-way sync with the terminal, panel, and `?run=` URL.
+Built with plain three.js (chosen in the [Stage 4 design](plans/stage-4-design.md)). A 2D
 map with the same data is the fallback for phones, tablets, and browsers without WebGL, and replaces the Stage
 2 placeholder cards (nodes sized to their pods, no empty boxes from 768px to 2560px). Likely split into
 several PRs at planning. **Done when:** everything in the scene is clickable and keyboard reachable (an
 accessible list mirrors it), clicks echo commands in the terminal, nothing on the one-screen layout scrolls,
 and the phone and plain-view budgets are unchanged.
 
-### Stage 5 — Boot sequence, pod dive, and polish → v0.6.0
-The 3D boot sequence (section 9), going inside a pod (`exec`: container, ConfigMap, Secret, Service, Events),
-transitions, empty/loading/error states, OG images, mobile tap-first cluster mode.
+### Stage 5 — Polish → v0.6.0
+Transitions, empty/loading/error states, OG images, mobile tap-first cluster mode. (The boot sequence and
+the pod dive moved into Stage 4 with its design.)
 
 ### Stage 6 — Game layer → v0.7.0
 Self-healing with the full reconciliation loop in the scene (delete, controller-manager, scheduler, kubelet,
@@ -658,7 +667,7 @@ Each ships behind a feature flag, off in production until approved.
 
 ### Stage 8 — 3D cluster view (moved)
 Moved into Stages 4 to 6 by [ADR 0005](adr/0005-3d-cluster-one-screen.md): the 3D scene is now the v1.0 desktop
-experience. The performance rules stay: React Three Fiber + drei (confirmed at Stage 4's design), lazy-loaded,
+experience. The performance rules stay: plain three.js (chosen at Stage 4's design over React Three Fiber), lazy-loaded,
 WebGL detection with automatic 2D fallback, low-poly instanced meshes, render on demand, a capped pixel
 ratio, and paused when hidden.
 

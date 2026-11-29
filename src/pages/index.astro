@@ -49,7 +49,7 @@ const roles = dashboard ? (await getExperience()).filter(({ data }) => onMap.has
 
 <BaseLayout person view="cluster" wide={dashboard} fill={dashboard}>
   {snapshotHref && <link slot="head" rel="preload" as="fetch" crossorigin="anonymous" href={snapshotHref} />}
-  {cluster === undefined ? (
+  {cluster === undefined || terminal === undefined ? (
     <main id="main">
       <HomeHero />
     </main>
@@ -126,6 +126,7 @@ const roles = dashboard ? (await getExperience()).filter(({ data }) => onMap.has
           nodes={liveNodes}
           unscheduled={cluster.unscheduled}
           selected={cluster.selected?.data.node}
+          snapshot={terminal.snapshot}
         />
         {panel && (
           <BottomSheet class="desk:flex desk:min-h-0 desk:flex-col">

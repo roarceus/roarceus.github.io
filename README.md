@@ -40,15 +40,16 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
 | 1 — Content and plain view   | 0.2.0   | Schema-validated content, full plain portfolio, project pages, updates + RSS, contact form, SEO, sitemap, 404 |
 | 2 — Design system and layout | 0.3.0   | Tokens, components, top bar, shorter plain view, dashboard shell (flagged), mobile cluster mode               |
 | 3 — Terminal engine          | 0.4.0   | `kubectl`-style commands, autocomplete, history, clickable output                                             |
-| 4 — Cluster visualization    | 0.5.0   | Interactive map of nodes (roles) and pods (projects), synced with the terminal                                |
-| 5 — Boot sequence and polish | 0.6.0   | Boot animation, transitions, OG images, tap-first mobile cluster                                              |
+| 4 — 3D cluster               | 0.5.0   | 3D scene and 2D map of nodes and pods, boot sequence, pod interior, synced with the terminal                  |
+| 5 — Polish                   | 0.6.0   | Transitions, states, OG images, tap-first mobile cluster                                                      |
 | 6 — Game layer               | 0.7.0   | Self-healing pods, chaos mode, badges, easter eggs                                                            |
 | 7 — Hardening                | 1.0.0   | Accessibility and performance passes, cross-browser checks, launch                                            |
 
 ### The terminal (Stage 3, in previews)
 
-- **Commands:** `get` (nodes, experience, pods, certificates, achievements, events, all; `-o wide`, `-o yaml`,
-  `-o name`), `describe node|pod`, `top skills`, `logs updates -f`, `apply -f contact.yaml`,
+- **Commands:** `get` (nodes, experience, pods, certificates, achievements, events, componentstatuses, all;
+  `-o wide`, `-o yaml`, `-o name`, `-l skill=<name>`), `describe node|pod|certificate|achievement`, the
+  control plane in `-n kube-system`, `top skills`, `logs updates -f`, `apply -f contact.yaml`,
   `port-forward github|linkedin`, `config use-context plain`, `cluster-info`, `version`, `help`, `clear`.
   Errors read like kubectl's, with a "Did you mean this?" suggestion.
 - **Typing:** Tab completes commands, flags, and names; Up and Down walk the history; Ctrl+C and Ctrl+L work.
@@ -58,6 +59,16 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
   through views.
 - **Contact:** `apply -f contact.yaml`, or the top bar Contact button on the dashboard, opens a contact form
   shaped like a YAML manifest in the detail panel.
+
+### The cluster map (Stage 4, in previews)
+
+- **From 768px:** a 2D map drawn from the same layout the 3D scene will use: the control plane in the
+  middle, nodes around it sized to their pods, past eras faded and cordoned on the left, certificates and
+  achievements as markers, Pending pods beside the scheduler.
+- **Clicking:** every object runs its `describe` in place; without JavaScript it links to the plain view.
+- **In sync:** the selection follows any command, click, or link, and `get pods -l skill=<name>` dims the
+  pods that didn't use it.
+- **Phones** keep the node cards.
 
 Everything stays reachable without typing (clickable map, command chips, plain view), works from 320px to
 2560px, and respects reduced motion.

@@ -1,0 +1,295 @@
+import { COMPONENTS } from '@/lib/commands/kube-system';
+import type { PodPhase } from '@/lib/content/cluster';
+import type { ClusterSnapshot } from '@/lib/content/snapshot';
+
+/**
+ * Where everything in the cluster sits (design doc stage-4 §5): pure math shared by the 2D map and the 3D
+ * scene, so both show the same arrangement. Units are scene units on the ground plane (x, z) with y up;
+ * the 2D map draws x and z from above. Tuned to the concept page's `LAYOUT`.
+ */
+
+export type Vec3 = readonly [number, number, number];
+type Shape = 'prism' | 'cylinder' | 'octahedron' | 'torus';
+
+export interface SceneLayout {
+  nodes: { name: string; position: Vec3; radius: number; cordoned: boolean; kubelet: Vec3 }[];
+  controlPlane: {
+    position: Vec3;
+    radius: number;
+    components: { name: string; position: Vec3; shape: Shape }[];
+  };
+  pods: {
+    slug: string;
+    node: string | undefined;
+    position: Vec3;
+    size: number;
+    phase: PodPhase;
+    faded: boolean;
+  }[];
+  markers: { kind: 'certificate' | 'achievement'; id: string; position: Vec3 }[];
+  /** Priority: 0 selection (set at runtime), 1 nodes, 2 pods, 3 components and markers. */
+  labels: { id: string; text: string; anchor: Vec3; priority: 0 | 1 | 2 | 3 }[];
+}
+
+const CONTROL_PLANE_RADIUS = 4.8;
+/** The concept's live platforms are 4.2 across 12 slots; past eras are smaller. */
+const MIN_RADIUS = { live: 4.2, cordoned: 2.6 };
+const POD_SIZE = { live: 1, cordoned: 0.8 };
+/** Pod spacing as a multiple of pod size (the concept's slots are 1.4 apart). */
+const SPACING = 1.4;
+/** Clear space between platforms. */
+const GAP = 1.6;
+const PLATFORM_TOP = 0.35;
+/**
+ * The concept puts the most recent node to the right and behind. Past eras sit to the left, a little
+ * back: further back (the concept's spot) makes the map too deep for the 2D view at 1024x700.
+ */
+const FIRST_ANGLE = -50;
+const CORDONED_ANGLE = -165;
+
+/** The concept's component placement on the control plane: [x, z], height, shape. */
+const COMPONENT_SPOTS: Record<string, { at: readonly [number, number]; y: number; shape: Shape }> = {
+  'kube-apiserver': { at: [0, 0], y: 1.55, shape: 'prism' },
+  etcd: { at: [-2.4, -1.3], y: 1.0, shape: 'cylinder' },
+  'kube-scheduler': { at: [2.4, -1.3], y: 1.3, shape: 'octahedron' },
+  'kube-controller-manager': { at: [0, 2.5], y: 1.0, shape: 'torus' },
+};
+const COMPONENT_ORDER = ['kube-apiserver', 'etcd', 'kube-scheduler', 'kube-controller-manager'];
+
+const round = (n: number): number => Math.round(n * 100) / 100 + 0;
+const vec = (x: number, y: number, z: number): Vec3 => [round(x), round(y), round(z)];
+const rad = (degrees: number) => (degrees * Math.PI) / 180;
+
+/** Hex lattice points around the origin, nearest first (ties broken by angle), `spacing` apart. */
+function hexSlots(count: number, spacing: number): [number, number][] {
+  const points: { x: number; z: number; d: number; a: number }[] = [];
+  // Enough rings that the nearest `count` points are all in the lattice.
+  const rings = Math.ceil(1.2 * Math.sqrt(count)) + 2;
+  for (let i = -rings; i <= rings; i++) {
+    for (let j = -rings; j <= rings; j++) {
+      const x = (i + j / 2) * spacing;
+      const z = ((j * Math.sqrt(3)) / 2) * spacing;
+      points.push({ x, z, d: round(Math.hypot(x, z)), a: round(Math.atan2(z, x)) });
+    }
+  }
+  return points
+    .sort((p, q) => p.d - q.d || p.a - q.a)
+    .slice(0, count)
+    .map(({ x, z }) => [x, z]);
+}
+
+/** The platform radius that fits `count` pods inside its inscribed circle. */
+function platform(count: number, cordoned: boolean) {
+  const size = cordoned ? POD_SIZE.cordoned : POD_SIZE.live;
+  const slots = hexSlots(count, SPACING * size);
+  const reach = Math.max(0, ...slots.map(([x, z]) => Math.hypot(x, z))) + size * 0.75;
+  const radius = Math.max(
+    cordoned ? MIN_RADIUS.cordoned : MIN_RADIUS.live,
+    reach / Math.cos(Math.PI / 6) + 0.4,
+  );
+  return { size, slots, radius: round(radius) };
+}
+
+/** Angles (degrees) for platforms of `radii` on a ring of `ring`, `step` at least what keeps them apart. */
+function spread(radii: number[], ring: number, start: number, centered: boolean, gap = GAP): number[] {
+  const steps = radii.slice(1).map((r, i) => {
+    const chord = (radii[i] ?? 0) + r + gap;
+    return (2 * Math.asin(Math.min(1, chord / (2 * ring))) * 180) / Math.PI;
+  });
+  const even = radii.length > 0 ? 360 / radii.length : 0;
+  const angles = [start];
+  for (const step of steps) angles.push((angles.at(-1) ?? start) + (centered ? step : Math.max(step, even)));
+  if (!centered) return angles;
+  const shift = ((angles.at(-1) ?? start) - start) / 2;
+  return angles.map((angle) => angle - shift);
+}
+
+/** The ring radius at which neighbours of these radii don't touch, evenly spaced around a full turn. */
+function ringFor(radii: number[], inner: number): number {
+  const widest = Math.max(0, ...radii);
+  const around = radii.reduce((sum, r) => sum + 2 * r + GAP, 0) / (2 * Math.PI);
+  const n = radii.length;
+  const pair = n > 1 ? (2 * widest + GAP) / (2 * Math.sin(Math.PI / n)) : 0;
+  return Math.max(inner + widest + GAP, around, pair);
+}
+
+export function sceneLayout(snapshot: ClusterSnapshot): SceneLayout {
+  const plates = snapshot.nodes.map((node) => ({ node, ...platform(node.pods.length, node.cordoned) }));
+  const live = plates.filter((plate) => !plate.node.cordoned);
+  const past = plates.filter((plate) => plate.node.cordoned);
+
+  const liveRing = ringFor(
+    live.map((plate) => plate.radius),
+    CONTROL_PLANE_RADIUS,
+  );
+  const widestLive = Math.max(0, ...live.map((plate) => plate.radius));
+  const widestPast = Math.max(0, ...past.map((plate) => plate.radius));
+  const pastRing = liveRing + widestLive + GAP + widestPast;
+  const liveAngles = spread(
+    live.map((plate) => plate.radius),
+    liveRing,
+    FIRST_ANGLE,
+    false,
+  );
+  const pastAngles = spread(
+    past.map((plate) => plate.radius),
+    pastRing,
+    CORDONED_ANGLE,
+    true,
+    // Past eras sit side by side seen from above, so their name labels need the extra room.
+    GAP * 3,
+  );
+  const placed = [
+    ...live.map((plate, i) => ({ ...plate, ring: liveRing, angle: liveAngles[i] ?? 0 })),
+    ...past.map((plate, i) => ({ ...plate, ring: pastRing, angle: pastAngles[i] ?? 0 })),
+  ];
+
+  const layout: SceneLayout = {
+    nodes: [],
+    controlPlane: { position: [0, 0, 0], radius: CONTROL_PLANE_RADIUS, components: [] },
+    pods: [],
+    markers: [],
+    labels: [
+      {
+        id: 'node/control-plane',
+        text: 'control-plane',
+        anchor: vec(0, 1.2, CONTROL_PLANE_RADIUS + 0.4),
+        priority: 1,
+      },
+    ],
+  };
+  const centers = new Map<string, { x: number; z: number; radius: number }>();
+
+  for (const { node, ring, angle, radius, size, slots } of placed) {
+    const x = Math.cos(rad(angle)) * ring;
+    const z = Math.sin(rad(angle)) * ring;
+    centers.set(node.name, { x, z, radius });
+    // The kubelet sits on the edge facing the control plane, where its packets leave.
+    const inward = radius - 0.8;
+    layout.nodes.push({
+      name: node.name,
+      position: vec(x, 0, z),
+      radius,
+      cordoned: node.cordoned,
+      kubelet: vec(x - (x / ring) * inward, 0.6, z - (z / ring) * inward),
+    });
+    layout.labels.push({
+      id: `node/${node.name}`,
+      text: node.name,
+      anchor: vec(x, 1.2, z + radius + 0.4),
+      priority: 1,
+    });
+    node.pods.forEach((pod, i) => {
+      const [dx, dz] = slots[i] ?? [0, 0];
+      const position = vec(x + dx, PLATFORM_TOP + size / 2, z + dz);
+      layout.pods.push({
+        slug: pod.slug,
+        node: node.name,
+        position,
+        size,
+        phase: pod.phase,
+        faded: node.cordoned,
+      });
+      layout.labels.push({
+        id: `pod/${pod.slug}`,
+        text: pod.slug,
+        anchor: vec(x + dx, position[1] + size, z + dz),
+        priority: 2,
+      });
+    });
+  }
+
+  for (const short of COMPONENT_ORDER) {
+    const component = COMPONENTS.find((candidate) => candidate.short === short);
+    const spot = COMPONENT_SPOTS[short];
+    if (!component || !spot) continue;
+    const position = vec(spot.at[0], spot.y, spot.at[1]);
+    layout.controlPlane.components.push({ name: component.name, position, shape: spot.shape });
+    layout.labels.push({
+      id: `component/${component.name}`,
+      text: short.replace(/^kube-/, ''),
+      anchor: vec(position[0], spot.y + 1.6, position[2]),
+      priority: 3,
+    });
+  }
+
+  // Pending pods float in a row beside the scheduler, waiting for a node.
+  const scheduler = COMPONENT_SPOTS['kube-scheduler'];
+  snapshot.unscheduled.forEach((pod, i) => {
+    const [sx, sz] = scheduler?.at ?? [0, 0];
+    const position = vec(sx + 1.2 + i * 1.4, 3.2, sz - 1.4 - i * 0.4);
+    layout.pods.push({ slug: pod.slug, node: undefined, position, size: 1, phase: pod.phase, faded: false });
+    layout.labels.push({
+      id: `pod/${pod.slug}`,
+      text: pod.slug,
+      anchor: vec(position[0], 4.2, position[2]),
+      priority: 2,
+    });
+  });
+  if (snapshot.unscheduled.length > 0) {
+    const [sx, sz] = scheduler?.at ?? [0, 0];
+    layout.labels.push({
+      id: 'unscheduled',
+      text: 'unscheduled',
+      anchor: vec(sx + 1.2, 4.6, sz - 1.4),
+      priority: 1,
+    });
+  }
+
+  // Certificates: badges along the control plane rim, front right (cert-manager style).
+  snapshot.certifications.forEach((cert, i) => {
+    const angle = rad(33 + i * 18);
+    const position = vec(Math.cos(angle) * 4, 1.05, Math.sin(angle) * 4);
+    layout.markers.push({ kind: 'certificate', id: cert.id, position });
+    layout.labels.push({
+      id: `certificate/${cert.id}`,
+      text: cert.id,
+      anchor: vec(position[0], 1.9, position[2]),
+      priority: 3,
+    });
+  });
+
+  // Achievements: small markers on the rim of the node where they were earned.
+  const perNode = new Map<string, number>();
+  for (const award of snapshot.achievements) {
+    const center = award.node === undefined ? undefined : centers.get(award.node);
+    if (!award.node || !center) continue;
+    const j = perNode.get(award.node) ?? 0;
+    perNode.set(award.node, j + 1);
+    const angle = 2.4 + j * 0.5;
+    const reach = center.radius * Math.cos(Math.PI / 6) - 0.5;
+    const position = vec(center.x + Math.cos(angle) * reach, 0.8, center.z + Math.sin(angle) * reach);
+    layout.markers.push({ kind: 'achievement', id: award.id, position });
+    layout.labels.push({
+      id: `achievement/${award.id}`,
+      text: award.id,
+      anchor: vec(position[0], 1.6, position[2]),
+      priority: 3,
+    });
+  }
+
+  return layout;
+}
+
+/** Points on a raised curve from `from` to `to` (packet paths): a quadratic Bezier peaking above both. */
+export function arc(from: Vec3, to: Vec3, segments: number): Vec3[] {
+  const span = Math.hypot(to[0] - from[0], to[2] - from[2]);
+  const control: Vec3 = [
+    (from[0] + to[0]) / 2,
+    Math.max(from[1], to[1]) + 1 + span * 0.25,
+    (from[2] + to[2]) / 2,
+  ];
+  return Array.from({ length: segments + 1 }, (_, i) => {
+    if (i === 0) return from;
+    if (i === segments) return to;
+    const t = i / segments;
+    const a = (1 - t) ** 2;
+    const b = 2 * (1 - t) * t;
+    const c = t ** 2;
+    return vec(
+      a * from[0] + b * control[0] + c * to[0],
+      a * from[1] + b * control[1] + c * to[1],
+      a * from[2] + b * control[2] + c * to[2],
+    );
+  });
+}

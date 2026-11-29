@@ -192,7 +192,7 @@ node mumbai` has content. The Stage 2 cards show live nodes only until Task 4.
 
   Label priority: 0 selection, 1 nodes, 2 pods, 3 components and markers.
 
-- [ ] **Step 1: Write failing tests:**
+- [x] **Step 1: Write failing tests:**
   - control plane at `[0, 0, 0]`; live nodes on a ring ordered by recency; cordoned nodes on the outer
     edge; `personal` placed like a live node.
   - Today's fixture snapshot gives the pinned positions (snapshot test of the rounded layout), tuned so the
@@ -201,9 +201,13 @@ node mumbai` has content. The Stage 2 cards show live nodes only until Task 4.
   - pending pods sit next to the scheduler component; cordoned pods `faded: true`.
   - deterministic: two calls return deep-equal results; no node overlaps another or the control plane.
   - `arc` starts and ends at its points and peaks above both.
-- [ ] **Step 2: Run** `pnpm exec vitest run src/lib/scene` and see them fail.
-- [ ] **Step 3: Implement** `sceneLayout` and `arc` (pure math, no three.js).
-- [ ] **Step 4: Run** and see them pass. **Step 5: Commit** `feat(cluster): add the scene layout model`
+- [x] **Step 2: Run** `pnpm exec vitest run src/lib/scene` and see them fail.
+- [x] **Step 3: Implement** `sceneLayout` and `arc` (pure math, no three.js).
+- [x] **Step 4: Run** and see them pass. **Step 5: Commit** `feat(cluster): add the scene layout model`
+
+> As built: pods sit on a hex lattice (1.4 x pod size apart) and the platform grows to fit it; live
+> nodes ring the control plane at about 10.6 units (as in the concept), evenly spaced in recency order;
+> cordoned eras sit on an outer ring, back left; Pending pods float in a row beside the scheduler.
 
 ### Task 4: The 2D map (#100)
 
@@ -224,20 +228,26 @@ status pills are quieter, and nodes are sized to their pods.
 - Produces: SVG objects as `<a href={plainHref} data-run={command} data-object={kind:name}>`;
   `startMapSync(root: Element): () => void` sets `data-selected` and `data-dimmed` attributes.
 
-- [ ] **Step 1: Write failing tests:** `map-sync` marks the selected object and dims non-matching pods
+- [x] **Step 1: Write failing tests:** `map-sync` marks the selected object and dims non-matching pods
       for a filter, clears on unmount; e2e: every object type is present, clicking a pod runs `describe pod`
       in place and keeps `/`, no-JS links go to plain sections, no scroll at 1024x700, axe clean, no empty
       boxes 768 to 2560px.
-- [ ] **Step 2: Run** them and see them fail.
-- [ ] **Step 3: Implement** the SVG map and the sync; delete the Stage 2 cards above 768px.
-- [ ] **Step 4: Run** them and see them pass, then the budgets: `node .github/scripts/check-budgets.mjs
+- [x] **Step 2: Run** them and see them fail.
+- [x] **Step 3: Implement** the SVG map and the sync; delete the Stage 2 cards above 768px.
+- [x] **Step 4: Run** them and see them pass, then the budgets: `node .github/scripts/check-budgets.mjs
 dist dist-dashboard`. Re-baseline startup and island to measured + 10% only if the total increase is
       under about 5 KB gzipped; otherwise stop and ask.
-- [ ] **Step 5: Commit** `feat(cluster): replace the placeholder cards with the 2d map`
+- [x] **Step 5: Commit** `feat(cluster): replace the placeholder cards with the 2d map`
+
+> As built: the tilt squashes depth to 45% and past eras moved to the left (not back left) so the map is
+> shallower; at 1024x700 it is still about 150px tall until the terminal collapses (4b's proportions).
+> Pod names would overlap in the hex grid at any size, so one floating label (name and tech) shows on
+> hover, focus, or selection, and the panel lists the selected node's pods. Labels keep one on-screen size
+> (`--u`, set by map-sync). Budgets re-baselined: island 21451 and startup 91289 measured, plus 10%.
 
 ### Task 5: Docs for 4a (#101)
 
-- [ ] SPEC §11 (Stage 4 takes boot and pod interior; Stage 5 keeps transitions, states, OG images, phone
+- [x] SPEC §11 (Stage 4 takes boot and pod interior; Stage 5 keeps transitions, states, OG images, phone
       tap-first), SPEC §7 (new commands), README (features, map), STATUS, this plan ticked. Commit
       `docs(docs): update the spec for stage 4`.
 

@@ -2,6 +2,7 @@ import { useStore } from '@nanostores/react';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { startDeepLinks } from '@/components/cluster/deep-link';
+import { startMapSync } from '@/components/cluster/map-sync';
 import { startPageRunLinks } from '@/components/cluster/page-run-links';
 import { button, chip } from '@/components/ui/recipes';
 import { useDesk, useHydrated } from '@/components/ui/useDesk';
@@ -90,6 +91,10 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
   useEffect(() => startDeepLinks(), []);
   // The top bar's Contact button runs `apply -f contact.yaml` in place (ADR 0005).
   useEffect(() => startPageRunLinks(), []);
+  useEffect(() => {
+    const map = document.querySelector('[data-cluster-map]');
+    return map ? startMapSync(map) : undefined;
+  }, []);
 
   const toBottom = () => {
     const box = outputRef.current;
