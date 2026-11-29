@@ -1,0 +1,313 @@
+---
+// The 2D cluster map (design doc stage-4 §5, Task 4): the scene layout seen from above with a slight
+// tilt, drawn as SVG from content at build time. Every object is a real link to its plain-view
+// section; with JavaScript, the page's delegated listener runs its `data-run` command in place and
+// map-sync marks the selection and the skill filter. Scene colors (--scene-*) are allowed here.
+import { plainHref } from '@/lib/commands/fallback';
+import type { ClusterSnapshot } from '@/lib/content/snapshot';
+import { sceneLayout, type Vec3 } from '@/lib/scene/layout';
+import { url } from '@/lib/utils/url';
+
+interface Props {
+  snapshot: ClusterSnapshot;
+}
+
+const { snapshot } = Astro.props;
+const layout = sceneLayout(snapshot);
+const base = url('');
+
+/** Depth is squashed so the map reads as the 3D camera's view from above and in front. */
+const TILT = 0.45;
+const r2 = (n: number) => Math.round(n * 100) / 100;
+const at = ([x, , z]: Vec3) => ({ x: r2(x), y: r2(z * TILT) });
+const hex = ([x, , z]: Vec3, radius: number) =>
+  Array.from({ length: 6 }, (_, i) => {
+    const angle = (Math.PI / 3) * i;
+    return `${String(r2(x + radius * Math.cos(angle)))},${String(r2((z + radius * Math.sin(angle)) * TILT))}`;
+  }).join(' ');
+
+// Fit the view to everything, with room for the labels under the nodes.
+const xs = [
+  ...layout.nodes.flatMap((n) => [n.position[0] - n.radius, n.position[0] + n.radius]),
+  -layout.controlPlane.radius,
+  layout.controlPlane.radius,
+  ...layout.pods.map((p) => p.position[0]),
+];
+const zs = [
+  ...layout.nodes.flatMap((n) => [n.position[2] - n.radius, n.position[2] + n.radius]),
+  -layout.controlPlane.radius,
+  layout.controlPlane.radius,
+  ...layout.pods.map((p) => p.position[2]),
+];
+const PAD = 1.5;
+const minX = Math.min(...xs) - PAD;
+const minY = Math.min(...zs) * TILT - PAD - 1;
+const width = Math.max(...xs) + PAD - minX;
+const height = Math.max(...zs) * TILT + PAD + 1.6 - minY;
+const viewBox = [minX, minY, width, height].map((n) => String(r2(n))).join(' ');
+
+const selected = snapshot.selected;
+const projects = new Map(snapshot.projects.map((project) => [project.slug, project]));
+const components = new Map(layout.controlPlane.components.map((c) => [c.name, c]));
+const labelOf = (id: string) => layout.labels.find((label) => label.id === id);
+const link = (run: string) => ({ href: plainHref(run, base), 'data-run': run });
+const podY = (size: number) => size * 0.75;
+const short = (name: string) => name.replace(/-control-plane$/, '');
+---
+
+<svg
+  data-cluster-map
+  viewBox={viewBox}
+  preserveAspectRatio="xMidYMid meet"
+  role="group"
+  aria-label="Nodes, pods, and the control plane"
+  class="cluster-map absolute inset-0 block h-full w-full"
+>
+  <g aria-hidden="true">
+    {layout.nodes
+      .filter((node) => !node.cordoned)
+      .map((node) => (
+        <line class="wire" x1="0" y1="0" x2={at(node.kubelet).x} y2={at(node.kubelet).y} />
+      ))}
+  </g>
+
+  {layout.nodes.map((node) => {
+    const run = `kubectl describe node ${node.name}`;
+    const label = labelOf(`node/${node.name}`);
+    const anchor = at(label?.anchor ?? node.position);
+    const pods = layout.pods.filter((pod) => pod.node === node.name).length;
+    return (
+      <a
+        {...link(run)}
+        class:list={['node', { cordoned: node.cordoned }]}
+        data-object={`node:${node.name}`}
+        data-selected={node.name === selected ? '' : undefined}
+        aria-current={node.name === selected ? 'true' : undefined}
+        aria-label={`node ${node.name}, ${node.cordoned ? 'cordoned, ' : ''}${String(pods)} pods`}
+      >
+        <polygon class="platform" points={hex(node.position, node.radius)} />
+        <polygon class="kubelet" points={hex(node.kubelet, 0.35)} />
+        <text class="name" x={anchor.x} y={anchor.y} text-anchor="middle">
+          {node.name}
+        </text>
+        {node.cordoned && (
+          <text class="hint tip" x={anchor.x} y={r2(anchor.y + 0.9)} text-anchor="middle">
+            SchedulingDisabled
+          </text>
+        )}
+      </a>
+    );
+  })}
+
+  <polygon class="control-plane" points={hex([0, 0, 0], layout.controlPlane.radius)} aria-hidden="true" />
+  <text
+    class="name"
+    x="0"
+    y={r2(layout.controlPlane.radius * TILT + 1)}
+    text-anchor="middle"
+    aria-hidden="true"
+  >
+    control-plane
+  </text>
+
+  {[
+    'kube-apiserver-control-plane',
+    'etcd-control-plane',
+    'kube-scheduler-control-plane',
+    'kube-controller-manager-control-plane',
+  ].map((name) => {
+    const component = components.get(name);
+    if (!component) return null;
+    const { x, y } = at(component.position);
+    return (
+      <a
+        {...link(`kubectl describe pod ${name} -n kube-system`)}
+        class="component"
+        data-object={`component:${name}`}
+        aria-label={`control plane component ${short(name)}`}
+      >
+        {component.shape === 'prism' && <polygon class="shape" points={hex(component.position, 1.1)} />}
+        {component.shape === 'cylinder' && (
+          <ellipse class="shape" cx={x} cy={y} rx="0.72" ry={r2(0.72 * TILT + 0.2)} />
+        )}
+        {component.shape === 'octahedron' && (
+          <polygon
+            class="shape"
+            points={`${String(x)},${String(r2(y - 0.85))} ${String(r2(x + 0.85))},${String(y)} ${String(x)},${String(r2(y + 0.85))} ${String(r2(x - 0.85))},${String(y)}`}
+          />
+        )}
+        {component.shape === 'torus' && (
+          <ellipse class="shape ring" cx={x} cy={y} rx="0.65" ry={r2(0.65 * TILT + 0.15)} />
+        )}
+        <text class="small tip" x={x} y={r2(y - 1.1)} text-anchor="middle">
+          {short(name).replace(/^kube-/, '')}
+        </text>
+      </a>
+    );
+  })}
+
+  {layout.markers.map((marker) => {
+    const { x, y } = at(marker.position);
+    const run = `kubectl describe ${marker.kind} ${marker.id}`;
+    return (
+      <a
+        {...link(run)}
+        class="marker"
+        data-object={`${marker.kind}:${marker.id}`}
+        aria-label={`${marker.kind} ${marker.id}`}
+      >
+        {marker.kind === 'certificate' ? (
+          <polygon class="shape" points={hex(marker.position, 0.5)} />
+        ) : (
+          <polygon
+            class="shape"
+            points={`${String(x)},${String(r2(y - 0.5))} ${String(r2(x + 0.45))},${String(r2(y + 0.3))} ${String(r2(x - 0.45))},${String(r2(y + 0.3))}`}
+          />
+        )}
+        <text class="tip" x={x} y={r2(y - 0.8)} text-anchor="middle">
+          {marker.id}
+        </text>
+      </a>
+    );
+  })}
+
+  {layout.pods.map((pod) => {
+    const project = projects.get(pod.slug);
+    const { x, y } = at(pod.position);
+    const h = podY(pod.size);
+    const tech = project?.tech.slice(0, 2).join(', ') ?? '';
+    return (
+      <a
+        {...link(`kubectl describe pod ${pod.slug}`)}
+        class:list={['pod', pod.phase.toLowerCase(), { faded: pod.faded }]}
+        data-object={`pod:${pod.slug}`}
+        data-skills={project?.tech.map((skill) => skill.toLowerCase().replace(/\s+/g, '-')).join(' ')}
+        aria-label={`pod ${pod.slug}, ${pod.phase}, ${pod.node === undefined ? 'unscheduled' : `on ${pod.node}`}`}
+      >
+        <rect
+          class="shape"
+          x={r2(x - pod.size / 2)}
+          y={r2(y - h / 2)}
+          width={pod.size}
+          height={r2(h)}
+          rx="0.12"
+        />
+        <g class="tip">
+          <text x={x} y={r2(y - h / 2 - 1.1)} text-anchor="middle">
+            {pod.slug}
+          </text>
+          {tech !== '' && (
+            <text class="hint" x={x} y={r2(y - h / 2 - 0.35)} text-anchor="middle">
+              {tech}
+            </text>
+          )}
+        </g>
+      </a>
+    );
+  })}
+</svg>
+
+<style>
+  .cluster-map {
+    --label: calc(11px * var(--u, 0.07));
+    font-family: var(--font-mono);
+    overflow: visible;
+  }
+  .cluster-map a {
+    cursor: pointer;
+    outline: none;
+  }
+  .cluster-map text {
+    fill: var(--text);
+    font-size: var(--label);
+    paint-order: stroke;
+    stroke: var(--scene-bg);
+    stroke-width: calc(3px * var(--u, 0.07));
+    stroke-linejoin: round;
+  }
+  .cluster-map text.hint,
+  .cluster-map text.small {
+    fill: var(--text-muted);
+    font-size: calc(10px * var(--u, 0.07));
+  }
+  .wire {
+    stroke: var(--scene-link);
+    stroke-width: 0.08;
+    stroke-dasharray: 0.5 0.4;
+  }
+  .platform,
+  .control-plane {
+    fill: var(--scene-platform);
+    stroke: var(--scene-platform-edge);
+    stroke-width: 0.1;
+  }
+  .control-plane {
+    fill: var(--surface-2);
+  }
+  .kubelet {
+    fill: var(--scene-link);
+  }
+  .node.cordoned .platform {
+    fill-opacity: 0.45;
+    stroke-dasharray: 0.4 0.3;
+  }
+  .node.cordoned .name {
+    fill: var(--text-muted);
+  }
+  .node[data-selected] .platform {
+    fill: var(--scene-platform-selected);
+    stroke: var(--accent-soft);
+    stroke-width: 0.16;
+  }
+  .component .shape {
+    fill: var(--accent);
+    stroke: var(--accent-soft);
+    stroke-width: 0.08;
+  }
+  .component .shape.ring {
+    fill: none;
+    stroke: var(--accent-soft);
+    stroke-width: 0.24;
+  }
+  .marker .shape {
+    fill: var(--status-pending);
+  }
+  .pod .shape {
+    stroke: var(--scene-bg);
+    stroke-width: 0.06;
+  }
+  .pod.running .shape {
+    fill: var(--status-running);
+  }
+  .pod.completed .shape {
+    fill: var(--status-completed);
+  }
+  .pod.pending .shape {
+    fill: var(--status-pending-soft);
+    stroke: var(--status-pending);
+    stroke-dasharray: 0.2 0.12;
+  }
+  .pod.faded .shape {
+    opacity: 0.45;
+  }
+  .cluster-map [data-dimmed] {
+    opacity: 0.25;
+  }
+  .tip {
+    display: none;
+  }
+  .cluster-map a:hover .tip,
+  .cluster-map a:focus-visible .tip,
+  .cluster-map a[data-selected] .tip {
+    display: inline;
+  }
+  .cluster-map a[data-selected] .shape {
+    stroke: var(--accent-soft);
+    stroke-width: 0.16;
+  }
+  .cluster-map a:focus-visible .shape,
+  .cluster-map a:focus-visible .platform {
+    stroke: var(--text);
+    stroke-width: 0.2;
+  }
+</style>

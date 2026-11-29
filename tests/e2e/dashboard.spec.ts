@@ -45,12 +45,53 @@ test.describe('cluster dashboard @dashboard', () => {
   test('draws the nodes from content and counts them in the header', async ({ page }) => {
     test.skip(isMobile(page), 'covered by the cluster mode test');
     const stage = page.getByRole('region', { name: 'Cluster map' });
-    const count = await stage.locator('[data-node]').count();
+    const count = await stage.locator('[data-object^="node:"]').count();
     expect(count).toBeGreaterThan(0);
     await expect(stage.getByText(`${String(count)}/${String(count)} nodes ready`)).toBeVisible();
-    await expect(stage.locator('[data-node="mastercontrol"]')).toHaveAttribute('aria-current', 'true');
+    await expect(stage.locator('[data-object="node:mastercontrol"]')).toHaveAttribute('aria-current', 'true');
     // Side projects run on the personal node; only pending projects are unscheduled (stage-4 §7).
-    await expect(stage.locator('[data-node="personal"]')).toBeVisible();
+    await expect(stage.locator('[data-object="node:personal"]')).toBeVisible();
+  });
+
+  test('draws every kind of object on the map, cordoned eras included', async ({ page }) => {
+    test.skip(isMobile(page), 'phones keep the cards');
+    const stage = page.getByRole('region', { name: 'Cluster map' });
+    await expect(stage.getByRole('link', { name: 'node mumbai, cordoned, 6 pods' })).toBeVisible();
+    await expect(
+      stage.getByRole('link', { name: /^pod asktrace, Completed, on northeastern$/ }),
+    ).toBeVisible();
+    for (const name of ['kube-apiserver', 'etcd', 'kube-scheduler', 'kube-controller-manager']) {
+      await expect(stage.getByRole('link', { name: `control plane component ${name}` })).toBeVisible();
+    }
+    await expect(stage.getByRole('link', { name: 'certificate cka', exact: true })).toBeVisible();
+    await expect(stage.getByRole('link', { name: 'achievement star-award' })).toBeVisible();
+    const box = await stage.locator('[data-cluster-map]').boundingBox();
+    expect(box?.height ?? 0, 'the map is not an empty box').toBeGreaterThan(80);
+  });
+
+  test('runs a map object in place, keeps the page, and follows the selection', async ({ page }) => {
+    test.skip(isMobile(page), 'phones keep the cards');
+    const stage = page.getByRole('region', { name: 'Cluster map' });
+    // Clicks run in place once the terminal has hydrated (before that, they are plain links).
+    await expect(page.getByRole('textbox', { name: 'Command' })).toBeVisible();
+    const pod = stage.locator('[data-object="pod:asktrace"]');
+    await pod.click();
+    await expect(page.getByRole('log', { name: 'Terminal output' })).toContainText(
+      'kubectl describe pod asktrace',
+    );
+    expect(new URL(page.url()).pathname, 'stays on the page').toMatch(/\/$/);
+    await expect(pod).toHaveAttribute('aria-current', 'true');
+    await expect(stage.locator('[data-object="node:mastercontrol"]')).not.toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+
+    const input = page.getByRole('textbox', { name: 'Command' });
+    await input.fill('kubectl get pods -l skill=kafka -n projects');
+    await input.press('Enter');
+    await expect(stage.getByText('-l skill=kafka')).toBeVisible();
+    await expect(stage.locator('[data-object="pod:asktrace"]')).not.toHaveAttribute('data-dimmed');
+    await expect(stage.locator('[data-object="pod:safehaven"]')).toHaveAttribute('data-dimmed', '');
   });
 
   test('opens the details on the most recent work role', async ({ page }) => {
@@ -189,6 +230,20 @@ test.describe('cluster dashboard without JavaScript @dashboard', () => {
     await page.goto('./');
     await page.getByRole('link', { name: 'Launch cluster' }).click();
     await expect(page.getByRole('region', { name: 'Cluster map' })).toBeVisible();
+  });
+
+  test('links every map object to the plain view', async ({ page }) => {
+    test.skip(isMobile(page), 'phones keep the cards');
+    await page.goto('./');
+    const stage = page.getByRole('region', { name: 'Cluster map' });
+    const href = (object: string) => stage.locator(`[data-object="${object}"]`).getAttribute('href');
+    expect(await href('pod:asktrace')).toMatch(/\/projects\/asktrace\/$/);
+    expect(await href('node:mastercontrol')).toMatch(/\/plain\/#experience$/);
+    expect(await href('certificate:cka')).toMatch(/\/plain\/#certifications$/);
+    expect(await href('achievement:star-award')).toMatch(/\/plain\/#awards$/);
+    expect(await href('component:etcd-control-plane')).toMatch(/\/plain\/$/);
+    await stage.locator('[data-object="pod:asktrace"]').click();
+    await expect(page).toHaveURL(/\/projects\/asktrace\/$/);
   });
 });
 
@@ -380,22 +435,20 @@ test.describe('one-screen desktop @dashboard', () => {
     });
   }
 
-  test('reaches every scroll box with Tab and scrolls it with the arrow keys', async ({ page }) => {
+  test('reaches every scroll box with Tab and scrolls it with the arrow keys', async ({
+    page,
+    browserName,
+  }) => {
     const input = await open(page, { width: 1024, height: 700 });
     await fillOutput(page, input);
     const stops = await tabStops(page);
-    // The terminal output and the detail panel page instead; the map scrolls until Stage 4 draws it to fit.
+    // The terminal output and the detail panel page instead; the map draws to fit, so it never scrolls.
     for (const name of ['Terminal output', 'Details']) expect(stops, `${name} takes focus`).toContain(name);
-    for (const name of ['Cluster map']) {
-      expect(stops, `${name} takes focus`).toContain(name);
-      const box = page.getByRole('region', { name });
-      await box.evaluate((el) => {
-        el.scrollTop = 0;
-      });
-      await box.focus();
-      await page.keyboard.press('ArrowDown');
-      await expect.poll(() => box.evaluate((el) => el.scrollTop), `${name} scrolls`).toBeGreaterThan(0);
-    }
+    const map = page.getByRole('region', { name: 'Cluster map' });
+    expect(await map.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+    // Safari tabs to links only with Option+Tab (a browser setting), so WebKit skips the map's links.
+    if (browserName !== 'webkit')
+      expect(stops, 'map objects take focus').toContain('node mastercontrol, 2 pods');
     expect(await pageScrolls(page)).toBe(false);
   });
 

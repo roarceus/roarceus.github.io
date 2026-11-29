@@ -40,9 +40,12 @@ const SPACING = 1.4;
 /** Clear space between platforms. */
 const GAP = 1.6;
 const PLATFORM_TOP = 0.35;
-/** The concept puts the most recent node to the right and behind; past eras sit back left. */
+/**
+ * The concept puts the most recent node to the right and behind. Past eras sit to the left, a little
+ * back: further back (the concept's spot) makes the map too deep for the 2D view at 1024x700.
+ */
 const FIRST_ANGLE = -50;
-const CORDONED_ANGLE = -130;
+const CORDONED_ANGLE = -165;
 
 /** The concept's component placement on the control plane: [x, z], height, shape. */
 const COMPONENT_SPOTS: Record<string, { at: readonly [number, number]; y: number; shape: Shape }> = {
@@ -87,9 +90,9 @@ function platform(count: number, cordoned: boolean) {
 }
 
 /** Angles (degrees) for platforms of `radii` on a ring of `ring`, `step` at least what keeps them apart. */
-function spread(radii: number[], ring: number, start: number, centered: boolean): number[] {
+function spread(radii: number[], ring: number, start: number, centered: boolean, gap = GAP): number[] {
   const steps = radii.slice(1).map((r, i) => {
-    const chord = (radii[i] ?? 0) + r + GAP;
+    const chord = (radii[i] ?? 0) + r + gap;
     return (2 * Math.asin(Math.min(1, chord / (2 * ring))) * 180) / Math.PI;
   });
   const even = radii.length > 0 ? 360 / radii.length : 0;
@@ -132,6 +135,8 @@ export function sceneLayout(snapshot: ClusterSnapshot): SceneLayout {
     pastRing,
     CORDONED_ANGLE,
     true,
+    // Past eras sit side by side seen from above, so their name labels need the extra room.
+    GAP * 3,
   );
   const placed = [
     ...live.map((plate, i) => ({ ...plate, ring: liveRing, angle: liveAngles[i] ?? 0 })),

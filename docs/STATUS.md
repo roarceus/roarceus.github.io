@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-11-27_
+_Last updated: 2026-11-28_
 
 ## Current stage
 
@@ -13,8 +13,10 @@ The dashboard stays behind `clusterDashboard`, and the scene will sit behind `cl
   for side projects, only pending projects unscheduled, update and achievement links, snapshot v2 with
   project stories (6.5 KB gzipped). Task 2, the commands (#98): the control plane in `kube-system`,
   `get cs`, `describe certificate|achievement`, Pending pods as `Unschedulable`, and the
-  `get pods -l skill=` filter (`$sceneFilter`).
-- **Next in 4a:** Task 3 (layout model, #99), Task 4 (2D map, #100), Task 5 (docs, #101). The Stage 2 cards show live nodes only until the 2D map replaces them.
+  `get pods -l skill=` filter (`$sceneFilter`). Task 3, the layout model (#99), shared by the map and the
+  scene. Task 4, the 2D map (#100): SVG from 768px, every object a link that runs in place, selection and
+  skill filter synced; phones keep the cards. Task 5, docs (#101): SPEC §7, §9, §11, README.
+- **Next:** 4b, the static 3D scene, starting with a design proposal for the one-screen proportions.
 
 ## Stage 3 in short
 
@@ -26,7 +28,7 @@ changes direction; measure bundle changes before proposing size fixes.
 
 ## Next steps
 
-1. Finish 4a (Tasks 2 to 5), one PR at a time, each with a preview.
+1. 4b (Tasks 6 to 8): the ADR, three.js, the `cluster3d` flag, then the scene, one PR at a time.
 2. Carried over: submit the sitemap in Google Search Console; check the share card in a link inspector
    (runbook: `docs/runbooks/share-image.md`); set up the uptime monitor (M10); decide on Renovate's
    queued TypeScript 7 PR.
@@ -39,7 +41,10 @@ changes direction; measure bundle changes before proposing size fixes.
 ## Known issues
 
 - The detail panel is cramped at 1024x700: a pod takes 5 pages, and the contact form pages too (focus
-  turns to the right page, so it still works). 4b proposes new one-screen proportions.
+  turns to the right page, so it still works). The 2D map is small there too (about 150px tall until the
+  terminal collapses). 4b proposes new one-screen proportions.
+- Map pods are about 15px at 1024x700, under the 24px target size; the panel, terminal, and plain view
+  give each pod a full-size control (WCAG 2.5.8's equivalent-control exception).
 - The no-JS contact form post flaked once on WebKit at 320px (not seen in 25 runs before). Watching it.
 - GitHub Pages serves only the root `404.html`, so a missing page under a PR preview shows production's
   404 page.
