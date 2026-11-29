@@ -183,3 +183,27 @@ describe('arc', () => {
     expect(Math.max(...points.map((p) => p[1]))).toBeGreaterThan(1);
   });
 });
+
+describe('sceneLayout edge cases', () => {
+  it('gives a very full node its nearest slots, so the platform stays compact', () => {
+    const layout = sceneLayout(snapshot([node('huge', 60)]));
+    const huge = layout.nodes[0];
+    if (!huge) throw new Error('huge');
+    const reach = Math.max(
+      ...layout.pods
+        .filter((p) => p.node === 'huge')
+        .map((p) => Math.hypot(p.position[0] - huge.position[0], p.position[2] - huge.position[2])),
+    );
+    // 60 hex slots 1.4 apart fit within about 4.5 spacings of the center.
+    expect(reach).toBeLessThan(1.4 * 4.6);
+  });
+
+  it('handles one live node, no cordoned eras, and a node with no pods', () => {
+    const layout = sceneLayout(snapshot([node('solo', 0)]));
+    expect(layout.nodes).toHaveLength(1);
+    const [solo] = layout.nodes;
+    expect(solo?.radius).toBe(4.2);
+    for (const value of solo?.position ?? []) expect(Number.isFinite(value)).toBe(true);
+    expect(sceneLayout(snapshot([])).nodes).toEqual([]);
+  });
+});

@@ -33,7 +33,7 @@ function filter(root: Element, skill: string | undefined): void {
     const skills = el.dataset.skills;
     el.toggleAttribute(
       'data-dimmed',
-      skill !== undefined && skills !== undefined && !skills.split(' ').includes(skill),
+      skill !== undefined && skills !== undefined && !skills.split('|').includes(skill),
     );
   }
 }

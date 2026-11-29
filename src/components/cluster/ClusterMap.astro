@@ -19,7 +19,9 @@ const base = url('');
 /** Depth is squashed so the map reads as the 3D camera's view from above and in front. */
 const TILT = 0.45;
 const r2 = (n: number) => Math.round(n * 100) / 100;
-const at = ([x, , z]: Vec3) => ({ x: r2(x), y: r2(z * TILT) });
+// Height lifts things up the screen, so floating Pending pods sit above the control plane.
+const LIFT = 0.5;
+const at = ([x, y, z]: Vec3) => ({ x: r2(x), y: r2(z * TILT - y * LIFT) });
 const hex = ([x, , z]: Vec3, radius: number) =>
   Array.from({ length: 6 }, (_, i) => {
     const angle = (Math.PI / 3) * i;
@@ -181,7 +183,7 @@ const short = (name: string) => name.replace(/-control-plane$/, '');
         {...link(`kubectl describe pod ${pod.slug}`)}
         class:list={['pod', pod.phase.toLowerCase(), { faded: pod.faded }]}
         data-object={`pod:${pod.slug}`}
-        data-skills={project?.tech.map((skill) => skill.toLowerCase().replace(/\s+/g, '-')).join(' ')}
+        data-skills={project?.tech.map((skill) => skill.toLowerCase()).join('|')}
         aria-label={`pod ${pod.slug}, ${pod.phase}, ${pod.node === undefined ? 'unscheduled' : `on ${pod.node}`}`}
       >
         <rect
@@ -192,6 +194,7 @@ const short = (name: string) => name.replace(/-control-plane$/, '');
           height={r2(h)}
           rx="0.12"
         />
+        {pod.phase === 'Running' && <circle class="live" cx={x} cy={y} r={r2(pod.size * 0.18)} />}
         <g class="tip">
           <text x={x} y={r2(y - h / 2 - 1.1)} text-anchor="middle">
             {pod.slug}
@@ -278,6 +281,9 @@ const short = (name: string) => name.replace(/-control-plane$/, '');
   }
   .pod.running .shape {
     fill: var(--status-running);
+  }
+  .pod .live {
+    fill: var(--scene-bg);
   }
   .pod.completed .shape {
     fill: var(--status-completed);

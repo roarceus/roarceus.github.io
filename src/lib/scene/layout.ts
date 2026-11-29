@@ -63,7 +63,8 @@ const rad = (degrees: number) => (degrees * Math.PI) / 180;
 /** Hex lattice points around the origin, nearest first (ties broken by angle), `spacing` apart. */
 function hexSlots(count: number, spacing: number): [number, number][] {
   const points: { x: number; z: number; d: number; a: number }[] = [];
-  const rings = Math.ceil(Math.sqrt(count)) + 1;
+  // Enough rings that the nearest `count` points are all in the lattice.
+  const rings = Math.ceil(1.2 * Math.sqrt(count)) + 2;
   for (let i = -rings; i <= rings; i++) {
     for (let j = -rings; j <= rings; j++) {
       const x = (i + j / 2) * spacing;

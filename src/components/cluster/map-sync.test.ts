@@ -11,8 +11,8 @@ function map(): Element {
   for (const [object, skills] of [
     ['node:mastercontrol', undefined],
     ['node:northeastern', undefined],
-    ['pod:asktrace', 'go kafka'],
-    ['pod:deployment-gating-bot', 'typescript probot'],
+    ['pod:asktrace', 'go|kafka'],
+    ['pod:deployment-gating-bot', 'typescript|probot|argo cd'],
     ['component:etcd-control-plane', undefined],
   ] as const) {
     const link = document.createElement('a');
@@ -64,6 +64,8 @@ describe('startMapSync', () => {
     expect(root.getAttribute('data-filter')).toBe('kafka');
     expect(label.textContent).toBe('-l skill=kafka');
     expect(label.hidden).toBe(false);
+    $sceneFilter.set({ skill: 'argo cd' });
+    expect(flagged(root, 'data-dimmed')).toEqual(['pod:asktrace']);
     $sceneFilter.set(undefined);
     expect(flagged(root, 'data-dimmed')).toEqual([]);
     expect(root.hasAttribute('data-filter')).toBe(false);
