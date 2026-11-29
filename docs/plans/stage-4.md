@@ -192,7 +192,7 @@ node mumbai` has content. The Stage 2 cards show live nodes only until Task 4.
 
   Label priority: 0 selection, 1 nodes, 2 pods, 3 components and markers.
 
-- [ ] **Step 1: Write failing tests:**
+- [x] **Step 1: Write failing tests:**
   - control plane at `[0, 0, 0]`; live nodes on a ring ordered by recency; cordoned nodes on the outer
     edge; `personal` placed like a live node.
   - Today's fixture snapshot gives the pinned positions (snapshot test of the rounded layout), tuned so the
@@ -201,9 +201,13 @@ node mumbai` has content. The Stage 2 cards show live nodes only until Task 4.
   - pending pods sit next to the scheduler component; cordoned pods `faded: true`.
   - deterministic: two calls return deep-equal results; no node overlaps another or the control plane.
   - `arc` starts and ends at its points and peaks above both.
-- [ ] **Step 2: Run** `pnpm exec vitest run src/lib/scene` and see them fail.
-- [ ] **Step 3: Implement** `sceneLayout` and `arc` (pure math, no three.js).
-- [ ] **Step 4: Run** and see them pass. **Step 5: Commit** `feat(cluster): add the scene layout model`
+- [x] **Step 2: Run** `pnpm exec vitest run src/lib/scene` and see them fail.
+- [x] **Step 3: Implement** `sceneLayout` and `arc` (pure math, no three.js).
+- [x] **Step 4: Run** and see them pass. **Step 5: Commit** `feat(cluster): add the scene layout model`
+
+> As built: pods sit on a hex lattice (1.4 x pod size apart) and the platform grows to fit it; live
+> nodes ring the control plane at about 10.6 units (as in the concept), evenly spaced in recency order;
+> cordoned eras sit on an outer ring, back left; Pending pods float in a row beside the scheduler.
 
 ### Task 4: The 2D map (#100)
 

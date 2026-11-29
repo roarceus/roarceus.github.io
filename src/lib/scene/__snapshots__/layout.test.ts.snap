@@ -1,0 +1,116 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`sceneLayout > pins today's arrangement 1`] = `
+[
+  [
+    "northeastern",
+    [
+      6.81,
+      0,
+      -8.12,
+    ],
+    4.2,
+  ],
+  [
+    "mastercontrol",
+    [
+      8.12,
+      0,
+      6.81,
+    ],
+    4.2,
+  ],
+  [
+    "personal",
+    [
+      -6.81,
+      0,
+      8.12,
+    ],
+    4.2,
+  ],
+  [
+    "capgemini",
+    [
+      -8.12,
+      0,
+      -6.81,
+    ],
+    4.2,
+  ],
+  [
+    "mumbai",
+    [
+      -14.62,
+      0,
+      -12.13,
+    ],
+    2.6,
+  ],
+  [
+    "sparks-foundation",
+    [
+      -9.41,
+      0,
+      -16.51,
+    ],
+    2.6,
+  ],
+]
+`;
+
+exports[`sceneLayout > pins today's arrangement 2`] = `
+{
+  "faded": false,
+  "node": undefined,
+  "phase": "Pending",
+  "position": [
+    3.6,
+    3.2,
+    -2.7,
+  ],
+  "size": 1,
+  "slug": "homelab",
+}
+`;
+
+exports[`sceneLayout > pins today's arrangement 3`] = `
+[
+  {
+    "id": "cka",
+    "kind": "certificate",
+    "position": [
+      3.35,
+      1.05,
+      2.18,
+    ],
+  },
+  {
+    "id": "ckad",
+    "kind": "certificate",
+    "position": [
+      2.52,
+      1.05,
+      3.11,
+    ],
+  },
+  {
+    "id": "labs-intern-award",
+    "kind": "achievement",
+    "position": [
+      5.81,
+      0.8,
+      8.93,
+    ],
+  },
+  {
+    "id": "star-award",
+    "kind": "achievement",
+    "position": [
+      -10.43,
+      0.8,
+      -4.69,
+    ],
+  },
+]
+`;
