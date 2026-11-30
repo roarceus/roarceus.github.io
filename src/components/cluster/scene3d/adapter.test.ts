@@ -1,0 +1,227 @@
+import { atom } from 'nanostores';
+import {
+  BoxGeometry,
+  EdgesGeometry,
+  Group,
+  LineBasicMaterial,
+  LineDashedMaterial,
+  LineSegments,
+  Mesh,
+  MeshStandardMaterial,
+} from 'three';
+import { describe, expect, it, vi } from 'vitest';
+
+import type { Selection } from '@/lib/commands/types';
+
+import { connectScene } from './adapter';
+
+import type { SceneObjects } from './build';
+import type { Material, Color } from 'three';
+
+const SELECTED = '#0000aa';
+const ACCENT = '#0000bb';
+const box = new BoxGeometry(1, 1, 1);
+const edges = new EdgesGeometry(box);
+
+/** A fake scene: two nodes (one cordoned), a component, three pods, a marker. */
+function fakeScene() {
+  const platform = new MeshStandardMaterial({ color: '#111111' });
+  const faded = new MeshStandardMaterial({ color: '#111111', transparent: true, opacity: 0.45 });
+  const edge = new LineBasicMaterial({ color: '#222222' });
+  const dashed = new LineDashedMaterial({ color: '#333333' });
+  const node = (cordoned: boolean) => {
+    const group = new Group();
+    group.add(new Mesh(box, cordoned ? faded : platform), new LineSegments(edges, cordoned ? dashed : edge));
+    return group;
+  };
+  const running = new MeshStandardMaterial({ color: '#00ff00' });
+  const podEdge = new LineBasicMaterial({ color: '#000000', transparent: true, opacity: 0.6 });
+  const pod = () => {
+    const mesh = new Mesh(box, running);
+    mesh.castShadow = true;
+    mesh.add(new LineSegments(edges, podEdge));
+    return mesh;
+  };
+  const glow = new MeshStandardMaterial({ color: '#444444', emissive: '#050505' });
+  const objects: Pick<SceneObjects, 'nodes' | 'components' | 'pods' | 'markers'> = {
+    nodes: new Map([
+      ['acme', node(false)],
+      ['oldco', node(true)],
+    ]),
+    components: new Map([['etcd', new Mesh(box, glow)]]),
+    pods: new Map([
+      ['api', pod()],
+      ['web', pod()],
+      ['cli', pod()],
+    ]),
+    markers: new Map([['certificate:cka', new Mesh(box, glow)]]),
+  };
+  return { objects, materials: { platform, faded, edge, dashed, running, podEdge, glow } };
+}
+
+const bodyOf = (mesh: Mesh) => mesh.material as MeshStandardMaterial;
+const edgeOf = (parent: Group | Mesh) =>
+  (parent.children.find((child) => child instanceof LineSegments) as LineSegments).material as Material;
+/** The edge's line material (dashed ones are line materials too). */
+const lineOf = (parent: Group | Mesh) => {
+  const material = edgeOf(parent);
+  if (!(material instanceof LineBasicMaterial)) throw new Error('no line material');
+  return material;
+};
+const hex = (color: Color) => `#${color.getHexString()}`;
+
+function setup(initial?: string) {
+  const { objects, materials } = fakeScene();
+  const selection = atom<Selection | undefined>(undefined);
+  const filter = atom<{ skill: string } | undefined>(undefined);
+  const invalidate = vi.fn();
+  const link = connectScene(objects, {
+    stores: { selection, filter },
+    palette: { selected: SELECTED, accent: ACCENT },
+    podSkills: new Map([
+      ['api', ['go', 'k8s']],
+      ['web', ['react']],
+      ['cli', ['rust']],
+    ]),
+    initial,
+    invalidate,
+  });
+  const get = (kind: keyof typeof objects, name: string) => {
+    const found = objects[kind].get(name);
+    if (!found) throw new Error(`no ${kind} ${name}`);
+    return found;
+  };
+  const node = (name: string) => get('nodes', name) as Group;
+  const mesh = (kind: 'components' | 'pods' | 'markers', name: string) => get(kind, name) as Mesh;
+  return { objects, materials, selection, filter, invalidate, link, node, mesh };
+}
+
+describe('connectScene selection', () => {
+  it('shows the pre-selected node until something is selected', () => {
+    const { node, materials, link } = setup('node:acme');
+    const body = bodyOf(node('acme').children[0] as Mesh);
+    expect(body).not.toBe(materials.platform);
+    expect(hex(body.color)).toBe(SELECTED);
+    expect(hex(lineOf(node('acme')).color)).toBe(ACCENT);
+    expect(link.state()).toEqual({ selected: 'node:acme', dimmed: [] });
+  });
+
+  it('recolors only the selected pod and keeps its phase color', () => {
+    const { selection, mesh, node, materials, invalidate } = setup('node:acme');
+    invalidate.mockClear();
+    selection.set({ kind: 'pod', name: 'api' });
+    const api = mesh('pods', 'api');
+    expect(hex(bodyOf(api).color)).toBe('#00ff00');
+    expect(hex(bodyOf(api).emissive)).toBe(ACCENT);
+    expect(hex(lineOf(api).color)).toBe(ACCENT);
+    // Everything else is back on (or still on) its shared material.
+    expect(bodyOf(mesh('pods', 'web'))).toBe(materials.running);
+    expect(edgeOf(mesh('pods', 'web'))).toBe(materials.podEdge);
+    expect((node('acme').children[0] as Mesh).material).toBe(materials.platform);
+    expect(edgeOf(node('acme'))).toBe(materials.edge);
+    expect(invalidate).toHaveBeenCalled();
+  });
+
+  it('lifts and grows the selected pod so a small one stands out, and sets it back after', () => {
+    const { selection, mesh } = setup();
+    // The fake pods start at the origin with size 1.
+    const api = mesh('pods', 'api');
+    selection.set({ kind: 'pod', name: 'api' });
+    expect(bodyOf(api).emissiveIntensity).toBeGreaterThanOrEqual(0.5);
+    expect(api.position.y).toBeGreaterThan(0);
+    expect([api.position.x, api.position.z]).toEqual([0, 0]);
+    expect(api.scale.x).toBeGreaterThan(1);
+    selection.set({ kind: 'pod', name: 'web' });
+    expect(api.position.y).toBe(0);
+    expect(api.scale.x).toBe(1);
+    expect(mesh('pods', 'web').position.y).toBeGreaterThan(0);
+  });
+
+  it('keeps a cordoned node faded and dashed when selected', () => {
+    const { selection, node } = setup();
+    selection.set({ kind: 'node', name: 'oldco' });
+    const body = bodyOf(node('oldco').children[0] as Mesh);
+    expect(body.opacity).toBeCloseTo(0.45);
+    expect(hex(body.color)).toBe(SELECTED);
+    const edge = edgeOf(node('oldco'));
+    expect(edge).toBeInstanceOf(LineDashedMaterial);
+    expect(hex(lineOf(node('oldco')).color)).toBe(ACCENT);
+  });
+
+  it('lights components and markers with the accent glow', () => {
+    const { selection, mesh, materials } = setup();
+    selection.set({ kind: 'component', name: 'etcd' });
+    expect(hex(bodyOf(mesh('components', 'etcd')).emissive)).toBe(ACCENT);
+    expect(bodyOf(mesh('markers', 'certificate:cka'))).toBe(materials.glow);
+    selection.set({ kind: 'certificate', name: 'cka' });
+    expect(bodyOf(mesh('components', 'etcd'))).toBe(materials.glow);
+    expect(hex(bodyOf(mesh('markers', 'certificate:cka')).emissive)).toBe(ACCENT);
+  });
+
+  it('highlights nothing for home, contact, or an unknown name', () => {
+    const { selection, link } = setup('node:acme');
+    for (const value of [
+      { kind: 'home', name: 'home' },
+      { kind: 'contact', name: 'sohan' },
+      { kind: 'pod', name: 'gone' },
+    ] as const) {
+      selection.set(value);
+      expect(link.state().selected).toBeUndefined();
+    }
+  });
+});
+
+describe('connectScene filter', () => {
+  it('dims the pods without the skill, and only pods', () => {
+    const { filter, mesh, node, materials, link } = setup();
+    filter.set({ skill: 'go' });
+    expect(link.state().dimmed).toEqual(['cli', 'web']);
+    expect(bodyOf(mesh('pods', 'api'))).toBe(materials.running);
+    const web = bodyOf(mesh('pods', 'web'));
+    expect(web.transparent).toBe(true);
+    expect(web.opacity).toBeCloseTo(0.25);
+    expect(lineOf(mesh('pods', 'web')).opacity).toBeCloseTo(0.15);
+    expect(mesh('pods', 'web').castShadow).toBe(false);
+    expect((node('acme').children[0] as Mesh).material).toBe(materials.platform);
+    filter.set(undefined);
+    expect(link.state().dimmed).toEqual([]);
+    expect(bodyOf(mesh('pods', 'web'))).toBe(materials.running);
+    expect(mesh('pods', 'web').castShadow).toBe(true);
+  });
+
+  it('dims a selected pod the filter leaves out but keeps its outline', () => {
+    const { filter, selection, mesh } = setup();
+    selection.set({ kind: 'pod', name: 'web' });
+    filter.set({ skill: 'go' });
+    const web = mesh('pods', 'web');
+    expect(bodyOf(web).opacity).toBeCloseTo(0.25);
+    expect(hex(bodyOf(web).emissive)).toBe(ACCENT);
+    expect(hex(lineOf(web).color)).toBe(ACCENT);
+  });
+});
+
+describe('connectScene cleanup', () => {
+  it('stops following the stores and puts every shared material back', () => {
+    const { filter, selection, mesh, materials, invalidate, link } = setup('node:acme');
+    selection.set({ kind: 'pod', name: 'api' });
+    filter.set({ skill: 'react' });
+    link.stop();
+    invalidate.mockClear();
+    selection.set({ kind: 'pod', name: 'web' });
+    filter.set({ skill: 'go' });
+    expect(invalidate).not.toHaveBeenCalled();
+    for (const name of ['api', 'web', 'cli']) {
+      expect(bodyOf(mesh('pods', name))).toBe(materials.running);
+      expect(edgeOf(mesh('pods', name))).toBe(materials.podEdge);
+    }
+  });
+
+  it('frees the materials it made', () => {
+    const { selection, mesh, link } = setup();
+    selection.set({ kind: 'pod', name: 'api' });
+    const made = bodyOf(mesh('pods', 'api'));
+    const dispose = vi.spyOn(made, 'dispose');
+    link.stop();
+    expect(dispose).toHaveBeenCalled();
+  });
+});

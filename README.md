@@ -71,8 +71,11 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
 - **Phones** keep the node cards.
 - **3D scene (behind the `cluster3d` flag):** from 1024x700 with WebGL2, the scene loads lazily and draws
   the static cluster (platforms, control plane, pods, certificate and award markers) from the same layout
-  as the map, then the map fades out. Clicking, labels, and motion come in the next PRs. Smaller screens,
-  browsers without WebGL2, a scene that fails to load, and a lost WebGL context keep the 2D map.
+  as the map, then the map fades out. The selection and the skill filter light the same objects as on the
+  map. Resizing across 1024x700 switches between the scene and the map and keeps the selection. A lost
+  WebGL context or a scene that can't start shows the map with a notice and a "Try 3D again" button; a
+  restored context brings the scene back. Clicking, labels, and motion come in the next PRs. Smaller
+  screens and browsers without WebGL2 keep the 2D map.
 
 Everything stays reachable without typing (clickable map, command chips, plain view), works from 320px to
 2560px, and respects reduced motion.

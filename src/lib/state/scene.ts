@@ -5,3 +5,13 @@ import { atom } from 'nanostores';
  * it, and a command that selects something, or `clear`, clears it. Skills are lowercased.
  */
 export const $sceneFilter = atom<{ skill: string } | undefined>(undefined);
+
+/**
+ * Which renderer the stage shows (design doc stage-4 §6, §10). `2d` with a reason: `size` (the window
+ * is under 1024x700; it comes back by itself), `lost` (the GPU dropped the context; a restore brings
+ * the scene back), or `error` (it couldn't start). After `lost` or `error`, the stage stays 2D until
+ * "Try 3D again". Never stored across visits.
+ */
+export type SceneMode = { mode: '3d' } | { mode: '2d'; reason: 'size' | 'lost' | 'error' };
+
+export const $sceneMode = atom<SceneMode>({ mode: '2d', reason: 'size' });

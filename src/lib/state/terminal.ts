@@ -25,6 +25,21 @@ export const $terminal = map<{ entries: Entry[]; history: string[]; announcement
   announcement: '',
 });
 
+/**
+ * Says `text` through the live region, for news that isn't a command result (the 2D fallback). The
+ * same text twice is no change to the region, so it clears first and says it again a moment later.
+ */
+export function announce(text: string): void {
+  if ($terminal.get().announcement !== text) {
+    $terminal.setKey('announcement', text);
+    return;
+  }
+  $terminal.setKey('announcement', '');
+  setTimeout(() => {
+    $terminal.setKey('announcement', text);
+  }, 100);
+}
+
 const plural = (count: number, word: string) => `${String(count)} ${word}${count === 1 ? '' : 's'}`;
 
 function linesSummary(lines: readonly { text: string }[] = []): string {
