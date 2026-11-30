@@ -9,18 +9,15 @@ _Last updated: 2026-11-30_
 execution); [milestone](https://github.com/roarceus/roarceus.github.io/milestone/5) (#97 to #109, plus #81).
 The dashboard stays behind `clusterDashboard`, and the scene behind `cluster3d` (both on in previews).
 
-- **Done in 4a:** Task 1, the content model (#97): cordoned eras stay on the map, a built-in `personal` node
-  for side projects, only pending projects unscheduled, update and achievement links, snapshot v2 with
-  project stories (6.5 KB gzipped). Task 2, the commands (#98): the control plane in `kube-system`,
-  `get cs`, `describe certificate|achievement`, Pending pods as `Unschedulable`, and the
-  `get pods -l skill=` filter (`$sceneFilter`). Task 3, the layout model (#99), shared by the map and the
-  scene. Task 4, the 2D map (#100): SVG from 768px, every object a link that runs in place, selection and
-  skill filter synced; phones keep the cards. Task 5, docs (#101): SPEC §7, §9, §11, README.
+- **Done in 4a (#97 to #101):** the content model (cordoned eras, the `personal` node, snapshot v2), the
+  control plane and skill-filter commands, the shared layout model, the 2D map from 768px, and the docs.
 - **4b (approved 2026-11-29, six PRs):** 4b-1 shipped (#116): the panel takes the right column's full
   height, the terminal sits under the scene; at 1024x700 the map grows from 107 to 240px and a pod fits on
   one page (was 6). 4b-2 shipped (#117): ADR 0006 (plain three.js), three `0.187.0`, the `cluster3d` flag,
   and the lazy loader; the scene chunk is 128538 bytes gzipped (budget 158720) and only clears a canvas
-  under the map. Next: 4b-3, Task 7's build, loop, and cleanup (#103).
+  under the map. 4b-3 (this PR): the static scene from the layout (build, camera fit, render on demand,
+  cleanup), the map fading out once it draws, context loss back to the map; the scene chunk is 137481
+  bytes gzipped. Next: 4b-4, the adapter and renderer switching.
 
 ## Stage 3 in short
 
@@ -36,6 +33,11 @@ bundle changes before proposing size fixes.
   run it with the production matrix.
 - `startScene3d`'s stop unmounts after a microtask: React can't unmount one root while another commits.
 - Python edit scripts on Windows: plain strings turn `\b` into a backspace; use raw strings.
+- three.js keeps one shared lookup texture (`DFG_LUT`) for standard materials, so `renderer.info.memory`
+  shows one texture after our cleanup; the memory e2e allows exactly that one.
+- `dashboard.spec.ts` runs with `test.use({ webgl: false })`, so it tests the 2D map; 3D lives in
+  `scene3d.spec.ts`. Local WebKit (D3D11) can run out of GPU memory with 8 workers; use `--workers=4`.
+- Local Firefox fails to launch (`spawn UNKNOWN`) on this machine; CI runs Firefox.
 
 ## Next steps
 
@@ -53,8 +55,13 @@ bundle changes before proposing size fixes.
 
 - At 1024x700 the terminal shows 3 paged lines, so wide tables take many pages (`get pods -o wide`: 23),
   and the chips wrap to two rows below about 1110px wide. The panel shows the same results in full.
+- In previews at 1024x700 and up, the 3D scene replaces the map, so the map's click and keyboard targets
+  are gone until 4b-5 adds picking and the object list (the panel, chips, terminal, and plain view still
+  reach everything). Production is unchanged (flag off).
 - Map pods are under the 24px target size at 1024x700 (bigger since #115); the panel, terminal, and plain
   view give each pod a full-size control (WCAG 2.5.8's equivalent-control exception).
+- WebKit e2e `follows the top bar Contact link to the plain view on phones` fails about 1 run in 6 on main
+  too: WebKit reports the cancelled `cluster.*.json` fetch as a page error when the click navigates away.
 - The no-JS contact form post flaked once on WebKit at 320px (not seen in 25 runs before). Watching it.
 - GitHub Pages serves only the root `404.html`, so a missing page under a PR preview shows production's
   404 page.

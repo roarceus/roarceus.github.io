@@ -216,6 +216,19 @@ const short = (name: string) => name.replace(/-control-plane$/, '');
     font-family: var(--font-mono);
     overflow: visible;
   }
+  /* Once the 3D scene has drawn, the map fades out over it and leaves the tab order (stage-4 Task 7). */
+  :global([data-renderer='webgl']) .cluster-map {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity var(--duration-ui) var(--ease-out),
+      visibility 0s linear var(--duration-ui);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global([data-renderer='webgl']) .cluster-map {
+      transition: none;
+    }
+  }
   .cluster-map a {
     cursor: pointer;
     outline: none;

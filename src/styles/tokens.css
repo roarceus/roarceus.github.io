@@ -93,6 +93,19 @@
   --scene-platform-edge: #2e3a4f;
   --scene-platform-selected: #0e2350;
   --scene-link: #3a475c;
+  /* The 3D scene (stage-4 Task 7): ground, grid, control plane, components, kubelets, markers, lights. */
+  --scene-ground: #0e141d;
+  --scene-grid: #18212f;
+  --scene-control-plane: #182033;
+  --scene-component: #2b4f99;
+  --scene-component-glow: #0a1a40;
+  --scene-kubelet: #3a4d6e;
+  --scene-gold: #d9b85c;
+  --scene-gold-glow: #2a1e00;
+  --scene-cordoned-edge: #8a6a2a;
+  --scene-pod-edge: #0b0f15;
+  --scene-light-sky: #bcd2ff;
+  --scene-light-sun: #ffffff;
   --scene-packet: #5b8def;
   --scene-glow-running: rgb(63 185 80 / 35%);
   --scene-glow-pending: rgb(210 153 34 / 35%);

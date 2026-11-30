@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { startDeepLinks } from '@/components/cluster/deep-link';
 import { startMapSync } from '@/components/cluster/map-sync';
 import { startPageRunLinks } from '@/components/cluster/page-run-links';
-import { canUse3d, startScene3d } from '@/components/cluster/scene3d/load';
+import { canUse3d, startScene3d, startScene3dWithHook } from '@/components/cluster/scene3d/load';
 import { button, chip } from '@/components/ui/recipes';
 import { useDesk, useHydrated } from '@/components/ui/useDesk';
 import { usePager } from '@/components/ui/usePager';
@@ -100,7 +100,8 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
   // The lazy 3D scene, only where it can run (stage-4 Task 6); everyone else keeps the map.
   useEffect(() => {
     const stage = document.querySelector<HTMLElement>('[data-renderer]');
-    return stage && canUse3d(window, isEnabled('cluster3d')) ? startScene3d(stage) : undefined;
+    if (!stage || !canUse3d(window, isEnabled('cluster3d'))) return undefined;
+    return isEnabled('fixtures') ? startScene3dWithHook(stage) : startScene3d(stage);
   }, []);
 
   const toBottom = () => {

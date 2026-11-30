@@ -1,0 +1,281 @@
+import {
+  BoxGeometry,
+  BufferGeometry,
+  CircleGeometry,
+  Color,
+  ConeGeometry,
+  CylinderGeometry,
+  DirectionalLight,
+  EdgesGeometry,
+  Float32BufferAttribute,
+  Fog,
+  Group,
+  HemisphereLight,
+  Line,
+  LineBasicMaterial,
+  LineDashedMaterial,
+  LineSegments,
+  Mesh,
+  MeshStandardMaterial,
+  OctahedronGeometry,
+  Scene,
+  TorusGeometry,
+  Vector3,
+} from 'three';
+
+import type { SceneLayout, Vec3 } from '@/lib/scene/layout';
+
+import type { Palette } from './palette';
+
+/**
+ * Builds the static cluster from the shared layout (stage-4 Task 7, design doc §9): ground and hex
+ * grid, node platforms with kubelets, the control plane and its components, pods, and markers. A
+ * port of the concept page; geometries and materials are shared between objects of one kind, and
+ * every one of them is freed by `dispose`.
+ */
+
+type Tier = 'high' | 'low';
+
+/** High gets soft shadows; low gets none (design doc §10). The frame-time probe comes in 4e. */
+export function pickTier(caps: { maxSamples: number; maxTextureSize: number }): Tier {
+  return caps.maxSamples >= 4 && caps.maxTextureSize >= 8192 ? 'high' : 'low';
+}
+
+interface SceneObjects {
+  scene: Scene;
+  nodes: Map<string, Group>;
+  components: Map<string, Mesh>;
+  pods: Map<string, Mesh>;
+  /** Keyed `certificate/<id>` and `achievement/<id>`. */
+  markers: Map<string, Mesh>;
+  links: Line[];
+  /** Points the camera must keep in view (platform corners, tops of things). */
+  extent: Vec3[];
+  dispose: () => void;
+}
+
+const PLATFORM_HEIGHT = 0.7;
+const FADED = 0.45;
+/** The concept ran on three.js r128's legacy lights; r155 and later need pi times the intensity. */
+const LEGACY = Math.PI;
+const GRID = { cell: 1.7, dx: 3.4, dz: 2.95, y: -0.58 };
+
+/** The six corners of a three.js hex (a 6-sided cylinder), which sit on the z axis first. */
+const corners = (radius: number): [number, number][] =>
+  Array.from({ length: 6 }, (_, i) => {
+    const angle = (i * Math.PI) / 3;
+    return [radius * Math.sin(angle), radius * Math.cos(angle)];
+  });
+
+export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): SceneObjects {
+  const owned = new Set<{ dispose: () => void }>();
+  const own = <T extends { dispose: () => void }>(resource: T): T => {
+    owned.add(resource);
+    return resource;
+  };
+  const shadows = tier === 'high';
+  const scene = new Scene();
+  scene.background = new Color(palette.bg);
+
+  const standard = (color: string, options: { opacity?: number; roughness?: number } = {}) =>
+    own(
+      new MeshStandardMaterial({
+        color,
+        roughness: options.roughness ?? 0.85,
+        transparent: options.opacity !== undefined,
+        opacity: options.opacity ?? 1,
+      }),
+    );
+  const glowing = (color: string, emissive: string, roughness: number, metalness: number) =>
+    own(new MeshStandardMaterial({ color, emissive, roughness, metalness }));
+
+  const material = {
+    platform: standard(palette.platform),
+    platformFaded: standard(palette.platform, { opacity: FADED }),
+    controlPlane: standard(palette.controlPlane),
+    edge: own(new LineBasicMaterial({ color: palette.platformEdge })),
+    edgeCordoned: own(new LineDashedMaterial({ color: palette.cordonedEdge, dashSize: 0.4, gapSize: 0.3 })),
+    kubelet: standard(palette.kubelet, { roughness: 0.6 }),
+    kubeletFaded: standard(palette.kubelet, { roughness: 0.6, opacity: 0.5 }),
+    link: own(new LineDashedMaterial({ color: palette.link, dashSize: 0.5, gapSize: 0.4 })),
+    component: glowing(palette.component, palette.componentGlow, 0.5, 0),
+    gold: glowing(palette.gold, palette.goldGlow, 0.32, 0.45),
+    podEdge: own(new LineBasicMaterial({ color: palette.podEdge, transparent: true, opacity: 0.6 })),
+  };
+  const podMaterials = new Map<string, MeshStandardMaterial>();
+  const podMaterial = (phase: string, faded: boolean) => {
+    const key = `${phase}/${String(faded)}`;
+    let found = podMaterials.get(key);
+    if (!found) {
+      const color =
+        phase === 'Running' ? palette.running : phase === 'Pending' ? palette.pending : palette.completed;
+      found = standard(color, { roughness: 0.55, ...(faded ? { opacity: FADED } : {}) });
+      podMaterials.set(key, found);
+    }
+    return found;
+  };
+
+  const hexes = new Map<number, { body: CylinderGeometry; edges: EdgesGeometry }>();
+  const hex = (radius: number) => {
+    let found = hexes.get(radius);
+    if (!found) {
+      const body = own(new CylinderGeometry(radius, radius, PLATFORM_HEIGHT, 6));
+      found = { body, edges: own(new EdgesGeometry(body)) };
+      hexes.set(radius, found);
+    }
+    return found;
+  };
+  const extent: Vec3[] = [];
+
+  /** A hex platform: body, then edges; cordoned ones are faded with dashed gold edges. */
+  function platform(at: Vec3, radius: number, cordoned: boolean, body = material.platform) {
+    const geometry = hex(radius);
+    const group = new Group();
+    group.position.set(...at);
+    const mesh = new Mesh(geometry.body, cordoned ? material.platformFaded : body);
+    mesh.castShadow = shadows && !cordoned;
+    mesh.receiveShadow = true;
+    const edge = new LineSegments(geometry.edges, cordoned ? material.edgeCordoned : material.edge);
+    if (cordoned) edge.computeLineDistances();
+    group.add(mesh, edge);
+    for (const [x, z] of corners(radius)) {
+      extent.push([at[0] + x, -PLATFORM_HEIGHT / 2, at[2] + z], [at[0] + x, PLATFORM_HEIGHT / 2, at[2] + z]);
+    }
+    scene.add(group);
+    return group;
+  }
+
+  // Ground and its faint hex grid (one merged line mesh, not one per cell).
+  const ground = new Mesh(own(new CircleGeometry(70, 6)), standard(palette.ground, { roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.6;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // Lights: the concept's sky and sun.
+  scene.add(new HemisphereLight(palette.sky, palette.bg, 0.7 * LEGACY));
+  // Owned too: disposing the light frees its shadow map (and the map's depth texture).
+  const sun = own(new DirectionalLight(palette.sun, 0.85 * LEGACY));
+  sun.position.set(-12, 26, 14);
+  if (shadows) {
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30 });
+  }
+  scene.add(sun);
+
+  const nodes = new Map<string, Group>();
+  const links: Line[] = [];
+  for (const node of layout.nodes) {
+    const group = platform(node.position, node.radius, node.cordoned);
+    const kubelet = new Mesh(
+      own(new CylinderGeometry(0.35, 0.35, 0.5, 6)),
+      node.cordoned ? material.kubeletFaded : material.kubelet,
+    );
+    kubelet.position.set(
+      node.kubelet[0] - node.position[0],
+      node.kubelet[1],
+      node.kubelet[2] - node.position[2],
+    );
+    kubelet.castShadow = shadows && !node.cordoned;
+    group.add(kubelet);
+    nodes.set(node.name, group);
+    if (!node.cordoned) {
+      const points = [new Vector3(0, 0.45, 0), new Vector3(node.kubelet[0], 0.45, node.kubelet[2])];
+      const link = new Line(own(new BufferGeometry().setFromPoints(points)), material.link);
+      link.computeLineDistances();
+      scene.add(link);
+      links.push(link);
+    }
+  }
+
+  const { controlPlane } = layout;
+  platform(controlPlane.position, controlPlane.radius, false, material.controlPlane);
+  const shapes = {
+    prism: () => new CylinderGeometry(1.1, 1.1, 2.4, 6),
+    cylinder: () => new CylinderGeometry(0.72, 0.72, 1.3, 20),
+    octahedron: () => new OctahedronGeometry(0.85),
+    torus: () => new TorusGeometry(0.65, 0.24, 10, 6),
+  };
+  const components = new Map<string, Mesh>();
+  for (const component of controlPlane.components) {
+    const mesh = new Mesh(own(shapes[component.shape]()), material.component);
+    mesh.position.set(...component.position);
+    if (component.shape === 'torus') mesh.rotation.x = Math.PI / 2;
+    mesh.castShadow = shadows;
+    scene.add(mesh);
+    components.set(component.name, mesh);
+    extent.push([component.position[0], component.position[1] + 1.2, component.position[2]]);
+  }
+
+  const podGeometry = own(new BoxGeometry(1, 1, 1));
+  const podEdges = own(new EdgesGeometry(podGeometry));
+  const pods = new Map<string, Mesh>();
+  for (const pod of layout.pods) {
+    const mesh = new Mesh(podGeometry, podMaterial(pod.phase, pod.faded));
+    mesh.position.set(...pod.position);
+    mesh.scale.setScalar(pod.size);
+    mesh.castShadow = shadows && !pod.faded;
+    mesh.add(new LineSegments(podEdges, material.podEdge));
+    scene.add(mesh);
+    pods.set(pod.slug, mesh);
+    extent.push([pod.position[0], pod.position[1] + pod.size / 2, pod.position[2]]);
+  }
+
+  const coin = own(new CylinderGeometry(0.55, 0.55, 0.14, 6));
+  const cone = own(new ConeGeometry(0.32, 0.8, 6));
+  const markers = new Map<string, Mesh>();
+  for (const marker of layout.markers) {
+    const mesh = new Mesh(marker.kind === 'certificate' ? coin : cone, material.gold);
+    mesh.position.set(...marker.position);
+    if (marker.kind === 'certificate') mesh.rotation.x = Math.PI / 2;
+    mesh.castShadow = shadows;
+    scene.add(mesh);
+    markers.set(`${marker.kind}/${marker.id}`, mesh);
+  }
+
+  scene.add(grid(extent, own(new LineBasicMaterial({ color: palette.grid })), own));
+  // Fog fades the ground's far edge; Scene3D sets its range from the camera distance.
+  scene.fog = new Fog(palette.bg, 48, 90);
+
+  return {
+    scene,
+    nodes,
+    components,
+    pods,
+    markers,
+    links,
+    extent,
+    dispose: () => {
+      for (const resource of owned) resource.dispose();
+      owned.clear();
+      scene.clear();
+    },
+  };
+}
+
+/** Hex cells on the ground out past the cluster's reach, as one set of line segments. */
+function grid(
+  extent: Vec3[],
+  lines: LineBasicMaterial,
+  own: <T extends { dispose: () => void }>(resource: T) => T,
+): LineSegments {
+  const reach = Math.max(30, ...extent.map(([x, , z]) => Math.hypot(x, z) + 4));
+  const steps = Math.ceil(reach / GRID.dz) + 1;
+  const outline = corners(GRID.cell);
+  const positions: number[] = [];
+  for (let q = -2 * steps; q <= 2 * steps; q++) {
+    for (let r = -steps; r <= steps; r++) {
+      const x = GRID.dx * (q + r / 2);
+      const z = GRID.dz * r;
+      if (Math.hypot(x, z) > reach) continue;
+      outline.forEach(([ax, az], i) => {
+        const [bx, bz] = outline[(i + 1) % 6] ?? [ax, az];
+        positions.push(x + ax, GRID.y, z + az, x + bx, GRID.y, z + bz);
+      });
+    }
+  }
+  const geometry = own(new BufferGeometry());
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  return new LineSegments(geometry, lines);
+}
