@@ -268,6 +268,11 @@ object list, 4b-6 labels and breadcrumbs.
 
 ### Task 6: ADR, dependency, flag, loader (#102)
 
+> As built (PR 4b-2): `canUse3d(win, enabled)` and `startScene3d(stage)` in `load.ts`, started from the
+> terminal island next to the map sync. `Scene3D.tsx` only starts a renderer and clears to the scene
+> background, mounted under the map, so the chunk, its budget, and its cleanup are real; the map stays
+> the view until Task 7 draws the cluster. A dependency-cruiser rule keeps three.js in `scene3d/`.
+
 - Files: `docs/adr/0006-plain-three-js.md` (numbers and test setup from design §4; ADR 0002's library
   choice marked superseded with a link), `package.json` (`three` `0.187.0` exact, `@types/three` matching),
   `src/config/features.ts` (`cluster3d`), `src/components/cluster/scene3d/load.ts`

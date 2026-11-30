@@ -69,6 +69,9 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
 - **In sync:** the selection follows any command, click, or link, and `get pods -l skill=<name>` dims the
   pods that didn't use it.
 - **Phones** keep the node cards.
+- **3D scene (behind the `cluster3d` flag):** from 1024x700 with WebGL2, the scene loads lazily under the
+  map. It draws the cluster from the next PRs on; until then the map stays the view. Smaller screens,
+  browsers without WebGL2, and a scene that fails to load keep the 2D map.
 
 Everything stays reachable without typing (clickable map, command chips, plain view), works from 320px to
 2560px, and respects reduced motion.
@@ -78,6 +81,8 @@ Everything stays reachable without typing (clickable map, command chips, plain v
 Astro 7 (static output) · React 19 islands · nanostores for shared island state · TypeScript 6 (strict) · Tailwind CSS 4 with CSS-variable
 design tokens · self-hosted Inter and JetBrains Mono (Fontsource) · Lucide icons · Vitest 5 · Playwright 1.65 + axe ·
 Lighthouse CI · GitHub Pages. Choices and version pins: [ADR-0001](docs/adr/0001-stack-and-tooling.md).
+The 3D scene uses three.js 0.187.0 from npm in a lazy chunk with its own budget
+([ADR-0006](docs/adr/0006-plain-three-js.md)).
 
 ## Architecture
 

@@ -6,6 +6,8 @@ export interface Measured {
   islandBytes: number;
   /** Everything the dashboard page runs at startup (all scripts and their static imports). */
   startupBytes: number;
+  /** The lazy 3D scene chunk and what it imports beyond startup (stage-4 Task 6). */
+  sceneBytes: number;
   /** Startup scripts per production page, keyed by its path in `dist/`. */
   pages: Record<string, number>;
 }
@@ -44,6 +46,27 @@ export function staticImports(code: string): string[] {
   return found.filter((m) => code[m.index - 1] !== '.').map((m) => String(m[1]));
 }
 
+/**
+ * Dynamic `import()` specifiers: chunks that load later, on demand. Quotes or a plain template literal
+ * (the minifier writes import(`./x.js`)).
+ */
+export function dynamicImports(code: string): string[] {
+  return [...code.matchAll(/\bimport\(\s*(["'`])([^"'`$]+)\1\s*\)/g)].map((m) => String(m[2]));
+}
+
+/**
+ * The lazy chunks whose URL matches `match`, imported dynamically from `startup`, and everything they
+ * import statically that startup doesn't already load (the shared React runtime, for one).
+ */
+export function lazyGraph(startup: string[], match: RegExp, read: (url: string) => string): string[] {
+  const entries = startup.flatMap((url) =>
+    dynamicImports(read(url))
+      .map((spec) => new URL(spec, `https://site${url}`).pathname)
+      .filter((path) => match.test(path)),
+  );
+  return collectGraph(entries, read).filter((url) => !startup.includes(url));
+}
+
 /** URLs reachable from `entries` through static imports, each once, in the order they are found. */
 export function collectGraph(entries: string[], read: (url: string) => string): string[] {
   const seen: string[] = [];
@@ -66,6 +89,11 @@ export function checkBudgets(measured: Measured, budgets: Budgets): string[] {
   if (measured.startupBytes > budgets.startupBytes)
     problems.push(
       `dashboard startup is ${String(measured.startupBytes)} bytes gzipped, over the ${String(budgets.startupBytes)} budget`,
+    );
+  if (measured.sceneBytes === 0) problems.push('the 3D scene chunk was not found in the dashboard build');
+  else if (measured.sceneBytes > budgets.sceneBytes)
+    problems.push(
+      `3D scene chunk is ${String(measured.sceneBytes)} bytes gzipped, over the ${String(budgets.sceneBytes)} budget`,
     );
   for (const [page, bytes] of Object.entries(measured.pages)) {
     const limit = budgets.pages[page];

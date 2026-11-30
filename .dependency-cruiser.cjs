@@ -20,7 +20,7 @@ module.exports = {
         're-exports Zod, so content schemas use the same Zod as Astro.',
       from: { path: '^src/lib/' },
       to: {
-        path: ['^src/(components|layouts|pages)/', '(^|/)node_modules/(react|react-dom|astro)/'],
+        path: ['^src/(components|layouts|pages)/', '(^|/)node_modules/(react|react-dom|astro|three)/'],
         pathNot: '(^|/)node_modules/astro/dist/zod\\.js$',
       },
     },
@@ -30,6 +30,13 @@ module.exports = {
       comment: 'Components and layouts must not import routes.',
       from: { path: '^src/(components|layouts)/' },
       to: { path: '^src/pages/' },
+    },
+    {
+      name: 'three-only-in-scene3d',
+      severity: 'error',
+      comment: 'three.js code lives only in src/components/cluster/scene3d/ (ADR 0006).',
+      from: { pathNot: '^src/components/cluster/scene3d/' },
+      to: { path: '(^|/)node_modules/three/' },
     },
     {
       name: 'config-is-leaf',

@@ -14,6 +14,11 @@ export const defaultFeatures = {
    * build only, never in previews or releases.
    */
   fixtures: false,
+  /**
+   * The 3D cluster scene (stage-4 Task 6, ADR 0006): a lazy chunk on screens from 1024x700 with
+   * WebGL2; everyone else keeps the 2D map. On in previews, off in production until approved.
+   */
+  cluster3d: false,
   bootSequence: false,
   chaosMode: false,
 } as const satisfies Record<string, boolean>;

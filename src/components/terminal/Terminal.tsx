@@ -4,9 +4,11 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { startDeepLinks } from '@/components/cluster/deep-link';
 import { startMapSync } from '@/components/cluster/map-sync';
 import { startPageRunLinks } from '@/components/cluster/page-run-links';
+import { canUse3d, startScene3d } from '@/components/cluster/scene3d/load';
 import { button, chip } from '@/components/ui/recipes';
 import { useDesk, useHydrated } from '@/components/ui/useDesk';
 import { usePager } from '@/components/ui/usePager';
+import { isEnabled } from '@/config/features';
 import type { CommandContext, CommandResult } from '@/lib/commands/types';
 import { seedTerminal, setRunContext } from '@/lib/state/run';
 import { $snapshot, loadSnapshot } from '@/lib/state/snapshot-loader';
@@ -94,6 +96,11 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
   useEffect(() => {
     const map = document.querySelector('[data-cluster-map]');
     return map ? startMapSync(map) : undefined;
+  }, []);
+  // The lazy 3D scene, only where it can run (stage-4 Task 6); everyone else keeps the map.
+  useEffect(() => {
+    const stage = document.querySelector<HTMLElement>('[data-renderer]');
+    return stage && canUse3d(window, isEnabled('cluster3d')) ? startScene3d(stage) : undefined;
   }, []);
 
   const toBottom = () => {

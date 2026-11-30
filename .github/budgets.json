@@ -1,7 +1,8 @@
 {
-  "$comment": "Gzipped JavaScript budgets, checked by .github/scripts/check-budgets.mjs. islandBytes: the dashboard's island code without the shared react-runtime chunk; startupBytes: everything the dashboard runs at startup. Both re-baselined in stage-4 Task 4 (the 2D map) to the measured 21451 and 91289 plus 10%; the island grew about 1.9 KB since Stage 3 (the scene commands and map-sync). pages: production startup scripts at their v0.3.0 values, except plain/index.html, raised in stage-3 Task 8 to 2164 plus 10% when the contact helpers became a shared chunk. The 3D chunk gets its own budget in 4b.",
+  "$comment": "Gzipped JavaScript budgets, checked by .github/scripts/check-budgets.mjs. islandBytes: the dashboard's island code without the shared react-runtime chunk; startupBytes: everything the dashboard runs at startup. Both re-baselined in stage-4 Task 4 (the 2D map) to the measured 21451 and 91289 plus 10%; the island grew about 1.9 KB since Stage 3 (the scene commands and map-sync). pages: production startup scripts at their v0.3.0 values, except plain/index.html, raised in stage-3 Task 8 to 2164 plus 10% when the contact helpers became a shared chunk. sceneBytes: the lazy 3D scene chunk (three.js plus our scene code, stage-4 Task 6, ADR 0006), set to the 141 KB measured for three.js plus 10%, about 155 KB.",
   "islandBytes": 23596,
   "startupBytes": 100418,
+  "sceneBytes": 158720,
   "pages": {
     "index.html": 0,
     "plain/index.html": 2380

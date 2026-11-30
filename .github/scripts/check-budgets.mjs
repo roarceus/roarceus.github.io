@@ -1,13 +1,20 @@
 // JavaScript budgets (stage-3 plan, Task 6c): `node .github/scripts/check-budgets.mjs dist dist-dashboard`.
 // Measures, gzipped: the dashboard's island code (components and renderers with their static imports,
-// minus the shared react-runtime chunk), everything the dashboard runs at startup, and the startup
+// minus the shared react-runtime chunk), everything the dashboard runs at startup, the lazy 3D scene
+// chunk (stage-4 Task 6), and the startup
 // scripts of the production home and plain pages. Fails over the limits in .github/budgets.json.
 // `--print` only prints the measurements as JSON (for setting the budgets).
 import { appendFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
-import { checkBudgets, collectGraph, islandEntries, startupScripts } from '../../src/lib/perf/budgets.ts';
+import {
+  checkBudgets,
+  collectGraph,
+  islandEntries,
+  lazyGraph,
+  startupScripts,
+} from '../../src/lib/perf/budgets.ts';
 
 const args = process.argv.slice(2);
 const print = args.includes('--print');
@@ -20,9 +27,11 @@ if (!prod || !dashboard) {
 const gz = (text) => gzipSync(text, { level: 9 }).length;
 const reader = (dir) => (url) => readFileSync(join(dir, url.replace(/^\//, '')), 'utf8');
 const sum = (dir, urls) => urls.reduce((total, url) => total + gz(reader(dir)(url)), 0);
+const startupGraph = (dir, page) =>
+  collectGraph(startupScripts(readFileSync(join(dir, page), 'utf8')).entries, reader(dir));
 const startup = (dir, page) => {
-  const { entries, inline } = startupScripts(readFileSync(join(dir, page), 'utf8'));
-  return sum(dir, collectGraph(entries, reader(dir))) + inline.reduce((t, body) => t + gz(body), 0);
+  const { inline } = startupScripts(readFileSync(join(dir, page), 'utf8'));
+  return sum(dir, startupGraph(dir, page)) + inline.reduce((t, body) => t + gz(body), 0);
 };
 
 const home = readFileSync(join(dashboard, 'index.html'), 'utf8');
@@ -32,6 +41,11 @@ const island = collectGraph(islandEntries(home), reader(dashboard)).filter(
 const measured = {
   islandBytes: sum(dashboard, island),
   startupBytes: startup(dashboard, 'index.html'),
+  // The lazy 3D scene (stage-4 Task 6): three.js and our scene code, beyond what startup loads.
+  sceneBytes: sum(
+    dashboard,
+    lazyGraph(startupGraph(dashboard, 'index.html'), /\/Scene3D\./, reader(dashboard)),
+  ),
   pages: Object.fromEntries(['index.html', 'plain/index.html'].map((page) => [page, startup(prod, page)])),
 };
 
@@ -44,6 +58,7 @@ const budgets = JSON.parse(readFileSync(new URL('../budgets.json', import.meta.u
 const rows = [
   ['Dashboard island code (no React runtime)', measured.islandBytes, budgets.islandBytes],
   ['Dashboard startup, all scripts', measured.startupBytes, budgets.startupBytes],
+  ['3D scene chunk (lazy)', measured.sceneBytes, budgets.sceneBytes],
   ...Object.entries(measured.pages).map(([page, bytes]) => [
     `Production ${page}`,
     bytes,

@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkBudgets, collectGraph, islandEntries, startupScripts, staticImports } from './budgets';
+import {
+  checkBudgets,
+  collectGraph,
+  dynamicImports,
+  islandEntries,
+  lazyGraph,
+  startupScripts,
+  staticImports,
+} from './budgets';
 
 const PAGE = `<!doctype html><html><head>
 <script type="application/ld+json">{"@type":"Person"}</script>
@@ -79,10 +87,48 @@ describe('collectGraph', () => {
   });
 });
 
+describe('dynamicImports', () => {
+  it('reads the template literals the minifier writes', () => {
+    expect(dynamicImports('R=()=>t(()=>import(`./Scene3D.Cm.js`),__vite__mapDeps([0,1]))')).toEqual([
+      './Scene3D.Cm.js',
+    ]);
+  });
+
+  it('finds only dynamic import() specifiers', () => {
+    const code = `import{a}from"./a.js";const s=()=>import("./Scene3D.B.js"),c=()=>import('./c.js');`;
+    expect(dynamicImports(code)).toEqual(['./Scene3D.B.js', './c.js']);
+  });
+});
+
+// The 3D scene is a lazy chunk with its own budget (stage-4 Task 6): what it loads beyond startup.
+describe('lazyGraph', () => {
+  const files: Record<string, string> = {
+    '/assets/Terminal.js':
+      'import"./react-runtime.A.js";const s=()=>import("./Scene3D.B.js"),c=()=>import("./Contact.C.js")',
+    '/assets/react-runtime.A.js': '',
+    '/assets/Scene3D.B.js': 'import"./three.D.js";import"./react-runtime.A.js"',
+    '/assets/three.D.js': '',
+    '/assets/Contact.C.js': '',
+  };
+
+  it('collects the matching lazy chunk and its imports, minus what startup already loads', () => {
+    const startup = ['/assets/Terminal.js', '/assets/react-runtime.A.js'];
+    expect(lazyGraph(startup, /\/Scene3D\./, (url) => files[url] ?? '')).toEqual([
+      '/assets/Scene3D.B.js',
+      '/assets/three.D.js',
+    ]);
+  });
+
+  it('is empty when nothing imports a matching chunk', () => {
+    expect(lazyGraph(['/assets/react-runtime.A.js'], /\/Scene3D\./, (url) => files[url] ?? '')).toEqual([]);
+  });
+});
+
 describe('checkBudgets', () => {
   const budgets = {
     islandBytes: 61440,
     startupBytes: 80000,
+    sceneBytes: 158720,
     pages: { 'index.html': 1000, 'plain/index.html': 500 },
   };
 
@@ -90,6 +136,7 @@ describe('checkBudgets', () => {
     const measured = {
       islandBytes: 61440,
       startupBytes: 79999,
+      sceneBytes: 158720,
       pages: { 'index.html': 1000, 'plain/index.html': 0 },
     };
     expect(checkBudgets(measured, budgets)).toEqual([]);
@@ -99,12 +146,26 @@ describe('checkBudgets', () => {
     const measured = {
       islandBytes: 61441,
       startupBytes: 80001,
+      sceneBytes: 158721,
       pages: { 'index.html': 1200, 'plain/index.html': 500 },
     };
     expect(checkBudgets(measured, budgets)).toEqual([
       'island code is 61441 bytes gzipped, over the 61440 budget',
       'dashboard startup is 80001 bytes gzipped, over the 80000 budget',
+      '3D scene chunk is 158721 bytes gzipped, over the 158720 budget',
       'index.html scripts are 1200 bytes gzipped, over the 1000 budget',
+    ]);
+  });
+
+  it('fails when the 3D scene chunk is missing from the build', () => {
+    const measured = {
+      islandBytes: 0,
+      startupBytes: 0,
+      sceneBytes: 0,
+      pages: { 'index.html': 0, 'plain/index.html': 0 },
+    };
+    expect(checkBudgets(measured, budgets)).toEqual([
+      'the 3D scene chunk was not found in the dashboard build',
     ]);
   });
 
@@ -112,6 +173,7 @@ describe('checkBudgets', () => {
     const measured = {
       islandBytes: 0,
       startupBytes: 0,
+      sceneBytes: 1,
       pages: { 'index.html': 0, 'plain/index.html': 0, 'new.html': 5 },
     };
     expect(checkBudgets(measured, budgets)).toEqual(['new.html has no budget in .github/budgets.json']);
