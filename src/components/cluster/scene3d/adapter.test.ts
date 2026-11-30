@@ -122,6 +122,21 @@ describe('connectScene selection', () => {
     expect(invalidate).toHaveBeenCalled();
   });
 
+  it('lifts and grows the selected pod so a small one stands out, and sets it back after', () => {
+    const { selection, mesh } = setup();
+    // The fake pods start at the origin with size 1.
+    const api = mesh('pods', 'api');
+    selection.set({ kind: 'pod', name: 'api' });
+    expect(bodyOf(api).emissiveIntensity).toBeGreaterThanOrEqual(0.5);
+    expect(api.position.y).toBeGreaterThan(0);
+    expect([api.position.x, api.position.z]).toEqual([0, 0]);
+    expect(api.scale.x).toBeGreaterThan(1);
+    selection.set({ kind: 'pod', name: 'web' });
+    expect(api.position.y).toBe(0);
+    expect(api.scale.x).toBe(1);
+    expect(mesh('pods', 'web').position.y).toBeGreaterThan(0);
+  });
+
   it('keeps a cordoned node faded and dashed when selected', () => {
     const { selection, node } = setup();
     selection.set({ kind: 'node', name: 'oldco' });

@@ -18,8 +18,14 @@ import type { Group, Material } from 'three';
 
 /** The map's `[data-dimmed]` opacity. */
 const DIMMED = 0.25;
-/** How much accent a selected pod glows: enough to find a small pod, not enough to hide its phase. */
-const POD_GLOW = 0.35;
+/**
+ * A selected pod glows, rises, and grows a little, so even a small grey one stands out at 1024x700
+ * (the faint tint we tried first was easy to miss). Its phase color still shows through the glow.
+ */
+const POD_GLOW = 0.5;
+/** How far a selected pod rises, in pod sizes, and how much it grows. */
+const POD_LIFT = 0.35;
+const POD_GROW = 1.15;
 
 type Kind = 'node' | 'component' | 'pod' | 'marker';
 
@@ -27,7 +33,7 @@ interface Target {
   kind: Kind;
   body: Mesh;
   edge: LineSegments | undefined;
-  base: { body: Material; edge: Material | undefined; castShadow: boolean };
+  base: { body: Material; edge: Material | undefined; castShadow: boolean; y: number; scale: number };
 }
 
 interface Stores {
@@ -67,6 +73,8 @@ function targets(objects: Pick<SceneObjects, 'nodes' | 'components' | 'pods' | '
         body: body.material as Material,
         edge: edge?.material as Material,
         castShadow: body.castShadow,
+        y: body.position.y,
+        scale: body.scale.x,
       },
     });
   };
@@ -140,6 +148,14 @@ export function connectScene(
       target.edge.material = variant(target.base.edge, target.kind, 'edge', on, dim);
     }
     target.body.castShadow = target.base.castShadow && !dim;
+    if (target.kind === 'pod') place(target, on);
+  }
+
+  /** Lifts and grows a selected pod; puts it back otherwise. */
+  function place(target: Target, on: boolean): void {
+    const { y, scale } = target.base;
+    target.body.position.y = on ? y + scale * POD_LIFT : y;
+    target.body.scale.setScalar(on ? scale * POD_GROW : scale);
   }
 
   const select = (value: Selection | undefined) => {
@@ -177,6 +193,7 @@ export function connectScene(
         target.body.material = target.base.body;
         if (target.edge && target.base.edge) target.edge.material = target.base.edge;
         target.body.castShadow = target.base.castShadow;
+        if (target.kind === 'pod') place(target, false);
       }
       for (const material of made.values()) material.dispose();
       made.clear();

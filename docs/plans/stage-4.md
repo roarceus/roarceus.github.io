@@ -312,8 +312,8 @@ object list, 4b-6 labels and breadcrumbs.
 > As built (PR 4b-4, #124): `connectScene(objects, { palette, podSkills, initial, invalidate })` returns
 > `{ state, stop }` (`state` feeds the `fixtures` hook). The selected object moves onto a variant of its
 > shared material (node: `--scene-platform-selected` body and `--accent-soft` edges, dashes kept on
-> cordoned eras; pod: phase color kept, accent outline and a faint glow; components and markers: accent
-> glow); filtered-out pods drop to the map's 25%. Marker keys are now `kind:id`, like the map's
+> cordoned eras; pod: accent outline, a 0.5 accent glow over its phase color, lifted and 15% larger,
+> since the faint tint first tried was easy to miss in the preview; components and markers: accent glow); filtered-out pods drop to the map's 25%. Marker keys are now `kind:id`, like the map's
 > `data-object`. `startScene3d` runs for the page's life with the flag on: a 250 ms debounced
 > `matchMedia` switch, `$sceneMode` (`3d`, or `2d` for `size`, `lost`, `error`), and the notice in
 > `ClusterStage.astro`, announced once through the terminal's live region (`announce`). Choice (approved
