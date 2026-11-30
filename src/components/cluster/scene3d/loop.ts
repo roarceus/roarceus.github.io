@@ -1,0 +1,76 @@
+/**
+ * Render on demand (stage-4 Task 7, design doc §10): a frame is drawn only after `invalidate()`
+ * (and once at the start), several requests in one frame draw once, and nothing is drawn while the
+ * tab is hidden. When the tab shows again, a request made while it was hidden draws then.
+ */
+interface Loop {
+  /** Something changed: draw on the next frame. */
+  invalidate: () => void;
+  /** Stop drawing (a fallback to the 2D map) until `resume()`. */
+  pause: () => void;
+  resume: () => void;
+  /** Stop for good and remove the listener. */
+  dispose: () => void;
+}
+
+interface LoopDeps {
+  doc?: Pick<Document, 'hidden' | 'addEventListener' | 'removeEventListener'>;
+  raf?: (fn: FrameRequestCallback) => number;
+  caf?: (id: number) => void;
+}
+
+export function startLoop(
+  draw: () => void,
+  {
+    doc = document,
+    raf = (fn) => requestAnimationFrame(fn),
+    caf = (id) => {
+      cancelAnimationFrame(id);
+    },
+  }: LoopDeps = {},
+): Loop {
+  let frame: number | undefined;
+  let dirty = true;
+  let paused = false;
+  let disposed = false;
+
+  const schedule = () => {
+    if (frame !== undefined || !dirty || paused || disposed || doc.hidden) return;
+    frame = raf(() => {
+      frame = undefined;
+      dirty = false;
+      draw();
+    });
+  };
+  const cancel = () => {
+    if (frame === undefined) return;
+    caf(frame);
+    frame = undefined;
+  };
+  const onVisibility = () => {
+    if (doc.hidden) cancel();
+    else schedule();
+  };
+  doc.addEventListener('visibilitychange', onVisibility);
+  schedule();
+
+  return {
+    invalidate: () => {
+      dirty = true;
+      schedule();
+    },
+    pause: () => {
+      paused = true;
+      cancel();
+    },
+    resume: () => {
+      paused = false;
+      schedule();
+    },
+    dispose: () => {
+      disposed = true;
+      cancel();
+      doc.removeEventListener('visibilitychange', onVisibility);
+    },
+  };
+}

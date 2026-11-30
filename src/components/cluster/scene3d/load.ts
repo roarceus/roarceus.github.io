@@ -31,7 +31,8 @@ export function canUse3d(win: Window, enabled: boolean): boolean {
 /**
  * Mounts the scene into the stage's `[data-scene-slot]`, under the map. Resolves to an unmount
  * function, or `undefined` when there's no slot, the chunk fails to load, or `stopped()` turned true
- * while it loaded. While the scene runs, the stage has `data-scene3d="ready"`.
+ * while it loaded. Once the scene has drawn, the stage has `data-scene3d="ready"` and
+ * `data-renderer="webgl"`, and its CSS hides the 2D map.
  */
 export async function mountScene(
   stage: HTMLElement,
@@ -50,7 +51,7 @@ export async function mountScene(
   const container = document.createElement('div');
   container.dataset.scene3d = '';
   container.className = 'absolute inset-0';
-  // First in the slot, so the map (still the clickable view until Task 7) paints on top.
+  // First in the slot, under the map, which stays the view until the scene has drawn the cluster.
   slot.prepend(container);
   const root = createRoot(container);
   let mounted = true;
@@ -60,11 +61,14 @@ export async function mountScene(
     root.unmount();
     container.remove();
     delete stage.dataset.scene3d;
+    stage.dataset.renderer = 'svg';
   };
   root.render(
     createElement(module.default, {
       onReady: () => {
-        if (mounted) stage.dataset.scene3d = 'ready';
+        if (!mounted) return;
+        stage.dataset.scene3d = 'ready';
+        stage.dataset.renderer = 'webgl';
       },
       // After the current render, since React can't unmount a root while it renders it.
       onError: () => {
@@ -91,5 +95,30 @@ export function startScene3d(stage: HTMLElement, load: () => Promise<SceneModule
     // committing, so the scene goes after the current task.
     const done = unmount;
     if (done) queueMicrotask(done);
+  };
+}
+
+/**
+ * `startScene3d` for the `fixtures` build: also puts `window.__scene3d` up, so the e2e test can stop
+ * and restart the scene in place and read the memory each mount reports (stage-4 Task 7).
+ */
+export function startScene3dWithHook(
+  stage: HTMLElement,
+  load: () => Promise<SceneModule> = loadScene,
+): () => void {
+  let stop = startScene3d(stage, load);
+  window.__scene3d = {
+    start: () => {
+      stop();
+      stop = startScene3d(stage, load);
+    },
+    stop: () => {
+      stop();
+    },
+    memory: [],
+  };
+  return () => {
+    stop();
+    delete window.__scene3d;
   };
 }

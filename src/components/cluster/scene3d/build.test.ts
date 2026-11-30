@@ -1,0 +1,173 @@
+import { BufferGeometry, Color, DirectionalLight, LineDashedMaterial, Material } from 'three';
+import { describe, expect, it } from 'vitest';
+
+import type { SceneLayout } from '@/lib/scene/layout';
+
+import { buildScene, pickTier } from './build';
+
+import type { Palette } from './palette';
+import type { Mesh, MeshStandardMaterial, Object3D } from 'three';
+
+const palette: Palette = {
+  bg: '#000001',
+  ground: '#000002',
+  grid: '#000003',
+  platform: '#000004',
+  platformEdge: '#000005',
+  controlPlane: '#000006',
+  component: '#000007',
+  componentGlow: '#000008',
+  kubelet: '#000009',
+  link: '#00000a',
+  running: '#00000b',
+  completed: '#00000c',
+  pending: '#000013',
+  gold: '#00000d',
+  goldGlow: '#00000e',
+  cordonedEdge: '#00000f',
+  podEdge: '#000010',
+  sky: '#000011',
+  sun: '#000012',
+};
+
+const layout: SceneLayout = {
+  nodes: [
+    { name: 'acme', position: [8, 0, 0], radius: 4.2, cordoned: false, kubelet: [4.6, 0.6, 0] },
+    { name: 'oldco', position: [-18, 0, 0], radius: 2.6, cordoned: true, kubelet: [-16, 0.6, 0] },
+  ],
+  controlPlane: {
+    position: [0, 0, 0],
+    radius: 4.8,
+    components: [
+      { name: 'kube-apiserver-control-plane', position: [0, 1.55, 0], shape: 'prism' },
+      { name: 'etcd-control-plane', position: [-2.4, 1, -1.3], shape: 'cylinder' },
+      { name: 'kube-scheduler-control-plane', position: [2.4, 1.3, -1.3], shape: 'octahedron' },
+      { name: 'kube-controller-manager-control-plane', position: [0, 1, 2.5], shape: 'torus' },
+    ],
+  },
+  pods: [
+    { slug: 'api', node: 'acme', position: [8, 0.85, 0], size: 1, phase: 'Running', faded: false },
+    { slug: 'site', node: 'acme', position: [9.4, 0.85, 0], size: 1, phase: 'Running', faded: false },
+    { slug: 'thesis', node: 'oldco', position: [-18, 0.75, 0], size: 0.8, phase: 'Completed', faded: true },
+    { slug: 'next', node: undefined, position: [3.6, 3.2, -2.7], size: 1, phase: 'Pending', faded: false },
+  ],
+  markers: [
+    { kind: 'certificate', id: 'cka', position: [3.3, 1.05, 2.2] },
+    { kind: 'achievement', id: 'award', position: [6, 0.8, 2] },
+  ],
+  labels: [],
+};
+
+const hex = (color: string) => new Color(color).getHex();
+const standard = (mesh: Mesh) => mesh.material as MeshStandardMaterial;
+const pod = (pods: Map<string, Mesh>, slug: string): Mesh => {
+  const found = pods.get(slug);
+  if (!found) throw new Error(`no pod ${slug}`);
+  return found;
+};
+
+function all<T>(root: Object3D, test: (o: Object3D) => o is Object3D & T): T[] {
+  const found: T[] = [];
+  root.traverse((o) => {
+    if (test(o)) found.push(o);
+  });
+  return found;
+}
+
+describe('buildScene', () => {
+  it('makes one object per node, component, pod, and marker, keyed by name', () => {
+    const objects = buildScene(layout, 'high', palette);
+    expect([...objects.nodes.keys()]).toEqual(['acme', 'oldco']);
+    expect(objects.components.size).toBe(4);
+    expect([...objects.pods.keys()]).toEqual(['api', 'site', 'thesis', 'next']);
+    expect([...objects.markers.keys()]).toEqual(['certificate/cka', 'achievement/award']);
+    expect(objects.pods.get('site')?.position.toArray()).toEqual([9.4, 0.85, 0]);
+    expect(objects.nodes.get('oldco')?.position.toArray()).toEqual([-18, 0, 0]);
+  });
+
+  it('colors pods by phase and fades the ones on cordoned nodes', () => {
+    const { pods } = buildScene(layout, 'high', palette);
+    const api = standard(pod(pods, 'api'));
+    const thesis = standard(pod(pods, 'thesis'));
+    expect(api.color.getHex()).toBe(hex(palette.running));
+    expect(api.opacity).toBe(1);
+    expect(thesis.color.getHex()).toBe(hex(palette.completed));
+    expect(thesis.opacity).toBeLessThan(1);
+    expect(thesis.transparent).toBe(true);
+    expect(pods.get('thesis')?.scale.x).toBe(0.8);
+    expect(standard(pod(pods, 'next')).color.getHex()).toBe(hex(palette.pending));
+  });
+
+  it('fades cordoned nodes and gives them dashed gold edges', () => {
+    const { nodes } = buildScene(layout, 'high', palette);
+    const edges = (name: string) =>
+      all(
+        nodes.get(name) as Object3D,
+        (o): o is Object3D & { material: Material } => 'isLineSegments' in o,
+      ).map((line) => line.material);
+    expect(edges('oldco')[0]).toBeInstanceOf(LineDashedMaterial);
+    expect((edges('oldco')[0] as LineDashedMaterial).color.getHex()).toBe(hex(palette.cordonedEdge));
+    expect(edges('acme')[0]).not.toBeInstanceOf(LineDashedMaterial);
+    const body = (name: string) => standard(nodes.get(name)?.children[0] as Mesh);
+    expect(body('oldco').opacity).toBeLessThan(1);
+    expect(body('acme').opacity).toBe(1);
+  });
+
+  it('links only live kubelets to the control plane', () => {
+    const { links } = buildScene(layout, 'high', palette);
+    expect(links).toHaveLength(1);
+  });
+
+  it('shares geometries and materials between objects of the same kind', () => {
+    const { pods } = buildScene(layout, 'high', palette);
+    const [api, site, thesis] = ['api', 'site', 'thesis'].map((slug) => pod(pods, slug));
+    expect(api?.geometry).toBe(thesis?.geometry);
+    expect(api?.material).toBe(site?.material);
+    expect(api?.material).not.toBe(thesis?.material);
+  });
+
+  it('casts soft shadows on the high tier and none on the low tier', () => {
+    const casts = (tier: 'high' | 'low') =>
+      all(buildScene(layout, tier, palette).scene, (o): o is Object3D => o.castShadow).length;
+    expect(casts('high')).toBeGreaterThan(0);
+    expect(casts('low')).toBe(0);
+    const sun = all(
+      buildScene(layout, 'high', palette).scene,
+      (o): o is DirectionalLight => o instanceof DirectionalLight,
+    );
+    expect(sun).toHaveLength(1);
+  });
+
+  it('frames the whole cluster: every platform corner is in the extent', () => {
+    const { extent } = buildScene(layout, 'high', palette);
+    const xs = extent.map(([x]) => x);
+    // three.js hexes have corners on the z axis, so their x reach is r * sin(60 degrees).
+    const reach = Math.sin(Math.PI / 3);
+    expect(Math.min(...xs)).toBeCloseTo(-18 - 2.6 * reach);
+    expect(Math.max(...xs)).toBeCloseTo(8 + 4.2 * reach);
+    expect(Math.max(...extent.map(([, y]) => y))).toBeGreaterThanOrEqual(3.2);
+  });
+
+  it('frees every geometry and material on dispose', () => {
+    const objects = buildScene(layout, 'high', palette);
+    const resources = new Set<BufferGeometry | Material>();
+    objects.scene.traverse((o) => {
+      if ('geometry' in o && o.geometry instanceof BufferGeometry) resources.add(o.geometry);
+      if ('material' in o && o.material instanceof Material) resources.add(o.material);
+    });
+    expect(resources.size).toBeGreaterThan(10);
+    const freed = new Set<unknown>();
+    for (const resource of resources) resource.addEventListener('dispose', () => freed.add(resource));
+    objects.dispose();
+    expect(freed.size).toBe(resources.size);
+    expect(objects.scene.children).toHaveLength(0);
+  });
+});
+
+describe('pickTier', () => {
+  it('is high with multisampling and large textures, low otherwise', () => {
+    expect(pickTier({ maxSamples: 4, maxTextureSize: 8192 })).toBe('high');
+    expect(pickTier({ maxSamples: 0, maxTextureSize: 16384 })).toBe('low');
+    expect(pickTier({ maxSamples: 8, maxTextureSize: 4096 })).toBe('low');
+  });
+});

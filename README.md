@@ -69,9 +69,10 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
 - **In sync:** the selection follows any command, click, or link, and `get pods -l skill=<name>` dims the
   pods that didn't use it.
 - **Phones** keep the node cards.
-- **3D scene (behind the `cluster3d` flag):** from 1024x700 with WebGL2, the scene loads lazily under the
-  map. It draws the cluster from the next PRs on; until then the map stays the view. Smaller screens,
-  browsers without WebGL2, and a scene that fails to load keep the 2D map.
+- **3D scene (behind the `cluster3d` flag):** from 1024x700 with WebGL2, the scene loads lazily and draws
+  the static cluster (platforms, control plane, pods, certificate and award markers) from the same layout
+  as the map, then the map fades out. Clicking, labels, and motion come in the next PRs. Smaller screens,
+  browsers without WebGL2, a scene that fails to load, and a lost WebGL context keep the 2D map.
 
 Everything stays reachable without typing (clickable map, command chips, plain view), works from 320px to
 2560px, and respects reduced motion.

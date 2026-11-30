@@ -2,7 +2,7 @@
 import { createElement, useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { canUse3d, mountScene, SCENE_QUERY, startScene3d } from './load';
+import { canUse3d, mountScene, SCENE_QUERY, startScene3d, startScene3dWithHook } from './load';
 
 import type { SceneModule } from './types';
 
@@ -81,10 +81,13 @@ describe('mountScene', () => {
     await vi.waitFor(() => {
       expect(root.dataset.scene3d).toBe('ready');
     });
+    // The scene is the view now; the stage's CSS hides the map.
+    expect(root.dataset.renderer).toBe('webgl');
     expect(slot.querySelector('[data-scene3d] canvas')).not.toBeNull();
     unmount?.();
     expect(slot.querySelector('[data-scene3d]')).toBeNull();
     expect(root.dataset.scene3d).toBeUndefined();
+    expect(root.dataset.renderer).toBe('svg');
   });
 
   it('keeps the 2D map when the chunk fails to load', async () => {
@@ -126,6 +129,29 @@ describe('mountScene', () => {
     });
     stop();
     expect(slot.querySelector('[data-scene3d]')).not.toBeNull();
+    await vi.waitFor(() => {
+      expect(slot.querySelector('[data-scene3d]')).toBeNull();
+    });
+  });
+
+  it('lets the fixtures build stop and restart the scene, and removes the hook on cleanup', async () => {
+    const { root, slot } = stage();
+    const cleanup = startScene3dWithHook(root, () => Promise.resolve(scene('ready')));
+    await vi.waitFor(() => {
+      expect(root.dataset.scene3d).toBe('ready');
+    });
+    window.__scene3d?.stop();
+    await vi.waitFor(() => {
+      expect(slot.querySelector('[data-scene3d]')).toBeNull();
+    });
+    window.__scene3d?.start();
+    await vi.waitFor(() => {
+      expect(root.dataset.scene3d).toBe('ready');
+    });
+    expect(slot.querySelectorAll('[data-scene3d]')).toHaveLength(1);
+    expect(window.__scene3d?.memory).toEqual([]);
+    cleanup();
+    expect(window.__scene3d).toBeUndefined();
     await vi.waitFor(() => {
       expect(slot.querySelector('[data-scene3d]')).toBeNull();
     });

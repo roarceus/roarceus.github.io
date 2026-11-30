@@ -12,7 +12,12 @@ const CSP_CONSOLE = /Content[- ]Security[- ]Policy|Refused to (?:execute|load|ap
  * not every engine logs them to the console, and a CSP console error is never excused by
  * `expectedConsoleError`.
  */
-export const test = base.extend<{ expectedConsoleError: RegExp | null; runtimeErrors: string[] }>({
+export const test = base.extend<{
+  expectedConsoleError: RegExp | null;
+  webgl: boolean;
+  runtimeErrors: string[];
+  noWebgl: undefined;
+}>({
   /**
    * Console errors a test causes on purpose (e.g. the browser's own "Failed to load resource" when
    * a mocked request fails). Each test opts in with exact patterns; everything else still fails.
@@ -20,6 +25,28 @@ export const test = base.extend<{ expectedConsoleError: RegExp | null; runtimeEr
   // One RegExp (use alternation for several): test.use() would read a two-item array as
   // [value, options].
   expectedConsoleError: [null, { option: true }],
+  /**
+   * `false` takes WebGL away (every canvas context request returns null), so the page keeps the
+   * 2D map: for specs about the map and the shell rather than the 3D scene (design doc stage-4 §13).
+   */
+  webgl: [true, { option: true }],
+  noWebgl: [
+    async ({ page, webgl }, use) => {
+      if (!webgl) {
+        await page.addInitScript(() => {
+          type GetContext = (this: HTMLCanvasElement, ...args: unknown[]) => unknown;
+          const proto = HTMLCanvasElement.prototype;
+          const getContext = Reflect.get(proto, 'getContext') as GetContext;
+          Reflect.set(proto, 'getContext', function (this: HTMLCanvasElement, ...args: unknown[]) {
+            if (typeof args[0] === 'string' && args[0].startsWith('webgl')) return null;
+            return getContext.apply(this, args);
+          });
+        });
+      }
+      await use(undefined);
+    },
+    { auto: true },
+  ],
   runtimeErrors: [
     async ({ page, expectedConsoleError }, use) => {
       const errors: string[] = [];

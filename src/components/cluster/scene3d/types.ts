@@ -12,3 +12,22 @@ export interface SceneProps {
 export interface SceneModule {
   default: ComponentType<SceneProps>;
 }
+
+interface Memory {
+  geometries: number;
+  textures: number;
+}
+
+/** One mount's GPU memory (renderer.info.memory): at the start, after the first frame, after cleanup. */
+interface SceneMemory {
+  baseline: Memory;
+  drawn: Memory;
+  freed: Memory;
+}
+
+declare global {
+  interface Window {
+    /** Test-only, in the `fixtures` build: e2e restarts the scene and reads its memory (Task 7). */
+    __scene3d?: { start: () => void; stop: () => void; memory: SceneMemory[] };
+  }
+}
