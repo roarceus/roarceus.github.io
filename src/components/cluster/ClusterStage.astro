@@ -51,12 +51,13 @@ const podLink = `link ${focusRing} inline-flex min-h-11 items-center break-all f
     <ClusterMap snapshot={snapshot} />
     <!--
       Shown when the 3D scene falls back to the map (stage-4 design doc §10); scene3d/load.ts fills it.
-      Silent itself: the terminal's live region announces it once.
+      Silent itself: the terminal's live region announces it once. Top left, since the legend floats
+      over the bottom left on the one-screen layout.
     -->
     <div
       data-scene-notice
       hidden
-      class="absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-border bg-surface-1 px-3 py-2 font-mono text-sm text-text"
+      class="absolute top-3 left-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-border bg-surface-1 px-3 py-2 font-mono text-sm text-text"
     >
       <p data-scene-notice-text></p>
       <button type="button" data-scene-retry class={button('secondary')}>
