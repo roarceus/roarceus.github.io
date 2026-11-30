@@ -41,12 +41,12 @@ export function pickTier(caps: { maxSamples: number; maxTextureSize: number }): 
   return caps.maxSamples >= 4 && caps.maxTextureSize >= 8192 ? 'high' : 'low';
 }
 
-interface SceneObjects {
+export interface SceneObjects {
   scene: Scene;
   nodes: Map<string, Group>;
   components: Map<string, Mesh>;
   pods: Map<string, Mesh>;
-  /** Keyed `certificate/<id>` and `achievement/<id>`. */
+  /** Keyed `certificate:<id>` and `achievement:<id>`, like the map's `data-object`. */
   markers: Map<string, Mesh>;
   links: Line[];
   /** Points the camera must keep in view (platform corners, tops of things). */
@@ -231,7 +231,7 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     if (marker.kind === 'certificate') mesh.rotation.x = Math.PI / 2;
     mesh.castShadow = shadows;
     scene.add(mesh);
-    markers.set(`${marker.kind}/${marker.id}`, mesh);
+    markers.set(`${marker.kind}:${marker.id}`, mesh);
   }
 
   scene.add(grid(extent, own(new LineBasicMaterial({ color: palette.grid })), own));

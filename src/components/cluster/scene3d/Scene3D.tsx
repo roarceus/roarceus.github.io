@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { PCFShadowMap, PerspectiveCamera, WebGLRenderer } from 'three';
 
+import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { sceneLayout } from '@/lib/scene/layout';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 
+import { connectScene } from './adapter';
 import { buildScene, pickTier } from './build';
 import { fitCamera } from './camera';
 import { startLoop } from './loop';
@@ -15,13 +17,14 @@ import type { SceneProps } from './types';
 const FOG = { near: 1.1, far: 2 };
 
 /**
- * The 3D scene island (stage-4 Task 7, ADR 0006): draws the static cluster from the content snapshot
- * and reports ready after the first frame, which hides the 2D map. Renders on demand (a resize, for
- * now). The canvas is decorative: the panel and the terminal carry everything (design doc §12).
- * Cleanup frees every geometry, material, and the renderer, and is safe under a StrictMode double
- * mount.
+ * The 3D scene island (stage-4 Tasks 7 and 7b, ADR 0006): draws the cluster from the content snapshot,
+ * connects it to the stores through the adapter, and reports ready after the first frame, which hides
+ * the 2D map. Renders on demand (a resize, a selection, a filter). The canvas is decorative: the panel
+ * and the terminal carry everything (design doc §12). A lost context hands the stage to the map; a
+ * restore rebuilds the scene and reports ready again. Cleanup frees every geometry, material, and the
+ * renderer, and is safe under a StrictMode double mount.
  */
-export default function Scene3D({ onReady, onError }: SceneProps) {
+export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -42,18 +45,17 @@ export default function Scene3D({ onReady, onError }: SceneProps) {
     const hook = window.__scene3d;
     const baseline = { ...renderer.info.memory };
     const camera = new PerspectiveCamera();
-    let started = false;
-    let stop: (() => void) | undefined;
+    let snapshot: ClusterSnapshot | undefined;
+    // While the context is lost nothing starts: a draw would report ready over a dead canvas.
+    let contextLost = false;
+    let stop: ((freed: boolean) => void) | undefined;
     let fit: (() => void) | undefined;
     const observer = new ResizeObserver(() => fit?.());
-    // A lost context (the GPU reset, out of memory) would leave a dead canvas over the hidden map: hand
-    // back to the map instead. Bringing the scene back after a restore comes with 4b-4's switching.
-    const lost = () => {
-      onError();
-    };
-    canvas.addEventListener('webglcontextlost', lost);
+    observer.observe(canvas);
 
-    const start = (objects: ReturnType<typeof buildScene>) => {
+    const start = (data: ClusterSnapshot) => {
+      const palette = readPalette(canvas);
+      const objects = buildScene(sceneLayout(data), tier, palette);
       let ready = false;
       let drawn = baseline;
       // Paused until the first fit, so the first frame (which hides the map) is never unframed.
@@ -65,6 +67,17 @@ export default function Scene3D({ onReady, onError }: SceneProps) {
         onReady();
       });
       loop.pause();
+      const link = connectScene(objects, {
+        palette,
+        podSkills: new Map(
+          data.projects.map((project) => [project.slug, project.tech.map((skill) => skill.toLowerCase())]),
+        ),
+        initial: data.selected === undefined ? undefined : `node:${data.selected}`,
+        invalidate: () => {
+          loop.invalidate();
+        },
+      });
+      if (hook) hook.state = link.state;
       fit = () => {
         const { clientWidth: width, clientHeight: height } = canvas;
         if (width === 0 || height === 0) return;
@@ -77,36 +90,61 @@ export default function Scene3D({ onReady, onError }: SceneProps) {
         loop.resume();
         loop.invalidate();
       };
-      observer.observe(canvas);
       fit();
-      stop = () => {
+      stop = (freed) => {
+        fit = undefined;
         loop.dispose();
+        link.stop();
         objects.dispose();
-        hook?.memory.push({ baseline, drawn, freed: { ...renderer.info.memory } });
+        if (hook) delete hook.state;
+        if (freed) hook?.memory.push({ baseline, drawn, freed: { ...renderer.info.memory } });
       };
     };
+    const tryStart = (data: ClusterSnapshot) => {
+      try {
+        start(data);
+      } catch {
+        onError();
+      }
+    };
+
+    // A lost context (the GPU reset, out of memory) would leave a dead canvas: hand the stage to the map
+    // and stop drawing. preventDefault tells the browser we can restore, so it may give the context back.
+    const lost = (event: Event) => {
+      event.preventDefault();
+      contextLost = true;
+      stop?.(false);
+      stop = undefined;
+      onLost();
+    };
+    // three.js rebuilds its own state first (its listener was added before ours); we rebuild the scene.
+    const restored = () => {
+      contextLost = false;
+      stop?.(false);
+      stop = undefined;
+      if (snapshot) tryStart(snapshot);
+    };
+    canvas.addEventListener('webglcontextlost', lost);
+    canvas.addEventListener('webglcontextrestored', restored);
 
     // The cluster comes from the snapshot the terminal loads; until it's there, the map stays.
     // (subscribe calls back at once with the current state.)
     const unsubscribe = $snapshot.subscribe((state) => {
-      if (started || state.status !== 'ready') return;
-      started = true;
-      try {
-        start(buildScene(sceneLayout(state.data), tier, readPalette(canvas)));
-      } catch {
-        onError();
-      }
+      if (snapshot || state.status !== 'ready') return;
+      snapshot = state.data;
+      if (!contextLost) tryStart(state.data);
     });
 
     return () => {
       unsubscribe();
       canvas.removeEventListener('webglcontextlost', lost);
+      canvas.removeEventListener('webglcontextrestored', restored);
       observer.disconnect();
-      stop?.();
+      stop?.(true);
       renderer.dispose();
       renderer.forceContextLoss();
     };
-  }, [onReady, onError]);
+  }, [onReady, onLost, onError]);
 
   return <canvas ref={canvasRef} aria-hidden="true" className="block h-full w-full" />;
 }

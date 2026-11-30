@@ -17,8 +17,9 @@ The dashboard stays behind `clusterDashboard`, and the scene behind `cluster3d` 
   and the lazy loader; the scene chunk is 128538 bytes gzipped (budget 158720) and only clears a canvas
   under the map. 4b-3 shipped (#121): the static scene from the layout (build, camera fit, render on
   demand, cleanup), the map fading out once it draws, context loss back to the map; the scene chunk is
-  137481 bytes gzipped. Next: 4b-4 (#124), the adapter, renderer switching across 1024x700, context
-  restore, and the fallback notice.
+  137481 bytes gzipped. 4b-4 (#124, in review): the adapter (selection and filter as on the map), live
+  switching across 1024x700 keeping the selection, rebuild on context restore, and the fallback notice
+  with "Try 3D again"; the scene chunk is 138438 bytes gzipped. Next: 4b-5 (#104), picking and the list.
 
 ## Stage 3 in short
 
@@ -38,11 +39,13 @@ bundle changes before proposing size fixes.
   shows one texture after our cleanup; the memory e2e allows exactly that one.
 - `dashboard.spec.ts` runs with `test.use({ webgl: false })`, so it tests the 2D map; 3D lives in
   `scene3d.spec.ts`. Local WebKit (D3D11) can run out of GPU memory with 8 workers; use `--workers=4`.
+- A lost WebGL context hands out no extensions: an e2e restore must keep the `WEBGL_lose_context` object
+  from the loss. `getExtension` after the loss returns null.
 - Local Firefox fails to launch (`spawn UNKNOWN`) on this machine; CI runs Firefox.
 
 ## Next steps
 
-1. 4b-4 to 4b-6 (Task 7b #124, Task 8 #104): the adapter, picking, labels, one PR at a time.
+1. 4b-5 and 4b-6 (Task 8 #104): picking, camera, Home, the object list, then labels and breadcrumbs.
 2. Carried over: submit the sitemap in Google Search Console; check the share card in a link inspector
    (runbook: `docs/runbooks/share-image.md`); set up the uptime monitor (M10); decide on Renovate's
    queued TypeScript 7 PR.

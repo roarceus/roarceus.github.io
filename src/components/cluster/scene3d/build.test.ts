@@ -28,6 +28,8 @@ const palette: Palette = {
   podEdge: '#000010',
   sky: '#000011',
   sun: '#000012',
+  selected: '#000014',
+  accent: '#000015',
 };
 
 const layout: SceneLayout = {
@@ -80,7 +82,7 @@ describe('buildScene', () => {
     expect([...objects.nodes.keys()]).toEqual(['acme', 'oldco']);
     expect(objects.components.size).toBe(4);
     expect([...objects.pods.keys()]).toEqual(['api', 'site', 'thesis', 'next']);
-    expect([...objects.markers.keys()]).toEqual(['certificate/cka', 'achievement/award']);
+    expect([...objects.markers.keys()]).toEqual(['certificate:cka', 'achievement:award']);
     expect(objects.pods.get('site')?.position.toArray()).toEqual([9.4, 0.85, 0]);
     expect(objects.nodes.get('oldco')?.position.toArray()).toEqual([-18, 0, 0]);
   });

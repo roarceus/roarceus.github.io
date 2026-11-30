@@ -306,8 +306,19 @@ object list, 4b-6 labels and breadcrumbs.
 > fallback notice (design §6).
 
 - [x] 4b-3: build, loop, camera fit, cleanup; unit tests (TDD) and the mount/unmount memory e2e.
-- [ ] 4b-4 (#124): `adapter.ts` with the fake-scene tests, renderer switching across 1024x700 keeping
+- [x] 4b-4 (#124): `adapter.ts` with the fake-scene tests, renderer switching across 1024x700 keeping
       the selection.
+
+> As built (PR 4b-4, #124): `connectScene(objects, { palette, podSkills, initial, invalidate })` returns
+> `{ state, stop }` (`state` feeds the `fixtures` hook). The selected object moves onto a variant of its
+> shared material (node: `--scene-platform-selected` body and `--accent-soft` edges, dashes kept on
+> cordoned eras; pod: phase color kept, accent outline and a faint glow; components and markers: accent
+> glow); filtered-out pods drop to the map's 25%. Marker keys are now `kind:id`, like the map's
+> `data-object`. `startScene3d` runs for the page's life with the flag on: a 250 ms debounced
+> `matchMedia` switch, `$sceneMode` (`3d`, or `2d` for `size`, `lost`, `error`), and the notice in
+> `ClusterStage.astro`, announced once through the terminal's live region (`announce`). Choice (approved
+> 2026-11-30): a restored context brings the scene back by itself (the issue's criterion); "Try 3D again"
+> covers a context that never returns and a failed start, and a fallback survives resizes until then.
 
 ### Task 8: Picking, labels, breadcrumbs, Home, mirrored list (#104)
 

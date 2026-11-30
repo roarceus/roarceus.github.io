@@ -4,6 +4,9 @@ import type { ComponentType } from 'react';
 export interface SceneProps {
   /** The scene drew its first frame. */
   onReady: () => void;
+  /** The GPU dropped the context: show the 2D map; the scene stays mounted and calls `onReady` again
+   * if the context comes back. */
+  onLost: () => void;
   /** The scene couldn't start (no context, a renderer error): fall back to the 2D map. */
   onError: () => void;
 }
@@ -28,6 +31,12 @@ interface SceneMemory {
 declare global {
   interface Window {
     /** Test-only, in the `fixtures` build: e2e restarts the scene and reads its memory (Task 7). */
-    __scene3d?: { start: () => void; stop: () => void; memory: SceneMemory[] };
+    __scene3d?: {
+      start: () => void;
+      stop: () => void;
+      memory: SceneMemory[];
+      /** What the adapter shows (Task 7b), set while a scene is drawn. */
+      state?: () => { selected: string | undefined; dimmed: string[] };
+    };
   }
 }

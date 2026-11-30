@@ -3,7 +3,7 @@
 // from 768px (stage-4 Task 4), and later the WebGL scene (data-renderer), so swapping the renderer
 // never moves the layout. Built from content only. Scene colors (--scene-*) are allowed here (ADR 0002).
 import ClusterMap from '@/components/cluster/ClusterMap.astro';
-import { focusRing } from '@/components/ui/recipes';
+import { button, focusRing } from '@/components/ui/recipes';
 import StatusPill from '@/components/ui/StatusPill.astro';
 import type { ClusterNode, Pod } from '@/lib/content/cluster';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
@@ -49,6 +49,20 @@ const podLink = `link ${focusRing} inline-flex min-h-11 items-center break-all f
   <!-- The 3D scene mounts in this slot under the map (stage-4 Task 6, scene3d/load.ts). -->
   <div data-scene-slot class="relative hidden min-h-0 flex-1 md:block">
     <ClusterMap snapshot={snapshot} />
+    <!--
+      Shown when the 3D scene falls back to the map (stage-4 design doc §10); scene3d/load.ts fills it.
+      Silent itself: the terminal's live region announces it once.
+    -->
+    <div
+      data-scene-notice
+      hidden
+      class="absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-border bg-surface-1 px-3 py-2 font-mono text-sm text-text"
+    >
+      <p data-scene-notice-text></p>
+      <button type="button" data-scene-retry class={button('secondary')}>
+        Try 3D again
+      </button>
+    </div>
   </div>
 
   <!-- Phones keep the cards (Stage 4 doesn't change the phone layout). -->

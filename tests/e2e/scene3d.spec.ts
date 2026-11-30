@@ -67,20 +67,115 @@ test.describe('3D scene loader @dashboard', () => {
     expect(await page.evaluate(() => document.scrollingElement?.scrollHeight ?? 0)).toBeLessThanOrEqual(700);
   });
 
-  test('hands back to the 2D map when the WebGL context is lost', async ({ page }) => {
+  /**
+   * Loses (or restores) the scene's WebGL context, as a GPU reset would. A lost context hands out no
+   * extensions, so the restore uses the one kept from the loss.
+   */
+  async function context(page: Page, action: 'loseContext' | 'restoreContext') {
+    await page.evaluate((method) => {
+      const kept = window as Window & { __loseContext?: WEBGL_lose_context | null | undefined };
+      if (method === 'loseContext') {
+        const canvas = document.querySelector<HTMLCanvasElement>('[data-scene3d] canvas');
+        kept.__loseContext = canvas?.getContext('webgl2')?.getExtension('WEBGL_lose_context');
+      }
+      kept.__loseContext?.[method]();
+    }, action);
+  }
+
+  async function run(page: Page, command: string) {
+    const input = page.getByRole('textbox', { name: 'Command' });
+    await input.fill(command);
+    await input.press('Enter');
+  }
+
+  const sceneState = (page: Page) => page.evaluate(() => window.__scene3d?.state?.());
+
+  test('shows the map and a notice when the context is lost, and the scene again on restore', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('./');
     const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
     test.skip(!webgl2, 'this browser has no WebGL2 here');
     const stage = page.getByRole('region', { name: 'Cluster map' });
     await expect(stage).toHaveAttribute('data-scene3d', 'ready');
-    await page.evaluate(() => {
-      const canvas = document.querySelector<HTMLCanvasElement>('[data-scene3d] canvas');
-      canvas?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
-    });
-    await expect(stage.locator('[data-scene3d]')).toHaveCount(0);
+    await context(page, 'loseContext');
     await expect(stage).toHaveAttribute('data-renderer', 'svg');
     await expect(stage.locator('[data-cluster-map]')).toBeVisible();
+    const notice = stage.locator('[data-scene-notice]');
+    await expect(notice).toContainText('The 3D view lost its graphics context.');
+    await expect(notice.getByRole('button', { name: 'Try 3D again' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'lost its graphics context' })).toHaveCount(1);
+    await context(page, 'restoreContext');
+    await expect(stage).toHaveAttribute('data-renderer', 'webgl');
+    await expect(notice).toBeHidden();
+    await expect(page.getByRole('status').filter({ hasText: '3D view restored.' })).toHaveCount(1);
+    await expect(stage.locator('canvas')).toHaveCount(1);
+  });
+
+  test('brings the scene back with Try 3D again after a context that never returns', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('./');
+    const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
+    test.skip(!webgl2, 'this browser has no WebGL2 here');
+    const stage = page.getByRole('region', { name: 'Cluster map' });
+    await expect(stage).toHaveAttribute('data-scene3d', 'ready');
+    await context(page, 'loseContext');
+    const retry = stage.getByRole('button', { name: 'Try 3D again' });
+    await retry.focus();
+    await page.keyboard.press('Enter');
+    await expect(stage).toHaveAttribute('data-renderer', 'webgl');
+    await expect(stage.locator('[data-scene-notice]')).toBeHidden();
+    await expect(stage.locator('canvas')).toHaveCount(1);
+  });
+
+  test('lights the same objects as the 2D map', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('./');
+    const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
+    test.skip(!webgl2, 'this browser has no WebGL2 here');
+    const stage = page.getByRole('region', { name: 'Cluster map' });
+    await expect(stage).toHaveAttribute('data-scene3d', 'ready');
+    // The pre-selected role's node, as on the map.
+    const preselected = await stage
+      .locator('[data-cluster-map] [data-object][data-selected]')
+      .getAttribute('data-object');
+    expect((await sceneState(page))?.selected).toBe(preselected);
+    await run(page, 'kubectl describe pod asktrace');
+    await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
+    await run(page, 'kubectl get pods -l skill=kafka -n projects');
+    const mapDimmed = async () =>
+      (
+        await stage
+          .locator('[data-cluster-map] [data-object^="pod:"][data-dimmed]')
+          .evaluateAll((els) =>
+            els.map((el) => (el as HTMLElement).dataset.object?.slice('pod:'.length) ?? ''),
+          )
+      ).sort();
+    await expect.poll(async () => (await sceneState(page))?.dimmed.length ?? 0).toBeGreaterThan(0);
+    expect((await sceneState(page))?.dimmed).toEqual(await mapDimmed());
+    expect((await sceneState(page))?.dimmed).not.toContain('asktrace');
+  });
+
+  test('switches to the map below 1024x700 and back above it, keeping the selection', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('./');
+    const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
+    test.skip(!webgl2, 'this browser has no WebGL2 here');
+    const stage = page.getByRole('region', { name: 'Cluster map' });
+    await expect(stage).toHaveAttribute('data-scene3d', 'ready');
+    await run(page, 'kubectl describe pod asktrace');
+    await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
+    await page.setViewportSize({ width: 900, height: 700 });
+    await expect(stage.locator('[data-scene3d]')).toHaveCount(0);
+    await expect(stage).toHaveAttribute('data-renderer', 'svg');
+    await expect(stage.locator('[data-object="pod:asktrace"]')).toHaveAttribute('data-selected', '');
+    await expect(stage.locator('[data-scene-notice]')).toBeHidden();
+    await expectNoHorizontalOverflow(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(stage).toHaveAttribute('data-renderer', 'webgl');
+    await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
+    await expect(stage.locator('canvas')).toHaveCount(1);
   });
 
   test('frees its GPU memory every time it unmounts, and leaves one canvas', async ({ page }) => {

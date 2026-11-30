@@ -22,6 +22,9 @@ const TOKENS = {
   podEdge: 'scene-pod-edge',
   sky: 'scene-light-sky',
   sun: 'scene-light-sun',
+  /** The selection, as on the 2D map. */
+  selected: 'scene-platform-selected',
+  accent: 'accent-soft',
 } as const;
 
 /** CSS color strings, one per scene part. */
