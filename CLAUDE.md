@@ -77,6 +77,37 @@ Project state lives in files, not in conversation history or remembered context.
   not in this file. Keep this file to rules, not details.
 - If memory from a previous session conflicts with these files, the files win; flag the conflict.
 
+### Token efficiency
+These rules only remove waste. They never reduce thoroughness: reading, testing, reviews, brainstorming,
+and all quality gates stay exactly as they are.
+- **Sessions:** one fresh session per PR. Don't re-read a file already read in this session unless it
+  changed since.
+- **Output:** don't echo file contents or full diffs back in chat; summarize what changed. Required reports
+  (widths and browsers checked, what's untested, review findings) are always included in full. Batch
+  questions to me into one message instead of asking one at a time.
+- **Test and CI output:** use quiet or line reporters and write long test or build output to a file, then
+  read the failures from it, instead of pulling full logs into context. This changes how output is read,
+  not which tests run. For a failed CI job, read the failing step's log first, and widen only if needed.
+- **Handoff after every merged PR:** once STATUS.md and the plan are updated, end the reply with a "Next
+  session prompt" in one code block for me to paste after `/clear`. Detailed enough that a fresh session
+  starts the next task without re-asking me anything, about 25 to 40 lines, with these sections:
+  1. Read first: CLAUDE.md, `docs/STATUS.md`, the current plan, and the exact design and SPEC sections
+     the next task needs (by § number).
+  2. Just shipped: PR number and title, what it delivered in 2 to 4 lines, the version and release state.
+  3. Where we are: stage and sub-stage, tasks done and remaining in it.
+  4. Next task: what it is, its acceptance criteria ("done when"), the files and modules it will likely
+     touch, and the test approach.
+  5. Start-of-session checks: sync main, confirm a clean working tree, confirm main's CI is green, then
+     create the new branch (the exact name).
+  6. Gotchas: anything learned in this PR the next one should know (a flaky test, a tooling quirk, a
+     decision's subtle reason).
+  7. Waiting on me: open decisions, manual GitHub steps, content I owe, or "none".
+  8. Known issues and risks carried forward, or "none".
+
+  Everything in the handoff must also be in STATUS.md, the plan, an ADR, or an issue: it summarizes and is
+  never the only place something is written (gotchas go in STATUS.md too). Point to files and sections
+  instead of copying large content.
+
 ## Skills and plugins
 Use installed skills deliberately. At the start of each stage, say which skills you'll use.
 (Run a check in the first session to confirm the exact skill names installed.)
