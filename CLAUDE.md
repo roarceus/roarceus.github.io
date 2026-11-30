@@ -72,7 +72,8 @@ Project state lives in files, not in conversation history or remembered context.
   research, or large diffs, and keep only conclusions in the main context.
 - **End of every session (or before `/compact`):** rewrite `docs/STATUS.md` (current stage, done, in progress,
   next steps, open questions, known issues; keep it under ~60 lines) and update the plan file.
-  These updates go in the current PR, or in a small `docs(docs): update status` PR.
+  These updates go in the current PR. Post-merge STATUS and plan updates go in the next PR's first
+  commit; a separate `docs(docs): update status` PR only when no next PR is coming soon.
 - **Folder-specific conventions** go in a short nested `CLAUDE.md` in that folder (e.g. `src/lib/commands/`),
   not in this file. Keep this file to rules, not details.
 - If memory from a previous session conflicts with these files, the files win; flag the conflict.

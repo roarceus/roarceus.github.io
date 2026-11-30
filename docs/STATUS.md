@@ -17,9 +17,10 @@ The dashboard stays behind `clusterDashboard`, and the scene behind `cluster3d` 
   and the lazy loader; the scene chunk is 128538 bytes gzipped (budget 158720) and only clears a canvas
   under the map. 4b-3 shipped (#121): the static scene from the layout (build, camera fit, render on
   demand, cleanup), the map fading out once it draws, context loss back to the map; the scene chunk is
-  137481 bytes gzipped. 4b-4 (#124, in review): the adapter (selection and filter as on the map), live
-  switching across 1024x700 keeping the selection, rebuild on context restore, and the fallback notice
-  with "Try 3D again"; the scene chunk is 138438 bytes gzipped. Next: 4b-5 (#104), picking and the list.
+  137481 bytes gzipped. 4b-4 shipped (#126, closed #124): the adapter (selection and filter as on the
+  map; a selected pod glows, rises, and grows), live switching across 1024x700 keeping the selection,
+  rebuild on context restore, and the fallback notice with "Try 3D again" (top left, clear of the
+  legend); the scene chunk is 138438 bytes gzipped. Next: 4b-5 (#104), then 4b-6 (#128).
 
 ## Stage 3 in short
 
@@ -42,10 +43,14 @@ bundle changes before proposing size fixes.
 - A lost WebGL context hands out no extensions: an e2e restore must keep the `WEBGL_lose_context` object
   from the loss. `getExtension` after the loss returns null.
 - Local Firefox fails to launch (`spawn UNKNOWN`) on this machine; CI runs Firefox.
+- Commit messages from PowerShell: write them to a file and use `git commit -F <file>`; a here-string
+  after `-F -` becomes pathspecs.
+- The PR preview check is where look problems show up.
 
 ## Next steps
 
-1. 4b-5 and 4b-6 (Task 8 #104): picking, camera, Home, the object list, then labels and breadcrumbs.
+1. 4b-5 (Task 8a, #104): picking, camera clamps, Home, the object list; then 4b-6 (Task 8b, #128): labels
+   and breadcrumbs.
 2. Carried over: submit the sitemap in Google Search Console; check the share card in a link inspector
    (runbook: `docs/runbooks/share-image.md`); set up the uptime monitor (M10); decide on Renovate's
    queued TypeScript 7 PR.

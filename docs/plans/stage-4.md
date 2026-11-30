@@ -309,7 +309,7 @@ object list, 4b-6 labels and breadcrumbs.
 - [x] 4b-4 (#124): `adapter.ts` with the fake-scene tests, renderer switching across 1024x700 keeping
       the selection.
 
-> As built (PR 4b-4, #124): `connectScene(objects, { palette, podSkills, initial, invalidate })` returns
+> As built (PR 4b-4, #126, closed #124): `connectScene(objects, { palette, podSkills, initial, invalidate })` returns
 > `{ state, stop }` (`state` feeds the `fixtures` hook). The selected object moves onto a variant of its
 > shared material (node: `--scene-platform-selected` body and `--accent-soft` edges, dashes kept on
 > cordoned eras; pod: accent outline, a 0.5 accent glow over its phase color, lifted and 15% larger,
@@ -319,15 +319,23 @@ object list, 4b-6 labels and breadcrumbs.
 > `ClusterStage.astro`, announced once through the terminal's live region (`announce`). Choice (approved
 > 2026-11-30): a restored context brings the scene back by itself (the issue's criterion); "Try 3D again"
 > covers a context that never returns and a failed start, and a fallback survives resizes until then.
+> The preview check moved the notice to the top left (the legend floats over the bottom left).
 
-### Task 8: Picking, labels, breadcrumbs, Home, mirrored list (#104)
+### Task 8: Picking, labels, breadcrumbs, Home, mirrored list (#104, #128)
+
+Split by size into two PRs: 8a (4b-5, #104) and 8b (4b-6, #128).
 
 - Files: `scene3d/pick.ts`, `scene3d/Labels.tsx`, `scene3d/Crumbs.tsx`, `scene3d/ObjectList.tsx`,
   `scene3d/camera.ts` (clamps: min and max distance, max polar angle below the horizon, bounded pan; `home()`).
 - Tests: a click on a pod runs `kubectl describe pod <slug>` (echoed in the terminal); drag does not;
   keyboard list reaches every object and Enter runs its command; labels never overlap each other or leave
   the scene box at 1024x700 (declutter by priority); camera can't go under the ground.
-- Commit `feat(cluster): add picking, labels, and the keyboard object list`.
+
+- [ ] 8a (4b-5, #104): `pick.ts` (raycast on pointer up, not a drag, to `runCommand(cmd, 'link')`), camera
+      clamps and `home()`, the Home button, and `ObjectList.tsx` (the mirrored keyboard list). Commit
+      `feat(cluster): add scene picking, camera clamps, and the object list`.
+- [ ] 8b (4b-6, #128): `Labels.tsx` (declutter by priority) and `Crumbs.tsx`. Commit
+      `feat(cluster): add scene labels and breadcrumbs`.
 
 ## Sub-stage 4c: motion
 
