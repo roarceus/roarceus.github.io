@@ -103,7 +103,7 @@ describe('connectScene selection', () => {
     expect(body).not.toBe(materials.platform);
     expect(hex(body.color)).toBe(SELECTED);
     expect(hex(lineOf(node('acme')).color)).toBe(ACCENT);
-    expect(link.state()).toEqual({ selected: 'node:acme', dimmed: [] });
+    expect(link.state()).toEqual({ selected: 'node:acme', focused: undefined, dimmed: [] });
   });
 
   it('recolors only the selected pod and keeps its phase color', () => {
@@ -197,6 +197,75 @@ describe('connectScene filter', () => {
     expect(bodyOf(web).opacity).toBeCloseTo(0.25);
     expect(hex(bodyOf(web).emissive)).toBe(ACCENT);
     expect(hex(lineOf(web).color)).toBe(ACCENT);
+  });
+});
+
+describe('connectScene focus', () => {
+  it("outlines a focused pod without the selection's glow or lift", () => {
+    const { mesh, link, invalidate, materials } = setup();
+    const api = mesh('pods', 'api');
+    const { y } = api.position;
+    invalidate.mockClear();
+    link.focus('pod:api');
+    expect(hex(lineOf(api).color)).toBe(ACCENT);
+    expect(lineOf(api).opacity).toBe(1);
+    expect(bodyOf(api)).toBe(materials.running);
+    expect(api.position.y).toBe(y);
+    expect(api.scale.x).toBe(1);
+    expect(invalidate).toHaveBeenCalledOnce();
+    expect(link.state().focused).toBe('pod:api');
+  });
+
+  it('outlines a focused node without recoloring its platform', () => {
+    const { node, link, materials } = setup();
+    link.focus('node:acme');
+    expect((node('acme').children[0] as Mesh).material).toBe(materials.platform);
+    expect(hex(lineOf(node('acme')).color)).toBe(ACCENT);
+  });
+
+  it('gives components and markers a softer glow than the selection', () => {
+    const { mesh, link, selection } = setup();
+    link.focus('component:etcd');
+    const focused = bodyOf(mesh('components', 'etcd'));
+    expect(hex(focused.emissive)).toBe(ACCENT);
+    selection.set({ kind: 'component', name: 'etcd' });
+    expect(bodyOf(mesh('components', 'etcd')).emissiveIntensity).toBeGreaterThan(focused.emissiveIntensity);
+  });
+
+  it('keeps the selected look when the selected object takes focus', () => {
+    const { selection, mesh, link } = setup();
+    selection.set({ kind: 'pod', name: 'api' });
+    const selected = bodyOf(mesh('pods', 'api'));
+    link.focus('pod:api');
+    expect(bodyOf(mesh('pods', 'api'))).toBe(selected);
+  });
+
+  it('moves focus and clears it', () => {
+    const { mesh, link, materials } = setup();
+    link.focus('pod:api');
+    link.focus('pod:web');
+    expect(edgeOf(mesh('pods', 'api'))).toBe(materials.podEdge);
+    expect(hex(lineOf(mesh('pods', 'web')).color)).toBe(ACCENT);
+    link.focus(undefined);
+    expect(edgeOf(mesh('pods', 'web'))).toBe(materials.podEdge);
+    expect(link.state().focused).toBeUndefined();
+  });
+
+  it('ignores unknown keys and repeats', () => {
+    const { link, invalidate } = setup();
+    link.focus('pod:api');
+    invalidate.mockClear();
+    link.focus('pod:api');
+    link.focus('pod:missing');
+    expect(link.state().focused).toBeUndefined();
+    expect(invalidate).toHaveBeenCalledOnce();
+  });
+
+  it('puts the focused object back on its shared material when stopped', () => {
+    const { mesh, link, materials } = setup();
+    link.focus('pod:api');
+    link.stop();
+    expect(edgeOf(mesh('pods', 'api'))).toBe(materials.podEdge);
   });
 });
 

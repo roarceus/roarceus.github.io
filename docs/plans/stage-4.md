@@ -334,6 +334,19 @@ Split by size into two PRs: 8a (4b-5, #104) and 8b (4b-6, #128).
 - [ ] 8a (4b-5, #104): `pick.ts` (raycast on pointer up, not a drag, to `runCommand(cmd, 'link')`), camera
       clamps and `home()`, the Home button, and `ObjectList.tsx` (the mirrored keyboard list). Commit
       `feat(cluster): add scene picking, camera clamps, and the object list`.
+
+> Design (approved 2026-11-30): `objectCommand(key)` in `src/lib/scene/` is the one object-to-command
+> map (the 2D map, picking, and the list share it). A pointer up within 5px of its pointer down is a
+> click: a hit runs its command through `runCommand(cmd, 'link')`, empty ground goes home (no command);
+> pickable objects show a pointer cursor. OrbitControls without damping (render on demand); distance
+> 0.5x to 1.6x the fitted one, polar angle at most 80 degrees, the target kept inside the cluster's
+> ground box; `home()` refits, and a resize also goes home. Home sits top right (secondary button,
+> named "Reset camera to the home view"), only in 3D. The list is a `role="toolbar"` ("Scene
+> objects") in the map's order (nodes, components, markers, pods), visually hidden until focused, then
+> a strip across the top left of Home; one Tab stop with Left/Right/Home/End, Enter runs the command.
+> Focus (and canvas hover) shows the selection's accent outline without glow or lift through
+> `adapter.focus(key)`; the list is `inert` while the 2D fallback shows. Labels on focus come in 8b.
+
 - [ ] 8b (4b-6, #128): `Labels.tsx` (declutter by priority) and `Crumbs.tsx`. Commit
       `feat(cluster): add scene labels and breadcrumbs`.
 

@@ -211,6 +211,130 @@ test.describe('3D scene loader @dashboard', () => {
     expect(new Set(memory.map(({ drawn }) => JSON.stringify(drawn))).size).toBe(1);
   });
 
+  /** Opens the dashboard at `viewport` and waits for the scene; skips where WebGL2 isn't available. */
+  async function drawn(page: Page, viewport = { width: 1280, height: 800 }) {
+    await page.setViewportSize(viewport);
+    await page.goto('./');
+    const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
+    test.skip(!webgl2, 'this browser has no WebGL2 here');
+    const stage = page.getByRole('region', { name: 'Cluster map' });
+    await expect(stage).toHaveAttribute('data-scene3d', 'ready');
+    return stage;
+  }
+
+  const screenOf = async (page: Page, key: string) => {
+    const point = await page.evaluate((k) => window.__scene3d?.screen?.(k), key);
+    if (!point) throw new Error(`${key} is not in the scene`);
+    return point;
+  };
+  const cameraOf = async (page: Page) => {
+    const camera = await page.evaluate(() => window.__scene3d?.camera?.());
+    if (!camera) throw new Error('no camera');
+    return camera;
+  };
+  /** The terminal log's echo of `command` (in the DOM at every width; the desk layout shows a copy). */
+  const echo = (page: Page, command: string) =>
+    page.getByRole('log', { name: 'Terminal output' }).getByText(`$ ${command}`, { exact: true });
+
+  test('runs the describe of a clicked pod, and nothing on a drag', async ({ page }) => {
+    await drawn(page);
+    const command = 'kubectl describe pod asktrace';
+    await expect(echo(page, command)).toHaveCount(0);
+    const pod = await screenOf(page, 'pod:asktrace');
+    await page.mouse.move(pod.x, pod.y);
+    await page.mouse.down();
+    await page.mouse.move(pod.x + 120, pod.y + 10, { steps: 8 });
+    await page.mouse.up();
+    // The drag orbited the camera and ran nothing.
+    await expect(echo(page, command)).toHaveCount(0);
+    expect((await sceneState(page))?.selected).not.toBe('pod:asktrace');
+    await page.getByRole('button', { name: 'Reset camera to the home view' }).click();
+    const home = await screenOf(page, 'pod:asktrace');
+    await page.mouse.click(home.x, home.y);
+    await expect(echo(page, command)).toHaveCount(1);
+    await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
+  });
+
+  test('reaches every object from the keyboard list and runs its command with Enter', async ({ page }) => {
+    const stage = await drawn(page);
+    const toolbar = stage.getByRole('toolbar', { name: 'Scene objects' });
+    const buttons = toolbar.getByRole('button');
+    // Hidden from sight until it has focus, one Tab stop, and one button per object on the map.
+    expect((await toolbar.boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
+    const mapObjects = await stage
+      .locator('[data-cluster-map] [data-object]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')));
+    const firstKey = await stage
+      .locator('[data-cluster-map] [data-object]')
+      .first()
+      .getAttribute('data-object');
+    expect(await buttons.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))).toEqual(
+      mapObjects,
+    );
+    await buttons.first().focus();
+    await expect(buttons.first()).toBeFocused();
+    expect((await toolbar.boundingBox())?.width ?? 0).toBeGreaterThan(100);
+    await expect.poll(async () => (await sceneState(page))?.focused).toBe(firstKey);
+    // Walk the whole list with the arrow keys; each step lights its object.
+    const count = await buttons.count();
+    for (let i = 1; i < count; i++) await page.keyboard.press('ArrowRight');
+    await expect(buttons.last()).toBeFocused();
+    const last = await buttons.last().getAttribute('aria-label');
+    const slug = /^pod (\S+),/.exec(last ?? '')?.[1];
+    expect(slug).toBeDefined();
+    await expect.poll(async () => (await sceneState(page))?.focused).toBe(`pod:${String(slug)}`);
+    await page.keyboard.press('Enter');
+    await expect(echo(page, `kubectl describe pod ${String(slug)}`)).toHaveCount(1);
+    await expect.poll(async () => (await sceneState(page))?.selected).toBe(`pod:${String(slug)}`);
+    // Tab leaves the list in one press.
+    await buttons.last().focus();
+    await page.keyboard.press('Tab');
+    await expect(toolbar.locator(':focus')).toHaveCount(0);
+    await expect.poll(async () => (await sceneState(page))?.focused).toBeUndefined();
+  });
+
+  test('keeps the camera above the ground and near the cluster, and Home resets it', async ({ page }) => {
+    const stage = await drawn(page);
+    const home = await cameraOf(page);
+    const box = await stage.locator('[data-scene3d] canvas').boundingBox();
+    if (!box) throw new Error('no canvas');
+    const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    // Tilt toward the horizon as far as a drag can (dragging up lowers the camera), then zoom far out.
+    await page.mouse.move(middle.x, middle.y + 100);
+    await page.mouse.down();
+    await page.mouse.move(middle.x, middle.y - 300, { steps: 10 });
+    await page.mouse.up();
+    await page.mouse.move(middle.x, middle.y);
+    for (let i = 0; i < 10; i++) await page.mouse.wheel(0, 400);
+    await expect.poll(async () => (await cameraOf(page)).distance).toBeGreaterThan(home.distance);
+    const moved = await cameraOf(page);
+    expect(moved.polar).toBeLessThanOrEqual(moved.limits.maxPolarAngle + 1e-6);
+    expect(moved.polar).toBeGreaterThan(home.polar);
+    expect(moved.position[1]).toBeGreaterThan(0);
+    expect(moved.distance).toBeLessThanOrEqual(moved.limits.maxDistance + 1e-6);
+    // A right-drag pans; the target never leaves the cluster's ground.
+    await page.mouse.move(middle.x, middle.y);
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.move(middle.x + 600, middle.y + 400, { steps: 10 });
+    await page.mouse.up({ button: 'right' });
+    expect((await cameraOf(page)).target[1]).toBeCloseTo(0);
+    await stage.getByRole('button', { name: 'Reset camera to the home view' }).click();
+    const back = await cameraOf(page);
+    expect(back.distance).toBeCloseTo(home.distance, 3);
+    expect(back.polar).toBeCloseTo(home.polar, 3);
+    expect(back.target).toEqual(home.target);
+  });
+
+  test('hides Home and the list while the 2D map stands in', async ({ page }) => {
+    const stage = await drawn(page);
+    const homeButton = stage.getByRole('button', { name: 'Reset camera to the home view' });
+    await expect(homeButton).toBeVisible();
+    await context(page, 'loseContext');
+    await expect(stage).toHaveAttribute('data-renderer', 'svg');
+    await expect(homeButton).toBeHidden();
+    await expect(stage.getByRole('toolbar', { name: 'Scene objects' })).toHaveCount(0);
+  });
+
   test.describe('when the chunk fails to load', () => {
     test.use({
       expectedConsoleError:

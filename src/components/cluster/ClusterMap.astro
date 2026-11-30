@@ -6,6 +6,7 @@
 import { plainHref } from '@/lib/commands/fallback';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { sceneLayout, type Vec3 } from '@/lib/scene/layout';
+import { sceneObjects } from '@/lib/scene/objects';
 import { url } from '@/lib/utils/url';
 
 interface Props {
@@ -50,9 +51,14 @@ const viewBox = [minX, minY, width, height].map((n) => String(r2(n))).join(' ');
 
 const selected = snapshot.selected;
 const projects = new Map(snapshot.projects.map((project) => [project.slug, project]));
-const components = new Map(layout.controlPlane.components.map((c) => [c.name, c]));
+const objects = new Map(sceneObjects(layout).map((object) => [object.key, object]));
 const labelOf = (id: string) => layout.labels.find((label) => label.id === id);
-const link = (run: string) => ({ href: plainHref(run, base), 'data-run': run });
+/** A link's attributes from the shared object list, so the 3D scene runs and reads the same. */
+const link = (key: string) => {
+  const object = objects.get(key);
+  const run = object?.command ?? '';
+  return { href: plainHref(run, base), 'data-run': run, 'data-object': key, 'aria-label': object?.label };
+};
 const podY = (size: number) => size * 0.75;
 const short = (name: string) => name.replace(/-control-plane$/, '');
 ---
@@ -74,18 +80,14 @@ const short = (name: string) => name.replace(/-control-plane$/, '');
   </g>
 
   {layout.nodes.map((node) => {
-    const run = `kubectl describe node ${node.name}`;
     const label = labelOf(`node/${node.name}`);
     const anchor = at(label?.anchor ?? node.position);
-    const pods = layout.pods.filter((pod) => pod.node === node.name).length;
     return (
       <a
-        {...link(run)}
+        {...link(`node:${node.name}`)}
         class:list={['node', { cordoned: node.cordoned }]}
-        data-object={`node:${node.name}`}
         data-selected={node.name === selected ? '' : undefined}
         aria-current={node.name === selected ? 'true' : undefined}
-        aria-label={`node ${node.name}, ${node.cordoned ? 'cordoned, ' : ''}${String(pods)} pods`}
       >
         <polygon class="platform" points={hex(node.position, node.radius)} />
         <polygon class="kubelet" points={hex(node.kubelet, 0.35)} />
@@ -112,22 +114,11 @@ const short = (name: string) => name.replace(/-control-plane$/, '');
     control-plane
   </text>
 
-  {[
-    'kube-apiserver-control-plane',
-    'etcd-control-plane',
-    'kube-scheduler-control-plane',
-    'kube-controller-manager-control-plane',
-  ].map((name) => {
-    const component = components.get(name);
-    if (!component) return null;
+  {layout.controlPlane.components.map((component) => {
+    const { name } = component;
     const { x, y } = at(component.position);
     return (
-      <a
-        {...link(`kubectl describe pod ${name} -n kube-system`)}
-        class="component"
-        data-object={`component:${name}`}
-        aria-label={`control plane component ${short(name)}`}
-      >
+      <a {...link(`component:${name}`)} class="component">
         {component.shape === 'prism' && <polygon class="shape" points={hex(component.position, 1.1)} />}
         {component.shape === 'cylinder' && (
           <ellipse class="shape" cx={x} cy={y} rx="0.72" ry={r2(0.72 * TILT + 0.2)} />
@@ -150,14 +141,8 @@ const short = (name: string) => name.replace(/-control-plane$/, '');
 
   {layout.markers.map((marker) => {
     const { x, y } = at(marker.position);
-    const run = `kubectl describe ${marker.kind} ${marker.id}`;
     return (
-      <a
-        {...link(run)}
-        class="marker"
-        data-object={`${marker.kind}:${marker.id}`}
-        aria-label={`${marker.kind} ${marker.id}`}
-      >
+      <a {...link(`${marker.kind}:${marker.id}`)} class="marker">
         {marker.kind === 'certificate' ? (
           <polygon class="shape" points={hex(marker.position, 0.5)} />
         ) : (
@@ -180,11 +165,9 @@ const short = (name: string) => name.replace(/-control-plane$/, '');
     const tech = project?.tech.slice(0, 2).join(', ') ?? '';
     return (
       <a
-        {...link(`kubectl describe pod ${pod.slug}`)}
+        {...link(`pod:${pod.slug}`)}
         class:list={['pod', pod.phase.toLowerCase(), { faded: pod.faded }]}
-        data-object={`pod:${pod.slug}`}
         data-skills={project?.tech.map((skill) => skill.toLowerCase()).join('|')}
-        aria-label={`pod ${pod.slug}, ${pod.phase}, ${pod.node === undefined ? 'unscheduled' : `on ${pod.node}`}`}
       >
         <rect
           class="shape"

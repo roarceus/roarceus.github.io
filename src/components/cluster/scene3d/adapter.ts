@@ -26,8 +26,12 @@ const POD_GLOW = 0.5;
 /** How far a selected pod rises, in pod sizes, and how much it grows. */
 const POD_LIFT = 0.35;
 const POD_GROW = 1.15;
+/** A focused or hovered component or marker glows at this much of the selection's strength. */
+const FOCUS_GLOW = 0.4;
 
 type Kind = 'node' | 'component' | 'pod' | 'marker';
+/** Selected: the full look. Focused (the keyboard list or a hover): the outline only. */
+type Look = 'selected' | 'focused' | undefined;
 
 interface Target {
   kind: Kind;
@@ -54,7 +58,9 @@ interface Options {
 
 export interface SceneLink {
   /** What the scene shows now (`kind:name`), for tests and the `fixtures` hook. */
-  state: () => { selected: string | undefined; dimmed: string[] };
+  state: () => { selected: string | undefined; focused: string | undefined; dimmed: string[] };
+  /** Outlines an object (the keyboard list's focus, a pointer hover); undefined clears it. */
+  focus: (key: string | undefined) => void;
   stop: () => void;
 }
 
@@ -105,29 +111,40 @@ export function connectScene(
   const all = targets(objects);
   const made = new Map<string, Material>();
   let selected: string | undefined;
+  let focused: string | undefined;
   let dimmed = new Set<string>();
 
-  /** A copy of `base` with the selected and dimmed looks, made once per base and look. */
-  function variant(base: Material, kind: Kind, part: 'body' | 'edge', on: boolean, dim: boolean): Material {
-    if (!on && !dim) return base;
-    const key = `${base.uuid}/${kind}/${part}/${String(on)}/${String(dim)}`;
+  /** A copy of `base` with the selected or focused look and the dimmed one, made once per base and look. */
+  function variant(base: Material, kind: Kind, part: 'body' | 'edge', look: Look, dim: boolean): Material {
+    if (look === undefined && !dim) return base;
+    const key = `${base.uuid}/${kind}/${part}/${String(look)}/${String(dim)}`;
     let found = made.get(key);
     if (found) return found;
     found = base.clone();
     if (
-      on &&
+      look !== undefined &&
       part === 'edge' &&
       (found instanceof LineBasicMaterial || found instanceof LineDashedMaterial)
     ) {
       found.color.set(palette.accent);
       if (kind === 'pod') found.opacity = 1;
     }
-    if (on && part === 'body' && found instanceof MeshStandardMaterial) {
+    if (look === 'selected' && part === 'body' && found instanceof MeshStandardMaterial) {
       if (kind === 'node') found.color.set(palette.selected);
       else {
         found.emissive.set(palette.accent);
         found.emissiveIntensity = kind === 'pod' ? POD_GLOW : 1;
       }
+    }
+    // Nodes and pods have edges to outline; components and markers glow a little instead.
+    if (
+      look === 'focused' &&
+      part === 'body' &&
+      (kind === 'component' || kind === 'marker') &&
+      found instanceof MeshStandardMaterial
+    ) {
+      found.emissive.set(palette.accent);
+      found.emissiveIntensity = FOCUS_GLOW;
     }
     if (dim) {
       found.transparent = true;
@@ -141,14 +158,16 @@ export function connectScene(
   function paint(key: string): void {
     const target = all.get(key);
     if (!target) return;
-    const on = key === selected;
+    const look: Look = key === selected ? 'selected' : key === focused ? 'focused' : undefined;
     const dim = target.kind === 'pod' && dimmed.has(key.slice('pod:'.length));
-    target.body.material = variant(target.base.body, target.kind, 'body', on, dim);
+    // A focused node or pod changes only its edge: its body stays on the shared material.
+    const outlined = look === 'focused' && (target.kind === 'node' || target.kind === 'pod');
+    target.body.material = variant(target.base.body, target.kind, 'body', outlined ? undefined : look, dim);
     if (target.edge && target.base.edge) {
-      target.edge.material = variant(target.base.edge, target.kind, 'edge', on, dim);
+      target.edge.material = variant(target.base.edge, target.kind, 'edge', look, dim);
     }
     target.body.castShadow = target.base.castShadow && !dim;
-    if (target.kind === 'pod') place(target, on);
+    if (target.kind === 'pod') place(target, look === 'selected');
   }
 
   /** Lifts and grows a selected pod; puts it back otherwise. */
@@ -185,7 +204,16 @@ export function connectScene(
   const stopFilter = stores.filter.subscribe(filter);
 
   return {
-    state: () => ({ selected, dimmed: [...dimmed].sort() }),
+    state: () => ({ selected, focused, dimmed: [...dimmed].sort() }),
+    focus: (key) => {
+      const next = key !== undefined && all.has(key) ? key : undefined;
+      if (next === focused) return;
+      const previous = focused;
+      focused = next;
+      if (previous) paint(previous);
+      if (next) paint(next);
+      invalidate();
+    },
     stop: () => {
       stopSelection();
       stopFilter();
