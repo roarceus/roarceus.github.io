@@ -1,10 +1,10 @@
 # Status
 
-_Last updated: 2026-11-28_
+_Last updated: 2026-11-29_
 
 ## Current stage
 
-**Stage 4 (3D cluster): in progress, sub-stage 4a.** v0.4.0 is live (Stage 3, release #79). Design:
+**Stage 4 (3D cluster): in progress, sub-stage 4b.** v0.4.0 is live (Stage 3, release #79). Design:
 [`plans/stage-4-design.md`](plans/stage-4-design.md); plan: [`plans/stage-4.md`](plans/stage-4.md) (native
 execution); [milestone](https://github.com/roarceus/roarceus.github.io/milestone/5) (#97 to #109, plus #81).
 The dashboard stays behind `clusterDashboard`, and the scene will sit behind `cluster3d`.
@@ -16,7 +16,9 @@ The dashboard stays behind `clusterDashboard`, and the scene will sit behind `cl
   `get pods -l skill=` filter (`$sceneFilter`). Task 3, the layout model (#99), shared by the map and the
   scene. Task 4, the 2D map (#100): SVG from 768px, every object a link that runs in place, selection and
   skill filter synced; phones keep the cards. Task 5, docs (#101): SPEC §7, §9, §11, README.
-- **Next:** 4b, the static 3D scene, starting with a design proposal for the one-screen proportions.
+- **4b (approved 2026-11-29, six PRs):** 4b-1 the one-screen proportions (#115, this PR): the panel takes
+  the right column's full height, the terminal sits under the scene. At 1024x700 the map grows from 107
+  to 240px and a pod fits on one page (was 6). Next: 4b-2, the ADR, three.js, the flag, and the loader.
 
 ## Stage 3 in short
 
@@ -28,7 +30,7 @@ changes direction; measure bundle changes before proposing size fixes.
 
 ## Next steps
 
-1. 4b (Tasks 6 to 8): the ADR, three.js, the `cluster3d` flag, then the scene, one PR at a time.
+1. 4b-2 to 4b-6 (Tasks 6 to 8): the ADR, three.js, the `cluster3d` flag, then the scene, one PR at a time.
 2. Carried over: submit the sitemap in Google Search Console; check the share card in a link inspector
    (runbook: `docs/runbooks/share-image.md`); set up the uptime monitor (M10); decide on Renovate's
    queued TypeScript 7 PR.
@@ -40,11 +42,10 @@ changes direction; measure bundle changes before proposing size fixes.
 
 ## Known issues
 
-- The detail panel is cramped at 1024x700: a pod takes 5 pages, and the contact form pages too (focus
-  turns to the right page, so it still works). The 2D map is small there too (about 150px tall until the
-  terminal collapses). 4b proposes new one-screen proportions.
-- Map pods are about 15px at 1024x700, under the 24px target size; the panel, terminal, and plain view
-  give each pod a full-size control (WCAG 2.5.8's equivalent-control exception).
+- At 1024x700 the terminal shows 3 paged lines, so wide tables take many pages (`get pods -o wide`: 23),
+  and the chips wrap to two rows below about 1110px wide. The panel shows the same results in full.
+- Map pods are under the 24px target size at 1024x700 (bigger since #115); the panel, terminal, and plain
+  view give each pod a full-size control (WCAG 2.5.8's equivalent-control exception).
 - The no-JS contact form post flaked once on WebKit at 320px (not seen in 25 runs before). Watching it.
 - GitHub Pages serves only the root `404.html`, so a missing page under a PR preview shows production's
   404 page.

@@ -25,8 +25,9 @@ function breakable(text: string) {
 
 /**
  * kubectl table output: uppercase headers, columns sized to their content with kubectl's spacing, no
- * truncation. Wide tables scroll inside the terminal output, never the page; on the one-screen layout,
- * where nothing scrolls (ADR 0005), the last column wraps after commas when the table doesn't fit.
+ * truncation. Wide tables scroll inside the terminal output, never the page. On the one-screen layout,
+ * where nothing scrolls (ADR 0005), cells wrap only when the table doesn't fit (the last column after
+ * commas, others anywhere), since the terminal sits beside the panel there (stage-4 4b, #115).
  */
 export function ResultTable({ result, base }: { result: Table; base: string }) {
   return (
@@ -49,7 +50,7 @@ export function ResultTable({ result, base }: { result: Table; base: string }) {
               return (
                 <td
                   key={key}
-                  className="pr-[3ch] align-top whitespace-nowrap last:pr-0 desk:last:whitespace-normal"
+                  className="pr-[3ch] align-top whitespace-nowrap last:pr-0 desk:whitespace-normal desk:not-last:[overflow-wrap:anywhere]"
                 >
                   {typeof cell === 'string' ? (
                     breakable(cell)

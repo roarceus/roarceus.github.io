@@ -16,9 +16,11 @@ interface Props {
   selected?: string | undefined;
   /** Everything on the map, cordoned eras included. */
   snapshot: ClusterSnapshot;
+  /** Grid placement from the page. */
+  class?: string;
 }
 
-const { nodes, unscheduled, selected, snapshot } = Astro.props;
+const { nodes, unscheduled, selected, snapshot, class: className } = Astro.props;
 const all = snapshot.nodes;
 const podCount = all.reduce((sum, node) => sum + node.pods.length, 0) + snapshot.unscheduled.length;
 const section = (role: ClusterNode['role']) => (role === 'education' ? 'education' : 'experience');
@@ -29,9 +31,12 @@ const podLink = `link ${focusRing} inline-flex min-h-11 items-center break-all f
 <section
   aria-label="Cluster map"
   data-renderer="svg"
-  class="relative flex min-h-[24rem] flex-col rounded-lg border border-border bg-(--scene-bg) lg:min-h-[28rem] desk:min-h-0"
+  class:list={[
+    'relative flex min-h-[24rem] flex-col rounded-lg border border-border bg-(--scene-bg) lg:min-h-[28rem] desk:min-h-0',
+    className,
+  ]}
 >
-  <header class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border px-4 py-3 font-mono text-sm text-text-muted">
+  <header class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border px-4 py-3 font-mono text-sm text-text-muted desk:py-2">
     <h2 id="cluster-heading" tabindex="-1" class:list={['font-mono text-sm font-normal', focusRing]}>
       namespace: career
     </h2>
@@ -102,7 +107,12 @@ const podLink = `link ${focusRing} inline-flex min-h-11 items-center break-all f
     </div>
   )}
 
-  <ul role="list" aria-label="Legend" class="flex flex-wrap gap-2 border-t border-border px-4 py-3">
+  <!-- On the one-screen layout the legend floats over the scene's corner, as in the concept. -->
+  <ul
+    role="list"
+    aria-label="Legend"
+    class="flex flex-wrap gap-2 border-t border-border px-4 py-3 desk:pointer-events-none desk:absolute desk:bottom-2 desk:left-2 desk:rounded-md desk:border-0 desk:bg-(--scene-bg)/85 desk:px-2 desk:py-1"
+  >
     <li>
       <StatusPill status="running" />
     </li>

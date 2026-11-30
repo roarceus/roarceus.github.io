@@ -95,7 +95,7 @@ const roles = dashboard ? (await getExperience()).filter(({ data }) => onMap.has
 
       <div
         id="cluster"
-        class="cluster-view flex flex-col gap-4 max-md:hidden max-md:target:flex lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_26rem] desk:min-h-0 desk:flex-1 desk:grid-rows-[auto_minmax(0,1fr)_auto_auto] desk:gap-4"
+        class="cluster-view flex flex-col gap-4 max-md:hidden max-md:target:flex lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_26rem] desk:min-h-0 desk:flex-1 desk:grid-rows-[auto_minmax(0,1fr)_auto] desk:gap-3"
       >
         <div class="flex items-center justify-between gap-3 md:hidden">
           <p class="font-mono text-sm text-text-muted">sohan-cluster</p>
@@ -110,12 +110,12 @@ const roles = dashboard ? (await getExperience()).filter(({ data }) => onMap.has
             Back
           </a>
         </div>
-        <div class="flex flex-col gap-1 lg:col-span-2 desk:flex-row desk:flex-wrap desk:items-baseline desk:gap-x-4">
+        <div class="flex flex-col gap-1 lg:col-span-2 desk:col-span-1 desk:row-start-1 desk:flex-row desk:flex-wrap desk:items-baseline desk:gap-x-4">
           <!-- Only one h1 is ever displayed: this one, or the phone layout's when cluster mode is closed. -->
-          <h1 class="text-[length:var(--text-h2-fluid)] leading-tight font-semibold text-text">
+          <h1 class="text-[length:var(--text-h2-fluid)] leading-tight font-semibold text-text desk:text-xl">
             {profile.name}
           </h1>
-          <p class="flex flex-wrap items-center gap-x-3 gap-y-2 text-text-muted">
+          <p class="flex flex-wrap items-center gap-x-3 gap-y-2 text-text-muted desk:gap-y-1 desk:text-sm">
             <span>
               {profile.title}, {profile.location}
             </span>
@@ -127,26 +127,36 @@ const roles = dashboard ? (await getExperience()).filter(({ data }) => onMap.has
           unscheduled={cluster.unscheduled}
           selected={cluster.selected?.data.node}
           snapshot={terminal.snapshot}
+          class="desk:col-start-1 desk:row-start-2"
         />
-        {panel && (
-          <BottomSheet class="desk:flex desk:min-h-0 desk:flex-col">
-            <DetailPanel view={panel} />
-          </BottomSheet>
-        )}
+        <!-- From 1024x700 the panel takes the right column's full height (stage-4 4b proportions, #115). -->
+        <!-- Without a panel it only holds the desk status line, so it takes no gap on smaller screens. -->
+        <div
+          class:list={[
+            'desk:col-start-2 desk:row-span-3 desk:row-start-1 desk:flex desk:min-h-0 desk:flex-col desk:gap-3',
+            !panel && 'hidden',
+          ]}
+        >
+          {panel && (
+            <BottomSheet class="desk:flex desk:min-h-0 desk:flex-1 desk:flex-col">
+              <DetailPanel view={panel} />
+            </BottomSheet>
+          )}
+          <p
+            data-status-line
+            class="hidden flex-wrap items-center gap-x-4 font-mono text-sm text-text-muted desk:flex"
+          >
+            <span>
+              v{buildInfo.version} ({buildInfo.shortCommit})
+            </span>
+            <ExternalLink href={site.repo}>Source on GitHub</ExternalLink>
+          </p>
+        </div>
         {terminal && snapshotHref && (
-          <div class="lg:col-span-2">
+          <div class="lg:col-span-2 desk:col-span-1 desk:col-start-1 desk:row-start-3">
             <TerminalDock snapshot={terminal.snapshot} snapshotHref={snapshotHref} />
           </div>
         )}
-        <p
-          data-status-line
-          class="hidden flex-wrap items-center gap-x-4 font-mono text-sm text-text-muted lg:col-span-2 desk:flex"
-        >
-          <span>
-            v{buildInfo.version} ({buildInfo.shortCommit})
-          </span>
-          <ExternalLink href={site.repo}>Source on GitHub</ExternalLink>
-        </p>
       </div>
     </main>
   )}

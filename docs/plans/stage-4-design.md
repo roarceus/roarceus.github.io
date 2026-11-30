@@ -268,9 +268,17 @@ Everything here ports from the concept; numbers below are the concept's and may 
 
 ## 11. The one-screen layout at 1024x700
 
-The panel is cramped there today (a pod takes 5 pages). 4b proposes new proportions for the scene, panel,
-and terminal at 1024x700 before building (the concept's layout is the reference), and fixes the known
-issue in STATUS.
+The panel was cramped there (a pod took 6 pages, the map was 107px tall). Approved 2026-11-29 (#115):
+
+- The detail panel takes the full height of the right column; the name row, the scene, and the terminal
+  stack in the left column. The legend floats over the scene's corner; the status line sits under the
+  panel; Collapse and the terminal's Previous and Next sit beside the input.
+- Terminal output shows the command line, then 3 to 7 paged lines by window height.
+- Measured: at 1024x700 the scene is 628x277 (map 240px tall), the panel 320x611 (a pod on 1 page, a node
+  on 3); at 1280x800 the scene is 788x433 and the panel 416x679; at 1920x1080, 1428x653 and 416x959.
+- Two deviations from the proposal, both measured: the name row (about 790px of text) doesn't fit the
+  stage header at 624px, so it stays its own row; and the five chips need 683px, so they wrap to two rows
+  until about 1110px wide. Wide tables (`-o wide`, 848px) wrap inside their cells there (my call).
 
 ## 12. Accessibility
 
