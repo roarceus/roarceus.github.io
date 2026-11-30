@@ -15,9 +15,10 @@ The dashboard stays behind `clusterDashboard`, and the scene behind `cluster3d` 
   height, the terminal sits under the scene; at 1024x700 the map grows from 107 to 240px and a pod fits on
   one page (was 6). 4b-2 shipped (#117): ADR 0006 (plain three.js), three `0.187.0`, the `cluster3d` flag,
   and the lazy loader; the scene chunk is 128538 bytes gzipped (budget 158720) and only clears a canvas
-  under the map. 4b-3 (this PR): the static scene from the layout (build, camera fit, render on demand,
-  cleanup), the map fading out once it draws, context loss back to the map; the scene chunk is 137481
-  bytes gzipped. Next: 4b-4, the adapter and renderer switching.
+  under the map. 4b-3 shipped (#121): the static scene from the layout (build, camera fit, render on
+  demand, cleanup), the map fading out once it draws, context loss back to the map; the scene chunk is
+  137481 bytes gzipped. Next: 4b-4 (#124), the adapter, renderer switching across 1024x700, context
+  restore, and the fallback notice.
 
 ## Stage 3 in short
 
@@ -41,7 +42,7 @@ bundle changes before proposing size fixes.
 
 ## Next steps
 
-1. 4b-3 to 4b-6 (Tasks 7 and 8): the static scene, adapter, picking, labels, one PR at a time.
+1. 4b-4 to 4b-6 (Task 7b #124, Task 8 #104): the adapter, picking, labels, one PR at a time.
 2. Carried over: submit the sitemap in Google Search Console; check the share card in a link inspector
    (runbook: `docs/runbooks/share-image.md`); set up the uptime monitor (M10); decide on Renovate's
    queued TypeScript 7 PR.

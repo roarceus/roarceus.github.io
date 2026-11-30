@@ -294,18 +294,20 @@ object list, 4b-6 labels and breadcrumbs.
   frames; crossing 1024x700 switches renderer and keeps the selection.
 - Commit `feat(cluster): render the static 3d scene`.
 
-> As built (PR 4b-3): `buildScene(layout, tier, palette)` (colors come from new `--scene-*` tokens through
-> `palette.ts`; geometries and materials shared by kind; one merged grid mesh), `pickTier(caps)` (high:
-> soft shadows; the frame-time probe waits for 4e), `fitCamera` in `camera.ts` (the concept's fov and
-> angle, distance fitted to the box), and `startLoop(draw)` (render on demand, paused while hidden,
-> `pause`/`resume`/`dispose`). The stage flips to `data-renderer="webgl"` once the first frame is drawn
-> and the map fades out; a lost context hands back to the map. `startScene3dWithHook` gives the
-> `fixtures` build `window.__scene3d` for the memory e2e. `dashboard.spec.ts` runs with `webgl: false`
-> (a new fixture option) so it keeps testing the map. Left for 4b-4: the adapter, live renderer
-> switching at 1024x700, rebuilding after a context restore, and the fallback notice (design §6).
+> As built (PR 4b-3, #121, closed #103; Task 7b is #124): `buildScene(layout, tier, palette)` (colors come
+> from new `--scene-*` tokens through `palette.ts`; geometries and materials shared by kind; one merged grid
+> mesh), `pickTier(caps)` (high: soft shadows; the frame-time probe waits for 4e), `fitCamera` in
+> `camera.ts` (the concept's fov and angle, distance fitted to the box), and `startLoop(draw)` (render on
+> demand, paused while hidden, `pause`/`resume`/`dispose`). The stage flips to `data-renderer="webgl"` once
+> the first frame is drawn and the map fades out; a lost context hands back to the map.
+> `startScene3dWithHook` gives the `fixtures` build `window.__scene3d` for the memory e2e.
+> `dashboard.spec.ts` runs with `webgl: false` (a new fixture option) so it keeps testing the map. Left for
+> 4b-4: the adapter, live renderer switching at 1024x700, rebuilding after a context restore, and the
+> fallback notice (design §6).
 
 - [x] 4b-3: build, loop, camera fit, cleanup; unit tests (TDD) and the mount/unmount memory e2e.
-- [ ] 4b-4: `adapter.ts` with the fake-scene tests, renderer switching across 1024x700 keeping the selection.
+- [ ] 4b-4 (#124): `adapter.ts` with the fake-scene tests, renderer switching across 1024x700 keeping
+      the selection.
 
 ### Task 8: Picking, labels, breadcrumbs, Home, mirrored list (#104)
 
