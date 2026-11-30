@@ -14,6 +14,8 @@ export interface SceneObject {
   label: string;
   /** Short and kubectl-like, for the keyboard list's visible text. */
   name: string;
+  /** What `name` leaves out, read after it in the keyboard list (its name starts with what it shows). */
+  detail: string | undefined;
 }
 
 /** Control plane pods drop the suffix in labels: `kube-apiserver`, not `kube-apiserver-control-plane`. */
@@ -40,11 +42,12 @@ export function objectCommand(key: string): string | undefined {
   }
 }
 
-const object = (key: string, label: string, name: string): SceneObject => ({
+const object = (key: string, label: string, name: string, detail?: string): SceneObject => ({
   key,
   command: objectCommand(key) ?? '',
   label,
   name,
+  detail,
 });
 
 /** Every object in the map's order: nodes, control plane components, markers, pods. */
@@ -52,20 +55,21 @@ export function sceneObjects(layout: SceneLayout): readonly SceneObject[] {
   return [
     ...layout.nodes.map((node) => {
       const pods = layout.pods.filter((pod) => pod.node === node.name).length;
-      const cordoned = node.cordoned ? 'cordoned, ' : '';
-      return object(
-        `node:${node.name}`,
-        `node ${node.name}, ${cordoned}${String(pods)} pods`,
-        `node/${node.name}`,
-      );
+      const detail = `${node.cordoned ? 'cordoned, ' : ''}${String(pods)} pods`;
+      return object(`node:${node.name}`, `node ${node.name}, ${detail}`, `node/${node.name}`, detail);
     }),
     ...layout.controlPlane.components.map(({ name }) =>
-      object(`component:${name}`, `control plane component ${short(name)}`, `pod/${short(name)}`),
+      object(
+        `component:${name}`,
+        `control plane component ${short(name)}`,
+        `pod/${short(name)}`,
+        'control plane component',
+      ),
     ),
     ...layout.markers.map(({ kind, id }) => object(`${kind}:${id}`, `${kind} ${id}`, `${kind}/${id}`)),
     ...layout.pods.map((pod) => {
-      const where = pod.node === undefined ? 'unscheduled' : `on ${pod.node}`;
-      return object(`pod:${pod.slug}`, `pod ${pod.slug}, ${pod.phase}, ${where}`, `pod/${pod.slug}`);
+      const detail = `${pod.phase}, ${pod.node === undefined ? 'unscheduled' : `on ${pod.node}`}`;
+      return object(`pod:${pod.slug}`, `pod ${pod.slug}, ${detail}`, `pod/${pod.slug}`, detail);
     }),
   ];
 }

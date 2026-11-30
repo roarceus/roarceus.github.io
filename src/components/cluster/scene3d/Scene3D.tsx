@@ -94,19 +94,27 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       });
       // No damping: the camera moves only while the pointer does, so frames stay on demand.
       const controls = new OrbitControls(camera, canvas);
+      // Pans slide along the ground: screen-space panning would push the target up, and boundPan
+      // would throw that away.
+      controls.screenSpacePanning = false;
       const moved = () => {
         // A pan past the cluster's edge is pulled back; update() reports the change again, in bounds.
         if (boundPan(controls.target, camera.position, objects.extent)) controls.update();
         loop.invalidate();
       };
       controls.addEventListener('change', moved);
+      let hovered: string | undefined;
+      let listed: string | undefined;
       const stopPicking = startPicking(canvas, camera, objects, {
         onPick: (key) => {
           const command = key === undefined ? undefined : objectCommand(key);
           if (command !== undefined) void runCommand(command, 'link');
           else fit?.();
         },
-        onHover: link.focus,
+        onHover: (key) => {
+          hovered = key;
+          if (listed === undefined) link.focus(key);
+        },
       });
       // The home view: fitted to the box, so a resize goes home too.
       fit = () => {
@@ -125,7 +133,11 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         loop.invalidate();
       };
       fit();
-      focusRef.current = link.focus;
+      // The list's focus wins over a hover, so the outline stays on what the keyboard is on.
+      focusRef.current = (key) => {
+        listed = key;
+        link.focus(key ?? hovered);
+      };
       homeRef.current = () => fit?.();
       setObjects(sceneObjects(layout));
       if (hook) {

@@ -52,7 +52,9 @@ export function ObjectList({ objects, onFocus, onRun }: Props) {
           }}
           type="button"
           tabIndex={index === current ? 0 : -1}
-          aria-label={object.label}
+          data-object={object.key}
+          // Starts with the visible text, so speech input can say what it sees (WCAG 2.5.3).
+          aria-label={object.detail === undefined ? undefined : `${object.name}, ${object.detail}`}
           className={`${chip()} shrink-0`}
           onFocus={(event) => {
             setCurrent(index);

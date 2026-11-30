@@ -331,9 +331,11 @@ Split by size into two PRs: 8a (4b-5, #104) and 8b (4b-6, #128).
   keyboard list reaches every object and Enter runs its command; labels never overlap each other or leave
   the scene box at 1024x700 (declutter by priority); camera can't go under the ground.
 
-- [ ] 8a (4b-5, #104): `pick.ts` (raycast on pointer up, not a drag, to `runCommand(cmd, 'link')`), camera
+- [x] 8a (4b-5, #104): `pick.ts` (raycast on pointer up, not a drag, to `runCommand(cmd, 'link')`), camera
       clamps and `home()`, the Home button, and `ObjectList.tsx` (the mirrored keyboard list). Commit
       `feat(cluster): add scene picking, camera clamps, and the object list`.
+      As built: the scene chunk is 146170 bytes gzipped (OrbitControls adds about 7.7 KB); the map's
+      control plane components now follow the layout's order (etcd first), like the list.
 
 > Design (approved 2026-11-30): `objectCommand(key)` in `src/lib/scene/` is the one object-to-command
 > map (the 2D map, picking, and the list share it). A pointer up within 5px of its pointer down is a

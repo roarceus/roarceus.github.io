@@ -41,6 +41,7 @@ interface PointerLike {
   clientX: number;
   clientY: number;
   button?: number;
+  pointerId: number;
 }
 
 /** Starts picking on `surface`; returns a function that stops it. */
@@ -54,7 +55,9 @@ export function startPicking(
   const targets = [...keys.keys()];
   const raycaster = new Raycaster();
   const ndc = new Vector2();
-  let down: { x: number; y: number } | undefined;
+  /** The pointers down now, by id: more than one is a gesture. */
+  const active = new Set<number>();
+  let down: { id: number; x: number; y: number } | undefined;
   let hovered: string | undefined;
 
   const keyAt = ({ clientX, clientY }: PointerLike): string | undefined => {
@@ -80,18 +83,27 @@ export function startPicking(
 
   const onDown = (event: Event) => {
     const pointer = event as unknown as PointerLike;
-    down = pointer.button === 0 ? { x: pointer.clientX, y: pointer.clientY } : undefined;
+    active.add(pointer.pointerId);
+    // A second finger makes it a gesture (pinch, two-finger pan): no finger of it picks.
+    const single = active.size === 1 && pointer.button === 0;
+    down = single ? { id: pointer.pointerId, x: pointer.clientX, y: pointer.clientY } : undefined;
   };
   const onUp = (event: Event) => {
     const pointer = event as unknown as PointerLike;
+    active.delete(pointer.pointerId);
     const start = down;
+    if (start?.id !== pointer.pointerId) return;
     down = undefined;
-    if (!start || pointer.button !== 0) return;
+    if (pointer.button !== 0) return;
     if (Math.hypot(pointer.clientX - start.x, pointer.clientY - start.y) > CLICK_SLOP) return;
     onPick(keyAt(pointer));
   };
   const onMove = (event: Event) => {
     hover(keyAt(event as unknown as PointerLike));
+  };
+  const onCancel = (event: Event) => {
+    active.delete((event as unknown as PointerLike).pointerId);
+    down = undefined;
   };
   const onLeave = () => {
     down = undefined;
@@ -102,7 +114,9 @@ export function startPicking(
   surface.addEventListener('pointerup', onUp);
   surface.addEventListener('pointermove', onMove);
   surface.addEventListener('pointerleave', onLeave);
+  surface.addEventListener('pointercancel', onCancel);
   return () => {
+    surface.removeEventListener('pointercancel', onCancel);
     surface.removeEventListener('pointerdown', onDown);
     surface.removeEventListener('pointerup', onUp);
     surface.removeEventListener('pointermove', onMove);

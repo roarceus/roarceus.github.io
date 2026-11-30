@@ -72,6 +72,17 @@ describe('sceneObjects', () => {
     ]);
   });
 
+  it('gives each object the details its short name leaves out', () => {
+    expect(sceneObjects(layout).map((object) => object.detail)).toEqual([
+      '1 pods',
+      'cordoned, 0 pods',
+      'control plane component',
+      undefined,
+      'Running, on mastercontrol',
+      'Pending, unscheduled',
+    ]);
+  });
+
   it('gives each object a short kubectl-style name and its command', () => {
     const [node, , component, , pod] = [...sceneObjects(layout)];
     expect(node).toMatchObject({

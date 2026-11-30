@@ -45,8 +45,8 @@ function setup() {
   return { surface, onPick, onHover, stop };
 }
 
-const pointer = (type: string, clientX: number, clientY: number, button = 0) =>
-  Object.assign(new Event(type), { clientX, clientY, button });
+const pointer = (type: string, clientX: number, clientY: number, button = 0, pointerId = 1) =>
+  Object.assign(new Event(type), { clientX, clientY, button, pointerId });
 
 function click(surface: EventTarget, from: [number, number], to = from) {
   surface.dispatchEvent(pointer('pointerdown', ...from));
@@ -109,6 +109,33 @@ describe('startPicking', () => {
     surface.dispatchEvent(new Event('pointerleave'));
     expect(onHover).toHaveBeenLastCalledWith(undefined);
     expect(surface.style.cursor).toBe('');
+  });
+
+  it('picks nothing from a two-finger gesture, even when one finger stays still', () => {
+    const { surface, onPick } = setup();
+    surface.dispatchEvent(pointer('pointerdown', 60, 70, 0, 1));
+    surface.dispatchEvent(pointer('pointerdown', 80, 70, 0, 2));
+    surface.dispatchEvent(pointer('pointerup', 80, 70, 0, 2));
+    surface.dispatchEvent(pointer('pointerup', 60, 70, 0, 1));
+    expect(onPick).not.toHaveBeenCalled();
+    // The next single tap picks again.
+    click(surface, [60, 70]);
+    expect(onPick).toHaveBeenCalledExactlyOnceWith('pod:asktrace');
+  });
+
+  it('picks only on the pointer up of the pointer that went down', () => {
+    const { surface, onPick } = setup();
+    surface.dispatchEvent(pointer('pointerdown', 60, 70, 0, 1));
+    surface.dispatchEvent(pointer('pointerup', 60, 70, 0, 7));
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it('picks nothing after a cancelled pointer', () => {
+    const { surface, onPick } = setup();
+    surface.dispatchEvent(pointer('pointerdown', 60, 70));
+    surface.dispatchEvent(pointer('pointercancel', 60, 70));
+    surface.dispatchEvent(pointer('pointerup', 60, 70));
+    expect(onPick).not.toHaveBeenCalled();
   });
 
   it('stops listening when stopped', () => {

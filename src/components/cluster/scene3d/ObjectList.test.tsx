@@ -12,18 +12,21 @@ const OBJECTS: readonly SceneObject[] = [
     command: 'kubectl describe node mastercontrol',
     label: 'node mastercontrol, 1 pods',
     name: 'node/mastercontrol',
+    detail: '1 pods',
   },
   {
     key: 'component:etcd-control-plane',
     command: 'kubectl describe pod etcd-control-plane -n kube-system',
     label: 'control plane component etcd',
     name: 'pod/etcd',
+    detail: 'control plane component',
   },
   {
     key: 'pod:asktrace',
     command: 'kubectl describe pod asktrace',
     label: 'pod asktrace, Running, on mastercontrol',
     name: 'pod/asktrace',
+    detail: 'Running, on mastercontrol',
   },
 ];
 
@@ -51,12 +54,22 @@ function setup() {
 afterEach(cleanup);
 
 describe('ObjectList', () => {
-  it('is a labeled toolbar with one button per object, in order, named like the map', () => {
+  it('is a labeled toolbar with one button per object, in order, keyed like the map', () => {
     setup();
     const toolbar = screen.getByRole('toolbar', { name: 'Scene objects' });
-    const names = [...toolbar.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
-    expect(names).toEqual(OBJECTS.map((o) => o.label));
-    expect(toolbar.textContent).toContain('pod/asktrace');
+    const keys = [...toolbar.querySelectorAll('button')].map((b) => b.dataset.object);
+    expect(keys).toEqual(OBJECTS.map((o) => o.key));
+  });
+
+  it('names each button by its visible text first, then the details (label in name)', () => {
+    setup();
+    expect(screen.getByRole('button', { name: 'pod/asktrace, Running, on mastercontrol' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'pod/etcd, control plane component' })).toBeDefined();
+    for (const button of screen.getByRole('toolbar').querySelectorAll('button')) {
+      expect(button.getAttribute('aria-label') ?? button.textContent).toMatch(
+        new RegExp(`^${button.textContent}`),
+      );
+    }
   });
 
   it('takes one Tab stop: only the first button is in the tab order', () => {

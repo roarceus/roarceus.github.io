@@ -261,26 +261,25 @@ test.describe('3D scene loader @dashboard', () => {
     const buttons = toolbar.getByRole('button');
     // Hidden from sight until it has focus, one Tab stop, and one button per object on the map.
     expect((await toolbar.boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
-    const mapObjects = await stage
-      .locator('[data-cluster-map] [data-object]')
-      .evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')));
-    const firstKey = await stage
-      .locator('[data-cluster-map] [data-object]')
-      .first()
-      .getAttribute('data-object');
-    expect(await buttons.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))).toEqual(
-      mapObjects,
-    );
+    const keysOf = (els: Element[]) => els.map((el) => el.getAttribute('data-object'));
+    const mapObjects = await stage.locator('[data-cluster-map] [data-object]').evaluateAll(keysOf);
+    const firstKey = mapObjects[0];
+    expect(await buttons.evaluateAll(keysOf)).toEqual(mapObjects);
     await buttons.first().focus();
     await expect(buttons.first()).toBeFocused();
     expect((await toolbar.boundingBox())?.width ?? 0).toBeGreaterThan(100);
     await expect.poll(async () => (await sceneState(page))?.focused).toBe(firstKey);
+    // A pointer passing over the scene doesn't take the outline from the keyboard.
+    const pod = await screenOf(page, 'pod:asktrace');
+    await page.mouse.move(pod.x, pod.y);
+    await page.mouse.move(pod.x + 5, pod.y + 5);
+    expect((await sceneState(page))?.focused).toBe(firstKey);
     // Walk the whole list with the arrow keys; each step lights its object.
     const count = await buttons.count();
     for (let i = 1; i < count; i++) await page.keyboard.press('ArrowRight');
     await expect(buttons.last()).toBeFocused();
-    const last = await buttons.last().getAttribute('aria-label');
-    const slug = /^pod (\S+),/.exec(last ?? '')?.[1];
+    const last = await buttons.last().getAttribute('data-object');
+    const slug = last?.startsWith('pod:') ? last.slice('pod:'.length) : undefined;
     expect(slug).toBeDefined();
     await expect.poll(async () => (await sceneState(page))?.focused).toBe(`pod:${String(slug)}`);
     await page.keyboard.press('Enter');
@@ -290,7 +289,8 @@ test.describe('3D scene loader @dashboard', () => {
     await buttons.last().focus();
     await page.keyboard.press('Tab');
     await expect(toolbar.locator(':focus')).toHaveCount(0);
-    await expect.poll(async () => (await sceneState(page))?.focused).toBeUndefined();
+    // The keyboard let go, so the outline goes back to the pod the pointer still rests on.
+    await expect.poll(async () => (await sceneState(page))?.focused).toBe('pod:asktrace');
   });
 
   test('keeps the camera above the ground and near the cluster, and Home resets it', async ({ page }) => {
