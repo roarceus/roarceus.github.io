@@ -11,6 +11,10 @@ describe('features', () => {
     expect(defaultFeatures).toHaveProperty('clusterDashboard', false);
   });
 
+  it('has the Stage 4 3D scene flag', () => {
+    expect(defaultFeatures).toHaveProperty('cluster3d', false);
+  });
+
   it('reads a flag from the build set (no PUBLIC_ENABLED_FLAGS in unit tests)', () => {
     expect(isEnabled('chaosMode')).toBe(false);
     expect(isEnabled('clusterDashboard')).toBe(false);

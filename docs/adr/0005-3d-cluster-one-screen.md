@@ -1,6 +1,6 @@
 # 0005. A 3D cluster in v1.0, on one fixed screen
 
-- **Status:** accepted
+- **Status:** accepted; the library choice in point 1 is superseded by [0006](0006-plain-three-js.md) (plain three.js)
 - **Date:** 2026-11-26
 - **Deciders:** Sohan Patil
 

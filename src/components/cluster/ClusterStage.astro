@@ -46,7 +46,8 @@ const podLink = `link ${focusRing} inline-flex min-h-11 items-center break-all f
     </p>
   </header>
 
-  <div class="relative hidden min-h-0 flex-1 md:block">
+  <!-- The 3D scene mounts in this slot under the map (stage-4 Task 6, scene3d/load.ts). -->
+  <div data-scene-slot class="relative hidden min-h-0 flex-1 md:block">
     <ClusterMap snapshot={snapshot} />
   </div>
 

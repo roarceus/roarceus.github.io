@@ -7,7 +7,7 @@ _Last updated: 2026-11-29_
 **Stage 4 (3D cluster): in progress, sub-stage 4b.** v0.4.0 is live (Stage 3, release #79). Design:
 [`plans/stage-4-design.md`](plans/stage-4-design.md); plan: [`plans/stage-4.md`](plans/stage-4.md) (native
 execution); [milestone](https://github.com/roarceus/roarceus.github.io/milestone/5) (#97 to #109, plus #81).
-The dashboard stays behind `clusterDashboard`, and the scene will sit behind `cluster3d`.
+The dashboard stays behind `clusterDashboard`, and the scene behind `cluster3d` (both on in previews).
 
 - **Done in 4a:** Task 1, the content model (#97): cordoned eras stay on the map, a built-in `personal` node
   for side projects, only pending projects unscheduled, update and achievement links, snapshot v2 with
@@ -18,7 +18,8 @@ The dashboard stays behind `clusterDashboard`, and the scene will sit behind `cl
   skill filter synced; phones keep the cards. Task 5, docs (#101): SPEC §7, §9, §11, README.
 - **4b (approved 2026-11-29, six PRs):** 4b-1 the one-screen proportions (#115, this PR): the panel takes
   the right column's full height, the terminal sits under the scene. At 1024x700 the map grows from 107
-  to 240px and a pod fits on one page (was 6). Next: 4b-2, the ADR, three.js, the flag, and the loader.
+  to 240px and a pod fits on one page (was 6). 4b-2 (#102, this PR): ADR 0006 (plain three.js), three
+  `0.187.0`, the `cluster3d` flag, and the lazy loader with its own budget. Next: 4b-3, the static scene.
 
 ## Stage 3 in short
 
@@ -30,7 +31,7 @@ changes direction; measure bundle changes before proposing size fixes.
 
 ## Next steps
 
-1. 4b-2 to 4b-6 (Tasks 6 to 8): the ADR, three.js, the `cluster3d` flag, then the scene, one PR at a time.
+1. 4b-3 to 4b-6 (Tasks 7 and 8): the static scene, adapter, picking, labels, one PR at a time.
 2. Carried over: submit the sitemap in Google Search Console; check the share card in a link inspector
    (runbook: `docs/runbooks/share-image.md`); set up the uptime monitor (M10); decide on Renovate's
    queued TypeScript 7 PR.

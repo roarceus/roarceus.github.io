@@ -1,6 +1,6 @@
 # 0002. Design direction: the UI is the tool, the cluster is the game
 
-- **Status:** accepted; the roadmap in point 5 is superseded by [0005](0005-3d-cluster-one-screen.md) (3D moves into v1.0)
+- **Status:** accepted; the roadmap in point 5 is superseded by [0005](0005-3d-cluster-one-screen.md) (3D moves into v1.0); the library choice (React Three Fiber and drei) is superseded by [0006](0006-plain-three-js.md) (plain three.js)
 - **Date:** 2026-11-25
 - **Deciders:** Sohan Patil
 
