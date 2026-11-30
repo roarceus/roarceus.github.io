@@ -74,7 +74,9 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
   as the map, then the map fades out. The selection and the skill filter light the same objects as on the
   map. Resizing across 1024x700 switches between the scene and the map and keeps the selection. A lost
   WebGL context or a scene that can't start shows the map with a notice and a "Try 3D again" button; a
-  restored context brings the scene back. Clicking, labels, and motion come in the next PRs. Smaller
+  restored context brings the scene back. Clicking an object runs its `describe` (dragging orbits the
+  camera, which stays above the ground and near the cluster; Home resets it), and a keyboard list of
+  every object appears when it takes focus. Labels and motion come in the next PRs. Smaller
   screens and browsers without WebGL2 keep the 2D map.
 
 Everything stays reachable without typing (clickable map, command chips, plain view), works from 320px to

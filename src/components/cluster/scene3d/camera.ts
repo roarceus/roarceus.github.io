@@ -15,15 +15,47 @@ const DIRECTION = new Vector3(0, 27, 35).normalize();
 /** How far from the box's edge the farthest point may reach, in normalized device coordinates. */
 const MARGIN = 0.9;
 
-/** Places `camera` to fit `extent` in a box of `aspect` and returns its distance from the target. */
-export function fitCamera(camera: PerspectiveCamera, extent: Vec3[], aspect: number): number {
+/** The ground's footprint of the extent: its x and z ranges. */
+function footprint(extent: Vec3[]) {
   const xs = extent.map(([x]) => x);
   const zs = extent.map(([, , z]) => z);
-  const target = new Vector3(
-    (Math.min(...xs) + Math.max(...xs)) / 2,
-    0,
-    (Math.min(...zs) + Math.max(...zs)) / 2,
-  );
+  return { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
+}
+
+/** Where the home view looks: the middle of the extent, on the ground. */
+export function fitTarget(extent: Vec3[]): Vector3 {
+  const { minX, maxX, minZ, maxZ } = footprint(extent);
+  return new Vector3((minX + maxX) / 2, 0, (minZ + maxZ) / 2);
+}
+
+/** How far the camera may zoom, as multiples of the fitted distance (design doc §9's clamps). */
+const ZOOM = { in: 0.5, out: 1.6 };
+/** The steepest the camera may tilt toward the horizon: it never reaches the ground's level. */
+const MAX_POLAR = (80 * Math.PI) / 180;
+
+/** OrbitControls limits for a home view `distance` away: never under the ground, never lost. */
+export function cameraLimits(distance: number) {
+  return { minDistance: distance * ZOOM.in, maxDistance: distance * ZOOM.out, maxPolarAngle: MAX_POLAR };
+}
+
+/**
+ * Keeps a pan inside the cluster: pulls `target` back into the extent's footprint on the ground and
+ * moves `position` by the same amount, so the view's angle and distance hold. Returns whether it moved.
+ */
+export function boundPan(target: Vector3, position: Vector3, extent: Vec3[]): boolean {
+  const { minX, maxX, minZ, maxZ } = footprint(extent);
+  const x = Math.min(maxX, Math.max(minX, target.x));
+  const z = Math.min(maxZ, Math.max(minZ, target.z));
+  const shift = new Vector3(x - target.x, -target.y, z - target.z);
+  if (shift.lengthSq() === 0) return false;
+  target.add(shift);
+  position.add(shift);
+  return true;
+}
+
+/** Places `camera` to fit `extent` in a box of `aspect` and returns its distance from the target. */
+export function fitCamera(camera: PerspectiveCamera, extent: Vec3[], aspect: number): number {
+  const target = fitTarget(extent);
   const points = extent.map((point) => new Vector3(...point));
   camera.fov = FOV;
   camera.aspect = aspect;
