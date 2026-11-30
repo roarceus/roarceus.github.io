@@ -260,13 +260,13 @@ Approved 2026-11-29. Split by size into six PRs: 4b-1 the proportions (#115), 4b
 build, loop, and cleanup, 4b-4 the adapter and renderer switching, 4b-5 Task 8's picking, camera, Home, and
 object list, 4b-6 labels and breadcrumbs.
 
-### Task 5b: One-screen proportions (#115)
+### Task 5b: One-screen proportions (#115), done in #116
 
 - [x] e2e first: scene and panel sizes at 1024x700, 1280x800, 1920x1080, a pod on one page, and wide
       tables that never cut off; then the grid (`index.astro`), stage, terminal, and table changes.
 - Commit `feat(ui): give the panel and scene room on the one-screen layout`.
 
-### Task 6: ADR, dependency, flag, loader (#102)
+### Task 6: ADR, dependency, flag, loader (#102), done in #117
 
 > As built (PR 4b-2): `canUse3d(win, enabled)` and `startScene3d(stage)` in `load.ts`, started from the
 > terminal island next to the map sync. `Scene3D.tsx` only starts a renderer and clears to the scene
