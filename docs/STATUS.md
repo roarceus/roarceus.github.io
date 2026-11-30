@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-11-29_
+_Last updated: 2026-11-30_
 
 ## Current stage
 
@@ -16,18 +16,26 @@ The dashboard stays behind `clusterDashboard`, and the scene behind `cluster3d` 
   `get pods -l skill=` filter (`$sceneFilter`). Task 3, the layout model (#99), shared by the map and the
   scene. Task 4, the 2D map (#100): SVG from 768px, every object a link that runs in place, selection and
   skill filter synced; phones keep the cards. Task 5, docs (#101): SPEC §7, §9, §11, README.
-- **4b (approved 2026-11-29, six PRs):** 4b-1 the one-screen proportions (#115, this PR): the panel takes
-  the right column's full height, the terminal sits under the scene. At 1024x700 the map grows from 107
-  to 240px and a pod fits on one page (was 6). 4b-2 (#102, this PR): ADR 0006 (plain three.js), three
-  `0.187.0`, the `cluster3d` flag, and the lazy loader with its own budget. Next: 4b-3, the static scene.
+- **4b (approved 2026-11-29, six PRs):** 4b-1 shipped (#116): the panel takes the right column's full
+  height, the terminal sits under the scene; at 1024x700 the map grows from 107 to 240px and a pod fits on
+  one page (was 6). 4b-2 shipped (#117): ADR 0006 (plain three.js), three `0.187.0`, the `cluster3d` flag,
+  and the lazy loader; the scene chunk is 128538 bytes gzipped (budget 158720) and only clears a canvas
+  under the map. Next: 4b-3, Task 7's build, loop, and cleanup (#103).
 
 ## Stage 3 in short
 
-Shipped #77 to #94 (parser, snapshot, commands, store, hashed CSP, terminal and panel islands, one-screen
-layout, paging, deep links, contact manifest). At sign-off: 927 unit tests, e2e 1119 production and 347
-`@dashboard`, Lighthouse mobile 100 everywhere (404 SEO 63 by design). Retrospective lessons we carry into
-Stage 4: check forms and long content at 1024x700 before a UI PR; update the plan in the same PR when an ADR
-changes direction; measure bundle changes before proposing size fixes.
+Shipped #77 to #94; sign-off and retrospective in the v0.4.0 release (#79). Lessons we keep: check forms
+and long content at 1024x700 before a UI PR; update the plan when an ADR changes direction; measure
+bundle changes before proposing size fixes.
+
+## Gotchas (from 4b)
+
+- Rolldown writes dynamic imports with backticks (import(`./x.js`)); the budget script reads both forms.
+- WebGL2 works in local headless Chromium and WebKit, so the 3D e2e tests run there, not skip.
+- `scene3d.spec.ts`'s production test fails against a dashboard build by design (the chunk loads there);
+  run it with the production matrix.
+- `startScene3d`'s stop unmounts after a microtask: React can't unmount one root while another commits.
+- Python edit scripts on Windows: plain strings turn `\b` into a backspace; use raw strings.
 
 ## Next steps
 
