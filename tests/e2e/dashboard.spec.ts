@@ -209,13 +209,12 @@ test.describe('cluster dashboard width @dashboard', () => {
       const header = await box(page, 'header > div');
       expect(Math.abs(header.x - main.x), 'top bar left edge').toBeLessThanOrEqual(1);
       expect(Math.abs(header.width - main.width), 'top bar width').toBeLessThanOrEqual(1);
-      // The footer's content is the dashboard's status line on a one-screen desktop, lined up with
-      // the map.
+      // The footer's content is the dashboard's status line on a one-screen desktop, under the panel
+      // (stage-4 4b, #115).
       const status = await box(page, '[data-status-line]');
-      const map = await box(page, '[aria-label="Cluster map"]');
-      expect(Math.abs(status.x - map.x), 'status line left edge').toBeLessThanOrEqual(1);
-
       const details = await page.getByRole('region', { name: 'Details' }).boundingBox();
+      expect(Math.abs(status.x - (details?.x ?? 0)), 'status line left edge').toBeLessThanOrEqual(1);
+
       expect(details?.width ?? 0).toBeLessThanOrEqual(viewport.width >= 1280 ? 26 * 16 + 1 : 20 * 16 + 1);
       await expectNoHorizontalOverflow(page);
     });
@@ -435,6 +434,49 @@ test.describe('one-screen desktop @dashboard', () => {
     });
   }
 
+  // Stage 4b proportions (issue #115): the panel takes the right column's full height and the terminal
+  // sits under the scene, so the scene and a pod's details get room even at 1024x700.
+  for (const [viewport, min] of [
+    [
+      { width: 1024, height: 700 },
+      { stage: 270, panel: 570, pages: 1 },
+    ],
+    [
+      { width: 1280, height: 800 },
+      { stage: 420, panel: 670, pages: 1 },
+    ],
+    [
+      { width: 1920, height: 1080 },
+      { stage: 640, panel: 950, pages: 1 },
+    ],
+  ] as const) {
+    test(`gives the scene and the panel room at ${String(viewport.width)}x${String(viewport.height)}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.goto('./?run=kubectl%20describe%20pod%20aws-iaas');
+      await expect(page.getByRole('textbox', { name: 'Command' })).toBeVisible();
+      const details = page.getByRole('region', { name: 'Details' });
+      await expect(details.getByText('describe pod/aws-iaas')).toBeVisible();
+      const stage = await page.getByRole('region', { name: 'Cluster map' }).boundingBox();
+      const panel = await details.boundingBox();
+      const terminal = await page.getByRole('region', { name: 'Terminal' }).boundingBox();
+      expect(stage?.height ?? 0, 'scene height').toBeGreaterThanOrEqual(min.stage);
+      expect(panel?.height ?? 0, 'panel height').toBeGreaterThanOrEqual(min.panel);
+      // The terminal sits under the scene, and the panel beside both.
+      expect(terminal?.y ?? 0).toBeGreaterThanOrEqual((stage?.y ?? 0) + (stage?.height ?? 0) - 1);
+      expect(panel?.x ?? 0).toBeGreaterThanOrEqual((terminal?.x ?? 0) + (terminal?.width ?? 0) - 1);
+      const count = details.getByText(/^\d+ \/ \d+$/);
+      const pages =
+        (await count.count()) > 0 ? Number((/\/ (\d+)$/.exec(await count.innerText()) ?? [])[1]) : 1;
+      expect(pages, 'pages for one pod').toBeLessThanOrEqual(min.pages);
+      // The legend floats over the scene but never takes a click meant for the map under it.
+      const legend = page.getByRole('list', { name: 'Legend' });
+      expect(await legend.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
+      expect(await pageScrolls(page)).toBe(false);
+    });
+  }
+
   test('reaches every scroll box with Tab and scrolls it with the arrow keys', async ({
     page,
     browserName,
@@ -501,7 +543,11 @@ test.describe('one-screen desktop @dashboard', () => {
   test('never cuts a line off: long lines and wide tables wrap', async ({ page }) => {
     const input = await open(page, { width: 1024, height: 700 });
     const log = page.getByRole('log', { name: 'Terminal output' });
-    for (const command of ['kubectl get experience -o yaml', 'kubectl get pods -n projects -o wide']) {
+    for (const command of [
+      'kubectl get experience -o yaml',
+      'kubectl get pods -n projects -o wide',
+      'kubectl get pods -A',
+    ]) {
       await input.fill(command);
       await input.press('Enter');
       await expect(

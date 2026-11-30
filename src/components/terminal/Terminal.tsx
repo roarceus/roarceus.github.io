@@ -132,31 +132,19 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
   return (
     <section
       aria-label="Terminal"
-      className="flex flex-col gap-3 rounded-lg border border-border bg-surface-2 p-4"
+      className="flex flex-col gap-3 rounded-lg border border-border bg-surface-2 p-4 desk:gap-2 desk:p-3"
     >
       {/* On phones the bottom sheet (the detail panel island) shows the output instead. */}
       <div className="relative max-md:hidden" hidden={collapsed}>
-        {/* On the one-screen layout the command stays in a header row with the pager, so paging never
-            shifts the layout and you always see which result you're reading. CSS (`desk:`) switches
-            the layout, so the server-rendered page and the hydrated one match. */}
+        {/* On the one-screen layout the command stays on a line above the output with the page count,
+            so paging never shifts the layout and you always see which result you're reading; the
+            Previous and Next buttons sit beside the input. CSS (`desk:`) switches the layout, so the
+            server-rendered page and the hydrated one match. */}
         {last && (
-          <div className="hidden min-h-11 flex-wrap items-center justify-between gap-x-3 desk:flex">
-            <p className="min-w-0 font-mono text-sm break-all text-text">{`$ ${last.input}`}</p>
+          <div className="hidden min-h-5 items-baseline justify-between gap-x-3 font-mono text-sm leading-5 desk:flex">
+            <p className="min-w-0 break-all text-text">{`$ ${last.input}`}</p>
             {desk && pager.pages > 1 && (
-              <div className="flex shrink-0 items-center gap-2 font-mono text-sm text-text-muted">
-                <p>{`-- more (${String(pager.page + 1)}/${String(pager.pages)}) --`}</p>
-                <button
-                  type="button"
-                  aria-label="Previous page"
-                  onClick={pager.previous}
-                  className={button('ghost')}
-                >
-                  Previous
-                </button>
-                <button type="button" aria-label="Next page" onClick={pager.next} className={button('ghost')}>
-                  Next
-                </button>
-              </div>
+              <p className="shrink-0 text-text-muted">{`-- more (${String(pager.page + 1)}/${String(pager.pages)}) --`}</p>
             )}
           </div>
         )}
@@ -175,7 +163,7 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
           hidden={collapsed}
           onScroll={onScroll}
           onKeyDown={pager.onKeyDown}
-          className="relative flex max-h-[max(var(--terminal-h),40vh)] flex-col overflow-auto rounded-md leading-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-soft desk:max-h-[round(down,clamp(5rem,calc(25dvh-2.5rem),var(--terminal-h)),1.25rem)] desk:overflow-hidden"
+          className="relative flex max-h-[max(var(--terminal-h),40vh)] flex-col overflow-auto rounded-md leading-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-soft desk:max-h-[round(down,clamp(3.75rem,calc(22dvh-5.75rem),8.75rem),1.25rem)] desk:overflow-hidden"
         >
           <div ref={contentRef} className="flex flex-col gap-3">
             {entries.map((entry) => (
@@ -213,22 +201,24 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
           </button>
         </div>
       )}
-      <div className="min-h-11">{hydrated && <TerminalInput build={build} base={base} />}</div>
-      <div className="flex items-start gap-3">
-        <nav aria-label="Commands" className="min-w-0 flex-1">
-          <ul
-            role="list"
-            className="flex [scrollbar-width:none] gap-2 overflow-x-auto md:flex-wrap md:overflow-visible"
-          >
-            {chips.map((run) => (
-              <li key={run} className="shrink-0">
-                <RunLink run={run} base={base} source="chip" className={chip()}>
-                  {run.replace(/^kubectl /, '')}
-                </RunLink>
-              </li>
-            ))}
-          </ul>
-        </nav>
+      <div className="flex min-h-11 items-center gap-2">
+        <div className="min-w-0 flex-1">{hydrated && <TerminalInput build={build} base={base} />}</div>
+        {desk && !collapsed && pager.pages > 1 && (
+          <>
+            <button
+              type="button"
+              aria-label="Previous page"
+              onClick={pager.previous}
+              className={button('ghost')}
+            >
+              Previous
+            </button>
+            <button type="button" aria-label="Next page" onClick={pager.next} className={button('ghost')}>
+              Next
+            </button>
+          </>
+        )}
+        {/* Beside the input, so the chips fit on one row in the one-screen layout's narrower terminal. */}
         <button
           type="button"
           aria-expanded={!collapsed}
@@ -241,6 +231,20 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
           {collapsed ? 'Expand' : 'Collapse'}
         </button>
       </div>
+      <nav aria-label="Commands">
+        <ul
+          role="list"
+          className="flex [scrollbar-width:none] gap-2 overflow-x-auto md:flex-wrap md:overflow-visible"
+        >
+          {chips.map((run) => (
+            <li key={run} className="shrink-0">
+              <RunLink run={run} base={base} source="chip" className={chip()}>
+                {run.replace(/^kubectl /, '')}
+              </RunLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
       <LiveRegion />
     </section>
   );

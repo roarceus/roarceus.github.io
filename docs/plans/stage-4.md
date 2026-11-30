@@ -256,6 +256,15 @@ dist dist-dashboard`. Re-baseline startup and island to measured + 10% only if t
 ## Sub-stage 4b: the static 3D scene
 
 Starts with a design proposal for the one-screen proportions at 1024x700 (design §11) and waits for my go.
+Approved 2026-11-29. Split by size into six PRs: 4b-1 the proportions (#115), 4b-2 Task 6, 4b-3 Task 7's
+build, loop, and cleanup, 4b-4 the adapter and renderer switching, 4b-5 Task 8's picking, camera, Home, and
+object list, 4b-6 labels and breadcrumbs.
+
+### Task 5b: One-screen proportions (#115)
+
+- [x] e2e first: scene and panel sizes at 1024x700, 1280x800, 1920x1080, a pod on one page, and wide
+      tables that never cut off; then the grid (`index.astro`), stage, terminal, and table changes.
+- Commit `feat(ui): give the panel and scene room on the one-screen layout`.
 
 ### Task 6: ADR, dependency, flag, loader (#102)
 
