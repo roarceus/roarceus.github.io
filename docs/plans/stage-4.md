@@ -349,8 +349,21 @@ Split by size into two PRs: 8a (4b-5, #104) and 8b (4b-6, #128).
 > Focus (and canvas hover) shows the selection's accent outline without glow or lift through
 > `adapter.focus(key)`; the list is `inert` while the 2D fallback shows. Labels on focus come in 8b.
 
-- [ ] 8b (4b-6, #128): `Labels.tsx` (declutter by priority) and `Crumbs.tsx`. Commit
+- [x] 8b (4b-6, #128): `Labels.tsx` (declutter by priority) and `Crumbs.tsx`. Commit
       `feat(cluster): add scene labels and breadcrumbs`.
+
+> As built (4b-6): `declutter()` and `crumbs()` in `src/lib/scene/` (pure, TDD). Labels are HTML over
+> the canvas, rendered once; each drawn frame projects their anchors and writes positions straight to
+> the spans (no React render per frame). Order: selection, then focus or hover (both kept: pulled
+> inside the box and below the overlays and each other), then node names, dropped when they'd overlap
+> a placed label, Home, the crumbs, the open list, or the legend. Node names try three spots (under
+> the platform, past its far edge, over its middle), since at 1024x700 `capgemini` sits low by the
+> legend. Every label has an 85% `--scene-bg` backdrop (muted text over a lit platform fell to about
+> 2.6:1 with a halo alone). A `ResizeObserver` on the label layer and on the overlays asks for a frame:
+> the layer is `display: none` during the first frame, and the crumbs grow after the frame that shows
+> a new selection. Crumbs: `sohan-cluster` runs `kubectl get nodes` and goes home, `kube-system` runs
+> `kubectl get pods -n kube-system`, the rest their `describe`; markers now carry their `node`. The
+> open list overlays the crumbs (both stay in the tab order). Scene chunk 148370 bytes gzipped.
 
 ## Sub-stage 4c: motion
 

@@ -14,8 +14,9 @@ The dashboard stays behind `clusterDashboard`, and the scene behind `cluster3d` 
 - **4b (approved 2026-11-29, six PRs; as-built notes in the plan):** shipped 4b-1 (#116, one-screen
   proportions), 4b-2 (#117, ADR 0006, three.js, the lazy loader), 4b-3 (#121, the static scene), 4b-4
   (#126, the adapter, live switching across 1024x700, the fallback notice), and 4b-5 (#129, closed #104:
-  click picking, camera clamps and Home, the keyboard object list; scene chunk 146170 bytes gzipped of
-  158720). Next: 4b-6 (#128), labels and breadcrumbs.
+  click picking, camera clamps and Home, the keyboard object list). 4b-6 (#128, in review): labels with a
+  declutter pass and breadcrumbs; scene chunk 148370 bytes gzipped of 158720. Next: 4b sign-off, then
+  the 4c proposal (motion).
 
 Stage 3 lessons we keep: check forms and long content at 1024x700 before a UI PR; update the plan when
 an ADR changes direction; measure bundle changes before proposing size fixes.
@@ -36,12 +37,15 @@ an ADR changes direction; measure bundle changes before proposing size fixes.
   from the loss. `getExtension` after the loss returns null.
 - Local Firefox fails to launch (`spawn UNKNOWN`) on this machine; CI runs Firefox.
 - Commit messages from PowerShell: write them to a file and use `git commit -F <file>`.
+- Scene labels move a frame after an overlay changes size; e2e checks of label boxes retry with
+  `toPass`. A Playwright `screenshot()` in WebKit trips the CSP (its caret style), failing the
+  runtime-error check: don't leave one in a spec.
 - The terminal log keeps a hidden copy of each `$ command` echo at desk sizes (a visible copy sits
   above it); e2e should count the log's copy.
 
 ## Next steps
 
-1. 4b-6 (Task 8b, #128): labels and breadcrumbs.
+1. Merge 4b-6 (#128), then the 4b sign-off and the 4c proposal (motion: timings, reduced motion).
 2. Carried over: submit the sitemap in Google Search Console; check the share card in a link inspector
    (runbook: `docs/runbooks/share-image.md`); set up the uptime monitor (M10); decide on Renovate's
    queued TypeScript 7 PR.

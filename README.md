@@ -76,8 +76,11 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
   WebGL context or a scene that can't start shows the map with a notice and a "Try 3D again" button; a
   restored context brings the scene back. Clicking an object runs its `describe` (dragging orbits the
   camera, which stays above the ground and near the cluster; Home resets it), and a keyboard list of
-  every object appears when it takes focus. Labels and motion come in the next PRs. Smaller
-  screens and browsers without WebGL2 keep the 2D map.
+  every object appears when it takes focus. Node names always show; component, marker, and pod tags
+  show on hover, focus, or selection, and a declutter pass keeps labels off each other, Home, the
+  breadcrumbs, and the legend. The breadcrumbs (`sohan-cluster / <node> / pod/<slug>`) follow the
+  selection, and each part runs its command. Motion comes in the next PR. Smaller screens and browsers
+  without WebGL2 keep the 2D map.
 
 Everything stays reachable without typing (clickable map, command chips, plain view), works from 320px to
 2560px, and respects reduced motion.
