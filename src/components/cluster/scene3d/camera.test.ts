@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Vec3 } from '@/lib/scene/layout';
 
-import { boundPan, cameraLimits, fitCamera, fitTarget } from './camera';
+import { boundPan, cameraLimits, fitCamera, fitTarget, focusView } from './camera';
 
 const extent: Vec3[] = [
   [-20, 0, -10],
@@ -99,5 +99,29 @@ describe('boundPan', () => {
     expect(boundPan(target, position, extent)).toBe(true);
     expect(target.toArray()).toEqual([12, 0, -10]);
     expect(position.toArray()).toEqual([12, 20, 10]);
+  });
+});
+
+describe('focusView', () => {
+  const position = new Vector3(0, 27, 35);
+  const target = new Vector3(0, 0, 0);
+
+  it('looks at the object from the same angle, closer in', () => {
+    const view = focusView(position, target, new Vector3(6, 2, -4), 40, 'pod');
+    expect(view.target.toArray()).toEqual([6, 0, -4]);
+    const offset = view.position.clone().sub(view.target);
+    expect(offset.length()).toBeCloseTo(40 * 0.6);
+    const direction = position.clone().sub(target).normalize();
+    expect(offset.clone().normalize().distanceTo(direction)).toBeCloseTo(0);
+  });
+
+  it('keeps a node further out than a pod, both inside the zoom limits', () => {
+    const node = focusView(position, target, new Vector3(), 40, 'node');
+    const pod = focusView(position, target, new Vector3(), 40, 'pod');
+    const { minDistance, maxDistance } = cameraLimits(40);
+    const distance = (view: { position: Vector3; target: Vector3 }) => view.position.distanceTo(view.target);
+    expect(distance(node)).toBeGreaterThan(distance(pod));
+    expect(distance(pod)).toBeGreaterThanOrEqual(minDistance);
+    expect(distance(node)).toBeLessThanOrEqual(maxDistance);
   });
 });

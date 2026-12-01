@@ -7,17 +7,20 @@ import { button } from '@/components/ui/recipes';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { crumbs } from '@/lib/scene/crumbs';
 import { sceneLayout, type SceneLayout, type Vec3 } from '@/lib/scene/layout';
+import { createClock } from '@/lib/scene/motion';
 import { objectCommand, sceneObjects, type SceneObject } from '@/lib/scene/objects';
+import { $reducedMotion } from '@/lib/state/motion';
 import { runCommand } from '@/lib/state/run';
 import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 
 import { connectScene } from './adapter';
 import { buildScene, pickTier } from './build';
-import { boundPan, cameraLimits, fitCamera, fitTarget } from './camera';
+import { boundPan, cameraLimits, fitCamera, fitTarget, focusView } from './camera';
 import { Crumbs } from './Crumbs';
 import { Labels, type LabelItem, type LabelsHandle } from './Labels';
 import { startLoop } from './loop';
+import { glideCamera } from './motion';
 import { ObjectList } from './ObjectList';
 import { readPalette } from './palette';
 import { pickable, startPicking } from './pick';
@@ -42,6 +45,9 @@ const FOG = { near: 1.1, far: 2 };
  * Labels and breadcrumbs (Task 8b): every drawn frame places the labels (node names always, the
  * selection, focus, and hover too), kept off each other and off the overlays; the crumbs follow the
  * selection and run their commands.
+ *
+ * Motion (4c): a new selection glides the camera to its object, and Home or empty ground glides back
+ * (a drag takes over). The loop keeps drawing only while the motion clock runs; reduced motion cuts.
  */
 
 /** Node labels sit this high, like the layout's anchors under each platform. */
@@ -53,14 +59,22 @@ const OVERLAYS = 'nav, [role="toolbar"], [data-home]';
 /** Layout label ids are `kind/id`; object keys are `kind:id`. */
 const labelKey = (id: string) => id.replace('/', ':');
 
+/** The floating label's second line (4c): a pod's phase and where it runs. */
+const podDetail = ({ phase, node }: SceneLayout['pods'][number]) =>
+  node === undefined ? `${phase}, unscheduled` : `${phase} on ${node}`;
+
 function labelItems(layout: SceneLayout): LabelItem[] {
   const cordoned = new Set(layout.nodes.filter((node) => node.cordoned).map((node) => `node:${node.name}`));
+  const pods = new Map(layout.pods.map((pod) => [`pod:${pod.slug}`, pod]));
   return layout.labels.map(({ id, text, priority }) => {
     const key = labelKey(id);
+    const pod = pods.get(key);
     return {
       key,
       text,
       note: cordoned.has(key) ? 'SchedulingDisabled' : undefined,
+      prefix: pod ? 'pod/' : undefined,
+      detail: pod ? podDetail(pod) : undefined,
       always: priority <= 1,
     };
   });
@@ -180,14 +194,18 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
           reserved,
         });
       };
+      const clock = createClock({ reduced: () => $reducedMotion.get() });
       // Paused until the first fit, so the first frame (which hides the map) is never unframed.
-      const loop = startLoop(() => {
+      const loop = startLoop((now) => {
+        const moving = clock.step(now);
         renderer.render(objects.scene, camera);
         placeLabels();
-        if (ready) return;
-        ready = true;
-        drawn = { ...renderer.info.memory };
-        onReady();
+        if (!ready) {
+          ready = true;
+          drawn = { ...renderer.info.memory };
+          onReady();
+        }
+        return moving;
       });
       loop.pause();
       const link = connectScene(objects, {
@@ -211,30 +229,107 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         loop.invalidate();
       };
       controls.addEventListener('change', moved);
+      // The camera glide (4c): from wherever the camera is to a new view; a drag takes over.
+      let homeDistance = 0;
+      let cancelGlide: (() => void) | undefined;
+      let dragging = false;
+      /** Whether the camera is on (or gliding to) the home view, which a resize refits. */
+      let atHome = true;
+      const stopGlide = () => {
+        cancelGlide?.();
+        cancelGlide = undefined;
+      };
+      const dragStart = () => {
+        dragging = true;
+        atHome = false;
+        stopGlide();
+      };
+      const dragEnd = () => {
+        dragging = false;
+      };
+      controls.addEventListener('start', dragStart);
+      controls.addEventListener('end', dragEnd);
+      const glideTo = (to: { position: Vector3; target: Vector3 }) => {
+        stopGlide();
+        // The visitor's hand wins: a selection made mid-drag leaves the camera to them.
+        if (dragging) return;
+        // Ends inside the cluster's ground, so the pan bound never fights the glide.
+        boundPan(to.target, to.position, objects.extent);
+        const from = { position: camera.position.clone(), target: controls.target.clone() };
+        cancelGlide = glideCamera(clock, from, to, (position, target) => {
+          camera.position.copy(position);
+          controls.target.copy(target);
+          controls.update();
+          // A pick before the next frame (right after a cut) raycasts from where the camera is now.
+          camera.updateMatrixWorld();
+        });
+        loop.invalidate();
+      };
+      const goHome = () => {
+        const { clientWidth: width, clientHeight: height } = canvas;
+        if (width === 0 || height === 0) return;
+        const probe = new PerspectiveCamera();
+        fitCamera(probe, objects.extent, width / height);
+        atHome = true;
+        glideTo({ position: probe.position, target: fitTarget(objects.extent) });
+      };
+      const roots = new Map([...pickable(objects)].map(([object, key]) => [key, object]));
+      const center = new Vector3();
+      // A selection after the start glides to its object; the first view stays the home view.
+      const stopFollow = $selection.listen((value) => {
+        if (value === undefined) {
+          goHome();
+          return;
+        }
+        const root = roots.get(`${value.kind}:${value.name}`);
+        if (!root || homeDistance === 0) return;
+        new Box3().setFromObject(root).getCenter(center);
+        atHome = false;
+        glideTo(focusView(camera.position, controls.target, center, homeDistance, value.kind));
+      });
+      // Turned on mid-glide: everything lands where it was going.
+      const stopReduced = $reducedMotion.subscribe((reduced) => {
+        if (!reduced) return;
+        clock.finish();
+        loop.invalidate();
+      });
       let hovered: string | undefined;
       let listed: string | undefined;
       const stopPicking = startPicking(canvas, camera, objects, {
         onPick: (key) => {
           const command = key === undefined ? undefined : objectCommand(key);
           if (command !== undefined) void runCommand(command, 'link');
-          else fit?.();
+          else goHome();
         },
         onHover: (key) => {
           hovered = key;
           if (listed === undefined) link.focus(key);
         },
       });
-      // The home view: fitted to the box, so a resize goes home too.
+      // The home view is fitted to the box. A resize (the terminal's output changes the box's height on
+      // most commands) refits it only while the camera is home; a view the visitor or a glide chose
+      // keeps its place and just takes the new shape.
       fit = () => {
         const { clientWidth: width, clientHeight: height } = canvas;
         if (width === 0 || height === 0) return;
         renderer.setSize(width, height, false);
-        const distance = fitCamera(camera, objects.extent, width / height);
+        const aspect = width / height;
+        const home = atHome ? camera : new PerspectiveCamera();
+        const distance = fitCamera(home, objects.extent, aspect);
+        homeDistance = distance;
+        if (atHome) {
+          stopGlide();
+          controls.target.copy(fitTarget(objects.extent));
+        } else {
+          camera.aspect = aspect;
+          camera.near = home.near;
+          camera.far = home.far;
+          camera.updateProjectionMatrix();
+        }
         if (objects.scene.fog && 'near' in objects.scene.fog) {
           objects.scene.fog.near = distance * FOG.near;
           objects.scene.fog.far = distance * FOG.far;
         }
-        controls.target.copy(fitTarget(objects.extent));
         Object.assign(controls, cameraLimits(distance));
         controls.update();
         loop.resume();
@@ -246,7 +341,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         listed = key;
         link.focus(key ?? hovered);
       };
-      homeRef.current = () => fit?.();
+      homeRef.current = goHome;
       invalidateRef.current = () => {
         loop.invalidate();
       };
@@ -254,7 +349,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       setScene({ layout, initial: data.selected });
       if (hook) {
         hook.state = link.state;
-        const roots = new Map([...pickable(objects)].map(([object, key]) => [key, object]));
+        hook.moving = clock.active;
         hook.screen = (key) => {
           const root = roots.get(key);
           if (!root) return undefined;
@@ -288,7 +383,12 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         setObjects([]);
         setScene(undefined);
         stopPicking();
+        stopFollow();
+        stopReduced();
+        stopGlide();
         controls.removeEventListener('change', moved);
+        controls.removeEventListener('start', dragStart);
+        controls.removeEventListener('end', dragEnd);
         controls.dispose();
         loop.dispose();
         link.stop();
@@ -297,6 +397,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
           delete hook.state;
           delete hook.screen;
           delete hook.camera;
+          delete hook.moving;
         }
         if (freed) hook?.memory.push({ baseline, drawn, freed: { ...renderer.info.memory } });
       };

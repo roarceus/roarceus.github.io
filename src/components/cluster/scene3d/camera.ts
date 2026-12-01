@@ -88,3 +88,26 @@ export function fitCamera(camera: PerspectiveCamera, extent: Vec3[], aspect: num
   place(far);
   return far;
 }
+
+/**
+ * How close a glide brings the camera (4c), as multiples of the home view's distance: a node keeps its
+ * pods in view; a pod, component, or marker comes closer. Both sit inside `cameraLimits`.
+ */
+const FOCUS = { node: 0.8, object: 0.6 };
+
+/**
+ * Where a glide to an object ends: looking at its spot on the ground from the camera's current angle
+ * (the visitor's orbit holds), `FOCUS` times the home distance away.
+ */
+export function focusView(
+  position: Vector3,
+  target: Vector3,
+  center: Vector3,
+  homeDistance: number,
+  kind: string,
+): { position: Vector3; target: Vector3 } {
+  const direction = position.clone().sub(target).normalize();
+  const focus = new Vector3(center.x, 0, center.z);
+  const distance = homeDistance * (kind === 'node' ? FOCUS.node : FOCUS.object);
+  return { position: focus.clone().addScaledVector(direction, distance), target: focus };
+}

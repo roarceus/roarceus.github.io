@@ -103,7 +103,7 @@ describe('connectScene selection', () => {
     expect(body).not.toBe(materials.platform);
     expect(hex(body.color)).toBe(SELECTED);
     expect(hex(lineOf(node('acme')).color)).toBe(ACCENT);
-    expect(link.state()).toEqual({ selected: 'node:acme', focused: undefined, dimmed: [] });
+    expect(link.state()).toEqual({ selected: 'node:acme', focused: undefined, dimmed: [], lit: [] });
   });
 
   it('recolors only the selected pod and keeps its phase color', () => {
@@ -176,7 +176,6 @@ describe('connectScene filter', () => {
     const { filter, mesh, node, materials, link } = setup();
     filter.set({ skill: 'go' });
     expect(link.state().dimmed).toEqual(['cli', 'web']);
-    expect(bodyOf(mesh('pods', 'api'))).toBe(materials.running);
     const web = bodyOf(mesh('pods', 'web'));
     expect(web.transparent).toBe(true);
     expect(web.opacity).toBeCloseTo(0.25);
@@ -187,6 +186,26 @@ describe('connectScene filter', () => {
     expect(link.state().dimmed).toEqual([]);
     expect(bodyOf(mesh('pods', 'web'))).toBe(materials.running);
     expect(mesh('pods', 'web').castShadow).toBe(true);
+  });
+
+  it('lights the pods with the skill, and puts them back when the filter clears', () => {
+    const { filter, mesh, materials, link } = setup();
+    filter.set({ skill: 'go' });
+    expect(link.state().lit).toEqual(['api']);
+    const api = bodyOf(mesh('pods', 'api'));
+    expect(hex(api.emissive)).toBe(ACCENT);
+    expect(api.emissiveIntensity).toBeCloseTo(0.3);
+    expect(api.opacity).toBe(1);
+    filter.set(undefined);
+    expect(link.state().lit).toEqual([]);
+    expect(bodyOf(mesh('pods', 'api'))).toBe(materials.running);
+  });
+
+  it('keeps the selection glow on a selected pod the filter lights', () => {
+    const { filter, selection, mesh } = setup();
+    selection.set({ kind: 'pod', name: 'api' });
+    filter.set({ skill: 'go' });
+    expect(bodyOf(mesh('pods', 'api')).emissiveIntensity).toBeCloseTo(0.5);
   });
 
   it('dims a selected pod the filter leaves out but keeps its outline', () => {

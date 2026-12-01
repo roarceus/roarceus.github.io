@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { startLoop } from './loop';
 
 /** A document whose `hidden` we flip, and a frame queue we flush by hand. */
-function setup() {
+function setup(draw: (now: number) => boolean = vi.fn(() => false)) {
   let hidden = false;
   const listeners = new Set<() => void>();
   const doc = {
@@ -18,16 +18,15 @@ function setup() {
   const caf = vi.fn((id: number) => {
     frames[id - 1] = () => undefined;
   });
-  const draw = vi.fn();
   const loop = startLoop(draw, { doc, raf, caf });
   return {
     loop,
     draw,
-    flush: () => {
+    flush: (now = 0) => {
       const due = frames;
       frames = [];
       due.forEach((fn) => {
-        fn(0);
+        fn(now);
       });
     },
     setHidden: (value: boolean) => {
@@ -112,5 +111,31 @@ describe('startLoop', () => {
     flush();
     expect(draw).not.toHaveBeenCalled();
     expect(listeners.size).toBe(0);
+  });
+
+  it('passes the frame time and keeps drawing while the draw says something still moves', () => {
+    let moving = 2;
+    const times: number[] = [];
+    const { flush } = setup((now) => {
+      times.push(now);
+      return moving-- > 0;
+    });
+    flush(10);
+    flush(20);
+    flush(30);
+    flush(40);
+    expect(times).toEqual([10, 20, 30]);
+  });
+
+  it('stops a moving loop while the tab is hidden and picks it up when it shows', () => {
+    const draw = vi.fn(() => true);
+    const { flush, setHidden } = setup(draw);
+    flush();
+    setHidden(true);
+    flush();
+    expect(draw).toHaveBeenCalledTimes(1);
+    setHidden(false);
+    flush();
+    expect(draw).toHaveBeenCalledTimes(2);
   });
 });

@@ -36,7 +36,12 @@ declare global {
       stop: () => void;
       memory: SceneMemory[];
       /** What the adapter shows (Task 7b), set while a scene is drawn. */
-      state?: () => { selected: string | undefined; focused: string | undefined; dimmed: string[] };
+      state?: () => {
+        selected: string | undefined;
+        focused: string | undefined;
+        dimmed: string[];
+        lit: string[];
+      };
       /** Where an object's center is on the page, in client pixels (Task 8a). */
       screen?: (key: string) => { x: number; y: number } | undefined;
       /** The camera against its target (Task 8a): distance, polar angle from straight up, and limits. */
@@ -47,6 +52,8 @@ declare global {
         target: number[];
         limits: { minDistance: number; maxDistance: number; maxPolarAngle: number };
       };
+      /** Whether the motion clock runs (4c): a glide, later packets and the boot. */
+      moving?: () => boolean;
     };
   }
 }

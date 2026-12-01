@@ -232,6 +232,9 @@ test.describe('3D scene loader @dashboard', () => {
     if (!camera) throw new Error('no camera');
     return camera;
   };
+  /** Waits for the motion clock to stop (a glide ends after about 900 ms). */
+  const still = (page: Page) =>
+    expect.poll(() => page.evaluate(() => window.__scene3d?.moving?.() ?? false)).toBe(false);
   /** The terminal log's echo of `command` (in the DOM at every width; the desk layout shows a copy). */
   const echo = (page: Page, command: string) =>
     page.getByRole('log', { name: 'Terminal output' }).getByText(`$ ${command}`, { exact: true });
@@ -249,6 +252,7 @@ test.describe('3D scene loader @dashboard', () => {
     await expect(echo(page, command)).toHaveCount(0);
     expect((await sceneState(page))?.selected).not.toBe('pod:asktrace');
     await page.getByRole('button', { name: 'Reset camera to the home view' }).click();
+    await still(page);
     const home = await screenOf(page, 'pod:asktrace');
     await page.mouse.click(home.x, home.y);
     await expect(echo(page, command)).toHaveCount(1);
@@ -319,10 +323,108 @@ test.describe('3D scene loader @dashboard', () => {
     await page.mouse.up({ button: 'right' });
     expect((await cameraOf(page)).target[1]).toBeCloseTo(0);
     await stage.getByRole('button', { name: 'Reset camera to the home view' }).click();
+    await still(page);
     const back = await cameraOf(page);
     expect(back.distance).toBeCloseTo(home.distance, 3);
     expect(back.polar).toBeCloseTo(home.polar, 3);
     expect(back.target).toEqual(home.target);
+  });
+
+  /** Starts counting the frames on which the motion clock runs. */
+  const countMotion = (page: Page) =>
+    page.evaluate(() => {
+      const counted = window as Window & { __movingFrames?: number };
+      counted.__movingFrames = 0;
+      const tick = () => {
+        if (window.__scene3d?.moving?.()) counted.__movingFrames = (counted.__movingFrames ?? 0) + 1;
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+  const movingFrames = (page: Page) =>
+    page.evaluate(() => (window as Window & { __movingFrames?: number }).__movingFrames ?? 0);
+
+  test('glides the camera to a selected pod and back home', async ({ page }) => {
+    // The config emulates reduced motion everywhere; this test needs the motion.
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const stage = await drawn(page);
+    const home = await cameraOf(page);
+    await countMotion(page);
+    await run(page, 'kubectl describe pod asktrace');
+    await expect.poll(() => movingFrames(page)).toBeGreaterThan(5);
+    await still(page);
+    const close = await cameraOf(page);
+    // Closer in, at the same angle, looking at the pod.
+    expect(close.distance).toBeCloseTo(home.distance * 0.6, 1);
+    expect(close.polar).toBeCloseTo(home.polar, 3);
+    const pod = await screenOf(page, 'pod:asktrace');
+    const box = await stage.locator('[data-scene3d] canvas').boundingBox();
+    if (!box) throw new Error('no canvas');
+    expect(Math.abs(pod.x - (box.x + box.width / 2))).toBeLessThan(box.width * 0.1);
+    await stage.getByRole('button', { name: 'Reset camera to the home view' }).click();
+    await still(page);
+    const back = await cameraOf(page);
+    expect(back.distance).toBeCloseTo(home.distance, 3);
+    expect(back.target).toEqual(home.target);
+  });
+
+  test('keeps the glide when the terminal output resizes the scene', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const stage = await drawn(page, { width: 1024, height: 700 });
+    const canvas = stage.locator('[data-scene3d] canvas');
+    const home = await cameraOf(page);
+    const height = async () => (await canvas.boundingBox())?.height ?? 0;
+    const before = await height();
+    // A table changes the terminal's height, and with it the scene's.
+    await run(page, 'kubectl get pods -l skill=kafka -n projects');
+    await expect.poll(height).not.toBe(before);
+    await run(page, 'kubectl describe pod asktrace');
+    await expect.poll(async () => (await cameraOf(page)).distance).toBeLessThan(home.distance * 0.7);
+    await still(page);
+    // The view stays on the pod while the box changes size again.
+    await run(page, 'kubectl get pods -l skill=kafka -n projects');
+    await still(page);
+    expect((await cameraOf(page)).distance).toBeLessThan(home.distance * 0.7);
+  });
+
+  test('cuts the camera straight to the selection under reduced motion', async ({ page }) => {
+    // The config's default, said here so the test reads on its own.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await drawn(page);
+    const home = await cameraOf(page);
+    await countMotion(page);
+    await run(page, 'kubectl describe pod asktrace');
+    await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(home.distance * 0.6, 1);
+    await page.getByRole('button', { name: 'Reset camera to the home view' }).click();
+    await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(home.distance, 3);
+    expect(await movingFrames(page)).toBe(0);
+  });
+
+  test('shows the selected pod floating label with its phase and node', async ({ page }) => {
+    const stage = await drawn(page);
+    await run(page, 'kubectl describe pod asktrace');
+    const tag = stage.locator('[data-label="pod:asktrace"]');
+    await expect(tag).toHaveAttribute('data-look', 'selected');
+    await expect(tag).toBeVisible();
+    await expect(tag.locator('[data-label-prefix]')).toBeVisible();
+    await expect(tag.locator('[data-label-detail]')).toBeVisible();
+    await expect(tag).toHaveText(/^pod\/asktrace\w+ on \S+$/);
+  });
+
+  test('lights the pods a skill filter matches', async ({ page }) => {
+    const stage = await drawn(page);
+    await run(page, 'kubectl get pods -l skill=kafka -n projects');
+    await expect.poll(async () => (await sceneState(page))?.lit.length ?? 0).toBeGreaterThan(0);
+    const state = await sceneState(page);
+    const mapLit = (
+      await stage
+        .locator('[data-cluster-map] [data-object^="pod:"]:not([data-dimmed])')
+        .evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.object?.slice('pod:'.length) ?? ''))
+    ).sort();
+    expect(state?.lit).toEqual(mapLit);
+    expect(state?.lit).toContain('asktrace');
+    await run(page, 'clear');
+    await expect.poll(async () => (await sceneState(page))?.lit).toEqual([]);
   });
 
   interface Box {
@@ -420,6 +522,8 @@ test.describe('3D scene loader @dashboard', () => {
 
   test('follows the selection in the breadcrumbs, each part running its command', async ({ page }) => {
     const stage = await drawn(page);
+    // Taken before anything is selected: a selection moves the camera (4c).
+    const home = await cameraOf(page);
     const nav = stage.getByRole('navigation', { name: 'Scene location' });
     const parts = nav.getByRole('button');
     // The pre-selected node.
@@ -436,7 +540,6 @@ test.describe('3D scene loader @dashboard', () => {
     await expect.poll(async () => (await sceneState(page))?.selected).toBe(`node:${node}`);
     await expect(parts).toHaveCount(2);
     // The cluster part lists the nodes and takes the camera home.
-    const home = await cameraOf(page);
     await page.mouse.move(pod.x, pod.y);
     for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -400);
     await expect.poll(async () => (await cameraOf(page)).distance).toBeLessThan(home.distance);
