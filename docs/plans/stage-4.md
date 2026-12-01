@@ -428,7 +428,9 @@ Starts with a short proposal (timings, reduced-motion behavior) and waits for my
 - [x] 4c-2 (#132): packets, arrival pulses, heartbeats. Shipped in #135, with fixes #137 (one terminal
       height on desk) and #140 (panel views for components, certificates, and achievements).
 - [x] #141: the seamless desk layout (one full-bleed grid split by 1px lines, as in the concept),
-      before the boot, which plays inside it.
+      before the boot, which plays inside it. The name row moved into the top bar too.
+- [ ] #143: open on the about panel (`cluster-info`) with nothing selected, like the concept; changes
+      SPEC §9's after-boot selection. Before the boot.
 - [ ] 4c-3 (#105): the boot.
 
 > As built (4c-1, #133): `createClock` and `easeInOutCubic` in `src/lib/scene/motion.ts` (pure, TDD);

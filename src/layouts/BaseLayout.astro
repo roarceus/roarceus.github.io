@@ -50,7 +50,9 @@ const {
     <a href="#main" class="skip-link">
       Skip to content
     </a>
-    <TopBar view={view} wide={wide} />
+    <TopBar view={view} wide={wide}>
+      <slot name="top-bar" slot="who" />
+    </TopBar>
     <slot />
     <SiteFooter wide={wide} />
   </body>

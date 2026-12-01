@@ -42,8 +42,9 @@ test.describe('cluster dashboard @dashboard', () => {
     test.skip(isMobile(page), 'the phone layout shows it in its own header');
     const heading = page.getByRole('heading', { level: 1, name: 'Sohan Patil' });
     await expect(heading).toBeVisible();
-    const status = page.locator('.cluster-view').getByText('Open to work', { exact: true });
-    await expect(status).toBeVisible();
+    // On desk the name and status sit in the top bar (#141); below it, in the dashboard's title row.
+    const status = page.getByText('Open to work', { exact: true }).filter({ visible: true });
+    await expect(status).toHaveCount(1);
   });
 
   test('draws the nodes from content and counts them in the header', async ({ page }) => {
@@ -492,27 +493,23 @@ test.describe('one-screen desktop @dashboard', () => {
       const stageRegion = page.getByRole('region', { name: 'Cluster map' });
       const terminalRegion = page.getByRole('region', { name: 'Terminal' });
       const top = await box(page.locator('body > header'));
-      const title = await box(page.locator('[data-title-bar]'));
       const stage = await box(stageRegion);
       const column = await box(page.locator('[data-panel-column]'));
       const details = await box(page.getByRole('region', { name: 'Details' }));
       const terminal = await box(terminalRegion);
       const { width, height } = viewport;
 
-      // Left column, top to bottom: title bar, scene, terminal, edge to edge and down to the window's foot.
+      // Left column, top to bottom: scene, terminal, edge to edge and down to the window's foot.
       for (const [name, pane] of [
-        ['title bar', title],
         ['scene', stage],
         ['terminal', terminal],
       ] as const)
         near(pane.left, 0, `${name} left`);
-      near(title.top, top.bottom, 'title bar under the top bar');
-      near(stage.top, title.bottom, 'scene under the title bar');
+      near(stage.top, top.bottom, 'scene under the top bar');
       near(terminal.top, stage.bottom, 'terminal under the scene');
       near(terminal.bottom, height, 'terminal at the bottom');
       // Right column: the panel from the top bar to the bottom, against the window's right edge.
       for (const [name, pane] of [
-        ['title bar', title],
         ['scene', stage],
         ['terminal', terminal],
       ] as const)
@@ -534,7 +531,6 @@ test.describe('one-screen desktop @dashboard', () => {
         const border = css('body > header')?.borderBottomColor;
         return {
           border,
-          title: [css('[data-title-bar]')?.borderBottomWidth, css('[data-title-bar]')?.borderBottomColor],
           column: [css('[data-panel-column]')?.borderLeftWidth, css('[data-panel-column]')?.borderLeftColor],
           terminal: [
             css('section[aria-label="Terminal"]')?.borderTopWidth,
@@ -542,8 +538,23 @@ test.describe('one-screen desktop @dashboard', () => {
           ],
         };
       });
-      for (const name of ['title', 'column', 'terminal'] as const)
+      for (const name of ['column', 'terminal'] as const)
         expect(lines[name], `${name} line`).toEqual(['1px', lines.border]);
+
+      // The name, role, and status sit in the top bar, as in the concept: one h1, one row, and the
+      // role from 1280px (it ends in an ellipsis when short of room).
+      const heading = page.getByRole('heading', { level: 1, name: 'Sohan Patil' });
+      await expect(heading).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+      expect(await page.locator('body > header').getByRole('heading', { level: 1 }).count()).toBe(1);
+      await expect(page.locator('body > header').getByText('Open to work', { exact: true })).toBeVisible();
+      const role = page.locator('[data-top-role]');
+      if (width >= 1280) await expect(role).toBeVisible();
+      else await expect(role).toBeHidden();
+      const nav = await box(page.getByRole('navigation', { name: 'Site' }));
+      const name = await box(heading);
+      expect(nav.top, 'nav on the same row as the name').toBeLessThan(name.bottom);
+      expect(top.bottom - top.top, 'top bar stays one row').toBeLessThanOrEqual(60);
 
       // The scene keeps its size when a command runs (#137).
       await input.fill('kubectl get pods -n projects -o wide');

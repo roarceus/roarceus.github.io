@@ -7,7 +7,7 @@
 // - From 1024x700 (the `desk` variant): one screen, no page scroll. Map and panel on top, the terminal
 //   docked below, each scrolling in its own box; the footer becomes a status line at the bottom. The
 //   panes form one full-bleed grid split by 1px lines, as in the concept (#141): no gaps, no rounded
-//   corners, no outer padding, and the title row is a slim bar with a line under it.
+//   corners, no outer padding. The name, role, and status move into the top bar, as in the concept.
 // - Phones: the plain layout first, with a "Launch cluster" link to #cluster. CSS :target opens
 //   cluster mode (stage, bottom sheet, chip bar) without JavaScript; Back or the browser's back
 //   button leaves it.
@@ -51,6 +51,21 @@ const roles = dashboard ? (await getExperience()).filter(({ data }) => onMap.has
 
 <BaseLayout person view="cluster" wide={dashboard} fill={dashboard}>
   {snapshotHref && <link slot="head" rel="preload" as="fetch" crossorigin="anonymous" href={snapshotHref} />}
+  <!-- The one-screen layout's title, in the top bar (#141). Only one h1 is ever displayed: this one on
+       desk, the dashboard's title row or the phone layout's below it. The role shows from 1280px. -->
+  {cluster && terminal && (
+    <div slot="top-bar" class="hidden min-w-0 items-center gap-3 desk:flex">
+      <h1 class="shrink-0 text-base font-semibold text-text">{profile.name}</h1>
+      <p data-top-role title={profile.title} class="min-w-0 truncate text-sm text-text-muted max-xl:hidden">
+        {profile.title}
+      </p>
+      {profile.openToWork && (
+        <span class="shrink-0">
+          <StatusPill status="running" label="Open to work" />
+        </span>
+      )}
+    </div>
+  )}
   {cluster === undefined || terminal === undefined ? (
     <main id="main">
       <HomeHero />
@@ -97,7 +112,7 @@ const roles = dashboard ? (await getExperience()).filter(({ data }) => onMap.has
 
       <div
         id="cluster"
-        class="cluster-view flex flex-col gap-4 max-md:hidden max-md:target:flex lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_26rem] desk:min-h-0 desk:flex-1 desk:grid-rows-[auto_minmax(0,1fr)_auto] desk:gap-0"
+        class="cluster-view flex flex-col gap-4 max-md:hidden max-md:target:flex lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_26rem] desk:min-h-0 desk:flex-1 desk:grid-rows-[minmax(0,1fr)_auto] desk:gap-0"
       >
         <div class="flex items-center justify-between gap-3 md:hidden">
           <p class="font-mono text-sm text-text-muted">sohan-cluster</p>
@@ -112,15 +127,13 @@ const roles = dashboard ? (await getExperience()).filter(({ data }) => onMap.has
             Back
           </a>
         </div>
-        <div
-          data-title-bar
-          class="flex flex-col gap-1 lg:col-span-2 desk:col-span-1 desk:row-start-1 desk:flex-row desk:flex-wrap desk:items-baseline desk:gap-x-4 desk:border-b desk:border-border desk:px-4 desk:py-2"
-        >
-          <!-- Only one h1 is ever displayed: this one, or the phone layout's when cluster mode is closed. -->
-          <h1 class="text-[length:var(--text-h2-fluid)] leading-tight font-semibold text-text desk:text-xl">
+        <div class="flex flex-col gap-1 lg:col-span-2 desk:hidden">
+          <!-- Only one h1 is ever displayed: this one, the top bar's on desk, or the phone layout's when
+               cluster mode is closed. -->
+          <h1 class="text-[length:var(--text-h2-fluid)] leading-tight font-semibold text-text">
             {profile.name}
           </h1>
-          <p class="flex flex-wrap items-center gap-x-3 gap-y-2 text-text-muted desk:gap-y-1 desk:text-sm">
+          <p class="flex flex-wrap items-center gap-x-3 gap-y-2 text-text-muted">
             <span>
               {profile.title}, {profile.location}
             </span>
@@ -132,14 +145,14 @@ const roles = dashboard ? (await getExperience()).filter(({ data }) => onMap.has
           unscheduled={cluster.unscheduled}
           selected={cluster.selected?.data.node}
           snapshot={terminal.snapshot}
-          class="desk:col-start-1 desk:row-start-2"
+          class="desk:col-start-1 desk:row-start-1"
         />
         <!-- From 1024x700 the panel takes the right column's full height (stage-4 4b proportions, #115). -->
         <!-- Without a panel it only holds the desk status line, so it takes no gap on smaller screens. -->
         <div
           data-panel-column
           class:list={[
-            'desk:col-start-2 desk:row-span-3 desk:row-start-1 desk:flex desk:min-h-0 desk:flex-col desk:border-l desk:border-border desk:bg-surface-1',
+            'desk:col-start-2 desk:row-span-2 desk:row-start-1 desk:flex desk:min-h-0 desk:flex-col desk:border-l desk:border-border desk:bg-surface-1',
             !panel && 'hidden',
           ]}
         >
@@ -159,7 +172,7 @@ const roles = dashboard ? (await getExperience()).filter(({ data }) => onMap.has
           </p>
         </div>
         {terminal && snapshotHref && (
-          <div class="lg:col-span-2 desk:col-span-1 desk:col-start-1 desk:row-start-3">
+          <div class="lg:col-span-2 desk:col-span-1 desk:col-start-1 desk:row-start-2">
             <TerminalDock snapshot={terminal.snapshot} snapshotHref={snapshotHref} />
           </div>
         )}

@@ -2,7 +2,8 @@
 // Always-visible simple controls on every page (SPEC §4, design doc §4.5): the mark and cluster name
 // (home), cluster status and version from 768px, and the view switch, Resume, and Contact as text
 // at every width, on one row from 320px up. Icons join from 1024px. Not sticky, so it never eats
-// vertical space; hidden in print.
+// vertical space; hidden in print. A page can put its own title in the `who` slot after the version
+// (the dashboard's name and role on the one-screen layout, as in the concept, #141).
 import FileText from '@lucide/astro/icons/file-text';
 import House from '@lucide/astro/icons/house';
 import LayoutList from '@lucide/astro/icons/layout-list';
@@ -50,15 +51,16 @@ const icon = 'size-4 max-lg:hidden';
   <div
     class:list={[
       'mx-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-1.5 sm:px-8',
-      // The dashboard's panes run edge to edge on the one-screen layout, so the bar does too (#141).
-      wide ? 'max-w-(--shell-wide) desk:max-w-none desk:px-4' : 'max-w-6xl',
+      // The dashboard's panes run edge to edge on the one-screen layout, so the bar does too, on one
+      // row: its title shrinks instead of wrapping the nav (#141).
+      wide ? 'max-w-(--shell-wide) desk:max-w-none desk:flex-nowrap desk:px-4' : 'max-w-6xl',
     ]}
   >
     <div class="flex min-w-0 items-center gap-3">
       <a
         href={url()}
         class:list={[
-          '-ml-2 inline-flex items-center gap-2 rounded-md px-2 font-mono font-semibold text-text hover:text-accent-soft',
+          '-ml-2 inline-flex shrink-0 items-center gap-2 rounded-md px-2 font-mono font-semibold whitespace-nowrap text-text hover:text-accent-soft',
           target,
           focusRing,
         ]}
@@ -68,10 +70,11 @@ const icon = 'size-4 max-lg:hidden';
         <!-- Below 360px only the mark shows; the link keeps its name for screen readers. -->
         <span class="max-[359px]:sr-only sm:hidden">sohan</span>
       </a>
-      <span class="max-md:hidden">
+      <span class="shrink-0 max-md:hidden">
         <StatusPill status="running" label="Ready" />
       </span>
-      <span class="font-mono text-xs text-text-muted max-md:hidden">v{buildInfo.version}</span>
+      <span class="shrink-0 font-mono text-xs text-text-muted max-md:hidden">v{buildInfo.version}</span>
+      <slot name="who" />
     </div>
     <nav aria-label="Site">
       <ul role="list" class="flex items-center gap-1 sm:gap-2">
