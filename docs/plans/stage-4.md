@@ -352,7 +352,7 @@ Split by size into two PRs: 8a (4b-5, #104) and 8b (4b-6, #128).
 - [x] 8b (4b-6, #128): `Labels.tsx` (declutter by priority) and `Crumbs.tsx`. Commit
       `feat(cluster): add scene labels and breadcrumbs`.
 
-> As built (4b-6): `declutter()` and `crumbs()` in `src/lib/scene/` (pure, TDD). Labels are HTML over
+> As built (4b-6, #130): `declutter()` and `crumbs()` in `src/lib/scene/` (pure, TDD). Labels are HTML over
 > the canvas, rendered once; each drawn frame projects their anchors and writes positions straight to
 > the spans (no React render per frame). Order: selection, then focus or hover (both kept: pulled
 > inside the box and below the overlays and each other), then node names, dropped when they'd overlap
@@ -368,6 +368,52 @@ Split by size into two PRs: 8a (4b-5, #104) and 8b (4b-6, #128).
 ## Sub-stage 4c: motion
 
 Starts with a short proposal (timings, reduced-motion behavior) and waits for my go.
+
+> Proposal (approved 2026-11-30). Split by size into three PRs; the skill filter already dims
+> the other pods in 3D since #126, so lighting the matching ones rides in 4c-1 instead of its own PR.
+>
+> - **Render on demand stays.** `startLoop`'s `draw(now)` returns whether something still moves; the
+>   loop keeps asking for frames only while it does, then goes idle. A hidden tab still stops it.
+> - **Motion clock** (`scene3d/motion.ts`): tweens with start, duration, easing, and an apply callback,
+>   advanced by the frame time. Pure timing (easing, progress, packet hops, the boot timeline) lives in
+>   `src/lib/scene/motion.ts` and `boot.ts`, TDD. Hand-written: no animation library.
+> - **Reduced motion:** a `$reducedMotion` store (live `matchMedia`). With it on, every tween lands on
+>   its end state in the same frame, and packets, heartbeats, pulses, and the boot never start. Turning
+>   it on mid-motion finishes what is moving at once.
+> - **Camera glide:** about 900 ms, ease in-out cubic, on a new selection, a crumb, and Home. A drag,
+>   wheel, or a new selection takes over from the glide where it is.
+> - **Floating label:** the selected pod's label gains its phase and node (`pod/<slug>`, `Running`,
+>   `on <node>`), still placed by `declutter()`.
+> - **Packets:** one per command run (a `$lastRun` event from `runCommand`), not for parse errors,
+>   `clear`, or the page's seeded first result, and none in 2D. Path: kubectl (the scene's front edge,
+>   toward the terminal) to apiserver to etcd and back to apiserver, then to the target node's kubelet
+>   for a describe of a node, pod, or marker (components stay on the control plane). Arcs rise with
+>   distance; each hop takes 180 to 400 ms by length, so a describe takes about 1.2 to 1.6 s. At most
+>   four in flight (the oldest finishes at once). The target pulses once on arrival (scale 1.12, 300 ms).
+> - **Heartbeats:** every 5 s, each live kubelet sends a small dot to the apiserver (700 ms, starts
+>   spread over 300 ms), so the loop idles about 80% of the time. Cordoned eras send none. They start
+>   after the boot.
+> - **Frame-time budget (4e):** the motion clock reports when it is active; 4e's low-fps check samples
+>   only those frames, after the boot. Idle render-on-demand frames aren't a frame rate.
+> - **Boot** (about 2.6 s): 0 to 0.5 s the control plane rises, components one by one; 0.5 to 1.7 s
+>   nodes join in layout order (grey `NotReady`, then their color 300 ms later as `Ready`, cordoned eras
+>   `Ready,SchedulingDisabled` with dashed edges); 1.5 to 2.4 s pods pop in by node; then labels fade in
+>   and the camera glides to the most recent role. A `kubectl get nodes --watch` entry (a page entry like
+>   the seed, not in history) streams one line per node event in step and stays after the boot. A Skip
+>   button, any key, click, or focus into the terminal jumps to the end state. The panel shows the
+>   pre-selected role from the first frame. Skipped under reduced motion, with `?run=`, after a 2D start,
+>   and on repeat visits (`sessionStorage`, set when the boot starts, in try/catch in
+>   `src/lib/state/boot.ts`). A context restore or a resize back to 3D never boots again.
+>
+> PRs (each under about 500 lines, each its own issue in "Stage 4 — 3D cluster"):
+>
+> - **4c-1 (#131):** the loop change, motion clock, `$reducedMotion`, camera glide, floating label,
+>   and the skill filter lighting matching pods (accent glow) in 3D. Commit
+>   `feat(cluster): add the motion clock, camera glide, and floating label`. First commit: post-4b docs.
+> - **4c-2 (#132):** `$lastRun`, packet routes (pure, TDD), packets, arrival pulses, heartbeats.
+>   Commit `feat(cluster): send packets and heartbeats through the scene`.
+> - **4c-3 (#105):** the boot. Commit `feat(cluster): add the boot sequence`. Closes #105 with its
+>   criteria checked across the three PRs.
 
 ### Task 9: Boot, packets, heartbeats, pulses, glide, floating label, skill filter (#105)
 
