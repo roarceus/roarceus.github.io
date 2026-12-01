@@ -279,7 +279,7 @@ export function DetailPanel({ initial, base }: Props) {
       tabIndex={0}
       onKeyDown={pager.onKeyDown}
       onFocus={pager.onFocus}
-      className={`relative flex flex-col gap-3 rounded-lg border border-border bg-surface-1 p-4 sm:p-5 desk:min-h-0 desk:flex-1 ${focusRing}`}
+      className={`relative flex flex-col gap-3 rounded-lg border border-border bg-surface-1 p-4 sm:p-5 desk:min-h-0 desk:flex-1 desk:rounded-none desk:border-0 ${focusRing} desk:focus-visible:-outline-offset-2`}
     >
       <div ref={boxRef} data-testid="panel-pages" className="desk:min-h-0 desk:flex-1 desk:overflow-hidden">
         <div ref={contentRef} className={`flex flex-col gap-3 ${contact ? 'desk:h-full' : ''}`}>

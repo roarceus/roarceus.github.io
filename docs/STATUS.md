@@ -21,8 +21,8 @@ The dashboard stays behind `clusterDashboard`, and the scene behind `cluster3d` 
 - **4c (approved 2026-11-30, three PRs; proposal in the plan):** 4c-1 shipped (#133, closed #131): motion
   clock, camera glide, floating label, skill filter light. 4c-2 shipped (#135, closed #132): packets
   and heartbeats, with fixes #137 (one terminal height on desk, closed #136) and #140 (panel views for
-  components, certificates, and achievements, closed #139). Next: the seamless desk layout (#141, the
-  concept's one grid split by lines), then 4c-3 (#105, the boot).
+  components, certificates, and achievements, closed #139). The seamless desk layout (#141, the
+  concept's one grid split by lines) is in review; then 4c-3 (#105, the boot).
 
 Stage 3 lessons we keep: check forms and long content at 1024x700 before a UI PR; update the plan when
 an ADR changes direction; measure bundle changes before proposing size fixes.
@@ -55,6 +55,11 @@ an ADR changes direction; measure bundle changes before proposing size fixes.
   before reading the camera after a glide.
 - Packet e2e reads `__scene3d.packets()` (sent, flying, heartbeats, pulses); counts are per mount.
   A heartbeat check waits up to 7 s (one 5 s round).
+- Since #141 the desk dashboard runs edge to edge (main at x 0, full width); the panes carry the
+  `data-title-bar` and `data-panel-column` hooks the seamless-grid e2e measures.
+- Production-only specs (`home.spec`, `top-bar` on plain/, `seo`, "never loads the 3D chunk") fail
+  against a dashboard build by design; locally run `--grep @dashboard` on it and `--grep-invert
+@dashboard` on `pnpm build`, as CI does.
 - The terminal log keeps a hidden copy of each `$ command` echo at desk sizes (a visible copy sits
   above it); e2e should count the log's copy.
 

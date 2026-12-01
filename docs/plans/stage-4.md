@@ -427,7 +427,7 @@ Starts with a short proposal (timings, reduced-motion behavior) and waits for my
 - [x] 4c-1 (#131): loop, motion clock, `$reducedMotion`, glide, floating label, skill filter light.
 - [x] 4c-2 (#132): packets, arrival pulses, heartbeats. Shipped in #135, with fixes #137 (one terminal
       height on desk) and #140 (panel views for components, certificates, and achievements).
-- [ ] #141: the seamless desk layout (one full-bleed grid split by 1px lines, as in the concept),
+- [x] #141: the seamless desk layout (one full-bleed grid split by 1px lines, as in the concept),
       before the boot, which plays inside it.
 - [ ] 4c-3 (#105): the boot.
 

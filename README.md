@@ -20,7 +20,8 @@ Coming next, already in PR previews behind a flag: the cluster dashboard on `/`.
 **v0.4.0 is live: Stage 3 (terminal engine) is done.** Stage 3 made the
 dashboard's terminal real: `kubectl`-style commands with real-looking output, Tab completion, history, and
 clickable names and chips that run in place. On desktops at least 1024 by 700 pixels the dashboard fits one
-screen and nothing scrolls: long output and long details page like `less`
+screen as one edge-to-edge grid split by thin lines, and nothing scrolls: long output and long details
+page like `less`
 ([ADR 0005](docs/adr/0005-3d-cluster-one-screen.md)). The dashboard stays behind the `clusterDashboard`
 flag, on in PR previews and off in production, until the 3D cluster (Stage 4) makes it whole. Direction:
 [ADR 0002](docs/adr/0002-design-direction-tool-and-game.md), the UI is the tool, the cluster is the game

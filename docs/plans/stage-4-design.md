@@ -281,6 +281,10 @@ The panel was cramped there (a pod took 6 pages, the map was 107px tall). Approv
 - Two deviations from the proposal, both measured: the name row (about 790px of text) doesn't fit the
   stage header at 624px, so it stays its own row; and the five chips need 683px, so they wrap to two rows
   until about 1110px wide. Wide tables (`-o wide`, 848px) wrap inside their cells there (my call).
+- Seamless frame (approved 2026-12-01, #141): as in the concept, the name row, scene, panel, and
+  terminal form one full-bleed grid split by 1px `border` lines (no gaps, rounded corners, or outer
+  padding); the name row is a slim bar with a line under it, and the top bar runs full width too. The
+  scene takes the old gaps and padding (about 40px taller at 1280x800). Below desk nothing changes.
 
 ## 12. Accessibility
 

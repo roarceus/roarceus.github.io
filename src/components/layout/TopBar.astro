@@ -50,7 +50,8 @@ const icon = 'size-4 max-lg:hidden';
   <div
     class:list={[
       'mx-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-1.5 sm:px-8',
-      wide ? 'max-w-(--shell-wide)' : 'max-w-6xl',
+      // The dashboard's panes run edge to edge on the one-screen layout, so the bar does too (#141).
+      wide ? 'max-w-(--shell-wide) desk:max-w-none desk:px-4' : 'max-w-6xl',
     ]}
   >
     <div class="flex min-w-0 items-center gap-3">

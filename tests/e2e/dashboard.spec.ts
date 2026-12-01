@@ -220,7 +220,7 @@ test.describe('cluster dashboard width @dashboard', () => {
     { width: 1920, height: 1080 },
     { width: 2560, height: 1440 },
   ]) {
-    test(`fills the screen and lines up with the top bar at ${String(viewport.width)}px`, async ({
+    test(`fills the screen edge to edge and lines up with the top bar at ${String(viewport.width)}px`, async ({
       page,
     }) => {
       // Sets its own viewport, so one desktop project per engine is enough.
@@ -228,10 +228,10 @@ test.describe('cluster dashboard width @dashboard', () => {
       await page.setViewportSize(viewport);
       await page.goto('./');
 
+      // Every viewport here is a one-screen desk, where the dashboard runs edge to edge (#141).
       const main = await box(page, 'main#main');
-      const inner = Math.min(viewport.width, 1920);
-      expect(main.width).toBeGreaterThanOrEqual(inner - 20);
-      expect(main.width).toBeLessThanOrEqual(1920);
+      expect(main.x, 'main left edge').toBe(0);
+      expect(Math.abs(main.width - viewport.width), 'main width').toBeLessThanOrEqual(1);
 
       const header = await box(page, 'header > div');
       expect(Math.abs(header.x - main.x), 'top bar left edge').toBeLessThanOrEqual(1);
@@ -458,6 +458,100 @@ test.describe('one-screen desktop @dashboard', () => {
       await expect(page.locator('body > footer')).toBeHidden();
       await expectNoHorizontalOverflow(page);
       await expectNoSeriousA11yViolations(page);
+    });
+  }
+
+  // The seamless desk layout (#141, the concept's frame): the title bar, scene, panel, and terminal form
+  // one full-bleed grid split by 1px lines, with no gaps, no rounded corners, and no outer padding.
+  for (const viewport of [
+    { width: 1024, height: 700 },
+    { width: 1280, height: 800 },
+    { width: 1920, height: 1080 },
+    { width: 2560, height: 1440 },
+  ]) {
+    test(`forms one seamless grid at ${String(viewport.width)}x${String(viewport.height)}`, async ({
+      page,
+    }) => {
+      const input = await open(page, viewport);
+      const box = async (locator: Locator) => {
+        const b = await locator.boundingBox();
+        expect(b, 'pane is laid out').not.toBeNull();
+        return {
+          left: b?.x ?? 0,
+          top: b?.y ?? 0,
+          right: (b?.x ?? 0) + (b?.width ?? 0),
+          bottom: (b?.y ?? 0) + (b?.height ?? 0),
+        };
+      };
+      const near = (actual: number, expected: number, what: string) => {
+        expect(
+          Math.abs(actual - expected),
+          `${what}: ${String(actual)} vs ${String(expected)}`,
+        ).toBeLessThanOrEqual(1);
+      };
+      const stageRegion = page.getByRole('region', { name: 'Cluster map' });
+      const terminalRegion = page.getByRole('region', { name: 'Terminal' });
+      const top = await box(page.locator('body > header'));
+      const title = await box(page.locator('[data-title-bar]'));
+      const stage = await box(stageRegion);
+      const column = await box(page.locator('[data-panel-column]'));
+      const details = await box(page.getByRole('region', { name: 'Details' }));
+      const terminal = await box(terminalRegion);
+      const { width, height } = viewport;
+
+      // Left column, top to bottom: title bar, scene, terminal, edge to edge and down to the window's foot.
+      for (const [name, pane] of [
+        ['title bar', title],
+        ['scene', stage],
+        ['terminal', terminal],
+      ] as const)
+        near(pane.left, 0, `${name} left`);
+      near(title.top, top.bottom, 'title bar under the top bar');
+      near(stage.top, title.bottom, 'scene under the title bar');
+      near(terminal.top, stage.bottom, 'terminal under the scene');
+      near(terminal.bottom, height, 'terminal at the bottom');
+      // Right column: the panel from the top bar to the bottom, against the window's right edge.
+      for (const [name, pane] of [
+        ['title bar', title],
+        ['scene', stage],
+        ['terminal', terminal],
+      ] as const)
+        near(pane.right, column.left, `${name} meets the panel`);
+      near(column.top, top.bottom, 'panel column under the top bar');
+      near(column.right, width, 'panel column right');
+      near(column.bottom, height, 'panel column bottom');
+      near(details.left, column.left, 'details fill the column (left)');
+      near(details.right, column.right, 'details fill the column (right)');
+
+      // Square panes split by single lines in the border token.
+      for (const pane of [stageRegion, terminalRegion, page.getByRole('region', { name: 'Details' })])
+        expect(await pane.evaluate((el) => getComputedStyle(el).borderRadius)).toBe('0px');
+      const lines = await page.evaluate(() => {
+        const css = (selector: string) => {
+          const el = document.querySelector(selector);
+          return el ? getComputedStyle(el) : undefined;
+        };
+        const border = css('body > header')?.borderBottomColor;
+        return {
+          border,
+          title: [css('[data-title-bar]')?.borderBottomWidth, css('[data-title-bar]')?.borderBottomColor],
+          column: [css('[data-panel-column]')?.borderLeftWidth, css('[data-panel-column]')?.borderLeftColor],
+          terminal: [
+            css('section[aria-label="Terminal"]')?.borderTopWidth,
+            css('section[aria-label="Terminal"]')?.borderTopColor,
+          ],
+        };
+      });
+      for (const name of ['title', 'column', 'terminal'] as const)
+        expect(lines[name], `${name} line`).toEqual(['1px', lines.border]);
+
+      // The scene keeps its size when a command runs (#137).
+      await input.fill('kubectl get pods -n projects -o wide');
+      await input.press('Enter');
+      await expect(page.getByRole('log', { name: 'Terminal output' })).toContainText('TECH');
+      expect(await box(stageRegion)).toEqual(stage);
+      expect(await pageScrolls(page)).toBe(false);
+      await expectNoHorizontalOverflow(page);
     });
   }
 
