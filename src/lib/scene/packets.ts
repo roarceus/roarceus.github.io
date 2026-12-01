@@ -52,9 +52,14 @@ export function kubectlPoint(layout: SceneLayout): Vec3 {
   return [0, 0.6, front + 1];
 }
 
-const componentAt = (layout: SceneLayout, prefix: string): Vec3 =>
-  layout.controlPlane.components.find((component) => component.name.startsWith(prefix))?.position ??
-  layout.controlPlane.position;
+/** How far above a component's center a packet stops, so the dot never hides inside its mesh. */
+const PORT = 1.3;
+
+function componentAt(layout: SceneLayout, prefix: string): Vec3 {
+  const found = layout.controlPlane.components.find((component) => component.name.startsWith(prefix));
+  const [x, y, z] = found?.position ?? layout.controlPlane.position;
+  return [x, y + PORT, z];
+}
 
 /** The target's key if the scene has it, and the node whose kubelet it reaches through. */
 function find(layout: SceneLayout, target: Selection): { key: string; node: string | undefined } | undefined {

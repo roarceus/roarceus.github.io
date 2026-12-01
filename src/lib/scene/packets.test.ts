@@ -15,10 +15,12 @@ import {
 } from './packets';
 
 const layout = sceneLayout(SNAPSHOT);
-const component = (name: string) => {
+/** Packets stop just above a component, so the dot never hides inside its mesh. */
+const component = (name: string): Vec3 => {
   const found = layout.controlPlane.components.find((c) => c.name.startsWith(name));
   if (!found) throw new Error(name);
-  return found.position;
+  const [x, y, z] = found.position;
+  return [x, y + 1.3, z];
 };
 const apiserver = component('kube-apiserver');
 const etcd = component('etcd');

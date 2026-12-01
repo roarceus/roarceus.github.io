@@ -444,7 +444,8 @@ Starts with a short proposal (timings, reduced-motion behavior) and waits for my
 > unknown name still counts: it reached the apiserver); parse errors, blank lines, `clear`, Ctrl+C, and
 > the seeded result never fire it. Routes, hop timing, heartbeat rounds, and the pulse curve are pure in
 > `src/lib/scene/packets.ts` (TDD); `arc()` became `arcAt(from, to, t)`. kubectl sits mid front edge,
-> a step past the nearest platform. Hops take `150 + 30 * length` ms, clamped to 180 to 400, so a pod
+> a step past the nearest platform; packets stop 1.3 above the apiserver and etcd (the preview showed
+> the dot vanishing inside their meshes). Hops take `150 + 30 * length` ms, clamped to 180 to 400, so a pod
 > describe takes about 1.2 s. Unscheduled pods, components, and certificates stop at the apiserver; an
 > unknown name pulses nothing. `scene3d/packets.ts` shares one sphere and two materials (heartbeats
 > smaller, fainter), freed on stop. A pulse multiplies the object's scale and, if the adapter rescales

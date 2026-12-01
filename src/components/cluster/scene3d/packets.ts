@@ -25,7 +25,7 @@ import type { Object3D, Scene } from 'three';
 /** Pulse length (the target grows to 1.12 and back). */
 const PULSE_MS = 300;
 /** Dot sizes, in scene units: a packet, and a heartbeat (smaller and fainter). */
-const SIZE = { packet: 0.22, beat: 0.12 };
+const SIZE = { packet: 0.26, beat: 0.14 };
 const BEAT_OPACITY = 0.55;
 
 const linear = (t: number) => t;
