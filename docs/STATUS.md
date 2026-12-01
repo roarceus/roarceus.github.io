@@ -18,9 +18,9 @@ The dashboard stays behind `clusterDashboard`, and the scene behind `cluster3d` 
   labels with a declutter pass and breadcrumbs; scene chunk 148370 bytes gzipped of 158720.
   Retrospective: splitting by size kept every PR reviewable; the preview checks caught real issues
   (faint selection tint, notice placement, label spots) that tests alone missed.
-- **4c (approved 2026-11-30, three PRs; proposal in the plan):** 4c-1 (#131, in progress): motion clock,
-  camera glide, floating label, skill filter light. Then 4c-2 (#132, packets and heartbeats) and 4c-3
-  (#105, the boot).
+- **4c (approved 2026-11-30, three PRs; proposal in the plan):** 4c-1 shipped (#133, closed #131): motion
+  clock, camera glide, floating label, skill filter light. 4c-2 (#132, packets and heartbeats) in
+  progress; then 4c-3 (#105, the boot).
 
 Stage 3 lessons we keep: check forms and long content at 1024x700 before a UI PR; update the plan when
 an ADR changes direction; measure bundle changes before proposing size fixes.
@@ -54,7 +54,7 @@ an ADR changes direction; measure bundle changes before proposing size fixes.
 
 ## Next steps
 
-1. Finish 4c-1 (#131), then 4c-2 (#132) and 4c-3 (#105).
+1. Finish 4c-2 (#132), then 4c-3 (#105).
 2. Carried over: submit the sitemap in Google Search Console; check the share card in a link inspector
    (runbook: `docs/runbooks/share-image.md`); set up the uptime monitor (M10); decide on Renovate's
    queued TypeScript 7 PR.

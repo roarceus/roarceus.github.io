@@ -428,7 +428,7 @@ Starts with a short proposal (timings, reduced-motion behavior) and waits for my
 - [ ] 4c-2 (#132): packets, arrival pulses, heartbeats.
 - [ ] 4c-3 (#105): the boot.
 
-> As built (4c-1): `createClock` and `easeInOutCubic` in `src/lib/scene/motion.ts` (pure, TDD);
+> As built (4c-1, #133): `createClock` and `easeInOutCubic` in `src/lib/scene/motion.ts` (pure, TDD);
 > `glideCamera` in `scene3d/motion.ts`; `focusView` in `camera.ts` (0.8x the home distance for a node,
 > 0.6x for the rest, at the visitor's current angle, the target clamped to the ground box). A selection
 > after the start glides; Home, empty ground, and the `sohan-cluster` crumb glide home. A resize (the
