@@ -368,6 +368,25 @@ test.describe('3D scene loader @dashboard', () => {
     expect(back.target).toEqual(home.target);
   });
 
+  test('keeps the glide when the terminal output resizes the scene', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const stage = await drawn(page, { width: 1024, height: 700 });
+    const canvas = stage.locator('[data-scene3d] canvas');
+    const home = await cameraOf(page);
+    const height = async () => (await canvas.boundingBox())?.height ?? 0;
+    const before = await height();
+    // A table changes the terminal's height, and with it the scene's.
+    await run(page, 'kubectl get pods -l skill=kafka -n projects');
+    await expect.poll(height).not.toBe(before);
+    await run(page, 'kubectl describe pod asktrace');
+    await expect.poll(async () => (await cameraOf(page)).distance).toBeLessThan(home.distance * 0.7);
+    await still(page);
+    // The view stays on the pod while the box changes size again.
+    await run(page, 'kubectl get pods -l skill=kafka -n projects');
+    await still(page);
+    expect((await cameraOf(page)).distance).toBeLessThan(home.distance * 0.7);
+  });
+
   test('cuts the camera straight to the selection under reduced motion', async ({ page }) => {
     // The config's default, said here so the test reads on its own.
     await page.emulateMedia({ reducedMotion: 'reduce' });

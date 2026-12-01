@@ -233,12 +233,15 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       let homeDistance = 0;
       let cancelGlide: (() => void) | undefined;
       let dragging = false;
+      /** Whether the camera is on (or gliding to) the home view, which a resize refits. */
+      let atHome = true;
       const stopGlide = () => {
         cancelGlide?.();
         cancelGlide = undefined;
       };
       const dragStart = () => {
         dragging = true;
+        atHome = false;
         stopGlide();
       };
       const dragEnd = () => {
@@ -267,6 +270,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         if (width === 0 || height === 0) return;
         const probe = new PerspectiveCamera();
         fitCamera(probe, objects.extent, width / height);
+        atHome = true;
         glideTo({ position: probe.position, target: fitTarget(objects.extent) });
       };
       const roots = new Map([...pickable(objects)].map(([object, key]) => [key, object]));
@@ -280,6 +284,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         const root = roots.get(`${value.kind}:${value.name}`);
         if (!root || homeDistance === 0) return;
         new Box3().setFromObject(root).getCenter(center);
+        atHome = false;
         glideTo(focusView(camera.position, controls.target, center, homeDistance, value.kind));
       });
       // Turned on mid-glide: everything lands where it was going.
@@ -301,19 +306,30 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
           if (listed === undefined) link.focus(key);
         },
       });
-      // The home view: fitted to the box, so a resize goes home too.
+      // The home view is fitted to the box. A resize (the terminal's output changes the box's height on
+      // most commands) refits it only while the camera is home; a view the visitor or a glide chose
+      // keeps its place and just takes the new shape.
       fit = () => {
         const { clientWidth: width, clientHeight: height } = canvas;
         if (width === 0 || height === 0) return;
-        stopGlide();
         renderer.setSize(width, height, false);
-        const distance = fitCamera(camera, objects.extent, width / height);
+        const aspect = width / height;
+        const home = atHome ? camera : new PerspectiveCamera();
+        const distance = fitCamera(home, objects.extent, aspect);
         homeDistance = distance;
+        if (atHome) {
+          stopGlide();
+          controls.target.copy(fitTarget(objects.extent));
+        } else {
+          camera.aspect = aspect;
+          camera.near = home.near;
+          camera.far = home.far;
+          camera.updateProjectionMatrix();
+        }
         if (objects.scene.fog && 'near' in objects.scene.fog) {
           objects.scene.fog.near = distance * FOG.near;
           objects.scene.fog.far = distance * FOG.far;
         }
-        controls.target.copy(fitTarget(objects.extent));
         Object.assign(controls, cameraLimits(distance));
         controls.update();
         loop.resume();

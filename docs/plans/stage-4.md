@@ -431,8 +431,10 @@ Starts with a short proposal (timings, reduced-motion behavior) and waits for my
 > As built (4c-1): `createClock` and `easeInOutCubic` in `src/lib/scene/motion.ts` (pure, TDD);
 > `glideCamera` in `scene3d/motion.ts`; `focusView` in `camera.ts` (0.8x the home distance for a node,
 > 0.6x for the rest, at the visitor's current angle, the target clamped to the ground box). A selection
-> after the start glides; Home, empty ground, and the `sohan-cluster` crumb glide home; a resize still
-> cuts home. A drag (OrbitControls `start`) stops a glide, and a selection made mid-drag doesn't glide.
+> after the start glides; Home, empty ground, and the `sohan-cluster` crumb glide home. A resize (the
+> terminal's output changes the scene's height on most commands) refits only a camera still at
+> home; any other view keeps its place, or the next command would undo every glide (seen in the
+> preview). A drag (OrbitControls `start`) stops a glide, and a selection made mid-drag doesn't glide.
 > Each glide step updates the camera's matrices, so a pick right after a cut raycasts from the new view.
 > Labels measure per look (selected vs the rest), since the selected pod's label grows by `pod/` and its
 > phase and node. Matching pods glow at 0.3 (the selection keeps 0.5). The `fixtures` hook gains
