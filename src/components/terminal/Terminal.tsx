@@ -141,7 +141,7 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
   return (
     <section
       aria-label="Terminal"
-      className="flex flex-col gap-3 rounded-lg border border-border bg-surface-2 p-4 desk:gap-2 desk:p-3"
+      className="flex flex-col gap-3 rounded-lg border border-border bg-surface-2 p-4 desk:gap-2 desk:rounded-none desk:border-x-0 desk:border-b-0 desk:px-4 desk:py-3"
     >
       {/* On phones the bottom sheet (the detail panel island) shows the output instead. */}
       <div className="relative max-md:hidden" hidden={collapsed}>

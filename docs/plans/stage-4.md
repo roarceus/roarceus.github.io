@@ -425,7 +425,12 @@ Starts with a short proposal (timings, reduced-motion behavior) and waits for my
 - Commit `feat(cluster): add boot, packets, camera glide, and skill filter`.
 
 - [x] 4c-1 (#131): loop, motion clock, `$reducedMotion`, glide, floating label, skill filter light.
-- [x] 4c-2 (#132): packets, arrival pulses, heartbeats.
+- [x] 4c-2 (#132): packets, arrival pulses, heartbeats. Shipped in #135, with fixes #137 (one terminal
+      height on desk) and #140 (panel views for components, certificates, and achievements).
+- [x] #141: the seamless desk layout (one full-bleed grid split by 1px lines, as in the concept),
+      before the boot, which plays inside it. The name row moved into the top bar too.
+- [ ] #143: open on the about panel (`cluster-info`) with nothing selected, like the concept; changes
+      SPEC §9's after-boot selection. Before the boot.
 - [ ] 4c-3 (#105): the boot.
 
 > As built (4c-1, #133): `createClock` and `easeInOutCubic` in `src/lib/scene/motion.ts` (pure, TDD);
@@ -440,7 +445,7 @@ Starts with a short proposal (timings, reduced-motion behavior) and waits for my
 > phase and node. Matching pods glow at 0.3 (the selection keeps 0.5). The `fixtures` hook gains
 > `moving()` and `state().lit`. Scene chunk 149631 bytes gzipped (+1261).
 
-> As built (4c-2): `$lastRun` in `src/lib/state/run.ts` fires once per command that parsed (an
+> As built (4c-2, #135): `$lastRun` in `src/lib/state/run.ts` fires once per command that parsed (an
 > unknown name still counts: it reached the apiserver); parse errors, blank lines, `clear`, Ctrl+C, and
 > the seeded result never fire it. Routes, hop timing, heartbeat rounds, and the pulse curve are pure in
 > `src/lib/scene/packets.ts` (TDD); `arc()` became `arcAt(from, to, t)`.
