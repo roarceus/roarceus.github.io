@@ -23,7 +23,7 @@ import { Labels, type LabelItem, type LabelsHandle } from './Labels';
 import { startLoop } from './loop';
 import { glideCamera } from './motion';
 import { ObjectList } from './ObjectList';
-import { createPackets } from './packets';
+import { createPackets, viewBottom } from './packets';
 import { readPalette } from './palette';
 import { pickable, startPicking } from './pick';
 
@@ -50,8 +50,8 @@ const FOG = { near: 1.1, far: 2 };
  *
  * Motion (4c): a new selection glides the camera to its object, and Home or empty ground glides back
  * (a drag takes over). The loop keeps drawing only while the motion clock runs; reduced motion cuts.
- * Every command run sends a packet to the apiserver, etcd, and on to the target's kubelet, which pulses
- * on arrival; live kubelets send heartbeats every 5 s. Reduced motion sends none and drops any in flight.
+ * Every command run sends a packet from the bottom of the view to the apiserver and etcd and back; the
+ * target pulses when it lands and its node's kubelet acks. Live kubelets send heartbeats every 5 s. Reduced motion sends none and drops any in flight.
  */
 
 /** Node labels sit this high, like the layout's anchors under each platform. */
@@ -239,9 +239,12 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       let dragging = false;
       /** Whether the camera is on (or gliding to) the home view, which a resize refits. */
       let atHome = true;
+      /** Where a running glide ends: packets leave from the bottom of that view. */
+      let heading: { position: Vector3; target: Vector3 } | undefined;
       const stopGlide = () => {
         cancelGlide?.();
         cancelGlide = undefined;
+        heading = undefined;
       };
       const dragStart = () => {
         dragging = true;
@@ -260,10 +263,12 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         // Ends inside the cluster's ground, so the pan bound never fights the glide.
         boundPan(to.target, to.position, objects.extent);
         const from = { position: camera.position.clone(), target: controls.target.clone() };
+        heading = { position: to.position.clone(), target: to.target.clone() };
         cancelGlide = glideCamera(clock, from, to, (position, target) => {
           camera.position.copy(position);
           controls.target.copy(target);
           controls.update();
+          if (position.equals(to.position)) heading = undefined;
           // A pick before the next frame (right after a cut) raycasts from where the camera is now.
           camera.updateMatrixWorld();
         });
@@ -295,7 +300,16 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       // One packet per command run (the store fires on each new run, never for the current one).
       const stopRuns = $lastRun.listen((run) => {
         if (!run || $reducedMotion.get()) return;
-        packets.send(packetPlan(layout, run.target));
+        // From the bottom of the view (toward the terminal). A describe starts a glide in the same
+        // tick, so the packet leaves from where that view ends up and returns into sight.
+        let view: PerspectiveCamera = camera;
+        if (heading) {
+          view = camera.clone();
+          view.position.copy(heading.position);
+          view.lookAt(heading.target);
+          view.updateMatrixWorld();
+        }
+        packets.send(packetPlan(layout, run.target, viewBottom(view)));
         loop.invalidate();
       });
       // A round only while the tab shows and the last one has landed, so none pile up while hidden.

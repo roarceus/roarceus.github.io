@@ -6,9 +6,11 @@ import { arcAt, type SceneLayout, type Vec3 } from './layout';
  * Packets and heartbeats (stage-4 design doc §9, 4c): where a command's packet goes and how long each
  * hop takes. Pure: no three.js, no DOM, so the routes and timing are unit-tested.
  *
- * A packet leaves kubectl (the scene's front edge, toward the terminal), visits the apiserver and etcd,
- * comes back to the apiserver, and for a describe of something on a node goes on to that node's kubelet.
- * Control plane objects stay there. The target pulses once on arrival.
+ * A packet takes kubectl's real path: from kubectl (the bottom of the current view, toward the
+ * terminal) to the apiserver, which reads etcd, and back to kubectl with the answer. A describe never
+ * visits a kubelet (the apiserver answers it; kubelets are reached only for logs, exec, and
+ * port-forward). When the answer lands the target pulses, and if it lives on a live node, that node's
+ * kubelet sends the apiserver an extra heartbeat (an ack), so the node visibly takes part.
  */
 
 export interface Hop {
@@ -22,6 +24,8 @@ export interface PacketPlan {
   hops: Hop[];
   /** The object that pulses on arrival (`kind:name`, like the scene's keys), if the scene has it. */
   arrive: string | undefined;
+  /** The extra heartbeat sent on arrival, from the target's node's kubelet, if that node is live. */
+  ack: { from: Vec3; to: Vec3 } | undefined;
 }
 
 /** At most this many packets fly at once; a new one finishes the oldest at once. */
@@ -30,7 +34,7 @@ export const MAX_IN_FLIGHT = 4;
 /** Each live kubelet's dot to the apiserver: every 5 s, 700 ms, starts spread over 300 ms. */
 export const HEARTBEAT = { every: 5000, ms: 700, spread: 300 } as const;
 
-/** Hop timing: 180 to 400 ms by length, so a describe takes about 1.2 to 1.6 s. */
+/** Hop timing: 180 to 400 ms by length, so a round trip takes about 1.2 to 1.6 s. */
 const HOP = { min: 180, max: 400, base: 150, perUnit: 30 };
 /** The pulse on arrival: how much the target grows at its peak. */
 const PULSE = 0.12;
@@ -43,7 +47,10 @@ export function hopMs(from: Vec3, to: Vec3): number {
 
 export const totalMs = (hops: readonly Hop[]): number => hops.reduce((sum, hop) => sum + hop.ms, 0);
 
-/** Where kubectl sits: the middle of the scene's front edge, a step past the nearest platform. */
+/**
+ * Where kubectl sits when the view's bottom can't be found (the camera looking over the horizon): the
+ * middle of the scene's front edge, a step past the nearest platform.
+ */
 export function kubectlPoint(layout: SceneLayout): Vec3 {
   const front = Math.max(
     layout.controlPlane.position[2] + layout.controlPlane.radius,
@@ -61,7 +68,7 @@ function componentAt(layout: SceneLayout, prefix: string): Vec3 {
   return [x, y + PORT, z];
 }
 
-/** The target's key if the scene has it, and the node whose kubelet it reaches through. */
+/** The target's key if the scene has it, and the node it lives on. */
 function find(layout: SceneLayout, target: Selection): { key: string; node: string | undefined } | undefined {
   const key = `${target.kind}:${target.name}`;
   switch (target.kind) {
@@ -85,17 +92,21 @@ function find(layout: SceneLayout, target: Selection): { key: string; node: stri
   }
 }
 
-export function packetPlan(layout: SceneLayout, target: Selection | undefined): PacketPlan {
+/** `kubectl` is where the packet leaves and returns: the scene passes the bottom of its view. */
+export function packetPlan(
+  layout: SceneLayout,
+  target: Selection | undefined,
+  kubectl: Vec3 = kubectlPoint(layout),
+): PacketPlan {
   const apiserver = componentAt(layout, 'kube-apiserver');
-  const stops: Vec3[] = [kubectlPoint(layout), apiserver, componentAt(layout, 'etcd'), apiserver];
-  const found = target === undefined ? undefined : find(layout, target);
-  const kubelet = layout.nodes.find((node) => node.name === found?.node)?.kubelet;
-  if (kubelet) stops.push(kubelet);
+  const stops: Vec3[] = [kubectl, apiserver, componentAt(layout, 'etcd'), apiserver, kubectl];
   const hops = stops.slice(1).map((to, i) => {
     const from = stops[i] ?? to;
     return { from, to, ms: hopMs(from, to) };
   });
-  return { hops, arrive: found?.key };
+  const found = target === undefined ? undefined : find(layout, target);
+  const node = layout.nodes.find((n) => n.name === found?.node && !n.cordoned);
+  return { hops, arrive: found?.key, ack: node ? { from: node.kubelet, to: apiserver } : undefined };
 }
 
 /** Where a packet is `elapsed` ms after it left: on its hop's arc, at the last stop once done. */

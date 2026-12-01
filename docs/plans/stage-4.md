@@ -443,16 +443,24 @@ Starts with a short proposal (timings, reduced-motion behavior) and waits for my
 > As built (4c-2): `$lastRun` in `src/lib/state/run.ts` fires once per command that parsed (an
 > unknown name still counts: it reached the apiserver); parse errors, blank lines, `clear`, Ctrl+C, and
 > the seeded result never fire it. Routes, hop timing, heartbeat rounds, and the pulse curve are pure in
-> `src/lib/scene/packets.ts` (TDD); `arc()` became `arcAt(from, to, t)`. kubectl sits mid front edge,
-> a step past the nearest platform; packets stop 1.3 above the apiserver and etcd (the preview showed
-> the dot vanishing inside their meshes). Hops take `150 + 30 * length` ms, clamped to 180 to 400, so a pod
-> describe takes about 1.2 s. Unscheduled pods, components, and certificates stop at the apiserver; an
-> unknown name pulses nothing. `scene3d/packets.ts` shares one sphere and two materials (heartbeats
-> smaller, fainter), freed on stop. A pulse multiplies the object's scale and, if the adapter rescales
-> it mid-pulse (a selection), ends on the adapter's scale. A heartbeat round waits while the tab is
-> hidden or the last round still flies. Reduced motion turned on drops packets, dots, and pulses
-> before the clock finishes the glide (so nothing lands and pulses). The `fixtures` hook gains
-> `packets()`. Scene chunk 151326 bytes gzipped (+1639).
+> `src/lib/scene/packets.ts` (TDD); `arc()` became `arcAt(from, to, t)`.
+>
+> **Route changed from the proposal (my call, 2026-12-01):** a real `describe` never reaches a kubelet
+> (the apiserver answers from etcd; kubelets are reached only for logs, exec, and port-forward), and a
+> fixed kubectl spot at the front edge looked like a random start once the camera had glided away. So a
+> packet now goes kubectl, apiserver, etcd, apiserver, and back to kubectl, where kubectl is the ground
+> under the bottom middle of the view (`viewBottom`, toward the terminal; the end of a running glide's
+> view, so a describe's packet returns into sight). The target pulses when the answer lands, and if it
+> lives on a live node, that node's kubelet sends the apiserver an extra heartbeat (an ack). Cordoned
+> eras send no ack. 4d's `exec` is where a packet will reach a kubelet.
+>
+> Packets stop 1.3 above the apiserver and etcd (the preview showed the dot vanishing inside their
+> meshes). Hops take `150 + 30 * length` ms, clamped to 180 to 400, so a round trip takes about 1.2 to
+> 1.6 s. `scene3d/packets.ts` shares one sphere and two materials (heartbeats smaller, fainter), freed
+> on stop. A pulse multiplies the object's scale and, if the adapter rescales it mid-pulse (a
+> selection), ends on the adapter's scale. A heartbeat round waits while the tab is hidden or the last
+> round still flies. Reduced motion turned on drops packets, dots, and pulses before the clock finishes
+> the glide (so nothing lands and pulses). The `fixtures` hook gains `packets()`.
 
 ## Sub-stage 4d: pod interior
 

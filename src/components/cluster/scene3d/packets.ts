@@ -1,4 +1,4 @@
-import { Mesh, MeshBasicMaterial, SphereGeometry } from 'three';
+import { Mesh, MeshBasicMaterial, Plane, Raycaster, SphereGeometry, Vector2, Vector3 } from 'three';
 
 import type { Vec3 } from '@/lib/scene/layout';
 import type { Clock } from '@/lib/scene/motion';
@@ -12,7 +12,7 @@ import {
   type PacketPlan,
 } from '@/lib/scene/packets';
 
-import type { Object3D, Scene } from 'three';
+import type { Camera, Object3D, Scene } from 'three';
 
 /**
  * Packets, arrival pulses, and heartbeats in the scene (stage-4 design doc §9, 4c), on the motion clock
@@ -29,6 +29,21 @@ const SIZE = { packet: 0.26, beat: 0.14 };
 const BEAT_OPACITY = 0.55;
 
 const linear = (t: number) => t;
+
+/** kubectl's spot: just above the bottom edge of the view, at kubelet height. */
+const BOTTOM = { ndc: -0.85, height: 0.6, farthest: 200 };
+
+/**
+ * Where kubectl sits for the next packet: the ground under the bottom middle of the current view, the
+ * side toward the terminal, wherever the camera is. Undefined when that line never meets the ground.
+ */
+export function viewBottom(camera: Camera): Vec3 | undefined {
+  const ray = new Raycaster();
+  ray.setFromCamera(new Vector2(0, BOTTOM.ndc), camera);
+  const hit = ray.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), -BOTTOM.height), new Vector3());
+  if (!hit || hit.distanceTo(ray.ray.origin) > BOTTOM.farthest) return undefined;
+  return [hit.x, hit.y, hit.z];
+}
 
 interface Flight {
   mesh: Mesh;
@@ -99,34 +114,6 @@ export function createPackets(
     });
   };
 
-  const send = (plan: PacketPlan) => {
-    if (plan.hops.length === 0) return;
-    sent++;
-    // The oldest finishes at once, so a burst of commands never crowds the scene.
-    while (flights.length >= MAX_IN_FLIGHT) flights[0]?.land();
-    const total = totalMs(plan.hops);
-    const mesh = dot(packetMaterial, SIZE.packet, packetAt(plan.hops, 0));
-    const flight: Flight = {
-      mesh,
-      cancel: () => undefined,
-      land: () => {
-        flight.cancel();
-        scene.remove(mesh);
-        flights = flights.filter((other) => other !== flight);
-        pulse(plan.arrive);
-      },
-    };
-    flight.cancel = clock.add({
-      duration: total,
-      ease: linear,
-      apply: (k) => {
-        mesh.position.set(...packetAt(plan.hops, k * total));
-        if (k === 1) flight.land();
-      },
-    });
-    flights = [...flights, flight];
-  };
-
   const beat: Packets['beat'] = (round) => {
     for (const { from, to, delay } of round) {
       const hops = [{ from, to, ms: HEARTBEAT.ms }];
@@ -154,6 +141,36 @@ export function createPackets(
       });
       beats.add(flight);
     }
+  };
+
+  const send = (plan: PacketPlan) => {
+    if (plan.hops.length === 0) return;
+    sent++;
+    // The oldest finishes at once, so a burst of commands never crowds the scene.
+    while (flights.length >= MAX_IN_FLIGHT) flights[0]?.land();
+    const total = totalMs(plan.hops);
+    const mesh = dot(packetMaterial, SIZE.packet, packetAt(plan.hops, 0));
+    const flight: Flight = {
+      mesh,
+      cancel: () => undefined,
+      land: () => {
+        flight.cancel();
+        scene.remove(mesh);
+        flights = flights.filter((other) => other !== flight);
+        // The answer is back: the target pulses, and its node's kubelet acks with a heartbeat.
+        pulse(plan.arrive);
+        if (plan.ack) beat([{ ...plan.ack, delay: 0 }]);
+      },
+    };
+    flight.cancel = clock.add({
+      duration: total,
+      ease: linear,
+      apply: (k) => {
+        mesh.position.set(...packetAt(plan.hops, k * total));
+        if (k === 1) flight.land();
+      },
+    });
+    flights = [...flights, flight];
   };
 
   const clear = () => {

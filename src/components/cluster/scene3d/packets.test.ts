@@ -1,18 +1,24 @@
-import { Mesh, Object3D, Scene } from 'three';
+import { Mesh, Object3D, PerspectiveCamera, Scene } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Vec3 } from '@/lib/scene/layout';
 import { createClock } from '@/lib/scene/motion';
 import type { PacketPlan } from '@/lib/scene/packets';
 
-import { createPackets } from './packets';
+import { createPackets, viewBottom } from './packets';
 
-const plan = (arrive?: string): PacketPlan => ({
+const plan = (arrive?: string, ack?: PacketPlan['ack']): PacketPlan => ({
   hops: [
     { from: [0, 0, 10], to: [0, 1, 0], ms: 300 },
     { from: [0, 1, 0], to: [-2, 1, -1], ms: 200 },
   ],
   arrive,
+  ack,
+});
+const quick = (arrive: string): PacketPlan => ({
+  hops: [{ from: [0, 0, 0], to: [1, 0, 0], ms: 10 }],
+  arrive,
+  ack: undefined,
 });
 
 function setup() {
@@ -63,6 +69,20 @@ describe('createPackets', () => {
     expect(node.scale.x).toBeGreaterThan(1.1);
   });
 
+  it("has the target's kubelet send an ack heartbeat when the answer lands", () => {
+    const { clock, packets, dots } = setup();
+    packets.send(plan('pod:a', { from: [5, 0.6, 5], to: [0, 1, 0] }));
+    clock.step(0);
+    clock.step(499);
+    expect(packets.count().heartbeats).toBe(0);
+    clock.step(500);
+    expect(packets.count()).toMatchObject({ flying: 0, heartbeats: 1, pulses: 1 });
+    clock.step(510);
+    expect(dots()[0]?.position.toArray()).toEqual([5, 0.6, 5]);
+    clock.step(1300);
+    expect(packets.count().heartbeats).toBe(0);
+  });
+
   it('pulses nothing for a get or a target the scene lacks', () => {
     const { clock, packets } = setup();
     packets.send(plan());
@@ -74,7 +94,7 @@ describe('createPackets', () => {
 
   it("lands a pulse on the adapter's newer scale when the selection changes mid-pulse", () => {
     const { clock, pod, packets } = setup();
-    packets.send({ hops: [{ from: [0, 0, 0], to: [1, 0, 0], ms: 10 }], arrive: 'pod:a' });
+    packets.send(quick('pod:a'));
     clock.step(0);
     clock.step(10);
     clock.step(20);
@@ -105,7 +125,7 @@ describe('createPackets', () => {
 
   it('clear drops every packet, dot, and pulse at once (reduced motion turned on)', () => {
     const { clock, pod, packets, dots } = setup();
-    packets.send({ hops: [{ from: [0, 0, 0], to: [1, 0, 0], ms: 10 }], arrive: 'pod:a' });
+    packets.send(quick('pod:a'));
     clock.step(0);
     clock.step(10);
     clock.step(20);
@@ -135,5 +155,36 @@ describe('createPackets', () => {
     packets.dispose();
     expect(dots()).toHaveLength(0);
     for (const spy of freed) expect(spy).toHaveBeenCalledOnce();
+  });
+});
+
+describe('viewBottom', () => {
+  const camera = (y: number, z: number, lookAt: [number, number, number]) => {
+    const view = new PerspectiveCamera(38, 1.6, 0.1, 500);
+    view.position.set(0, y, z);
+    view.lookAt(...lookAt);
+    view.updateMatrixWorld();
+    return view;
+  };
+
+  it('finds the ground under the bottom middle of the view, toward the terminal', () => {
+    const at = viewBottom(camera(27, 35, [0, 0, 0]));
+    if (!at) throw new Error('no point');
+    expect(at[0]).toBeCloseTo(0, 5);
+    expect(at[1]).toBeCloseTo(0.6, 5);
+    // Nearer the camera than what it looks at, still in front of it.
+    expect(at[2]).toBeGreaterThan(0);
+    expect(at[2]).toBeLessThan(35);
+  });
+
+  it('follows the camera: a view of a far node starts there, not at the front edge', () => {
+    const at = viewBottom(camera(15, -10, [8, 0, -25]));
+    if (!at) throw new Error('no point');
+    expect(at[2]).toBeLessThan(-10);
+    expect(at[0]).toBeGreaterThan(0);
+  });
+
+  it('gives up when the bottom of the view never meets the ground', () => {
+    expect(viewBottom(camera(1, 10, [0, 20, -10]))).toBeUndefined();
   });
 });

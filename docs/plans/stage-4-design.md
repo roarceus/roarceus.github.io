@@ -222,9 +222,11 @@ Everything here ports from the concept; numbers below are the concept's and may 
   the panel or each other at 1024x700.
 - **Breadcrumbs:** `sohan-cluster / <node> / pod/<slug>` (and the interior level), each part clickable.
 - **Floating label (4c):** on the selected pod: `pod/<slug>`, phase, node, following it on screen.
-- **Packets and heartbeats (4c):** every command sends a packet along arcs kubectl to apiserver to etcd
-  and back, then to the node's kubelet for a describe. Live kubelets send small heartbeats to the
-  apiserver. Skipped under reduced motion.
+- **Packets and heartbeats (4c):** every command sends a packet along arcs from kubectl (the bottom of
+  the view, toward the terminal) to the apiserver, etcd, and back to kubectl, the way a real request
+  goes. The target pulses when the answer lands, and its node's kubelet acks with a heartbeat. Live
+  kubelets send small heartbeats to the apiserver. Skipped under reduced motion. (Changed in 4c-2 from
+  "then to the node's kubelet": a describe never reaches a kubelet.)
 - **Camera glide (4c):** selecting glides the camera to the object (about 900 ms); reduced motion cuts.
 - **Boot (4c):** the concept's look with SPEC §9's rules. About 2 to 3 seconds: the control plane comes
   up, nodes join (`NotReady` then `Ready`, cordoned eras `Ready,SchedulingDisabled`), pods start, while
