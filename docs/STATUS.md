@@ -46,6 +46,9 @@ an ADR changes direction; measure bundle changes before proposing size fixes.
   runtime-error check: don't leave one in a spec.
 - The browser pane pauses the scene while hidden (`document.hidden`); check the 3D preview with headless
   Playwright (a script with `chromium.launch`) when the pane is hidden.
+- `playwright.config.ts` emulates reduced motion for every test; a test of motion must call
+  `page.emulateMedia({ reducedMotion: 'no-preference' })`. Wait for `__scene3d.moving()` to be false
+  before reading the camera after a glide.
 - The terminal log keeps a hidden copy of each `$ command` echo at desk sizes (a visible copy sits
   above it); e2e should count the log's copy.
 

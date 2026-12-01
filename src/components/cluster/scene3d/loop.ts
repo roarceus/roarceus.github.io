@@ -1,7 +1,9 @@
 /**
  * Render on demand (stage-4 Task 7, design doc §10): a frame is drawn only after `invalidate()`
  * (and once at the start), several requests in one frame draw once, and nothing is drawn while the
- * tab is hidden. When the tab shows again, a request made while it was hidden draws then.
+ * tab is hidden. When the tab shows again, a request made while it was hidden draws then. While
+ * something moves (4c's motion clock), `draw` returns true and the next frame follows; once it
+ * returns false the loop is idle again.
  */
 interface Loop {
   /** Something changed: draw on the next frame. */
@@ -20,7 +22,8 @@ interface LoopDeps {
 }
 
 export function startLoop(
-  draw: () => void,
+  /** Gets the frame's time; returns true while something still moves. */
+  draw: (now: number) => boolean,
   {
     doc = document,
     raf = (fn) => requestAnimationFrame(fn),
@@ -36,10 +39,12 @@ export function startLoop(
 
   const schedule = () => {
     if (frame !== undefined || !dirty || paused || disposed || doc.hidden) return;
-    frame = raf(() => {
+    frame = raf((now) => {
       frame = undefined;
       dirty = false;
-      draw();
+      // A request made during the draw stays; a moving draw asks for the next frame itself.
+      if (draw(now)) dirty = true;
+      schedule();
     });
   };
   const cancel = () => {

@@ -8,6 +8,10 @@ export interface LabelItem {
   text: string;
   /** A muted second line (`SchedulingDisabled` on cordoned eras). */
   note?: string | undefined;
+  /** The floating label (4c): shown before `text` while selected (`pod/`). */
+  prefix?: string | undefined;
+  /** The floating label (4c): a muted line shown while selected (a pod's phase and node). */
+  detail?: string | undefined;
   /** Shown whenever there's room (node names); the rest only for the selection, focus, or hover. */
   always: boolean;
 }
@@ -48,6 +52,7 @@ export const Labels = memo(function Labels({ items, ref, onLayout }: Props) {
   const sizesRef = useRef(new Map<string, { width: number; height: number }>());
   const layerRef = useRef<HTMLDivElement>(null);
 
+  /** Measured per look: the selected one is bigger when it shows the floating label's lines. */
   const size = (key: string, span: HTMLSpanElement) => {
     const known = sizesRef.current.get(key);
     if (known) return known;
@@ -91,7 +96,11 @@ export const Labels = memo(function Labels({ items, ref, onLayout }: Props) {
           const span = spansRef.current.get(item.key);
           const spots = project(item.key);
           if (!span || !spots) continue;
-          const measured = size(item.key, span);
+          const look = isSelected ? 'selected' : isFocused ? 'focused' : 'plain';
+          // The look goes on before the measure (only when it changes), so a new selection's label
+          // is measured with its extra lines.
+          if (span.dataset.look !== look) span.dataset.look = look;
+          const measured = size(`${item.key}/${look === 'selected' ? 'selected' : 'plain'}`, span);
           if (measured.width === 0) continue;
           candidates.push({
             id: item.key,
@@ -136,10 +145,20 @@ export const Labels = memo(function Labels({ items, ref, onLayout }: Props) {
           data-label={item.key}
           data-hidden=""
           data-look="plain"
-          className="absolute top-0 left-0 rounded border border-transparent bg-(--scene-bg)/85 px-1 font-mono text-xs leading-4 whitespace-nowrap text-text data-hidden:invisible data-[look=focused]:border-border-strong data-[look=focused]:bg-surface-1 data-[look=selected]:border-accent-soft data-[look=selected]:bg-surface-1 data-[look=selected]:text-accent-soft"
+          className="group absolute top-0 left-0 rounded border border-transparent bg-(--scene-bg)/85 px-1 font-mono text-xs leading-4 whitespace-nowrap text-text data-hidden:invisible data-[look=focused]:border-border-strong data-[look=focused]:bg-surface-1 data-[look=selected]:border-accent-soft data-[look=selected]:bg-surface-1 data-[look=selected]:text-accent-soft"
         >
+          {item.prefix !== undefined && (
+            <span data-label-prefix className="hidden group-data-[look=selected]:inline">
+              {item.prefix}
+            </span>
+          )}
           {item.text}
           {item.note !== undefined && <span className="block text-text-muted">{item.note}</span>}
+          {item.detail !== undefined && (
+            <span data-label-detail className="hidden text-text-muted group-data-[look=selected]:block">
+              {item.detail}
+            </span>
+          )}
         </span>
       ))}
     </div>

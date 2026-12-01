@@ -8,7 +8,13 @@ import { Labels, type LabelFrame, type LabelItem, type LabelsHandle } from './La
 const ITEMS: readonly LabelItem[] = [
   { key: 'node:mastercontrol', text: 'mastercontrol', always: true },
   { key: 'node:oldjob', text: 'oldjob', note: 'SchedulingDisabled', always: true },
-  { key: 'pod:asktrace', text: 'asktrace', always: false },
+  {
+    key: 'pod:asktrace',
+    text: 'asktrace',
+    prefix: 'pod/',
+    detail: 'Running on mastercontrol',
+    always: false,
+  },
   { key: 'pod:later', text: 'later', always: false },
 ];
 
@@ -134,5 +140,28 @@ describe('Labels', () => {
     const renders = onRender.mock.calls.length;
     for (let i = 0; i < 5; i += 1) update({ focused: i % 2 === 0 ? 'pod:later' : undefined });
     expect(onRender.mock.calls.length).toBe(renders);
+  });
+
+  describe('the floating label (4c)', () => {
+    it('gives the selected pod its kind, phase, and node', () => {
+      const { label, update } = setup();
+      update({ selected: 'pod:asktrace' });
+      const tag = label('pod:asktrace');
+      expect(tag?.dataset.look).toBe('selected');
+      expect(tag?.querySelector('[data-label-prefix]')?.textContent).toBe('pod/');
+      expect(tag?.querySelector('[data-label-detail]')?.textContent).toBe('Running on mastercontrol');
+    });
+
+    it('measures the selected look, so the bigger label still stays inside the box', () => {
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.dataset.look === 'selected' ? 160 : 40;
+      });
+      const { label, update } = setup();
+      // Hovered first: measured small.
+      update({ focused: 'pod:asktrace' }, { ...HOME, 'pod:asktrace': { x: 395, y: 200 } });
+      update({ selected: 'pod:asktrace' }, { ...HOME, 'pod:asktrace': { x: 395, y: 200 } });
+      const x = Number(/translate\((-?\d+)px/.exec(label('pod:asktrace')?.style.transform ?? '')?.[1]);
+      expect(x).toBeLessThanOrEqual(400 - 160);
+    });
   });
 });
