@@ -147,11 +147,13 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
       <div className="relative max-md:hidden" hidden={collapsed}>
         {/* On the one-screen layout the command stays on a line above the output with the page count,
             so paging never shifts the layout and you always see which result you're reading; the
-            Previous and Next buttons sit beside the input. CSS (`desk:`) switches the layout, so the
+            Previous and Next buttons sit beside the input. The line never wraps (a long command ends in
+            an ellipsis; the log keeps it whole) and the output keeps one height whatever it holds, so
+            running a command never resizes the scene above. CSS (`desk:`) switches the layout, so the
             server-rendered page and the hydrated one match. */}
         {last && (
           <div className="hidden min-h-5 items-baseline justify-between gap-x-3 font-mono text-sm leading-5 desk:flex">
-            <p className="min-w-0 break-all text-text">{`$ ${last.input}`}</p>
+            <p className="min-w-0 truncate text-text" title={last.input}>{`$ ${last.input}`}</p>
             {desk && pager.pages > 1 && (
               <p className="shrink-0 text-text-muted">{`-- more (${String(pager.page + 1)}/${String(pager.pages)}) --`}</p>
             )}
@@ -172,7 +174,7 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
           hidden={collapsed}
           onScroll={onScroll}
           onKeyDown={pager.onKeyDown}
-          className="relative flex max-h-[max(var(--terminal-h),40vh)] flex-col overflow-auto rounded-md leading-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-soft desk:max-h-[round(down,clamp(3.75rem,calc(22dvh-5.75rem),8.75rem),1.25rem)] desk:overflow-hidden"
+          className="relative flex max-h-[max(var(--terminal-h),40vh)] flex-col overflow-auto rounded-md leading-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-soft desk:h-[round(down,clamp(3.75rem,calc(22dvh-5.75rem),8.75rem),1.25rem)] desk:max-h-none desk:overflow-hidden"
         >
           <div ref={contentRef} className="flex flex-col gap-3">
             {entries.map((entry) => (

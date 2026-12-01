@@ -511,6 +511,39 @@ test.describe('one-screen desktop @dashboard', () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 
+  // A result's length never moves the scene: the output keeps one height and the echo one line.
+  for (const viewport of [
+    { width: 1024, height: 700 },
+    { width: 1280, height: 800 },
+    { width: 1920, height: 1080 },
+  ]) {
+    test(`keeps the scene's size whatever a command prints at ${String(viewport.width)}x${String(viewport.height)}`, async ({
+      page,
+    }) => {
+      const input = await open(page, viewport);
+      const stage = page.getByRole('region', { name: 'Cluster map' });
+      const terminal = page.getByRole('region', { name: 'Terminal' });
+      const size = async () => {
+        const [scene, term] = await Promise.all([stage.boundingBox(), terminal.boundingBox()]);
+        return { scene: scene?.height, terminal: term?.height };
+      };
+      const before = await size();
+      for (const command of [
+        'kubectl describe node capgemini',
+        'kubectl version',
+        'kubectl get pods -n projects -o wide',
+        'kubectl describe pod etcd-control-plane -n kube-system',
+      ]) {
+        await input.fill(command);
+        await input.press('Enter');
+        const echo = terminal.getByText(`$ ${command}`, { exact: true }).filter({ visible: true });
+        await expect(echo).toBeVisible();
+        expect((await echo.boundingBox())?.height, `${command} stays on one line`).toBeLessThanOrEqual(20);
+        expect(await size(), command).toEqual(before);
+      }
+    });
+  }
+
   for (const viewport of [
     { width: 1024, height: 700 },
     { width: 1280, height: 800 },

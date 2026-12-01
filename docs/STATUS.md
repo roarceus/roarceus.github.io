@@ -44,6 +44,8 @@ an ADR changes direction; measure bundle changes before proposing size fixes.
 - Scene labels move a frame after an overlay changes size; e2e checks of label boxes retry with
   `toPass`. A Playwright `screenshot()` in WebKit trips the CSP (its caret style), failing the
   runtime-error check: don't leave one in a spec.
+- Since #136 the desk terminal output keeps one height and the echo line never wraps, so commands no
+  longer resize the scene; e2e that needs a resize changes the viewport instead.
 - The browser pane pauses the scene while hidden (`document.hidden`); check the 3D preview with headless
   Playwright (a script with `chromium.launch`) when the pane is hidden.
 - `playwright.config.ts` emulates reduced motion for every test; a test of motion must call

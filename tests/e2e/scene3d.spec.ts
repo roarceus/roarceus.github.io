@@ -368,21 +368,22 @@ test.describe('3D scene loader @dashboard', () => {
     expect(back.target).toEqual(home.target);
   });
 
-  test('keeps the glide when the terminal output resizes the scene', async ({ page }) => {
+  test('keeps the glide when the window resizes the scene', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     const stage = await drawn(page, { width: 1024, height: 700 });
     const canvas = stage.locator('[data-scene3d] canvas');
     const home = await cameraOf(page);
     const height = async () => (await canvas.boundingBox())?.height ?? 0;
     const before = await height();
-    // A table changes the terminal's height, and with it the scene's.
-    await run(page, 'kubectl get pods -l skill=kafka -n projects');
-    await expect.poll(height).not.toBe(before);
+    // Resized mid-glide: the glide still lands on the pod.
     await run(page, 'kubectl describe pod asktrace');
+    await page.setViewportSize({ width: 1100, height: 760 });
+    await expect.poll(height).not.toBe(before);
     await expect.poll(async () => (await cameraOf(page)).distance).toBeLessThan(home.distance * 0.7);
     await still(page);
-    // The view stays on the pod while the box changes size again.
-    await run(page, 'kubectl get pods -l skill=kafka -n projects');
+    // And the view stays on the pod while the box changes size again.
+    await page.setViewportSize({ width: 1024, height: 700 });
+    await expect.poll(height).toBe(before);
     await still(page);
     expect((await cameraOf(page)).distance).toBeLessThan(home.distance * 0.7);
   });

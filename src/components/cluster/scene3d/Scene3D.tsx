@@ -306,9 +306,9 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
           if (listed === undefined) link.focus(key);
         },
       });
-      // The home view is fitted to the box. A resize (the terminal's output changes the box's height on
-      // most commands) refits it only while the camera is home; a view the visitor or a glide chose
-      // keeps its place and just takes the new shape.
+      // The home view is fitted to the box. A resize (the window, or the terminal collapsing) refits it
+      // only while the camera is home; a view the visitor or a glide chose keeps its place and just
+      // takes the new shape.
       fit = () => {
         const { clientWidth: width, clientHeight: height } = canvas;
         if (width === 0 || height === 0) return;
