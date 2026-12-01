@@ -154,6 +154,7 @@ describe('sceneLayout', () => {
     expect(
       dist([star.position[0], 0, star.position[2]], [capgemini.position[0], 0, capgemini.position[2]]),
     ).toBeLessThan(capgemini.radius);
+    expect(markers.map((m) => m.node)).toEqual([undefined, undefined, expect.any(String), 'capgemini']);
   });
 
   it('labels every node, pod, component, and marker, by priority', () => {

@@ -79,6 +79,7 @@ exports[`sceneLayout > pins today's arrangement 3`] = `
   {
     "id": "cka",
     "kind": "certificate",
+    "node": undefined,
     "position": [
       3.35,
       1.05,
@@ -88,6 +89,7 @@ exports[`sceneLayout > pins today's arrangement 3`] = `
   {
     "id": "ckad",
     "kind": "certificate",
+    "node": undefined,
     "position": [
       2.52,
       1.05,
@@ -97,6 +99,7 @@ exports[`sceneLayout > pins today's arrangement 3`] = `
   {
     "id": "labs-intern-award",
     "kind": "achievement",
+    "node": "mastercontrol",
     "position": [
       5.81,
       0.8,
@@ -106,6 +109,7 @@ exports[`sceneLayout > pins today's arrangement 3`] = `
   {
     "id": "star-award",
     "kind": "achievement",
+    "node": "capgemini",
     "position": [
       -10.43,
       0.8,

@@ -1,17 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
+import { useStore } from '@nanostores/react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Box3, PCFShadowMap, PerspectiveCamera, Vector3, WebGLRenderer } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 import { button } from '@/components/ui/recipes';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
-import { sceneLayout } from '@/lib/scene/layout';
+import { crumbs } from '@/lib/scene/crumbs';
+import { sceneLayout, type SceneLayout, type Vec3 } from '@/lib/scene/layout';
 import { objectCommand, sceneObjects, type SceneObject } from '@/lib/scene/objects';
 import { runCommand } from '@/lib/state/run';
+import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 
 import { connectScene } from './adapter';
 import { buildScene, pickTier } from './build';
 import { boundPan, cameraLimits, fitCamera, fitTarget } from './camera';
+import { Crumbs } from './Crumbs';
+import { Labels, type LabelItem, type LabelsHandle } from './Labels';
 import { startLoop } from './loop';
 import { ObjectList } from './ObjectList';
 import { readPalette } from './palette';
@@ -33,13 +38,66 @@ const FOG = { near: 1.1, far: 2 };
  * Picking, the keyboard list, and Home (Task 8a): a click on an object runs its command (selection then
  * comes back through the stores, like a typed command), a click on empty ground or Home goes back to the
  * home view, and the camera orbits within limits that keep it above the ground and near the cluster.
+ *
+ * Labels and breadcrumbs (Task 8b): every drawn frame places the labels (node names always, the
+ * selection, focus, and hover too), kept off each other and off the overlays; the crumbs follow the
+ * selection and run their commands.
  */
+
+/** Node labels sit this high, like the layout's anchors under each platform. */
+const LABEL_HEIGHT = 1.2;
+
+/** Overlays the labels stay off: the crumbs, the open object list, Home, and the stage's legend. */
+const OVERLAYS = 'nav, [role="toolbar"], [data-home]';
+
+/** Layout label ids are `kind/id`; object keys are `kind:id`. */
+const labelKey = (id: string) => id.replace('/', ':');
+
+function labelItems(layout: SceneLayout): LabelItem[] {
+  const cordoned = new Set(layout.nodes.filter((node) => node.cordoned).map((node) => `node:${node.name}`));
+  return layout.labels.map(({ id, text, priority }) => {
+    const key = labelKey(id);
+    return {
+      key,
+      text,
+      note: cordoned.has(key) ? 'SchedulingDisabled' : undefined,
+      always: priority <= 1,
+    };
+  });
+}
 export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   /** The drawn scene's objects for the keyboard list; empty while nothing is drawn. */
   const [objects, setObjects] = useState<readonly SceneObject[]>([]);
+  /** The drawn scene's layout and the server's pre-selection, for the labels and crumbs. */
+  const [scene, setScene] = useState<{ layout: SceneLayout; initial: string | undefined }>();
+  const selection = useStore($selection);
   const focusRef = useRef<(key: string | undefined) => void>(undefined);
   const homeRef = useRef<() => void>(undefined);
+  const invalidateRef = useRef<() => void>(undefined);
+  const labelsRef = useRef<LabelsHandle>(null);
+  const topRef = useRef<HTMLDivElement>(null);
+  const labels = useMemo(() => (scene ? labelItems(scene.layout) : []), [scene]);
+  // Like the adapter: the server's pre-selection stands until something is selected.
+  const trail = useMemo(() => {
+    if (!scene) return [];
+    const initial = scene.initial === undefined ? undefined : { kind: 'node' as const, name: scene.initial };
+    return crumbs(selection ?? initial, scene.layout);
+  }, [scene, selection]);
+  const onLabelsLayout = useCallback(() => invalidateRef.current?.(), []);
+
+  // The labels stay off the overlays, so a frame follows when one changes size: the crumbs grow with
+  // a deeper selection (after the frame that showed it), and the list opens into a strip.
+  const hasOverlays = objects.length > 0;
+  useEffect(() => {
+    const top = topRef.current;
+    if (!hasOverlays || !top) return;
+    const observer = new ResizeObserver(() => invalidateRef.current?.());
+    for (const overlay of top.querySelectorAll(OVERLAYS)) observer.observe(overlay);
+    return () => {
+      observer.disconnect();
+    };
+  }, [hasOverlays]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -73,9 +131,59 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       const objects = buildScene(layout, tier, palette);
       let ready = false;
       let drawn = baseline;
+      // A node name goes under its platform, else over its middle, else past its far edge (at 1024x700
+      // a low platform's front spot is under the legend). The middle comes before the far edge, which
+      // can sit beside the next platform and read as its name.
+      const anchors = new Map<string, Vec3[]>(
+        layout.labels.map((label) => [labelKey(label.id), [label.anchor]]),
+      );
+      for (const node of layout.nodes) {
+        const [x, , z] = node.position;
+        anchors
+          .get(`node:${node.name}`)
+          ?.push([x, LABEL_HEIGHT, z], [x, LABEL_HEIGHT, z - node.radius - 0.4]);
+      }
+      const point = new Vector3();
+      const legend = canvas.closest('section')?.querySelector('[data-scene-legend]');
+      // Reads every rect first, then the label layer writes: one layout per frame.
+      const placeLabels = () => {
+        const handle = labelsRef.current;
+        if (!handle) return;
+        const box = canvas.getBoundingClientRect();
+        const overlays = [...(topRef.current?.querySelectorAll(OVERLAYS) ?? []), ...(legend ? [legend] : [])];
+        const reserved = overlays
+          .map((element) => element.getBoundingClientRect())
+          // The closed list is visually hidden: a 1px box.
+          .filter((rect) => rect.width > 1 && rect.height > 1)
+          .map((rect) => ({
+            left: rect.left - box.left,
+            top: rect.top - box.top,
+            width: rect.width,
+            height: rect.height,
+          }));
+        const { selected, focused } = link.state();
+        handle.update({
+          width: box.width,
+          height: box.height,
+          project: (key) =>
+            anchors.get(key)?.map((anchor) => {
+              point.set(...anchor).project(camera);
+              return {
+                x: ((point.x + 1) / 2) * box.width,
+                y: ((1 - point.y) / 2) * box.height,
+                // Past the far plane or behind the camera.
+                front: point.z < 1,
+              };
+            }),
+          selected,
+          focused,
+          reserved,
+        });
+      };
       // Paused until the first fit, so the first frame (which hides the map) is never unframed.
       const loop = startLoop(() => {
         renderer.render(objects.scene, camera);
+        placeLabels();
         if (ready) return;
         ready = true;
         drawn = { ...renderer.info.memory };
@@ -139,7 +247,11 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         link.focus(key ?? hovered);
       };
       homeRef.current = () => fit?.();
+      invalidateRef.current = () => {
+        loop.invalidate();
+      };
       setObjects(sceneObjects(layout));
+      setScene({ layout, initial: data.selected });
       if (hook) {
         hook.state = link.state;
         const roots = new Map([...pickable(objects)].map(([object, key]) => [key, object]));
@@ -172,7 +284,9 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         fit = undefined;
         focusRef.current = undefined;
         homeRef.current = undefined;
+        invalidateRef.current = undefined;
         setObjects([]);
+        setScene(undefined);
         stopPicking();
         controls.removeEventListener('change', moved);
         controls.dispose();
@@ -236,19 +350,37 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
   return (
     <>
       <canvas ref={canvasRef} aria-hidden="true" className="block h-full w-full" />
+      {labels.length > 0 && (
+        <div className="contents in-data-[renderer=svg]:hidden">
+          <Labels items={labels} ref={labelsRef} onLayout={onLabelsLayout} />
+        </div>
+      )}
       {objects.length > 0 && (
-        // Top of the scene: the list (shown while it has focus) and Home on the right. The notice takes
-        // the top left only in 2D, where this hides; the legend floats over the bottom left.
-        <div className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-end gap-2 in-data-[renderer=svg]:hidden">
+        // Top of the scene: the crumbs on the left (the list covers them while it has focus) and Home
+        // on the right. The notice takes the top left only in 2D, where this hides; the legend floats
+        // over the bottom left.
+        <div
+          ref={topRef}
+          className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-end gap-2 in-data-[renderer=svg]:hidden"
+        >
           <div className="relative min-w-0 flex-1">
-            <ObjectList
-              objects={objects}
-              onFocus={(key) => focusRef.current?.(key)}
+            <Crumbs
+              items={trail}
               onRun={(command) => void runCommand(command, 'link')}
+              onHome={() => homeRef.current?.()}
             />
+            {/* The open list covers the crumbs; both stay in the tab order, crumbs first. */}
+            <div className="absolute inset-x-0 top-0">
+              <ObjectList
+                objects={objects}
+                onFocus={(key) => focusRef.current?.(key)}
+                onRun={(command) => void runCommand(command, 'link')}
+              />
+            </div>
           </div>
           <button
             type="button"
+            data-home
             aria-label="Reset camera to the home view"
             className={`${button('secondary')} pointer-events-auto shrink-0 bg-surface-1`}
             onClick={() => homeRef.current?.()}

@@ -325,14 +325,149 @@ test.describe('3D scene loader @dashboard', () => {
     expect(back.target).toEqual(home.target);
   });
 
-  test('hides Home and the list while the 2D map stands in', async ({ page }) => {
+  interface Box {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }
+  const overlap = (a: Box, b: Box) =>
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+  /** The shown labels' keys and boxes, and the boxes they must stay inside and off. */
+  async function labelBoxes(page: Page) {
+    return page.evaluate(() => {
+      const box = (el: Element) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return { x, y, width, height };
+      };
+      const stage = document.querySelector('[data-scene3d]');
+      const canvas = stage?.querySelector('canvas');
+      if (!stage || !canvas) throw new Error('no scene');
+      return {
+        canvas: box(canvas),
+        labels: [...stage.querySelectorAll('[data-label]:not([data-hidden])')].map((el) => ({
+          key: el.getAttribute('data-label') ?? '',
+          ...box(el),
+        })),
+        overlays: [
+          ...stage.querySelectorAll('nav, [data-home]'),
+          ...document.querySelectorAll('[data-scene-legend]'),
+        ].map(box),
+      };
+    });
+  }
+
+  function expectDecluttered(
+    { canvas, labels, overlays }: Awaited<ReturnType<typeof labelBoxes>>,
+    selected?: string,
+  ) {
+    for (const label of labels) {
+      expect(label.x, label.key).toBeGreaterThanOrEqual(canvas.x);
+      expect(label.y, label.key).toBeGreaterThanOrEqual(canvas.y);
+      expect(label.x + label.width, label.key).toBeLessThanOrEqual(canvas.x + canvas.width);
+      expect(label.y + label.height, label.key).toBeLessThanOrEqual(canvas.y + canvas.height);
+      for (const other of labels) {
+        if (other !== label) expect(overlap(label, other), `${label.key} / ${other.key}`).toBe(false);
+      }
+    }
+    // The selection may sit over an overlay (it's never dropped); every other label stays off them.
+    for (const label of labels.filter((l) => l.key !== selected)) {
+      for (const area of overlays) expect(overlap(label, area), label.key).toBe(false);
+    }
+  }
+
+  test('labels the nodes, the selection, and the hover without overlap at 1024x700', async ({ page }) => {
+    const stage = await drawn(page, { width: 1024, height: 700 });
+    const nodes = await stage
+      .locator('[data-cluster-map] [data-object^="node:"]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('data-object')));
+    // At home every node name shows, and the pod tags wait for a hover, focus, or selection.
+    await expect
+      .poll(async () => (await labelBoxes(page)).labels.map((l) => l.key))
+      .toEqual(expect.arrayContaining(nodes));
+    expect((await labelBoxes(page)).labels.some((l) => l.key.startsWith('pod:'))).toBe(false);
+    await expect(async () => {
+      expectDecluttered(await labelBoxes(page));
+    }).toPass();
+    // Select a pod, then hover a control plane component.
+    const pod = await screenOf(page, 'pod:asktrace');
+    await page.mouse.click(pod.x, pod.y);
+    await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
+    const etcd = await screenOf(page, 'component:etcd-control-plane');
+    await page.mouse.move(etcd.x, etcd.y);
+    await expect.poll(async () => (await sceneState(page))?.focused).toBe('component:etcd-control-plane');
+    // The frame after the hover places the tag.
+    await expect
+      .poll(async () => (await labelBoxes(page)).labels.map((l) => l.key))
+      .toEqual(expect.arrayContaining(['pod:asktrace', 'component:etcd-control-plane']));
+    await expect(stage.locator('[data-label="pod:asktrace"]')).toHaveAttribute('data-look', 'selected');
+    // An overlay that changes size (the crumbs grow with the selection) moves the labels a frame later.
+    await expect(async () => {
+      expectDecluttered(await labelBoxes(page), 'pod:asktrace');
+    }).toPass();
+    // Focus in the keyboard list shows that object's tag too.
+    const toolbar = stage.getByRole('toolbar', { name: 'Scene objects' });
+    await toolbar.locator('[data-object="component:kube-scheduler-control-plane"]').focus();
+    const tag = stage.locator('[data-label="component:kube-scheduler-control-plane"]');
+    await expect(tag).toBeVisible();
+    await expect(tag).toHaveAttribute('data-look', 'focused');
+    // An overlay that changes size (the crumbs grow with the selection) moves the labels a frame later.
+    await expect(async () => {
+      expectDecluttered(await labelBoxes(page), 'pod:asktrace');
+    }).toPass();
+  });
+
+  test('follows the selection in the breadcrumbs, each part running its command', async ({ page }) => {
+    const stage = await drawn(page);
+    const nav = stage.getByRole('navigation', { name: 'Scene location' });
+    const parts = nav.getByRole('button');
+    // The pre-selected node.
+    await expect(parts).toHaveCount(2);
+    await expect(parts.first()).toHaveText('sohan-cluster');
+    const pod = await screenOf(page, 'pod:asktrace');
+    await page.mouse.click(pod.x, pod.y);
+    await expect(parts).toHaveCount(3);
+    await expect(parts.last()).toHaveText('pod/asktrace');
+    await expect(parts.last()).toHaveAttribute('aria-current', 'location');
+    const node = (await parts.nth(1).textContent()) ?? '';
+    await parts.nth(1).click();
+    await expect(echo(page, `kubectl describe node ${node}`)).toHaveCount(1);
+    await expect.poll(async () => (await sceneState(page))?.selected).toBe(`node:${node}`);
+    await expect(parts).toHaveCount(2);
+    // The cluster part lists the nodes and takes the camera home.
+    const home = await cameraOf(page);
+    await page.mouse.move(pod.x, pod.y);
+    for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -400);
+    await expect.poll(async () => (await cameraOf(page)).distance).toBeLessThan(home.distance);
+    await parts.first().click();
+    await expect(echo(page, 'kubectl get nodes')).toHaveCount(1);
+    expect((await cameraOf(page)).distance).toBeCloseTo(home.distance, 3);
+    // The open object list covers the crumbs, and Shift+Tab goes from it back to them.
+    const toolbar = stage.getByRole('toolbar', { name: 'Scene objects' });
+    await toolbar.getByRole('button').first().focus();
+    const crumbBox = await nav.boundingBox();
+    if (!crumbBox) throw new Error('no crumbs');
+    const covered = await page.evaluate(
+      ({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="toolbar"]') !== null,
+      { x: crumbBox.x + 8, y: crumbBox.y + crumbBox.height / 2 },
+    );
+    expect(covered).toBe(true);
+    await page.keyboard.press('Shift+Tab');
+    await expect(parts.last()).toBeFocused();
+  });
+
+  test('hides Home, the list, the crumbs, and the labels while the 2D map stands in', async ({ page }) => {
     const stage = await drawn(page);
     const homeButton = stage.getByRole('button', { name: 'Reset camera to the home view' });
     await expect(homeButton).toBeVisible();
+    await expect(stage.locator('[data-label]:not([data-hidden])').first()).toBeVisible();
     await context(page, 'loseContext');
     await expect(stage).toHaveAttribute('data-renderer', 'svg');
     await expect(homeButton).toBeHidden();
     await expect(stage.getByRole('toolbar', { name: 'Scene objects' })).toHaveCount(0);
+    await expect(stage.getByRole('navigation', { name: 'Scene location' })).toHaveCount(0);
+    await expect(stage.locator('[data-scene-labels]')).toHaveCount(0);
   });
 
   test.describe('when the chunk fails to load', () => {

@@ -26,7 +26,8 @@ export interface SceneLayout {
     phase: PodPhase;
     faded: boolean;
   }[];
-  markers: { kind: 'certificate' | 'achievement'; id: string; position: Vec3 }[];
+  /** `node` is where an achievement was earned; certificates sit on the control plane. */
+  markers: { kind: 'certificate' | 'achievement'; id: string; position: Vec3; node: string | undefined }[];
   /** Priority: 0 selection (set at runtime), 1 nodes, 2 pods, 3 components and markers. */
   labels: { id: string; text: string; anchor: Vec3; priority: 0 | 1 | 2 | 3 }[];
 }
@@ -240,7 +241,7 @@ export function sceneLayout(snapshot: ClusterSnapshot): SceneLayout {
   snapshot.certifications.forEach((cert, i) => {
     const angle = rad(33 + i * 18);
     const position = vec(Math.cos(angle) * 4, 1.05, Math.sin(angle) * 4);
-    layout.markers.push({ kind: 'certificate', id: cert.id, position });
+    layout.markers.push({ kind: 'certificate', id: cert.id, position, node: undefined });
     layout.labels.push({
       id: `certificate/${cert.id}`,
       text: cert.id,
@@ -259,7 +260,7 @@ export function sceneLayout(snapshot: ClusterSnapshot): SceneLayout {
     const angle = 2.4 + j * 0.5;
     const reach = center.radius * Math.cos(Math.PI / 6) - 0.5;
     const position = vec(center.x + Math.cos(angle) * reach, 0.8, center.z + Math.sin(angle) * reach);
-    layout.markers.push({ kind: 'achievement', id: award.id, position });
+    layout.markers.push({ kind: 'achievement', id: award.id, position, node: award.node });
     layout.labels.push({
       id: `achievement/${award.id}`,
       text: award.id,
