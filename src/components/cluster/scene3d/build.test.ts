@@ -26,6 +26,7 @@ const palette: Palette = {
   goldGlow: '#00000e',
   cordonedEdge: '#00000f',
   podEdge: '#000010',
+  packet: '#000020',
   sky: '#000011',
   sun: '#000012',
   selected: '#000014',

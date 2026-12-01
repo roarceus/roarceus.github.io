@@ -400,6 +400,69 @@ test.describe('3D scene loader @dashboard', () => {
     expect(await movingFrames(page)).toBe(0);
   });
 
+  const packetsOf = async (page: Page) => {
+    const count = await page.evaluate(() => window.__scene3d?.packets?.());
+    if (!count) throw new Error('no packets hook');
+    return count;
+  };
+
+  test('sends one packet per command, pulses the target, beats, idles, and frees it all', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const stage = await drawn(page);
+    // The page's seeded first result sends nothing.
+    expect(await packetsOf(page)).toMatchObject({ sent: 0, flying: 0 });
+    await run(page, 'kubectl get nodes');
+    await expect.poll(async () => (await packetsOf(page)).sent).toBe(1);
+    await run(page, 'kubectl describe pod asktrace');
+    await expect.poll(async () => (await packetsOf(page)).sent).toBe(2);
+    // Neither a typo nor clear reaches the cluster.
+    await run(page, 'kubeclt get nodes');
+    await run(page, 'clear');
+    await expect(echo(page, 'kubectl get nodes')).toHaveCount(0);
+    expect((await packetsOf(page)).sent).toBe(2);
+    // The describe lands on its kubelet, the pod pulses, and then nothing moves.
+    await expect.poll(async () => (await packetsOf(page)).flying, { timeout: 4000 }).toBe(0);
+    await expect.poll(async () => (await packetsOf(page)).pulses).toBe(0);
+    await still(page);
+    // Live kubelets beat every 5 s, and the loop idles again after each round.
+    await expect.poll(async () => (await packetsOf(page)).heartbeats, { timeout: 7000 }).toBeGreaterThan(0);
+    await expect.poll(async () => (await packetsOf(page)).heartbeats).toBe(0);
+    await still(page);
+    // The shared dot geometry goes with the scene.
+    await page.evaluate(() => {
+      window.__scene3d?.stop();
+    });
+    await expect(stage.locator('[data-scene3d]')).toHaveCount(0);
+    const [mount] = await page.evaluate(() => window.__scene3d?.memory ?? []);
+    expect(mount?.freed.geometries).toBe(mount?.baseline.geometries);
+  });
+
+  test('drops the packets in flight when reduced motion turns on', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await drawn(page);
+    await run(page, 'kubectl describe pod asktrace');
+    await run(page, 'kubectl describe node mastercontrol');
+    await expect.poll(async () => (await packetsOf(page)).flying).toBe(2);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect.poll(() => packetsOf(page)).toMatchObject({ sent: 2, flying: 0, heartbeats: 0, pulses: 0 });
+    await still(page);
+  });
+
+  test('sends no packets or heartbeats under reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await drawn(page);
+    await countMotion(page);
+    await run(page, 'kubectl get nodes');
+    await run(page, 'kubectl describe pod asktrace');
+    await expect(echo(page, 'kubectl describe pod asktrace')).toHaveCount(1);
+    // Past one heartbeat round.
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 5500)));
+    expect(await packetsOf(page)).toMatchObject({ sent: 0, flying: 0, heartbeats: 0, pulses: 0 });
+    expect(await movingFrames(page)).toBe(0);
+  });
+
   test('shows the selected pod floating label with its phase and node', async ({ page }) => {
     const stage = await drawn(page);
     await run(page, 'kubectl describe pod asktrace');

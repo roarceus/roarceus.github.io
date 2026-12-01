@@ -425,7 +425,7 @@ Starts with a short proposal (timings, reduced-motion behavior) and waits for my
 - Commit `feat(cluster): add boot, packets, camera glide, and skill filter`.
 
 - [x] 4c-1 (#131): loop, motion clock, `$reducedMotion`, glide, floating label, skill filter light.
-- [ ] 4c-2 (#132): packets, arrival pulses, heartbeats.
+- [x] 4c-2 (#132): packets, arrival pulses, heartbeats.
 - [ ] 4c-3 (#105): the boot.
 
 > As built (4c-1, #133): `createClock` and `easeInOutCubic` in `src/lib/scene/motion.ts` (pure, TDD);
@@ -439,6 +439,19 @@ Starts with a short proposal (timings, reduced-motion behavior) and waits for my
 > Labels measure per look (selected vs the rest), since the selected pod's label grows by `pod/` and its
 > phase and node. Matching pods glow at 0.3 (the selection keeps 0.5). The `fixtures` hook gains
 > `moving()` and `state().lit`. Scene chunk 149631 bytes gzipped (+1261).
+
+> As built (4c-2): `$lastRun` in `src/lib/state/run.ts` fires once per command that parsed (an
+> unknown name still counts: it reached the apiserver); parse errors, blank lines, `clear`, Ctrl+C, and
+> the seeded result never fire it. Routes, hop timing, heartbeat rounds, and the pulse curve are pure in
+> `src/lib/scene/packets.ts` (TDD); `arc()` became `arcAt(from, to, t)`. kubectl sits mid front edge,
+> a step past the nearest platform. Hops take `150 + 30 * length` ms, clamped to 180 to 400, so a pod
+> describe takes about 1.2 s. Unscheduled pods, components, and certificates stop at the apiserver; an
+> unknown name pulses nothing. `scene3d/packets.ts` shares one sphere and two materials (heartbeats
+> smaller, fainter), freed on stop. A pulse multiplies the object's scale and, if the adapter rescales
+> it mid-pulse (a selection), ends on the adapter's scale. A heartbeat round waits while the tab is
+> hidden or the last round still flies. Reduced motion turned on drops packets, dots, and pulses
+> before the clock finishes the glide (so nothing lands and pulses). The `fixtures` hook gains
+> `packets()`. Scene chunk 151326 bytes gzipped (+1639).
 
 ## Sub-stage 4d: pod interior
 

@@ -49,6 +49,8 @@ an ADR changes direction; measure bundle changes before proposing size fixes.
 - `playwright.config.ts` emulates reduced motion for every test; a test of motion must call
   `page.emulateMedia({ reducedMotion: 'no-preference' })`. Wait for `__scene3d.moving()` to be false
   before reading the camera after a glide.
+- Packet e2e reads `__scene3d.packets()` (sent, flying, heartbeats, pulses); counts are per mount.
+  A heartbeat check waits up to 7 s (one 5 s round).
 - The terminal log keeps a hidden copy of each `$ command` echo at desk sizes (a visible copy sits
   above it); e2e should count the log's copy.
 
@@ -75,6 +77,8 @@ an ADR changes direction; measure bundle changes before proposing size fixes.
 - The no-JS contact form post flaked once on WebKit at 320px (not seen in 25 runs before). Watching it.
 - The object list strip shows a thin horizontal scrollbar at 1024x700 (34 objects); restyle if it bothers us.
 - Multi-touch picking is unit-tested only; no real iPad.
+- WebKit e2e `follows the selection in the breadcrumbs` missed a canvas click pick once (4 workers);
+  8 of 8 passed on repeat. Watching it.
 - GitHub Pages serves only the root `404.html`, so a missing page under a PR preview shows production's
   404 page.
 - Scorecard shows 8 findings (repo age, solo reviews, fuzzing, best-practices badge, early commits without

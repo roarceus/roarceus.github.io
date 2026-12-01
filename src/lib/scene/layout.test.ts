@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ClusterNode, Pod } from '@/lib/content/cluster';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 
-import { arc, sceneLayout, type Vec3 } from './layout';
+import { arcAt, sceneLayout, type Vec3 } from './layout';
 
 const pods = (prefix: string, count: number, phase: Pod['phase'] = 'Completed'): Pod[] =>
   Array.from({ length: count }, (_, i) => ({
@@ -173,12 +173,11 @@ describe('sceneLayout', () => {
   });
 });
 
-describe('arc', () => {
+describe('arcAt', () => {
   it('starts and ends at its points and peaks above both', () => {
     const from: Vec3 = [0, 1, 0];
     const to: Vec3 = [10, 0.5, -4];
-    const points = arc(from, to, 16);
-    expect(points).toHaveLength(17);
+    const points = Array.from({ length: 17 }, (_, i) => arcAt(from, to, i / 16));
     expect(points[0]).toEqual(from);
     expect(points.at(-1)).toEqual(to);
     expect(Math.max(...points.map((p) => p[1]))).toBeGreaterThan(1);

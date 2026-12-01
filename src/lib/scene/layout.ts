@@ -272,25 +272,25 @@ export function sceneLayout(snapshot: ClusterSnapshot): SceneLayout {
   return layout;
 }
 
-/** Points on a raised curve from `from` to `to` (packet paths): a quadratic Bezier peaking above both. */
-export function arc(from: Vec3, to: Vec3, segments: number): Vec3[] {
+/**
+ * A point on a raised curve from `from` to `to` (packet paths), at `t` from 0 to 1: a quadratic Bezier
+ * peaking above both ends, higher for longer spans.
+ */
+export function arcAt(from: Vec3, to: Vec3, t: number): Vec3 {
+  if (t <= 0) return from;
+  if (t >= 1) return to;
   const span = Math.hypot(to[0] - from[0], to[2] - from[2]);
   const control: Vec3 = [
     (from[0] + to[0]) / 2,
     Math.max(from[1], to[1]) + 1 + span * 0.25,
     (from[2] + to[2]) / 2,
   ];
-  return Array.from({ length: segments + 1 }, (_, i) => {
-    if (i === 0) return from;
-    if (i === segments) return to;
-    const t = i / segments;
-    const a = (1 - t) ** 2;
-    const b = 2 * (1 - t) * t;
-    const c = t ** 2;
-    return vec(
-      a * from[0] + b * control[0] + c * to[0],
-      a * from[1] + b * control[1] + c * to[1],
-      a * from[2] + b * control[2] + c * to[2],
-    );
-  });
+  const a = (1 - t) ** 2;
+  const b = 2 * (1 - t) * t;
+  const c = t ** 2;
+  return vec(
+    a * from[0] + b * control[0] + c * to[0],
+    a * from[1] + b * control[1] + c * to[1],
+    a * from[2] + b * control[2] + c * to[2],
+  );
 }
