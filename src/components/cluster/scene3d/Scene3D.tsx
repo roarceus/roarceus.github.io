@@ -50,8 +50,9 @@ const FOG = { near: 1.1, far: 2 };
  *
  * Motion (4c): a new selection glides the camera to its object, and Home or empty ground glides back
  * (a drag takes over). The loop keeps drawing only while the motion clock runs; reduced motion cuts.
- * Every command run sends a packet from the bottom of the view to the apiserver and etcd and back; the
- * target pulses when it lands and its node's kubelet acks. Live kubelets send heartbeats every 5 s. Reduced motion sends none and drops any in flight.
+ * Every command run sends a packet: a describe's from the object it names to the apiserver and etcd
+ * and back, then the object pulses; anything else from the bottom of the view (toward the terminal).
+ * Live kubelets send heartbeats every 5 s. Reduced motion sends none and drops any in flight.
  */
 
 /** Node labels sit this high, like the layout's anchors under each platform. */
@@ -300,8 +301,8 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       // One packet per command run (the store fires on each new run, never for the current one).
       const stopRuns = $lastRun.listen((run) => {
         if (!run || $reducedMotion.get()) return;
-        // From the bottom of the view (toward the terminal). A describe starts a glide in the same
-        // tick, so the packet leaves from where that view ends up and returns into sight.
+        // A command with no target leaves from the bottom of the view (toward the terminal); with a
+        // glide running, the view it ends on.
         let view: PerspectiveCamera = camera;
         if (heading) {
           view = camera.clone();

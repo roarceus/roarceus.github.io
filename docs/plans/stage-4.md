@@ -445,14 +445,14 @@ Starts with a short proposal (timings, reduced-motion behavior) and waits for my
 > the seeded result never fire it. Routes, hop timing, heartbeat rounds, and the pulse curve are pure in
 > `src/lib/scene/packets.ts` (TDD); `arc()` became `arcAt(from, to, t)`.
 >
-> **Route changed from the proposal (my call, 2026-12-01):** a real `describe` never reaches a kubelet
-> (the apiserver answers from etcd; kubelets are reached only for logs, exec, and port-forward), and a
-> fixed kubectl spot at the front edge looked like a random start once the camera had glided away. So a
-> packet now goes kubectl, apiserver, etcd, apiserver, and back to kubectl, where kubectl is the ground
-> under the bottom middle of the view (`viewBottom`, toward the terminal; the end of a running glide's
-> view, so a describe's packet returns into sight). The target pulses when the answer lands, and if it
-> lives on a live node, that node's kubelet sends the apiserver an extra heartbeat (an ack). Cordoned
-> eras send no ack. 4d's `exec` is where a packet will reach a kubelet.
+> **Route changed from the proposal (my call, 2026-12-01: it should look good, not be literal):** a
+> fixed kubectl spot at the front edge looked like a random start once the camera had glided to a
+> node, so a describe's packet now leaves the object it names (a node, pod, component, certificate, or
+> achievement, from just above it), goes to the apiserver and etcd, and comes back to the object, which
+> pulses as it lands. etcd and the apiserver go straight to each other and back. A command with no
+> target leaves from kubectl, the ground under the bottom middle of the view (`viewBottom`, toward the
+> terminal; the end of a running glide's view), and returns there. A real describe starts at kubectl
+> and never reaches the object; we chose the look. The proposal's kubelet hop is gone.
 >
 > Packets stop 1.3 above the apiserver and etcd (the preview showed the dot vanishing inside their
 > meshes). Hops take `150 + 30 * length` ms, clamped to 180 to 400, so a round trip takes about 1.2 to

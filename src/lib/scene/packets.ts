@@ -6,11 +6,11 @@ import { arcAt, type SceneLayout, type Vec3 } from './layout';
  * Packets and heartbeats (stage-4 design doc §9, 4c): where a command's packet goes and how long each
  * hop takes. Pure: no three.js, no DOM, so the routes and timing are unit-tested.
  *
- * A packet takes kubectl's real path: from kubectl (the bottom of the current view, toward the
- * terminal) to the apiserver, which reads etcd, and back to kubectl with the answer. A describe never
- * visits a kubelet (the apiserver answers it; kubelets are reached only for logs, exec, and
- * port-forward). When the answer lands the target pulses, and if it lives on a live node, that node's
- * kubelet sends the apiserver an extra heartbeat (an ack), so the node visibly takes part.
+ * A describe's packet leaves the object it names (a node, pod, component, or marker), checks in with
+ * the apiserver, which reads etcd, and comes back to the object, which pulses as it lands. That reads
+ * well on a portfolio: what you clicked visibly talks to the control plane. (A real describe starts
+ * at kubectl and never reaches the object; we chose the look over the letter, 2026-12-01.) A command
+ * with no target leaves from kubectl, the bottom of the view toward the terminal, and returns there.
  */
 
 export interface Hop {
@@ -24,8 +24,6 @@ export interface PacketPlan {
   hops: Hop[];
   /** The object that pulses on arrival (`kind:name`, like the scene's keys), if the scene has it. */
   arrive: string | undefined;
-  /** The extra heartbeat sent on arrival, from the target's node's kubelet, if that node is live. */
-  ack: { from: Vec3; to: Vec3 } | undefined;
 }
 
 /** At most this many packets fly at once; a new one finishes the oldest at once. */
@@ -48,8 +46,8 @@ export function hopMs(from: Vec3, to: Vec3): number {
 export const totalMs = (hops: readonly Hop[]): number => hops.reduce((sum, hop) => sum + hop.ms, 0);
 
 /**
- * Where kubectl sits when the view's bottom can't be found (the camera looking over the horizon): the
- * middle of the scene's front edge, a step past the nearest platform.
+ * Where kubectl sits for a command with no target when the view's bottom can't be found (the camera
+ * looking over the horizon): the middle of the scene's front edge, a step past the nearest platform.
  */
 export function kubectlPoint(layout: SceneLayout): Vec3 {
   const front = Math.max(
@@ -68,45 +66,57 @@ function componentAt(layout: SceneLayout, prefix: string): Vec3 {
   return [x, y + PORT, z];
 }
 
-/** The target's key if the scene has it, and the node it lives on. */
-function find(layout: SceneLayout, target: Selection): { key: string; node: string | undefined } | undefined {
-  const key = `${target.kind}:${target.name}`;
+const sameAs = (a: Vec3, b: Vec3) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+
+/** Packets leave from just above an object, so the dot never starts inside its mesh. */
+const LIFT = { node: 0.9, pod: 0.3, marker: 0.5 };
+
+/** Where a packet leaves from and returns to for `target`, if the scene has it. */
+function origin(layout: SceneLayout, target: Selection): Vec3 | undefined {
   switch (target.kind) {
-    case 'node':
-      return layout.nodes.some((node) => node.name === target.name) ? { key, node: target.name } : undefined;
+    case 'node': {
+      const node = layout.nodes.find((n) => n.name === target.name);
+      return node && [node.position[0], LIFT.node, node.position[2]];
+    }
     case 'pod': {
       const pod = layout.pods.find((p) => p.slug === target.name);
-      return pod ? { key, node: pod.node } : undefined;
+      return pod && [pod.position[0], pod.position[1] + pod.size / 2 + LIFT.pod, pod.position[2]];
     }
     case 'component':
       return layout.controlPlane.components.some((c) => c.name === target.name)
-        ? { key, node: undefined }
+        ? componentAt(layout, target.name)
         : undefined;
     case 'certificate':
     case 'achievement': {
       const marker = layout.markers.find((m) => m.kind === target.kind && m.id === target.name);
-      return marker ? { key, node: marker.node } : undefined;
+      return marker && [marker.position[0], marker.position[1] + LIFT.marker, marker.position[2]];
     }
     default:
       return undefined;
   }
 }
 
-/** `kubectl` is where the packet leaves and returns: the scene passes the bottom of its view. */
+/** `kubectl` is where a packet with no target leaves and returns: the scene passes the view's bottom. */
 export function packetPlan(
   layout: SceneLayout,
   target: Selection | undefined,
   kubectl: Vec3 = kubectlPoint(layout),
 ): PacketPlan {
   const apiserver = componentAt(layout, 'kube-apiserver');
-  const stops: Vec3[] = [kubectl, apiserver, componentAt(layout, 'etcd'), apiserver, kubectl];
+  const etcd = componentAt(layout, 'etcd');
+  const from = target === undefined ? undefined : origin(layout, target);
+  const start = from ?? kubectl;
+  // The apiserver and etcd talk to each other directly; nothing visits the same stop twice in a row.
+  const stops: Vec3[] = sameAs(start, apiserver)
+    ? [apiserver, etcd, apiserver]
+    : sameAs(start, etcd)
+      ? [etcd, apiserver, etcd]
+      : [start, apiserver, etcd, apiserver, start];
   const hops = stops.slice(1).map((to, i) => {
-    const from = stops[i] ?? to;
-    return { from, to, ms: hopMs(from, to) };
+    const prev = stops[i] ?? to;
+    return { from: prev, to, ms: hopMs(prev, to) };
   });
-  const found = target === undefined ? undefined : find(layout, target);
-  const node = layout.nodes.find((n) => n.name === found?.node && !n.cordoned);
-  return { hops, arrive: found?.key, ack: node ? { from: node.kubelet, to: apiserver } : undefined };
+  return { hops, arrive: from && target ? `${target.kind}:${target.name}` : undefined };
 }
 
 /** Where a packet is `elapsed` ms after it left: on its hop's arc, at the last stop once done. */

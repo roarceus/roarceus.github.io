@@ -7,18 +7,16 @@ import type { PacketPlan } from '@/lib/scene/packets';
 
 import { createPackets, viewBottom } from './packets';
 
-const plan = (arrive?: string, ack?: PacketPlan['ack']): PacketPlan => ({
+const plan = (arrive?: string): PacketPlan => ({
   hops: [
     { from: [0, 0, 10], to: [0, 1, 0], ms: 300 },
     { from: [0, 1, 0], to: [-2, 1, -1], ms: 200 },
   ],
   arrive,
-  ack,
 });
 const quick = (arrive: string): PacketPlan => ({
   hops: [{ from: [0, 0, 0], to: [1, 0, 0], ms: 10 }],
   arrive,
-  ack: undefined,
 });
 
 function setup() {
@@ -67,20 +65,6 @@ describe('createPackets', () => {
     clock.step(10);
     clock.step(160);
     expect(node.scale.x).toBeGreaterThan(1.1);
-  });
-
-  it("has the target's kubelet send an ack heartbeat when the answer lands", () => {
-    const { clock, packets, dots } = setup();
-    packets.send(plan('pod:a', { from: [5, 0.6, 5], to: [0, 1, 0] }));
-    clock.step(0);
-    clock.step(499);
-    expect(packets.count().heartbeats).toBe(0);
-    clock.step(500);
-    expect(packets.count()).toMatchObject({ flying: 0, heartbeats: 1, pulses: 1 });
-    clock.step(510);
-    expect(dots()[0]?.position.toArray()).toEqual([5, 0.6, 5]);
-    clock.step(1300);
-    expect(packets.count().heartbeats).toBe(0);
   });
 
   it('pulses nothing for a get or a target the scene lacks', () => {

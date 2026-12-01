@@ -54,90 +54,83 @@ describe('hopMs', () => {
 
 describe('packetPlan', () => {
   const kubectl = kubectlPoint(layout);
-  const round = [kubectl, apiserver, etcd, apiserver, kubectl];
+  const out = (from: Vec3) => [from, apiserver, etcd, apiserver, from];
 
-  it('goes kubectl, apiserver, etcd, apiserver, and back to kubectl for a get, pulsing nothing', () => {
+  it('goes from kubectl to the apiserver and etcd and back for a command with no target', () => {
     const plan = packetPlan(layout, undefined);
-    expect(stops(plan.hops)).toEqual(round);
+    expect(stops(plan.hops)).toEqual(out(kubectl));
     expect(plan.arrive).toBeUndefined();
-    expect(plan.ack).toBeUndefined();
   });
 
-  it('starts and ends where it is told (the bottom of the current view)', () => {
+  it('starts and ends where it is told when there is no target (the bottom of the view)', () => {
     const origin: Vec3 = [3, 0.6, 4];
-    const plan = packetPlan(layout, undefined, origin);
-    expect(stops(plan.hops)).toEqual([origin, apiserver, etcd, apiserver, origin]);
+    expect(stops(packetPlan(layout, undefined, origin).hops)).toEqual(out(origin));
   });
 
-  it("never visits a kubelet (describe reads the apiserver), but the pod's kubelet acks on arrival", () => {
+  it('leaves from a clicked node and comes back to it, then the node pulses', () => {
+    const node = layout.nodes.find((n) => n.name === 'northeastern');
+    if (!node) throw new Error('node');
+    const plan = packetPlan(layout, { kind: 'node', name: 'northeastern' }, [3, 0.6, 4]);
+    const [x, , z] = node.position;
+    expect(stops(plan.hops)).toEqual(out([x, 0.9, z]));
+    expect(plan.arrive).toBe('node:northeastern');
+  });
+
+  it('leaves from just above a pod, so the dot never hides in it', () => {
     const pod = layout.pods.find((p) => p.node === 'mastercontrol');
     if (!pod) throw new Error('pod');
     const plan = packetPlan(layout, { kind: 'pod', name: pod.slug });
-    expect(stops(plan.hops)).toEqual(round);
+    const [x, y, z] = pod.position;
+    expect(plan.hops[0]?.from).toEqual([x, y + pod.size / 2 + 0.3, z]);
+    expect(plan.hops.at(-1)?.to).toEqual(plan.hops[0]?.from);
     expect(plan.arrive).toBe(`pod:${pod.slug}`);
-    expect(plan.ack).toEqual({ from: kubelet('mastercontrol'), to: apiserver });
   });
 
-  it("has a node's own kubelet ack a describe of the node", () => {
-    const plan = packetPlan(layout, { kind: 'node', name: 'northeastern' });
-    expect(plan.arrive).toBe('node:northeastern');
-    expect(plan.ack).toEqual({ from: kubelet('northeastern'), to: apiserver });
+  it('leaves from a certificate or achievement marker', () => {
+    const marker = layout.markers.find((m) => m.id === 'cka');
+    if (!marker) throw new Error('cka');
+    const plan = packetPlan(layout, { kind: 'certificate', name: 'cka' });
+    const [x, y, z] = marker.position;
+    expect(stops(plan.hops)).toEqual(out([x, y + 0.5, z]));
+    expect(plan.arrive).toBe('certificate:cka');
   });
 
-  it("has the earning node's kubelet ack an achievement", () => {
-    const earned = sceneLayout({
-      ...SNAPSHOT,
-      achievements: SNAPSHOT.achievements.map((award) => ({ ...award, node: 'northeastern' })),
-    });
-    const marker = earned.markers.find((m) => m.kind === 'achievement');
-    if (!marker) throw new Error('achievement');
-    const plan = packetPlan(earned, { kind: 'achievement', name: marker.id });
-    expect(plan.arrive).toBe(`achievement:${marker.id}`);
-    expect(plan.ack?.from).toEqual(kubelet('northeastern'));
+  it('leaves from above a component, and never visits the same stop twice in a row', () => {
+    const scheduler = component('kube-scheduler');
+    expect(
+      stops(packetPlan(layout, { kind: 'component', name: 'kube-scheduler-control-plane' }).hops),
+    ).toEqual(out(scheduler));
+    expect(stops(packetPlan(layout, { kind: 'component', name: 'etcd-control-plane' }).hops)).toEqual([
+      etcd,
+      apiserver,
+      etcd,
+    ]);
+    expect(
+      stops(packetPlan(layout, { kind: 'component', name: 'kube-apiserver-control-plane' }).hops),
+    ).toEqual([apiserver, etcd, apiserver]);
   });
 
-  it('sends no ack from a cordoned era (its kubelet sends no heartbeats either)', () => {
-    const cordoned = sceneLayout({
-      ...SNAPSHOT,
-      nodes: SNAPSHOT.nodes.map((node) => ({ ...node, cordoned: true })),
-    });
-    const plan = packetPlan(cordoned, { kind: 'node', name: 'northeastern' });
-    expect(plan.arrive).toBe('node:northeastern');
-    expect(plan.ack).toBeUndefined();
-  });
-
-  it('pulses components, certificates, and unscheduled pods with no ack', () => {
-    const unscheduled = layout.pods.find((p) => p.node === undefined);
-    if (!unscheduled) throw new Error('unscheduled');
+  it('falls back to kubectl for the contact form or an unknown name, pulsing nothing', () => {
     for (const target of [
-      { kind: 'component' as const, name: 'etcd-control-plane' },
-      { kind: 'certificate' as const, name: 'cka' },
-      { kind: 'pod' as const, name: unscheduled.slug },
+      { kind: 'contact' as const, name: 'sohan' },
+      { kind: 'pod' as const, name: 'nope' },
     ]) {
       const plan = packetPlan(layout, target);
-      expect(stops(plan.hops)).toEqual(round);
-      expect(plan.arrive).toBe(`${target.kind}:${target.name}`);
-      expect(plan.ack).toBeUndefined();
+      expect(stops(plan.hops)).toEqual(out(kubectl));
+      expect(plan.arrive).toBeUndefined();
     }
   });
 
-  it('pulses nothing for the contact form or an unknown name', () => {
-    expect(packetPlan(layout, { kind: 'contact', name: 'sohan' }).arrive).toBeUndefined();
-    const missing = packetPlan(layout, { kind: 'pod', name: 'nope' });
-    expect(missing.arrive).toBeUndefined();
-    expect(missing.ack).toBeUndefined();
-  });
-
-  it('times each hop by its length: a round trip takes about 1.2 to 1.6 s', () => {
+  it('times each hop by its length: a round trip from a far node takes about 1 to 1.6 s', () => {
     const plan = packetPlan(layout, { kind: 'node', name: 'mastercontrol' });
     for (const hop of plan.hops) expect(hop.ms).toBe(hopMs(hop.from, hop.to));
-    expect(totalMs(plan.hops)).toBeGreaterThanOrEqual(1200);
+    expect(totalMs(plan.hops)).toBeGreaterThanOrEqual(1000);
     expect(totalMs(plan.hops)).toBeLessThanOrEqual(1600);
   });
 });
 
 describe('packetAt', () => {
-  const plan = packetPlan(layout, { kind: 'node', name: 'mastercontrol' });
+  const plan = packetPlan(layout, undefined);
 
   it('starts at kubectl, ends back there, and passes each stop on time', () => {
     expect(packetAt(plan.hops, 0)).toEqual(kubectlPoint(layout));

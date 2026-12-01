@@ -81,10 +81,9 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
   breadcrumbs, and the legend. The breadcrumbs (`sohan-cluster / <node> / pod/<slug>`) follow the
   selection, and each part runs its command. Selecting an object glides the camera to it (Home glides
   back, a drag takes over), the selected pod's label adds its phase and node, and a skill filter lights
-  the pods that used it. Every command sends a packet from the bottom of the view (where the terminal
-  is) to the apiserver and etcd and back, the way kubectl really works; the target pulses when the
-  answer lands and its node's kubelet acks, and live kubelets send the apiserver a heartbeat every 5
-  seconds. With reduced motion the camera cuts and nothing flies. The boot
+  the pods that used it. Describing an object sends a packet from it to the apiserver and etcd and back,
+  and it pulses when the packet lands (other commands send theirs from the bottom of the view, by the
+  terminal); live kubelets send the apiserver a heartbeat every 5 seconds. With reduced motion the camera cuts and nothing flies. The boot
   comes next. Smaller screens and browsers without WebGL2 keep the 2D map.
 
 Everything stays reachable without typing (clickable map, command chips, plain view), works from 320px to

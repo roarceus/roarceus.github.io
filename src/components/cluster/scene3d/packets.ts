@@ -157,9 +157,8 @@ export function createPackets(
         flight.cancel();
         scene.remove(mesh);
         flights = flights.filter((other) => other !== flight);
-        // The answer is back: the target pulses, and its node's kubelet acks with a heartbeat.
+        // Back home: the target pulses.
         pulse(plan.arrive);
-        if (plan.ack) beat([{ ...plan.ack, delay: 0 }]);
       },
     };
     flight.cancel = clock.add({
