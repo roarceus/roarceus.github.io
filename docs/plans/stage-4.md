@@ -334,7 +334,7 @@ Split by size into two PRs: 8a (4b-5, #104) and 8b (4b-6, #128).
 - [x] 8a (4b-5, #104): `pick.ts` (raycast on pointer up, not a drag, to `runCommand(cmd, 'link')`), camera
       clamps and `home()`, the Home button, and `ObjectList.tsx` (the mirrored keyboard list). Commit
       `feat(cluster): add scene picking, camera clamps, and the object list`.
-      As built: the scene chunk is 146170 bytes gzipped (OrbitControls adds about 7.7 KB); the map's
+      As built (#129): the scene chunk is 146170 bytes gzipped (OrbitControls adds about 7.7 KB); the map's
       control plane components now follow the layout's order (etcd first), like the list.
 
 > Design (approved 2026-11-30): `objectCommand(key)` in `src/lib/scene/` is the one object-to-command

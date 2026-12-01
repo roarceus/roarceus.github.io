@@ -11,23 +11,14 @@ The dashboard stays behind `clusterDashboard`, and the scene behind `cluster3d` 
 
 - **Done in 4a (#97 to #101):** the content model (cordoned eras, the `personal` node, snapshot v2), the
   control plane and skill-filter commands, the shared layout model, the 2D map from 768px, and the docs.
-- **4b (approved 2026-11-29, six PRs):** 4b-1 shipped (#116): the panel takes the right column's full
-  height, the terminal sits under the scene; at 1024x700 the map grows from 107 to 240px and a pod fits on
-  one page (was 6). 4b-2 shipped (#117): ADR 0006 (plain three.js), three `0.187.0`, the `cluster3d` flag,
-  and the lazy loader; the scene chunk is 128538 bytes gzipped (budget 158720) and only clears a canvas
-  under the map. 4b-3 shipped (#121): the static scene from the layout (build, camera fit, render on
-  demand, cleanup), the map fading out once it draws, context loss back to the map; the scene chunk is
-  137481 bytes gzipped. 4b-4 shipped (#126, closed #124): the adapter (selection and filter as on the
-  map; a selected pod glows, rises, and grows), live switching across 1024x700 keeping the selection,
-  rebuild on context restore, and the fallback notice with "Try 3D again" (top left, clear of the
-  legend); the scene chunk is 138438 bytes gzipped. 4b-5 (#104, in review): click picking (a drag runs
-  nothing), camera clamps and Home, and the keyboard object list; 146170 bytes. Next: 4b-6 (#128).
+- **4b (approved 2026-11-29, six PRs; as-built notes in the plan):** shipped 4b-1 (#116, one-screen
+  proportions), 4b-2 (#117, ADR 0006, three.js, the lazy loader), 4b-3 (#121, the static scene), 4b-4
+  (#126, the adapter, live switching across 1024x700, the fallback notice), and 4b-5 (#129, closed #104:
+  click picking, camera clamps and Home, the keyboard object list; scene chunk 146170 bytes gzipped of
+  158720). Next: 4b-6 (#128), labels and breadcrumbs.
 
-## Stage 3 in short
-
-Shipped #77 to #94; sign-off and retrospective in the v0.4.0 release (#79). Lessons we keep: check forms
-and long content at 1024x700 before a UI PR; update the plan when an ADR changes direction; measure
-bundle changes before proposing size fixes.
+Stage 3 lessons we keep: check forms and long content at 1024x700 before a UI PR; update the plan when
+an ADR changes direction; measure bundle changes before proposing size fixes.
 
 ## Gotchas (from 4b)
 
@@ -44,9 +35,7 @@ bundle changes before proposing size fixes.
 - A lost WebGL context hands out no extensions: an e2e restore must keep the `WEBGL_lose_context` object
   from the loss. `getExtension` after the loss returns null.
 - Local Firefox fails to launch (`spawn UNKNOWN`) on this machine; CI runs Firefox.
-- Commit messages from PowerShell: write them to a file and use `git commit -F <file>`; a here-string
-  after `-F -` becomes pathspecs.
-- The PR preview check is where look problems show up.
+- Commit messages from PowerShell: write them to a file and use `git commit -F <file>`.
 - The terminal log keeps a hidden copy of each `$ command` echo at desk sizes (a visible copy sits
   above it); e2e should count the log's copy.
 
@@ -71,6 +60,8 @@ bundle changes before proposing size fixes.
 - WebKit e2e `follows the top bar Contact link to the plain view on phones` fails about 1 run in 6 on main
   too: WebKit reports the cancelled `cluster.*.json` fetch as a page error when the click navigates away.
 - The no-JS contact form post flaked once on WebKit at 320px (not seen in 25 runs before). Watching it.
+- The object list strip shows a thin horizontal scrollbar at 1024x700 (34 objects); restyle if it bothers us.
+- Multi-touch picking is unit-tested only; no real iPad.
 - GitHub Pages serves only the root `404.html`, so a missing page under a PR preview shows production's
   404 page.
 - Scorecard shows 8 findings (repo age, solo reviews, fuzzing, best-practices badge, early commits without
