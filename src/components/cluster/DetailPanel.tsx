@@ -69,6 +69,15 @@ function Tags({ items, label }: { items: readonly string[]; label: string }) {
   );
 }
 
+/** An outside link's text: where it goes when that's clear, else plain "Details". */
+function linkLabel(href: string): string {
+  try {
+    return new URL(href).hostname === 'github.com' ? 'Source on GitHub' : 'Details';
+  } catch {
+    return 'Details';
+  }
+}
+
 /** One block per child, so the pager can break between them. */
 function viewBlocks(view: PanelView, base: string) {
   const runLink = `link inline-flex min-h-11 items-center ${focusRing}`;
@@ -128,6 +137,74 @@ function viewBlocks(view: PanelView, base: string) {
           All experience
         </RunLink>
       </p>,
+    ];
+  }
+  const allLink = (run: string, label: string) => (
+    <p key="all" className="font-mono text-sm">
+      <RunLink run={run} base={base} source="link" className={runLink}>
+        {label}
+      </RunLink>
+    </p>
+  );
+  if (view.kind === 'component') {
+    return [
+      <h2 key="head" className={eyebrow}>{`describe pod/${view.name} -n kube-system`}</h2>,
+      <div key="title" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h3 className="text-xl font-semibold text-text">{view.title}</h3>
+        <StatusPill status="running" />
+      </div>,
+      <Tags key="labels" items={view.labels} label={`Labels on ${view.title}`} />,
+      <p key="description" className="text-text-muted">
+        {view.description}
+      </p>,
+      allLink('kubectl get pods -n kube-system', 'All components'),
+    ];
+  }
+  if (view.kind === 'certificate') {
+    return [
+      <h2 key="head" className={eyebrow}>{`describe certificate/${view.name}`}</h2>,
+      <div key="title" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h3 className="text-xl font-semibold text-text">{view.title}</h3>
+        <StatusPill status={view.status} />
+      </div>,
+      <p key="issuer" className="font-mono text-sm text-text-muted">
+        {view.date === undefined ? view.issuer : `${view.issuer}, ${view.date}`}
+      </p>,
+      allLink('kubectl get certificates', 'All certificates'),
+    ];
+  }
+  if (view.kind === 'achievement') {
+    return [
+      <h2 key="head" className={eyebrow}>{`describe achievement/${view.name}`}</h2>,
+      <h3 key="title" className="text-xl font-semibold text-text">
+        {view.title}
+        {view.org !== undefined && (
+          <>
+            , <span className="text-text-muted">{view.org}</span>
+          </>
+        )}
+      </h3>,
+      <p key="where" className="flex flex-wrap items-center gap-x-3 font-mono text-sm text-text-muted">
+        <span>{view.date}</span>
+        {view.node !== undefined && (
+          <RunLink run={`kubectl describe node ${view.node}`} base={base} source="link" className={runLink}>
+            {`node/${view.node}`}
+          </RunLink>
+        )}
+      </p>,
+      <p key="summary" className="text-text-muted">
+        {view.summary}
+      </p>,
+      ...(view.link === undefined
+        ? []
+        : [
+            <p key="link" className="font-mono text-sm">
+              <a href={view.link} target="_blank" rel="noopener noreferrer" className={runLink}>
+                {linkLabel(view.link)}
+              </a>
+            </p>,
+          ]),
+      allLink('kubectl get achievements', 'All achievements'),
     ];
   }
   return [

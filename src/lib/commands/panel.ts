@@ -1,6 +1,8 @@
 import type { Pod, PodPhase } from '@/lib/content/cluster';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
-import { formatRange } from '@/lib/utils/dates';
+import { formatRange, formatYearMonth } from '@/lib/utils/dates';
+
+import { findComponent, KUBE_SYSTEM } from './kube-system';
 
 import type { Selection } from './types';
 
@@ -32,10 +34,43 @@ export type PanelView =
       tech: string[];
       /** Outside links only: the dashboard never navigates to another page of the site (ADR 0005). */
       links: { label: string; href: string }[];
+    }
+  | {
+      kind: 'component';
+      name: string;
+      run: string;
+      /** The short name (`etcd`). */
+      title: string;
+      labels: string[];
+      description: string;
+    }
+  | {
+      kind: 'certificate';
+      name: string;
+      run: string;
+      title: string;
+      issuer: string;
+      status: 'issued' | 'in-progress';
+      /** `Mar 2024`, or none while in progress. */
+      date: string | undefined;
+    }
+  | {
+      kind: 'achievement';
+      name: string;
+      run: string;
+      title: string;
+      org: string | undefined;
+      date: string;
+      node: string | undefined;
+      summary: string;
+      link: string | undefined;
     };
 
 export function panelView(snapshot: ClusterSnapshot, selection: Selection): PanelView | undefined {
-  // The contact form has its own view; the scene's new kinds get theirs with the 2D map (Task 4).
+  // The contact form has its own view, and Home keeps the one showing.
+  if (selection.kind === 'component') return componentView(selection.name);
+  if (selection.kind === 'certificate') return certificateView(snapshot, selection.name);
+  if (selection.kind === 'achievement') return achievementView(snapshot, selection.name);
   if (selection.kind !== 'node' && selection.kind !== 'pod') return undefined;
   const run = `kubectl describe ${selection.kind} ${selection.name}`;
   if (selection.kind === 'node') {
@@ -70,5 +105,49 @@ export function panelView(snapshot: ClusterSnapshot, selection: Selection): Pane
     range: project.start === undefined ? undefined : formatRange(project.start, project.end),
     tech: project.tech,
     links,
+  };
+}
+
+/** A control plane static pod, by its static pod name or short name. */
+function componentView(name: string): PanelView | undefined {
+  const found = findComponent(name);
+  if (!found) return undefined;
+  return {
+    kind: 'component',
+    name: found.name,
+    run: `kubectl describe pod ${found.name} -n ${KUBE_SYSTEM}`,
+    title: found.short,
+    labels: [`component=${found.short}`, 'tier=control-plane'],
+    description: found.description,
+  };
+}
+
+function certificateView(snapshot: ClusterSnapshot, id: string): PanelView | undefined {
+  const found = snapshot.certifications.find((cert) => cert.id === id);
+  if (!found) return undefined;
+  return {
+    kind: 'certificate',
+    name: id,
+    run: `kubectl describe certificate ${id}`,
+    title: found.name,
+    issuer: found.issuer,
+    status: found.status,
+    date: found.date === undefined ? undefined : formatYearMonth(found.date),
+  };
+}
+
+function achievementView(snapshot: ClusterSnapshot, id: string): PanelView | undefined {
+  const found = snapshot.achievements.find((item) => item.id === id);
+  if (!found) return undefined;
+  return {
+    kind: 'achievement',
+    name: id,
+    run: `kubectl describe achievement ${id}`,
+    title: found.title,
+    org: found.org,
+    date: formatYearMonth(found.date),
+    node: found.node,
+    summary: found.summary,
+    link: found.link,
   };
 }

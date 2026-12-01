@@ -259,6 +259,17 @@ test.describe('3D scene loader @dashboard', () => {
     await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
   });
 
+  test('shows a clicked control plane component in the details', async ({ page }) => {
+    await drawn(page);
+    const etcd = await screenOf(page, 'component:etcd-control-plane');
+    await page.mouse.click(etcd.x, etcd.y);
+    const details = page.getByRole('region', { name: 'Details' });
+    await expect(
+      details.getByText('describe pod/etcd-control-plane -n kube-system', { exact: true }),
+    ).toBeVisible();
+    await expect(details.getByRole('heading', { name: 'etcd', exact: true })).toBeVisible();
+  });
+
   test('reaches every object from the keyboard list and runs its command with Enter', async ({ page }) => {
     const stage = await drawn(page);
     const toolbar = stage.getByRole('toolbar', { name: 'Scene objects' });

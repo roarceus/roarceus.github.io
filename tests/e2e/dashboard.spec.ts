@@ -105,6 +105,29 @@ test.describe('cluster dashboard @dashboard', () => {
     await expect(details.getByRole('heading', { name: /MasterControl/ })).toBeVisible();
   });
 
+  test('shows a component, a certificate, and an achievement in the details when clicked', async ({
+    page,
+  }) => {
+    test.skip(isMobile(page), 'phones keep the cards');
+    await expect(page.getByRole('textbox', { name: 'Command' })).toBeVisible();
+    const stage = page.getByRole('region', { name: 'Cluster map' });
+    const details = page.getByRole('region', { name: 'Details' });
+    for (const [key, head, heading] of [
+      ['component:etcd-control-plane', 'describe pod/etcd-control-plane -n kube-system', 'etcd'],
+      ['certificate:cka', 'describe certificate/cka', /Certified Kubernetes Administrator/],
+      ['achievement:labs-intern-award', 'describe achievement/labs-intern-award', /Labs Intern Award/],
+    ] as const) {
+      await stage.locator(`[data-object="${key}"]`).click();
+      await expect(details.getByText(head, { exact: true })).toBeVisible();
+      await expect(details.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+    }
+    await expect(details.getByRole('link', { name: 'node/mastercontrol' })).toBeVisible();
+    await details.getByRole('link', { name: 'All achievements' }).click();
+    await expect(page.getByRole('log', { name: 'Terminal output' })).toContainText(
+      'kubectl get achievements',
+    );
+  });
+
   test('prints kubectl get experience in the terminal with clickable chips', async ({ page }) => {
     test.skip(isMobile(page), 'phones show only the chips');
     const terminal = page.getByRole('region', { name: 'Terminal' });
