@@ -357,8 +357,8 @@ Split by size into two PRs: 8a (4b-5, #104) and 8b (4b-6, #128).
 > the spans (no React render per frame). Order: selection, then focus or hover (both kept: pulled
 > inside the box and below the overlays and each other), then node names, dropped when they'd overlap
 > a placed label, Home, the crumbs, the open list, or the legend. Node names try three spots (under
-> the platform, past its far edge, over its middle), since at 1024x700 `capgemini` sits low by the
-> legend. Every label has an 85% `--scene-bg` backdrop (muted text over a lit platform fell to about
+> the platform, over its middle, past its far edge), since at 1024x700 `capgemini` sits low by the
+> legend; the far edge comes last because it can read as the next platform's name (seen at 1280x800). Every label has an 85% `--scene-bg` backdrop (muted text over a lit platform fell to about
 > 2.6:1 with a halo alone). A `ResizeObserver` on the label layer and on the overlays asks for a frame:
 > the layer is `display: none` during the first frame, and the crumbs grow after the frame that shows
 > a new selection. Crumbs: `sohan-cluster` runs `kubectl get nodes` and goes home, `kube-system` runs

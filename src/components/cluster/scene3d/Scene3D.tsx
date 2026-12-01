@@ -131,8 +131,9 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       const objects = buildScene(layout, tier, palette);
       let ready = false;
       let drawn = baseline;
-      // A node name goes under its platform, else past its far edge, else over its middle (a platform
-      // near the box's edge at 1024x700 has room only there).
+      // A node name goes under its platform, else over its middle, else past its far edge (at 1024x700
+      // a low platform's front spot is under the legend). The middle comes before the far edge, which
+      // can sit beside the next platform and read as its name.
       const anchors = new Map<string, Vec3[]>(
         layout.labels.map((label) => [labelKey(label.id), [label.anchor]]),
       );
@@ -140,7 +141,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         const [x, , z] = node.position;
         anchors
           .get(`node:${node.name}`)
-          ?.push([x, LABEL_HEIGHT, z - node.radius - 0.4], [x, LABEL_HEIGHT, z]);
+          ?.push([x, LABEL_HEIGHT, z], [x, LABEL_HEIGHT, z - node.radius - 0.4]);
       }
       const point = new Vector3();
       const legend = canvas.closest('section')?.querySelector('[data-scene-legend]');
