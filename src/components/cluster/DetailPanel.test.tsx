@@ -49,7 +49,7 @@ afterEach(() => {
 });
 
 const setup = () => render(<DetailPanel initial={INITIAL} base={BASE} />);
-const select = (kind: 'node' | 'pod', name: string) => {
+const select = (kind: 'node' | 'pod' | 'component' | 'certificate' | 'achievement', name: string) => {
   act(() => {
     $selection.set({ kind, name });
   });
@@ -101,6 +101,59 @@ describe('DetailPanel', () => {
     expect(source.getAttribute('href')).toBe('https://github.com/trace-survey-analysis');
     expect(source.getAttribute('target')).toBe('_blank');
     expect(source.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
+  it('describes a control plane component with its labels and runs the list of all of them', async () => {
+    setup();
+    select('component', 'etcd-control-plane');
+    expect(screen.getByText('describe pod/etcd-control-plane -n kube-system')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'etcd' })).toBeTruthy();
+    expect(screen.getByText('Running')).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'Labels on etcd' }).textContent).toBe(
+      'component=etcdtier=control-plane',
+    );
+    expect(screen.getByText(/Stores the cluster state/)).toBeTruthy();
+    await actAsync(() => {
+      fireEvent.click(screen.getByRole('link', { name: 'All components' }));
+    });
+    expect($terminal.get().entries.at(-1)?.input).toBe('kubectl get pods -n kube-system');
+  });
+
+  it('describes a certificate with its status, issuer, and month', () => {
+    setup();
+    select('certificate', 'aws-saa');
+    expect(screen.getByText('describe certificate/aws-saa')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'AWS Solutions Architect' })).toBeTruthy();
+    expect(screen.getByText('Issued')).toBeTruthy();
+    expect(screen.getByText('AWS, Mar 2024')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'All certificates' })).toBeTruthy();
+    select('certificate', 'cka');
+    expect(screen.getByText('In progress')).toBeTruthy();
+    expect(screen.getByText('CNCF')).toBeTruthy();
+  });
+
+  it('describes an achievement with its org, month, node, summary, and outside link', async () => {
+    const achievements = SNAPSHOT.achievements.map((a) => ({
+      ...a,
+      node: 'northeastern',
+      link: 'https://example.com/win',
+    }));
+    act(() => {
+      $snapshot.set({ status: 'ready', data: { ...SNAPSHOT, achievements } });
+    });
+    setup();
+    select('achievement', 'hackathon-win');
+    expect(screen.getByText('describe achievement/hackathon-win')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Hackathon win, NEU' })).toBeTruthy();
+    expect(screen.getByText('Feb 2025')).toBeTruthy();
+    expect(screen.getByText('Won it.')).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'Details' });
+    expect(link.getAttribute('href')).toBe('https://example.com/win');
+    expect(link.getAttribute('target')).toBe('_blank');
+    await actAsync(() => {
+      fireEvent.click(screen.getByRole('link', { name: 'node/northeastern' }));
+    });
+    expect($terminal.get().entries.at(-1)?.input).toBe('kubectl describe node northeastern');
   });
 
   it('runs a pod of the selected node in place', async () => {
