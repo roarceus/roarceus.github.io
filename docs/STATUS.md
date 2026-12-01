@@ -21,9 +21,9 @@ The dashboard stays behind `clusterDashboard`, and the scene behind `cluster3d` 
 - **4c (approved 2026-11-30, three PRs; proposal in the plan):** 4c-1 shipped (#133, closed #131): motion
   clock, camera glide, floating label, skill filter light. 4c-2 shipped (#135, closed #132): packets
   and heartbeats, with fixes #137 (one terminal height on desk, closed #136) and #140 (panel views for
-  components, certificates, and achievements, closed #139). The seamless desk layout (#141, the
-  concept's one grid split by lines, the name in the top bar) is in review; next the about panel as
-  the default view (#143, like the concept), then 4c-3 (#105, the boot).
+  components, certificates, and achievements, closed #139). The seamless desk layout shipped
+  (#142, closed #141: one grid split by lines, the name in the top bar). Now: the about panel as the
+  default view (#143, like the concept), then 4c-3 (#105, the boot).
 
 Stage 3 lessons we keep: check forms and long content at 1024x700 before a UI PR; update the plan when
 an ADR changes direction; measure bundle changes before proposing size fixes.
@@ -66,7 +66,7 @@ an ADR changes direction; measure bundle changes before proposing size fixes.
 
 ## Next steps
 
-1. The seamless desk layout (#141, PR #142), the about panel default (#143), then 4c-3 (#105).
+1. The about panel default (#143, in progress), then 4c-3 (#105, the boot).
 2. Carried over: submit the sitemap in Google Search Console; check the share card in a link inspector
    (runbook: `docs/runbooks/share-image.md`); set up the uptime monitor (M10); decide on Renovate's
    queued TypeScript 7 PR.
