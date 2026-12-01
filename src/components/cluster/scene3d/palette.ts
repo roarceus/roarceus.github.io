@@ -20,6 +20,7 @@ const TOKENS = {
   goldGlow: 'scene-gold-glow',
   cordonedEdge: 'scene-cordoned-edge',
   podEdge: 'scene-pod-edge',
+  packet: 'scene-packet',
   sky: 'scene-light-sky',
   sun: 'scene-light-sun',
   /** The selection, as on the 2D map. */

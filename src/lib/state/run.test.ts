@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import type { CommandResult } from '@/lib/commands/types';
 
-import { clearTerminal, echoCancel, runCommand, seedTerminal, setRunContext } from './run';
+import { $lastRun, clearTerminal, echoCancel, runCommand, seedTerminal, setRunContext } from './run';
 import { $sceneFilter } from './scene';
 import { $selection } from './selection';
 import { $snapshot, loadSnapshot } from './snapshot-loader';
@@ -201,5 +201,44 @@ describe('runCommand and the skill filter', () => {
     await runCommand('kubectl get pods -l skill=go -n projects', 'input');
     await runCommand('clear', 'input');
     expect($sceneFilter.get()).toBeUndefined();
+  });
+});
+
+describe('$lastRun (4c packets)', () => {
+  const runs: ReturnType<typeof $lastRun.get>[] = [];
+  let stop: () => void = () => undefined;
+  beforeEach(() => {
+    runs.length = 0;
+    stop();
+    stop = $lastRun.listen((run) => {
+      runs.push(run);
+    });
+  });
+
+  it('fires once per command run, with the describe target', async () => {
+    await runCommand('kubectl get nodes', 'input');
+    await runCommand('kubectl describe pod asktrace', 'link');
+    expect(runs.map((run) => run?.target)).toEqual([undefined, { kind: 'pod', name: 'asktrace' }]);
+    expect(runs.map((run) => run?.id)).toEqual(entries().map((entry) => entry.id));
+  });
+
+  it('fires again for the same command run twice', async () => {
+    await runCommand('kubectl get nodes', 'chip');
+    await runCommand('kubectl get nodes', 'chip');
+    expect(runs).toHaveLength(2);
+  });
+
+  it('fires for a command the cluster refuses (it still reached the apiserver)', async () => {
+    await runCommand('kubectl describe pod nope', 'input');
+    expect(runs).toHaveLength(1);
+  });
+
+  it('does not fire for parse errors, blank lines, clear, the seeded result, or Ctrl+C', async () => {
+    await runCommand('ls -la', 'input');
+    await runCommand('   ', 'input');
+    await runCommand('clear', 'input');
+    seedTerminal('kubectl get experience', { kind: 'lines', lines: [] });
+    echoCancel('kubectl get no');
+    expect(runs).toEqual([]);
   });
 });

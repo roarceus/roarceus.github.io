@@ -425,10 +425,10 @@ Starts with a short proposal (timings, reduced-motion behavior) and waits for my
 - Commit `feat(cluster): add boot, packets, camera glide, and skill filter`.
 
 - [x] 4c-1 (#131): loop, motion clock, `$reducedMotion`, glide, floating label, skill filter light.
-- [ ] 4c-2 (#132): packets, arrival pulses, heartbeats.
+- [x] 4c-2 (#132): packets, arrival pulses, heartbeats.
 - [ ] 4c-3 (#105): the boot.
 
-> As built (4c-1): `createClock` and `easeInOutCubic` in `src/lib/scene/motion.ts` (pure, TDD);
+> As built (4c-1, #133): `createClock` and `easeInOutCubic` in `src/lib/scene/motion.ts` (pure, TDD);
 > `glideCamera` in `scene3d/motion.ts`; `focusView` in `camera.ts` (0.8x the home distance for a node,
 > 0.6x for the rest, at the visitor's current angle, the target clamped to the ground box). A selection
 > after the start glides; Home, empty ground, and the `sohan-cluster` crumb glide home. A resize (the
@@ -439,6 +439,28 @@ Starts with a short proposal (timings, reduced-motion behavior) and waits for my
 > Labels measure per look (selected vs the rest), since the selected pod's label grows by `pod/` and its
 > phase and node. Matching pods glow at 0.3 (the selection keeps 0.5). The `fixtures` hook gains
 > `moving()` and `state().lit`. Scene chunk 149631 bytes gzipped (+1261).
+
+> As built (4c-2): `$lastRun` in `src/lib/state/run.ts` fires once per command that parsed (an
+> unknown name still counts: it reached the apiserver); parse errors, blank lines, `clear`, Ctrl+C, and
+> the seeded result never fire it. Routes, hop timing, heartbeat rounds, and the pulse curve are pure in
+> `src/lib/scene/packets.ts` (TDD); `arc()` became `arcAt(from, to, t)`.
+>
+> **Route changed from the proposal (my call, 2026-12-01: it should look good, not be literal):** a
+> fixed kubectl spot at the front edge looked like a random start once the camera had glided to a
+> node, so a describe's packet now leaves the object it names (a node, pod, component, certificate, or
+> achievement, from just above it), goes to the apiserver and etcd, and comes back to the object, which
+> pulses as it lands. etcd and the apiserver go straight to each other and back. A command with no
+> target leaves from kubectl, the ground under the bottom middle of the view (`viewBottom`, toward the
+> terminal; the end of a running glide's view), and returns there. A real describe starts at kubectl
+> and never reaches the object; we chose the look. The proposal's kubelet hop is gone.
+>
+> Packets stop 1.3 above the apiserver and etcd (the preview showed the dot vanishing inside their
+> meshes). Hops take `150 + 30 * length` ms, clamped to 180 to 400, so a round trip takes about 1.2 to
+> 1.6 s. `scene3d/packets.ts` shares one sphere and two materials (heartbeats smaller, fainter), freed
+> on stop. A pulse multiplies the object's scale and, if the adapter rescales it mid-pulse (a
+> selection), ends on the adapter's scale. A heartbeat round waits while the tab is hidden or the last
+> round still flies. Reduced motion turned on drops packets, dots, and pulses before the clock finishes
+> the glide (so nothing lands and pulses). The `fixtures` hook gains `packets()`.
 
 ## Sub-stage 4d: pod interior
 

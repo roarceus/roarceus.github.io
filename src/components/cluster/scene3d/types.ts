@@ -54,6 +54,8 @@ declare global {
       };
       /** Whether the motion clock runs (4c): a glide, later packets and the boot. */
       moving?: () => boolean;
+      /** Packets sent since the scene started, and what flies now (4c-2). */
+      packets?: () => { sent: number; flying: number; heartbeats: number; pulses: number };
     };
   }
 }

@@ -9,8 +9,9 @@ import { crumbs } from '@/lib/scene/crumbs';
 import { sceneLayout, type SceneLayout, type Vec3 } from '@/lib/scene/layout';
 import { createClock } from '@/lib/scene/motion';
 import { objectCommand, sceneObjects, type SceneObject } from '@/lib/scene/objects';
+import { HEARTBEAT, heartbeats, packetPlan } from '@/lib/scene/packets';
 import { $reducedMotion } from '@/lib/state/motion';
-import { runCommand } from '@/lib/state/run';
+import { $lastRun, runCommand } from '@/lib/state/run';
 import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 
@@ -22,6 +23,7 @@ import { Labels, type LabelItem, type LabelsHandle } from './Labels';
 import { startLoop } from './loop';
 import { glideCamera } from './motion';
 import { ObjectList } from './ObjectList';
+import { createPackets, viewBottom } from './packets';
 import { readPalette } from './palette';
 import { pickable, startPicking } from './pick';
 
@@ -48,6 +50,9 @@ const FOG = { near: 1.1, far: 2 };
  *
  * Motion (4c): a new selection glides the camera to its object, and Home or empty ground glides back
  * (a drag takes over). The loop keeps drawing only while the motion clock runs; reduced motion cuts.
+ * Every command run sends a packet: a describe's from the object it names to the apiserver and etcd
+ * and back, then the object pulses; anything else from the bottom of the view (toward the terminal).
+ * Live kubelets send heartbeats every 5 s. Reduced motion sends none and drops any in flight.
  */
 
 /** Node labels sit this high, like the layout's anchors under each platform. */
@@ -235,9 +240,12 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       let dragging = false;
       /** Whether the camera is on (or gliding to) the home view, which a resize refits. */
       let atHome = true;
+      /** Where a running glide ends: packets leave from the bottom of that view. */
+      let heading: { position: Vector3; target: Vector3 } | undefined;
       const stopGlide = () => {
         cancelGlide?.();
         cancelGlide = undefined;
+        heading = undefined;
       };
       const dragStart = () => {
         dragging = true;
@@ -256,10 +264,12 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         // Ends inside the cluster's ground, so the pan bound never fights the glide.
         boundPan(to.target, to.position, objects.extent);
         const from = { position: camera.position.clone(), target: controls.target.clone() };
+        heading = { position: to.position.clone(), target: to.target.clone() };
         cancelGlide = glideCamera(clock, from, to, (position, target) => {
           camera.position.copy(position);
           controls.target.copy(target);
           controls.update();
+          if (position.equals(to.position)) heading = undefined;
           // A pick before the next frame (right after a cut) raycasts from where the camera is now.
           camera.updateMatrixWorld();
         });
@@ -287,9 +297,32 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         atHome = false;
         glideTo(focusView(camera.position, controls.target, center, homeDistance, value.kind));
       });
-      // Turned on mid-glide: everything lands where it was going.
+      const packets = createPackets(objects.scene, clock, { color: palette.packet, roots });
+      // One packet per command run (the store fires on each new run, never for the current one).
+      const stopRuns = $lastRun.listen((run) => {
+        if (!run || $reducedMotion.get()) return;
+        // A command with no target leaves from the bottom of the view (toward the terminal); with a
+        // glide running, the view it ends on.
+        let view: PerspectiveCamera = camera;
+        if (heading) {
+          view = camera.clone();
+          view.position.copy(heading.position);
+          view.lookAt(heading.target);
+          view.updateMatrixWorld();
+        }
+        packets.send(packetPlan(layout, run.target, viewBottom(view)));
+        loop.invalidate();
+      });
+      // A round only while the tab shows and the last one has landed, so none pile up while hidden.
+      const beating = setInterval(() => {
+        if ($reducedMotion.get() || document.hidden || packets.count().heartbeats > 0) return;
+        packets.beat(heartbeats(layout));
+        loop.invalidate();
+      }, HEARTBEAT.every);
+      // Turned on mid-motion: packets and pulses vanish, and a glide lands where it was going.
       const stopReduced = $reducedMotion.subscribe((reduced) => {
         if (!reduced) return;
+        packets.clear();
         clock.finish();
         loop.invalidate();
       });
@@ -350,6 +383,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       if (hook) {
         hook.state = link.state;
         hook.moving = clock.active;
+        hook.packets = packets.count;
         hook.screen = (key) => {
           const root = roots.get(key);
           if (!root) return undefined;
@@ -385,6 +419,9 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         stopPicking();
         stopFollow();
         stopReduced();
+        stopRuns();
+        clearInterval(beating);
+        packets.dispose();
         stopGlide();
         controls.removeEventListener('change', moved);
         controls.removeEventListener('start', dragStart);
@@ -398,6 +435,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
           delete hook.screen;
           delete hook.camera;
           delete hook.moving;
+          delete hook.packets;
         }
         if (freed) hook?.memory.push({ baseline, drawn, freed: { ...renderer.info.memory } });
       };
