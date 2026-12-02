@@ -30,13 +30,12 @@ let nextId = 1;
  */
 export const $lastRun = atom<{ id: number; target: Selection | undefined } | undefined>(undefined);
 
-/** Empties the output (history stays, as in a shell) and selects the pre-selected role again. */
+/** Empties the output (history stays, as in a shell) and goes back to the about panel. */
 export function clearTerminal(): void {
   $terminal.setKey('entries', []);
   $terminal.setKey('announcement', '');
   $sceneFilter.set(undefined);
-  const { data } = $snapshot.get();
-  $selection.set(data?.selected === undefined ? undefined : { kind: 'node', name: data.selected });
+  $selection.set(undefined);
 }
 
 function pushHistory(input: string): void {
@@ -63,7 +62,7 @@ const append = (entry: Entry) => {
 };
 
 /**
- * Shows the server-rendered first result (today's `kubectl get experience`) as the first entry, so the
+ * Shows the server-rendered first result (`kubectl cluster-info`) as the first entry, so the
  * hydrated island matches the HTML. Only before anything has run, so a cleared terminal stays clear.
  */
 export function seedTerminal(input: string, result: CommandResult): void {
@@ -91,6 +90,11 @@ export async function runCommand(input: string, source: RunSource): Promise<void
     $sceneFilter.set(undefined);
   }
   if (result.kind === 'table' && result.filter) $sceneFilter.set(result.filter);
+  // `cluster-info`: the about panel, with nothing selected or lit.
+  if (result.kind === 'lines' && result.about) {
+    $selection.set(undefined);
+    $sceneFilter.set(undefined);
+  }
 
   const entry: Entry = { id: nextId++, input: trimmed, source, result };
   append(entry);

@@ -4,7 +4,7 @@ import type { CommandContext, DataContext } from './types';
 
 /** One snapshot shaped like the real content, shared by every command test. */
 export const SNAPSHOT: ClusterSnapshot = {
-  version: 2,
+  version: 3,
   build: { version: '0.4.0', commit: 'abc1234' },
   profile: {
     name: 'Sohan Patil',
@@ -17,6 +17,7 @@ export const SNAPSHOT: ClusterSnapshot = {
       email: 'hello@example.com',
     },
     resume: 'resume.pdf',
+    openToWork: true,
   },
   nodes: [
     {
@@ -35,7 +36,6 @@ export const SNAPSHOT: ClusterSnapshot = {
     },
   ],
   unscheduled: [{ slug: 'roarceus-github-io', name: 'This portfolio', phase: 'Running' }],
-  selected: 'mastercontrol',
   experience: [
     {
       name: 'northeastern-ta',

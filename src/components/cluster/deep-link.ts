@@ -1,7 +1,6 @@
 import { readRunParam } from '@/lib/state/deep-link';
 import { runCommand } from '@/lib/state/run';
 import { $selection } from '@/lib/state/selection';
-import { $snapshot } from '@/lib/state/snapshot-loader';
 import { $terminal } from '@/lib/state/terminal';
 
 /**
@@ -10,7 +9,7 @@ import { $terminal } from '@/lib/state/terminal';
  * - Every run updates the URL: a `describe` adds a history entry (so Back steps through views),
  *   other read-only commands replace it, and `clear` or anything a link must not run drops `run`.
  * - Back and Forward run the command in the URL without adding history; a URL without `run` goes
- *   back to the pre-selected role.
+ *   back to the about panel.
  * Returns a function that stops all of it.
  */
 
@@ -56,8 +55,7 @@ export function startDeepLinks(): () => void {
       void runCommand(run, 'deep-link');
       return;
     }
-    const selected = $snapshot.get().data?.selected;
-    $selection.set(selected === undefined ? undefined : { kind: 'node', name: selected });
+    $selection.set(undefined);
   };
   window.addEventListener('popstate', onPopState);
 

@@ -1,3 +1,5 @@
+import { exampleNode } from './format';
+
 import type { Command, CommandContext, Line } from './types';
 
 /**
@@ -8,7 +10,7 @@ import type { Command, CommandContext, Line } from './types';
 const WIDTH = 38;
 
 function entries({ snapshot }: CommandContext): [string, string, string?][] {
-  const node = snapshot?.selected ?? snapshot?.nodes[0]?.name;
+  const node = snapshot && exampleNode(snapshot);
   const pod = snapshot?.projects[0]?.slug;
   return [
     ['kubectl cluster-info', 'About me'],

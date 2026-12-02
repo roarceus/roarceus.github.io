@@ -5,8 +5,7 @@ import { sortByOrder, sortByRecency, type Entry } from './sort';
 
 /**
  * The cluster view of the content (SPEC §7, design doc §4.12): which nodes are on the map, which
- * pods run on them, the role pre-selected in the detail panel, and the rows of
- * `kubectl get experience`. Pure functions over plain entries, so the static placeholders (Stage 2),
+ * pods run on them, and the rows of `kubectl get experience`. Pure functions over plain entries, so the static placeholders (Stage 2),
  * the terminal (Stage 3), and the map (Stage 4) all agree.
  */
 
@@ -148,15 +147,6 @@ export function unscheduledPods(projects: readonly Entry<ClusterProject>[]): Pod
 /** Names of the nodes that take part in the cluster now: not cordoned. */
 const liveNodes = (nodes: readonly ClusterNode[]) =>
   new Set(nodes.filter((node) => !node.cordoned).map((node) => node.name));
-
-/** The role the detail panel opens on (SPEC §9): the newest work role on a node on the map. */
-export function preselectedRole<E extends Entry<ClusterExperience>>(
-  experience: readonly E[],
-  nodes: readonly ClusterNode[],
-): E | undefined {
-  const onMap = liveNodes(nodes);
-  return sortByRecency(experience).find(({ data }) => data.type === 'work' && onMap.has(data.node));
-}
 
 /** Rows of `kubectl get experience`: roles on the map, newest first. */
 export function experienceRows(

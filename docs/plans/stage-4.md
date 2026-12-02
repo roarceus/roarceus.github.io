@@ -429,7 +429,7 @@ Starts with a short proposal (timings, reduced-motion behavior) and waits for my
       height on desk) and #140 (panel views for components, certificates, and achievements).
 - [x] #141: the seamless desk layout (one full-bleed grid split by 1px lines, as in the concept),
       before the boot, which plays inside it. The name row moved into the top bar too. Shipped in #142.
-- [ ] #143: open on the about panel (`cluster-info`) with nothing selected, like the concept; changes
+- [x] #143: open on the about panel (`cluster-info`) with nothing selected, like the concept; changes
       SPEC §9's after-boot selection. Before the boot.
 - [ ] 4c-3 (#105): the boot.
 
@@ -466,6 +466,17 @@ Starts with a short proposal (timings, reduced-motion behavior) and waits for my
 > selection), ends on the adapter's scale. A heartbeat round waits while the tab is hidden or the last
 > round still flies. Reduced motion turned on drops packets, dots, and pulses before the clock finishes
 > the glide (so nothing lands and pulses). The `fixtures` hook gains `packets()`.
+
+> As built (#143): nothing selected is the about view: `panelView(snapshot, undefined)` builds it (my
+> name, role, location, tagline, open to work, Ready and cordoned nodes, project count), and the server
+> renders it first. `cluster-info` returns `lines` with `about: true`, which clears the selection and the
+> skill filter in `runCommand`; `clear` and Back to a URL without `run` clear the selection too. The
+> `sohan-cluster` crumb runs `cluster-info` (it ran `get nodes`). Home and empty ground glide home and, if
+> something is selected, run `cluster-info`, so the terminal and URL agree with the panel. On phones a
+> `cluster-info` run shows the about view in the sheet, not its lines. The snapshot (version 3) drops
+> `selected` and gains `profile.openToWork`; `preselectedRole` and the adapter's `initial` are gone.
+> Command examples (`help`, a bare `describe`) name my newest work role's node (`exampleNode`). The
+> hint leaves out "step inside a pod" until 4d ships it.
 
 ## Sub-stage 4d: pod interior
 

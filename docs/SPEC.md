@@ -377,7 +377,9 @@ the rows above marked by the control plane, certificates, achievements, and skil
 On first load of `/` (not on mobile, not with reduced motion): about 2–3 seconds of the 3D cluster coming
 up: the control plane, then nodes joining (`NotReady` → `Ready`) and pods starting, with a few terminal lines. Skippable with any key or click,
 and skipped on repeat visits within a session. The page must be usable immediately: content is never
-blocked behind the animation. After boot, auto-select the most recent role so passive visitors see content.
+blocked behind the animation. The page opens on the about panel (`kubectl cluster-info`: who I am and the
+cluster's counts) with nothing selected, and the boot keeps it, so passive visitors see content (changed in
+Stage 4, #143, as in the concept; it used to auto-select the most recent role).
 
 ---
 

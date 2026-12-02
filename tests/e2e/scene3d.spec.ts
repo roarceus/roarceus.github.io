@@ -136,11 +136,9 @@ test.describe('3D scene loader @dashboard', () => {
     test.skip(!webgl2, 'this browser has no WebGL2 here');
     const stage = page.getByRole('region', { name: 'Cluster map' });
     await expect(stage).toHaveAttribute('data-scene3d', 'ready');
-    // The pre-selected role's node, as on the map.
-    const preselected = await stage
-      .locator('[data-cluster-map] [data-object][data-selected]')
-      .getAttribute('data-object');
-    expect((await sceneState(page))?.selected).toBe(preselected);
+    // Nothing selected at first (the about panel, #143), as on the map.
+    await expect(stage.locator('[data-cluster-map] [data-object][data-selected]')).toHaveCount(0);
+    expect((await sceneState(page))?.selected).toBeUndefined();
     await run(page, 'kubectl describe pod asktrace');
     await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
     await run(page, 'kubectl get pods -l skill=kafka -n projects');
@@ -268,6 +266,28 @@ test.describe('3D scene loader @dashboard', () => {
       details.getByText('describe pod/etcd-control-plane -n kube-system', { exact: true }),
     ).toBeVisible();
     await expect(details.getByRole('heading', { name: 'etcd', exact: true })).toBeVisible();
+  });
+
+  test('goes back to the about panel from Home and from empty ground, clearing the selection', async ({
+    page,
+  }) => {
+    const stage = await drawn(page);
+    const details = page.getByRole('region', { name: 'Details' });
+    const about = details.getByRole('heading', { name: 'cluster-info', exact: true });
+    await expect(about).toBeVisible();
+    const box = await stage.locator('[data-scene3d] canvas').boundingBox();
+    if (!box) throw new Error('no canvas');
+    for (const back of ['Home', 'empty ground'] as const) {
+      await run(page, 'kubectl describe pod asktrace');
+      await expect(details.getByText('describe pod/asktrace', { exact: true })).toBeVisible();
+      await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
+      if (back === 'Home') await stage.getByRole('button', { name: 'Reset camera to the home view' }).click();
+      // The bottom right corner of the view: nothing stands there.
+      else await page.mouse.click(box.x + box.width - 20, box.y + box.height - 20);
+      await expect(about).toBeVisible();
+      await expect.poll(async () => (await sceneState(page))?.selected).toBeUndefined();
+      await expect(stage.locator('[data-cluster-map] [data-object][data-selected]')).toHaveCount(0);
+    }
   });
 
   test('reaches every object from the keyboard list and runs its command with Enter', async ({ page }) => {
@@ -601,8 +621,8 @@ test.describe('3D scene loader @dashboard', () => {
     const home = await cameraOf(page);
     const nav = stage.getByRole('navigation', { name: 'Scene location' });
     const parts = nav.getByRole('button');
-    // The pre-selected node.
-    await expect(parts).toHaveCount(2);
+    // Nothing selected: only the cluster.
+    await expect(parts).toHaveCount(1);
     await expect(parts.first()).toHaveText('sohan-cluster');
     const pod = await screenOf(page, 'pod:asktrace');
     await page.mouse.click(pod.x, pod.y);
@@ -614,12 +634,19 @@ test.describe('3D scene loader @dashboard', () => {
     await expect(echo(page, `kubectl describe node ${node}`)).toHaveCount(1);
     await expect.poll(async () => (await sceneState(page))?.selected).toBe(`node:${node}`);
     await expect(parts).toHaveCount(2);
-    // The cluster part lists the nodes and takes the camera home.
+    // The cluster part runs cluster-info (the about panel, nothing selected) and takes the camera home.
     await page.mouse.move(pod.x, pod.y);
     for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -400);
     await expect.poll(async () => (await cameraOf(page)).distance).toBeLessThan(home.distance);
     await parts.first().click();
-    await expect(echo(page, 'kubectl get nodes')).toHaveCount(1);
+    await expect(echo(page, 'kubectl cluster-info')).toHaveCount(2);
+    await expect.poll(async () => (await sceneState(page))?.selected).toBeUndefined();
+    await expect(parts).toHaveCount(1);
+    await expect(
+      page
+        .getByRole('region', { name: 'Details' })
+        .getByRole('heading', { name: 'cluster-info', exact: true }),
+    ).toBeVisible();
     expect((await cameraOf(page)).distance).toBeCloseTo(home.distance, 3);
     // The open object list covers the crumbs, and Shift+Tab goes from it back to them.
     const toolbar = stage.getByRole('toolbar', { name: 'Scene objects' });

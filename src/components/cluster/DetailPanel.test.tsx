@@ -15,8 +15,9 @@ import { $terminal } from '@/lib/state/terminal';
 import { DetailPanel } from './DetailPanel';
 
 const BASE = '/pr-preview/pr-9/';
-const view = panelView(SNAPSHOT, { kind: 'node', name: 'mastercontrol' });
-if (!view) throw new Error('the fixture has no mastercontrol node');
+// The server renders the about view (#143): nothing is selected at first.
+const view = panelView(SNAPSHOT, undefined);
+if (!view) throw new Error('no about view');
 const INITIAL: PanelView = view;
 
 /** Which media queries match: the one-screen layout (`desk`) and phones (below 768px). */
@@ -56,11 +57,39 @@ const select = (kind: 'node' | 'pod' | 'component' | 'certificate' | 'achievemen
 };
 
 describe('DetailPanel', () => {
-  it('shows the server-rendered role until something is selected', () => {
+  it('opens on the about view: who I am, my status, and the cluster counts', () => {
     setup();
+    expect(screen.getByRole('heading', { name: 'cluster-info' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Sohan Patil' })).toBeTruthy();
+    expect(screen.getByText('I build platforms.')).toBeTruthy();
+    expect(screen.getByText('Software Engineer, Boston, MA')).toBeTruthy();
+    const facts = screen.getByRole('list', { name: 'Cluster status' });
+    expect(facts.textContent).toContain('Open to work');
+    expect(facts.textContent).toContain('2 Ready, 0 cordoned');
+    expect(facts.textContent).toContain(`${String(SNAPSHOT.projects.length)} projects`);
+    expect(screen.getByText(/Nodes are places I worked and studied/)).toBeTruthy();
+  });
+
+  it('runs the node and pod lists from the about view', async () => {
+    setup();
+    await actAsync(() => {
+      fireEvent.click(screen.getByRole('link', { name: '2 Ready, 0 cordoned' }));
+    });
+    expect($terminal.get().entries.at(-1)?.input).toBe('kubectl get nodes');
+    await actAsync(() => {
+      fireEvent.click(screen.getByRole('link', { name: `${String(SNAPSHOT.projects.length)} projects` }));
+    });
+    expect($terminal.get().entries.at(-1)?.input).toBe('kubectl get pods -n projects');
+  });
+
+  it('goes back to the about view when the selection clears', () => {
+    setup();
+    select('node', 'mastercontrol');
     expect(screen.getByText('describe node/mastercontrol')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: /DevOps Engineer \(Co-op\)/ })).toBeTruthy();
-    expect(screen.getByText('Shipped a bot.')).toBeTruthy();
+    act(() => {
+      $selection.set(undefined);
+    });
+    expect(screen.getByRole('heading', { name: 'Sohan Patil' })).toBeTruthy();
   });
 
   it('hydrates with the server view even when a deep link selected something first', async () => {
@@ -200,7 +229,7 @@ describe('DetailPanel', () => {
     });
     const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Link to this view' });
     expect(field.readOnly).toBe(true);
-    expect(field.value).toContain('?run=kubectl+describe+node+mastercontrol');
+    expect(field.value).toContain('?run=kubectl+cluster-info');
     expect([field.selectionStart, field.selectionEnd]).toEqual([0, field.value.length]);
   });
 
@@ -258,15 +287,27 @@ describe('DetailPanel', () => {
       media({ phone: true });
     });
 
-    it('keeps the role until a command runs, then shows the latest result', async () => {
-      seedTerminal('kubectl get experience', { kind: 'lines', lines: [{ text: 'seeded' }] });
+    it('keeps the about view until a command runs, then shows the latest result', async () => {
+      seedTerminal('kubectl cluster-info', { kind: 'lines', about: true, lines: [{ text: 'seeded' }] });
       setup();
-      expect(screen.getByText('describe node/mastercontrol')).toBeTruthy();
+      expect(screen.getByRole('heading', { name: 'Sohan Patil' })).toBeTruthy();
       await actAsync(() => {
         void runCommand('kubectl get nodes', 'chip');
       });
       expect(screen.getByText('$ kubectl get nodes')).toBeTruthy();
       expect(screen.getByRole('table', { name: 'kubectl get nodes' })).toBeTruthy();
+    });
+
+    it('shows cluster-info as the about view, not its terminal lines', async () => {
+      setup();
+      await actAsync(() => {
+        void runCommand('kubectl describe pod asktrace', 'chip');
+      });
+      await actAsync(() => {
+        void runCommand('kubectl cluster-info', 'chip');
+      });
+      expect(screen.getByRole('heading', { name: 'Sohan Patil' })).toBeTruthy();
+      expect(screen.queryByText('$ kubectl cluster-info')).toBeNull();
     });
 
     it('shows a describe result as the usual details', async () => {

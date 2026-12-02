@@ -71,12 +71,20 @@ describe('runCommand', () => {
     expect($selection.get()).toEqual({ kind: 'contact', name: 'sohan' });
   });
 
-  it('clear empties the output, keeps history, and resets the selection to the pre-selected node', async () => {
+  it('cluster-info clears the selection and the skill filter, showing the about panel', async () => {
+    await runCommand('kubectl describe pod asktrace', 'input');
+    $sceneFilter.set({ skill: 'go' });
+    await runCommand('kubectl cluster-info', 'chip');
+    expect($selection.get()).toBeUndefined();
+    expect($sceneFilter.get()).toBeUndefined();
+  });
+
+  it('clear empties the output, keeps history, and goes back to the about panel', async () => {
     await runCommand('kubectl describe pod asktrace', 'input');
     await runCommand('clear', 'input');
     expect(entries()).toEqual([]);
     expect($terminal.get().history).toEqual(['kubectl describe pod asktrace', 'clear']);
-    expect($selection.get()).toEqual({ kind: 'node', name: 'mastercontrol' });
+    expect($selection.get()).toBeUndefined();
     expect($terminal.get().announcement).toBe('');
   });
 

@@ -55,7 +55,9 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
   Errors read like kubectl's, with a "Did you mean this?" suggestion.
 - **Typing:** Tab completes commands, flags, and names; Up and Down walk the history; Ctrl+C and Ctrl+L work.
 - **Clicking:** chips, table names, and help entries run in place; without JavaScript they are plain-view links.
-- **Detail panel:** follows every `describe`; on phones it is the bottom sheet where output shows.
+- **Detail panel:** opens on the about panel (`kubectl cluster-info`) with nothing selected, and follows
+  every `describe`; the `sohan-cluster` crumb, Home, empty ground, and `clear` go back to it. On phones
+  it is the bottom sheet where output shows.
 - **Links:** every view has a shareable `?run=` URL (read-only commands only), and Back and Forward step
   through views.
 - **Contact:** `apply -f contact.yaml`, or the top bar Contact button on the dashboard, opens a contact form

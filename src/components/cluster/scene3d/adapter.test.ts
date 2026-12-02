@@ -70,7 +70,7 @@ const lineOf = (parent: Group | Mesh) => {
 };
 const hex = (color: Color) => `#${color.getHexString()}`;
 
-function setup(initial?: string) {
+function setup() {
   const { objects, materials } = fakeScene();
   const selection = atom<Selection | undefined>(undefined);
   const filter = atom<{ skill: string } | undefined>(undefined);
@@ -83,7 +83,6 @@ function setup(initial?: string) {
       ['web', ['react']],
       ['cli', ['rust']],
     ]),
-    initial,
     invalidate,
   });
   const get = (kind: keyof typeof objects, name: string) => {
@@ -97,17 +96,25 @@ function setup(initial?: string) {
 }
 
 describe('connectScene selection', () => {
-  it('shows the pre-selected node until something is selected', () => {
-    const { node, materials, link } = setup('node:acme');
+  it('selects nothing until something is selected (the about panel)', () => {
+    const { node, materials, link } = setup();
+    expect((node('acme').children[0] as Mesh).material).toBe(materials.platform);
+    expect(link.state()).toEqual({ selected: undefined, focused: undefined, dimmed: [], lit: [] });
+  });
+
+  it('selects a node, and clears it again when the selection clears', () => {
+    const { selection, node, materials, link } = setup();
+    selection.set({ kind: 'node', name: 'acme' });
     const body = bodyOf(node('acme').children[0] as Mesh);
-    expect(body).not.toBe(materials.platform);
     expect(hex(body.color)).toBe(SELECTED);
     expect(hex(lineOf(node('acme')).color)).toBe(ACCENT);
-    expect(link.state()).toEqual({ selected: 'node:acme', focused: undefined, dimmed: [], lit: [] });
+    selection.set(undefined);
+    expect((node('acme').children[0] as Mesh).material).toBe(materials.platform);
+    expect(link.state().selected).toBeUndefined();
   });
 
   it('recolors only the selected pod and keeps its phase color', () => {
-    const { selection, mesh, node, materials, invalidate } = setup('node:acme');
+    const { selection, mesh, node, materials, invalidate } = setup();
     invalidate.mockClear();
     selection.set({ kind: 'pod', name: 'api' });
     const api = mesh('pods', 'api');
@@ -159,7 +166,7 @@ describe('connectScene selection', () => {
   });
 
   it('highlights nothing for home, contact, or an unknown name', () => {
-    const { selection, link } = setup('node:acme');
+    const { selection, link } = setup();
     for (const value of [
       { kind: 'home', name: 'home' },
       { kind: 'contact', name: 'sohan' },
@@ -290,7 +297,7 @@ describe('connectScene focus', () => {
 
 describe('connectScene cleanup', () => {
   it('stops following the stores and puts every shared material back', () => {
-    const { filter, selection, mesh, materials, invalidate, link } = setup('node:acme');
+    const { filter, selection, mesh, materials, invalidate, link } = setup();
     selection.set({ kind: 'pod', name: 'api' });
     filter.set({ skill: 'react' });
     link.stop();

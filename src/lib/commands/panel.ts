@@ -6,6 +6,8 @@ import { findComponent, KUBE_SYSTEM } from './kube-system';
 
 import type { Selection } from './types';
 
+const CLUSTER = 'sohan-cluster';
+
 /**
  * What the detail panel shows for a selection (design doc stage-3 §5.5), built from the snapshot. The
  * server builds the first view from the same function, so the hydrated panel matches its HTML.
@@ -21,6 +23,23 @@ interface PanelRole {
 }
 
 export type PanelView =
+  /** `cluster-info`: who I am and the cluster's counts, shown while nothing is selected. */
+  | {
+      kind: 'about';
+      /** The cluster's name, as the crumb shows it. */
+      name: string;
+      run: string;
+      /** My name, the panel's title. */
+      title: string;
+      role: string;
+      location: string;
+      tagline: string;
+      openToWork: boolean;
+      /** Nodes taking part now, and cordoned past eras. */
+      ready: number;
+      cordoned: number;
+      pods: number;
+    }
   | { kind: 'node'; name: string; run: string; label: string; roles: PanelRole[]; pods: Pod[] }
   | {
       kind: 'pod';
@@ -66,8 +85,12 @@ export type PanelView =
       link: string | undefined;
     };
 
-export function panelView(snapshot: ClusterSnapshot, selection: Selection): PanelView | undefined {
-  // The contact form has its own view, and Home keeps the one showing.
+export function panelView(
+  snapshot: ClusterSnapshot,
+  selection: Selection | undefined,
+): PanelView | undefined {
+  // Nothing selected is the about view (#143); the contact form has its own.
+  if (selection === undefined) return aboutView(snapshot);
   if (selection.kind === 'component') return componentView(selection.name);
   if (selection.kind === 'certificate') return certificateView(snapshot, selection.name);
   if (selection.kind === 'achievement') return achievementView(snapshot, selection.name);
@@ -105,6 +128,23 @@ export function panelView(snapshot: ClusterSnapshot, selection: Selection): Pane
     range: project.start === undefined ? undefined : formatRange(project.start, project.end),
     tech: project.tech,
     links,
+  };
+}
+
+function aboutView({ profile, nodes, projects }: ClusterSnapshot): PanelView {
+  const cordoned = nodes.filter((node) => node.cordoned).length;
+  return {
+    kind: 'about',
+    name: CLUSTER,
+    run: 'kubectl cluster-info',
+    title: profile.name,
+    role: profile.title,
+    location: profile.location,
+    tagline: profile.tagline,
+    openToWork: profile.openToWork,
+    ready: nodes.length - cordoned,
+    cordoned,
+    pods: projects.length,
   };
 }
 

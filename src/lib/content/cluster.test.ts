@@ -5,7 +5,6 @@ import {
   clusterNodes,
   experienceRows,
   podPhase,
-  preselectedRole,
   unscheduledPods,
   type ClusterEducation,
   type ClusterExperience,
@@ -222,32 +221,6 @@ describe('unscheduledPods', () => {
   it('lists only pending projects with no node: a pod with no node cannot be running', () => {
     const floating = [...PROJECTS, project('floating', { status: 'completed', order: 12 })];
     expect(unscheduledPods(floating)).toEqual([{ slug: 'next-idea', name: 'Next idea', phase: 'Pending' }]);
-  });
-});
-
-describe('preselectedRole', () => {
-  const nodes = clusterNodes(EXPERIENCE, EDUCATION, PROJECTS);
-
-  it('picks the newest work role on the map (I picked this over the newest role by date)', () => {
-    expect(preselectedRole(EXPERIENCE, nodes)?.id).toBe('mastercontrol');
-  });
-
-  it('prefers an ongoing work role', () => {
-    const ongoing = [...EXPERIENCE, work('newco', { node: 'newco', start: '2026-09', end: 'present' })];
-    expect(preselectedRole(ongoing, clusterNodes(ongoing, EDUCATION, PROJECTS))?.id).toBe('newco');
-  });
-
-  it('never picks a role whose node is off the map', () => {
-    const late = [
-      ...EXPERIENCE,
-      work('late', { node: 'late', start: '2026-09', end: 'present', cluster: false }),
-    ];
-    expect(preselectedRole(late, clusterNodes(late, EDUCATION, PROJECTS))?.id).toBe('mastercontrol');
-  });
-
-  it('is undefined when the map has no work role', () => {
-    const teachingOnly = EXPERIENCE.filter((entry) => entry.data.type === 'teaching');
-    expect(preselectedRole(teachingOnly, clusterNodes(teachingOnly, EDUCATION, PROJECTS))).toBeUndefined();
   });
 });
 

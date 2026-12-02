@@ -1,6 +1,6 @@
 import { getCollection, render, type CollectionEntry } from 'astro:content';
 
-import { clusterNodes, experienceRows, preselectedRole, unscheduledPods } from './cluster';
+import { clusterNodes, experienceRows, unscheduledPods } from './cluster';
 import { assertIntegrity } from './integrity';
 import { nodeLabels } from './nodes';
 import { buildSnapshot, snapshotHash, type ClusterSnapshot } from './snapshot';
@@ -78,7 +78,7 @@ export async function getProjectsByNode(node: string): Promise<CollectionEntry<'
 
 /**
  * The cluster view (SPEC §7, design doc §4.12): nodes on the map with their pods, unscheduled pods,
- * the pre-selected role, and the `kubectl get experience` rows aged against `now`.
+ * and the `kubectl get experience` rows aged against `now`.
  *
  * @public Rendered by the dashboard shell (Stage 2, Task 7); the logic is unit-tested in cluster.ts.
  */
@@ -88,7 +88,6 @@ export async function getCluster(now: Date = new Date()) {
   return {
     nodes,
     unscheduled: unscheduledPods(projects),
-    selected: preselectedRole(experience, nodes),
     rows: experienceRows(experience, nodes, now),
   };
 }

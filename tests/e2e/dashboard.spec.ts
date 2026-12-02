@@ -43,8 +43,11 @@ test.describe('cluster dashboard @dashboard', () => {
     const heading = page.getByRole('heading', { level: 1, name: 'Sohan Patil' });
     await expect(heading).toBeVisible();
     // On desk the name and status sit in the top bar (#141); below it, in the dashboard's title row.
+    // The about panel (#143) repeats the status in its facts.
     const status = page.getByText('Open to work', { exact: true }).filter({ visible: true });
-    await expect(status).toHaveCount(1);
+    await expect(status).toHaveCount(2);
+    const details = page.getByRole('region', { name: 'Details' });
+    await expect(details.getByText('Open to work', { exact: true })).toBeVisible();
   });
 
   test('draws the nodes from content and counts them in the header', async ({ page }) => {
@@ -53,7 +56,9 @@ test.describe('cluster dashboard @dashboard', () => {
     const count = await stage.locator('[data-object^="node:"]').count();
     expect(count).toBeGreaterThan(0);
     await expect(stage.getByText(`${String(count)}/${String(count)} nodes ready`)).toBeVisible();
-    await expect(stage.locator('[data-object="node:mastercontrol"]')).toHaveAttribute('aria-current', 'true');
+    // Nothing is selected at first: the panel shows the about view (#143).
+    await expect(stage.locator('[data-object][aria-current]')).toHaveCount(0);
+    await expect(stage.locator('[data-object][data-selected]')).toHaveCount(0);
     // Side projects run on the personal node; only pending projects are unscheduled (stage-4 §7).
     await expect(stage.locator('[data-object="node:personal"]')).toBeVisible();
   });
@@ -99,12 +104,39 @@ test.describe('cluster dashboard @dashboard', () => {
     await expect(stage.locator('[data-object="pod:safehaven"]')).toHaveAttribute('data-dimmed', '');
   });
 
-  test('opens the details on the most recent work role', async ({ page }) => {
+  test('opens the details on the about panel (cluster-info), location included', async ({ page }) => {
     test.skip(isMobile(page), 'covered by the cluster mode test');
     const details = page.getByRole('region', { name: 'Details' });
-    await expect(details.getByText('describe node/mastercontrol')).toBeVisible();
-    await expect(details.getByRole('heading', { name: /MasterControl/ })).toBeVisible();
+    await expect(details.getByRole('heading', { name: 'cluster-info', exact: true })).toBeVisible();
+    await expect(details.getByRole('heading', { name: 'Sohan Patil', exact: true })).toBeVisible();
+    // The location left the top bar on desk (#141); the about panel shows it.
+    await expect(details.getByText(/, San Francisco Bay Area$/)).toBeVisible();
+    const facts = details.getByRole('list', { name: 'Cluster status' });
+    await expect(facts.getByRole('link', { name: /^\d+ Ready, \d+ cordoned$/ })).toBeVisible();
+    await expect(facts.getByRole('link', { name: /^\d+ projects$/ })).toBeVisible();
   });
+
+  for (const [way, command] of [
+    ['running cluster-info', 'kubectl cluster-info'],
+    ['clearing the terminal', 'clear'],
+  ] as const) {
+    test(`goes back to the about panel and clears the selection by ${way}`, async ({ page }) => {
+      test.skip(isMobile(page), 'phones show results in the sheet (detail panel tests)');
+      const stage = page.getByRole('region', { name: 'Cluster map' });
+      const details = page.getByRole('region', { name: 'Details' });
+      const input = page.getByRole('textbox', { name: 'Command' });
+      await expect(input).toBeVisible();
+      const node = stage.locator('[data-object="node:mastercontrol"]');
+      await input.fill('kubectl describe node mastercontrol');
+      await input.press('Enter');
+      await expect(details.getByText('describe node/mastercontrol')).toBeVisible();
+      await expect(node).toHaveAttribute('aria-current', 'true');
+      await input.fill(command);
+      await input.press('Enter');
+      await expect(details.getByRole('heading', { name: 'Sohan Patil', exact: true })).toBeVisible();
+      await expect(stage.locator('[data-object][aria-current]')).toHaveCount(0);
+    });
+  }
 
   test('shows a component, a certificate, and an achievement in the details when clicked', async ({
     page,
@@ -129,12 +161,13 @@ test.describe('cluster dashboard @dashboard', () => {
     );
   });
 
-  test('prints kubectl get experience in the terminal with clickable chips', async ({ page }) => {
+  test('prints kubectl cluster-info in the terminal with clickable chips', async ({ page }) => {
     test.skip(isMobile(page), 'phones show only the chips');
     const terminal = page.getByRole('region', { name: 'Terminal' });
-    await expect(terminal.getByText('$ kubectl get experience').filter({ visible: true })).toBeVisible();
-    const headers = await terminal.getByRole('columnheader').allTextContents();
-    expect(headers.map((h) => h.trim().toUpperCase())).toEqual(['NAME', 'ROLE', 'NODE', 'STATUS', 'AGE']);
+    await expect(terminal.getByText('$ kubectl cluster-info').filter({ visible: true })).toBeVisible();
+    await expect(
+      terminal.getByText(/^Sohan Patil \(.+\) is running at /).filter({ visible: true }),
+    ).toBeVisible();
     const chips = terminal.getByRole('link', { name: /^(get|top|logs|help)/ });
     expect(await chips.count()).toBeGreaterThanOrEqual(4);
     for (const chip of await chips.all()) {
@@ -205,7 +238,7 @@ test('preloads the hashed cluster snapshot @dashboard', async ({ page, request }
   expect(response.status()).toBe(200);
   expect(response.headers()['content-type']).toContain('application/json');
   const snapshot = (await response.json()) as { version: number; nodes: unknown[] };
-  expect(snapshot.version).toBe(2);
+  expect(snapshot.version).toBe(3);
   expect(snapshot.nodes.length).toBeGreaterThan(0);
 });
 
@@ -334,11 +367,9 @@ test.describe('terminal @dashboard', () => {
   test('runs chips and table names in place without navigating', async ({ page }) => {
     const { input, terminal, output } = await open(page);
     const stayed = await markDocument(page);
-    // Phones start with the role in the sheet; the table shows there once a command runs.
-    if (isMobile(page)) {
-      await input.fill('kubectl get experience');
-      await input.press('Enter');
-    }
+    // The page opens on cluster-info (#143), so list the roles first.
+    await input.fill('kubectl get experience');
+    await input.press('Enter');
     // A table name first: on the one-screen layout only the latest result stays on screen.
     await output.getByRole('table', { name: 'kubectl get experience' }).getByRole('link').first().click();
     await expect(page.getByRole('region', { name: 'Details' }).getByText(/^describe node\//)).toBeVisible();
@@ -757,7 +788,9 @@ test.describe('one-screen desktop @dashboard', () => {
   });
 
   test('sizes terminal tables to their content, not the full width', async ({ page }) => {
-    await open(page, { width: 1920, height: 1080 });
+    const input = await open(page, { width: 1920, height: 1080 });
+    await input.fill('kubectl get experience');
+    await input.press('Enter');
     const table = page.getByRole('table', { name: 'kubectl get experience' });
     const log = page.getByRole('log', { name: 'Terminal output' });
     const t = (await table.boundingBox())?.width ?? 0;
@@ -810,8 +843,13 @@ test.describe('detail panel @dashboard', () => {
   }
 
   test('runs a pod from the panel in place and opens outside links in a new tab', async ({ page }) => {
-    test.skip(isMobile(page), 'phones show the role until a command runs (next tests)');
+    test.skip(isMobile(page), 'phones show the about view until a command runs (next tests)');
     const details = await open(page);
+    // The page opens on the about view (#143): open a node with pods first.
+    const input = page.getByRole('textbox', { name: 'Command' });
+    await input.fill('kubectl describe node mastercontrol');
+    await input.press('Enter');
+    await expect(details.getByText('describe node/mastercontrol')).toBeVisible();
     await page.evaluate(() => {
       (window as Window & { stayHere?: boolean }).stayHere = true;
     });
@@ -855,7 +893,7 @@ test.describe('detail panel @dashboard', () => {
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     const link = new URL(copied);
     expect(link.origin + link.pathname).toBe(new URL(page.url()).origin + new URL(page.url()).pathname);
-    expect(link.searchParams.get('run')).toMatch(/^kubectl describe node /);
+    expect(link.searchParams.get('run')).toBe('kubectl cluster-info');
   });
 
   test('never scrolls on the one-screen layout: long details page', async ({ page }) => {
@@ -881,7 +919,8 @@ test.describe('detail panel @dashboard', () => {
     test.skip(!isMobile(page), 'phone layout only');
     const details = await open(page);
     await expect(page.getByRole('log', { name: 'Terminal output' })).toBeHidden();
-    await expect(details.getByText(/^describe node\//)).toBeVisible();
+    // The bottom sheet opens on the about view (#143).
+    await expect(details.getByRole('heading', { name: 'cluster-info', exact: true })).toBeVisible();
     await page.getByRole('region', { name: 'Terminal' }).getByRole('link', { name: 'top skills' }).click();
     await expect(details.getByRole('table', { name: 'kubectl top skills' })).toBeVisible();
     // A wide table scrolls inside its own box; the panel itself never overflows sideways.
@@ -904,19 +943,19 @@ test.describe('deep links @dashboard', () => {
   });
 
   test('steps back through each describe, then to the starting view', async ({ page }) => {
-    test.skip(isMobile(page), 'phones start with the role; the sheet shows results (detail panel tests)');
+    test.skip(isMobile(page), 'phones start on the about view; the sheet shows results (detail panel tests)');
     await page.goto('./');
     await expect(page.getByRole('textbox', { name: 'Command' })).toBeVisible();
-    const start = await details(page)
-      .getByText(/^describe node\//)
-      .innerText();
+    const about = details(page).getByRole('heading', { name: 'cluster-info', exact: true });
+    await expect(about).toBeVisible();
 
-    await page.getByRole('table', { name: 'kubectl get experience' }).getByRole('link').first().click();
-    await expect.poll(() => run(page)).toMatch(/^kubectl describe node /);
-    const node = (run(page) ?? '').replace('kubectl describe node ', '');
+    const node = 'mastercontrol';
+    const input = page.getByRole('textbox', { name: 'Command' });
+    await input.fill(`kubectl describe node ${node}`);
+    await input.press('Enter');
+    await expect.poll(() => run(page)).toBe(`kubectl describe node ${node}`);
     await expect(details(page).getByText(`describe node/${node}`)).toBeVisible();
 
-    const input = page.getByRole('textbox', { name: 'Command' });
     await input.fill('kubectl describe pod asktrace');
     await input.press('Enter');
     await expect(details(page).getByText('describe pod/asktrace')).toBeVisible();
@@ -926,7 +965,7 @@ test.describe('deep links @dashboard', () => {
     await expect(details(page).getByText(`describe node/${node}`)).toBeVisible();
     expect(run(page)).toBe(`kubectl describe node ${node}`);
     await page.goBack();
-    await expect(details(page).getByText(start)).toBeVisible();
+    await expect(about).toBeVisible();
     expect(run(page)).toBeNull();
     expect(new URL(page.url()).pathname).toMatch(/\/$/);
 
@@ -947,11 +986,11 @@ test.describe('deep links @dashboard', () => {
         return;
       }
       await expect(page.getByRole('textbox', { name: 'Command' })).toBeVisible();
-      await expect(details(page).getByText(/^describe node\//)).toBeVisible();
+      await expect(details(page).getByRole('heading', { name: 'cluster-info', exact: true })).toBeVisible();
       await expect(
         page
           .getByRole('region', { name: 'Terminal' })
-          .getByText('$ kubectl get experience')
+          .getByText('$ kubectl cluster-info')
           .filter({ visible: true }),
       ).toBeVisible();
     });
