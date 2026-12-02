@@ -430,7 +430,7 @@ Starts with a short proposal (timings, reduced-motion behavior) and waits for my
 - [x] #141: the seamless desk layout (one full-bleed grid split by 1px lines, as in the concept),
       before the boot, which plays inside it. The name row moved into the top bar too. Shipped in #142.
 - [x] #143: open on the about panel (`cluster-info`) with nothing selected, like the concept; changes
-      SPEC §9's after-boot selection. Before the boot.
+      SPEC §9's after-boot selection. Before the boot. Shipped in #144.
 - [ ] 4c-3 (#105): the boot.
 
 > As built (4c-1, #133): `createClock` and `easeInOutCubic` in `src/lib/scene/motion.ts` (pure, TDD);

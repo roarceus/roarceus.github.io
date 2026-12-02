@@ -23,7 +23,7 @@ The dashboard stays behind `clusterDashboard`, and the scene behind `cluster3d` 
   and heartbeats, with fixes #137 (one terminal height on desk, closed #136) and #140 (panel views for
   components, certificates, and achievements, closed #139). The seamless desk layout shipped
   (#142, closed #141: one grid split by lines, the name in the top bar). The about panel as the default
-  view (#143, like the concept) is in review; next 4c-3 (#105, the boot), which keeps the about panel.
+  view shipped (#144, closed #143, like the concept); next 4c-3 (#105, the boot), which keeps it.
 
 Stage 3 lessons we keep: check forms and long content at 1024x700 before a UI PR; update the plan when
 an ADR changes direction; measure bundle changes before proposing size fixes.
@@ -72,7 +72,7 @@ an ADR changes direction; measure bundle changes before proposing size fixes.
 
 ## Next steps
 
-1. Merge the about panel default (#143), then 4c-3 (#105, the boot).
+1. 4c-3 (#105, the boot), which keeps the about panel (#143 shipped in #144).
 2. Carried over: submit the sitemap in Google Search Console; check the share card in a link inspector
    (runbook: `docs/runbooks/share-image.md`); set up the uptime monitor (M10); decide on Renovate's
    queued TypeScript 7 PR.
