@@ -15,8 +15,8 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md);
   differs and which PR fixes it: [gap audit](plans/concept-gap-audit.md).
 - **Shipped:** the alignment docs (#156); P1 tokens (#157); P2 terminal, grid, top bar (#158, closed
   #147): 360px panel, full-width terminal, 120px paged output, `$` prompt row, concept top bar.
-- **In progress:** P3 (#148) in two PRs. P3a: the concept's command output (decisions in the plan).
-  P3b: panel views.
+- **In review:** P3a-1 (#148): optional `kubectl`, the echo, `help`, `about`, unknown command. Next:
+  P3a-2 tables and describe one-liners (#159), P3b panel views (#160). Decisions in the plan.
 
 ## Next steps
 
