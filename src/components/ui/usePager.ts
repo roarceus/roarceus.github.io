@@ -8,6 +8,8 @@ import {
   type RefObject,
 } from 'react';
 
+import { nextPage } from '@/lib/state/terminal';
+
 /**
  * Where each page starts, in pixels from the top of the content. A page ends before the first block
  * (a direct child of `content`) that doesn't fit whole, so nothing is cut in half; a block taller
@@ -106,7 +108,7 @@ export function usePager(
   }, [box, content, active, measure]);
 
   const go = (next: number) => {
-    const target = Math.max(0, Math.min(pages - 1, next));
+    const target = Math.max(0, Math.min(starts.current.length - 1, next));
     current.current = target;
     setPage(target);
     show(target);
@@ -146,6 +148,11 @@ export function usePager(
     },
     previous: () => {
       go(page - 1);
+    },
+    /** The next page, wrapping to the first after the last (the terminal's Space, as the concept). */
+    // From the ref, not the render's `page`: two presses before a re-render still move two pages.
+    advance: () => {
+      go(nextPage(current.current, starts.current.length));
     },
     onKeyDown,
     onFocus,

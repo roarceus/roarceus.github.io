@@ -13,7 +13,7 @@ export interface Line {
   text: string;
   run?: string;
   href?: string;
-  tone?: 'muted' | 'error' | 'ok';
+  tone?: 'muted' | 'error' | 'ok' | 'warn';
 }
 
 /** What the detail panel shows (design doc §5.3). */

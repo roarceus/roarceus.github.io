@@ -38,14 +38,18 @@ test.describe('cluster dashboard @dashboard', () => {
     }
   });
 
-  test('shows the open to work status next to the name from 768px', async ({ page }) => {
+  test('shows the open to work status in the about panel, and by the name below the desk', async ({
+    page,
+  }) => {
     test.skip(isMobile(page), 'the phone layout shows it in its own header');
     const heading = page.getByRole('heading', { level: 1, name: 'Sohan Patil' });
     await expect(heading).toBeVisible();
-    // On desk the name and status sit in the top bar (#141); below it, in the dashboard's title row.
-    // The about panel (#143) repeats the status in its facts.
+    // Below the desk the dashboard's title row shows it. On desk the name sits in the top bar (#141),
+    // which has no status pill, as in the concept (gap audit §8). The about panel (#143) has it always.
+    const viewport = page.viewportSize() ?? { width: 1280, height: 800 };
+    const desk = viewport.width >= 1024 && viewport.height >= 700;
     const status = page.getByText('Open to work', { exact: true }).filter({ visible: true });
-    await expect(status).toHaveCount(2);
+    await expect(status).toHaveCount(desk ? 1 : 2);
     const details = page.getByRole('region', { name: 'Details' });
     await expect(details.getByText('Open to work', { exact: true })).toBeVisible();
   });
@@ -530,24 +534,19 @@ test.describe('one-screen desktop @dashboard', () => {
       const terminal = await box(terminalRegion);
       const { width, height } = viewport;
 
-      // Left column, top to bottom: scene, terminal, edge to edge and down to the window's foot.
-      for (const [name, pane] of [
-        ['scene', stage],
-        ['terminal', terminal],
-      ] as const)
-        near(pane.left, 0, `${name} left`);
+      // The concept's grid (inventory §8): the scene beside a 360px panel, then the terminal full width
+      // down to the window's foot.
+      near(stage.left, 0, 'scene left');
       near(stage.top, top.bottom, 'scene under the top bar');
-      near(terminal.top, stage.bottom, 'terminal under the scene');
-      near(terminal.bottom, height, 'terminal at the bottom');
-      // Right column: the panel from the top bar to the bottom, against the window's right edge.
-      for (const [name, pane] of [
-        ['scene', stage],
-        ['terminal', terminal],
-      ] as const)
-        near(pane.right, column.left, `${name} meets the panel`);
+      near(stage.right, column.left, 'scene meets the panel');
       near(column.top, top.bottom, 'panel column under the top bar');
       near(column.right, width, 'panel column right');
-      near(column.bottom, height, 'panel column bottom');
+      near(column.right - column.left, 360, 'panel column width');
+      near(column.bottom, terminal.top, 'panel column ends at the terminal');
+      near(stage.bottom, terminal.top, 'terminal under the scene');
+      near(terminal.left, 0, 'terminal left');
+      near(terminal.right, width, 'terminal right');
+      near(terminal.bottom, height, 'terminal at the bottom');
       near(details.left, column.left, 'details fill the column (left)');
       near(details.right, column.right, 'details fill the column (right)');
 
@@ -572,20 +571,19 @@ test.describe('one-screen desktop @dashboard', () => {
       for (const name of ['column', 'terminal'] as const)
         expect(lines[name], `${name} line`).toEqual(['1px', lines.border]);
 
-      // The name, role, and status sit in the top bar, as in the concept: one h1, one row, and the
-      // role from 1280px (it ends in an ellipsis when short of room).
+      // The name and role sit in the top bar, as in the concept: one h1, one row, no status pill, and
+      // the role at every desk width (it ends in an ellipsis when short of room).
       const heading = page.getByRole('heading', { level: 1, name: 'Sohan Patil' });
       await expect(heading).toBeVisible();
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
       expect(await page.locator('body > header').getByRole('heading', { level: 1 }).count()).toBe(1);
-      await expect(page.locator('body > header').getByText('Open to work', { exact: true })).toBeVisible();
-      const role = page.locator('[data-top-role]');
-      if (width >= 1280) await expect(role).toBeVisible();
-      else await expect(role).toBeHidden();
+      await expect(page.locator('body > header').getByText('Open to work', { exact: true })).toHaveCount(0);
+      await expect(page.locator('[data-top-role]')).toBeVisible();
       const nav = await box(page.getByRole('navigation', { name: 'Site' }));
       const name = await box(heading);
       expect(nav.top, 'nav on the same row as the name').toBeLessThan(name.bottom);
-      expect(top.bottom - top.top, 'top bar stays one row').toBeLessThanOrEqual(60);
+      // The concept's 57px bar: 36px buttons, 10px padding, a 1px line.
+      near(top.bottom - top.top, 57, 'top bar height');
 
       // The scene keeps its size when a command runs (#137).
       await input.fill('kubectl get pods -n projects -o wide');
@@ -597,20 +595,20 @@ test.describe('one-screen desktop @dashboard', () => {
     });
   }
 
-  // Stage 4b proportions (issue #115): the panel takes the right column's full height and the terminal
-  // sits under the scene, so the scene and a pod's details get room even at 1024x700.
+  // The concept's proportions (#147): the panel beside the scene and the terminal full width under
+  // both. The scene and panel share the height the 57px top bar and the terminal leave.
   for (const [viewport, min] of [
     [
       { width: 1024, height: 700 },
-      { stage: 270, panel: 570, pages: 1 },
+      { stage: 390, panel: 340, pages: 2 },
     ],
     [
       { width: 1280, height: 800 },
-      { stage: 420, panel: 670, pages: 1 },
+      { stage: 490, panel: 440, pages: 2 },
     ],
     [
       { width: 1920, height: 1080 },
-      { stage: 640, panel: 950, pages: 1 },
+      { stage: 770, panel: 720, pages: 1 },
     ],
   ] as const) {
     test(`gives the scene and the panel room at ${String(viewport.width)}x${String(viewport.height)}`, async ({
@@ -626,9 +624,10 @@ test.describe('one-screen desktop @dashboard', () => {
       const terminal = await page.getByRole('region', { name: 'Terminal' }).boundingBox();
       expect(stage?.height ?? 0, 'scene height').toBeGreaterThanOrEqual(min.stage);
       expect(panel?.height ?? 0, 'panel height').toBeGreaterThanOrEqual(min.panel);
-      // The terminal sits under the scene, and the panel beside both.
-      expect(terminal?.y ?? 0).toBeGreaterThanOrEqual((stage?.y ?? 0) + (stage?.height ?? 0) - 1);
-      expect(panel?.x ?? 0).toBeGreaterThanOrEqual((terminal?.x ?? 0) + (terminal?.width ?? 0) - 1);
+      // The panel sits beside the scene, and the terminal under both, full width.
+      expect(panel?.x ?? 0).toBeGreaterThanOrEqual((stage?.x ?? 0) + (stage?.width ?? 0) - 1);
+      expect(terminal?.y ?? 0).toBeGreaterThanOrEqual((panel?.y ?? 0) + (panel?.height ?? 0) - 1);
+      expect(terminal?.width ?? 0).toBeGreaterThanOrEqual(viewport.width - 1);
       const count = details.getByText(/^\d+ \/ \d+$/);
       const pages =
         (await count.count()) > 0 ? Number((/\/ (\d+)$/.exec(await count.innerText()) ?? [])[1]) : 1;
@@ -718,20 +717,42 @@ test.describe('one-screen desktop @dashboard', () => {
       const terminal = page.getByRole('region', { name: 'Terminal' });
       await expect(terminal.getByText(/^\$ /).filter({ visible: true })).toHaveCount(1);
       expect(await log.evaluate((el) => getComputedStyle(el).overflowY)).toBe('hidden');
-      const more = page.getByText(/^-- more \(1\/\d+\) --$/);
+      // The concept's 120px box: five lines a page and the paging line last (inventory §8).
+      const frame = await log.evaluate((el) => el.parentElement?.getBoundingClientRect().height);
+      expect(frame).toBe(120);
+      const more = page.getByText(/^-- more \(1\/\d+\) -- Space for next page$/);
       await expect(more).toBeVisible();
       const pages = Number((/\/(\d+)\)/.exec(await more.innerText()) ?? [])[1]);
       expect(pages).toBeGreaterThan(1);
+      const label = (page: number) => `-- more (${String(page)}/${String(pages)}) -- Space for next page`;
 
       await log.hover();
       await page.mouse.wheel(0, 400);
       expect(await log.evaluate((el) => el.scrollTop), 'the wheel never scrolls it').toBe(0);
 
+      // Space pages from anywhere but a control (here, with nothing focused), and wraps to page 1.
+      await input.blur();
+      await page.keyboard.press('Space');
+      await expect(page.getByText(label(2))).toBeVisible();
       await log.focus();
-      for (let i = 1; i < pages; i++) await page.keyboard.press('Space');
-      await expect(page.getByText(`-- more (${String(pages)}/${String(pages)}) --`)).toBeVisible();
-      await terminal.getByRole('button', { name: 'Previous page' }).click();
-      await expect(page.getByText(`-- more (${String(pages - 1)}/${String(pages)}) --`)).toBeVisible();
+      for (let i = 2; i < pages; i++) await page.keyboard.press('Space');
+      await expect(page.getByText(label(pages))).toBeVisible();
+      await page.keyboard.press('Space');
+      await expect(page.getByText(label(1))).toBeVisible();
+      // Space in the input types a space; Page Up and Down still page the focused log.
+      await input.focus();
+      await page.keyboard.press('Space');
+      await expect(input).toHaveValue(' ');
+      await expect(page.getByText(label(1))).toBeVisible();
+      await log.focus();
+      await page.keyboard.press('PageDown');
+      await expect(page.getByText(label(2))).toBeVisible();
+      // A tap on the paging line moves on too, for touch screens without a keyboard.
+      await terminal.getByRole('button', { name: label(2) }).click();
+      await expect(page.getByText(label(pages > 2 ? 3 : 1))).toBeVisible();
+      // The prompt row is the input alone, as in the concept.
+      for (const name of ['Previous page', 'Next page', 'Collapse'])
+        await expect(terminal.getByRole('button', { name, exact: true })).toHaveCount(0);
       expect(await pageScrolls(page)).toBe(false);
     });
   }
@@ -773,18 +794,29 @@ test.describe('one-screen desktop @dashboard', () => {
     await expect(jump).toBeHidden();
   });
 
-  test('collapses the terminal to give the map room, and expands for new output', async ({ page }) => {
-    await open(page, { width: 1280, height: 800 });
-    const map = page.getByRole('region', { name: 'Cluster map' });
-    const before = (await map.boundingBox())?.height ?? 0;
-    const terminal = page.getByRole('region', { name: 'Terminal' });
-    await terminal.getByRole('button', { name: 'Collapse' }).click();
-    await expect(page.getByRole('log', { name: 'Terminal output' })).toBeHidden();
-    expect((await map.boundingBox())?.height ?? 0).toBeGreaterThan(before);
-
-    await terminal.getByRole('link', { name: 'top skills' }).click();
-    await expect(page.getByRole('log', { name: 'Terminal output' })).toBeVisible();
-    await expect(terminal.getByRole('button', { name: 'Collapse' })).toHaveAttribute('aria-expanded', 'true');
+  test('sets the output and the prompt in the concept type, 16px on touch screens', async ({
+    page,
+    browser,
+    browserName,
+  }) => {
+    const input = await open(page, { width: 1280, height: 800 });
+    const log = page.getByRole('log', { name: 'Terminal output' });
+    const font = (locator: Locator) =>
+      locator.evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight]);
+    expect(await font(log.getByText('$ kubectl cluster-info'))).toEqual(['12.5px', '20px']);
+    expect((await font(input))[0]).toBe('14px');
+    expect(await input.getAttribute('placeholder')).toBe('kubectl exec -it asktrace -- sh');
+    const box = await input.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(MIN_TARGET);
+    // iOS zooms into inputs under 16px: on a coarse pointer the prompt is 16px (gap audit §6).
+    test.skip(browserName === 'firefox', 'Firefox has no touch emulation');
+    const touch = await browser.newContext({ hasTouch: true, viewport: { width: 1280, height: 800 } });
+    const tablet = await touch.newPage();
+    await tablet.goto(page.url());
+    const prompt = tablet.getByRole('textbox', { name: 'Command' });
+    await expect(prompt).toBeVisible();
+    expect((await font(prompt))[0]).toBe('16px');
+    await touch.close();
   });
 
   test('sizes terminal tables to their content, not the full width', async ({ page }) => {

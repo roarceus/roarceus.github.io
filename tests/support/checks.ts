@@ -42,11 +42,48 @@ export async function expectNoSeriousA11yViolations(page: Page): Promise<void> {
  */
 export const MIN_TARGET = 44 - 0.01;
 
-/** SPEC §4 touch targets: a visible link at least 44 by 44 CSS pixels. */
+/**
+ * SPEC §4 touch targets: a visible link whose hit area is at least 44 by 44 CSS pixels. The concept
+ * draws some controls smaller and grows the hit area with a transparent `::after` (gap audit §6), so
+ * this measures the larger of the box and its absolutely placed `::after` (which sits inside the
+ * border), then asks the browser what a tap 1px inside each edge of that area lands on, so nothing
+ * covers it (hit testing rounds a point on the edge out).
+ */
 export async function expectTappable(scope: Page | Locator, name: string): Promise<void> {
   const link = scope.getByRole('link', { name, exact: true });
   await expect(link).toBeVisible();
-  const box = await link.boundingBox();
-  expect(box?.height ?? 0).toBeGreaterThanOrEqual(MIN_TARGET);
-  expect(box?.width ?? 0).toBeGreaterThanOrEqual(MIN_TARGET);
+  // Hit testing only sees the viewport.
+  await link.scrollIntoViewIfNeeded();
+  const { width, height, reach } = await link.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const css = getComputedStyle(el);
+    const after = getComputedStyle(el, '::after');
+    const px = (value: string) => Number.parseFloat(value) || 0;
+    let { top, bottom, left, right } = r;
+    if (after.position === 'absolute' && after.content !== 'none') {
+      top = Math.min(top, r.top + px(css.borderTopWidth) + px(after.top));
+      bottom = Math.max(bottom, r.bottom - px(css.borderBottomWidth) - px(after.bottom));
+      left = Math.min(left, r.left + px(css.borderLeftWidth) + px(after.left));
+      right = Math.max(right, r.right - px(css.borderRightWidth) - px(after.right));
+    }
+    const x = (left + right) / 2;
+    const y = (top + bottom) / 2;
+    const lands = (pointX: number, pointY: number) => {
+      const hit = document.elementFromPoint(pointX, pointY);
+      return hit !== null && el.contains(hit);
+    };
+    return {
+      width: right - left,
+      height: bottom - top,
+      reach: [lands(x, top + 1), lands(x, bottom - 1), lands(left + 1, y), lands(right - 1, y)],
+    };
+  });
+  expect(height, `${name} hit area height`).toBeGreaterThanOrEqual(MIN_TARGET);
+  expect(width, `${name} hit area width`).toBeGreaterThanOrEqual(MIN_TARGET);
+  expect(reach, `${name}: a tap just inside each edge of the hit area reaches it`).toEqual([
+    true,
+    true,
+    true,
+    true,
+  ]);
 }

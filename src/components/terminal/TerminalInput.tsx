@@ -139,8 +139,8 @@ export function TerminalInput({ build, base }: Props) {
           spellCheck={false}
           enterKeyHint="go"
           maxLength={200}
-          className={`min-h-11 min-w-0 flex-1 rounded-md ${inputBorder} bg-surface-1 px-2 text-text placeholder:text-text-muted ${focusRing}`}
-          placeholder="kubectl get pods -n projects"
+          className={`min-h-11 min-w-0 flex-1 rounded-md ${inputBorder} bg-bg px-2.5 text-sm text-text placeholder:text-text-muted pointer-coarse:text-base ${focusRing}`}
+          placeholder="kubectl exec -it asktrace -- sh"
         />
       </div>
       <p id={`${id}-hint`} className="mt-1 font-mono text-xs text-text-muted empty:mt-0" aria-live="polite">
