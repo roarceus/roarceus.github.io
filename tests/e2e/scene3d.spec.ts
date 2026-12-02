@@ -43,6 +43,9 @@ test.describe('3D scene loader @dashboard', () => {
       ['./', { width: 1280, height: 650 }],
       ['plain/', { width: 1280, height: 800 }],
     ] as const) {
+      // Leave the page first: resizing the open 1280x650 dashboard to 1280x800 crosses into the desk
+      // size, where loading the chunk is right, before the next page opens.
+      await page.goto('about:blank');
       await page.setViewportSize(viewport);
       await page.goto(path);
       await page.waitForLoadState('networkidle');
@@ -233,7 +236,7 @@ test.describe('3D scene loader @dashboard', () => {
   /** Waits for the motion clock to stop (a glide ends after about 900 ms). */
   const still = (page: Page) =>
     expect.poll(() => page.evaluate(() => window.__scene3d?.moving?.() ?? false)).toBe(false);
-  /** The terminal log's echo of `command` (in the DOM at every width; the desk layout shows a copy). */
+  /** The terminal log's echo of `command` (in the DOM at every width; desk shows only the latest). */
   const echo = (page: Page, command: string) =>
     page.getByRole('log', { name: 'Terminal output' }).getByText(`$ ${command}`, { exact: true });
 
