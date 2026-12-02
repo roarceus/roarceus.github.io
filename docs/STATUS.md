@@ -16,7 +16,9 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md);
   phones get the concept's stack with the 2D map, fake things stay real). What the concept does:
   [`plans/concept-behavior-inventory.md`](plans/concept-behavior-inventory.md). What differs and which PR
   fixes it: [`plans/concept-gap-audit.md`](plans/concept-gap-audit.md). SPEC §4, §5, §7, §8, §9, §11 rewritten.
-- **In review:** the alignment docs PR (closes #145).
+- **Shipped:** the alignment docs (#156, closed #145).
+- **In review:** P1 tokens (#146): concept palette under our names, AA fix tokens `--primary` and
+  `--border-input`, pill and kind tokens (`--cfg`, `--sec`, `--gold`), scene selection colors.
 
 ## Next steps
 

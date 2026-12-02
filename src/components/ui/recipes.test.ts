@@ -1,21 +1,32 @@
 import { describe, expect, it } from 'vitest';
 
-import { button, chip, focusRing, panel, target } from './recipes';
+import { STATUS_LOOK, STATUS_PILL, button, chip, focusRing, inputBorder, panel, target } from './recipes';
 
 const classes = (recipe: string): string[] => recipe.split(/\s+/).filter(Boolean);
 
 describe('ui recipes', () => {
-  it('makes primary buttons an accent fill with on-accent text', () => {
-    expect(classes(button('primary'))).toEqual(expect.arrayContaining(['bg-accent', 'text-on-accent']));
-  });
-
-  it('keeps the accent fill on hover so the white label stays at AA', () => {
+  it('fills primary buttons with --primary, not --accent (white on --accent fails AA)', () => {
     const primary = classes(button('primary'));
-    expect(primary.filter((c) => c.startsWith('hover:bg-'))).toEqual([]);
-    expect(primary).toContain('hover:underline');
+    expect(primary).toEqual(expect.arrayContaining(['bg-primary', 'text-on-accent']));
+    expect(primary).not.toContain('bg-accent');
   });
 
-  it('outlines secondary buttons with the control border (3:1)', () => {
+  it('darkens the primary fill on hover, as the concept does', () => {
+    const primary = classes(button('primary'));
+    expect(primary.filter((c) => c.startsWith('hover:bg-'))).toEqual(['hover:bg-primary-hover']);
+  });
+
+  it('outlines inputs with the 3:1 input border', () => {
+    expect(classes(inputBorder)).toEqual(['border', 'border-border-input']);
+  });
+
+  it('sets pills in mono 500, with the concept pill text on running and failed', () => {
+    expect(classes(STATUS_PILL)).toEqual(expect.arrayContaining(['font-mono', 'font-medium', 'text-xs']));
+    expect(STATUS_LOOK.running.color).toBe('text-status-running-pill');
+    expect(STATUS_LOOK.failed.color).toBe('text-status-failed-pill');
+  });
+
+  it('outlines secondary buttons with the concept control border', () => {
     expect(classes(button('secondary'))).toContain('border-border-strong');
   });
 

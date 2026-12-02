@@ -30,6 +30,8 @@ const palette: Palette = {
   sky: '#000011',
   sun: '#000012',
   selected: '#000014',
+  edgeSelected: '#000016',
+  componentSelected: '#000017',
   accent: '#000015',
 };
 

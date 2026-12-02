@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 
-import { button } from '@/components/ui/recipes';
+import { button, inputBorder } from '@/components/ui/recipes';
 import { runHref } from '@/lib/state/deep-link';
 
 /**
@@ -55,7 +55,7 @@ export function CopyLink({ run }: { run: string }) {
             ref={fieldRef}
             readOnly
             value={fallback}
-            className="min-h-11 rounded-md border border-border-strong bg-surface-1 px-2 font-mono text-sm text-text"
+            className={`min-h-11 rounded-md ${inputBorder} bg-surface-1 px-2 font-mono text-sm text-text`}
           />
         </div>
       )}

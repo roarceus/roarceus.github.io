@@ -33,24 +33,81 @@ const SOFT_FILLS = STATUSES.map((status) => `status-${status}-soft`);
 // WCAG 2.2 AA: 4.5:1 for normal text (1.4.3), 3:1 for UI component boundaries (1.4.11).
 const TEXT_PAIRS: [string, string][] = [
   ...['text', 'text-muted'].flatMap((fg) =>
-    [...SURFACES, ...SOFT_FILLS, 'accent-fill'].map((bg): [string, string] => [fg, bg]),
+    [...SURFACES, ...SOFT_FILLS, 'accent-fill', 'scene-bg'].map((bg): [string, string] => [fg, bg]),
   ),
-  ...[...SURFACES, 'accent-fill'].map((bg): [string, string] => ['accent-soft', bg]),
+  ...[...SURFACES, 'accent-fill', 'scene-bg'].map((bg): [string, string] => ['accent-soft', bg]),
   ...STATUSES.map((status): [string, string] => [`status-${status}`, `status-${status}-soft`]),
-  ...STATUSES.flatMap((status) => SURFACES.map((bg): [string, string] => [`status-${status}`, bg])),
-  ['on-accent', 'accent'],
+  ...STATUSES.flatMap((status) =>
+    [...SURFACES, 'scene-bg'].map((bg): [string, string] => [`status-${status}`, bg]),
+  ),
+  // The concept's pill pairs: lighter text on the tinted fill.
+  ['status-running-pill', 'status-running-soft'],
+  ['status-failed-pill', 'status-failed-soft'],
+  // Config, secret, and award text (panel rows, labels, the legend, the filter line).
+  ...['cfg', 'sec', 'gold'].flatMap((fg) =>
+    [...SURFACES, 'scene-bg'].map((bg): [string, string] => [fg, bg]),
+  ),
+  // White on primary buttons, at rest and on hover.
+  ['on-accent', 'primary'],
+  ['on-accent', 'primary-hover'],
   // Node cards in the cluster scene carry text, links, and status pills.
   ...['text', 'accent-soft'].flatMap((fg) =>
-    ['scene-bg', 'scene-platform', 'scene-platform-selected'].map((bg): [string, string] => [fg, bg]),
+    ['scene-platform', 'scene-platform-selected'].map((bg): [string, string] => [fg, bg]),
   ),
 ];
 
 const UI_PAIRS: [string, string][] = [
-  ...[...SURFACES].map((bg): [string, string] => ['border-strong', bg]),
-  ...[...SURFACES].map((bg): [string, string] => ['accent-soft', bg]),
+  // Inputs are identified by their boundary, so it needs 3:1. Text buttons and chips are identified
+  // by their text and keep the concept's faint --border-strong (gap audit §6).
+  ...[...SURFACES].map((bg): [string, string] => ['border-input', bg]),
+  // Focus rings, selected borders, accent bars, and primary button fills.
+  ...['accent-soft', 'accent', 'primary'].flatMap((fg) => SURFACES.map((bg): [string, string] => [fg, bg])),
+];
+
+// The concept's palette under our names (ADR 0007, gap audit §1). Only AA fixes may differ, and
+// those live in their own tokens (--primary, --border-input), so these stay exact.
+const CONCEPT: [string, string][] = [
+  ['bg', '#0a0e14'],
+  ['surface-1', '#111823'],
+  ['surface-2', '#162030'],
+  ['border', '#243145'],
+  ['border-strong', '#33435c'],
+  ['text', '#e7edf5'],
+  ['text-muted', '#97a5b8'],
+  ['accent', '#3d7bff'],
+  ['accent-soft', '#8fb3ff'],
+  ['status-running', '#3fb950'],
+  ['status-pending', '#e3a12f'],
+  ['status-failed', '#f2554b'],
+  ['status-completed', '#9aabc3'],
+  ['status-running-soft', '#11301c'],
+  ['status-running-pill', '#7fe29d'],
+  ['status-failed-soft', '#3a1414'],
+  ['status-failed-pill', '#ff9a92'],
+  ['cfg', '#2fbf8f'],
+  ['sec', '#a594f9'],
+  ['gold', '#d9b85c'],
+  ['primary-hover', '#2f6aea'],
+  ['scene-bg', '#0d121a'],
+  ['scene-gold', '#d9b85c'],
+  ['scene-platform-edge', '#34445e'],
+  ['scene-platform-selected', '#0f2a5c'],
+  ['scene-edge-selected', '#5b8fff'],
+  ['scene-component-selected', '#2a55c8'],
+  ['scene-packet', '#7aa7ff'],
+];
+
+// AA fixes: the smallest change from the concept that passes (gap audit §6).
+const AA_FIXES: [string, string][] = [
+  ['primary', '#3870e8'],
+  ['border-input', '#606c80'],
 ];
 
 describe('design tokens', () => {
+  it.each([...CONCEPT, ...AA_FIXES])('--%s is %s', (name, value) => {
+    expect(color(name).toLowerCase()).toBe(value);
+  });
+
   it.each(TEXT_PAIRS)('--%s on --%s meets 4.5:1 for text', (fg, bg) => {
     expect(contrastRatio(color(fg), color(bg))).toBeGreaterThanOrEqual(4.5);
   });
@@ -99,6 +156,8 @@ describe('design tokens', () => {
     'scene-light-sky',
     'scene-light-sun',
     'scene-packet',
+    'scene-edge-selected',
+    'scene-component-selected',
     'scene-glow-running',
     'scene-glow-pending',
     'scene-glow-failed',

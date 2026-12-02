@@ -10,10 +10,13 @@
   --color-surface-2: var(--surface-2);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
+  --color-border-input: var(--border-input);
   --color-text: var(--text);
   --color-text-muted: var(--text-muted);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-on-accent: var(--on-accent);
   --color-accent-fill: var(--accent-fill);
   --color-status-running: var(--status-running);
@@ -24,6 +27,11 @@
   --color-status-pending-soft: var(--status-pending-soft);
   --color-status-failed-soft: var(--status-failed-soft);
   --color-status-completed-soft: var(--status-completed-soft);
+  --color-status-running-pill: var(--status-running-pill);
+  --color-status-failed-pill: var(--status-failed-pill);
+  --color-cfg: var(--cfg);
+  --color-sec: var(--sec);
+  --color-gold: var(--gold);
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius-md);
   --radius-lg: var(--radius-lg);

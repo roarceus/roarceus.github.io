@@ -51,7 +51,7 @@ interface Stores {
 interface Options {
   /** Defaults to `$selection` and `$sceneFilter`. */
   stores?: Stores;
-  palette: Pick<Palette, 'selected' | 'accent'>;
+  palette: Pick<Palette, 'selected' | 'accent' | 'edgeSelected' | 'componentSelected'>;
   /** Lowercased skills per pod slug, as the map's `data-skills`. */
   podSkills: ReadonlyMap<string, readonly string[]>;
   invalidate: () => void;
@@ -129,13 +129,14 @@ export function connectScene(
       part === 'edge' &&
       (found instanceof LineBasicMaterial || found instanceof LineDashedMaterial)
     ) {
-      found.color.set(palette.accent);
+      // The concept's selected edge is its own blue; a focus outline keeps the accent.
+      found.color.set(look === 'selected' ? palette.edgeSelected : palette.accent);
       if (kind === 'pod') found.opacity = 1;
     }
     if (look === 'selected' && part === 'body' && found instanceof MeshStandardMaterial) {
       if (kind === 'node') found.color.set(palette.selected);
       else {
-        found.emissive.set(palette.accent);
+        found.emissive.set(kind === 'component' ? palette.componentSelected : palette.accent);
         found.emissiveIntensity = kind === 'pod' ? POD_GLOW : 1;
       }
     }

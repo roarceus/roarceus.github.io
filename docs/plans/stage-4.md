@@ -437,7 +437,7 @@ Starts with a short proposal (timings, reduced-motion behavior) and waits for my
       before the boot, which plays inside it. The name row moved into the top bar too. Shipped in #142.
 - [x] #143: open on the about panel (`cluster-info`) with nothing selected, like the concept; changes
       SPEC §9's after-boot selection. Before the boot. Shipped in #144.
-- [x] Concept alignment docs (this PR, closes #145): ADR 0007, the behavior inventory, the gap audit, SPEC
+- [x] Concept alignment docs (shipped in #156, closed #145): ADR 0007, the behavior inventory, the gap audit, SPEC
       §4, §5, §7, §8, §9, §11, and this plan.
 - [ ] 4c-3 (#105): the boot, now as the concept's (moved after the alignment PRs; see "Sub-stage 4c+").
 
@@ -492,7 +492,7 @@ One PR per row, in order, each with its issue in "Stage 4 — 3D cluster" and ac
 inventory. Each UI PR posts concept-vs-site screenshots at 1280x800 and 1024x700 and lists any deliberate
 difference. Split any that passes about 500 changed lines.
 
-- [ ] P1 tokens (#146): concept palette, `--cfg`, `--sec`, `--gold`, pills, scene colors, AA fixes.
+- [x] P1 tokens (#146, this PR): concept palette, `--cfg`, `--sec`, `--gold`, pills, scene colors, AA fixes.
 - [ ] P2 terminal and proportions (#147): full-width terminal, 360px panel, 120px output, the paging line,
       the prompt row, the top bar.
 - [ ] P3 panel content and command output (#148): every panel view, the concept's output strings,

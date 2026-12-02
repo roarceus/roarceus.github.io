@@ -21,8 +21,8 @@ const BUTTON_BASE = [
 ].join(' ');
 
 const BUTTON_VARIANTS = {
-  // Hover keeps the fill: white on --accent-soft would drop below AA.
-  primary: 'bg-accent text-on-accent hover:underline',
+  // --primary, not --accent: white on --accent is 3.84:1 (gap audit §6). Hover darkens, as the concept.
+  primary: 'bg-primary text-on-accent hover:bg-primary-hover',
   secondary: 'border border-border-strong text-text hover:border-accent-soft hover:text-accent-soft',
   ghost: 'text-text hover:text-accent-soft',
 } as const;
@@ -32,6 +32,9 @@ export type ButtonVariant = keyof typeof BUTTON_VARIANTS;
 export function button(variant: ButtonVariant): string {
   return `${BUTTON_BASE} ${BUTTON_VARIANTS[variant]}`;
 }
+
+/** Text input edge: an input is identified by its boundary, so it needs 3:1 (gap audit §6). */
+export const inputBorder = 'border border-border-input';
 
 /** Command chip: runs (or, until Stage 3, links to) a kubectl command. */
 export function chip(): string {
@@ -63,13 +66,13 @@ export const STATUS_LABELS: Record<Status, string> = {
 };
 
 export const STATUS_LOOK: Record<Status, { shape: StatusShape; color: string; fill: string }> = {
-  running: { shape: 'filled', color: 'text-status-running', fill: 'bg-status-running-soft' },
-  issued: { shape: 'filled', color: 'text-status-running', fill: 'bg-status-running-soft' },
+  running: { shape: 'filled', color: 'text-status-running-pill', fill: 'bg-status-running-soft' },
+  issued: { shape: 'filled', color: 'text-status-running-pill', fill: 'bg-status-running-soft' },
   pending: { shape: 'half', color: 'text-status-pending', fill: 'bg-status-pending-soft' },
   'in-progress': { shape: 'half', color: 'text-status-pending', fill: 'bg-status-pending-soft' },
-  failed: { shape: 'cross', color: 'text-status-failed', fill: 'bg-status-failed-soft' },
+  failed: { shape: 'cross', color: 'text-status-failed-pill', fill: 'bg-status-failed-soft' },
   completed: { shape: 'ring', color: 'text-status-completed', fill: 'bg-status-completed-soft' },
 };
 
 export const STATUS_PILL =
-  'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-xs whitespace-nowrap text-text';
+  'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-xs font-medium whitespace-nowrap text-text';
