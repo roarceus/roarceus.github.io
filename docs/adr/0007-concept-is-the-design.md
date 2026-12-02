@@ -29,7 +29,7 @@ is written down in [`concept-behavior-inventory.md`](../plans/concept-behavior-i
 today against it, and the PR that closes each gap, is in
 [`concept-gap-audit.md`](../plans/concept-gap-audit.md).
 
-Exceptions, and only these:
+Exceptions, and only these (6 to 8 were decided after review, the same day):
 
 1. **The `personal` node stays.** Side projects need a home, and it's already in the content model.
 2. **WCAG AA and 44px targets stay.** Where a concept value fails, we change only that value, by the
@@ -42,6 +42,17 @@ Exceptions, and only these:
 5. **Engineering rules from CLAUDE.md and SPEC §3 stay:** plain three.js from npm (no CDN), no
    `innerHTML`, content read through `lib/content`, base-path URLs, flags for unfinished work. The concept
    builds its DOM with strings; we build the same DOM with React.
+6. **Packets follow real Kubernetes, per command** (decided 2026-12-01). Each hop is a real API call:
+   reads go kubectl, apiserver, etcd, and back to kubectl, and the named object pulses when the reply
+   lands; only `exec` and `logs` reach a kubelet; writes run the controller loop through the apiserver;
+   local commands send nothing. The concept's single route (with a kubelet hop on every describe) and
+   our #135 route (from the object) both bend this. The full table is in the gap audit §8.
+7. **The control plane gets a kubelet**, as in a kubeadm cluster, where it runs the control plane's
+   static pods. It heartbeats like every node and serves `logs updates`. Cordoned nodes keep a fainter
+   heartbeat (`Ready,SchedulingDisabled` means the kubelet still reports), and `rollout restart` brings
+   the new pod up before the old one stops, as a rolling update does. The concept's output lines stay.
+8. **Small product calls** (gap audit §8): Resume stays in the top bar; the boot is skipped on repeat
+   visits within a session; shipped commands the concept lacks keep working.
 
 ## Alternatives considered
 
@@ -58,7 +69,8 @@ Exceptions, and only these:
   `chaos` follow in the concept's form (planned PRs and issues in the gap audit).
 - Every UI PR is checked against the concept side by side at 1280x800 and 1024x700 before it's marked
   ready, and lists any deliberate difference (an AA fix, an exception above).
-- Shipped extras the concept doesn't have (Tab completion, `version`, `port-forward`, `get all`, `-o yaml`,
-  and some chrome) need a keep-or-drop call; the audit's open questions list them.
-- Some earlier calls are reversed: the Stage 2 palette, the #135 packet route (it left the object; the
-  concept leaves kubectl), and the phone plain-first default.
+- Shipped extra commands keep working, but `help` prints the concept's five lines. Shipped chrome the
+  concept lacks goes: the Home button, the stage header row, the top bar's Open to work pill, Copy link,
+  and the panel footer.
+- Some earlier calls are reversed: the Stage 2 palette, the #135 packet route (it left the object), and
+  the phone plain-first default.

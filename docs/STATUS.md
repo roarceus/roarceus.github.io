@@ -27,11 +27,11 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md);
 3. Carried over: sitemap in Search Console, share card check, uptime monitor (M10), TypeScript 7 (#123),
    link-check false alarms (#134).
 
-## Open questions (gap audit §8, mine to decide)
+## Open questions
 
-Resume in the top bar; dropping Home, the stage header, the top-bar Open to work pill, Copy link, and the
-panel footer; keeping extra commands; button borders `#33435c` vs `#606c80`; game commands in Stage 6 or 4;
-the boot on repeat visits; the concept's packet route over #135's. Also: older project dates in
+All seven from the gap audit are decided (§8, ADR 0007 exceptions 6 to 8): Resume stays; Home, the stage
+header, the top-bar Open to work pill, Copy link, and the panel footer go; extra commands stay; real
+per-command packet routes; a control-plane kubelet. Still open: older project dates in
 `docs/content-review.md`; global `~/.npmrc` uses `http://`.
 
 ## Gotchas

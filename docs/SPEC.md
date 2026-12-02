@@ -305,7 +305,7 @@ Collections (adjust fields as needed, but keep this shape):
 Full table: [ADR 0005](adr/0005-3d-cluster-one-screen.md) §5. Every kind of content has a thing in the scene, a
 view in the panel, and a real command.
 - **Cluster** = Sohan's career. Name: `sohan-cluster`. The **control plane** (apiserver, etcd, scheduler,
-  controller-manager) sits in the middle and animates real request flows. In the terminal they are the
+  controller-manager, and a kubelet that runs them) sits in the middle and animates real request flows. In the terminal they are the
   kubeadm static pods in `kube-system` (`etcd-control-plane` and so on; short names work too).
 - **Nodes** = organizations/eras, drawn as hexagon platforms: `capgemini`, `northeastern`, `mastercontrol`
   (labels: `role=work|education|teaching`). A node is declared by the `node` field of an experience or
@@ -348,8 +348,10 @@ effect on the scene, panel, camera, and packets, is the
 | `clear`, Ctrl+L | Clear the terminal |
 
 Unknown commands print `error: unknown command "<words>"` and `Did you mean this? kubectl <closest>`.
+Every command's packet route is real Kubernetes (reads stop at etcd; only `exec` and `logs` reach a
+kubelet; writes run the controller loop; local commands send none): gap audit §8, ADR 0007 exception 6.
 Commands we shipped before ADR 0007 that the concept lacks (`version`, `port-forward`, `get all`, `get cs`,
-`get experience`, `-o wide|yaml`, `logs -f`) stay until I decide otherwise (gap audit, open question 3).
+`get experience`, `-o wide|yaml`, `logs -f`) keep working; `help` doesn't list them (gap audit §8).
 
 ### Terminal behavior
 - History (Up/Down); Tab completion stays as an extra.
@@ -398,7 +400,7 @@ then the components, the nodes, and the pods (about 2 seconds), while the termin
 `Try a chip below, or double-click a pod to step inside it`. The `Skip boot` button, a press on the scene,
 or running any command skips it. The about panel shows from the first frame, and nothing is blocked
 behind the animation. No boot with reduced motion, with `?run=`, on the 2D map, or on a repeat visit in
-the same session (gap audit, open question 6).
+the same session (gap audit §8).
 
 ---
 

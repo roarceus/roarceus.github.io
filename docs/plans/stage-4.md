@@ -499,12 +499,13 @@ difference. Split any that passes about 500 changed lines.
       `about`, optional `kubectl`.
 - [ ] P4 chips, legend, crumbs (#149): ten two-line chips, the legend, crumbs, filter text, floating
       label, health pill, Esc.
-- [ ] P5 scene motion (#150): packet route and timing, heartbeats, pulses, camera, lifts.
+- [ ] P5 scene motion (#150): real per-command packet routes (gap audit §8), the control-plane kubelet,
+      heartbeats (cordoned fainter), pulses, camera, lifts.
 - [ ] P6 phone stack (#151): scene (2D), panel, terminal in one column below the desk layout.
 - [ ] P7 the boot (#105), the concept's.
 - [ ] P8 interior commands (#106) and P9 the interior scene (#107), the concept's (sub-stage 4d below).
 - P10 to P13 (`delete pod`, `scale`, `chaos`, `rollout restart`) are planned in Stage 6 (#152,
-  #153, #154, #155), behind `chaosMode` (gap audit, open question 5).
+  #153, #154, #155), behind `chaosMode` (gap audit §8).
 
 ## Sub-stage 4d: pod interior
 

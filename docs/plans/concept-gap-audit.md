@@ -68,17 +68,17 @@ Same families (Inter, JetBrains Mono); ours are self-hosted variable fonts (exce
 
 ## 3. Layout
 
-| Item             | Concept                                                                       | Ours                                                                                                      | Mark                        | PR                           |
-| ---------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------- | ---------------------------- |
-| grid             | top bar / scene + 360px aside / full-width terminal                           | aside spans scene and terminal rows, 20rem (26rem from 1280)                                              | different                   | P2                           |
-| terminal output  | 120px, latest result, `-- more (i/n) -- Space for next page` as the last line | 60 to 140px, `-- more (p/N) --` beside the echo line, Previous/Next buttons by the input                  | different                   | P2                           |
-| prompt row       | `$` and a full-width input; nothing else                                      | input plus Previous, Next, Collapse                                                                       | different                   | P2                           |
-| top bar          | brand, health pill, version, name + title, Plain view, Contact                | brand, `Ready` pill, version, name + title, `Open to work` pill, Plain view, Resume, Contact (with icons) | different                   | P2 (Resume: open question 1) |
-| stage header     | none (crumbs inside the scene)                                                | `namespace: career` / `N/N nodes ready, M pods` row                                                       | different                   | P4                           |
-| Home button      | none (Esc, About chip)                                                        | top right of the scene                                                                                    | different (open question 2) | P4                           |
-| panel footer     | pager only                                                                    | Copy link, pager, version and source line                                                                 | different (open question 2) | P3                           |
-| below 900px      | page scrolls, one column: scene 58vh, panel (min 420px), terminal             | phones: plain-first with Launch cluster, bottom sheet; tablets stacked                                    | different                   | P6                           |
-| one fixed screen | from 900px wide, any height                                                   | from 1024x700 (ADR 0005, WCAG 1.4.10)                                                                     | different, keep ours        |                              |
+| Item             | Concept                                                                       | Ours                                                                                                      | Mark                 | PR                    |
+| ---------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------- | --------------------- |
+| grid             | top bar / scene + 360px aside / full-width terminal                           | aside spans scene and terminal rows, 20rem (26rem from 1280)                                              | different            | P2                    |
+| terminal output  | 120px, latest result, `-- more (i/n) -- Space for next page` as the last line | 60 to 140px, `-- more (p/N) --` beside the echo line, Previous/Next buttons by the input                  | different            | P2                    |
+| prompt row       | `$` and a full-width input; nothing else                                      | input plus Previous, Next, Collapse                                                                       | different            | P2                    |
+| top bar          | brand, health pill, version, name + title, Plain view, Contact                | brand, `Ready` pill, version, name + title, `Open to work` pill, Plain view, Resume, Contact (with icons) | different            | P2 (Resume stays, §8) |
+| stage header     | none (crumbs inside the scene)                                                | `namespace: career` / `N/N nodes ready, M pods` row                                                       | different            | P4                    |
+| Home button      | none (Esc, About chip)                                                        | top right of the scene                                                                                    | different (drop, §8) | P4                    |
+| panel footer     | pager only                                                                    | Copy link, pager, version and source line                                                                 | different (drop, §8) | P3                    |
+| below 900px      | page scrolls, one column: scene 58vh, panel (min 420px), terminal             | phones: plain-first with Launch cluster, bottom sheet; tablets stacked                                    | different            | P6                    |
+| one fixed screen | from 900px wide, any height                                                   | from 1024x700 (ADR 0005, WCAG 1.4.10)                                                                     | different, keep ours |                       |
 
 ## 4. Behavior
 
@@ -144,7 +144,7 @@ Same families (Inter, JetBrains Mono); ours are self-hosted variable fonts (exce
 
 Tab completion, `version`, `port-forward`, `get all`, `get cs`, `get experience`, `get pods -n kube-system`,
 `-o wide|yaml|name`, `logs updates -f`, Ctrl+L, Ctrl+C, `?run=` deep links, Copy link, the Home button,
-the stage header row, `Open to work` in the top bar, Resume, the panel footer. See open questions 1 to 3.
+the stage header row, `Open to work` in the top bar, Resume, the panel footer. Decided in §8.
 
 ## 6. AA conflicts and minimal fixes
 
@@ -156,7 +156,7 @@ conflicts:
 | Conflict                                                                            | Measured              | Minimal fix (P1 unless noted)                                                                                                                                                                                                                                                                                        |
 | ----------------------------------------------------------------------------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | White on the primary fill `#3d7bff` (Contact, Step inside, Decode, kubectl apply)   | 3.84:1                | Fill primary buttons with `#3870e8` (4.52:1), the nearest darker shade on the same hue; hover keeps `#2f6aea` (4.80). `--accent` stays `#3d7bff` for the mark, bars, and borders.                                                                                                                                    |
-| `--line-2` `#33435c` as a control boundary                                          | 1.93 (bg), 1.78, 1.63 | WCAG 1.4.11 needs 3:1 only where the boundary is what identifies the control. Text buttons and chips are identified by their text, so they keep `#33435c`. Inputs (terminal, contact form) need it: `#606c80` (3.64, 3.35, 3.08), the least lightening that passes on all surfaces. Open question 4.                 |
+| `--line-2` `#33435c` as a control boundary                                          | 1.93 (bg), 1.78, 1.63 | WCAG 1.4.11 needs 3:1 only where the boundary is what identifies the control. Text buttons and chips are identified by their text, so they keep `#33435c`. Inputs (terminal, contact form) need it: `#606c80` (3.64, 3.35, 3.08), the least lightening that passes on all surfaces. Decided in §8.                   |
 | `.btn` 36px, pager 32px, chips 40px, skill chips and rows about 20px, crumbs inline | below 44px            | Keep the drawn size; give each a 44px hit area with a transparent `::after` (or padding with a negative margin) where the gap allows; where hit areas would overlap (skill chips, rows, crumbs), raise the row gap just enough that they don't (a few px). Chips go from 40 to 44px min height (P4), barely visible. |
 | 11px and 10.5px text (labels, legend, chips' second line)                           |                       | WCAG AA has no size minimum, and these colors pass 4.5:1. Sizes in rem so 200% zoom works (1.4.4); no change.                                                                                                                                                                                                        |
 | Input at 14px                                                                       |                       | iOS zooms on focus under 16px: 16px only under `(pointer: coarse)` (P2, P6).                                                                                                                                                                                                                                         |
@@ -166,7 +166,7 @@ conflicts:
 ## 7. Planned PRs
 
 Each has one issue (acceptance criteria from the inventory; #105, #106, and #107 gained the concept's criteria as comments). P1 to P9 in "Stage 4 — 3D cluster"; P10 to
-P13 in "Stage 6 — Game layer" (open question 5), behind `chaosMode`, with their chips and panel buttons
+P13 in "Stage 6 — Game layer" (§8), behind `chaosMode`, with their chips and panel buttons
 hidden until they ship.
 
 | PR         | Scope                                                                                                                                                                                        | Main files                                                                                                            |
@@ -187,21 +187,51 @@ hidden until they ship.
 
 #108 (tiers, fallbacks) and #109 (audit, side-by-side) stay after P9.
 
-## 8. Open questions (mine to decide)
+## 8. Decisions (2026-12-01)
 
-1. **Resume** isn't in the concept's top bar. Recommendation: keep it (SPEC §4's always-visible control);
-   the only top bar difference.
-2. **Chrome the concept lacks:** Home button, stage header row, `Open to work` pill in the top bar, Copy
-   link, the panel's version footer. Recommendation: drop all five (About, Esc, and the crumb do Home; the
-   address bar has the `?run=` URL; the version is in the top bar).
-3. **Extra commands** (§5). Recommendation: keep them working (they're real kubectl and cost nothing on
-   screen), but `help` prints the concept's five lines exactly. Tables use the concept's columns, which
-   drops AGE from `get pods` and `get nodes`.
-4. **Button borders:** keep `#33435c` on text buttons (1.4.11 allows it) and use `#606c80` only on inputs,
-   or `#606c80` on every control (today's rule in `tokens.css`). Recommendation: the first, as it's closer.
-5. **Game commands' milestone:** P10 to P13 in Stage 6 (as SPEC §11 has them), or in Stage 4 so v0.5.0
-   ships the whole concept. Recommendation: Stage 6, so Stage 4 can ship.
-6. **Boot on repeat visits:** the concept boots every load; SPEC §9 skips it within a session.
-   Recommendation: keep the session skip (a returning visitor never sees the difference in one visit).
-7. **Packet route:** the concept's (from kubectl, plus a kubelet hop) reverses my #135 call.
-   Recommendation: the concept's, per ADR 0007.
+I answered the open questions after the first review of this audit; ADR 0007 exceptions 6 to 8 record
+the ones that differ from the concept.
+
+1. **Resume stays** in the top bar (SPEC §4's always-visible control), the only top bar difference.
+2. **Drop the chrome the concept lacks:** the Home button, the stage header row, the top bar's `Open to
+work` pill, Copy link, and the panel's version footer (About, Esc, and the crumb go home; the address
+   bar has the `?run=` URL; the version is in the top bar).
+3. **Extra commands keep working** (§5), but `help` prints the concept's five lines exactly, and tables
+   use the concept's columns (no AGE in `get pods` and `get nodes`).
+4. **Borders:** text buttons and chips keep `#33435c` (1.4.11 allows it: their text identifies them);
+   inputs use `#606c80`.
+5. **Game commands** (P10 to P13) stay in Stage 6, behind `chaosMode`.
+6. **The boot is skipped on repeat visits** within a session (`sessionStorage`).
+7. **Packets follow real Kubernetes per command** (table below), not the concept's single route or #135's.
+8. **The control plane gets a kubelet** (on its back rim, like the nodes' kubelets, no label). Cordoned
+   nodes keep a fainter heartbeat. `rollout restart` surges: the new pod runs before the old one stops.
+   `delete pod` on a cordoned node keeps the concept's error (a game simplification: the replacement
+   would have to land on another org).
+
+### Packet routes (P5 #150, and P8, P10 to P13 for their commands)
+
+kubectl is the ground under the bottom middle of the current view, toward the terminal (#135's fix for a
+fixed spot looking random after a glide). "Read" means kubectl, apiserver, etcd, apiserver, kubectl;
+when the reply lands, the object the command names (if any) pulses.
+
+| Command                                                                                                            | Route                                                                                                                                                                                                                                       | Why                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `get` nodes, pods, projects, `-l skill=`, certificates, achievements, events, experience, all, `-o wide/yaml/name` | read                                                                                                                                                                                                                                        | A list or get; these objects live in etcd.                                                                                                     |
+| `describe node/pod/certificate/achievement`, `describe pod <component> -n kube-system`                             | read; the target pulses                                                                                                                                                                                                                     | A describe is a get plus an events list; no kubelet.                                                                                           |
+| `about`, `cluster-info`                                                                                            | read                                                                                                                                                                                                                                        | Lists the Services in `kube-system`.                                                                                                           |
+| `get cs`                                                                                                           | kubectl, apiserver, then scheduler, controller-manager, and etcd in parallel, back to the apiserver, kubectl                                                                                                                                | The apiserver health-checks each one.                                                                                                          |
+| `version`                                                                                                          | kubectl, apiserver, kubectl                                                                                                                                                                                                                 | `/version` is answered by the apiserver alone.                                                                                                 |
+| `top skills`                                                                                                       | kubectl, apiserver, kubectl                                                                                                                                                                                                                 | Metrics come from the metrics API, not etcd (we don't draw a metrics-server).                                                                  |
+| `logs updates`                                                                                                     | kubectl, apiserver, control-plane kubelet, apiserver, kubectl                                                                                                                                                                               | `logs` always goes through the kubelet of the pod's node; updates live on the control plane. The concept's per-node pulses stay as decoration. |
+| `logs updates -f`                                                                                                  | the same, then one dot kubelet, apiserver, kubectl per streamed line                                                                                                                                                                        | A stream.                                                                                                                                      |
+| `exec -it <pod> -- sh`                                                                                             | kubectl, apiserver, the pod's kubelet, and back, then the dive                                                                                                                                                                              | The real exec path. An unscheduled pod: kubectl, apiserver, kubectl, with `error: pod does not have a host assigned`.                          |
+| `exit`, inside commands, `decode`                                                                                  | none                                                                                                                                                                                                                                        | The cluster is hidden inside a pod.                                                                                                            |
+| `apply -f contact.yaml` (submit)                                                                                   | read's path as a write                                                                                                                                                                                                                      | Stored through the apiserver.                                                                                                                  |
+| `apply` failing validation                                                                                         | kubectl, apiserver, kubectl                                                                                                                                                                                                                 | Rejected before etcd.                                                                                                                          |
+| `delete pod`                                                                                                       | 1. kubectl, apiserver, etcd, kubectl; 2. apiserver, kubelet (stops it), apiserver; 3. apiserver, controller-manager, apiserver, etcd (new pod); 4. apiserver, scheduler, apiserver, etcd (bind); 5. apiserver, kubelet, apiserver (Running) | Controllers watch the apiserver and write back through it.                                                                                     |
+| `scale`                                                                                                            | kubectl, apiserver, etcd, then steps 3 to 5 per new replica; down: apiserver, kubelet for the newest                                                                                                                                        |                                                                                                                                                |
+| `rollout restart`                                                                                                  | kubectl, apiserver, etcd; steps 3 to 5 for the new pod; then step 2 for the old one                                                                                                                                                         | A rolling update with one replica surges first.                                                                                                |
+| `chaos start`                                                                                                      | kubectl, apiserver, etcd; then the pod's kubelet, apiserver (the crash report)                                                                                                                                                              | The kubelet reports CrashLoopBackOff.                                                                                                          |
+| heartbeats                                                                                                         | every kubelet (control plane included; cordoned fainter) to the apiserver, slow and staggered                                                                                                                                               | Lease renewals.                                                                                                                                |
+| `help`, `clear`, `config use-context`, Tab completion, unknown verbs, parse errors                                 | none                                                                                                                                                                                                                                        | Local to kubectl.                                                                                                                              |
+| `port-forward github/linkedin`                                                                                     | none                                                                                                                                                                                                                                        | No pod behind those links; it opens a tab.                                                                                                     |
