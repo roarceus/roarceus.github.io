@@ -25,6 +25,8 @@ const TOKENS = {
   sun: 'scene-light-sun',
   /** The selection, as on the 2D map. */
   selected: 'scene-platform-selected',
+  edgeSelected: 'scene-edge-selected',
+  componentSelected: 'scene-component-selected',
   accent: 'accent-soft',
 } as const;
 

@@ -20,6 +20,8 @@ import type { Material, Color } from 'three';
 
 const SELECTED = '#0000aa';
 const ACCENT = '#0000bb';
+const EDGE_SELECTED = '#0000cc';
+const COMPONENT_SELECTED = '#0000dd';
 const box = new BoxGeometry(1, 1, 1);
 const edges = new EdgesGeometry(box);
 
@@ -77,7 +79,12 @@ function setup() {
   const invalidate = vi.fn();
   const link = connectScene(objects, {
     stores: { selection, filter },
-    palette: { selected: SELECTED, accent: ACCENT },
+    palette: {
+      selected: SELECTED,
+      accent: ACCENT,
+      edgeSelected: EDGE_SELECTED,
+      componentSelected: COMPONENT_SELECTED,
+    },
     podSkills: new Map([
       ['api', ['go', 'k8s']],
       ['web', ['react']],
@@ -107,7 +114,7 @@ describe('connectScene selection', () => {
     selection.set({ kind: 'node', name: 'acme' });
     const body = bodyOf(node('acme').children[0] as Mesh);
     expect(hex(body.color)).toBe(SELECTED);
-    expect(hex(lineOf(node('acme')).color)).toBe(ACCENT);
+    expect(hex(lineOf(node('acme')).color)).toBe(EDGE_SELECTED);
     selection.set(undefined);
     expect((node('acme').children[0] as Mesh).material).toBe(materials.platform);
     expect(link.state().selected).toBeUndefined();
@@ -120,7 +127,7 @@ describe('connectScene selection', () => {
     const api = mesh('pods', 'api');
     expect(hex(bodyOf(api).color)).toBe('#00ff00');
     expect(hex(bodyOf(api).emissive)).toBe(ACCENT);
-    expect(hex(lineOf(api).color)).toBe(ACCENT);
+    expect(hex(lineOf(api).color)).toBe(EDGE_SELECTED);
     // Everything else is back on (or still on) its shared material.
     expect(bodyOf(mesh('pods', 'web'))).toBe(materials.running);
     expect(edgeOf(mesh('pods', 'web'))).toBe(materials.podEdge);
@@ -152,13 +159,13 @@ describe('connectScene selection', () => {
     expect(hex(body.color)).toBe(SELECTED);
     const edge = edgeOf(node('oldco'));
     expect(edge).toBeInstanceOf(LineDashedMaterial);
-    expect(hex(lineOf(node('oldco')).color)).toBe(ACCENT);
+    expect(hex(lineOf(node('oldco')).color)).toBe(EDGE_SELECTED);
   });
 
-  it('lights components and markers with the accent glow', () => {
+  it("lights a component with the concept's selected glow and a marker with the accent", () => {
     const { selection, mesh, materials } = setup();
     selection.set({ kind: 'component', name: 'etcd' });
-    expect(hex(bodyOf(mesh('components', 'etcd')).emissive)).toBe(ACCENT);
+    expect(hex(bodyOf(mesh('components', 'etcd')).emissive)).toBe(COMPONENT_SELECTED);
     expect(bodyOf(mesh('markers', 'certificate:cka'))).toBe(materials.glow);
     selection.set({ kind: 'certificate', name: 'cka' });
     expect(bodyOf(mesh('components', 'etcd'))).toBe(materials.glow);
@@ -222,7 +229,7 @@ describe('connectScene filter', () => {
     const web = mesh('pods', 'web');
     expect(bodyOf(web).opacity).toBeCloseTo(0.25);
     expect(hex(bodyOf(web).emissive)).toBe(ACCENT);
-    expect(hex(lineOf(web).color)).toBe(ACCENT);
+    expect(hex(lineOf(web).color)).toBe(EDGE_SELECTED);
   });
 });
 
