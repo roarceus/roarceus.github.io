@@ -52,33 +52,33 @@ values move to the concept's.
 
 Same families (Inter, JetBrains Mono); ours are self-hosted variable fonts (exception 4). Sizes:
 
-| Element                     | Concept                        | Ours                            | Mark              | PR  |
-| --------------------------- | ------------------------------ | ------------------------------- | ----------------- | --- |
-| body                        | 14px/1.5                       | 16px                            | different         | P2  |
-| panel title                 | 600 19px                       | text-xl 20px                    | different         | P3  |
-| eyebrow, kv, rows           | mono 12px                      | mono 14px                       | different         | P3  |
-| prose                       | 13.5px                         | 16px                            | different         | P3  |
-| terminal output             | mono 12.5px/1.6                | mono 14px/20px                  | different         | P2  |
-| input                       | mono 14px                      | mono 14px (16px rule on phones) | shipped (see §6)  |     |
-| chips                       | 12.5px label + 10.5px command  | one line mono 14px              | different         | P4  |
-| buttons                     | 13px (pager 12px)              | mono 14px semibold              | different         | P2  |
-| pills                       | mono 500 12px                  | text-xs                         | shipped (P1)      | P1  |
-| labels, legend, skill chips | mono 11px (certs 10px)         | text-xs 12px                    | different         | P4  |
-| brand / name                | mono 500 15px / Inter 600 16px | similar, name text-base         | different (check) | P2  |
+| Element                     | Concept                        | Ours                            | Mark                    | PR  |
+| --------------------------- | ------------------------------ | ------------------------------- | ----------------------- | --- |
+| body                        | 14px/1.5                       | 16px                            | shipped (P2, dashboard) | P2  |
+| panel title                 | 600 19px                       | text-xl 20px                    | different               | P3  |
+| eyebrow, kv, rows           | mono 12px                      | mono 14px                       | different               | P3  |
+| prose                       | 13.5px                         | 16px                            | different               | P3  |
+| terminal output             | mono 12.5px/1.6                | mono 14px/20px                  | shipped (P2)            | P2  |
+| input                       | mono 14px                      | mono 14px (16px rule on phones) | shipped (see §6)        |     |
+| chips                       | 12.5px label + 10.5px command  | one line mono 14px              | different               | P4  |
+| buttons                     | 13px (pager 12px)              | mono 14px semibold              | shipped (P2; pager P3)  | P2  |
+| pills                       | mono 500 12px                  | text-xs                         | shipped (P1)            | P1  |
+| labels, legend, skill chips | mono 11px (certs 10px)         | text-xs 12px                    | different               | P4  |
+| brand / name                | mono 500 15px / Inter 600 16px | similar, name text-base         | shipped (P2)            | P2  |
 
 ## 3. Layout
 
-| Item             | Concept                                                                       | Ours                                                                                                      | Mark                 | PR                    |
-| ---------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------- | --------------------- |
-| grid             | top bar / scene + 360px aside / full-width terminal                           | aside spans scene and terminal rows, 20rem (26rem from 1280)                                              | different            | P2                    |
-| terminal output  | 120px, latest result, `-- more (i/n) -- Space for next page` as the last line | 60 to 140px, `-- more (p/N) --` beside the echo line, Previous/Next buttons by the input                  | different            | P2                    |
-| prompt row       | `$` and a full-width input; nothing else                                      | input plus Previous, Next, Collapse                                                                       | different            | P2                    |
-| top bar          | brand, health pill, version, name + title, Plain view, Contact                | brand, `Ready` pill, version, name + title, `Open to work` pill, Plain view, Resume, Contact (with icons) | different            | P2 (Resume stays, §8) |
-| stage header     | none (crumbs inside the scene)                                                | `namespace: career` / `N/N nodes ready, M pods` row                                                       | different            | P4                    |
-| Home button      | none (Esc, About chip)                                                        | top right of the scene                                                                                    | different (drop, §8) | P4                    |
-| panel footer     | pager only                                                                    | Copy link, pager, version and source line                                                                 | different (drop, §8) | P3                    |
-| below 900px      | page scrolls, one column: scene 58vh, panel (min 420px), terminal             | phones: plain-first with Launch cluster, bottom sheet; tablets stacked                                    | different            | P6                    |
-| one fixed screen | from 900px wide, any height                                                   | from 1024x700 (ADR 0005, WCAG 1.4.10)                                                                     | different, keep ours |                       |
+| Item             | Concept                                                                       | Ours                                                                                                      | Mark                  | PR                    |
+| ---------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | --------------------- | --------------------- |
+| grid             | top bar / scene + 360px aside / full-width terminal                           | aside spans scene and terminal rows, 20rem (26rem from 1280)                                              | shipped (P2)          | P2                    |
+| terminal output  | 120px, latest result, `-- more (i/n) -- Space for next page` as the last line | 60 to 140px, `-- more (p/N) --` beside the echo line, Previous/Next buttons by the input                  | shipped (P2)          | P2                    |
+| prompt row       | `$` and a full-width input; nothing else                                      | input plus Previous, Next, Collapse                                                                       | shipped (P2)          | P2                    |
+| top bar          | brand, health pill, version, name + title, Plain view, Contact                | brand, `Ready` pill, version, name + title, `Open to work` pill, Plain view, Resume, Contact (with icons) | shipped (P2; pill P4) | P2 (Resume stays, §8) |
+| stage header     | none (crumbs inside the scene)                                                | `namespace: career` / `N/N nodes ready, M pods` row                                                       | different             | P4                    |
+| Home button      | none (Esc, About chip)                                                        | top right of the scene                                                                                    | different (drop, §8)  | P4                    |
+| panel footer     | pager only                                                                    | Copy link, pager, version and source line                                                                 | different (drop, §8)  | P3                    |
+| below 900px      | page scrolls, one column: scene 58vh, panel (min 420px), terminal             | phones: plain-first with Launch cluster, bottom sheet; tablets stacked                                    | different             | P6                    |
+| one fixed screen | from 900px wide, any height                                                   | from 1024x700 (ADR 0005, WCAG 1.4.10)                                                                     | different, keep ours  |                       |
 
 ## 4. Behavior
 
@@ -132,7 +132,7 @@ Same families (Inter, JetBrains Mono); ours are self-hosted variable fonts (exce
 | hover lift, selected lift, crash shake                                   | different   | ours scale on selection                                                               | P5, P12   |
 | click on nothing                                                         | different   | ours runs `cluster-info` and homes                                                    | P5        |
 | double click enters a pod                                                | missing     |                                                                                       | P9        |
-| Space pages the terminal                                                 | shipped     | (ours on the focused output; concept anywhere outside the input)                      | P2        |
+| Space pages the terminal                                                 | shipped     | (P2: anywhere but a control, so Space still presses buttons)                          | P2        |
 | Up/Down history                                                          | shipped     | (plus Tab completion, an extra)                                                       |           |
 | boot                                                                     | missing     |                                                                                       | P7        |
 | pod interior scene                                                       | missing     |                                                                                       | P9        |

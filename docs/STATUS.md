@@ -15,16 +15,15 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md);
   differs and which PR fixes it: [gap audit](plans/concept-gap-audit.md).
 - **Shipped:** the alignment docs (#156, closed #145); P1 tokens (#157, closed #146): concept palette,
   AA fix tokens `--primary` and `--border-input`, `--cfg`, `--sec`, `--gold`, scene selection colors.
-- **In progress:** P2 terminal and proportions (#147), branch `feat/stage-4-concept-terminal`.
+- **In review:** P2 terminal and proportions (#147): the concept's grid (360px panel, full-width
+  terminal), 120px paged output (Space from anywhere but a control), `$` + input prompt row, the
+  concept top bar (36px buttons, 44px hit areas, no icons, no Open to work pill), dashboard type.
 
 ## Next steps
 
-1. P2 terminal and proportions (#147), P3 panel content and output (#148), P4 chips,
-   legend, crumbs (#149), P5 scene motion (#150), P6 phone stack (#151); then the boot (#105), interior
-   commands (#106), interior scene (#107), then #108 and #109.
-2. Stage 6: delete (#152), scale (#153), chaos (#154), rollout (#155), behind `chaosMode`.
-3. Carried over: sitemap in Search Console, share card check, uptime monitor (M10), TypeScript 7 (#123),
-   link-check false alarms (#134).
+1. P3 panel (#148), P4 chips, legend, crumbs (#149), P5 scene motion (#150), P6 phone stack (#151);
+   then #105, #106, #107, #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
+2. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
 ## Open questions
 
@@ -50,6 +49,8 @@ Gap audit §8 is all decided (ADR 0007 exceptions 6 to 8). Still open: older pro
   out of GPU memory with 8 workers: use `--workers=4`. A WebKit `screenshot()` in a spec trips the CSP.
 - The browser pane pauses the scene while hidden; check 3D with headless Playwright. Since #143 nothing is selected at first; e2e that needs a node describes it first. The terminal log keeps a
   hidden copy of each echo at desk sizes; count the log's copy.
+- `expectTappable` probes hit areas with `elementFromPoint` 21px from centre (a point on the edge
+  rounds out). A `::after` hit area sits inside the border, so its inset counts the 1px border.
 - A lost WebGL context hands out no extensions: keep the `WEBGL_lose_context` object from the loss.
 - Rolldown writes dynamic imports with backticks; the budget script reads both forms. Island budget 26232.
 
