@@ -437,7 +437,7 @@ Starts with a short proposal (timings, reduced-motion behavior) and waits for my
       before the boot, which plays inside it. The name row moved into the top bar too. Shipped in #142.
 - [x] #143: open on the about panel (`cluster-info`) with nothing selected, like the concept; changes
       SPEC §9's after-boot selection. Before the boot. Shipped in #144.
-- [x] Concept alignment docs (this PR, closes #145): ADR 0007, the behavior inventory, the gap audit, SPEC
+- [x] Concept alignment docs (shipped in #156, closed #145): ADR 0007, the behavior inventory, the gap audit, SPEC
       §4, §5, §7, §8, §9, §11, and this plan.
 - [ ] 4c-3 (#105): the boot, now as the concept's (moved after the alignment PRs; see "Sub-stage 4c+").
 
