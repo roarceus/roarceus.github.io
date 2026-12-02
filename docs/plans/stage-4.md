@@ -493,10 +493,18 @@ inventory. Each UI PR posts concept-vs-site screenshots at 1280x800 and 1024x700
 difference. Split any that passes about 500 changed lines.
 
 - [x] P1 tokens (#146, shipped in #157): concept palette, `--cfg`, `--sec`, `--gold`, pills, scene colors, AA fixes.
-- [x] P2 terminal and proportions (#147, this PR): full-width terminal, 360px panel, 120px output, the
+- [x] P2 terminal and proportions (#147, shipped in #158): full-width terminal, 360px panel, 120px output, the
       paging line, the prompt row, the top bar.
 - [ ] P3 panel content and command output (#148): every panel view, the concept's output strings,
-      `about`, optional `kubectl`.
+      `about`, optional `kubectl`. Two PRs:
+  - [ ] P3a command output (this PR): optional `kubectl`/`k`, the `$ kubectl <words>` echo, the
+        unknown-command error, `help`, `about`, the concept's tables and describe one-liners.
+        Decided 2026-12-02: `help` prints the concept's five lines, only working commands clickable;
+        the `describe pod` exec hint waits for P8 (#106); any `config` line but `current-context`,
+        `get-contexts` and `use-context cluster` opens the plain view for real; certificates are
+        READY `False` until issued. Extras (§5 of the gap audit) and kubectl's NotFound errors stay.
+  - [ ] P3b panel views: inventory §3, each command's panel effect, contact form strings, pager,
+        no footer or status line under the panel.
 - [ ] P4 chips, legend, crumbs (#149): ten two-line chips, the legend, crumbs, filter text, floating
       label, health pill, Esc.
 - [ ] P5 scene motion (#150): real per-command packet routes (gap audit §8), the control-plane kubelet,
