@@ -3,6 +3,15 @@
 _Status: approved (2026-11-27). Builds on [ADR 0005](../adr/0005-3d-cluster-one-screen.md), SPEC §4,
 §7, §9, §11 Stage 4, and the concept page [`concepts/cluster-3d-concept.html`](../concepts/cluster-3d-concept.html)._
 
+> **Superseded in part (2026-12-01, [ADR 0007](../adr/0007-concept-is-the-design.md)):** the concept is
+> now the design, exactly. Where this doc differs from it, the concept wins: colors and type (§9 here, SPEC
+> §5), the layout at 1024x700 (§11: full-width terminal, 360px panel, 120px output), the 4c motion details
+> (packet route, heartbeats, pulses, glide distances), the boot, the pod interior, and the phone layout
+> (the concept's stack with the 2D map, not plain-first). What the concept does is in
+> [`concept-behavior-inventory.md`](concept-behavior-inventory.md); what differs today, and the PR that
+> fixes it, is in [`concept-gap-audit.md`](concept-gap-audit.md). The architecture (§6), performance (§10),
+> accessibility (§12), and testing (§13) here still hold.
+
 ## 1. Intent
 
 The dashboard's placeholder cards become the real cluster. On a capable desktop, visitors land in a 3D
@@ -271,6 +280,9 @@ Everything here ports from the concept; numbers below are the concept's and may 
 - **Lighthouse mobile** keeps running on the phone layout, where the chunk never loads.
 
 ## 11. The one-screen layout at 1024x700
+
+> Superseded by ADR 0007: the concept's grid (the scene beside a 360px panel, the terminal full width
+> under both, 120px output) replaces the column layout below (gap audit P2). Kept as history.
 
 The panel was cramped there (a pod took 6 pages, the map was 107px tall). Approved 2026-11-29 (#115):
 

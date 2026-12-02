@@ -27,7 +27,10 @@ flag, on in PR previews and off in production, until the 3D cluster (Stage 4) ma
 [ADR 0002](docs/adr/0002-design-direction-tool-and-game.md), the UI is the tool, the cluster is the game
 ([design](docs/plans/stage-3-design.md), [plan](docs/plans/stage-3.md)). Next, Stage 4: a 3D cluster
 built from our concept, with a 2D map for everyone else ([design](docs/plans/stage-4-design.md),
-[plan](docs/plans/stage-4.md)). Progress:
+[plan](docs/plans/stage-4.md)). From [ADR 0007](docs/adr/0007-concept-is-the-design.md) the concept
+(`docs/concepts/cluster-3d-concept.html`) is the design, exactly: the rest of Stage 4 brings the colors,
+layout, terminal, panel, chips, and commands in line with it
+([inventory](docs/plans/concept-behavior-inventory.md), [gap audit](docs/plans/concept-gap-audit.md)). Progress:
 [`docs/STATUS.md`](docs/STATUS.md) · [project board](https://github.com/users/roarceus/projects/1) ·
 [changelog](CHANGELOG.md) (from v0.1.0).
 
@@ -42,8 +45,8 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
 | 2 — Design system and layout | 0.3.0   | Tokens, components, top bar, shorter plain view, dashboard shell (flagged), mobile cluster mode               |
 | 3 — Terminal engine          | 0.4.0   | `kubectl`-style commands, autocomplete, history, clickable output                                             |
 | 4 — 3D cluster               | 0.5.0   | 3D scene and 2D map of nodes and pods, boot sequence, pod interior, synced with the terminal                  |
-| 5 — Polish                   | 0.6.0   | Transitions, states, OG images, tap-first mobile cluster                                                      |
-| 6 — Game layer               | 0.7.0   | Self-healing pods, chaos mode, badges, easter eggs                                                            |
+| 5 — Polish                   | 0.6.0   | Transitions, states, OG images                                                                                |
+| 6 — Game layer               | 0.7.0   | The concept's delete, scale, chaos, and rollout; badges, easter eggs                                          |
 | 7 — Hardening                | 1.0.0   | Accessibility and performance passes, cross-browser checks, launch                                            |
 
 ### The terminal (Stage 3, in previews)
