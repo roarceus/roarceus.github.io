@@ -22,6 +22,12 @@ checks each sub-stage branch before its PR is marked ready.
 [Milestone: Stage 4 — 3D cluster](https://github.com/roarceus/roarceus.github.io/milestone/5), issues #97 to
 #109 (one per task) plus #81 (folded into Task 4).
 
+> **2026-12-01, [ADR 0007](../adr/0007-concept-is-the-design.md): the concept is the design.** The rest
+> of Stage 4 follows the concept exactly ([inventory](concept-behavior-inventory.md)). The tasks below
+> 4c-2 are replaced by the concept-alignment PRs in "Sub-stage 4c+" (planned in the
+> [gap audit](concept-gap-audit.md) §7); where a task's text below differs from the concept, the concept
+> wins.
+
 ## Global Constraints
 
 - three is pinned exactly at `0.187.0`; named imports from `three` and
@@ -430,8 +436,10 @@ Starts with a short proposal (timings, reduced-motion behavior) and waits for my
 - [x] #141: the seamless desk layout (one full-bleed grid split by 1px lines, as in the concept),
       before the boot, which plays inside it. The name row moved into the top bar too. Shipped in #142.
 - [x] #143: open on the about panel (`cluster-info`) with nothing selected, like the concept; changes
-      SPEC §9's after-boot selection. Before the boot.
-- [ ] 4c-3 (#105): the boot.
+      SPEC §9's after-boot selection. Before the boot. Shipped in #144.
+- [x] Concept alignment docs (this PR, closes #145): ADR 0007, the behavior inventory, the gap audit, SPEC
+      §4, §5, §7, §8, §9, §11, and this plan.
+- [ ] 4c-3 (#105): the boot, now as the concept's (moved after the alignment PRs; see "Sub-stage 4c+").
 
 > As built (4c-1, #133): `createClock` and `easeInOutCubic` in `src/lib/scene/motion.ts` (pure, TDD);
 > `glideCamera` in `scene3d/motion.ts`; `focusView` in `camera.ts` (0.8x the home distance for a node,
@@ -477,6 +485,27 @@ Starts with a short proposal (timings, reduced-motion behavior) and waits for my
 > `selected` and gains `profile.openToWork`; `preselectedRole` and the adapter's `initial` are gone.
 > Command examples (`help`, a bare `describe`) name my newest work role's node (`exampleNode`). The
 > hint leaves out "step inside a pod" until 4d ships it.
+
+## Sub-stage 4c+: concept alignment (ADR 0007)
+
+One PR per row, in order, each with its issue in "Stage 4 — 3D cluster" and acceptance criteria from the
+inventory. Each UI PR posts concept-vs-site screenshots at 1280x800 and 1024x700 and lists any deliberate
+difference. Split any that passes about 500 changed lines.
+
+- [ ] P1 tokens (#146): concept palette, `--cfg`, `--sec`, `--gold`, pills, scene colors, AA fixes.
+- [ ] P2 terminal and proportions (#147): full-width terminal, 360px panel, 120px output, the paging line,
+      the prompt row, the top bar.
+- [ ] P3 panel content and command output (#148): every panel view, the concept's output strings,
+      `about`, optional `kubectl`.
+- [ ] P4 chips, legend, crumbs (#149): ten two-line chips, the legend, crumbs, filter text, floating
+      label, health pill, Esc.
+- [ ] P5 scene motion (#150): real per-command packet routes (gap audit §8), the control-plane kubelet,
+      heartbeats (cordoned fainter), pulses, camera, lifts.
+- [ ] P6 phone stack (#151): scene (2D), panel, terminal in one column below the desk layout.
+- [ ] P7 the boot (#105), the concept's.
+- [ ] P8 interior commands (#106) and P9 the interior scene (#107), the concept's (sub-stage 4d below).
+- P10 to P13 (`delete pod`, `scale`, `chaos`, `rollout restart`) are planned in Stage 6 (#152,
+  #153, #154, #155), behind `chaosMode` (gap audit §8).
 
 ## Sub-stage 4d: pod interior
 

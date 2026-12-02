@@ -3,6 +3,9 @@
 My portfolio (I'm **Sohan Patil**, software engineer: DevOps / cloud / full stack).
 Theme: an interactive Kubernetes cluster. Visitors explore my career with `kubectl`-style
 commands or by clicking a live 3D cluster ([ADR 0005](adr/0005-3d-cluster-one-screen.md)). A plain, recruiter-friendly view is always one click away.
+The cluster view's look and behavior come from the concept, `docs/concepts/cluster-3d-concept.html`
+([ADR 0007](adr/0007-concept-is-the-design.md)); where this spec and the concept differ, the concept wins
+except for the ADR's listed exceptions. Changes to this spec are logged at the end (Changelog).
 
 This document is the source of truth. If something here conflicts with a quick instruction in chat,
 ask before deviating. Record any significant deviation as an ADR in `docs/adr/`.
@@ -85,7 +88,7 @@ Production-grade layout. New top-level folders or changes to this structure need
 │   ├── assets/                 # images processed by astro:assets
 │   ├── components/
 │   │   ├── ui/                 # primitives: Button, Badge, StatusPill, Panel, Table
-│   │   ├── layout/             # TopBar, Footer, Shell, BottomSheet
+│   │   ├── layout/             # TopBar, Footer, Shell
 │   │   ├── plain/              # plain-view sections (Astro components)
 │   │   ├── cluster/            # React island: map, nodes, pods, detail panel
 │   │   ├── terminal/           # React island: input, output renderer, chips
@@ -144,14 +147,15 @@ Production-grade layout. New top-level folders or changes to this structure need
 **Always-visible simple controls** (top bar on every page): name, `Plain view` / `Cluster view` toggle,
 `Resume`, `Contact`. These never hide behind interaction.
 
-**Mobile (< 768px):** default to the plain view layout on `/`, with a prominent `Launch cluster` button.
-The cluster experience on mobile is tap-first; typing is optional.
+**Phones and tablets (below the one-screen size):** `/` opens on the concept's stack: the 2D map, the
+detail panel, then the terminal with its chips, in one scrolling column ([ADR 0007](adr/0007-concept-is-the-design.md)).
+Everything is reachable by tapping; typing is optional. The plain view stays one tap away in the top bar.
 
 **No-JS:** `/` must show the hero and links to all sections without JavaScript.
 
 **One playground** ([ADR 0005](adr/0005-3d-cluster-one-screen.md)): with JavaScript on, the cluster view never
 sends visitors to another page. Command chips, table names, nodes, pods, and control plane components run
-their command in place: output in the terminal, details in the detail panel (the bottom sheet on phones).
+their command in place: output in the terminal, details in the detail panel (below the map on phones).
 On desktop the whole portfolio lives on one fixed screen: no page scroll, and no scrolling inside any panel
 (long content pages instead, see "Responsive and mobile requirements"). The URL follows along as `?run=<command>` (for example
 `/?run=kubectl+describe+pod+asktrace`) through the History API, so Back and Forward step through what was
@@ -169,17 +173,17 @@ Mobile is a first-class target, not an afterthought. Build mobile-first and scal
 
 - **Supported widths:** every page works from **320px** to **2560px** wide, portrait and landscape.
   Reference breakpoints: `sm 640`, `md 768`, `lg 1024`, `xl 1280`, `2xl 1536` (Tailwind defaults).
-- **Layouts per size:**
-  - < 768px: single column. `/` shows the plain layout with a `Launch cluster` button. The cluster mode is
-    tap-first: map on top, detail panel as a bottom sheet, terminal collapsed to a command-chip bar with an
-    optional expandable input.
-  - 768–1023px (tablet): map and detail panel stacked; terminal docked and collapsible.
-  - ≥ 1024px: full dashboard (3D scene + detail panel side by side, terminal docked at the bottom).
-  - **One fixed screen** from 1024×700 ([ADR 0005](adr/0005-3d-cluster-one-screen.md)): the dashboard fills the
-    window and nothing scrolls, neither the page nor any panel. The scene draws to fit its box; the detail
-    panel splits long content into pages (Previous, Next, `1 / 2`); the terminal shows only the latest result
-    and pages a long one like `less`. Smaller windows and browser zoom (1280×800 at 200% is 640×400) fall back
-    to the normal scrolling page, because content must never be cut off (WCAG 1.4.10). Print uses normal flow.
+- **Layouts per size** (the concept's, [ADR 0007](adr/0007-concept-is-the-design.md)):
+  - **Desk, from 1024x700:** one fixed screen ([ADR 0005](adr/0005-3d-cluster-one-screen.md)): the top bar;
+    the 3D scene (2D map without WebGL2) beside a 360px detail panel; the terminal full width underneath,
+    with a 120px output, the prompt, and the chips. Nothing scrolls, neither the page nor any panel: the
+    scene draws to fit its box, the panel splits long content into pages (Previous, `1 / 2`, Next), and the
+    terminal shows only the latest result and pages a long one (`-- more (1/2) -- Space for next page`).
+  - **Below that (phones, tablets, short windows, 200% zoom):** the concept's stack, one scrolling column:
+    the top bar, the 2D map (about 58% of the viewport height), the panel (min 420px tall, its content
+    in normal flow), then the terminal. Below 900px the top bar drops my title; below 560px it drops my
+    name too. The concept switches at 900px; we switch at the one-screen size so content is never cut off
+    (WCAG 1.4.10). Print uses normal flow.
 - **No horizontal page scroll at any width.** Wide content (tables, YAML, code) scrolls inside its own container.
   Terminal tables reflow or switch to a stacked "card" format on narrow screens.
 - **Touch:** tap targets ≥ 44×44px with adequate spacing; nothing depends on hover (hover only enhances);
@@ -201,48 +205,62 @@ Mobile is a first-class target, not an afterthought. Build mobile-first and scal
 
 ## 5. Design system
 
-Dark only. Clean, credible, "real tool" look (think Lens, Grafana, k9s), not hacker-movie neon.
-No glow effects, no heavy gradients. One accent color, used with restraint.
+**The concept is the design** ([ADR 0007](adr/0007-concept-is-the-design.md)). Its colors, type, sizes, and
+proportions are the spec; the [gap audit](plans/concept-gap-audit.md) lists the few values we change to pass
+WCAG AA and why. Dark only. A real tool look (think Lens, Grafana, k9s), not hacker-movie neon.
 
 **The UI is the tool, the cluster is the game** ([ADR 0002](adr/0002-design-direction-tool-and-game.md)).
-Everything above applies to the chrome: top bar, panels, tables, terminal, plain view, forms, and content
-pages. Flair is allowed only inside the cluster scene (`src/components/cluster/`, `src/components/game/`).
-That means subtle status-driven glow on pods and packets, motion, 3D (Stage 4, ADR 0005), and game mechanics. It
-uses the `--scene-*` tokens, and a test keeps them and glow effects out of everything else.
+The chrome (top bar, panel, terminal, plain view, forms, content pages) has no glow and no gradients.
+Flair lives only in the scene (`src/components/cluster/`, `src/components/game/`): motion, 3D, packets, and
+game mechanics, using the `--scene-*` tokens, and a test keeps those out of everything else.
 
-**Starting palette** (tune freely, but every text/background pair must pass WCAG AA; document final values):
+**Palette** (the concept's `:root`; our token names; every text pair passes AA):
 
-| Token | Value | Use |
-|---|---|---|
-| `--bg` | `#0A0E14` | Page background |
-| `--surface-1` | `#111722` | Panels, cards |
-| `--surface-2` | `#18202E` | Raised elements, terminal |
-| `--border` | `#243044` | Hairlines |
-| `--text` | `#E6EDF3` | Primary text |
-| `--text-muted` | `#8B98A9` | Secondary text |
-| `--accent` | `#326CE5` | Kubernetes blue: selection, focus, links |
-| `--accent-soft` | `#5B8DEF` | Accent on dark surfaces where `#326CE5` is too dim for text |
-| `--status-running` | `#3FB950` | Running / success |
-| `--status-pending` | `#D29922` | Pending / in progress |
-| `--status-failed` | `#F85149` | CrashLoopBackOff / error |
-| `--status-completed` | `#8B98A9` | Completed |
+| Token | Concept name | Value | Use |
+|---|---|---|---|
+| `--bg` | `--bg` | `#0A0E14` | Page background, inputs |
+| `--surface-1` | `--surface` | `#111823` | Panel, terminal, top bar |
+| `--surface-2` | `--surface-2` | `#162030` | Hover, floating label |
+| `--border` | `--line` | `#243145` | Hairlines between areas |
+| `--border-strong` | `--line-2` | `#33435C` | Button and chip outlines (inputs use `#606C80`, AA) |
+| `--text` | `--text` | `#E7EDF5` | Primary text |
+| `--text-muted` | `--muted` | `#97A5B8` | Secondary text, echo lines |
+| `--accent` | `--accent` | `#3D7BFF` | Mark, bars, borders (primary button fill `#3870E8`, AA) |
+| `--accent-soft` | `--accent-soft` | `#8FB3FF` | Links, row buttons, prompt, focus ring |
+| `--status-running` | `--ok` | `#3FB950` | Running, success |
+| `--status-pending` | `--warn` | `#E3A12F` | Creating, Pending, hints |
+| `--status-failed` | `--bad` | `#F2554B` | CrashLoopBackOff, Terminating, errors |
+| `--status-completed` | `--done` | `#9AABC3` | Completed |
+| `--cfg` | `--cfg` | `#2FBF8F` | ConfigMaps, skill selectors |
+| `--sec` | `--sec` | `#A594F9` | Secrets, decoded text |
+| `--gold` | `--gold` | `#D9B85C` | Certificates and awards |
+
+Pills: ok `#7FE29D` on `#11301C`, bad `#FF9A92` on `#3A1414`. Scene colors: the
+[behavior inventory](plans/concept-behavior-inventory.md) §4.
 
 **Status colors are the site's state language.** Use them consistently: project status, cluster health,
-chaos mode, form validation, build badges.
+chaos, form validation.
 
-**Typography:** JetBrains Mono for anything "system" (labels, terminal, tables, metadata, nav).
-Inter for reading content (descriptions, about, updates). Keep a clear type scale in tokens.
+**Typography:** JetBrains Mono for anything "system" (labels, terminal, tables, metadata, eyebrows, kv),
+Inter for reading (titles, prose, chip labels). Sizes from the concept: body 14px/1.5, panel title 600
+19px, prose 13.5px, eyebrows, kv, rows, and crumbs 12px mono, terminal output 12.5px/1.6, input 14px
+(16px on touch, so iOS doesn't zoom), buttons 13px, pills 12px, labels, legend, and skill chips 11px,
+a chip's command line 10.5px. Sizes in rem so 200% zoom works.
 
-**Motion:** purposeful and quick (150–300ms for UI, longer only for the boot sequence).
-With `prefers-reduced-motion`, skip the boot animation and use fades or no animation.
+**Targets:** every control has a 44x44px hit area. Where the concept draws it smaller, the drawn size
+stays and the hit area grows invisibly (gap audit §6).
+
+**Motion:** quick for UI (150 to 300ms); the scene's timings are the concept's (inventory §4 to §7).
+With `prefers-reduced-motion`: no boot, packets, heartbeats, pulses, or glides; every state change lands
+at once.
 
 **Trademarks:** the Kubernetes name and logo belong to the Linux Foundation / CNCF. Use "Kubernetes" and
 `kubectl` descriptively, but never use the official Kubernetes logo (the helm wheel) or a close copy as the
-site's logo, favicon, or branding. Design an original mark (e.g. a hexagon/node motif with my initials).
-Same for cloud provider logos: only in a skills/tech context, never as branding.
+site's logo, favicon, or branding. Our mark is an original hexagon. Same for cloud provider logos: only in
+a skills/tech context, never as branding.
 
-**Accuracy matters:** terminal output must look like real `kubectl` output (column alignment,
-uppercase headers, `AGE` style values, realistic error messages). Infra engineers will notice.
+**Accuracy matters:** terminal output must look like real `kubectl` output (aligned columns, uppercase
+headers, realistic errors). The concept's strings are the spec; where it's terse, it stays terse.
 
 ---
 
@@ -287,7 +305,7 @@ Collections (adjust fields as needed, but keep this shape):
 Full table: [ADR 0005](adr/0005-3d-cluster-one-screen.md) §5. Every kind of content has a thing in the scene, a
 view in the panel, and a real command.
 - **Cluster** = Sohan's career. Name: `sohan-cluster`. The **control plane** (apiserver, etcd, scheduler,
-  controller-manager) sits in the middle and animates real request flows. In the terminal they are the
+  controller-manager, and a kubelet that runs them) sits in the middle and animates real request flows. In the terminal they are the
   kubeadm static pods in `kube-system` (`etcd-control-plane` and so on; short names work too).
 - **Nodes** = organizations/eras, drawn as hexagon platforms: `capgemini`, `northeastern`, `mastercontrol`
   (labels: `role=work|education|teaching`). A node is declared by the `node` field of an experience or
@@ -306,54 +324,49 @@ view in the panel, and a real command.
 - Real achievements = `achievements` resource, shown as markers on their node. Game unlocks = **badges**
   (different word on purpose).
 
-### Commands (v1)
-`k` is an alias for `kubectl`. Unknown commands get a realistic error plus a suggestion (`did you mean ...?`).
+### Commands
+`kubectl ` and `k ` are optional (`get nodes` works). The full list, with every output line, tone, and
+effect on the scene, panel, camera, and packets, is the
+[behavior inventory](plans/concept-behavior-inventory.md) §1; that file is the spec for commands. In short:
 
 | Command | Result |
 |---|---|
-| `help`, `kubectl --help` | Friendly command list with clickable entries |
-| `kubectl cluster-info` | About me |
-| `kubectl get nodes` | Career eras table; map highlights nodes |
-| `kubectl get experience` | Roles table |
-| `kubectl describe node <name>` | Role details in the detail panel |
-| `kubectl get pods -n projects` / `kubectl get projects` | Projects table |
-| `kubectl describe pod <slug>` | Project details |
-| `kubectl get pods -o wide` | Projects with node and tech columns |
-| `kubectl get <resource> -o yaml` | Raw YAML of the content entry |
-| `kubectl top skills` | Skills with usage bars |
-| `kubectl get certificates` | Certifications (CKA and CKAD show `in-progress`) |
-| `kubectl get achievements` | Achievements |
-| `kubectl logs updates` (`-f` streams them in) | Latest updates |
-| `kubectl get events` | Combined timeline (roles, projects, updates), newest first |
-| `kubectl apply -f contact.yaml` | Contact form styled as a YAML manifest |
-| `kubectl port-forward github` / `linkedin` | Opens the link |
-| `kubectl config use-context plain` | Switches to plain view |
-| `kubectl version` | Site version from `package.json` + build commit SHA |
-| `kubectl get all` | Overview of everything |
-| `kubectl get pods -n kube-system` | The control plane's static pods |
-| `kubectl describe pod <component> -n kube-system` | What a control plane component does here |
-| `kubectl get cs` | Component health, after kubectl's deprecation warning |
-| `kubectl describe certificate <id>` / `achievement <id>` | One certification or achievement |
-| `kubectl get pods -l skill=<name> -n projects` | Pods that used a skill; the map lights them up |
-| `clear`, Ctrl+L | Clear terminal |
+| `help` | The concept's five lines |
+| `about`, `cluster-info` | About me; panel back to the about view; camera home |
+| `get nodes` | Nodes table (`control-plane` first); panel: experience and education |
+| `get pods -n projects`, `get projects` | Pods table; panel: projects |
+| `get pods -l skill=<name>` | Matching pods; the scene lights them; panel: the skill |
+| `top skills` | Top 12 skills with `#` bars; panel: skills with bars |
+| `get certificates`, `describe certificate <id>` | Certifications (CKA and CKAD `in-progress`) |
+| `get achievements`, `describe achievement <id>` | Achievements; their nodes pulse |
+| `logs updates`, `get events` | Updates, newest first; their nodes pulse |
+| `describe node <name>`, `describe pod <slug or component>` | One line in the terminal, details in the panel |
+| `apply -f contact.yaml` | Contact form as a YAML manifest in the panel (it really sends) |
+| `config use-context plain` | Goes to `/plain/` |
+| `exec -it <pod> -- sh`, `exit`, and inside: `get configmap`, `get secret`, `decode <slug>`, `describe svc`, `get events` | The pod interior ("Inside a pod" above) |
+| `delete pod`, `scale deploy/<pod> --replicas=1..4`, `chaos start`, `rollout restart deploy/<pod>` | Game commands (section 8) |
+| `clear`, Ctrl+L | Clear the terminal |
 
-**Scene commands** ([ADR 0005](adr/0005-3d-cluster-one-screen.md)), added with the stage that needs them:
-the rows above marked by the control plane, certificates, achievements, and skills (Stage 4, done in 4a);
-`exec -it <pod> -- sh`, `exit`, and inside a pod `get configmap`, `get secret` (with a decode step),
-`describe svc`, `get events --for pod/<slug>` (Stage 4, the pod interior); `delete pod`, `scale`,
-`rollout restart` (Stage 6, with self-healing and chaos).
+Unknown commands print `error: unknown command "<words>"` and `Did you mean this? kubectl <closest>`.
+Every command's packet route is real Kubernetes (reads stop at etcd; only `exec` and `logs` reach a
+kubelet; writes run the controller loop; local commands send none): gap audit §8, ADR 0007 exception 6.
+Commands we shipped before ADR 0007 that the concept lacks (`version`, `port-forward`, `get all`, `get cs`,
+`get experience`, `-o wide|yaml`, `logs -f`) keep working; `help` doesn't list them (gap audit §8).
 
 ### Terminal behavior
-- History (Up/Down), Tab autocomplete for commands, resources, and slugs.
-- Clickable output: names in tables open details; links are real links.
-- Command chips under the input (`get experience`, `get pods -n projects`, `top skills`, `help`); clicking runs the command visibly.
-- Clicking anything in the scene types and runs the equivalent command in the terminal (shows visitors the
-  CLI), glides the camera to it, and shows a floating label on the selected pod.
-- On the one-screen desktop layout the output shows only the latest result; a long result pages
-  (`-- more (1/2) --`, Space or Next), and Up/Down bring back earlier commands.
-- Nothing in the terminal or on the map loads a new page (see "One playground" in section 4); an e2e test
-  fails if clicking a chip, a table name, a node, or a pod navigates away.
-- Output region uses `aria-live="polite"`; input is a real labeled `<input>`; full keyboard support.
+- History (Up/Down); Tab completion stays as an extra.
+- Ten two-line chips under the input (About, Experience, Projects, Skills, Certifications, Achievements,
+  Updates, Step inside a pod, Break something, Self-heal), each showing its `kubectl` command; clicking runs
+  it visibly. A chip whose feature hasn't shipped stays hidden behind its flag.
+- Clicking anything in the scene runs its command in the terminal, glides the camera to it, and shows a
+  floating label on a selected pod. A double click on a pod steps inside it. Esc leaves a pod, else clears
+  the skill filter, else goes back to the about view.
+- On the desk layout the output shows only the latest result; a long result pages
+  (`-- more (1/2) -- Space for next page`; Space outside the input shows the next page).
+- Nothing in the terminal or the scene loads a new page (see "One playground" in section 4); an e2e test
+  fails if clicking a chip, a row, a node, or a pod navigates away.
+- Output region uses `aria-live="polite"`; input is a real labeled `<input>`; full keyboard support,
+  including a keyboard list of every scene object.
 
 ### Architecture
 - `src/lib/commands/`: a registry where each command is one module (`name`, `aliases`, `parse`, `run`, `complete`).
@@ -364,22 +377,30 @@ the rows above marked by the control plane, certificates, achievements, and skil
 
 ## 8. Game layer (Stage 6)
 
-- **Self-healing:** `kubectl delete pod <slug>` makes the pod terminate and restart (`Terminating` → `ContainerCreating` → `Running`) with the ReplicaSet recreating it.
-- **Chaos mode:** a toggle (and `kubectl chaos start`) breaks a random pod (`CrashLoopBackOff`, `ImagePullBackOff`, `OOMKilled`). The visitor fixes it with real-ish troubleshooting (`describe`, `logs`, `rollout restart`), with a hint system. Mini CKA-style puzzles.
+As in the concept (inventory §6), behind `chaosMode` until it ships:
+- **Self-healing:** `delete pod <slug>` on a Ready node: the pod terminates and shrinks, the request goes
+  through the controller-manager, the scheduler, and the kubelet, and it comes back
+  (`Terminating` → `ContainerCreating` → `Running`).
+- **Chaos:** the `Break something` chip (`chaos start`) puts a random pod in `CrashLoopBackOff`; the health
+  pill turns red; `rollout restart deploy/<slug>` fixes it.
+- **Scale:** `scale deploy/<slug> --replicas=1..4` adds or removes replica pods on the same node.
 - **Badges:** unlock for exploring (first command, viewed all nodes, survived chaos, found an easter egg). Show "cluster explored: N%". Persist in `localStorage` (wrapped in try/catch).
-- **Easter eggs:** `sudo` (polite refusal), `rm -rf /` (admission webhook denies it), `kubectl get secrets` (playful refusal), `vim` (the exit joke), `k9s`, `whoami`, `exit` (cluster stays up).
+- **Easter eggs:** `sudo` (polite refusal), `rm -rf /` (admission webhook denies it), `kubectl get secrets` (playful refusal), `vim` (the exit joke), `k9s`, `whoami`.
 - Keep the humor light. The content is the point; the game is the garnish.
 
 ---
 
 ## 9. Boot sequence (Stage 4)
 
-On first load of `/` (not on mobile, not with reduced motion): about 2–3 seconds of the 3D cluster coming
-up: the control plane, then nodes joining (`NotReady` → `Ready`) and pods starting, with a few terminal lines. Skippable with any key or click,
-and skipped on repeat visits within a session. The page must be usable immediately: content is never
-blocked behind the animation. The page opens on the about panel (`kubectl cluster-info`: who I am and the
-cluster's counts) with nothing selected, and the boot keeps it, so passive visitors see content (changed in
-Stage 4, #143, as in the concept; it used to auto-select the most recent role).
+As in the concept (inventory §7): on load of the desk layout with the 3D scene, the control plane rises,
+then the components, the nodes, and the pods (about 2 seconds), while the terminal streams
+`$ kubectl get nodes --watch`, one line every 400 ms (`control-plane`, each node `Ready` or
+`Ready,SchedulingDisabled`, `pods <n> scheduled`, `cluster sohan-cluster Ready`). Then it prints
+`$ kubectl cluster-info`, `Kubernetes control plane is running`, and
+`Try a chip below, or double-click a pod to step inside it`. The `Skip boot` button, a press on the scene,
+or running any command skips it. The about panel shows from the first frame, and nothing is blocked
+behind the animation. No boot with reduced motion, with `?run=`, on the 2D map, or on a repeat visit in
+the same session (gap audit §8).
 
 ---
 
@@ -464,7 +485,7 @@ Stage 4, #143, as in the concept; it used to auto-select the most recent role).
     with baselines committed. Intentional UI changes update baselines in the same PR.
   - **Runtime errors fail tests:** every e2e test fails on any uncaught exception or `console.error`.
 - **Component tests**: Vitest + React Testing Library (happy-dom) for the islands: terminal input, history, autocomplete,
-  output rendering, chips, map selection, detail panel, bottom sheet, contact form validation and error states.
+  output rendering, chips, map selection, detail panel, contact form validation and error states.
   Query by role and label (as a user would), not by class names.
 - **Content tests**: schema validation runs at build, plus tests that every project's `node` points to a real
   experience entry, slugs are unique, dates are ordered, and all internal links resolve.
@@ -645,20 +666,24 @@ at least 1024×700 with WebGL: hexagon nodes, pods, the control plane, cordoned 
 certificates and achievement markers, request packets and kubelet heartbeats, selection with camera glide and
 a floating label, skills as label selectors, the boot sequence (section 9), going inside a pod (`exec`:
 container, ConfigMap, Secret, Service, Events), and two-way sync with the terminal, panel, and `?run=` URL.
+From [ADR 0007](adr/0007-concept-is-the-design.md) the whole page matches the concept: tokens, the terminal
+and proportions, panel content, chips, legend, crumbs, scene motion, and the phone stack, in the PRs
+planned in the [gap audit](plans/concept-gap-audit.md) §7.
 Built with plain three.js (chosen in the [Stage 4 design](plans/stage-4-design.md)). A 2D
 map with the same data is the fallback for phones, tablets, and browsers without WebGL, and replaces the Stage
 2 placeholder cards (nodes sized to their pods, no empty boxes from 768px to 2560px). Likely split into
 several PRs at planning. **Done when:** everything in the scene is clickable and keyboard reachable (an
 accessible list mirrors it), clicks echo commands in the terminal, nothing on the one-screen layout scrolls,
-and the phone and plain-view budgets are unchanged.
+the page matches the concept side by side at 1280x800 and 1024x700 (differences only where the gap audit
+allows them), and the phone and plain-view budgets are unchanged.
 
 ### Stage 5 — Polish → v0.6.0
-Transitions, empty/loading/error states, OG images, mobile tap-first cluster mode. (The boot sequence and
-the pod dive moved into Stage 4 with its design.)
+Transitions, empty/loading/error states, OG images. (The boot sequence and the pod dive moved into Stage 4
+with its design; the phone layout became the concept's stack in Stage 4, ADR 0007.)
 
 ### Stage 6 — Game layer → v0.7.0
-Self-healing with the full reconciliation loop in the scene (delete, controller-manager, scheduler, kubelet,
-Running), chaos mode, a visible `kubectl scale`, badges, easter eggs (section 8), GoatCounter command events.
+The concept's game commands (section 8, gap audit P10 to P13): `delete pod` with self-healing, `scale`,
+`chaos start`, and `rollout restart`; then badges, easter eggs, and GoatCounter command events.
 
 ### Stage 7 — Hardening → v1.0.0
 Full accessibility audit, performance pass, cross-browser check (Chrome, Firefox, Safari, mobile Safari),
@@ -679,3 +704,13 @@ A guided tour ("Take the 60-second tour"), visitor rank (Intern to Cluster Admin
 ### Stage 10 — Incidents → v1.2.0
 A timed incident mini-game (best time stored locally), a hidden namespace (the control plane itself is visible from Stage 4), and optional sound
 effects (off by default).
+
+---
+
+## Changelog
+
+- **2026-12-01** ([ADR 0007](adr/0007-concept-is-the-design.md)): the concept became the design. Rewrote
+  section 5 (concept palette and type, AA fixes), section 7 (commands and terminal behavior from the
+  concept), section 8 (the concept's game commands), section 9 (the concept's boot), the phone and
+  responsive rules in section 4 (the concept's stack replaces plain-first phones and the bottom sheet),
+  and the Stage 4 to 6 scope in section 11.
