@@ -10,43 +10,43 @@ Checked against `main` at `5900532` (v0.4.0 plus #144) on 2026-12-01, with scree
 `src/styles/tokens.css` against the concept's `:root` (`L11`). Names stay ours (components already use them);
 values move to the concept's.
 
-| Concept         | Value                  | Ours today                  | Value                           | Mark                                             | PR  |
-| --------------- | ---------------------- | --------------------------- | ------------------------------- | ------------------------------------------------ | --- |
-| `--bg`          | `#0a0e14`              | `--bg`                      | `#0a0e14`                       | shipped                                          |     |
-| `--surface`     | `#111823`              | `--surface-1`               | `#111722`                       | different                                        | P1  |
-| `--surface-2`   | `#162030`              | `--surface-2`               | `#18202e`                       | different                                        | P1  |
-| `--line`        | `#243145`              | `--border`                  | `#243044`                       | different                                        | P1  |
-| `--line-2`      | `#33435c`              | `--border-strong`           | `#5f6d85`                       | different (AA, see §6)                           | P1  |
-| `--text`        | `#e7edf5`              | `--text`                    | `#e6edf3`                       | different                                        | P1  |
-| `--muted`       | `#97a5b8`              | `--text-muted`              | `#8b98a9`                       | different                                        | P1  |
-| `--accent`      | `#3d7bff`              | `--accent`                  | `#326ce5`                       | different (AA, see §6)                           | P1  |
-| `--accent-soft` | `#8fb3ff`              | `--accent-soft`             | `#5b8def`                       | different                                        | P1  |
-| `--ok`          | `#3fb950`              | `--status-running`          | `#3fb950`                       | shipped                                          |     |
-| `--warn`        | `#e3a12f`              | `--status-pending`          | `#d29922`                       | different                                        | P1  |
-| `--bad`         | `#f2554b`              | `--status-failed`           | `#f85149`                       | different                                        | P1  |
-| `--done`        | `#9aabc3`              | `--status-completed`        | `#8b98a9`                       | different                                        | P1  |
-| `--cfg`         | `#2fbf8f`              | none                        |                                 | missing                                          | P1  |
-| `--sec`         | `#a594f9`              | none                        |                                 | missing                                          | P1  |
-| `--gold`        | `#d9b85c`              | `--scene-gold` (scene only) | `#d9b85c`                       | different (chrome needs it: cert labels, legend) | P1  |
-| pill ok         | `#7fe29d` on `#11301c` | running pill                | `--status-running` on `#0f2a17` | different                                        | P1  |
-| pill bad        | `#ff9a92` on `#3a1414` | failed pill                 | `--status-failed` on `#3a1414`  | different (text)                                 | P1  |
-| primary hover   | `#2f6aea`              |                             |                                 | different                                        | P1  |
-| stage bg        | `#0d121a`              | `--scene-bg`                | `#0d121a`                       | shipped                                          |     |
+| Concept         | Value                  | Ours today                  | Value                           | Mark                 | PR  |
+| --------------- | ---------------------- | --------------------------- | ------------------------------- | -------------------- | --- |
+| `--bg`          | `#0a0e14`              | `--bg`                      | `#0a0e14`                       | shipped              |     |
+| `--surface`     | `#111823`              | `--surface-1`               | `#111722`                       | shipped (P1)         | P1  |
+| `--surface-2`   | `#162030`              | `--surface-2`               | `#18202e`                       | shipped (P1)         | P1  |
+| `--line`        | `#243145`              | `--border`                  | `#243044`                       | shipped (P1)         | P1  |
+| `--line-2`      | `#33435c`              | `--border-strong`           | `#5f6d85`                       | shipped (P1, AA fix) | P1  |
+| `--text`        | `#e7edf5`              | `--text`                    | `#e6edf3`                       | shipped (P1)         | P1  |
+| `--muted`       | `#97a5b8`              | `--text-muted`              | `#8b98a9`                       | shipped (P1)         | P1  |
+| `--accent`      | `#3d7bff`              | `--accent`                  | `#326ce5`                       | shipped (P1, AA fix) | P1  |
+| `--accent-soft` | `#8fb3ff`              | `--accent-soft`             | `#5b8def`                       | shipped (P1)         | P1  |
+| `--ok`          | `#3fb950`              | `--status-running`          | `#3fb950`                       | shipped              |     |
+| `--warn`        | `#e3a12f`              | `--status-pending`          | `#d29922`                       | shipped (P1)         | P1  |
+| `--bad`         | `#f2554b`              | `--status-failed`           | `#f85149`                       | shipped (P1)         | P1  |
+| `--done`        | `#9aabc3`              | `--status-completed`        | `#8b98a9`                       | shipped (P1)         | P1  |
+| `--cfg`         | `#2fbf8f`              | none                        |                                 | shipped (P1)         | P1  |
+| `--sec`         | `#a594f9`              | none                        |                                 | shipped (P1)         | P1  |
+| `--gold`        | `#d9b85c`              | `--scene-gold` (scene only) | `#d9b85c`                       | shipped (P1)         | P1  |
+| pill ok         | `#7fe29d` on `#11301c` | running pill                | `--status-running` on `#0f2a17` | shipped (P1)         | P1  |
+| pill bad        | `#ff9a92` on `#3a1414` | failed pill                 | `--status-failed` on `#3a1414`  | shipped (P1)         | P1  |
+| primary hover   | `#2f6aea`              |                             |                                 | shipped (P1)         | P1  |
+| stage bg        | `#0d121a`              | `--scene-bg`                | `#0d121a`                       | shipped              |     |
 
 **Scene colors** (`scene3d/palette.ts`, `--scene-*` tokens):
 
-| Item                                                                                                     | Concept                           | Ours                              | Mark      | PR  |
-| -------------------------------------------------------------------------------------------------------- | --------------------------------- | --------------------------------- | --------- | --- |
-| platform, control plane, components, kubelet, links, ground, grid, gold, cordoned edge, pod edge, lights | as inventory §4                   | same values                       | shipped   |     |
-| platform selected                                                                                        | `#0f2a5c`                         | `#0e2350`                         | different | P1  |
-| platform edge                                                                                            | `#34445e`                         | `#2e3a4f`                         | different | P1  |
-| edge selected                                                                                            | `#5b8fff`                         | accent                            | different | P1  |
-| component selected emissive                                                                              | `#2a55c8`                         | check in P1                       | different | P1  |
-| Completed / Pending / Failed pods                                                                        | `#9aabc3` / `#e3a12f` / `#f2554b` | `#8b98a9` / `#d29922` / `#f85149` | different | P1  |
-| packets                                                                                                  | `#7aa7ff`                         | `#5b8def`                         | different | P1  |
-| heartbeats                                                                                               | `#3f6e52`                         | fainter packet color              | different | P5  |
-| filter match                                                                                             | emissive `#0f5a3e`, others 12%    | accent glow 0.3, others 25%       | different | P5  |
-| fog                                                                                                      | 48 to 90                          | 1.1x to 2x distance               | different | P5  |
+| Item                                                                                                     | Concept                           | Ours                              | Mark         | PR  |
+| -------------------------------------------------------------------------------------------------------- | --------------------------------- | --------------------------------- | ------------ | --- |
+| platform, control plane, components, kubelet, links, ground, grid, gold, cordoned edge, pod edge, lights | as inventory §4                   | same values                       | shipped      |     |
+| platform selected                                                                                        | `#0f2a5c`                         | `#0e2350`                         | shipped (P1) | P1  |
+| platform edge                                                                                            | `#34445e`                         | `#2e3a4f`                         | shipped (P1) | P1  |
+| edge selected                                                                                            | `#5b8fff`                         | accent                            | shipped (P1) | P1  |
+| component selected emissive                                                                              | `#2a55c8`                         | check in P1                       | shipped (P1) | P1  |
+| Completed / Pending / Failed pods                                                                        | `#9aabc3` / `#e3a12f` / `#f2554b` | `#8b98a9` / `#d29922` / `#f85149` | shipped (P1) | P1  |
+| packets                                                                                                  | `#7aa7ff`                         | `#5b8def`                         | shipped (P1) | P1  |
+| heartbeats                                                                                               | `#3f6e52`                         | fainter packet color              | different    | P5  |
+| filter match                                                                                             | emissive `#0f5a3e`, others 12%    | accent glow 0.3, others 25%       | different    | P5  |
+| fog                                                                                                      | 48 to 90                          | 1.1x to 2x distance               | different    | P5  |
 
 ## 2. Typography
 
@@ -62,7 +62,7 @@ Same families (Inter, JetBrains Mono); ours are self-hosted variable fonts (exce
 | input                       | mono 14px                      | mono 14px (16px rule on phones) | shipped (see §6)  |     |
 | chips                       | 12.5px label + 10.5px command  | one line mono 14px              | different         | P4  |
 | buttons                     | 13px (pager 12px)              | mono 14px semibold              | different         | P2  |
-| pills                       | mono 500 12px                  | text-xs                         | different         | P1  |
+| pills                       | mono 500 12px                  | text-xs                         | shipped (P1)      | P1  |
 | labels, legend, skill chips | mono 11px (certs 10px)         | text-xs 12px                    | different         | P4  |
 | brand / name                | mono 500 15px / Inter 600 16px | similar, name text-base         | different (check) | P2  |
 

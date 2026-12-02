@@ -492,7 +492,7 @@ One PR per row, in order, each with its issue in "Stage 4 — 3D cluster" and ac
 inventory. Each UI PR posts concept-vs-site screenshots at 1280x800 and 1024x700 and lists any deliberate
 difference. Split any that passes about 500 changed lines.
 
-- [ ] P1 tokens (#146): concept palette, `--cfg`, `--sec`, `--gold`, pills, scene colors, AA fixes.
+- [x] P1 tokens (#146, this PR): concept palette, `--cfg`, `--sec`, `--gold`, pills, scene colors, AA fixes.
 - [ ] P2 terminal and proportions (#147): full-width terminal, 360px panel, 120px output, the paging line,
       the prompt row, the top bar.
 - [ ] P3 panel content and command output (#148): every panel view, the concept's output strings,
