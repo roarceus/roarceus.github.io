@@ -505,7 +505,8 @@ difference. Split any that passes about 500 changed lines.
         `get-contexts` and `use-context cluster` opens the plain view for real; certificates are
         READY `False` until issued. Extras (§5 of the gap audit) and kubectl's NotFound errors stay.
   - [ ] P3b (#160) panel views: inventory §3, each command's panel effect, contact form strings, pager,
-        no footer or status line under the panel.
+        no footer or status line under the panel. GitHub and LinkedIn links stay on the dashboard
+        (my call, 2026-12-02: `cluster-info` no longer prints them), placed with the P3b design.
 - [ ] P4 chips, legend, crumbs (#149): ten two-line chips, the legend, crumbs, filter text, floating
       label, health pill, Esc.
 - [ ] P5 scene motion (#150): real per-command packet routes (gap audit §8), the control-plane kubelet,
