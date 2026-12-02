@@ -9,31 +9,25 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md);
 [milestone](https://github.com/roarceus/roarceus.github.io/milestone/5). The dashboard stays behind
 `clusterDashboard`, the scene behind `cluster3d` (both on in previews).
 
-- **Done:** 4a (#97 to #101), 4b (#116, #117, #121, #126, #129, #130), 4c-1 (#133), 4c-2 (#135, fixes #137,
-  #140), the seamless desk (#142), the about panel default (#144, closed #143).
-- **Direction change (my call, 2026-12-01, [ADR 0007](adr/0007-concept-is-the-design.md)):** the site must
-  match `docs/concepts/cluster-3d-concept.html` exactly, with a few exceptions (personal node, AA and 44px,
-  phones get the concept's stack with the 2D map, fake things stay real). What the concept does:
-  [`plans/concept-behavior-inventory.md`](plans/concept-behavior-inventory.md). What differs and which PR
-  fixes it: [`plans/concept-gap-audit.md`](plans/concept-gap-audit.md). SPEC §4, §5, §7, §8, §9, §11 rewritten.
-- **Shipped:** the alignment docs (#156, closed #145).
-- **In review:** P1 tokens (#146): concept palette under our names, AA fix tokens `--primary` and
-  `--border-input`, pill and kind tokens (`--cfg`, `--sec`, `--gold`), scene selection colors.
+- **Done:** 4a, 4b, 4c-1 (#133), 4c-2 (#135), the seamless desk (#142), the about panel default (#144).
+- **Direction ([ADR 0007](adr/0007-concept-is-the-design.md)):** match `docs/concepts/cluster-3d-concept.html`
+  exactly, with a few exceptions. What it does: [inventory](plans/concept-behavior-inventory.md); what
+  differs and which PR fixes it: [gap audit](plans/concept-gap-audit.md).
+- **Shipped:** the alignment docs (#156, closed #145); P1 tokens (#157, closed #146): concept palette,
+  AA fix tokens `--primary` and `--border-input`, `--cfg`, `--sec`, `--gold`, scene selection colors.
+- **In review:** P2 terminal and proportions (#147): the concept's grid (360px panel, full-width
+  terminal), 120px paged output (Space from anywhere but a control), `$` + input prompt row, the
+  concept top bar (36px buttons, 44px hit areas, no icons, no Open to work pill), dashboard type.
 
 ## Next steps
 
-1. P1 tokens (#146), P2 terminal and proportions (#147), P3 panel content and output (#148), P4 chips,
-   legend, crumbs (#149), P5 scene motion (#150), P6 phone stack (#151); then the boot (#105), interior
-   commands (#106), interior scene (#107), then #108 and #109.
-2. Stage 6: delete (#152), scale (#153), chaos (#154), rollout (#155), behind `chaosMode`.
-3. Carried over: sitemap in Search Console, share card check, uptime monitor (M10), TypeScript 7 (#123),
-   link-check false alarms (#134).
+1. P3 panel (#148), P4 chips, legend, crumbs (#149), P5 scene motion (#150), P6 phone stack (#151);
+   then #105, #106, #107, #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
+2. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
 ## Open questions
 
-All seven from the gap audit are decided (§8, ADR 0007 exceptions 6 to 8): Resume stays; Home, the stage
-header, the top-bar Open to work pill, Copy link, and the panel footer go; extra commands stay; real
-per-command packet routes; a control-plane kubelet. Still open: older project dates in
+Gap audit §8 is all decided (ADR 0007 exceptions 6 to 8). Still open: older project dates in
 `docs/content-review.md`; global `~/.npmrc` uses `http://`.
 
 ## Gotchas
@@ -41,9 +35,11 @@ per-command packet routes; a control-plane kubelet. Still open: older project da
 - Every UI PR now posts concept-vs-site screenshots at 1280x800 and 1024x700. Headless Playwright with
   `--use-angle=swiftshader` renders both; the concept fetches three.js r128 (cdnjs, jsdelivr, SRI) and
   Google Fonts (approved 2026-12-01). Our three 0.187 can't stand in: it has no `examples/js` globals.
-- Commit from Git Bash with a heredoc and `git commit -F`; run `eval "$(fnm env --shell bash)"` in the same
-  call or husky can't find pnpm. Write Python edit scripts with the Write tool (bash heredocs with quotes
-  broke twice), and use raw strings for regexes.
+- Commit from Git Bash with `git commit -F`; run `eval "$(fnm env --shell bash)"` in the same call or husky
+  can't find pnpm. If commitlint rejects a message (body lines max 100; check with `awk 'length>100'`),
+  the next `git add` + commit sweeps both changes in: check `git log` and redo. Write Python edit scripts
+  with the Write tool, raw strings for regexes; `Path.write_text` writes CRLF on Windows (use
+  `newline` set to LF, or run prettier after).
 - Production-only specs fail against a dashboard build by design: run `--grep @dashboard` on it and
   `--grep-invert @dashboard` on `pnpm build`, as CI does. A full local `@dashboard` run can stall on its
   last test; run it in the background. Local Firefox doesn't launch; CI runs it.
@@ -51,9 +47,10 @@ per-command packet routes; a control-plane kubelet. Still open: older project da
   `__scene3d.moving()` to be false before reading the camera; `__scene3d.packets()` counts per mount.
 - `dashboard.spec.ts` tests the 2D map (`webgl: false`); 3D lives in `scene3d.spec.ts`. Local WebKit can run
   out of GPU memory with 8 workers: use `--workers=4`. A WebKit `screenshot()` in a spec trips the CSP.
-- The browser pane pauses the scene while hidden; check 3D with headless Playwright instead.
-- Since #143 nothing is selected at first; e2e that needs a node describes it first. The terminal log keeps a
+- The browser pane pauses the scene while hidden; check 3D with headless Playwright. Since #143 nothing is selected at first; e2e that needs a node describes it first. The terminal log keeps a
   hidden copy of each echo at desk sizes; count the log's copy.
+- `expectTappable` probes hit areas with `elementFromPoint` 21px from centre (a point on the edge
+  rounds out). A `::after` hit area sits inside the border, so its inset counts the 1px border.
 - A lost WebGL context hands out no extensions: keep the `WEBGL_lose_context` object from the loss.
 - Rolldown writes dynamic imports with backticks; the budget script reads both forms. Island budget 26232.
 
@@ -63,7 +60,6 @@ per-command packet routes; a control-plane kubelet. Still open: older project da
   the breadcrumbs test, the no-JS contact post at 320px. Watching all three.
 - Map pods are under 24px at 1024x700 (WCAG 2.5.8's equivalent-control exception covers them).
 - The object list strip shows a thin scrollbar at 1024x700; multi-touch picking is unit-tested only.
-- GitHub Pages serves only the root `404.html` under PR previews.
-- Scorecard shows 8 expected findings for a solo static site. README screenshot is from Stage 3.
+- PR previews serve only the root `404.html`. Scorecard: 8 expected findings. README screenshot: Stage 3.
 - Sessions must source `~/.ssh/agent.env` before git network commands. Git Bash rewrites `BASE_PATH=/...`;
   use `MSYS2_ENV_CONV_EXCL=BASE_PATH`.

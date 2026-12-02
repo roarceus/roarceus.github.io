@@ -98,7 +98,7 @@ Everything stays reachable without typing (clickable map, command chips, plain v
 ## Tech stack
 
 Astro 7 (static output) · React 19 islands · nanostores for shared island state · TypeScript 6 (strict) · Tailwind CSS 4 with CSS-variable
-design tokens · self-hosted Inter and JetBrains Mono (Fontsource) · Lucide icons · Vitest 5 · Playwright 1.65 + axe ·
+design tokens · self-hosted Inter and JetBrains Mono (Fontsource) · Vitest 5 · Playwright 1.65 + axe ·
 Lighthouse CI · GitHub Pages. Choices and version pins: [ADR-0001](docs/adr/0001-stack-and-tooling.md).
 The 3D scene uses three.js 0.187.0 from npm in a lazy chunk with its own budget
 ([ADR-0006](docs/adr/0006-plain-three-js.md)).

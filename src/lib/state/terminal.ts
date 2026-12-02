@@ -69,3 +69,18 @@ export function summarize({ result }: Entry): string {
       return linesSummary(result.lines);
   }
 }
+
+/**
+ * Result lines per page in a paged output box `height` px tall (inventory §8): the box less one line,
+ * which holds `-- more (i/n) -- Space for next page`, and never under three. A bad line height counts
+ * as the concept's 20px.
+ */
+export function pageRows(height: number, line: number): number {
+  const step = Number.isFinite(line) && line > 0 ? line : 20;
+  return Math.max(3, Math.floor(height / step) - 1);
+}
+
+/** The page Space turns to: the next one, wrapping to the first after the last, as the concept does. */
+export function nextPage(page: number, pages: number): number {
+  return pages > 1 ? (page + 1) % pages : 0;
+}

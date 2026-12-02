@@ -190,27 +190,19 @@ describe('Terminal', () => {
     expect($snapshot.get().status).toBe('ready');
   });
 
-  it('collapses and expands the output', () => {
+  it('has only the input on the prompt row: no paging or collapse buttons', () => {
     setup();
-    const button = screen.getByRole('button', { name: 'Collapse' });
-    expect(button.getAttribute('aria-expanded')).toBe('true');
-    fireEvent.click(button);
-    expect(button.getAttribute('aria-expanded')).toBe('false');
-    expect(button.textContent).toBe('Expand');
-    expect(screen.getByRole('log', { hidden: true }).hidden).toBe(true);
-    fireEvent.click(button);
-    expect(button.getAttribute('aria-expanded')).toBe('true');
+    for (const name of ['Collapse', 'Expand', 'Previous page', 'Next page']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
+    expect(screen.getByRole('textbox', { name: 'Command' }).getAttribute('placeholder')).toBe(
+      'kubectl exec -it asktrace -- sh',
+    );
   });
 
-  it('expands again when a command runs while collapsed, so output never lands out of sight', async () => {
+  it('echoes each command in the muted tone', () => {
     setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse' }));
-    await actAsync(() => {
-      fireEvent.click(screen.getByRole('link', { name: 'top skills' }));
-    });
-    const button = screen.getByRole('button', { name: 'Collapse' });
-    expect(button.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByRole('log').hidden).toBe(false);
+    expect(screen.getByText('$ kubectl get experience').className).toContain('text-text-muted');
   });
 
   it('keeps Up and Down for history, never for scrolling', () => {
@@ -287,42 +279,88 @@ describe('Terminal', () => {
       expect(latest?.className).not.toContain('desk:hidden');
     });
 
-    it('pages a long result instead of scrolling, and a new result starts on page 1', async () => {
+    it('pages a long result with Space from outside the input, wrapping, and a new result starts on page 1', async () => {
       const input = setup();
       const log = screen.getByRole('log');
       size(log, 250);
       await type(input, 'help');
-      expect(screen.getByText('-- more (1/3) --')).toBeTruthy();
-      fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+      expect(screen.getByText('-- more (1/3) -- Space for next page')).toBeTruthy();
+      expect(fireEvent.keyDown(document.body, { key: ' ' })).toBe(false);
       expect(log.scrollTop).toBe(100);
-      expect(screen.getByText('-- more (2/3) --')).toBeTruthy();
+      expect(screen.getByText('-- more (2/3) -- Space for next page')).toBeTruthy();
       fireEvent.keyDown(log, { key: ' ' });
       expect(log.scrollTop).toBe(200);
-      fireEvent.keyDown(log, { key: 'PageDown' });
-      expect(screen.getByText('-- more (3/3) --')).toBeTruthy();
-      fireEvent.keyDown(log, { key: 'PageUp' });
-      fireEvent.click(screen.getByRole('button', { name: 'Previous page' }));
+      expect(screen.getByText('-- more (3/3) -- Space for next page')).toBeTruthy();
+      // After the last page Space goes back to the first, as the concept does.
+      fireEvent.keyDown(document.body, { key: ' ' });
       expect(log.scrollTop).toBe(0);
-      fireEvent.keyDown(log, { key: ' ' });
+      fireEvent.keyDown(log, { key: 'PageDown' });
+      expect(screen.getByText('-- more (2/3) -- Space for next page')).toBeTruthy();
+      fireEvent.keyDown(log, { key: 'PageUp' });
+      expect(log.scrollTop).toBe(0);
+      fireEvent.keyDown(document.body, { key: ' ' });
       await type(input, 'kubectl version');
       expect(log.scrollTop).toBe(0);
-      expect(screen.getByText('-- more (1/3) --')).toBeTruthy();
+      expect(screen.getByText('-- more (1/3) -- Space for next page')).toBeTruthy();
     });
 
-    it('shows no pager when the result fits', async () => {
+    it('shows no paging line when the result fits', async () => {
       const input = setup();
       size(screen.getByRole('log'), 100);
       await type(input, 'kubectl version');
       expect(screen.queryByText(/-- more/)).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Next page' })).toBeNull();
+      expect(fireEvent.keyDown(document.body, { key: ' ' })).toBe(true);
     });
 
-    it('lets Space type in the input, never page', async () => {
+    it('leaves Space to the input and to buttons and links, never paging there', async () => {
       const input = setup();
       size(screen.getByRole('log'), 250);
       await type(input, 'help');
       expect(fireEvent.keyDown(input, { key: ' ' })).toBe(true);
-      expect(screen.getByText('-- more (1/3) --')).toBeTruthy();
+      expect(fireEvent.keyDown(screen.getByRole('link', { name: 'top skills' }), { key: ' ' })).toBe(true);
+      expect(fireEvent.keyDown(document.body, { key: ' ', ctrlKey: true })).toBe(true);
+      expect(screen.getByText('-- more (1/3) -- Space for next page')).toBeTruthy();
+    });
+
+    it('pages on a tap or click, for touch screens without a keyboard, but not on a link', async () => {
+      const input = setup();
+      const log = screen.getByRole('log');
+      size(log, 250);
+      await type(input, 'help');
+      fireEvent.click(screen.getByRole('button', { name: '-- more (1/3) -- Space for next page' }));
+      expect(screen.getByText('-- more (2/3) -- Space for next page')).toBeTruthy();
+      fireEvent.click(log);
+      expect(screen.getByText('-- more (3/3) -- Space for next page')).toBeTruthy();
+      fireEvent.click(log);
+      expect(log.scrollTop).toBe(0);
+      const link = log.querySelector('a');
+      expect(link).not.toBeNull();
+      if (link) {
+        link.addEventListener('click', (event) => {
+          event.preventDefault();
+        });
+        fireEvent.click(link);
+      }
+      expect(screen.getByText('-- more (1/3) -- Space for next page')).toBeTruthy();
+    });
+
+    it('moves two pages for two quick presses of Space', async () => {
+      const input = setup();
+      size(screen.getByRole('log'), 250);
+      await type(input, 'help');
+      const before = screen.getByText('-- more (1/3) -- Space for next page');
+      expect(before).toBeTruthy();
+      fireEvent.keyDown(document.body, { key: ' ' });
+      fireEvent.keyDown(document.body, { key: ' ' });
+      expect(screen.getByText('-- more (3/3) -- Space for next page')).toBeTruthy();
+    });
+
+    it('sizes the output to whole pages plus the paging line', () => {
+      setup();
+      const log = screen.getByRole('log');
+      const frame = log.parentElement;
+      expect(frame?.className).toContain('desk:h-30');
+      expect(log.className).toContain('desk:h-25');
     });
   });
 });

@@ -1,18 +1,18 @@
 import { useStore } from '@nanostores/react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { startDeepLinks } from '@/components/cluster/deep-link';
 import { startMapSync } from '@/components/cluster/map-sync';
 import { startPageRunLinks } from '@/components/cluster/page-run-links';
 import { startScene3d, startScene3dWithHook } from '@/components/cluster/scene3d/load';
-import { button, chip } from '@/components/ui/recipes';
+import { button, chip, focusRing } from '@/components/ui/recipes';
 import { useDesk, useHydrated } from '@/components/ui/useDesk';
 import { usePager } from '@/components/ui/usePager';
 import { isEnabled } from '@/config/features';
 import type { CommandContext, CommandResult } from '@/lib/commands/types';
 import { seedTerminal, setRunContext } from '@/lib/state/run';
 import { $snapshot, loadSnapshot } from '@/lib/state/snapshot-loader';
-import { $terminal } from '@/lib/state/terminal';
+import { $terminal, pageRows } from '@/lib/state/terminal';
 
 import { LiveRegion } from './LiveRegion';
 import { ResultView } from './ResultView';
@@ -36,6 +36,36 @@ interface Props {
   /** Whole command lines; the chip drops the leading `kubectl`. */
   chips: string[];
 }
+
+/**
+ * Where Space belongs to the focused control (it presses a button, follows a link, types, or toggles),
+ * so it never pages the output there. The concept pages on Space anywhere outside the input; we keep
+ * Space for controls (WCAG 2.1.1).
+ */
+const SPACE_KEEPERS = [
+  'a[href]',
+  'button',
+  'input',
+  'select',
+  'textarea',
+  'summary',
+  '[contenteditable=""]',
+  '[contenteditable="true"]',
+  '[role="button"]',
+  '[role="link"]',
+  '[role="checkbox"]',
+  '[role="radio"]',
+  '[role="switch"]',
+  '[role="slider"]',
+  '[role="spinbutton"]',
+  '[role="combobox"]',
+  '[role="tab"]',
+  '[role="menuitem"]',
+  '[role="menuitemcheckbox"]',
+  '[role="menuitemradio"]',
+  '[role="treeitem"]',
+  '[role="option"]',
+].join(', ');
 
 /** Opens `port-forward` targets and follows `config use-context plain`, once per entry. */
 function useActions() {
@@ -64,26 +94,26 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
   const entries = useActions();
   const { status } = useStore($snapshot, { keys: ['status'] });
   const hydrated = useHydrated();
-  // Collapse remembers the newest entry it hid; any new output expands the terminal again, so a chip,
-  // name or command never prints out of sight.
   const lastId = entries.at(-1)?.id;
-  const [collapsedAt, setCollapsedAt] = useState<number | undefined | null>(null);
-  const collapsed = collapsedAt !== null && collapsedAt === lastId;
-  // Follow the output only while the reader is at the bottom; scrolled up, new output waits behind
-  // "Jump to latest". `seenId` is the newest entry they were at the bottom for.
+  // Below the one-screen layout the output scrolls. Follow it only while the reader is at the bottom;
+  // scrolled up, new output waits behind "Jump to latest". `seenId` is the newest entry they were at
+  // the bottom for.
   const [atBottom, setAtBottom] = useState(true);
   const [seenId, setSeenId] = useState(lastId);
   const atBottomRef = useRef(true);
   const outputId = useId();
+  const frameRef = useRef<HTMLDivElement>(null);
   const outputRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   // On the one-screen layout nothing scrolls (ADR 0005): the output shows only the latest result and
-  // pages it like `less`. Earlier commands come back with Up/Down in the input.
+  // pages it like `less`, as the concept does. Earlier commands come back with Up/Down in the input.
   const desk = useDesk();
   const deskRef = useRef(desk);
   deskRef.current = desk;
   const last = entries.at(-1);
   const pager = usePager(outputRef, contentRef, desk, lastId);
+  const pagerRef = useRef(pager);
+  pagerRef.current = pager;
 
   useEffect(() => {
     if ($snapshot.get().status === 'idle') void loadSnapshot(snapshotHref);
@@ -105,6 +135,38 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
     return isEnabled('fixtures') ? startScene3dWithHook(stage) : startScene3d(stage);
   }, []);
 
+  // The concept's page size (inventory §8): the output box less one line for `-- more --`, never under
+  // three lines. CSS draws the same (desk:h-25 in the desk:h-30 box) for the server render; this keeps
+  // it right when the box or the line height differ (a larger default text size).
+  useLayoutEffect(() => {
+    const frame = frameRef.current;
+    const log = outputRef.current;
+    if (!frame || !log) return;
+    if (!desk) {
+      log.style.height = '';
+      return;
+    }
+    const line = Number.parseFloat(getComputedStyle(log).lineHeight) || 20;
+    log.style.height = `${String(pageRows(frame.clientHeight, line) * line)}px`;
+  }, [desk]);
+
+  // Space pages the output from anywhere but a control, as the concept does (inventory §2).
+  useEffect(() => {
+    if (!desk) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== ' ' || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey)
+        return;
+      if (pagerRef.current.pages < 2) return;
+      if (event.target instanceof Element && event.target.closest(SPACE_KEEPERS)) return;
+      event.preventDefault();
+      pagerRef.current.advance();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [desk]);
+
   const toBottom = () => {
     const box = outputRef.current;
     if (box) box.scrollTop = box.scrollHeight;
@@ -112,7 +174,7 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
 
   useEffect(() => {
     if (!desk && atBottomRef.current) toBottom();
-  }, [lastId, collapsed, desk]);
+  }, [lastId, desk]);
 
   // Streamed lines grow the output after the entry lands: keep following while at the bottom.
   useEffect(() => {
@@ -136,29 +198,32 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
     if (bottom) setSeenId(lastId);
   };
 
-  const showJump = !desk && !collapsed && !atBottom && lastId !== seenId;
+  const showJump = !desk && !atBottom && lastId !== seenId;
 
   return (
     <section
       aria-label="Terminal"
-      className="flex flex-col gap-3 rounded-lg border border-border bg-surface-2 p-4 desk:gap-2 desk:rounded-none desk:border-x-0 desk:border-b-0 desk:px-4 desk:py-3"
+      className="flex flex-col gap-3 rounded-lg border border-border bg-surface-2 p-4 desk:gap-2 desk:rounded-none desk:border-x-0 desk:border-b-0 desk:bg-surface-1 desk:px-4 desk:pt-2.5 desk:pb-3"
     >
-      {/* On phones the bottom sheet (the detail panel island) shows the output instead. */}
-      <div className="relative max-md:hidden" hidden={collapsed}>
-        {/* On the one-screen layout the command stays on a line above the output with the page count,
-            so paging never shifts the layout and you always see which result you're reading; the
-            Previous and Next buttons sit beside the input. The line never wraps (a long command ends in
-            an ellipsis; the log keeps it whole) and the output keeps one height whatever it holds, so
-            running a command never resizes the scene above. CSS (`desk:`) switches the layout, so the
-            server-rendered page and the hydrated one match. */}
-        {last && (
-          <div className="hidden min-h-5 items-baseline justify-between gap-x-3 font-mono text-sm leading-5 desk:flex">
-            <p className="min-w-0 truncate text-text" title={last.input}>{`$ ${last.input}`}</p>
-            {desk && pager.pages > 1 && (
-              <p className="shrink-0 text-text-muted">{`-- more (${String(pager.page + 1)}/${String(pager.pages)}) --`}</p>
-            )}
-          </div>
-        )}
+      {/* On phones the bottom sheet (the detail panel island) shows the output instead. On the
+          one-screen layout this is the concept's 120px box: the latest result, its echo first, and a
+          last line for `-- more (i/n) -- Space for next page`. It keeps that height whatever it holds,
+          so running a command never resizes the scene above. CSS (`desk:`) switches the layout, so the
+          server-rendered page and the hydrated one match. */}
+      {/* A tap or click on a paged output shows the next page, so touch screens at desk sizes (an iPad
+          in landscape) page it without a keyboard; links in it and a text selection keep theirs. The
+          keyboard has Space and the paging button. */}
+      {/* eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions */}
+      <div
+        ref={frameRef}
+        onClick={(event) => {
+          if (!desk || pager.pages < 2) return;
+          if (event.target instanceof Element && event.target.closest(SPACE_KEEPERS)) return;
+          if (window.getSelection()?.isCollapsed === false) return;
+          pager.advance();
+        }}
+        className={`relative max-md:hidden desk:flex desk:h-30 desk:flex-col ${desk && pager.pages > 1 ? 'desk:cursor-pointer' : ''}`}
+      >
         {/* Paging keys on the focusable log, the way the arrow keys scroll a scroll box. */}
         {/* eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions */}
         <div
@@ -167,24 +232,39 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
           role="log"
           aria-live="off"
           aria-label="Terminal output"
-          // Takes keyboard focus so the arrow keys scroll it, or, on the one-screen layout, Space and
-          // Page Up/Down page it (WCAG 2.1.1).
+          // Takes keyboard focus so the arrow keys scroll it, or, on the one-screen layout, Page Up and
+          // Down page it (WCAG 2.1.1). Space is the document's: it pages from anywhere but a control.
           // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex
           tabIndex={0}
-          hidden={collapsed}
           onScroll={onScroll}
-          onKeyDown={pager.onKeyDown}
-          className="relative flex max-h-[max(var(--terminal-h),40vh)] flex-col overflow-auto rounded-md leading-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-soft desk:h-[round(down,clamp(3.75rem,calc(22dvh-5.75rem),8.75rem),1.25rem)] desk:max-h-none desk:overflow-hidden"
+          onKeyDown={(event) => {
+            if (event.key !== ' ') pager.onKeyDown(event);
+          }}
+          className="terminal-output relative flex max-h-[max(var(--terminal-h),40vh)] flex-col overflow-auto rounded-md leading-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-soft desk:h-25 desk:max-h-none desk:shrink-0 desk:overflow-hidden"
         >
-          <div ref={contentRef} className="flex flex-col gap-3">
+          <div ref={contentRef} className="flex flex-col gap-3 desk:gap-0">
             {entries.map((entry) => (
-              <div key={entry.id} className={`flex flex-col gap-1 ${entry === last ? '' : 'desk:hidden'}`}>
-                <p className="font-mono text-sm whitespace-pre text-text desk:hidden">{`$ ${entry.input}`}</p>
+              <div
+                key={entry.id}
+                className={`flex flex-col gap-1 desk:gap-0 ${entry === last ? '' : 'desk:hidden'}`}
+              >
+                <p className="font-mono text-sm whitespace-pre text-text-muted">{`$ ${entry.input}`}</p>
                 <ResultView result={entry.result} base={base} />
               </div>
             ))}
           </div>
         </div>
+        {desk && pager.pages > 1 && (
+          // A button, so keyboard and touch reach the next page too; drawn as the concept's text line. Its
+          // tap target is the whole output box above it (the click handler on the frame).
+          <button
+            type="button"
+            onClick={pager.advance}
+            className={`terminal-output hidden cursor-pointer self-start font-mono text-sm leading-5 whitespace-pre text-accent-soft desk:block ${focusRing}`}
+          >
+            {`-- more (${String(pager.page + 1)}/${String(pager.pages)}) -- Space for next page`}
+          </button>
+        )}
         {showJump && (
           <button
             type="button"
@@ -212,36 +292,8 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
           </button>
         </div>
       )}
-      <div className="flex min-h-11 items-center gap-2">
-        <div className="min-w-0 flex-1">{hydrated && <TerminalInput build={build} base={base} />}</div>
-        {desk && !collapsed && pager.pages > 1 && (
-          <>
-            <button
-              type="button"
-              aria-label="Previous page"
-              onClick={pager.previous}
-              className={button('ghost')}
-            >
-              Previous
-            </button>
-            <button type="button" aria-label="Next page" onClick={pager.next} className={button('ghost')}>
-              Next
-            </button>
-          </>
-        )}
-        {/* Beside the input, so the chips fit on one row in the one-screen layout's narrower terminal. */}
-        <button
-          type="button"
-          aria-expanded={!collapsed}
-          aria-controls={outputId}
-          onClick={() => {
-            setCollapsedAt(collapsed ? null : lastId);
-          }}
-          className={`${button('ghost')} shrink-0 max-md:hidden`}
-        >
-          {collapsed ? 'Expand' : 'Collapse'}
-        </button>
-      </div>
+      {/* The concept's prompt row: `$` and a full-width input, nothing else. */}
+      <div className="min-h-11">{hydrated && <TerminalInput build={build} base={base} />}</div>
       <nav aria-label="Commands">
         <ul
           role="list"

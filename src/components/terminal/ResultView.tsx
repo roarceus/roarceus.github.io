@@ -14,6 +14,7 @@ const TONE: Record<NonNullable<Line['tone']>, string> = {
   muted: 'text-text-muted',
   error: 'text-status-failed',
   ok: 'text-status-running',
+  warn: 'text-status-pending',
 };
 
 /** Delay between streamed lines (`logs -f`). */

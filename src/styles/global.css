@@ -86,10 +86,13 @@
   /* A page that fills the window (BaseLayout `fill`): the top bar, then main takes the rest, and the
      parts inside scroll in their own boxes. dvh follows mobile browser bars; vh is the fallback. */
   @variant desk {
+    /* The concept's body type, on the dashboard only: content pages keep 16px for reading. */
     body[data-shell='fill'] {
       display: flex;
       flex-direction: column;
       height: 100vh;
+      font-size: 0.875rem;
+      line-height: 1.5;
     }
 
     @supports (height: 100dvh) {
@@ -260,6 +263,19 @@
 
   .code-underline {
     text-decoration: underline;
+  }
+}
+
+/* The terminal output's type on the one-screen layout: the concept's mono 12.5px/1.6, so a line is
+   20px and the 120px box holds five lines and the paging line (inventory §8). Here, after Tailwind's
+   utilities, so it wins over the result views' own text-sm. */
+@layer utilities {
+  @variant desk {
+    .terminal-output,
+    .terminal-output * {
+      font-size: 0.78125rem;
+      line-height: 1.25rem;
+    }
   }
 }
 

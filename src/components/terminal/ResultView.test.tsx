@@ -89,12 +89,19 @@ describe('ResultView', () => {
       lines: [
         { text: 'update/stage-3', href: '/updates/stage-3/' },
         { text: 'boom', tone: 'error' },
+        { text: 'created', tone: 'ok' },
+        { text: 'deleted', tone: 'warn' },
+        { text: 'echo', tone: 'muted' },
       ],
     });
     expect(screen.getByRole('link', { name: 'update/stage-3' }).getAttribute('href')).toBe(
       '/updates/stage-3/',
     );
+    // The concept's output tones: bad red, ok green, warn amber, echo muted.
     expect(screen.getByText('boom').className).toContain('text-status-failed');
+    expect(screen.getByText('created').className).toContain('text-status-running');
+    expect(screen.getByText('deleted').className).toContain('text-status-pending');
+    expect(screen.getByText('echo').className).toContain('text-text-muted');
     cleanup();
     show({ kind: 'yaml', text: 'kind: List\nitems: []\n' });
     expect(document.querySelector('pre')?.textContent).toBe('kind: List\nitems: []\n');

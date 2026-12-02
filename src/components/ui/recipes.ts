@@ -12,13 +12,25 @@ export const focusRing =
 
 const motion = 'transition-colors duration-ui ease-out';
 
+// The concept's .btn: Inter 13px, regular weight.
 const BUTTON_BASE = [
-  'inline-flex items-center justify-center gap-2 rounded-md px-4 font-mono text-sm font-semibold',
+  'inline-flex items-center justify-center gap-2 rounded-md font-sans text-[0.8125rem]',
   'cursor-pointer whitespace-nowrap',
-  target,
   focusRing,
   motion,
 ].join(' ');
+
+/**
+ * `target` draws the button 44px tall. `concept` draws the concept's 36px button and grows its hit area
+ * to 44px with a transparent `::after` 5px above and below (4px, plus the 1px border it sits inside;
+ * gap audit §6). Only where nothing else sits within 5px of it (the top bar).
+ */
+const BUTTON_SIZES = {
+  target: `px-4 ${target}`,
+  // The concept's padding, 6px 12px.
+  concept:
+    "relative min-h-9 px-3 min-w-11 after:absolute after:inset-x-0 after:-inset-y-1.25 after:content-['']",
+} as const;
 
 const BUTTON_VARIANTS = {
   // --primary, not --accent: white on --accent is 3.84:1 (gap audit §6). Hover darkens, as the concept.
@@ -29,8 +41,8 @@ const BUTTON_VARIANTS = {
 
 export type ButtonVariant = keyof typeof BUTTON_VARIANTS;
 
-export function button(variant: ButtonVariant): string {
-  return `${BUTTON_BASE} ${BUTTON_VARIANTS[variant]}`;
+export function button(variant: ButtonVariant, size: keyof typeof BUTTON_SIZES = 'target'): string {
+  return `${BUTTON_BASE} ${BUTTON_SIZES[size]} ${BUTTON_VARIANTS[variant]}`;
 }
 
 /** Text input edge: an input is identified by its boundary, so it needs 3:1 (gap audit §6). */

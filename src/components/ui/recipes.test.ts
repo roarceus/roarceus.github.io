@@ -44,6 +44,18 @@ describe('ui recipes', () => {
     expect(classes(target)).toEqual(expect.arrayContaining(['min-h-11', 'min-w-11']));
   });
 
+  it('sets buttons in the concept type: Inter 13px', () => {
+    expect(classes(button('primary'))).toEqual(expect.arrayContaining(['font-sans', 'text-[0.8125rem]']));
+    expect(classes(button('primary'))).not.toContain('font-mono');
+  });
+
+  it('draws a concept-size button at 36px with an invisible hit area that makes it 44px tall', () => {
+    const drawn = classes(button('secondary', 'concept'));
+    expect(drawn).toEqual(expect.arrayContaining(['min-h-9', 'min-w-11', 'relative', 'after:-inset-y-1.25']));
+    expect(drawn).not.toContain('min-h-11');
+    expect(drawn).toEqual(expect.arrayContaining(classes(focusRing)));
+  });
+
   it('sets chips in the system font with the control border', () => {
     expect(classes(chip())).toEqual(expect.arrayContaining(['font-mono', 'border-border-strong']));
   });

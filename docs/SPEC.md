@@ -58,7 +58,6 @@ Package manager: **pnpm**. Node: current **LTS**, pinned in `.nvmrc` and `packag
 | State (islands) | Zustand (or React context if it stays small) | Shared state between terminal, map, and detail panel |
 | Content | Astro content collections, YAML + Markdown, Zod schemas | Build fails on invalid content |
 | Fonts | JetBrains Mono (system/terminal), Inter (reading), self-hosted via Fontsource | No external font requests |
-| Icons | Lucide | |
 | Contact form | Web3Forms (or Formspree) | Access key is public-safe; keep it in config, not hardcoded in components |
 | Analytics | GoatCounter | Privacy-friendly, no cookies. Track page views plus command usage as events |
 | OG images | Generated at build (e.g. Satori-based Astro integration) | One per page/project |
