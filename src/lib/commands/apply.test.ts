@@ -9,14 +9,16 @@ describe('apply', () => {
     expect(await exec('kubectl apply -f contact.yaml', { snapshot: undefined })).toEqual({
       kind: 'detail',
       target: { kind: 'contact', name: 'sohan' },
-      lines: [
-        {
-          text: 'contact.yaml is open in the details panel. Fill in spec, then press Apply.',
-          tone: 'muted',
-        },
-      ],
+      lines: [{ text: 'opened contact.yaml in the panel' }],
     });
   });
+
+  it.each(['apply contact', 'apply -f ./contact.yml', 'k apply -f my-contact.json'])(
+    '%s opens it too: any apply line naming contact (concept L499)',
+    async (input) => {
+      expect(await exec(input)).toMatchObject({ kind: 'detail', target: { kind: 'contact' } });
+    },
+  );
 
   it('takes --filename and any case of the file name', async () => {
     expect(await exec('k apply --filename Contact.YAML')).toMatchObject({ kind: 'detail' });

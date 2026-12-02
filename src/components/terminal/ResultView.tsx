@@ -22,7 +22,19 @@ const STREAM_STEP_MS = 120;
 
 function LineView({ line, base }: { line: Line; base: string }) {
   const content =
-    line.run !== undefined ? (
+    line.parts !== undefined ? (
+      line.parts.map((part, i) =>
+        typeof part === 'string' ? (
+          part
+        ) : (
+          // Parts of one immutable line; their order never changes.
+          // eslint-disable-next-line @eslint-react/no-array-index-key
+          <RunLink key={i} run={part.run} base={base} source="link">
+            {part.text}
+          </RunLink>
+        ),
+      )
+    ) : line.run !== undefined ? (
       <RunLink run={line.run} base={base} source="link">
         {line.text}
       </RunLink>
@@ -95,14 +107,12 @@ export function ResultView({ result, base }: { result: CommandResult; base: stri
         <div className="font-mono text-sm">
           <p className="whitespace-pre-wrap text-status-failed">{result.message}</p>
           {result.suggestion !== undefined && (
-            <>
-              <p className="text-text-muted">Did you mean this?</p>
-              <p className="pl-[2ch]">
-                <RunLink run={result.suggestion} base={base} source="link">
-                  {result.suggestion}
-                </RunLink>
-              </p>
-            </>
+            <p className={TONE.warn}>
+              Did you mean this?{' '}
+              <RunLink run={result.suggestion} base={base} source="link">
+                {result.suggestion}
+              </RunLink>
+            </p>
           )}
         </div>
       );

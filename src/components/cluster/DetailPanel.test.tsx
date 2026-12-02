@@ -292,7 +292,7 @@ describe('DetailPanel', () => {
       setup();
       expect(screen.getByRole('heading', { name: 'Sohan Patil' })).toBeTruthy();
       await actAsync(() => {
-        void runCommand('kubectl get nodes', 'chip');
+        void runCommand('get nodes', 'chip');
       });
       expect(screen.getByText('$ kubectl get nodes')).toBeTruthy();
       expect(screen.getByRole('table', { name: 'kubectl get nodes' })).toBeTruthy();

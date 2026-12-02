@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { MAX_INPUT, parse, type ParsedCommand } from './parse';
+import { echoOf, MAX_INPUT, parse, type ParsedCommand, wordsOf } from './parse';
 
 function ok(input: string): ParsedCommand {
   const result = parse(input);
@@ -67,8 +67,7 @@ describe('parse', () => {
   it('caps input length', () => {
     expect(MAX_INPUT).toBe(200);
     expect(fail(`kubectl get ${'a'.repeat(200)}`)).toBe('error: input is too long (max 200 characters)');
-    expect(parse('x'.repeat(200)).ok).toBe(false); // 200 is allowed length-wise; fails as unknown
-    expect(fail('x'.repeat(200))).toMatch(/^command not found: x+$/);
+    expect(ok('x'.repeat(200)).verb).toBe('x'.repeat(200)); // 200 is allowed; the verb is unknown
   });
 
   it('accepts kubectl alone', () => {
@@ -80,9 +79,16 @@ describe('parse', () => {
     expect(ok('HELP ')).toMatchObject({ program: 'help', raw: 'HELP' });
   });
 
-  it('reports unknown programs', () => {
-    expect(fail('ls -la')).toBe('command not found: ls');
-    expect(fail('<script>alert(1)</script>')).toBe('command not found: <script>alert(1)</script>');
+  it('makes kubectl optional, so any other first word is the verb (concept L458)', () => {
+    expect(ok('get nodes')).toEqual({
+      program: 'kubectl',
+      verb: 'get',
+      args: ['nodes'],
+      flags: {},
+      raw: 'get nodes',
+    });
+    expect(ok('ls -la')).toMatchObject({ program: 'kubectl', verb: 'ls', args: [] });
+    expect(ok('<script>alert(1)</script>').verb).toBe('<script>alert(1)</script>');
   });
 
   it('lowercases the program and verb but keeps argument case', () => {
@@ -120,5 +126,21 @@ describe('parse', () => {
       ['constructor', 'x'],
       ['toString', true],
     ]);
+  });
+
+  it('words drop a leading kubectl or k and join on single spaces', () => {
+    expect(wordsOf('kubectl get  nodes')).toBe('get nodes');
+    expect(wordsOf('K get nodes')).toBe('get nodes');
+    expect(wordsOf(' get nodes ')).toBe('get nodes');
+    expect(wordsOf('kubectl')).toBe('');
+    expect(wordsOf('kubectlx get')).toBe('kubectlx get');
+  });
+
+  it('echoes every line as kubectl <words> (concept L458)', () => {
+    expect(echoOf('get nodes')).toBe('kubectl get nodes');
+    expect(echoOf('k get nodes')).toBe('kubectl get nodes');
+    expect(echoOf('kubectl get nodes')).toBe('kubectl get nodes');
+    expect(echoOf('help')).toBe('kubectl help');
+    expect(echoOf('kubectl')).toBe('kubectl');
   });
 });

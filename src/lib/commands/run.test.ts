@@ -5,61 +5,80 @@ import { registry } from './registry';
 import { completions } from './run';
 import { as, exec } from './test-utils';
 
-const HELP_COMMANDS = [
-  'kubectl cluster-info',
+const HELP_LINES = [
+  'about | get nodes | get pods | top skills | get certificates',
+  'get achievements | logs updates | describe node|pod <name>',
+  'exec -it <pod> -- sh   step inside a pod',
+  'get pods -l skill=<name> | delete pod | scale | chaos start',
+  'apply -f contact.yaml | clear',
+];
+
+/** The commands `help` lets you click: the concept's, minus placeholders and commands still to come. */
+const HELP_RUNS = [
+  'kubectl about',
   'kubectl get nodes',
-  'kubectl get experience',
-  'kubectl get pods -n projects',
-  'kubectl get pods -n projects -o wide',
+  'kubectl get pods',
   'kubectl top skills',
   'kubectl get certificates',
   'kubectl get achievements',
-  'kubectl logs updates -f',
-  'kubectl get events',
-  'kubectl get all',
-  'kubectl port-forward github',
-  'kubectl config use-context plain',
-  'kubectl version',
+  'kubectl logs updates',
+  'kubectl apply -f contact.yaml',
   'clear',
 ];
 
 describe('help', () => {
-  it.each(['help', 'kubectl --help', 'kubectl -h', 'kubectl', 'k'])(
-    '%s lists every command to click',
+  it.each(['help', 'kubectl help', 'kubectl --help', 'kubectl -h', 'kubectl', 'k'])(
+    '%s prints the concept five lines, the exec line in ok tone (L476)',
     async (input) => {
       const { lines } = as(await exec(input, { snapshot: undefined }), 'lines');
-      const runs = lines.map((line) => line.run).filter(Boolean);
-      for (const command of HELP_COMMANDS) expect(runs).toContain(command);
+      expect(lines.map((line) => line.text)).toEqual(HELP_LINES);
+      expect(lines.map((line) => line.tone)).toEqual([undefined, undefined, 'ok', undefined, undefined]);
     },
   );
 
-  it('uses real names for describe examples when data is loaded', async () => {
-    const runs = as(await exec('help'), 'lines').lines.map((line) => line.run);
-    expect(runs).toContain('kubectl describe node mastercontrol');
-    expect(runs).toContain('kubectl describe pod asktrace');
-  });
-
-  it('points describe examples at the lists before data loads', async () => {
-    const runs = as(await exec('help', { snapshot: undefined }), 'lines').lines.map((line) => line.run);
-    expect(runs).toContain('kubectl get nodes');
-    expect(runs).not.toContain('kubectl describe pod asktrace');
+  it('makes only the commands that run today clickable', async () => {
+    const { lines } = as(await exec('help'), 'lines');
+    const runs = lines
+      .flatMap((line) => line.parts ?? [])
+      .flatMap((part) => (typeof part === 'string' ? [] : [part]));
+    expect(runs.map((part) => part.run)).toEqual(HELP_RUNS);
+    expect(runs.map((part) => part.text)).toEqual(HELP_RUNS.map((run) => run.replace('kubectl ', '')));
+    for (const line of lines) {
+      const parts = line.parts ?? [];
+      expect(parts.map((part) => (typeof part === 'string' ? part : part.text)).join('')).toBe(line.text);
+    }
   });
 });
 
 describe('execute', () => {
-  it('names an unknown verb like kubectl, with a suggestion that keeps the arguments', async () => {
-    expect(await exec('kubectl gte nodes')).toEqual({
+  it('names an unknown command by all its words, suggesting the first concept command its verb starts', async () => {
+    expect(await exec('kubectl gt nodes -o wide')).toEqual({
       kind: 'error',
-      message: 'error: unknown command "gte" for "kubectl"',
+      message: 'error: unknown command "gt nodes -o wide"',
+      suggestion: 'kubectl help',
+    });
+    expect(await exec('g')).toEqual({
+      kind: 'error',
+      message: 'error: unknown command "g"',
       suggestion: 'kubectl get nodes',
     });
-    expect(await exec('kubectl delete pod asktrace')).toEqual({
+    expect(await exec('t')).toMatchObject({ suggestion: 'kubectl top skills' });
+    expect(await exec('lo')).toMatchObject({ suggestion: 'kubectl logs updates' });
+    expect(await exec('h')).toMatchObject({ suggestion: 'kubectl help' });
+    expect(await exec('ls -la')).toEqual({
       kind: 'error',
-      message: 'error: unknown command "delete" for "kubectl"',
+      message: 'error: unknown command "ls -la"',
+      suggestion: 'kubectl help',
     });
-    expect(await exec('kubectl clear')).toMatchObject({
-      message: 'error: unknown command "clear" for "kubectl"',
-    });
+  });
+
+  it('never suggests exec before it exists (#106)', async () => {
+    expect(await exec('ex')).toMatchObject({ suggestion: 'kubectl help' });
+  });
+
+  it('runs clear and help with or without kubectl in front', async () => {
+    expect(await exec('kubectl clear')).toEqual({ kind: 'action', action: 'clear' });
+    expect(as(await exec('kubectl help'), 'lines').lines).toHaveLength(5);
   });
 
   it('clears', async () => {
@@ -79,7 +98,16 @@ describe('registry', () => {
     const readOnly = [...registry.values()]
       .filter((command) => command.readOnly)
       .map((command) => command.verb);
-    expect(readOnly.sort()).toEqual(['cluster-info', 'describe', 'get', 'help', 'logs', 'top', 'version']);
+    expect(readOnly.sort()).toEqual([
+      'about',
+      'cluster-info',
+      'describe',
+      'get',
+      'help',
+      'logs',
+      'top',
+      'version',
+    ]);
   });
 
   it('needs no data for help, clear, version, config, and apply (contact works offline)', () => {
@@ -95,7 +123,9 @@ describe('completions', () => {
 
   it.each([
     ['kub', ['kubectl']],
-    ['cl', ['clear']],
+    ['cl', ['clear', 'cluster-info']],
+    ['get no', ['get nodes']],
+    ['top s', ['top skills']],
     ['kubectl de', ['kubectl describe']],
     ['k get no', ['k get nodes']],
     ['kubectl describe pod as', ['kubectl describe pod asktrace']],

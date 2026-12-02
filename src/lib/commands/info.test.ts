@@ -11,36 +11,35 @@ describe('version', () => {
   });
 });
 
-describe('cluster-info', () => {
+describe.each(['about', 'cluster-info'])('%s', (verb) => {
   it('shows the about panel', async () => {
-    expect(as(await exec('kubectl cluster-info'), 'lines').about).toBe(true);
+    expect(as(await exec(verb), 'lines').about).toBe(true);
   });
 
-  it('introduces me with real links', async () => {
-    const { lines } = as(await exec('kubectl cluster-info', { base: '/pr-preview/pr-9/' }), 'lines');
-    expect(lines).toEqual([
-      { text: 'Sohan Patil (Software Engineer) is running at Boston, MA', tone: 'ok' },
+  it('prints the concept two lines (L478)', async () => {
+    expect(as(await exec(`kubectl ${verb}`, { base: '/pr-preview/pr-9/' }), 'lines').lines).toEqual([
+      { text: 'Kubernetes control plane is running at https://roarceus.github.io', tone: 'ok' },
       { text: 'I build platforms.' },
-      { text: 'GitHub is running at https://github.com/roarceus', href: 'https://github.com/roarceus' },
-      {
-        text: 'LinkedIn is running at https://www.linkedin.com/in/sohan',
-        href: 'https://www.linkedin.com/in/sohan',
-      },
-      { text: 'Email is running at hello@example.com', href: 'mailto:hello@example.com' },
-      { text: 'Resume is running at /pr-preview/pr-9/resume.pdf', href: '/pr-preview/pr-9/resume.pdf' },
-      { text: "To further debug and diagnose cluster problems, use 'kubectl describe node'.", tone: 'muted' },
     ]);
   });
 });
 
 describe('config', () => {
-  it('switches to the plain view through the base path', async () => {
-    expect(await exec('kubectl config use-context plain', { base: '/pr-preview/pr-9/' })).toEqual({
-      kind: 'action',
-      action: 'navigate',
-      href: '/pr-preview/pr-9/plain/',
-      lines: [{ text: 'Switched to context "plain".' }],
-    });
+  const plain = {
+    kind: 'action',
+    action: 'navigate',
+    href: '/pr-preview/pr-9/plain/',
+    lines: [{ text: 'Switched to context "plain"', tone: 'warn' }],
+  };
+
+  it.each([
+    'kubectl config use-context plain',
+    'config',
+    'config view',
+    'config use-context plian',
+    'config use-context',
+  ])('%s opens the plain view through the base path (concept L479, for real)', async (input) => {
+    expect(await exec(input, { base: '/pr-preview/pr-9/' })).toEqual(plain);
   });
 
   it('stays on the cluster context', async () => {
@@ -48,6 +47,7 @@ describe('config', () => {
       'Switched to context "cluster".',
     ]);
     expect(texts(await exec('kubectl config current-context'))).toEqual(['cluster']);
+    expect(texts(await exec('kubectl config use-context cluster', { snapshot: undefined }))).toHaveLength(1);
   });
 
   it('lists contexts with the current one marked', async () => {
@@ -57,23 +57,6 @@ describe('config', () => {
       { current: '*', name: 'cluster' },
       { current: '', name: { text: 'plain', run: 'kubectl config use-context plain' } },
     ]);
-  });
-
-  it('rejects unknown contexts and subcommands', async () => {
-    expect(await exec('kubectl config use-context plian')).toEqual({
-      kind: 'error',
-      message: 'error: no context exists with the name: "plian"',
-      suggestion: 'kubectl config use-context plain',
-    });
-    expect(await exec('kubectl config use-context')).toMatchObject({
-      message: 'error: no context exists with the name: ""',
-    });
-    expect(await exec('kubectl config view')).toEqual({
-      kind: 'error',
-      message: 'error: unknown command "view" for "kubectl config"',
-    });
-    expect(await exec('kubectl config')).toMatchObject({ suggestion: 'kubectl config get-contexts' });
-    expect(texts(await exec('kubectl config use-context cluster', { snapshot: undefined }))).toHaveLength(1);
   });
 });
 

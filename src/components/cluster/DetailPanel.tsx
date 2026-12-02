@@ -9,6 +9,7 @@ import { useDesk, useHydrated, usePhone } from '@/components/ui/useDesk';
 import { usePager } from '@/components/ui/usePager';
 import { panelView, type PanelView } from '@/lib/commands/panel';
 import type { PodPhase } from '@/lib/content/cluster';
+import { echoOf } from '@/lib/parser/parse';
 import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 import { $terminal } from '@/lib/state/terminal';
@@ -328,7 +329,7 @@ export function DetailPanel({ initial, base }: Props) {
         <div ref={contentRef} className={`flex flex-col gap-3 ${contact ? 'desk:h-full' : ''}`}>
           {result ? (
             <>
-              <p className="font-mono text-sm break-all text-text">{`$ ${result.input}`}</p>
+              <p className="font-mono text-sm break-all text-text">{`$ ${echoOf(result.input)}`}</p>
               {/* Wide tables scroll sideways inside the sheet, never the page (SPEC §4). */}
               <div
                 role="region"

@@ -57,8 +57,8 @@ describe('runCommand', () => {
   });
 
   it('prints parse errors as error results', async () => {
-    await runCommand('ls -la', 'input');
-    expect(entries()[0]?.result).toEqual({ kind: 'error', message: 'command not found: ls' });
+    await runCommand('get pod "ask', 'input');
+    expect(entries()[0]?.result).toEqual({ kind: 'error', message: 'error: unterminated quoted string' });
   });
 
   it('sets the selection from a detail result', async () => {
@@ -241,7 +241,9 @@ describe('$lastRun (4c packets)', () => {
     expect(runs).toHaveLength(1);
   });
 
-  it('does not fire for parse errors, blank lines, clear, the seeded result, or Ctrl+C', async () => {
+  it('does not fire for parse errors, unknown commands, blank lines, clear, the seeded result, or Ctrl+C', async () => {
+    await runCommand('get pod "ask', 'input');
+    // The concept sends no request for an unknown command (L518).
     await runCommand('ls -la', 'input');
     await runCommand('   ', 'input');
     await runCommand('clear', 'input');

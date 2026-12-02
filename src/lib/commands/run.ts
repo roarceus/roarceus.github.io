@@ -1,10 +1,10 @@
-import type { ParsedCommand } from '@/lib/parser/parse';
+import { wordsOf, type ParsedCommand } from '@/lib/parser/parse';
 
 import { CONTACT_FILE } from './apply';
-import { error, errorWithMatch } from './format';
+import { error } from './format';
 import { skillNames } from './get';
 import { KUBE_SYSTEM } from './kube-system';
-import { PROGRAM_ONLY, registry } from './registry';
+import { registry } from './registry';
 
 import type { Command, CommandContext, CommandResult } from './types';
 
@@ -13,24 +13,26 @@ import type { Command, CommandContext, CommandResult } from './types';
  * YAML import: the store in Task 5 is the only caller, and the only place results reach the screen.
  */
 
-const VERBS = [...registry.keys()].filter((verb) => !PROGRAM_ONLY.has(verb));
+const VERBS = [...registry.keys()];
+
+/**
+ * What an unknown command suggests: the first of these its verb starts, else `help` (concept L518).
+ * The concept's `exec -it asktrace -- sh` joins them with #106; until then it would suggest an error.
+ */
+const SUGGESTIONS = ['get nodes', 'get pods', 'top skills', 'logs updates', 'help'];
 
 const verbOf = (cmd: ParsedCommand): string =>
   (cmd.program === 'kubectl' ? (cmd.flags.help === undefined ? cmd.verb : 'help') : cmd.program) ?? 'help';
 
 /** The registry entry a parsed command runs, or undefined for an unknown verb. */
-export function commandFor(cmd: ParsedCommand): Command | undefined {
-  const verb = verbOf(cmd);
-  return cmd.program === 'kubectl' && PROGRAM_ONLY.has(verb) ? undefined : registry.get(verb);
-}
+export const commandFor = (cmd: ParsedCommand): Command | undefined => registry.get(verbOf(cmd));
 
 export async function execute(cmd: ParsedCommand, ctx: CommandContext): Promise<CommandResult> {
   const command = commandFor(cmd);
   if (!command) {
-    const word = verbOf(cmd);
-    return errorWithMatch(`error: unknown command "${word}" for "kubectl"`, word, VERBS, (match) =>
-      ['kubectl', match, ...cmd.args].join(' '),
-    );
+    const verb = verbOf(cmd);
+    const match = SUGGESTIONS.find((suggestion) => suggestion.startsWith(verb)) ?? 'help';
+    return error(`error: unknown command "${wordsOf(cmd.raw)}"`, `kubectl ${match}`);
   }
   if (!command.needsData) return command.run(cmd, ctx);
   const { snapshot } = ctx;
@@ -50,11 +52,14 @@ const FLAG_VALUES: Record<string, string[]> = {
 
 function candidates(parts: string[], ctx: CommandContext): string[] {
   const [program = '', verb = '', ...rest] = parts;
-  if (parts.length === 1) return PROGRAMS;
-  if (program.toLowerCase() !== 'kubectl' && program.toLowerCase() !== 'k') return [];
+  if (parts.length === 1) return [...new Set([...PROGRAMS, ...VERBS])];
+  // `kubectl` is optional (concept L458): without it, the words start one place earlier.
+  if (program.toLowerCase() !== 'kubectl' && program.toLowerCase() !== 'k') {
+    return candidates(['kubectl', ...parts], ctx);
+  }
   if (parts.length === 2) return VERBS;
   const command = registry.get(verb.toLowerCase());
-  if (!command || PROGRAM_ONLY.has(command.verb)) return [];
+  if (!command) return [];
 
   const previous = parts[parts.length - 2] ?? '';
   if (command.verb === 'apply' && (previous === '-f' || previous === '--filename')) return [CONTACT_FILE];

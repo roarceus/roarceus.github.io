@@ -1,10 +1,11 @@
+import { site } from '@/config/site';
 import { joinBase } from '@/lib/utils/url';
 
-import { error, errorWithMatch, notFound, splitTypeName } from './format';
+import { error, notFound, splitTypeName } from './format';
 
 import type { Command } from './types';
 
-/** The small commands: `version`, `cluster-info`, `config`, `port-forward`, and `clear` (SPEC §7). */
+/** The small commands: `version`, `about`/`cluster-info`, `config`, `port-forward`, and `clear` (SPEC §7). */
 
 export const version: Command = {
   verb: 'version',
@@ -21,87 +22,61 @@ export const clusterInfo: Command = {
   verb: 'cluster-info',
   readOnly: true,
   needsData: true,
-  run: (_cmd, { snapshot, base }) => {
-    const { name, title, location, tagline, links, resume } = snapshot.profile;
-    const resumeHref = joinBase(base, resume);
-    return {
-      kind: 'lines',
-      about: true,
-      lines: [
-        { text: `${name} (${title}) is running at ${location}`, tone: 'ok' },
-        { text: tagline },
-        { text: `GitHub is running at ${links.github}`, href: links.github },
-        { text: `LinkedIn is running at ${links.linkedin}`, href: links.linkedin },
-        { text: `Email is running at ${links.email}`, href: `mailto:${links.email}` },
-        { text: `Resume is running at ${resumeHref}`, href: resumeHref },
-        {
-          text: "To further debug and diagnose cluster problems, use 'kubectl describe node'.",
-          tone: 'muted',
-        },
-      ],
-    };
-  },
+  // The concept's two lines (L478); my links are in the top bar and the about panel.
+  run: (_cmd, { snapshot }) => ({
+    kind: 'lines',
+    about: true,
+    lines: [
+      { text: `Kubernetes control plane is running at ${site.url}`, tone: 'ok' },
+      { text: snapshot.profile.tagline },
+    ],
+  }),
   complete: () => [],
 };
 
-const CONTEXTS = ['cluster', 'plain'];
+/** `about`: the concept's name for `cluster-info`. */
+export const about: Command = { ...clusterInfo, verb: 'about' };
+
 const SUBCOMMANDS = ['current-context', 'get-contexts', 'use-context'];
 
+/**
+ * `config`: the cluster context stays (`current-context`, `get-contexts`, `use-context cluster`); any other
+ * `config` line switches to the plain view, as in the concept (L479), except that ours really opens it.
+ */
 export const config: Command = {
   verb: 'config',
   readOnly: false,
   needsData: false,
   run: (cmd, { base }) => {
     const [sub = '', name = ''] = cmd.args;
-    switch (sub) {
-      case 'current-context':
-        return { kind: 'lines', lines: [{ text: 'cluster' }] };
-      case 'get-contexts':
-        return {
-          kind: 'table',
-          caption: cmd.raw,
-          columns: [
-            { key: 'current', label: 'CURRENT' },
-            { key: 'name', label: 'NAME' },
-          ],
-          rows: [
-            { current: '*', name: 'cluster' },
-            { current: '', name: { text: 'plain', run: 'kubectl config use-context plain' } },
-          ],
-        };
-      case 'use-context':
-        if (name === 'plain') {
-          return {
-            kind: 'action',
-            action: 'navigate',
-            href: joinBase(base, 'plain/'),
-            lines: [{ text: 'Switched to context "plain".' }],
-          };
-        }
-        if (name === 'cluster') return { kind: 'lines', lines: [{ text: 'Switched to context "cluster".' }] };
-        return errorWithMatch(
-          `error: no context exists with the name: "${name}"`,
-          name,
-          CONTEXTS,
-          (m) => `kubectl config use-context ${m}`,
-        );
-      case '':
-        return error(
-          `error: you must specify a subcommand: ${SUBCOMMANDS.join(', ')}`,
-          'kubectl config get-contexts',
-        );
-      default:
-        return errorWithMatch(
-          `error: unknown command "${sub}" for "kubectl config"`,
-          sub,
-          SUBCOMMANDS,
-          (m) => `kubectl config ${m}`,
-        );
+    if (sub === 'current-context') return { kind: 'lines', lines: [{ text: 'cluster' }] };
+    if (sub === 'get-contexts') {
+      return {
+        kind: 'table',
+        caption: cmd.raw,
+        columns: [
+          { key: 'current', label: 'CURRENT' },
+          { key: 'name', label: 'NAME' },
+        ],
+        rows: [
+          { current: '*', name: 'cluster' },
+          { current: '', name: { text: 'plain', run: 'kubectl config use-context plain' } },
+        ],
+      };
     }
+    if (sub === 'use-context' && name === 'cluster') {
+      return { kind: 'lines', lines: [{ text: 'Switched to context "cluster".' }] };
+    }
+    return {
+      kind: 'action',
+      action: 'navigate',
+      href: joinBase(base, 'plain/'),
+      lines: [{ text: 'Switched to context "plain"', tone: 'warn' }],
+    };
   },
   complete: (args) => {
     if (args.length <= 1) return SUBCOMMANDS;
-    return args.length === 2 && args[0] === 'use-context' ? CONTEXTS : [];
+    return args.length === 2 && args[0] === 'use-context' ? ['cluster', 'plain'] : [];
   },
 };
 

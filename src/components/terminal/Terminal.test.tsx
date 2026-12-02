@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SNAPSHOT } from '@/lib/commands/fixtures';
@@ -74,6 +74,12 @@ describe('Terminal', () => {
     expect(log.getAttribute('aria-live')).toBe('off');
     expect(screen.getAllByText('$ kubectl get experience').length).toBeGreaterThan(0);
     expect(screen.getByRole('table', { name: 'kubectl get experience' })).toBeTruthy();
+  });
+
+  it('echoes a line without kubectl as kubectl <words> (concept L458)', async () => {
+    const input = setup();
+    await type(input, 'k  get nodes');
+    expect(screen.getAllByText('$ kubectl get nodes').length).toBeGreaterThan(0);
   });
 
   it('runs a command on Enter and empties the line', async () => {
@@ -317,7 +323,8 @@ describe('Terminal', () => {
       size(screen.getByRole('log'), 250);
       await type(input, 'help');
       expect(fireEvent.keyDown(input, { key: ' ' })).toBe(true);
-      expect(fireEvent.keyDown(screen.getByRole('link', { name: 'top skills' }), { key: ' ' })).toBe(true);
+      const link = within(screen.getByRole('log')).getByRole('link', { name: 'top skills' });
+      expect(fireEvent.keyDown(link, { key: ' ' })).toBe(true);
       expect(fireEvent.keyDown(document.body, { key: ' ', ctrlKey: true })).toBe(true);
       expect(screen.getByText('-- more (1/3) -- Space for next page')).toBeTruthy();
     });
