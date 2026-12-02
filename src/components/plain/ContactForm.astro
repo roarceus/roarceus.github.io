@@ -1,6 +1,7 @@
 ---
 // Works without JavaScript (a plain POST to Web3Forms that redirects to /contact/thanks/). With
 // JavaScript, the script below validates inline and sends with fetch, so the visitor stays here.
+import { inputBorder } from '@/components/ui/recipes';
 import { site } from '@/config/site';
 import { url } from '@/lib/utils/url';
 
@@ -15,8 +16,7 @@ const fields = [
   { name: 'name', label: 'Name', type: 'text', autocomplete: 'name' },
   { name: 'email', label: 'Email', type: 'email', autocomplete: 'email' },
 ] as const;
-const inputClass =
-  'min-h-11 w-full rounded-md border border-border bg-surface-1 px-3 py-2 text-base text-text aria-invalid:border-status-failed';
+const inputClass = `min-h-11 w-full rounded-md ${inputBorder} bg-surface-1 px-3 py-2 text-base text-text aria-invalid:border-status-failed`;
 ---
 
 <form
@@ -73,7 +73,7 @@ const inputClass =
   <div class="flex flex-col gap-3">
     <button
       type="submit"
-      class="inline-flex min-h-11 items-center justify-center self-start rounded-md bg-accent px-5 font-mono text-sm font-semibold text-on-accent hover:underline disabled:cursor-wait disabled:opacity-70"
+      class="inline-flex min-h-11 items-center justify-center self-start rounded-md bg-primary px-5 font-mono text-sm font-semibold text-on-accent hover:bg-primary-hover disabled:cursor-wait disabled:opacity-70"
     >
       Send message
     </button>

@@ -1,42 +1,58 @@
 /*
- * Design tokens (SPEC §5, ADR 0002). Dark only. Components use these variables (or the Tailwind theme
- * mapped from them in global.css), never raw hex values. src/styles/tokens.test.ts checks every
- * text and UI pairing for WCAG AA, so tune values freely as long as it passes.
+ * Design tokens (SPEC §5, ADR 0002, ADR 0007). Dark only. Components use these variables (or the
+ * Tailwind theme mapped from them in global.css), never raw hex values. Values are the concept's
+ * (docs/concepts/cluster-3d-concept.html) under our names; where a concept value fails WCAG AA, a
+ * separate token carries the smallest fix (gap audit §6). src/styles/tokens.test.ts pins the
+ * concept values and checks every text and control pairing.
  */
 :root {
   color-scheme: dark;
 
   /* Surfaces */
   --bg: #0a0e14;
-  --surface-1: #111722;
-  --surface-2: #18202e;
+  --surface-1: #111823;
+  --surface-2: #162030;
   /* Decorative hairlines (dividers, panel edges). */
-  --border: #243044;
-  /* Boundaries that identify a control (secondary buttons, chips, inputs): 3:1 on every surface. */
-  --border-strong: #5f6d85;
+  --border: #243145;
+  /* Edges of controls identified by their text (buttons, chips, labels): the concept's --line-2. */
+  --border-strong: #33435c;
+  /* Edges of inputs, which their boundary identifies: 3:1 on every surface (AA fix for --line-2). */
+  --border-input: #606c80;
 
   /* Text */
-  --text: #e6edf3;
-  --text-muted: #8b98a9;
+  --text: #e7edf5;
+  --text-muted: #97a5b8;
 
   /* Accent */
-  --accent: #326ce5;
-  --accent-soft: #5b8def;
-  /* Text on an --accent fill (white passes AA there; --text does not). */
+  /* The mark, bars, and borders. White on it is 3.84:1, so primary buttons fill with --primary. */
+  --accent: #3d7bff;
+  --accent-soft: #8fb3ff;
+  /* Primary button fill: the nearest darker shade of --accent where white passes AA (4.52:1). */
+  --primary: #3870e8;
+  --primary-hover: #2f6aea;
+  /* Text on a --primary fill. */
   --on-accent: #ffffff;
   /* Selected rows and the selected node card. */
   --accent-fill: #0e2350;
 
   /* Status language */
   --status-running: #3fb950;
-  --status-pending: #d29922;
-  --status-failed: #f85149;
-  --status-completed: #8b98a9;
+  --status-pending: #e3a12f;
+  --status-failed: #f2554b;
+  --status-completed: #9aabc3;
   /* Tinted fills behind status text (pills, alerts). */
-  --status-running-soft: #0f2a17;
+  --status-running-soft: #11301c;
   --status-pending-soft: #2b2108;
   --status-failed-soft: #3a1414;
   --status-completed-soft: #1a212c;
+  /* Pill text on the running and failed fills (the health pill, Running and Failed pills). */
+  --status-running-pill: #7fe29d;
+  --status-failed-pill: #ff9a92;
+
+  /* Kinds: config (ConfigMaps, the filter line), secrets, and awards (certificates, achievements). */
+  --cfg: #2fbf8f;
+  --sec: #a594f9;
+  --gold: #d9b85c;
 
   /* Typography */
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
@@ -90,8 +106,9 @@
    */
   --scene-bg: #0d121a;
   --scene-platform: #1c2533;
-  --scene-platform-edge: #2e3a4f;
-  --scene-platform-selected: #0e2350;
+  --scene-platform-edge: #34445e;
+  --scene-platform-selected: #0f2a5c;
+  --scene-edge-selected: #5b8fff;
   --scene-link: #3a475c;
   /* The 3D scene (stage-4 Task 7): ground, grid, control plane, components, kubelets, markers, lights. */
   --scene-ground: #0e141d;
@@ -99,6 +116,7 @@
   --scene-control-plane: #182033;
   --scene-component: #2b4f99;
   --scene-component-glow: #0a1a40;
+  --scene-component-selected: #2a55c8;
   --scene-kubelet: #3a4d6e;
   --scene-gold: #d9b85c;
   --scene-gold-glow: #2a1e00;
@@ -106,10 +124,10 @@
   --scene-pod-edge: #0b0f15;
   --scene-light-sky: #bcd2ff;
   --scene-light-sun: #ffffff;
-  --scene-packet: #5b8def;
+  --scene-packet: #7aa7ff;
   --scene-glow-running: rgb(63 185 80 / 35%);
-  --scene-glow-pending: rgb(210 153 34 / 35%);
-  --scene-glow-failed: rgb(248 81 73 / 45%);
+  --scene-glow-pending: rgb(227 161 47 / 35%);
+  --scene-glow-failed: rgb(242 85 75 / 45%);
   --scene-duration-packet: 1600ms;
   --scene-duration-pulse: 2400ms;
 }

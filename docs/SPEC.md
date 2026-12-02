@@ -235,7 +235,10 @@ game mechanics, using the `--scene-*` tokens, and a test keeps those out of ever
 | `--sec` | `--sec` | `#A594F9` | Secrets, decoded text |
 | `--gold` | `--gold` | `#D9B85C` | Certificates and awards |
 
-Pills: ok `#7FE29D` on `#11301C`, bad `#FF9A92` on `#3A1414`. Scene colors: the
+AA fixes have their own tokens, so the concept values above stay exact: `--border-input` `#606C80`
+(input edges), `--primary` `#3870E8` with `--primary-hover` `#2F6AEA` (primary button fills, white
+text). Pills: ok `--status-running-pill` `#7FE29D` on `--status-running-soft` `#11301C`, bad
+`--status-failed-pill` `#FF9A92` on `--status-failed-soft` `#3A1414`. Scene colors (`--scene-*`): the
 [behavior inventory](plans/concept-behavior-inventory.md) §4.
 
 **Status colors are the site's state language.** Use them consistently: project status, cluster health,

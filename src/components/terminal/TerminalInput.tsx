@@ -1,6 +1,6 @@
 import { useId, useState, type KeyboardEvent } from 'react';
 
-import { focusRing } from '@/components/ui/recipes';
+import { focusRing, inputBorder } from '@/components/ui/recipes';
 import { completions } from '@/lib/commands/run';
 import type { CommandContext } from '@/lib/commands/types';
 import { clearTerminal, echoCancel, runCommand } from '@/lib/state/run';
@@ -139,7 +139,7 @@ export function TerminalInput({ build, base }: Props) {
           spellCheck={false}
           enterKeyHint="go"
           maxLength={200}
-          className={`min-h-11 min-w-0 flex-1 rounded-md border border-border-strong bg-surface-1 px-2 text-text placeholder:text-text-muted ${focusRing}`}
+          className={`min-h-11 min-w-0 flex-1 rounded-md ${inputBorder} bg-surface-1 px-2 text-text placeholder:text-text-muted ${focusRing}`}
           placeholder="kubectl get pods -n projects"
         />
       </div>
