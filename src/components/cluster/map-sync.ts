@@ -9,9 +9,8 @@ import { $selection } from '@/lib/state/selection';
 
 const objects = (root: Element) => [...root.querySelectorAll<SVGElement | HTMLElement>('[data-object]')];
 
+/** Nothing selected (the about panel) clears every mark. */
 function select(root: Element, key: string | undefined): void {
-  // Until something is selected, the server-rendered pre-selection stays.
-  if (key === undefined) return;
   for (const el of objects(root)) {
     const on = el.dataset.object === key;
     el.toggleAttribute('data-selected', on);

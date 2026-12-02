@@ -12,6 +12,10 @@ describe('version', () => {
 });
 
 describe('cluster-info', () => {
+  it('shows the about panel', async () => {
+    expect(as(await exec('kubectl cluster-info'), 'lines').about).toBe(true);
+  });
+
   it('introduces me with real links', async () => {
     const { lines } = as(await exec('kubectl cluster-info', { base: '/pr-preview/pr-9/' }), 'lines');
     expect(lines).toEqual([

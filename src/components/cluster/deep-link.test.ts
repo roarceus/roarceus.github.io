@@ -109,14 +109,14 @@ describe('startDeepLinks', () => {
     expect(history.length).toBe(before);
   });
 
-  it('goes back to the pre-selected role when Back reaches a page without ?run=', async () => {
+  it('goes back to the about panel when Back reaches a page without ?run=', async () => {
     open(PATH);
     await runCommand('kubectl describe pod asktrace', 'link');
     await settle();
     history.replaceState(null, '', PATH);
     window.dispatchEvent(new PopStateEvent('popstate'));
     await settle();
-    expect($selection.get()).toEqual({ kind: 'node', name: SNAPSHOT.selected });
+    expect($selection.get()).toBeUndefined();
   });
 
   it('opens cluster mode on phones, keeping the hash on later URLs', async () => {

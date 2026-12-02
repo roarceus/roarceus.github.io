@@ -15,7 +15,7 @@ const layout: Pick<SceneLayout, 'pods' | 'markers'> = {
   ],
 };
 
-const root = { text: 'sohan-cluster', command: 'kubectl get nodes', home: true };
+const root = { text: 'sohan-cluster', command: 'kubectl cluster-info', home: true };
 
 describe('crumbs', () => {
   it('shows only the cluster with nothing selected, and for the contact form and home', () => {

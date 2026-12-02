@@ -20,7 +20,6 @@ function map(): Element {
     if (skills) link.dataset.skills = skills;
     root.append(link);
   }
-  root.querySelector('[data-object="node:mastercontrol"]')?.setAttribute('data-selected', '');
   return root;
 }
 
@@ -33,10 +32,13 @@ beforeEach(() => {
 });
 
 describe('startMapSync', () => {
-  it('keeps the server-rendered selection until the store has one', () => {
+  it('clears the marks when nothing is selected (the about panel)', () => {
     const root = map();
     const stop = startMapSync(root);
-    expect(flagged(root, 'data-selected')).toEqual(['node:mastercontrol']);
+    $selection.set({ kind: 'pod', name: 'asktrace' });
+    $selection.set(undefined);
+    expect(flagged(root, 'data-selected')).toEqual([]);
+    expect(flagged(root, 'aria-current')).toEqual([]);
     stop();
   });
 
@@ -78,7 +80,7 @@ describe('startMapSync', () => {
     startMapSync(root)();
     $selection.set({ kind: 'pod', name: 'asktrace' });
     $sceneFilter.set({ skill: 'go' });
-    expect(flagged(root, 'data-selected')).toEqual(['node:mastercontrol']);
+    expect(flagged(root, 'data-selected')).toEqual([]);
     expect(flagged(root, 'data-dimmed')).toEqual([]);
   });
 });

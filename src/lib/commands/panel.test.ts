@@ -4,6 +4,26 @@ import { SNAPSHOT } from './fixtures';
 import { panelView } from './panel';
 
 describe('panelView', () => {
+  it('shows the about view (cluster-info) with nothing selected', () => {
+    expect(panelView(SNAPSHOT, undefined)).toEqual({
+      kind: 'about',
+      run: 'kubectl cluster-info',
+      profile: SNAPSHOT.profile,
+      nodes: '2 Ready, 0 cordoned',
+      pods: `${String(SNAPSHOT.projects.length)} projects`,
+    });
+  });
+
+  it('counts cordoned eras apart from ready nodes', () => {
+    const [first, ...rest] = SNAPSHOT.nodes;
+    if (!first) throw new Error('no nodes');
+    const snapshot = {
+      ...SNAPSHOT,
+      nodes: [{ ...first, cordoned: true }, ...rest],
+    };
+    expect(panelView(snapshot, undefined)).toMatchObject({ nodes: '1 Ready, 1 cordoned' });
+  });
+
   it('describes a node with its roles, newest first, and its pods', () => {
     expect(panelView(SNAPSHOT, { kind: 'node', name: 'mastercontrol' })).toEqual({
       kind: 'node',

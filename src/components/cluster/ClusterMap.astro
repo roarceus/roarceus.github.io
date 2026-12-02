@@ -49,7 +49,6 @@ const width = Math.max(...xs) + PAD - minX;
 const height = Math.max(...zs) * TILT + PAD + 1.6 - minY;
 const viewBox = [minX, minY, width, height].map((n) => String(r2(n))).join(' ');
 
-const selected = snapshot.selected;
 const projects = new Map(snapshot.projects.map((project) => [project.slug, project]));
 const objects = new Map(sceneObjects(layout).map((object) => [object.key, object]));
 const labelOf = (id: string) => layout.labels.find((label) => label.id === id);
@@ -83,12 +82,7 @@ const short = (name: string) => name.replace(/-control-plane$/, '');
     const label = labelOf(`node/${node.name}`);
     const anchor = at(label?.anchor ?? node.position);
     return (
-      <a
-        {...link(`node:${node.name}`)}
-        class:list={['node', { cordoned: node.cordoned }]}
-        data-selected={node.name === selected ? '' : undefined}
-        aria-current={node.name === selected ? 'true' : undefined}
-      >
+      <a {...link(`node:${node.name}`)} class:list={['node', { cordoned: node.cordoned }]}>
         <polygon class="platform" points={hex(node.position, node.radius)} />
         <polygon class="kubelet" points={hex(node.kubelet, 0.35)} />
         <text class="name" x={anchor.x} y={anchor.y} text-anchor="middle">

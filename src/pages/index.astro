@@ -40,12 +40,9 @@ const terminal = dashboard
   ? await getSnapshot({ version: buildInfo.version, commit: buildInfo.shortCommit })
   : undefined;
 const snapshotHref = terminal && url(`cluster.${terminal.hash}.json`);
-// The detail panel opens on the pre-selected role, built from the snapshot it reads after hydration.
-const selected = terminal?.snapshot.selected;
-const panel =
-  terminal && selected !== undefined
-    ? panelView(terminal.snapshot, { kind: 'node', name: selected })
-    : undefined;
+// The detail panel opens on the about view (`cluster-info`, #143) with nothing selected, built from the
+// snapshot it reads after hydration.
+const panel = terminal && panelView(terminal.snapshot, undefined);
 const roles = dashboard ? (await getExperience()).filter(({ data }) => onMap.has(data.node)) : [];
 ---
 
@@ -143,7 +140,6 @@ const roles = dashboard ? (await getExperience()).filter(({ data }) => onMap.has
         <ClusterStage
           nodes={liveNodes}
           unscheduled={cluster.unscheduled}
-          selected={cluster.selected?.data.node}
           snapshot={terminal.snapshot}
           class="desk:col-start-1 desk:row-start-1"
         />

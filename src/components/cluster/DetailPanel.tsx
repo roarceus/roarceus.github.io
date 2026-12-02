@@ -21,15 +21,15 @@ const ContactManifest = lazy(() =>
 );
 
 /**
- * The detail panel island (design doc stage-3 §5.5). The server renders `initial` (the pre-selected
- * role), so no-JS and first paint are unchanged; after hydration it follows `$selection`: a `describe`,
+ * The detail panel island (design doc stage-3 §5.5). The server renders `initial` (the about view,
+ * `cluster-info`, #143), so no-JS and first paint are unchanged; after hydration it follows `$selection`: a `describe`,
  * a clicked name, and later the map. On phones it is the bottom sheet's content, so it shows the latest
  * terminal result once a command runs. On the one-screen layout it never scrolls: long details page.
  * `apply -f contact.yaml` swaps the details for the contact manifest form.
  */
 
 interface Props {
-  /** The view for the pre-selected role, built on the server by `panelView`. */
+  /** The about view (nothing selected), built on the server by `panelView`. */
   initial: PanelView;
   base: string;
 }
@@ -81,6 +81,44 @@ function linkLabel(href: string): string {
 /** One block per child, so the pager can break between them. */
 function viewBlocks(view: PanelView, base: string) {
   const runLink = `link inline-flex min-h-11 items-center ${focusRing}`;
+  if (view.kind === 'about') {
+    const { profile } = view;
+    const fact = 'flex min-h-11 flex-wrap items-center justify-between gap-x-3';
+    return [
+      <h2 key="head" className={eyebrow}>
+        cluster-info
+      </h2>,
+      <div key="title" className="flex flex-col gap-1">
+        <h3 className="text-xl font-semibold text-text">{profile.name}</h3>
+        <p className="text-text-muted">{`${profile.title}, ${profile.location}`}</p>
+      </div>,
+      <p key="tagline" className="text-text-muted">
+        {profile.tagline}
+      </p>,
+      // A list of facts, the way kubectl prints `Name: value` pairs; each count runs its list.
+      <ul key="facts" role="list" aria-label="Cluster status" className="flex flex-col font-mono text-sm">
+        <li className={fact}>
+          <span className="text-text-muted">Status</span>
+          {profile.openToWork ? <StatusPill status="running" label="Open to work" /> : 'Not looking'}
+        </li>
+        <li className={fact}>
+          <span className="text-text-muted">Nodes</span>
+          <RunLink run="kubectl get nodes" base={base} source="link" className={runLink}>
+            {view.nodes}
+          </RunLink>
+        </li>
+        <li className={fact}>
+          <span className="text-text-muted">Pods</span>
+          <RunLink run="kubectl get pods -n projects" base={base} source="link" className={runLink}>
+            {view.pods}
+          </RunLink>
+        </li>
+      </ul>,
+      <p key="hint" className="text-sm text-text-muted">
+        Nodes are places I worked and studied. Pods are projects. Click one to see what I did there.
+      </p>,
+    ];
+  }
   if (view.kind === 'node') {
     return [
       <h2 key="head" className={eyebrow}>{`describe node/${view.name}`}</h2>,
@@ -264,8 +302,13 @@ export function DetailPanel({ initial, base }: Props) {
   // Phones: the sheet is where output goes, so once a command runs (not the entry shown with the
   // page) it shows that result; a describe shows the details as usual.
   const last = entries.at(-1);
-  const result =
-    hydrated && phone && last && last.source !== 'page' && last.result.kind !== 'detail' ? last : undefined;
+  const shown =
+    last !== undefined &&
+    last.source !== 'page' &&
+    last.result.kind !== 'detail' &&
+    // `cluster-info` shows the about view itself, not its lines.
+    !(last.result.kind === 'lines' && last.result.about);
+  const result = hydrated && phone && shown ? last : undefined;
   const key = result ? `run-${String(result.id)}` : contact ? 'contact' : selected.run;
   const pager = usePager(boxRef, contentRef, desk, key);
 

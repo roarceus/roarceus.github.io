@@ -1,3 +1,4 @@
+import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { suggest } from '@/lib/utils/suggest';
 
 import type { CommandResult, Line } from './types';
@@ -11,6 +12,10 @@ export const field = (label: string, value: string, extra: Omit<Line, 'text'> = 
   text: `${`${label}:`.padEnd(Math.max(LABEL_WIDTH, label.length + 2))}${value}`,
   ...extra,
 });
+
+/** The node examples name: my newest work role's (the snapshot lists roles newest first), else the first. */
+export const exampleNode = (snapshot: ClusterSnapshot): string | undefined =>
+  snapshot.experience.find((role) => role.type === 'work')?.node ?? snapshot.nodes[0]?.name;
 
 /** An error result; `suggestion` is left out when there is none. */
 export function error(message: string, suggestion?: string): CommandResult {

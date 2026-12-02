@@ -21,6 +21,16 @@ interface PanelRole {
 }
 
 export type PanelView =
+  /** `cluster-info`: who I am and the cluster's counts, shown while nothing is selected. */
+  | {
+      kind: 'about';
+      run: string;
+      profile: ClusterSnapshot['profile'];
+      /** `4 Ready, 2 cordoned`: nodes taking part now, and past eras. */
+      nodes: string;
+      /** `18 projects`. */
+      pods: string;
+    }
   | { kind: 'node'; name: string; run: string; label: string; roles: PanelRole[]; pods: Pod[] }
   | {
       kind: 'pod';
@@ -66,8 +76,12 @@ export type PanelView =
       link: string | undefined;
     };
 
-export function panelView(snapshot: ClusterSnapshot, selection: Selection): PanelView | undefined {
-  // The contact form has its own view, and Home keeps the one showing.
+export function panelView(
+  snapshot: ClusterSnapshot,
+  selection: Selection | undefined,
+): PanelView | undefined {
+  // Nothing selected is the about view (#143); the contact form has its own.
+  if (selection === undefined) return aboutView(snapshot);
   if (selection.kind === 'component') return componentView(selection.name);
   if (selection.kind === 'certificate') return certificateView(snapshot, selection.name);
   if (selection.kind === 'achievement') return achievementView(snapshot, selection.name);
@@ -105,6 +119,17 @@ export function panelView(snapshot: ClusterSnapshot, selection: Selection): Pane
     range: project.start === undefined ? undefined : formatRange(project.start, project.end),
     tech: project.tech,
     links,
+  };
+}
+
+function aboutView({ profile, nodes, projects }: ClusterSnapshot): PanelView {
+  const cordoned = nodes.filter((node) => node.cordoned).length;
+  return {
+    kind: 'about',
+    run: 'kubectl cluster-info',
+    profile,
+    nodes: `${String(nodes.length - cordoned)} Ready, ${String(cordoned)} cordoned`,
+    pods: `${String(projects.length)} projects`,
   };
 }
 

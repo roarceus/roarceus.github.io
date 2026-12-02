@@ -42,7 +42,7 @@ const FOG = { near: 1.1, far: 2 };
  *
  * Picking, the keyboard list, and Home (Task 8a): a click on an object runs its command (selection then
  * comes back through the stores, like a typed command), a click on empty ground or Home goes back to the
- * home view, and the camera orbits within limits that keep it above the ground and near the cluster.
+ * home view and the about panel (#143), and the camera orbits within limits that keep it above the ground and near the cluster.
  *
  * Labels and breadcrumbs (Task 8b): every drawn frame places the labels (node names always, the
  * selection, focus, and hover too), kept off each other and off the overlays; the crumbs follow the
@@ -88,21 +88,19 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   /** The drawn scene's objects for the keyboard list; empty while nothing is drawn. */
   const [objects, setObjects] = useState<readonly SceneObject[]>([]);
-  /** The drawn scene's layout and the server's pre-selection, for the labels and crumbs. */
-  const [scene, setScene] = useState<{ layout: SceneLayout; initial: string | undefined }>();
+  /** The drawn scene's layout, for the labels and crumbs. */
+  const [scene, setScene] = useState<{ layout: SceneLayout }>();
   const selection = useStore($selection);
   const focusRef = useRef<(key: string | undefined) => void>(undefined);
+  /** The camera's home view (the crumb, which runs `cluster-info` itself). */
   const homeRef = useRef<() => void>(undefined);
+  /** Home: the home view and the about panel. */
+  const aboutRef = useRef<() => void>(undefined);
   const invalidateRef = useRef<() => void>(undefined);
   const labelsRef = useRef<LabelsHandle>(null);
   const topRef = useRef<HTMLDivElement>(null);
   const labels = useMemo(() => (scene ? labelItems(scene.layout) : []), [scene]);
-  // Like the adapter: the server's pre-selection stands until something is selected.
-  const trail = useMemo(() => {
-    if (!scene) return [];
-    const initial = scene.initial === undefined ? undefined : { kind: 'node' as const, name: scene.initial };
-    return crumbs(selection ?? initial, scene.layout);
-  }, [scene, selection]);
+  const trail = useMemo(() => (scene ? crumbs(selection, scene.layout) : []), [scene, selection]);
   const onLabelsLayout = useCallback(() => invalidateRef.current?.(), []);
 
   // The labels stay off the overlays, so a frame follows when one changes size: the crumbs grow with
@@ -218,7 +216,6 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         podSkills: new Map(
           data.projects.map((project) => [project.slug, project.tech.map((skill) => skill.toLowerCase())]),
         ),
-        initial: data.selected === undefined ? undefined : `node:${data.selected}`,
         invalidate: () => {
           loop.invalidate();
         },
@@ -283,12 +280,19 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         atHome = true;
         glideTo({ position: probe.position, target: fitTarget(objects.extent) });
       };
+      // Home and empty ground (#143): the camera goes home and, if something is selected, the panel goes
+      // back to the about view through `cluster-info`, so the terminal and the URL say so too.
+      const showAbout = () => {
+        if ($selection.get() !== undefined) void runCommand('kubectl cluster-info', 'link');
+        if (!atHome) goHome();
+      };
       const roots = new Map([...pickable(objects)].map(([object, key]) => [key, object]));
       const center = new Vector3();
       // A selection after the start glides to its object; the first view stays the home view.
       const stopFollow = $selection.listen((value) => {
+        // Cleared (the about panel): home, unless Home or the crumb already started that glide.
         if (value === undefined) {
-          goHome();
+          if (!atHome) goHome();
           return;
         }
         const root = roots.get(`${value.kind}:${value.name}`);
@@ -332,7 +336,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         onPick: (key) => {
           const command = key === undefined ? undefined : objectCommand(key);
           if (command !== undefined) void runCommand(command, 'link');
-          else goHome();
+          else showAbout();
         },
         onHover: (key) => {
           hovered = key;
@@ -375,11 +379,12 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         link.focus(key ?? hovered);
       };
       homeRef.current = goHome;
+      aboutRef.current = showAbout;
       invalidateRef.current = () => {
         loop.invalidate();
       };
       setObjects(sceneObjects(layout));
-      setScene({ layout, initial: data.selected });
+      setScene({ layout });
       if (hook) {
         hook.state = link.state;
         hook.moving = clock.active;
@@ -413,6 +418,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         fit = undefined;
         focusRef.current = undefined;
         homeRef.current = undefined;
+        aboutRef.current = undefined;
         invalidateRef.current = undefined;
         setObjects([]);
         setScene(undefined);
@@ -522,7 +528,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
             data-home
             aria-label="Reset camera to the home view"
             className={`${button('secondary')} pointer-events-auto shrink-0 bg-surface-1`}
-            onClick={() => homeRef.current?.()}
+            onClick={() => aboutRef.current?.()}
           >
             Home
           </button>

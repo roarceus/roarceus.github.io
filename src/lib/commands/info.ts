@@ -26,6 +26,7 @@ export const clusterInfo: Command = {
     const resumeHref = joinBase(base, resume);
     return {
       kind: 'lines',
+      about: true,
       lines: [
         { text: `${name} (${title}) is running at ${location}`, tone: 'ok' },
         { text: tagline },

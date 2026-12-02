@@ -5,7 +5,6 @@ import { plainParagraphs } from '@/lib/markdown/plain-text';
 import {
   clusterNodes,
   podPhase,
-  preselectedRole,
   unscheduledPods,
   type ClusterNode,
   type Pod,
@@ -33,7 +32,7 @@ import type { z } from 'astro/zod';
  * so equal content always gives the same hash; ages are computed in the browser.
  */
 
-export const SNAPSHOT_VERSION = 2;
+export const SNAPSHOT_VERSION = 3;
 const UPDATES = 10;
 
 export interface SnapshotInput {
@@ -97,11 +96,11 @@ export interface ClusterSnapshot {
     tagline: string;
     links: { github: string; linkedin: string; email: string };
     resume: string;
+    /** The about panel's status line. */
+    openToWork: boolean;
   };
   nodes: ClusterNode[];
   unscheduled: Pod[];
-  /** Node of the pre-selected role (SPEC §9). */
-  selected: string | undefined;
   /** Roles on the map (cordoned eras included), newest first. */
   experience: SnapshotRole[];
   /** Degrees on the map (cordoned eras included), newest first. */
@@ -140,7 +139,7 @@ export interface ClusterSnapshot {
 export function buildSnapshot(input: SnapshotInput): ClusterSnapshot {
   const nodes = clusterNodes(input.experience, input.education, input.projects);
   const onMap = new Set(nodes.map((node) => node.name));
-  const { name, title, location, tagline, links, resume } = input.profile;
+  const { name, title, location, tagline, links, resume, openToWork } = input.profile;
   const nodeOfOrg = new Map<string, string>();
   for (const { data } of input.experience) nodeOfOrg.set(data.org, data.node);
   for (const { data } of input.education) if (data.node !== undefined) nodeOfOrg.set(data.school, data.node);
@@ -149,10 +148,9 @@ export function buildSnapshot(input: SnapshotInput): ClusterSnapshot {
   return {
     version: SNAPSHOT_VERSION,
     build: input.build,
-    profile: { name, title, location, tagline, links, resume },
+    profile: { name, title, location, tagline, links, resume, openToWork },
     nodes,
     unscheduled: unscheduledPods(input.projects),
-    selected: preselectedRole(input.experience, nodes)?.data.node,
     experience: sortByRecency(input.experience)
       .filter(({ data }) => onMap.has(data.node))
       .map(({ id, data }) => ({

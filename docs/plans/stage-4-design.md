@@ -204,7 +204,8 @@ scene picks / keyboard list -> runCommand (never the stores or three objects dir
 Everything here ports from the concept; numbers below are the concept's and may be tuned to match it.
 
 - **Scene:** dark background with fog, a hex ground with a faint hex grid, hemisphere and directional
-  light, the camera at the concept's home view (`fov` 38). Clicking empty ground or Home goes back to it.
+  light, the camera at the concept's home view (`fov` 38). Clicking empty ground or Home goes back to it
+  and to the about panel (#143).
 - **Camera clamps:** OrbitControls min and max distance and max polar angle (never under the ground, never
   lost far away), panning bounded to the cluster. A Home button resets to the home view.
 - **Nodes:** hex platforms with edges; selected nodes turn blue. Cordoned eras are faded with dashed gold
@@ -231,10 +232,11 @@ Everything here ports from the concept; numbers below are the concept's and may 
 - **Boot (4c):** the concept's look with SPEC §9's rules. About 2 to 3 seconds: the control plane comes
   up, nodes join (`NotReady` then `Ready`, cordoned eras `Ready,SchedulingDisabled`), pods start, while
   `kubectl get nodes --watch` lines stream in the terminal. Skip button; any key, click, or input skips
-  it. Content is never blocked: the panel shows the home view from the first frame. Skipped under
+  it. Content is never blocked: the panel shows the about view from the first frame. Skipped under
   reduced motion and on repeat visits in the same session (a `sessionStorage` flag, wrapped in
-  try/catch). After boot, the most recent role is selected (today's pre-selection), unless a `?run=` link
-  is present: then boot is skipped and the link's command runs. The 2D map has no boot.
+  try/catch). After boot, the about panel stays (`cluster-info`, nothing selected; #143 replaced the
+  old pre-selection of the most recent role), unless a `?run=` link is present: then boot is skipped
+  and the link's command runs. The 2D map has no boot.
 - **Skill filter (4c):** a skill chip or `get pods -l skill=<name>` lights pods that used it and dims the
   rest, in 3D and 2D.
 - **Pod interior (4d):** `kubectl exec -it <pod> -- sh`, a double click, or "Step inside" flies the camera

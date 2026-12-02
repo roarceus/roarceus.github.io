@@ -1,6 +1,6 @@
 import { joinBase } from '@/lib/utils/url';
 
-import { error, field, notFound, period, splitTypeName, unknownType } from './format';
+import { error, exampleNode, field, notFound, period, splitTypeName, unknownType } from './format';
 import { COMPONENTS, findComponent, KUBE_SYSTEM } from './kube-system';
 
 import type { Command, CommandResult, DataContext, Line } from './types';
@@ -208,7 +208,7 @@ export const describe: Command = {
   run: (cmd, ctx) => {
     const [type, name] = splitTypeName(cmd.args);
     if (type === undefined) {
-      const example = ctx.snapshot.selected ?? ctx.snapshot.nodes[0]?.name;
+      const example = exampleNode(ctx.snapshot);
       return error(
         'error: you must specify the type of resource to describe',
         example === undefined ? undefined : `kubectl describe node ${example}`,

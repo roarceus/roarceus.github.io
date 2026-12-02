@@ -54,8 +54,6 @@ interface Options {
   palette: Pick<Palette, 'selected' | 'accent'>;
   /** Lowercased skills per pod slug, as the map's `data-skills`. */
   podSkills: ReadonlyMap<string, readonly string[]>;
-  /** The server's pre-selection (`node:<name>`), shown until something is selected. */
-  initial?: string | undefined;
   invalidate: () => void;
 }
 
@@ -103,13 +101,7 @@ function targets(objects: Pick<SceneObjects, 'nodes' | 'components' | 'pods' | '
 
 export function connectScene(
   objects: Pick<SceneObjects, 'nodes' | 'components' | 'pods' | 'markers'>,
-  {
-    stores = { selection: $selection, filter: $sceneFilter },
-    palette,
-    podSkills,
-    initial,
-    invalidate,
-  }: Options,
+  { stores = { selection: $selection, filter: $sceneFilter }, palette, podSkills, invalidate }: Options,
 ): SceneLink {
   const all = targets(objects);
   const made = new Map<string, Material>();
@@ -203,7 +195,7 @@ export function connectScene(
   }
 
   const select = (value: Selection | undefined) => {
-    const key = value ? `${value.kind}:${value.name}` : initial;
+    const key = value ? `${value.kind}:${value.name}` : undefined;
     const next = key !== undefined && all.has(key) ? key : undefined;
     if (next === selected) return;
     const previous = selected;

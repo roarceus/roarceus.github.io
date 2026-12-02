@@ -14,7 +14,7 @@ type SnapshotState =
 export const $snapshot = map<SnapshotState>({ status: 'idle' });
 
 /** Typed against the snapshot, so bumping SNAPSHOT_VERSION fails typecheck here until this follows. */
-const VERSION: ClusterSnapshot['version'] = 2;
+const VERSION: ClusterSnapshot['version'] = 3;
 const LISTS = [
   'nodes',
   'unscheduled',

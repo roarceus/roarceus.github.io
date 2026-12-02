@@ -16,7 +16,8 @@ export interface Crumb {
   home?: true;
 }
 
-const ROOT: Crumb = { text: 'sohan-cluster', command: 'kubectl get nodes', home: true };
+/** The cluster: the about panel (`cluster-info`), as in the concept. */
+const ROOT: Crumb = { text: 'sohan-cluster', command: 'kubectl cluster-info', home: true };
 
 const node = (name: string): Crumb => ({ text: name, command: `kubectl describe node ${name}` });
 

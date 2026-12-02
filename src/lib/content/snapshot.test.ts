@@ -144,7 +144,7 @@ describe('buildSnapshot', () => {
 
   it('carries the version, build, and profile basics', () => {
     expect(snapshot.version).toBe(SNAPSHOT_VERSION);
-    expect(SNAPSHOT_VERSION).toBe(2);
+    expect(SNAPSHOT_VERSION).toBe(3);
     expect(snapshot.build).toEqual({ version: '0.4.0', commit: 'abc1234' });
     expect(snapshot.profile).toEqual({
       name: 'Sohan Patil',
@@ -153,6 +153,7 @@ describe('buildSnapshot', () => {
       tagline: 'I build things.',
       links: { github: 'https://github.com/x', linkedin: 'https://linkedin.com/in/x', email: 'a@b.co' },
       resume: 'resume.pdf',
+      openToWork: true,
     });
   });
 
@@ -195,7 +196,8 @@ describe('buildSnapshot', () => {
       'old-thing',
     ]);
     expect(snapshot.unscheduled).toEqual([]);
-    expect(snapshot.selected).toBe('mastercontrol');
+    // Nothing is pre-selected: the dashboard opens on the about panel (#143).
+    expect(snapshot).not.toHaveProperty('selected');
   });
 
   it('maps roles and projects to the fields commands need', () => {

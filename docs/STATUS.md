@@ -21,9 +21,9 @@ The dashboard stays behind `clusterDashboard`, and the scene behind `cluster3d` 
 - **4c (approved 2026-11-30, three PRs; proposal in the plan):** 4c-1 shipped (#133, closed #131): motion
   clock, camera glide, floating label, skill filter light. 4c-2 shipped (#135, closed #132): packets
   and heartbeats, with fixes #137 (one terminal height on desk, closed #136) and #140 (panel views for
-  components, certificates, and achievements, closed #139). The seamless desk layout (#141, the
-  concept's one grid split by lines, the name in the top bar) is in review; next the about panel as
-  the default view (#143, like the concept), then 4c-3 (#105, the boot).
+  components, certificates, and achievements, closed #139). The seamless desk layout shipped
+  (#142, closed #141: one grid split by lines, the name in the top bar). The about panel as the default
+  view (#143, like the concept) is in review; next 4c-3 (#105, the boot), which keeps the about panel.
 
 Stage 3 lessons we keep: check forms and long content at 1024x700 before a UI PR; update the plan when
 an ADR changes direction; measure bundle changes before proposing size fixes.
@@ -61,12 +61,18 @@ an ADR changes direction; measure bundle changes before proposing size fixes.
 - Production-only specs (`home.spec`, `top-bar` on plain/, `seo`, "never loads the 3D chunk") fail
   against a dashboard build by design; locally run `--grep @dashboard` on it and `--grep-invert
 @dashboard` on `pnpm build`, as CI does.
+- Since #143 nothing is selected at first: the panel shows the about view, the terminal's first command
+  is `kubectl cluster-info` (its echo counts once in the log), and the snapshot is version 3. E2e that
+  needs a node's details describes it first. On webkit-1920 a click on the 2D map's node can time out;
+  type the describe instead when the click isn't the point of the test.
+- A full local `@dashboard` run (about 900 tests, 4 workers) can stall on its last test; run it in the
+  background and stop it if the log stops moving. The test passes on its own.
 - The terminal log keeps a hidden copy of each `$ command` echo at desk sizes (a visible copy sits
   above it); e2e should count the log's copy.
 
 ## Next steps
 
-1. The seamless desk layout (#141, PR #142), the about panel default (#143), then 4c-3 (#105).
+1. Merge the about panel default (#143), then 4c-3 (#105, the boot).
 2. Carried over: submit the sitemap in Google Search Console; check the share card in a link inspector
    (runbook: `docs/runbooks/share-image.md`); set up the uptime monitor (M10); decide on Renovate's
    queued TypeScript 7 PR.
