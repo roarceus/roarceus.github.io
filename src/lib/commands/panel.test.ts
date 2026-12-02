@@ -7,28 +7,21 @@ describe('panelView', () => {
   it('shows the about view (cluster-info) with nothing selected', () => {
     expect(panelView(SNAPSHOT, undefined)).toEqual({
       kind: 'about',
-      name: 'sohan-cluster',
       run: 'kubectl cluster-info',
-      title: 'Sohan Patil',
-      role: 'Software Engineer',
-      location: 'Boston, MA',
-      tagline: 'I build platforms.',
-      openToWork: true,
-      ready: 2,
-      cordoned: 0,
-      pods: SNAPSHOT.projects.length,
+      profile: SNAPSHOT.profile,
+      nodes: '2 Ready, 0 cordoned',
+      pods: `${String(SNAPSHOT.projects.length)} projects`,
     });
   });
 
-  it('counts cordoned eras apart from ready nodes, and says when I am not looking', () => {
+  it('counts cordoned eras apart from ready nodes', () => {
     const [first, ...rest] = SNAPSHOT.nodes;
     if (!first) throw new Error('no nodes');
     const snapshot = {
       ...SNAPSHOT,
-      profile: { ...SNAPSHOT.profile, openToWork: false },
       nodes: [{ ...first, cordoned: true }, ...rest],
     };
-    expect(panelView(snapshot, undefined)).toMatchObject({ ready: 1, cordoned: 1, openToWork: false });
+    expect(panelView(snapshot, undefined)).toMatchObject({ nodes: '1 Ready, 1 cordoned' });
   });
 
   it('describes a node with its roles, newest first, and its pods', () => {

@@ -82,38 +82,35 @@ function linkLabel(href: string): string {
 function viewBlocks(view: PanelView, base: string) {
   const runLink = `link inline-flex min-h-11 items-center ${focusRing}`;
   if (view.kind === 'about') {
-    const fact = 'flex flex-wrap items-center justify-between gap-x-3';
+    const { profile } = view;
+    const fact = 'flex min-h-11 flex-wrap items-center justify-between gap-x-3';
     return [
       <h2 key="head" className={eyebrow}>
         cluster-info
       </h2>,
       <div key="title" className="flex flex-col gap-1">
-        <h3 className="text-xl font-semibold text-text">{view.title}</h3>
-        <p className="text-text-muted">{`${view.role}, ${view.location}`}</p>
+        <h3 className="text-xl font-semibold text-text">{profile.name}</h3>
+        <p className="text-text-muted">{`${profile.title}, ${profile.location}`}</p>
       </div>,
       <p key="tagline" className="text-text-muted">
-        {view.tagline}
+        {profile.tagline}
       </p>,
       // A list of facts, the way kubectl prints `Name: value` pairs; each count runs its list.
       <ul key="facts" role="list" aria-label="Cluster status" className="flex flex-col font-mono text-sm">
-        <li className={`${fact} min-h-11`}>
+        <li className={fact}>
           <span className="text-text-muted">Status</span>
-          {view.openToWork ? (
-            <StatusPill status="running" label="Open to work" />
-          ) : (
-            <span className="text-text">Not looking</span>
-          )}
+          {profile.openToWork ? <StatusPill status="running" label="Open to work" /> : 'Not looking'}
         </li>
         <li className={fact}>
           <span className="text-text-muted">Nodes</span>
           <RunLink run="kubectl get nodes" base={base} source="link" className={runLink}>
-            {`${String(view.ready)} Ready, ${String(view.cordoned)} cordoned`}
+            {view.nodes}
           </RunLink>
         </li>
         <li className={fact}>
           <span className="text-text-muted">Pods</span>
           <RunLink run="kubectl get pods -n projects" base={base} source="link" className={runLink}>
-            {`${String(view.pods)} projects`}
+            {view.pods}
           </RunLink>
         </li>
       </ul>,

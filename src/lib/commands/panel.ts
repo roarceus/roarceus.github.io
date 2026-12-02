@@ -6,8 +6,6 @@ import { findComponent, KUBE_SYSTEM } from './kube-system';
 
 import type { Selection } from './types';
 
-const CLUSTER = 'sohan-cluster';
-
 /**
  * What the detail panel shows for a selection (design doc stage-3 §5.5), built from the snapshot. The
  * server builds the first view from the same function, so the hydrated panel matches its HTML.
@@ -26,19 +24,12 @@ export type PanelView =
   /** `cluster-info`: who I am and the cluster's counts, shown while nothing is selected. */
   | {
       kind: 'about';
-      /** The cluster's name, as the crumb shows it. */
-      name: string;
       run: string;
-      /** My name, the panel's title. */
-      title: string;
-      role: string;
-      location: string;
-      tagline: string;
-      openToWork: boolean;
-      /** Nodes taking part now, and cordoned past eras. */
-      ready: number;
-      cordoned: number;
-      pods: number;
+      profile: ClusterSnapshot['profile'];
+      /** `4 Ready, 2 cordoned`: nodes taking part now, and past eras. */
+      nodes: string;
+      /** `18 projects`. */
+      pods: string;
     }
   | { kind: 'node'; name: string; run: string; label: string; roles: PanelRole[]; pods: Pod[] }
   | {
@@ -135,16 +126,10 @@ function aboutView({ profile, nodes, projects }: ClusterSnapshot): PanelView {
   const cordoned = nodes.filter((node) => node.cordoned).length;
   return {
     kind: 'about',
-    name: CLUSTER,
     run: 'kubectl cluster-info',
-    title: profile.name,
-    role: profile.title,
-    location: profile.location,
-    tagline: profile.tagline,
-    openToWork: profile.openToWork,
-    ready: nodes.length - cordoned,
-    cordoned,
-    pods: projects.length,
+    profile,
+    nodes: `${String(nodes.length - cordoned)} Ready, ${String(cordoned)} cordoned`,
+    pods: `${String(projects.length)} projects`,
   };
 }
 
