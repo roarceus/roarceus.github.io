@@ -1,9 +1,9 @@
 import { experienceRows } from '@/lib/content/cluster';
+import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import type { ParsedCommand } from '@/lib/parser/parse';
-import { kubectlAgeClamped } from '@/lib/utils/kubectl';
 import { joinBase } from '@/lib/utils/url';
 
-import { error, notFound, unknownType } from './format';
+import { error, newestFirst, notFound, unknownType, updateLine } from './format';
 import { COMPONENTS, COMPONENT_STATUSES, CS_WARNING, KUBE_SYSTEM } from './kube-system';
 
 import type { Cell, Column, Command, CommandResult, DataContext, Line } from './types';
@@ -18,6 +18,10 @@ interface Item {
   skills?: readonly string[];
   row: Record<string, Cell>;
   wide?: Record<string, Cell>;
+  /** The row with `-l`: the concept prints `NAME NODE STATUS` for a skill. */
+  selected?: Record<string, Cell>;
+  /** Printed instead of a table row by a resource with `lines` (events). */
+  line?: Line;
   manifest: Record<string, unknown>;
 }
 
@@ -31,6 +35,10 @@ interface Resource {
   namespaces?: readonly string[];
   columns: Column[];
   wide?: Column[];
+  /** The columns with `-l`. */
+  selected?: Column[];
+  /** Prints each item's `line` instead of a table. */
+  lines?: true;
   /** kubectl's warning line, printed above the table. */
   warning?: string;
   items(ctx: DataContext, namespace?: string): Item[];
@@ -42,8 +50,6 @@ const describeLink = (type: string, name: string, scope = ''): Cell => ({
   text: name,
   run: `kubectl describe ${type} ${name}${scope}`,
 });
-const age = (start: string | undefined, now: Date): string =>
-  start === undefined ? '<unknown>' : kubectlAgeClamped(start, now);
 const manifest = (kind: string, name: string, spec: Record<string, unknown>, extra = {}) => ({
   apiVersion: 'v1',
   kind,
@@ -51,31 +57,50 @@ const manifest = (kind: string, name: string, spec: Record<string, unknown>, ext
   spec,
 });
 
+const ROLE_ORDER = ['education', 'work', 'teaching'];
+
+/**
+ * A node's roles, from what runs on it (the concept's `role=education,teaching`): `education` for a
+ * degree, then each role's type. The personal node has neither and keeps its own role.
+ */
+export function nodeRoles(snapshot: ClusterSnapshot, node: ClusterSnapshot['nodes'][number]): string {
+  const on = (entry: { node: string | undefined }) => entry.node === node.name;
+  const roles = new Set([
+    ...snapshot.education.filter(on).map(() => 'education'),
+    ...snapshot.experience.filter(on).map((role) => role.type),
+  ]);
+  return roles.size === 0 ? node.role : ROLE_ORDER.filter((role) => roles.has(role)).join(',');
+}
+
+const CONTROL_PLANE = 'control-plane';
+
 const nodes: Resource = {
   plural: 'nodes',
   aliases: ['nodes', 'node', 'no'],
   kind: 'Node',
-  columns: cols('NAME', 'STATUS', 'ROLES', 'AGE', 'VERSION'),
-  items: ({ snapshot, now, build }) =>
-    snapshot.nodes.map((node) => {
-      const on = (entry: { node: string | undefined }) => entry.node === node.name;
-      const declared = [...snapshot.experience.filter(on), ...snapshot.education.filter(on)];
-      // The personal node has no role or degree: it is as old as its oldest project.
-      const starts = (declared.length > 0 ? declared : snapshot.projects.filter(on)).flatMap(
-        (entry) => entry.start ?? [],
-      );
-      return {
-        name: node.name,
-        row: {
-          name: describeLink('node', node.name),
-          status: node.cordoned ? 'Ready,SchedulingDisabled' : 'Ready',
-          roles: node.role,
-          age: age(starts.sort()[0], now),
-          version: `v${build.version}`,
-        },
-        manifest: manifest('Node', node.name, { label: node.label, role: node.role }),
-      };
-    }),
+  columns: cols('NAME', 'STATUS', 'ROLES', 'PODS'),
+  items: ({ snapshot }) => [
+    {
+      name: CONTROL_PLANE,
+      row: {
+        name: { text: CONTROL_PLANE, run: `kubectl get pods -n ${KUBE_SYSTEM}` },
+        status: 'Ready',
+        roles: CONTROL_PLANE,
+        pods: String(COMPONENTS.length),
+      },
+      manifest: manifest('Node', CONTROL_PLANE, { role: CONTROL_PLANE }),
+    },
+    ...snapshot.nodes.map((node) => ({
+      name: node.name,
+      row: {
+        name: describeLink('node', node.name),
+        status: node.cordoned ? 'Ready,SchedulingDisabled' : 'Ready',
+        roles: nodeRoles(snapshot, node),
+        pods: String(node.pods.length),
+      },
+      manifest: manifest('Node', node.name, { label: node.label, role: nodeRoles(snapshot, node) }),
+    })),
+  ],
 };
 
 const experience: Resource = {
@@ -93,31 +118,23 @@ const experience: Resource = {
   },
 };
 
-const PROJECT_COLUMNS = cols('NAME', 'READY', 'STATUS', 'RESTARTS', 'AGE');
-const projectItems = ({ snapshot, now }: DataContext): Item[] =>
+const PROJECT_COLUMNS = cols('NAME', 'READY', 'STATUS', 'NODE');
+const SELECTED_COLUMNS = cols('NAME', 'NODE', 'STATUS');
+// READY is 1/1 in every phase we have: the concept prints 0/1 only in CrashLoopBackOff (chaos, Stage 6).
+const projectItems = ({ snapshot }: DataContext): Item[] =>
   snapshot.projects.map(({ slug, phase, node, tech, ...spec }) => ({
     name: slug,
-    row: {
-      name: describeLink('pod', slug),
-      ready: phase === 'Running' ? '1/1' : '0/1',
-      status: phase,
-      restarts: '0',
-      age: age(spec.start, now),
-    },
+    row: { name: describeLink('pod', slug), ready: '1/1', status: phase, node: node ?? '<none>' },
+    selected: { name: describeLink('pod', slug), node: node ?? '<none>', status: phase },
     skills: tech.map((skill) => skill.toLowerCase()),
-    wide: { node: node ?? '<none>', tech: tech.join(',') },
+    wide: { tech: tech.join(',') },
     manifest: {
       ...manifest('Pod', slug, { nodeName: node, tech, ...spec }, { namespace: 'projects' }),
       status: { phase },
     },
   }));
 
-/** The control plane is as old as the cluster: the first role or degree. */
-function clusterStart({ snapshot }: DataContext): string | undefined {
-  return [...snapshot.experience, ...snapshot.education].map((entry) => entry.start).sort()[0];
-}
-
-const componentItems = (ctx: DataContext): Item[] =>
+const componentItems = (): Item[] =>
   COMPONENTS.map(({ name, short, description }) => ({
     name,
     aliases: [short],
@@ -125,10 +142,14 @@ const componentItems = (ctx: DataContext): Item[] =>
       name: describeLink('pod', name, ` -n ${KUBE_SYSTEM}`),
       ready: '1/1',
       status: 'Running',
-      restarts: '0',
-      age: age(clusterStart(ctx), ctx.now),
+      node: CONTROL_PLANE,
     },
-    wide: { node: '<none>', tech: '' },
+    selected: {
+      name: describeLink('pod', name, ` -n ${KUBE_SYSTEM}`),
+      node: CONTROL_PLANE,
+      status: 'Running',
+    },
+    wide: { tech: '' },
     manifest: {
       ...manifest(
         'Pod',
@@ -146,8 +167,9 @@ const pods: Resource = {
   kind: 'Pod',
   namespaces: ['projects', KUBE_SYSTEM],
   columns: PROJECT_COLUMNS,
-  wide: cols('NODE', 'TECH'),
-  items: (ctx, namespace) => (namespace === KUBE_SYSTEM ? componentItems(ctx) : projectItems(ctx)),
+  wide: cols('TECH'),
+  selected: SELECTED_COLUMNS,
+  items: (ctx, namespace) => (namespace === KUBE_SYSTEM ? componentItems() : projectItems(ctx)),
 };
 
 const projects: Resource = {
@@ -155,7 +177,8 @@ const projects: Resource = {
   aliases: ['projects', 'project'],
   kind: 'Pod',
   columns: PROJECT_COLUMNS,
-  wide: cols('NODE', 'TECH'),
+  wide: cols('TECH'),
+  selected: SELECTED_COLUMNS,
   items: projectItems,
 };
 
@@ -182,11 +205,11 @@ const certificates: Resource = {
   plural: 'certificates',
   aliases: ['certificates', 'certificate', 'certs', 'cert', 'certifications'],
   kind: 'Certificate',
-  columns: cols('NAME', 'TITLE', 'ISSUER', 'STATUS', 'DATE'),
+  columns: cols('NAME', 'READY', 'STATUS'),
   items: ({ snapshot }) =>
     snapshot.certifications.map(({ id, name, issuer, status, date }) => ({
       name: id,
-      row: { name: describeLink('certificate', id), title: name, issuer, status, date: date ?? '<none>' },
+      row: { name: describeLink('certificate', id), ready: status === 'issued' ? 'True' : 'False', status },
       manifest: manifest('Certificate', id, { title: name, issuer, status, date }),
     })),
 };
@@ -195,75 +218,33 @@ const achievements: Resource = {
   plural: 'achievements',
   aliases: ['achievements', 'achievement', 'awards'],
   kind: 'Achievement',
-  columns: cols('NAME', 'TITLE', 'ORG', 'DATE'),
+  columns: cols('NAME', 'ORG', 'DATE'),
   items: ({ snapshot }) =>
     snapshot.achievements.map(({ id, title, org, date, ...spec }) => ({
       name: id,
-      row: { name: describeLink('achievement', id), title, org: org ?? '<none>', date },
+      row: { name: describeLink('achievement', id), org: org ?? '<none>', date },
       manifest: manifest('Achievement', id, { title, org, date, ...spec }),
     })),
 };
 
-interface Event {
-  date: string;
-  reason: string;
-  object: Exclude<Cell, string>;
-  message: string;
-}
-
+/** Outside a pod, `get events` prints the updates, as `logs updates` does (the concept's). */
 const events: Resource = {
   plural: 'events',
   aliases: ['events', 'event', 'ev'],
   kind: 'Event',
-  columns: cols('LAST SEEN', 'TYPE', 'REASON', 'OBJECT', 'MESSAGE'),
-  items: ({ snapshot, now, base }) => {
-    const all: Event[] = [
-      ...snapshot.experience.map((role) => ({
-        date: role.start,
-        reason: 'Scheduled',
-        object: { text: `node/${role.node}`, run: `kubectl describe node ${role.node}` },
-        message: role.role,
-      })),
-      ...snapshot.projects.flatMap((project) =>
-        project.start === undefined
-          ? []
-          : [
-              {
-                date: project.start,
-                reason: 'Started',
-                object: { text: `pod/${project.slug}`, run: `kubectl describe pod ${project.slug}` },
-                message: project.name,
-              },
-            ],
-      ),
-      ...snapshot.updates.map((update) => ({
-        date: update.date,
+  columns: [],
+  lines: true,
+  items: ({ snapshot, base }) =>
+    newestFirst(snapshot.updates).map((update) => ({
+      name: update.slug,
+      row: {},
+      line: updateLine(update, base),
+      manifest: manifest('Event', update.slug, {
         reason: 'Published',
-        object: { text: `update/${update.slug}`, href: joinBase(base, `updates/${update.slug}/`) },
+        date: update.date,
         message: update.title,
-      })),
-    ];
-    return all
-      .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
-      .map((event) => {
-        const object = event.object.text;
-        return {
-          name: object,
-          row: {
-            'last-seen': kubectlAgeClamped(event.date, now),
-            type: 'Normal',
-            reason: event.reason,
-            object: event.object,
-            message: event.message,
-          },
-          manifest: manifest('Event', object, {
-            reason: event.reason,
-            date: event.date,
-            message: event.message,
-          }),
-        };
-      });
-  },
+      }),
+    })),
 };
 
 const RESOURCES = [nodes, experience, pods, projects, componentStatuses, certificates, achievements, events];
@@ -359,19 +340,23 @@ async function run(cmd: ParsedCommand, ctx: DataContext): Promise<CommandResult>
       `error: unable to match a printer suitable for the output format "${output}", allowed formats are: ${FORMATS.join(',')}`,
     );
   }
-  const scoped = resource.namespaces !== undefined;
+  // A namespaced resource defaults to its first namespace (plain `get pods` lists the projects).
+  const ns = resource.namespaces === undefined ? undefined : (namespace ?? resource.namespaces[0]);
   const noResources: CommandResult = {
     kind: 'lines',
     lines: [
-      { text: scoped ? `No resources found in ${namespace ?? 'default'} namespace.` : 'No resources found' },
+      {
+        text: ns === undefined ? 'No resources found' : `No resources found in ${ns} namespace.`,
+        tone: 'warn',
+      },
     ],
   };
-  if (scoped && (namespace === undefined || !resource.namespaces?.includes(namespace))) return noResources;
+  if (ns !== undefined && !resource.namespaces?.includes(ns)) return noResources;
 
-  let items = resource.items(ctx, namespace);
+  let items = resource.items(ctx, ns);
   if (name !== undefined) {
     const names = items.map((item) => item.name);
-    const scope = scoped ? ` -n ${namespace ?? ''}` : '';
+    const scope = namespace === undefined ? '' : ` -n ${namespace}`;
     const lower = name.toLowerCase();
     // Components match in any case, by static pod or short name (as `describe` does).
     items = items.filter(
@@ -408,6 +393,17 @@ async function run(cmd: ParsedCommand, ctx: DataContext): Promise<CommandResult>
   if (output === 'name')
     return { kind: 'lines', lines: items.map((item) => ({ text: `${prefix}/${item.name}` })) };
 
+  if (resource.lines) return { kind: 'lines', lines: items.flatMap((item) => item.line ?? []) };
+
+  if (filter !== undefined && resource.selected !== undefined) {
+    return {
+      kind: 'table',
+      caption: cmd.raw,
+      columns: resource.selected,
+      rows: items.map((item) => item.selected ?? item.row),
+      filter,
+    };
+  }
   const wide = output === 'wide' && resource.wide !== undefined;
   return {
     kind: 'table',
@@ -433,7 +429,7 @@ export const get: Command = {
     const resource = find(args[0] ?? '');
     if (args.length !== 2 || !resource || !ctx.snapshot) return [];
     return resource
-      .items({ ...ctx, snapshot: ctx.snapshot }, namespace)
+      .items({ ...ctx, snapshot: ctx.snapshot }, namespace ?? resource.namespaces?.[0])
       .flatMap((item) => [...(item.aliases ?? []), item.name]);
   },
 };

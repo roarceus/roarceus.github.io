@@ -1,14 +1,27 @@
-import { joinBase } from '@/lib/utils/url';
+import { formatYearMonth } from '@/lib/utils/dates';
 
-import { error, exampleNode, field, notFound, period, splitTypeName, unknownType } from './format';
+import { error, exampleNode, notFound, splitTypeName, unknownType } from './format';
+import { nodeRoles } from './get';
 import { COMPONENTS, findComponent, KUBE_SYSTEM } from './kube-system';
 
-import type { Command, CommandResult, DataContext, Line } from './types';
+import type { Command, CommandResult, DataContext } from './types';
 
 /**
- * `kubectl describe node|pod|certificate|achievement <name>` (SPEC §7, design doc stage-4 §5): selects it
- * in the detail panel and echoes its fields. `pod <component> -n kube-system` describes the control plane.
+ * `kubectl describe node|pod|certificate|achievement <name>` (SPEC §7, inventory §1): selects it in the
+ * detail panel and prints the concept's one-liner; the panel shows the rest. `pod <component>` describes
+ * the control plane, with or without `-n kube-system`.
  */
+
+/** The concept's one-line describe: `Name: x   Field: y`. */
+const oneLine = (
+  target: Extract<CommandResult, { kind: 'detail' }>['target'],
+  fields: readonly (readonly [string, string])[],
+) =>
+  ({
+    kind: 'detail',
+    target,
+    lines: [{ text: fields.map(([label, value]) => `${label}: ${value}`).join('   ') }],
+  }) satisfies CommandResult;
 
 const TYPES = {
   node: ['node', 'nodes', 'no'],
@@ -22,7 +35,7 @@ const typeOf = (word: string): Type | undefined =>
   TYPE_NAMES.find((type) => (TYPES[type] as readonly string[]).includes(word.toLowerCase()));
 const LIST: Record<Type, string> = {
   node: 'kubectl get nodes',
-  pod: 'kubectl get pods -n projects',
+  pod: 'kubectl get pods',
   certificate: 'kubectl get certificates',
   achievement: 'kubectl get achievements',
 };
@@ -37,43 +50,12 @@ function node(name: string, { snapshot }: DataContext): CommandResult {
       (m) => `kubectl describe node ${m}`,
     );
   }
-  const roles = snapshot.experience.filter((role) => role.node === name);
-  const schools = snapshot.education.filter((school) => school.node === name);
-  const lines: Line[] = [
-    field('Name', name),
-    field('Roles', found.role),
-    field('Labels', `org=${found.label}`),
-    ...(found.cordoned ? [field('Unschedulable', 'true')] : []),
-  ];
-  for (const school of schools) {
-    lines.push(
-      field('Degree', `${school.degree}, ${school.field}`),
-      field('Period', period(school.start, school.end)),
-    );
-    if (school.highlights.length > 0) {
-      lines.push({ text: 'Highlights:' }, ...school.highlights.map((text) => ({ text: `  - ${text}` })));
-    }
-  }
-  for (const role of roles) {
-    lines.push(
-      field('Role', role.role),
-      field('Period', period(role.start, role.end)),
-      field('Summary', role.summary),
-      field('Tech', role.tech.join(', ')),
-    );
-    if (role.highlights.length > 0) {
-      lines.push({ text: 'Highlights:' }, ...role.highlights.map((text) => ({ text: `  - ${text}` })));
-    }
-  }
-  lines.push(found.pods.length === 0 ? field('Pods', '<none>') : { text: 'Pods:' });
-  const width = Math.max(...found.pods.map((pod) => pod.slug.length));
-  lines.push(
-    ...found.pods.map((pod) => ({
-      text: `  ${pod.slug.padEnd(width)}  ${pod.phase}`,
-      run: `kubectl describe pod ${pod.slug}`,
-    })),
-  );
-  return { kind: 'detail', target: { kind: 'node', name }, lines };
+  return oneLine({ kind: 'node', name }, [
+    ['Name', name],
+    ['Labels', `role=${nodeRoles(snapshot, found)}`],
+    ['Pods', String(found.pods.length)],
+    ...(found.cordoned ? [['Taints', 'SchedulingDisabled'] as const] : []),
+  ]);
 }
 
 const componentNames = COMPONENTS.flatMap(({ short, name }) => [short, name]);
@@ -88,73 +70,32 @@ function component(name: string): CommandResult {
       (m) => `kubectl describe pod ${findComponent(m)?.name ?? m} -n ${KUBE_SYSTEM}`,
     );
   }
-  const lines: Line[] = [
-    field('Name', found.name),
-    field('Namespace', KUBE_SYSTEM),
-    field('Labels', `component=${found.short}, tier=control-plane`),
-    field('Status', 'Running'),
-    field('Description', found.description),
-  ];
-  return { kind: 'detail', target: { kind: 'component', name: found.name }, lines };
-}
-
-/** kubectl's scheduling failure for a pod no node takes (a planned project). */
-function unschedulable({ snapshot }: DataContext): Line[] {
-  const total = snapshot.nodes.length;
-  const cordoned = snapshot.nodes.filter((node) => node.cordoned).length;
-  const reasons = [
-    ...(cordoned > 0 ? [`${String(cordoned)} node(s) were unschedulable`] : []),
-    ...(total > cordoned
-      ? [`${String(total - cordoned)} node(s) didn't match Pod's node affinity/selector`]
-      : []),
-  ];
-  return [
-    { text: 'Conditions:' },
-    { text: '  Type           Status  Reason' },
-    { text: '  PodScheduled   False   Unschedulable' },
-    { text: 'Events:' },
-    { text: '  Type     Reason            Age        From               Message' },
-    {
-      text: `  Warning  FailedScheduling  <unknown>  default-scheduler  0/${String(total)} nodes are available: ${reasons.join(', ')}.`,
-    },
-  ];
+  return oneLine({ kind: 'component', name: found.name }, [
+    ['Name', found.name],
+    ['Namespace', KUBE_SYSTEM],
+    ['Status', 'Running'],
+  ]);
 }
 
 function pod(slug: string, ctx: DataContext, namespace: string | undefined): CommandResult {
   if (namespace === KUBE_SYSTEM) return component(slug);
-  const { snapshot, base } = ctx;
-  const found = snapshot.projects.find((project) => project.slug === slug);
-  if (!found && findComponent(slug)) {
-    return error(
-      `Error from server (NotFound): pods "${slug}" not found`,
-      `kubectl describe pod ${slug} -n ${KUBE_SYSTEM}`,
-    );
-  }
+  const found = ctx.snapshot.projects.find((project) => project.slug === slug);
+  // The concept describes a component without `-n kube-system`; a project of the same name wins.
+  if (!found && findComponent(slug)) return component(slug);
   if (!found) {
     return notFound(
       'pods',
       slug,
-      snapshot.projects.map((project) => project.slug),
+      ctx.snapshot.projects.map((project) => project.slug),
       (m) => `kubectl describe pod ${m}`,
     );
   }
-  const page = joinBase(base, `projects/${slug}/`);
-  const lines: Line[] = [
-    field('Name', slug),
-    field('Namespace', 'projects'),
-    found.node === undefined
-      ? field('Node', '<none>')
-      : field('Node', found.node, { run: `kubectl describe node ${found.node}` }),
-    field('Status', found.phase),
-    field('Period', period(found.start, found.end)),
-    field('Summary', found.summary),
-    field('Tech', found.tech.join(', ')),
-    ...(found.repo === undefined ? [] : [field('Repo', found.repo, { href: found.repo })]),
-    ...(found.demo === undefined ? [] : [field('Demo', found.demo, { href: found.demo })]),
-    field('Page', page, { href: page }),
-    ...(found.phase === 'Pending' ? unschedulable(ctx) : []),
-  ];
-  return { kind: 'detail', target: { kind: 'pod', name: slug }, lines };
+  // The concept's `hint: kubectl exec -it <slug> -- sh` waits for exec (P8, #106).
+  return oneLine({ kind: 'pod', name: slug }, [
+    ['Name', slug],
+    ['Node', found.node ?? '<none>'],
+    ['Status', found.phase],
+  ]);
 }
 
 function certificate(id: string, { snapshot }: DataContext): CommandResult {
@@ -167,14 +108,11 @@ function certificate(id: string, { snapshot }: DataContext): CommandResult {
       (m) => `kubectl describe certificate ${m}`,
     );
   }
-  const lines: Line[] = [
-    field('Name', id),
-    field('Title', found.name),
-    field('Issuer', found.issuer),
-    field('Status', found.status),
-    field('Date', found.date ?? '<none>'),
-  ];
-  return { kind: 'detail', target: { kind: 'certificate', name: id }, lines };
+  return oneLine({ kind: 'certificate', name: id }, [
+    ['Name', id],
+    ['Issuer', found.issuer],
+    ['Status', found.status],
+  ]);
 }
 
 function achievement(id: string, { snapshot }: DataContext): CommandResult {
@@ -187,18 +125,8 @@ function achievement(id: string, { snapshot }: DataContext): CommandResult {
       (m) => `kubectl describe achievement ${m}`,
     );
   }
-  const lines: Line[] = [
-    field('Name', id),
-    field('Title', found.title),
-    field('Org', found.org ?? '<none>'),
-    found.node === undefined
-      ? field('Node', '<none>')
-      : field('Node', found.node, { run: `kubectl describe node ${found.node}` }),
-    field('Date', found.date),
-    field('Summary', found.summary),
-    ...(found.link === undefined ? [] : [field('Link', found.link, { href: found.link })]),
-  ];
-  return { kind: 'detail', target: { kind: 'achievement', name: id }, lines };
+  const text = [found.title, ...(found.org === undefined ? [] : [found.org]), formatYearMonth(found.date)];
+  return { kind: 'detail', target: { kind: 'achievement', name: id }, lines: [{ text: text.join(', ') }] };
 }
 
 export const describe: Command = {

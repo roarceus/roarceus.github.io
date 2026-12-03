@@ -1,16 +1,38 @@
 import { describe, expect, it } from 'vitest';
 
+import { SNAPSHOT } from './fixtures';
 import { as, exec } from './test-utils';
 
 describe('top skills', () => {
-  it('shows each skill with its level and a five-step usage bar', async () => {
+  it('shows the rated skills, highest first, as the concept bar', async () => {
     const table = as(await exec('kubectl top skills'), 'table');
     expect(table.caption).toBe('kubectl top skills');
-    expect(table.columns.map((column) => column.label)).toEqual(['NAME', 'CATEGORY', 'LEVEL', 'USAGE']);
+    expect(table.columns.map((column) => column.label)).toEqual(['SKILL', 'LEVEL']);
     expect(table.rows).toEqual([
-      { name: 'AWS', category: 'Cloud', level: '4/5', usage: '████░' },
-      { name: 'GCP', category: 'Cloud', level: '3/5', usage: '███░░' },
-      { name: 'Git', category: 'Tools', level: '-', usage: '-' },
+      { skill: { text: 'AWS', run: 'kubectl get pods -l skill=aws' }, level: '########.. 4/5' },
+      { skill: { text: 'GCP', run: 'kubectl get pods -l skill=gcp' }, level: '######.... 3/5' },
+    ]);
+  });
+
+  it('keeps the 12 highest, ties in content order, and quotes names with spaces', async () => {
+    const items = Array.from({ length: 14 }, (_, i) => ({ name: `S${String(i)}`, level: i < 2 ? 5 : 3 }));
+    const snapshot = {
+      ...SNAPSHOT,
+      skills: [
+        { category: 'A', items: [...items.slice(2), { name: 'Claude Code', level: 5 }] },
+        { category: 'B', items: items.slice(0, 2) },
+      ],
+    };
+    const { rows } = as(await exec('kubectl top skills', { snapshot }), 'table');
+    expect(rows).toHaveLength(12);
+    expect(rows.slice(0, 4)).toEqual([
+      {
+        skill: { text: 'Claude Code', run: 'kubectl get pods -l "skill=claude code"' },
+        level: '########## 5/5',
+      },
+      { skill: { text: 'S0', run: 'kubectl get pods -l skill=s0' }, level: '########## 5/5' },
+      { skill: { text: 'S1', run: 'kubectl get pods -l skill=s1' }, level: '########## 5/5' },
+      { skill: { text: 'S2', run: 'kubectl get pods -l skill=s2' }, level: '######.... 3/5' },
     ]);
   });
 

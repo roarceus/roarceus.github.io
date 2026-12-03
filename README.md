@@ -52,8 +52,9 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
 ### The terminal (Stage 3, in previews)
 
 - **Commands:** `get` (nodes, experience, pods, certificates, achievements, events, componentstatuses, all;
-  `-o wide`, `-o yaml`, `-o name`, `-l skill=<name>`), `describe node|pod|certificate|achievement`, the
-  control plane in `-n kube-system`, `top skills`, `logs updates -f`, `apply -f contact.yaml`,
+  `-o wide`, `-o yaml`, `-o name`, `-l skill=<name>`) in the concept's columns,
+  `describe node|pod|certificate|achievement` as one line (the panel has the rest), the control plane in
+  `-n kube-system`, `top skills`, `logs updates -f` (`get events` prints the same), `apply -f contact.yaml`,
   `port-forward github|linkedin`, `config use-context plain`, `about` (or `cluster-info`), `version`,
   `help`, `clear`. `kubectl` (or `k`) in front is optional: `get nodes` works too. Errors read like
   kubectl's, with a "Did you mean this?" suggestion.
