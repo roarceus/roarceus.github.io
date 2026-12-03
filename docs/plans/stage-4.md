@@ -559,12 +559,12 @@ snapshot): PanelEffect | undefined` with `{ selection, panel, filter: skill | 'k
 Two PRs. Decided: home `Nodes` and `Pods` are plain text (the concept's); the pod's three buttons
 wait for P9 to P11; the repo, demo, and achievement link stay a `Links` kv row until P9.
 
-- [ ] **Task A, view builders (TDD):** `panelView` returns the concept's fields for home (GitHub and
+- [x] **Task A, view builders (TDD):** `panelView` returns the concept's fields for home (GitHub and
       LinkedIn rows), node (roles and degrees, awards, pods, counts), pod (kv, skill chips), component,
       certificate, and achievement. Tests in `panel.test.ts`.
-- [ ] **Task B, render:** `DetailPanel` renders them with the list views' head and a shared `kv` (`dl`);
+- [x] **Task B, render:** `DetailPanel` renders them with the list views' head and a shared `kv` (`dl`);
       chips and rows run their commands; outside links open a new tab. Component tests per view.
-- [ ] **Task C, verify:** e2e (`dashboard.spec.ts`: each view's fields, chips and rows run, paging at
+- [x] **Task C, verify:** e2e (`dashboard.spec.ts`: each view's fields, chips and rows run, paging at
       1024x700), axe, `pnpm check`, screenshots, README.
 - [ ] **P3b-2b, contact (#165, own PR):** `printToTerminal` in `state/run.ts` (TDD); the
       concept's form layout, labels, and placeholders; validation and success print in the terminal

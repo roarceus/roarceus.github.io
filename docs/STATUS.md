@@ -36,7 +36,8 @@ Gap audit §8 is all decided (ADR 0007 exceptions 6 to 8). Still open: older pro
   commitlint rejection (body lines max 100) leaves the next commit sweeping both changes in: check `git log`.
   `Path.write_text` writes CRLF on Windows (pass `newline='\n'` or run prettier after).
 - Run `--grep @dashboard` on a dashboard build and `--grep-invert @dashboard` on `pnpm build`, as CI does;
-  full local `@dashboard` runs go in the background. Local Firefox doesn't launch; CI runs it.
+  full local `@dashboard` runs go in the background
+  (`--workers=2`; a run orphaned by a closed session eats the memory, and knip then fails to allocate). Local Firefox doesn't launch; CI runs it.
 - `playwright.config.ts` emulates reduced motion; motion tests call `emulateMedia`. Wait for
   `__scene3d.moving()` to be false before reading the camera; `__scene3d.packets()` counts per mount.
 - `dashboard.spec.ts` tests the 2D map (`webgl: false`); 3D lives in `scene3d.spec.ts`. Local WebKit can run
