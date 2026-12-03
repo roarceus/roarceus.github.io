@@ -139,7 +139,7 @@ describe('DetailPanel', () => {
     expect(screen.getByText('describe node/northeastern')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: 'Northeastern University' })).toBeTruthy();
     expect(kv()).toEqual([
-      ['Labels', 'Northeastern University'],
+      ['Labels', 'role=education,teaching'],
       ['Pods', '1'],
       ['Awards', '1'],
     ]);

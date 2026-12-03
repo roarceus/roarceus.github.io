@@ -46,7 +46,7 @@ describe('panelView objects (inventory §3)', () => {
       run: 'kubectl describe node northeastern',
       title: 'Northeastern University',
       kv: [
-        { key: 'Labels', value: 'Northeastern University' },
+        { key: 'Labels', value: 'role=education,teaching' },
         { key: 'Pods', value: '1' },
         { key: 'Awards', value: '1' },
       ],
@@ -76,7 +76,7 @@ describe('panelView objects (inventory §3)', () => {
     expect(view).toMatchObject({
       title: 'MasterControl',
       kv: [
-        { key: 'Labels', value: 'MasterControl' },
+        { key: 'Labels', value: 'role=work' },
         { key: 'Taints', value: 'SchedulingDisabled (past era)' },
         { key: 'Pods', value: '1' },
         { key: 'Awards', value: '0' },

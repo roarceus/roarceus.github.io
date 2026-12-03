@@ -33,7 +33,8 @@ interface Props {
 }
 
 // The concept's panel type (inventory §3), from the `--fs-*` tokens.
-const listEyebrow = 'font-mono text-panel text-text-muted';
+// The concept's `font:` shorthand resets line-height to normal for eyebrows and kv rows.
+const listEyebrow = 'font-mono text-panel leading-[normal] text-text-muted';
 const listTitle = 'font-sans text-panel-title font-semibold text-balance text-text';
 // A row's command: 44px tall where the panel scrolls (tablets, phones), 24px on the desk (WCAG 2.5.8).
 const rowLink = `link inline-flex min-h-11 items-center text-left desk:min-h-6 ${focusRing}`;
@@ -57,7 +58,7 @@ const prose = 'text-prose text-text-muted';
 /** The concept's `kv` (a `dl`): muted keys; values as text, or outside links in a new tab. */
 function Kv({ rows }: { rows: PanelKv[] }) {
   return (
-    <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-0.5 font-mono text-panel">
+    <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-0.5 font-mono text-panel leading-[normal]">
       {rows.map((row) => (
         <div key={row.key} className="contents">
           <dt className="text-text-muted">{row.key}</dt>
@@ -84,12 +85,11 @@ function Kv({ rows }: { rows: PanelKv[] }) {
 
 /** The eyebrow (the command, without `kubectl`) and the title every view starts with. */
 const listHead = (run: string, title: string) => [
-  <p key="eyebrow" className={listEyebrow}>
-    {run.replace(/^kubectl /, '')}
-  </p>,
-  <h2 key="title" className={listTitle}>
-    {title}
-  </h2>,
+  // One block: the concept sets the title right under its eyebrow, without the panel's gap.
+  <div key="head">
+    <p className={listEyebrow}>{run.replace(/^kubectl /, '')}</p>
+    <h2 className={listTitle}>{title}</h2>
+  </div>,
 ];
 
 function podRow(pod: PanelPod, base: string) {

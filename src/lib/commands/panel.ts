@@ -4,6 +4,7 @@ import { formatYearMonth } from '@/lib/utils/dates';
 
 import { newestFirst } from './format';
 import { findComponent, KUBE_SYSTEM } from './kube-system';
+import { nodeRoles } from './roles';
 import { selectorRun } from './top';
 
 import type { PanelTarget } from './types';
@@ -14,7 +15,7 @@ import type { PanelTarget } from './types';
  */
 
 /** An outside link: the dashboard never navigates to another page of the site (ADR 0005). */
-export interface PanelLink {
+interface PanelLink {
   label: string;
   href: string;
 }
@@ -168,7 +169,7 @@ function nodeView(snapshot: ClusterSnapshot, name: string): PanelView | undefine
     run: `kubectl describe node ${name}`,
     title: entries[0]?.org ?? name,
     kv: [
-      { key: 'Labels', value: node.label },
+      { key: 'Labels', value: `role=${nodeRoles(snapshot, node)}` },
       ...(node.cordoned ? [{ key: 'Taints', value: 'SchedulingDisabled (past era)' }] : []),
       { key: 'Pods', value: String(node.pods.length) },
       { key: 'Awards', value: String(awards.length) },
