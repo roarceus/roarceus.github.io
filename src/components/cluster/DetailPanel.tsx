@@ -3,18 +3,16 @@ import { lazy, Suspense, useRef } from 'react';
 
 import { ResultView } from '@/components/terminal/ResultView';
 import { RunLink } from '@/components/terminal/RunLink';
-import { focusRing, type Status } from '@/components/ui/recipes';
+import { button, focusRing, type Status } from '@/components/ui/recipes';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { useDesk, useHydrated, usePhone } from '@/components/ui/useDesk';
 import { usePager } from '@/components/ui/usePager';
-import { panelView, type PanelView } from '@/lib/commands/panel';
+import { panelView, type PanelPod, type PanelView } from '@/lib/commands/panel';
 import type { PodPhase } from '@/lib/content/cluster';
 import { echoOf } from '@/lib/parser/parse';
-import { $selection } from '@/lib/state/selection';
+import { $panel } from '@/lib/state/panel';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 import { $terminal } from '@/lib/state/terminal';
-
-import { CopyLink } from './CopyLink';
 
 // Its own chunk: only `kubectl apply -f contact.yaml` loads it (ADR 0005, design doc §5.5).
 const ContactManifest = lazy(() =>
@@ -23,8 +21,8 @@ const ContactManifest = lazy(() =>
 
 /**
  * The detail panel island (design doc stage-3 §5.5). The server renders `initial` (the about view,
- * `cluster-info`, #143), so no-JS and first paint are unchanged; after hydration it follows `$selection`: a `describe`,
- * a clicked name, and later the map. On phones it is the bottom sheet's content, so it shows the latest
+ * `cluster-info`, #143), so no-JS and first paint are unchanged; after hydration it follows `$panel`: a `describe`,
+ * a list (`get nodes`, `top skills`, ...), a clicked name, and the map. On phones it is the bottom sheet's content, so it shows the latest
  * terminal result once a command runs. On the one-screen layout it never scrolls: long details page.
  * `apply -f contact.yaml` swaps the details for the contact manifest form.
  */
@@ -37,26 +35,21 @@ interface Props {
 
 const PHASE: Record<PodPhase, Status> = { Running: 'running', Pending: 'pending', Completed: 'completed' };
 const eyebrow = 'font-mono text-sm font-normal text-text-muted';
-const pagerButton = `inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-text hover:text-accent-soft ${focusRing}`;
+// The concept's panel type (inventory §3), from the `--fs-*` tokens.
+const listEyebrow = 'font-mono text-panel text-text-muted';
+const listTitle = 'font-sans text-panel-title font-semibold text-balance text-text';
+// A row's command: 44px tall where the panel scrolls (tablets, phones), 24px on the desk (WCAG 2.5.8).
+const rowLink = `link inline-flex min-h-11 items-center text-left desk:min-h-6 ${focusRing}`;
+const rowClass = 'flex items-baseline justify-between gap-2.5 font-mono text-panel';
+// The concept's pager button: 12px, 32px drawn, a 44px hit area (`::after` 7px out, past the 1px border).
+const pagerButton = `${button('secondary')} relative min-h-8 px-2.5 py-1 font-mono text-panel after:absolute after:inset-x-0 after:-inset-y-1.75 after:content-['']`;
 
-function Chevron({ direction }: { direction: 'left' | 'right' }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className="size-4"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-    >
-      <path
-        d={direction === 'left' ? 'm15 18-6-6 6-6' : 'm9 18 6-6-6-6'}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
+/** A pod's phase color, as the concept's `.st-<phase>`. */
+const PHASE_TONE: Record<PodPhase, string> = {
+  Running: 'text-status-running',
+  Pending: 'text-status-pending',
+  Completed: 'text-status-completed',
+};
 
 function Tags({ items, label }: { items: readonly string[]; label: string }) {
   return (
@@ -79,8 +72,160 @@ function linkLabel(href: string): string {
   }
 }
 
+/** The eyebrow (the command, without `kubectl`) and the title every list view starts with. */
+const listHead = (run: string, title: string) => [
+  <p key="eyebrow" className={listEyebrow}>
+    {run.replace(/^kubectl /, '')}
+  </p>,
+  <h2 key="title" className={listTitle}>
+    {title}
+  </h2>,
+];
+
+function podRow(pod: PanelPod, base: string) {
+  return (
+    <div key={pod.slug} className={rowClass}>
+      <RunLink run={`kubectl describe pod ${pod.slug}`} base={base} source="link" className={rowLink}>
+        {pod.slug}
+      </RunLink>
+      <span className={PHASE_TONE[pod.phase]}>{pod.phase}</span>
+    </div>
+  );
+}
+
+/** The list views (inventory §3), one block per row so the pager breaks between rows. */
+function listBlocks(view: PanelView, base: string) {
+  switch (view.kind) {
+    case 'experience':
+      return [
+        ...listHead(view.run, 'Experience and education'),
+        ...view.entries.map((entry) => (
+          <div key={`${entry.node}-${entry.title}`} className="flex flex-col">
+            <div className={rowClass}>
+              <RunLink
+                run={`kubectl describe node ${entry.node}`}
+                base={base}
+                source="link"
+                className={rowLink}
+              >
+                {entry.title}
+              </RunLink>
+              <span className="shrink-0 text-text-muted">{entry.start}</span>
+            </div>
+            <p className={listEyebrow}>{entry.cordoned ? `${entry.org}, cordoned` : entry.org}</p>
+          </div>
+        )),
+      ];
+    case 'projects':
+      return [...listHead(view.run, 'Projects'), ...view.pods.map((pod) => podRow(pod, base))];
+    case 'skills':
+      return [
+        ...listHead(view.run, 'Skills'),
+        <p key="hint" className="text-hint text-text-muted">
+          Click a skill to light up every project that used it.
+        </p>,
+        ...view.groups.flatMap((group) => [
+          <p key={group.category} className={listEyebrow}>
+            {group.category}
+          </p>,
+          ...group.items.map((item) => (
+            <RunLink
+              key={`${group.category}-${item.name}`}
+              run={item.run}
+              base={base}
+              source="link"
+              className={`grid min-h-11 grid-cols-[110px_1fr_28px] items-center gap-2 font-mono text-panel text-text hover:text-accent-soft desk:min-h-6 ${focusRing}`}
+            >
+              <span>{item.name}</span>
+              <span aria-hidden="true" className="h-2 overflow-hidden rounded-xs bg-surface-2">
+                <span
+                  className="block h-full bg-accent"
+                  style={{ width: `${String((item.level ?? 0) * 20)}%` }}
+                />
+              </span>
+              <span className="text-text-muted">
+                {item.level === undefined ? '' : `${String(item.level)}/5`}
+              </span>
+            </RunLink>
+          )),
+        ]),
+      ];
+    case 'skill':
+      return [
+        ...listHead(view.run, view.title),
+        <dl key="kv" className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 font-mono text-panel">
+          {(
+            [
+              ['Category', view.category],
+              ['Level', view.level],
+              ['Used in', view.usedIn],
+            ] as const
+          ).map(([key, value]) => (
+            <div key={key} className="contents">
+              <dt className="text-text-muted">{key}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>,
+        ...view.pods.map((pod) => podRow(pod, base)),
+      ];
+    case 'certificates':
+      return [
+        ...listHead(view.run, 'Certifications'),
+        ...view.items.map((cert) => (
+          <div key={cert.id} className={rowClass}>
+            <RunLink
+              run={`kubectl describe certificate ${cert.id}`}
+              base={base}
+              source="link"
+              className={rowLink}
+            >
+              {cert.name}
+            </RunLink>
+            <span
+              className={`shrink-0 ${cert.status === 'issued' ? 'text-status-running' : 'text-status-pending'}`}
+            >
+              {cert.status}
+            </span>
+          </div>
+        )),
+      ];
+    case 'achievements':
+      return [
+        ...listHead(view.run, 'Achievements'),
+        ...view.items.map((item) => (
+          <div key={item.id} className={rowClass}>
+            <RunLink
+              run={`kubectl describe achievement ${item.id}`}
+              base={base}
+              source="link"
+              className={rowLink}
+            >
+              {item.title}
+            </RunLink>
+            <span className="shrink-0 text-text-muted">{item.meta}</span>
+          </div>
+        )),
+      ];
+    case 'updates':
+      return [
+        ...listHead(view.run, 'Updates'),
+        ...view.items.map((item) => (
+          <div key={`${item.date}-${item.title}`}>
+            <p className={listEyebrow}>{item.date}</p>
+            <p className="text-text">{item.title}</p>
+          </div>
+        )),
+      ];
+    default:
+      return undefined;
+  }
+}
+
 /** One block per child, so the pager can break between them. */
 function viewBlocks(view: PanelView, base: string) {
+  const list = listBlocks(view, base);
+  if (list) return list;
   const runLink = `link inline-flex min-h-11 items-center ${focusRing}`;
   if (view.kind === 'about') {
     const { profile } = view;
@@ -246,6 +391,7 @@ function viewBlocks(view: PanelView, base: string) {
       allLink('kubectl get achievements', 'All achievements'),
     ];
   }
+  if (view.kind !== 'pod') return [];
   return [
     <h2 key="head" className={eyebrow}>{`describe pod/${view.name}`}</h2>,
     <div key="title" className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -287,7 +433,7 @@ function viewBlocks(view: PanelView, base: string) {
 }
 
 export function DetailPanel({ initial, base }: Props) {
-  const selection = useStore($selection);
+  const panel = useStore($panel);
   const { data } = useStore($snapshot, { keys: ['data'] });
   const { entries } = useStore($terminal, { keys: ['entries'] });
   const desk = useDesk();
@@ -297,16 +443,18 @@ export function DetailPanel({ initial, base }: Props) {
 
   // Until hydrated, exactly the server view: a deep link may already have run in the terminal island.
   const hydrated = useHydrated();
-  const contact = hydrated && selection?.kind === 'contact';
-  const live = hydrated && selection && data ? panelView(data, selection) : undefined;
+  const target = panel?.target;
+  const contact = hydrated && target?.kind === 'contact';
+  const live = hydrated && target && data ? panelView(data, target) : undefined;
   const selected = live ?? initial;
   // Phones: the sheet is where output goes, so once a command runs (not the entry shown with the
-  // page) it shows that result; a describe shows the details as usual.
+  // page) it shows that result; a describe or a list (`get nodes`) shows its view instead.
   const last = entries.at(-1);
   const shown =
     last !== undefined &&
     last.source !== 'page' &&
     last.result.kind !== 'detail' &&
+    last.id !== panel?.id &&
     // `cluster-info` shows the about view itself, not its lines.
     !(last.result.kind === 'lines' && last.result.about);
   const result = hydrated && phone && shown ? last : undefined;
@@ -323,55 +471,49 @@ export function DetailPanel({ initial, base }: Props) {
       tabIndex={0}
       onKeyDown={pager.onKeyDown}
       onFocus={pager.onFocus}
-      className={`relative flex flex-col gap-3 rounded-lg border border-border bg-surface-1 p-4 sm:p-5 desk:min-h-0 desk:flex-1 desk:rounded-none desk:border-0 ${focusRing} desk:focus-visible:-outline-offset-2`}
+      className={`relative flex flex-col gap-3 rounded-lg border border-border bg-surface-1 p-4 sm:p-5 desk:min-h-0 desk:flex-1 desk:gap-0 desk:rounded-none desk:border-0 desk:p-0 ${focusRing} desk:focus-visible:-outline-offset-2`}
     >
-      <div ref={boxRef} data-testid="panel-pages" className="desk:min-h-0 desk:flex-1 desk:overflow-hidden">
-        <div ref={contentRef} className={`flex flex-col gap-3 ${contact ? 'desk:h-full' : ''}`}>
-          {result ? (
-            <>
-              <p className="font-mono text-sm break-all text-text">{`$ ${echoOf(result.input)}`}</p>
-              {/* Wide tables scroll sideways inside the sheet, never the page (SPEC §4). */}
-              <div
-                role="region"
-                aria-label="Command output"
-                // A scrolling region takes keyboard focus so arrow keys can scroll it (WCAG 2.1.1).
-                // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex
-                tabIndex={0}
-                className={`overflow-x-auto rounded-md ${focusRing}`}
+      {/* The concept's page padding (16px 18px) sits outside the paged box, so every page gets it. */}
+      <div className="desk:flex desk:min-h-0 desk:flex-1 desk:flex-col desk:px-4.5 desk:py-4">
+        <div ref={boxRef} data-testid="panel-pages" className="desk:min-h-0 desk:flex-1 desk:overflow-hidden">
+          <div ref={contentRef} className={`flex flex-col gap-2.5 ${contact ? 'desk:h-full' : ''}`}>
+            {result ? (
+              <>
+                <p className="font-mono text-sm break-all text-text">{`$ ${echoOf(result.input)}`}</p>
+                {/* Wide tables scroll sideways inside the sheet, never the page (SPEC §4). */}
+                <div
+                  role="region"
+                  aria-label="Command output"
+                  // A scrolling region takes keyboard focus so arrow keys can scroll it (WCAG 2.1.1).
+                  // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex
+                  tabIndex={0}
+                  className={`overflow-x-auto rounded-md ${focusRing}`}
+                >
+                  <ResultView result={result.result} base={base} />
+                </div>
+              </>
+            ) : contact ? (
+              <Suspense
+                fallback={<p className="font-mono text-sm text-text-muted">Loading contact.yaml...</p>}
               >
-                <ResultView result={result.result} base={base} />
-              </div>
-            </>
-          ) : contact ? (
-            <Suspense fallback={<p className="font-mono text-sm text-text-muted">Loading contact.yaml...</p>}>
-              <ContactManifest email={data?.profile.links.email} />
-            </Suspense>
-          ) : (
-            viewBlocks(selected, base)
-          )}
+                <ContactManifest email={data?.profile.links.email} />
+              </Suspense>
+            ) : (
+              viewBlocks(selected, base)
+            )}
+          </div>
         </div>
       </div>
-      {/* The footer never pages away: Copy link for the view on screen, and the pager. It never wraps,
-          so the pager showing up can't change the paged box's height (which would re-page it). */}
-      {((!result && !contact) || (desk && pager.pages > 1)) && (
-        <div className="flex flex-nowrap items-start justify-between gap-2 border-t border-border pt-3">
-          {!result && !contact && <CopyLink run={selected.run} />}
-          {desk && pager.pages > 1 && (
-            <div className="ml-auto flex shrink-0 items-center font-mono text-sm text-text-muted">
-              <button
-                type="button"
-                aria-label="Previous page"
-                onClick={pager.previous}
-                className={pagerButton}
-              >
-                <Chevron direction="left" />
-              </button>
-              <p className="tabular-nums">{`${String(pager.page + 1)} / ${String(pager.pages)}`}</p>
-              <button type="button" aria-label="Next page" onClick={pager.next} className={pagerButton}>
-                <Chevron direction="right" />
-              </button>
-            </div>
-          )}
+      {/* The concept's pager: only with two or more pages, and never paged away itself. */}
+      {desk && pager.pages > 1 && (
+        <div className="flex items-center justify-between gap-2 border-t border-border py-2 font-mono text-panel text-text-muted desk:px-3">
+          <button type="button" onClick={pager.previous} className={pagerButton}>
+            Previous
+          </button>
+          <p className="tabular-nums">{`${String(pager.page + 1)} / ${String(pager.pages)}`}</p>
+          <button type="button" onClick={pager.next} className={pagerButton}>
+            Next
+          </button>
         </div>
       )}
     </section>

@@ -17,12 +17,10 @@ import BottomSheet from '@/components/layout/BottomSheet.astro';
 import HomeHero from '@/components/plain/HomeHero.astro';
 import TerminalDock from '@/components/terminal/TerminalDock.astro';
 import Button from '@/components/ui/Button.astro';
-import ExternalLink from '@/components/ui/ExternalLink.astro';
 import { focusRing, target } from '@/components/ui/recipes';
 import StatusPill from '@/components/ui/StatusPill.astro';
 import { buildInfo } from '@/config/build-info';
 import { isEnabled } from '@/config/features';
-import { site } from '@/config/site';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { panelView } from '@/lib/commands/panel';
 import { getCluster, getExperience, getProfile, getSnapshot } from '@/lib/content/queries';
@@ -139,7 +137,6 @@ const roles = dashboard ? (await getExperience()).filter(({ data }) => onMap.has
           class="desk:col-start-1 desk:row-start-1"
         />
         <!-- From 1024x700 the panel sits beside the scene, above the full-width terminal (the concept's grid). -->
-        <!-- Without a panel it only holds the desk status line, so it takes no gap on smaller screens. -->
         <div
           data-panel-column
           class:list={[
@@ -152,15 +149,6 @@ const roles = dashboard ? (await getExperience()).filter(({ data }) => onMap.has
               <DetailPanel view={panel} />
             </BottomSheet>
           )}
-          <p
-            data-status-line
-            class="hidden flex-wrap items-center gap-x-4 font-mono text-sm text-text-muted desk:flex desk:border-t desk:border-border desk:px-4 desk:py-2"
-          >
-            <span>
-              v{buildInfo.version} ({buildInfo.shortCommit})
-            </span>
-            <ExternalLink href={site.repo}>Source on GitHub</ExternalLink>
-          </p>
         </div>
         {terminal && snapshotHref && (
           <div class="lg:col-span-2 desk:col-start-1 desk:row-start-2">
