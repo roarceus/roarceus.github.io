@@ -499,12 +499,12 @@ difference. Split any that passes about 500 changed lines.
       `about`, optional `kubectl`. Three PRs:
   - [x] P3a-1 (#148, shipped in #161): optional `kubectl`/`k`, the `$ kubectl <words>` echo, the
         unknown-command error, `help`, `about`, `config`, `apply`.
-  - [ ] P3a-2 (#159, this PR): the concept's tables and describe one-liners.
+  - [x] P3a-2 (#159, shipped in #162): the concept's tables and describe one-liners.
         Decided 2026-12-02: `help` prints the concept's five lines, only working commands clickable;
         the `describe pod` exec hint waits for P8 (#106); any `config` line but `current-context`,
         `get-contexts` and `use-context cluster` opens the plain view for real; certificates are
         READY `False` until issued. Extras (§5 of the gap audit) and kubectl's NotFound errors stay.
-  - [ ] P3b (#160) panel views: inventory §3, each command's panel effect, contact form strings, pager,
+  - [ ] P3b (#160, this PR) panel views: inventory §3, each command's panel effect, contact form strings, pager,
         no footer or status line under the panel. GitHub and LinkedIn links stay on the dashboard
         (my call, 2026-12-02: `cluster-info` no longer prints them), placed with the P3b design.
 - [ ] P4 chips, legend, crumbs (#149): ten two-line chips, the legend, crumbs, filter text, floating
