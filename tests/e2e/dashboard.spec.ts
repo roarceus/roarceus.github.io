@@ -1024,10 +1024,12 @@ test.describe('detail panel @dashboard', () => {
       ).toBe(false);
       const count = details.getByText(/^\d+ \/ \d+$/);
       if ((await count.count()) > 0) {
-        const pages = Number((/\/ (\d+)$/.exec(await count.innerText()) ?? [])[1]);
-        for (let i = 1; i < pages; i++)
-          await details.getByRole('button', { name: 'Next', exact: true }).click();
-        await expect(count, line).toHaveText(`${String(pages)} / ${String(pages)}`);
+        // WebKit adds a page a moment after the view opens, so each step reads the count again.
+        await expect(async () => {
+          const [at, pages] = (await count.innerText()).split(' / ');
+          if (at !== pages) await details.getByRole('button', { name: 'Next', exact: true }).click();
+          expect(at, line).toBe(pages);
+        }).toPass({ intervals: [50] });
       }
     }
     // A pod's skill chip runs its selector.
