@@ -3,7 +3,7 @@ import { lazy, Suspense, useRef } from 'react';
 
 import { ResultView } from '@/components/terminal/ResultView';
 import { RunLink } from '@/components/terminal/RunLink';
-import { button, focusRing, type Status } from '@/components/ui/recipes';
+import { focusRing, type Status } from '@/components/ui/recipes';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { useDesk, useHydrated, usePhone } from '@/components/ui/useDesk';
 import { usePager } from '@/components/ui/usePager';
@@ -42,7 +42,7 @@ const listTitle = 'font-sans text-panel-title font-semibold text-balance text-te
 const rowLink = `link inline-flex min-h-11 items-center text-left desk:min-h-6 ${focusRing}`;
 const rowClass = 'flex items-baseline justify-between gap-2.5 font-mono text-panel';
 // The concept's pager button: 12px, 32px drawn, a 44px hit area (`::after` 7px out, past the 1px border).
-const pagerButton = `${button('secondary')} relative min-h-8 px-2.5 py-1 font-mono text-panel after:absolute after:inset-x-0 after:-inset-y-1.75 after:content-['']`;
+const pagerButton = `relative inline-flex min-h-8 cursor-pointer items-center justify-center rounded-md border border-border-strong px-2.5 py-1 font-mono text-panel text-text hover:border-accent-soft hover:text-accent-soft after:absolute after:inset-x-0 after:-inset-y-1.75 after:content-[''] ${focusRing}`;
 
 /** A pod's phase color, as the concept's `.st-<phase>`. */
 const PHASE_TONE: Record<PodPhase, string> = {
@@ -100,7 +100,7 @@ function listBlocks(view: PanelView, base: string) {
       return [
         ...listHead(view.run, 'Experience and education'),
         ...view.entries.map((entry) => (
-          <div key={`${entry.node}-${entry.title}`} className="flex flex-col">
+          <div key={`${entry.node}-${entry.start}-${entry.title}`} className="flex flex-col">
             <div className={rowClass}>
               <RunLink
                 run={`kubectl describe node ${entry.node}`}
