@@ -240,6 +240,37 @@ test.describe('3D scene loader @dashboard', () => {
   const echo = (page: Page, command: string) =>
     page.getByRole('log', { name: 'Terminal output' }).getByText(`$ ${command}`, { exact: true });
 
+  for (const reducedMotion of ['reduce', 'no-preference'] as const) {
+    test(`takes clicks from the map the moment it takes over (motion: ${reducedMotion})`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion });
+      // What a click on a pod would hit, from the swap on and for the next frames.
+      await page.addInitScript(() => {
+        const hits: (string | undefined)[] = [];
+        Object.assign(window, { hitsAfterSwap: hits });
+        const sample = () => {
+          const swapped = document.querySelector('[data-renderer="webgl"]') !== null;
+          const pod = swapped ? window.__scene3d?.screen?.('pod:asktrace') : undefined;
+          if (!pod || hits.length >= 10) return;
+          const hit = document.elementFromPoint(pod.x, pod.y);
+          hits.push(hit?.closest('[data-cluster-map]') ? 'map' : hit?.tagName);
+          requestAnimationFrame(sample);
+        };
+        new MutationObserver(sample).observe(document, {
+          attributes: true,
+          attributeFilter: ['data-renderer'],
+          subtree: true,
+        });
+      });
+      await drawn(page);
+      const hits = () =>
+        page.evaluate(() => (window as Window & { hitsAfterSwap?: string[] }).hitsAfterSwap ?? []);
+      await expect.poll(async () => (await hits()).length).toBe(10);
+      expect(new Set(await hits())).toEqual(new Set(['CANVAS']));
+    });
+  }
+
   test('runs the describe of a clicked pod, and nothing on a drag', async ({ page }) => {
     await drawn(page);
     const command = 'kubectl describe pod asktrace';

@@ -193,8 +193,10 @@ const short = (name: string) => name.replace(/-control-plane$/, '');
     font-family: var(--font-mono);
     overflow: visible;
   }
-  /* Once the 3D scene has drawn, the map fades out over it and leaves the tab order (stage-4 Task 7). */
+  /* Once the 3D scene has drawn, the map fades out over it and leaves the tab order (stage-4 Task 7). It
+     stops taking clicks at once: `visibility` only changes when the fade ends. */
   :global([data-renderer='webgl']) .cluster-map {
+    pointer-events: none;
     opacity: 0;
     visibility: hidden;
     transition:
