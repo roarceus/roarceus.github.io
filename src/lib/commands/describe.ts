@@ -1,8 +1,8 @@
 import { formatYearMonth } from '@/lib/utils/dates';
 
 import { error, exampleNode, notFound, splitTypeName, unknownType } from './format';
-import { nodeRoles } from './get';
 import { COMPONENTS, findComponent, KUBE_SYSTEM } from './kube-system';
+import { nodeRoles } from './roles';
 
 import type { Command, CommandResult, DataContext } from './types';
 

@@ -3,59 +3,121 @@ import { describe, expect, it } from 'vitest';
 import { SNAPSHOT } from './fixtures';
 import { panelView } from './panel';
 
-describe('panelView', () => {
-  it('shows the about view (cluster-info) with nothing selected', () => {
+describe('panelView objects (inventory §3)', () => {
+  it('shows the home view (cluster-info) with nothing selected', () => {
     expect(panelView(SNAPSHOT, undefined)).toEqual({
       kind: 'about',
       run: 'kubectl cluster-info',
-      profile: SNAPSHOT.profile,
-      nodes: '2 Ready, 0 cordoned',
-      pods: `${String(SNAPSHOT.projects.length)} projects`,
+      title: 'Sohan Patil',
+      prose: 'I build platforms. Software Engineer, Boston, MA.',
+      kv: [
+        { key: 'Status', value: 'Open to work' },
+        { key: 'Nodes', value: '2 Ready, 0 cordoned' },
+        { key: 'Pods', value: `${String(SNAPSHOT.projects.length)} projects` },
+        { key: 'GitHub', links: [{ label: 'github.com/roarceus', href: 'https://github.com/roarceus' }] },
+        {
+          key: 'LinkedIn',
+          links: [{ label: 'linkedin.com/in/sohan', href: 'https://www.linkedin.com/in/sohan' }],
+        },
+      ],
     });
   });
 
-  it('counts cordoned eras apart from ready nodes', () => {
+  it('says not looking and counts cordoned eras apart from ready nodes', () => {
     const [first, ...rest] = SNAPSHOT.nodes;
     if (!first) throw new Error('no nodes');
     const snapshot = {
       ...SNAPSHOT,
+      profile: { ...SNAPSHOT.profile, openToWork: false },
       nodes: [{ ...first, cordoned: true }, ...rest],
     };
-    expect(panelView(snapshot, undefined)).toMatchObject({ nodes: '1 Ready, 1 cordoned' });
+    const view = panelView(snapshot, undefined);
+    expect(view && 'kv' in view ? view.kv.slice(0, 2) : undefined).toEqual([
+      { key: 'Status', value: 'Not looking' },
+      { key: 'Nodes', value: '1 Ready, 1 cordoned' },
+    ]);
   });
 
-  it('describes a node with its roles, newest first, and its pods', () => {
-    expect(panelView(SNAPSHOT, { kind: 'node', name: 'mastercontrol' })).toEqual({
+  it('describes a node: newest org, counts, roles and degrees newest first, awards, pods', () => {
+    const achievements = SNAPSHOT.achievements.map((a) => ({ ...a, node: 'northeastern' }));
+    expect(panelView({ ...SNAPSHOT, achievements }, { kind: 'node', name: 'northeastern' })).toEqual({
       kind: 'node',
-      name: 'mastercontrol',
-      run: 'kubectl describe node mastercontrol',
-      label: SNAPSHOT.nodes.find((n) => n.name === 'mastercontrol')?.label,
-      roles: [
+      name: 'northeastern',
+      run: 'kubectl describe node northeastern',
+      title: 'Northeastern University',
+      kv: [
+        { key: 'Labels', value: 'role=education,teaching' },
+        { key: 'Pods', value: '1' },
+        { key: 'Awards', value: '1' },
+      ],
+      entries: [
         {
-          title: 'DevOps Engineer (Co-op)',
-          org: 'MasterControl',
-          range: 'Jun 2025 - Dec 2025',
-          summary: 'Platform work.',
-          highlights: ['Shipped a bot.', 'Cut deploy time.'],
-          tech: ['Kubernetes', 'Probot'],
+          title: 'Teaching Assistant, Network Structures & Cloud Computing (CSYE 6225)',
+          range: 'Jan 2026 - Apr 2026',
+          summary: 'Helped students ship cloud apps.',
+          highlights: ['Ran labs.'],
+        },
+        {
+          title: 'Master of Science, Information Systems',
+          range: 'Jan 2024 - Apr 2026',
+          summary: undefined,
+          highlights: [],
         },
       ],
-      pods: [{ slug: 'deployment-gating-bot', name: 'deployment-gating-bot', phase: 'Completed' }],
+      awards: [{ id: 'hackathon-win', title: 'Hackathon win', date: 'Feb 2025' }],
+      pods: [{ slug: 'asktrace', phase: 'Completed' }],
     });
   });
 
-  it('describes a pod with its dates, tech, and outside links', () => {
+  it('taints a cordoned node and shows a current entry as now', () => {
+    const nodes = SNAPSHOT.nodes.map((n) => ({ ...n, cordoned: true }));
+    const experience = SNAPSHOT.experience.map((r) => ({ ...r, end: 'present' }));
+    const view = panelView({ ...SNAPSHOT, nodes, experience }, { kind: 'node', name: 'mastercontrol' });
+    expect(view).toMatchObject({
+      title: 'MasterControl',
+      kv: [
+        { key: 'Labels', value: 'role=work' },
+        { key: 'Taints', value: 'SchedulingDisabled (past era)' },
+        { key: 'Pods', value: '1' },
+        { key: 'Awards', value: '0' },
+      ],
+      entries: [{ range: 'Jun 2025 - now' }],
+      awards: [],
+    });
+  });
+
+  it('titles a node with no entries by its name', () => {
+    const nodes = [
+      ...SNAPSHOT.nodes,
+      { name: 'personal', label: 'role=personal', role: 'personal' as const, cordoned: false, pods: [] },
+    ];
+    expect(panelView({ ...SNAPSHOT, nodes }, { kind: 'node', name: 'personal' })).toMatchObject({
+      title: 'personal',
+      entries: [],
+    });
+  });
+
+  it('describes a pod: tagline, node, status, dates, links, and skill chips', () => {
     expect(panelView(SNAPSHOT, { kind: 'pod', name: 'asktrace' })).toEqual({
       kind: 'pod',
       name: 'asktrace',
       run: 'kubectl describe pod asktrace',
       title: 'askTRACE',
-      summary: 'Course survey insights: Kafka, GKE, and RAG.',
-      phase: 'Completed',
-      node: 'northeastern',
-      range: 'Jan 2025 - Apr 2025',
-      tech: ['Go', 'Kafka'],
-      links: [{ label: 'Source on GitHub', href: 'https://github.com/trace-survey-analysis' }],
+      prose: 'Course survey insights: Kafka, GKE, and RAG.',
+      kv: [
+        { key: 'Node', value: 'northeastern' },
+        { key: 'Status', value: 'Completed' },
+        { key: 'Started', value: 'Jan 2025' },
+        { key: 'Finished', value: 'Apr 2025' },
+        {
+          key: 'Links',
+          links: [{ label: 'Source on GitHub', href: 'https://github.com/trace-survey-analysis' }],
+        },
+      ],
+      skills: [
+        { label: 'skill=go', run: 'kubectl get pods -l skill=go' },
+        { label: 'skill=kafka', run: 'kubectl get pods -l skill=kafka' },
+      ],
     });
   });
 
@@ -63,7 +125,9 @@ describe('panelView', () => {
     const projects = SNAPSHOT.projects.map((p) =>
       p.slug === 'asktrace' ? { ...p, demo: 'https://demo.example' } : p,
     );
-    expect(panelView({ ...SNAPSHOT, projects }, { kind: 'pod', name: 'asktrace' })).toMatchObject({
+    const view = panelView({ ...SNAPSHOT, projects }, { kind: 'pod', name: 'asktrace' });
+    expect(view && 'kv' in view ? view.kv.at(-1) : undefined).toEqual({
+      key: 'Links',
       links: [
         { label: 'Source on GitHub', href: 'https://github.com/trace-survey-analysis' },
         { label: 'Demo', href: 'https://demo.example' },
@@ -71,13 +135,34 @@ describe('panelView', () => {
     });
   });
 
-  it('leaves out the node and dates of an unscheduled pod', () => {
+  it('shows an unscheduled running pod with no dates', () => {
     const view = panelView(SNAPSHOT, { kind: 'pod', name: 'roarceus-github-io' });
-    expect(view).toMatchObject({ node: undefined, range: undefined, phase: 'Running' });
+    expect(view).toMatchObject({
+      kv: [
+        { key: 'Node', value: '<none> (unscheduled)' },
+        { key: 'Status', value: 'Running' },
+        {
+          key: 'Links',
+          links: [{ label: 'Source on GitHub', href: 'https://github.com/roarceus/roarceus.github.io' }],
+        },
+      ],
+    });
   });
 
-  it('gives a pod with no public links none', () => {
-    expect(panelView(SNAPSHOT, { kind: 'pod', name: 'deployment-gating-bot' })).toMatchObject({ links: [] });
+  it('says a running pod with a start is still running, and leaves out links it lacks', () => {
+    const projects = SNAPSHOT.projects.map((p) =>
+      p.slug === 'deployment-gating-bot' ? { ...p, phase: 'Running' as const, end: undefined } : p,
+    );
+    expect(
+      panelView({ ...SNAPSHOT, projects }, { kind: 'pod', name: 'deployment-gating-bot' }),
+    ).toMatchObject({
+      kv: [
+        { key: 'Node', value: 'mastercontrol' },
+        { key: 'Status', value: 'Running' },
+        { key: 'Started', value: 'Jul 2025' },
+        { key: 'Finished', value: 'still running' },
+      ],
+    });
   });
 
   it('describes a control plane component by its static pod name or short name', () => {
@@ -86,51 +171,71 @@ describe('panelView', () => {
       name: 'etcd-control-plane',
       run: 'kubectl describe pod etcd-control-plane -n kube-system',
       title: 'etcd',
-      labels: ['component=etcd', 'tier=control-plane'],
-      description: 'Stores the cluster state: here, the content files the site is built from.',
+      kv: [
+        { key: 'Namespace', value: 'kube-system' },
+        { key: 'Status', value: 'Running' },
+        { key: 'Node', value: 'control-plane' },
+      ],
+      prose: 'Stores the cluster state: here, the content files the site is built from.',
     };
     expect(panelView(SNAPSHOT, { kind: 'component', name: 'etcd-control-plane' })).toEqual(etcd);
     expect(panelView(SNAPSHOT, { kind: 'component', name: 'etcd' })).toEqual(etcd);
   });
 
-  it('describes a certificate with its issuer, status, and month', () => {
+  it('describes a certificate with its issuer, readiness, and status', () => {
+    const prose = 'Certificates sit on the control plane, the way cert-manager keeps them in a real cluster.';
     expect(panelView(SNAPSHOT, { kind: 'certificate', name: 'aws-saa' })).toEqual({
       kind: 'certificate',
       name: 'aws-saa',
       run: 'kubectl describe certificate aws-saa',
       title: 'AWS Solutions Architect',
-      issuer: 'AWS',
-      status: 'issued',
-      date: 'Mar 2024',
+      kv: [
+        { key: 'Issuer', value: 'AWS' },
+        { key: 'Ready', value: 'True' },
+        { key: 'Status', value: 'issued' },
+      ],
+      prose,
     });
     expect(panelView(SNAPSHOT, { kind: 'certificate', name: 'cka' })).toMatchObject({
-      status: 'in-progress',
-      date: undefined,
+      kv: [
+        { key: 'Issuer', value: 'CNCF' },
+        { key: 'Ready', value: 'False (in progress)' },
+        { key: 'Status', value: 'in-progress' },
+      ],
     });
   });
 
-  it('describes an achievement with its org, month, node, summary, and link', () => {
+  it('describes an achievement with its org, date, node, and summary', () => {
     expect(panelView(SNAPSHOT, { kind: 'achievement', name: 'hackathon-win' })).toEqual({
       kind: 'achievement',
       name: 'hackathon-win',
       run: 'kubectl describe achievement hackathon-win',
       title: 'Hackathon win',
-      org: 'NEU',
-      date: 'Feb 2025',
-      node: undefined,
-      summary: 'Won it.',
-      link: undefined,
+      kv: [
+        { key: 'Org', value: 'NEU' },
+        { key: 'Date', value: 'Feb 2025' },
+        { key: 'Node', value: '-' },
+      ],
+      prose: 'Won it.',
     });
+  });
+
+  it('adds an achievement link as a Links row, and dashes a missing org', () => {
     const achievements = SNAPSHOT.achievements.map((a) => ({
       ...a,
+      org: undefined,
       node: 'northeastern',
       link: 'https://example.com/win',
     }));
     expect(
       panelView({ ...SNAPSHOT, achievements }, { kind: 'achievement', name: 'hackathon-win' }),
     ).toMatchObject({
-      node: 'northeastern',
-      link: 'https://example.com/win',
+      kv: [
+        { key: 'Org', value: '-' },
+        { key: 'Date', value: 'Feb 2025' },
+        { key: 'Node', value: 'northeastern' },
+        { key: 'Links', links: [{ label: 'Details', href: 'https://example.com/win' }] },
+      ],
     });
   });
 

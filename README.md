@@ -60,8 +60,9 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
   kubectl's, with a "Did you mean this?" suggestion.
 - **Typing:** Tab completes commands, flags, and names; Up and Down walk the history; Ctrl+C and Ctrl+L work.
 - **Clicking:** chips, table names, and help entries run in place; without JavaScript they are plain-view links.
-- **Detail panel:** opens on the about panel (`kubectl cluster-info`) with nothing selected, and follows
-  every `describe`. Lists open their own views: `get nodes` (experience and education), `get pods`,
+- **Detail panel:** opens on the about panel (`kubectl cluster-info`: status, counts, and my GitHub and
+  LinkedIn) with nothing selected, and follows every `describe` with kubectl-style fields; a pod's
+  `skill=` labels run `get pods -l skill=<name>`. Lists open their own views: `get nodes` (experience and education), `get pods`,
   `top skills`, `get pods -l skill=<name>`, `get certificates` (which also selects the first),
   `get achievements`, and `logs updates`; each row runs its command. It never scrolls on the desktop
   layout: long views page with Previous and Next. The `sohan-cluster` crumb, Home, empty ground, and
@@ -195,7 +196,7 @@ an unknown flag name fails the build.
 docs/           SPEC, STATUS, plans, ADRs, runbooks, postmortems, content guide, concepts (design prototypes)
 public/         served as-is: favicon, resume, share image (og-image.png), .nojekyll
 src/
-  components/   cluster/ (dashboard stage, the detail panel island and its list views), layout/ (top bar and site mark, footer, bottom sheet, SEO head
+  components/   cluster/ (dashboard stage, the detail panel island and its views), layout/ (top bar and site mark, footer, bottom sheet, SEO head
                 tags), plain/ (plain view sections and jump chips), terminal/ (the terminal island: input, output
                 renderer shared with the detail panel, live region), ui/ (button, chip, panel,
                 kubectl table, expander, status pill, tags, links; shared class recipes in recipes.ts)

@@ -13,14 +13,14 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md);
 - **Direction ([ADR 0007](adr/0007-concept-is-the-design.md)):** match `docs/concepts/cluster-3d-concept.html`
   exactly, with a few exceptions. What it does: [inventory](plans/concept-behavior-inventory.md); what
   differs and which PR fixes it: [gap audit](plans/concept-gap-audit.md).
-- **Shipped:** alignment docs (#156), P1 tokens (#157), P2 terminal, grid, top bar (#158), P3a-1 (#161:
-  optional `kubectl`/`k`, the echo, `help`, `about`, unknown command), P3a-2 (#162: tables, describe
-  one-liners). **In progress:** P3b panel views (#160), design proposed. Decisions in the plan.
+- **Shipped:** alignment docs (#156), P1 tokens (#157), P2 terminal, grid, top bar (#158), P3a-1 (#161),
+  P3a-2 (#162: tables, describe one-liners), P3b-1 (#164: `$panel`, `panelEffect`, list views, pager).
+  **In progress:** P3b-2 (#163) object views and home links; then P3b-2b (#165), the contact form.
 
 ## Next steps
 
-1. P3b (#160), P4 chips, legend, crumbs (#149), P5 scene motion (#150), P6 phone stack (#151);
-   then #105, #106, #107, #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
+1. P3b-2 (#163), P3b-2b contact (#165), P4 chips, legend, crumbs (#149), P5 scene motion (#150),
+   P6 phone stack (#151); then #105, #106, #107, #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
 2. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
 ## Open questions
@@ -36,28 +36,29 @@ Gap audit §8 is all decided (ADR 0007 exceptions 6 to 8). Still open: older pro
   commitlint rejection (body lines max 100) leaves the next commit sweeping both changes in: check `git log`.
   `Path.write_text` writes CRLF on Windows (pass `newline='\n'` or run prettier after).
 - Run `--grep @dashboard` on a dashboard build and `--grep-invert @dashboard` on `pnpm build`, as CI does;
-  full local `@dashboard` runs go in the background. Local Firefox doesn't launch; CI runs it.
+  full local `@dashboard` runs go in the background
+  (`--workers=2`; a run orphaned by a closed session eats the memory, and knip then fails to allocate). Local Firefox doesn't launch; CI runs it.
 - `playwright.config.ts` emulates reduced motion; motion tests call `emulateMedia`. Wait for
   `__scene3d.moving()` to be false before reading the camera; `__scene3d.packets()` counts per mount.
 - `dashboard.spec.ts` tests the 2D map (`webgl: false`); 3D lives in `scene3d.spec.ts`. Local WebKit can run
   out of GPU memory with 8 workers: use `--workers=4`. A WebKit `screenshot()` in a spec trips the CSP.
-- The browser pane pauses the scene while hidden; check 3D with headless Playwright. Nothing is selected
-  at first (#143): e2e describes a node first. The terminal log keeps a hidden copy of each echo at desk
-  sizes; count the log's copy. In the browser pane, a typed `\n` doesn't submit: press Return.
-- `expectTappable` probes hit areas with `elementFromPoint` 21px from centre (a point on the edge
-  rounds out). A `::after` hit area sits inside the border, so its inset counts the 1px border.
-- `getByRole` names match substrings (`Next page` matched the paging button): pass `exact: true`.
-  Resize tests leave the page first (`about:blank`) or they cross the desk boundary.
-- A lost WebGL context hands out no extensions: keep the `WEBGL_lose_context` object from the loss.
+- The browser pane pauses the scene while hidden (check 3D headless) and a typed `
+` doesn't submit.
+  Nothing is selected at first (#143). The log keeps a hidden copy of each echo at desk sizes.
+- `expectTappable` probes `elementFromPoint` 21px from centre; an `::after` inset counts the 1px border.
+- Playwright `getByRole` names match substrings: pass `exact: true`. Testing Library's are exact already
+  (no `exact` option). Trial clicks scroll the paged panel box: page by bounding box. Rows past page 1
+  click unreliably in e2e: use the first. Phones show a list command's view in the sheet (`expectListed`).
+  Resize tests leave the page first (`about:blank`). Lost WebGL contexts hand out no extensions.
 - Table captions are echoed, so e2e table names read `kubectl ...` even when typed with `k`. Concept
   screenshot scripts import `@playwright/test` and live under `test-results/`; serve with
   `astro preview --port 4329` after a `PUBLIC_ENABLED_FLAGS=clusterDashboard,cluster3d,fixtures` build, and
   run them after e2e (Playwright wipes `test-results/`, so e2e logs go to the scratchpad). A stale preview
   on 4329 blocks the e2e webServer: `pnpm exec astro preview stop`. Projects carry sizes: pass
   `--project="chromium-*" --project="webkit-*"`. The input is `getByRole('textbox', { name: 'Command' })`.
-- Phones open the dashboard at `#cluster`, where a describe shows the panel in the Details sheet, not the
-  terminal line. The concept's `cmd` tone is `--muted`. Commit headers max 72 characters.
-- Rolldown writes dynamic imports with backticks; the budget script reads both forms. Island budget 26232.
+- Phones open the dashboard at `#cluster`, where a describe shows the panel in the Details sheet. The
+  concept's `cmd` tone is `--muted`. Tailwind `--text-*` keys can't reference same-named tokens: `--fs-*`.
+  `pnpm check` rebuilds dist without flags: rebuild with `PUBLIC_ENABLED_FLAGS` before e2e or screenshots.
 
 ## Known issues
 
@@ -67,6 +68,6 @@ Gap audit §8 is all decided (ADR 0007 exceptions 6 to 8). Still open: older pro
 - Tab twice adds a completions hint line that grows the terminal (shrinks the scene): fix in P4. The
   terminal is 34px shorter than the concept until P4's two-line chips. `exec` waits on #106.
 - The object list strip shows a thin scrollbar at 1024x700; multi-touch picking is unit-tested only.
-  Component `Name:` prints the static pod name (deliberate, #162).
+  Component `Name:` prints the static pod name (#162); experience follows map order (#164). Both deliberate.
 - PR previews serve only the root `404.html`. Scorecard: 8 expected findings. README screenshot: Stage 3.
   Source `~/.ssh/agent.env` before git network commands; use `MSYS2_ENV_CONV_EXCL=BASE_PATH` in Git Bash.
