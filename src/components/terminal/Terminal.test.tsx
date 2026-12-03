@@ -245,6 +245,36 @@ describe('Terminal', () => {
       expect(screen.queryByRole('button', { name: 'Jump to latest' })).toBeNull();
     });
 
+    it('stays put when output lands before the scroll event of scrolling up', async () => {
+      const input = setup();
+      const log = screen.getByRole('log');
+      size(log, 500);
+      log.scrollTop = 400;
+      fireEvent.scroll(log);
+      // Browsers send the scroll event a frame after the box moved: here the output comes first.
+      log.scrollTop = 120;
+      size(log, 900);
+      await type(input, 'kubectl get nodes');
+      expect(log.scrollTop).toBe(120);
+      fireEvent.scroll(log);
+      expect(screen.getByRole('button', { name: 'Jump to latest' })).toBeTruthy();
+    });
+
+    it('keeps following after the output shrinks', async () => {
+      const input = setup();
+      const log = screen.getByRole('log');
+      size(log, 500);
+      log.scrollTop = 400;
+      fireEvent.scroll(log);
+      // `clear` empties the box and the browser clamps it to the top, also a frame before its event.
+      log.scrollTop = 0;
+      size(log, 100);
+      await type(input, 'clear');
+      size(log, 900);
+      await type(input, 'kubectl get nodes');
+      expect(log.scrollTop).toBe(900);
+    });
+
     it('offers no jump while scrolled up if nothing new arrived', () => {
       setup();
       const log = screen.getByRole('log');

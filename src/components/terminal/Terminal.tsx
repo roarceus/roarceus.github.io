@@ -68,6 +68,8 @@ const SPACE_KEEPERS = [
   '[role="option"]',
 ].join(', ');
 
+const isAtBottom = (box: HTMLElement) => box.scrollHeight - box.scrollTop - box.clientHeight <= 8;
+
 /** Opens `port-forward` targets and follows `config use-context plain`, once per entry. */
 function useActions() {
   const { entries } = useStore($terminal, { keys: ['entries'] });
@@ -102,6 +104,8 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
   const [atBottom, setAtBottom] = useState(true);
   const [seenId, setSeenId] = useState(lastId);
   const atBottomRef = useRef(true);
+  // Where the box was when last at the bottom, to notice a scroll up before its event arrives.
+  const bottomTopRef = useRef(0);
   const outputId = useId();
   const frameRef = useRef<HTMLDivElement>(null);
   const outputRef = useRef<HTMLDivElement>(null);
@@ -170,11 +174,24 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
 
   const toBottom = () => {
     const box = outputRef.current;
-    if (box) box.scrollTop = box.scrollHeight;
+    if (!box) return;
+    box.scrollTop = box.scrollHeight;
+    bottomTopRef.current = box.scrollTop;
+  };
+
+  // Follows new output while the reader is at the bottom. Browsers send the scroll event a frame late, so
+  // a box that moved up since is a reader scrolling up, unless it's at its end (the output shrank).
+  const follow = () => {
+    const box = outputRef.current;
+    if (!box || !atBottomRef.current) return;
+    if (box.scrollTop < bottomTopRef.current - 8 && !isAtBottom(box)) return;
+    toBottom();
   };
 
   useEffect(() => {
-    if (!desk && atBottomRef.current) toBottom();
+    // The one-screen layout pages the same box, so its positions mean nothing here.
+    if (desk) bottomTopRef.current = 0;
+    else follow();
   }, [lastId, desk]);
 
   // Streamed lines grow the output after the entry lands: keep following while at the bottom.
@@ -182,7 +199,7 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
     const content = contentRef.current;
     if (!content || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(() => {
-      if (!deskRef.current && atBottomRef.current) toBottom();
+      if (!deskRef.current) follow();
     });
     observer.observe(content);
     return () => {
@@ -193,8 +210,9 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
   const onScroll = () => {
     const box = outputRef.current;
     if (!box) return;
-    const bottom = box.scrollHeight - box.scrollTop - box.clientHeight <= 8;
+    const bottom = isAtBottom(box);
     atBottomRef.current = bottom;
+    if (bottom) bottomTopRef.current = box.scrollTop;
     setAtBottom(bottom);
     if (bottom) setSeenId(lastId);
   };
