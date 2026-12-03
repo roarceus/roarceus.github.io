@@ -146,3 +146,154 @@ describe('panelView', () => {
     expect(panelView(SNAPSHOT, { kind: 'contact', name: 'sohan' })).toBeUndefined();
   });
 });
+
+describe('panelView lists (inventory §3)', () => {
+  it('lists every role and degree per node, newest first, with its start and org', () => {
+    expect(panelView(SNAPSHOT, { kind: 'experience' })).toEqual({
+      kind: 'experience',
+      run: 'kubectl get nodes',
+      entries: [
+        {
+          node: 'northeastern',
+          title: 'Teaching Assistant, Network Structures & Cloud Computing (CSYE 6225)',
+          org: 'Northeastern University',
+          start: 'Jan 2026',
+          cordoned: false,
+        },
+        {
+          node: 'northeastern',
+          title: 'Master of Science, Information Systems',
+          org: 'Northeastern University',
+          start: 'Jan 2024',
+          cordoned: false,
+        },
+        {
+          node: 'mastercontrol',
+          title: 'DevOps Engineer (Co-op)',
+          org: 'MasterControl',
+          start: 'Jun 2025',
+          cordoned: false,
+        },
+      ],
+    });
+  });
+
+  it('marks the entries of a cordoned node', () => {
+    const snapshot = {
+      ...SNAPSHOT,
+      nodes: SNAPSHOT.nodes.map((node) => ({ ...node, cordoned: node.name === 'mastercontrol' })),
+    };
+    const view = panelView(snapshot, { kind: 'experience' });
+    if (view?.kind !== 'experience') throw new Error('experience');
+    expect(view.entries.map((entry) => entry.cordoned)).toEqual([false, false, true]);
+  });
+
+  it('lists every project as a pod with its phase', () => {
+    expect(panelView(SNAPSHOT, { kind: 'projects' })).toEqual({
+      kind: 'projects',
+      run: 'kubectl get pods -n projects',
+      pods: SNAPSHOT.projects.map(({ slug, phase }) => ({ slug, phase })),
+    });
+  });
+
+  it('groups skills by category, each with the selector it runs and its level', () => {
+    expect(panelView(SNAPSHOT, { kind: 'skills' })).toEqual({
+      kind: 'skills',
+      run: 'kubectl top skills',
+      groups: [
+        {
+          category: 'Cloud',
+          items: [
+            { name: 'AWS', level: 4, run: 'kubectl get pods -l skill=aws' },
+            { name: 'GCP', level: 3, run: 'kubectl get pods -l skill=gcp' },
+          ],
+        },
+        {
+          category: 'Tools',
+          items: [{ name: 'Git', level: undefined, run: 'kubectl get pods -l skill=git' }],
+        },
+      ],
+    });
+  });
+
+  it('shows a skill with its category, level, and the pods that use it', () => {
+    const snapshot = {
+      ...SNAPSHOT,
+      skills: [...SNAPSHOT.skills, { category: 'Languages', items: [{ name: 'Go', level: 4 }] }],
+    };
+    expect(panelView(snapshot, { kind: 'skill', name: 'go' })).toEqual({
+      kind: 'skill',
+      run: 'kubectl get pods -l skill=go',
+      title: 'Go',
+      category: 'Languages',
+      level: '4/5',
+      usedIn: '1 projects',
+      pods: [{ slug: 'asktrace', phase: 'Completed' }],
+    });
+  });
+
+  it('shows an unrated or unknown skill by the name typed', () => {
+    expect(panelView(SNAPSHOT, { kind: 'skill', name: 'git' })).toMatchObject({
+      title: 'Git',
+      category: 'Tools',
+      level: 'not rated',
+      usedIn: '0 projects',
+      pods: [],
+    });
+    expect(panelView(SNAPSHOT, { kind: 'skill', name: 'cobol' })).toMatchObject({
+      title: 'cobol',
+      category: '-',
+      level: 'not rated',
+    });
+  });
+
+  it('lists certificates with their status', () => {
+    expect(panelView(SNAPSHOT, { kind: 'certificates' })).toEqual({
+      kind: 'certificates',
+      run: 'kubectl get certificates',
+      items: [
+        { id: 'cka', name: 'CKA', status: 'in-progress' },
+        { id: 'ckad', name: 'CKAD', status: 'in-progress' },
+        { id: 'aws-saa', name: 'AWS Solutions Architect', status: 'issued' },
+      ],
+    });
+  });
+
+  it('lists achievements with their org and month', () => {
+    const snapshot = {
+      ...SNAPSHOT,
+      achievements: [
+        ...SNAPSHOT.achievements,
+        {
+          id: 'award',
+          title: 'Award',
+          org: undefined,
+          node: undefined,
+          date: '2024-05',
+          summary: '',
+          link: undefined,
+        },
+      ],
+    };
+    expect(panelView(snapshot, { kind: 'achievements' })).toEqual({
+      kind: 'achievements',
+      run: 'kubectl get achievements',
+      items: [
+        { id: 'hackathon-win', title: 'Hackathon win', meta: 'NEU, Feb 2025' },
+        { id: 'award', title: 'Award', meta: 'May 2024' },
+      ],
+    });
+  });
+
+  it('lists updates newest first with their dates', () => {
+    const snapshot = { ...SNAPSHOT, updates: [...SNAPSHOT.updates].reverse() };
+    expect(panelView(snapshot, { kind: 'updates' })).toEqual({
+      kind: 'updates',
+      run: 'kubectl logs updates',
+      items: [
+        { date: '2026-11-20', title: 'Terminal online' },
+        { date: '2026-10-01', title: 'Dashboard' },
+      ],
+    });
+  });
+});
