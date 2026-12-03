@@ -507,8 +507,8 @@ difference. Split any that passes about 500 changed lines.
   - [ ] P3b (#160) panel views: inventory §3, each command's panel effect, contact form strings, pager,
         no footer or status line under the panel. GitHub and LinkedIn links stay on the dashboard
         (my call, 2026-12-02: `cluster-info` no longer prints them), placed with the P3b design.
-        P3b-1 (#160) list views, effects, pager, footer: shipped in #164. P3b-2 (#163, this PR) the
-        object views and home links; P3b-2b (#165) the contact form.
+        P3b-1 (#160) list views, effects, pager, footer: shipped in #164. P3b-2 (#163) the object
+        views and home links: shipped in #166. P3b-2b (#165) the contact form.
 
 #### P3b design (approved 2026-12-02)
 
