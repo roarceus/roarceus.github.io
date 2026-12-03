@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-02_
+_Last updated: 2026-12-03_
 
 ## Current stage
 
@@ -14,12 +14,12 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md);
   exactly, with a few exceptions. What it does: [inventory](plans/concept-behavior-inventory.md); what
   differs and which PR fixes it: [gap audit](plans/concept-gap-audit.md).
 - **Shipped:** alignment docs (#156), P1 tokens (#157), P2 terminal, grid, top bar (#158), P3a-1 (#161),
-  P3a-2 (#162: tables, describe one-liners), P3b-1 (#164: `$panel`, `panelEffect`, list views, pager).
-  **In progress:** P3b-2 (#163) object views and home links; then P3b-2b (#165), the contact form.
+  P3a-2 (#162: tables, describe one-liners), P3b-1 (#164: `$panel`, `panelEffect`, list views, pager),
+  P3b-2 (#166: object views, home links). **Next:** P3b-2b (#165), the contact form.
 
 ## Next steps
 
-1. P3b-2 (#163), P3b-2b contact (#165), P4 chips, legend, crumbs (#149), P5 scene motion (#150),
+1. P3b-2b contact (#165), P4 chips, legend, crumbs (#149), P5 scene motion (#150),
    P6 phone stack (#151); then #105, #106, #107, #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
 2. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
@@ -40,10 +40,10 @@ Gap audit §8 is all decided (ADR 0007 exceptions 6 to 8). Still open: older pro
   (`--workers=2`; a run orphaned by a closed session eats the memory, and knip then fails to allocate). Local Firefox doesn't launch; CI runs it.
 - `playwright.config.ts` emulates reduced motion; motion tests call `emulateMedia`. Wait for
   `__scene3d.moving()` to be false before reading the camera; `__scene3d.packets()` counts per mount.
+  To catch something mid-flight, freeze time (`page.clock.install()`, then `pauseAt`) instead of polling.
 - `dashboard.spec.ts` tests the 2D map (`webgl: false`); 3D lives in `scene3d.spec.ts`. Local WebKit can run
   out of GPU memory with 8 workers: use `--workers=4`. A WebKit `screenshot()` in a spec trips the CSP.
-- The browser pane pauses the scene while hidden (check 3D headless) and a typed `
-` doesn't submit.
+- The browser pane pauses the scene while hidden (check 3D headless) and a typed `\n` doesn't submit.
   Nothing is selected at first (#143). The log keeps a hidden copy of each echo at desk sizes.
 - `expectTappable` probes `elementFromPoint` 21px from centre; an `::after` inset counts the 1px border.
 - Playwright `getByRole` names match substrings: pass `exact: true`. Testing Library's are exact already
@@ -62,8 +62,8 @@ Gap audit §8 is all decided (ADR 0007 exceptions 6 to 8). Still open: older pro
 
 ## Known issues
 
-- WebKit flakes: the phone Contact link (cancelled `cluster.*.json` fetch, about 1 in 6), a canvas pick in
-  the breadcrumbs test, the no-JS contact post at 320px. Watching all three.
+- WebKit flake: the no-JS contact post at 320px. Watching it. CI retries hide first-try failures: read the
+  job's annotations even when it's green.
 - Map pods are under 24px at 1024x700 (WCAG 2.5.8's equivalent-control exception covers them).
 - Tab twice adds a completions hint line that grows the terminal (shrinks the scene): fix in P4. The
   terminal is 34px shorter than the concept until P4's two-line chips. `exec` waits on #106.
