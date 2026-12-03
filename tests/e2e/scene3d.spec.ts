@@ -507,12 +507,16 @@ test.describe('3D scene loader @dashboard', () => {
 
   test('drops the packets in flight when reduced motion turns on', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.clock.install();
     await drawn(page);
+    // Both packets fly together for only about a second, so time stops: they can't land by themselves.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     await run(page, 'kubectl describe pod asktrace');
     await run(page, 'kubectl describe node mastercontrol');
     await expect.poll(async () => (await packetsOf(page)).flying).toBe(2);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect.poll(() => packetsOf(page)).toMatchObject({ sent: 2, flying: 0, heartbeats: 0, pulses: 0 });
+    await page.clock.resume();
     await still(page);
   });
 
