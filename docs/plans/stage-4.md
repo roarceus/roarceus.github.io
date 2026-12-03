@@ -497,9 +497,9 @@ difference. Split any that passes about 500 changed lines.
       paging line, the prompt row, the top bar.
 - [ ] P3 panel content and command output (#148): every panel view, the concept's output strings,
       `about`, optional `kubectl`. Three PRs:
-  - [x] P3a-1 (#148, this PR): optional `kubectl`/`k`, the `$ kubectl <words>` echo, the
+  - [x] P3a-1 (#148, shipped in #161): optional `kubectl`/`k`, the `$ kubectl <words>` echo, the
         unknown-command error, `help`, `about`, `config`, `apply`.
-  - [ ] P3a-2 (#159): the concept's tables and describe one-liners.
+  - [ ] P3a-2 (#159, this PR): the concept's tables and describe one-liners.
         Decided 2026-12-02: `help` prints the concept's five lines, only working commands clickable;
         the `describe pod` exec hint waits for P8 (#106); any `config` line but `current-context`,
         `get-contexts` and `use-context cluster` opens the plain view for real; certificates are
