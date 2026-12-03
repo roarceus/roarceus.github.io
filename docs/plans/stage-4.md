@@ -507,6 +507,52 @@ difference. Split any that passes about 500 changed lines.
   - [ ] P3b (#160, this PR) panel views: inventory §3, each command's panel effect, contact form strings, pager,
         no footer or status line under the panel. GitHub and LinkedIn links stay on the dashboard
         (my call, 2026-12-02: `cluster-info` no longer prints them), placed with the P3b design.
+        Two PRs: P3b-1 (#160, this PR) list views, effects, pager, footer; P3b-2 (#163) the object
+        views, home links, contact.
+
+#### P3b design (approved 2026-12-02)
+
+- **State:** `$panel` (`src/lib/state/panel.ts`) holds what the panel shows, apart from `$selection`
+  (what the scene selects), since `get certificates` shows the list but selects the first cert. The
+  panel renders `$panel`, else the about view. Only `state/run.ts` and `deep-link.ts` write either.
+- **Effects** (inventory §1), pure in `src/lib/commands/effects.ts`: `get nodes` experience;
+  `get pods`/`get projects` projects; `-l skill=x` the skill view and the filter (no matches too);
+  `top skills` skills, camera stays; `get certificates` selects the first, list panel; `get
+achievements` list; `describe achievement` selects its node (none: nothing), achievement panel;
+  `logs updates`/`get events` updates. Lists clear the selection; `get pods`, `top skills`, describes,
+  and `cluster-info` clear the skill filter, the other lists keep it (as the concept).
+  `get pods -n kube-system` and `-o yaml|name` runs change nothing.
+- **Type:** tokens `--text-panel-title` 19px (Inter 600), `--text-panel` 12px (eyebrow, kv, rows),
+  `--text-prose` 13.5px, `--text-hint` 12.5px.
+- **Lists:** rows are buttons that run their command (accent-soft, underlined, 12px mono) with a muted
+  or status-colored right side. Experience: per node (map order), its entries newest first (roles, and
+  degrees as `<degree>, <field>`): row title runs `describe node`, start muted; eyebrow org plus
+  `, cordoned`. Projects: pod rows (slug, phase colored). Skills: prose hint, per category an eyebrow,
+  bars as buttons (name 110px, 8px accent bar at level x 20%, `<n>/5`). Skill: kv `Category` (`-`),
+  `Level` (`<n>/5` or `not rated`), `Used in` (`<n> projects`), pod rows. Certificates: name, status
+  (amber in progress, green issued). Achievements: title, `<org>, <Mon YYYY>`. Updates: date eyebrow,
+  title, newest first.
+- **Pager:** `Previous`, `1 / 2`, `Next`, mono 12px, 32px drawn, 44px hit area, only with 2+ pages.
+- **Gone:** Copy link and the panel footer, the version and source status line (gap audit §8.2).
+- **Widths:** desk (1024x700 up) pages in the 360px column; 768 stacks in flow, rows 44px tall; 320
+  in the sheet until P6, long eyebrows wrap. Desk hit areas at least 24px (WCAG 2.5.8).
+
+#### P3b-1 tasks (#160)
+
+- [x] **Task A, effects (TDD):** `PanelTarget` in `commands/types.ts`
+      (`Selection | { kind: ListPanel } | { kind: 'skill'; name: string }`); `panelEffect(cmd, result,
+snapshot): PanelEffect | undefined` with `{ selection, panel, filter: skill | 'keep' | 'clear' }`;
+      `resourceOf` exported from `get.ts`; `keepsCamera` in `state/panel.ts` (so the 3D chunk doesn't
+      pull in `get.ts`). `state/run.ts` applies it (panel first, so the scene reads it);
+      `clearTerminal` and `deep-link` clear `$panel`; Scene3D's Home checks `$panel` too. Tests in
+      `effects.test.ts` per command above, `run.test.ts` for the stores.
+- [x] **Task B, list views (TDD):** `panelView(snapshot, target)` builds the seven list views. Tests in
+      `panel.test.ts`: order, education titles, cordoned eyebrow, unrated skills, unknown skill, empty
+      certificates.
+- [x] **Task C, render:** `DetailPanel` renders them with the tokens; the pager restyle; drop
+      `CopyLink` (and its file if unused), the footer and the status line. Component tests per view.
+- [ ] **Task D, verify:** e2e (`dashboard.spec.ts`: each list command's panel, rows run their command,
+      pager at 1024x700, no footer), axe, `pnpm check`, screenshots, README.
 - [ ] P4 chips, legend, crumbs (#149): ten two-line chips, the legend, crumbs, filter text, floating
       label, health pill, Esc.
 - [ ] P5 scene motion (#150): real per-command packet routes (gap audit §8), the control-plane kubelet,
