@@ -36,6 +36,22 @@ describe('top skills', () => {
     ]);
   });
 
+  it('runs a quoted selector that finds the pods using a two-word skill', async () => {
+    const [first] = SNAPSHOT.projects;
+    if (!first) throw new Error('fixture');
+    const snapshot = {
+      ...SNAPSHOT,
+      projects: [{ ...first, tech: ['Claude Code'] }],
+      skills: [{ category: 'AI', items: [{ name: 'Claude Code', level: 4 }] }],
+    };
+    const [row] = as(await exec('kubectl top skills', { snapshot }), 'table').rows;
+    const skill = row?.skill;
+    if (typeof skill !== 'object' || skill.run === undefined) throw new Error('no run');
+    const result = as(await exec(skill.run, { snapshot }), 'table');
+    expect(result.rows).toHaveLength(1);
+    expect(result.filter).toEqual({ skill: 'claude code' });
+  });
+
   it('says the metrics API is missing for nodes and pods', async () => {
     expect(await exec('kubectl top nodes')).toEqual({
       kind: 'error',
