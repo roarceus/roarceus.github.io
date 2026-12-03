@@ -16,7 +16,7 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md);
 - **Shipped:** alignment docs (#156), P1 tokens (#157), P2 terminal, grid, top bar (#158), P3a-1 (#161),
   P3a-2 (#162: tables, describe one-liners), P3b-1 (#164: `$panel`, `panelEffect`, list views, pager),
   P3b-2 (#166: object views, home links), #168 (terminal scroll race, hidden 2D map clicks, two flaky
-  tests). **In review:** P3b-2b (#165), the contact form. **Next:** P4 (#149).
+  tests), P3b-2b (#169: the contact form, `printToTerminal`). **In progress:** P4 (#149).
 
 ## Next steps
 
@@ -60,6 +60,9 @@ Gap audit §8 is all decided (ADR 0007 exceptions 6 to 8). Still open: older pro
 - Phones open the dashboard at `#cluster`, where a describe shows the panel in the Details sheet. The
   concept's `cmd` tone is `--muted`. Tailwind `--text-*` keys can't reference same-named tokens: `--fs-*`.
   `pnpm check` rebuilds dist without flags: rebuild with `PUBLIC_ENABLED_FLAGS` before e2e or screenshots.
+- WebKit can add a panel page just after a view opens: e2e tests re-read the `n / m` count on each step.
+- What the contact form prints has source `form`: it must not change the URL or replace the phone form.
+- After a rejected commit, `git switch` can refuse too: check the branch before trusting a comparison.
 
 ## Known issues
 
@@ -67,6 +70,7 @@ Gap audit §8 is all decided (ADR 0007 exceptions 6 to 8). Still open: older pro
   job's annotations even when it's green.
 - Dependabot alert 2 (critical): cross-spawn 7.0.6, a dev dependency, fixed in 7.1.0. Not checked whether
   Renovate's #138 updates it.
+- At 320x640 the contact error under the button needs a scroll (P6 replaces the sheet).
 - Map pods are under 24px at 1024x700 (WCAG 2.5.8's equivalent-control exception covers them).
 - Tab twice adds a completions hint line that grows the terminal (shrinks the scene): fix in P4. The
   terminal is 34px shorter than the concept until P4's two-line chips. `exec` waits on #106.
