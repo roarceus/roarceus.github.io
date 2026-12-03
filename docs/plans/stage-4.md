@@ -508,7 +508,7 @@ difference. Split any that passes about 500 changed lines.
         no footer or status line under the panel. GitHub and LinkedIn links stay on the dashboard
         (my call, 2026-12-02: `cluster-info` no longer prints them), placed with the P3b design.
         P3b-1 (#160) list views, effects, pager, footer: shipped in #164. P3b-2 (#163, this PR) the
-        object views and home links; P3b-2b (new issue) the contact form.
+        object views and home links; P3b-2b (#165) the contact form.
 
 #### P3b design (approved 2026-12-02)
 
@@ -566,7 +566,7 @@ wait for P9 to P11; the repo, demo, and achievement link stay a `Links` kv row u
       chips and rows run their commands; outside links open a new tab. Component tests per view.
 - [ ] **Task C, verify:** e2e (`dashboard.spec.ts`: each view's fields, chips and rows run, paging at
       1024x700), axe, `pnpm check`, screenshots, README.
-- [ ] **P3b-2b, contact (own issue and PR):** `printToTerminal` in `state/run.ts` (TDD); the
+- [ ] **P3b-2b, contact (#165, own PR):** `printToTerminal` in `state/run.ts` (TDD); the
       concept's form layout, labels, and placeholders; validation and success print in the terminal
       (`contactmessage.v1/sohan created` plus a packet; no thanks line); our offline and server
       strings print there too; phones repeat the last printed line under the button until P6.
