@@ -64,7 +64,7 @@ describe('startMapSync', () => {
     $sceneFilter.set({ skill: 'kafka' });
     expect(flagged(root, 'data-dimmed')).toEqual(['pod:deployment-gating-bot']);
     expect(root.getAttribute('data-filter')).toBe('kafka');
-    expect(label.textContent).toBe('-l skill=kafka');
+    expect(label.textContent).toBe('label selector: skill=kafka  (Esc to clear)');
     expect(label.hidden).toBe(false);
     $sceneFilter.set({ skill: 'argo cd' });
     expect(flagged(root, 'data-dimmed')).toEqual(['pod:asktrace']);

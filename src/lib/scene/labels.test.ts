@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+
+import { labelItems, labelSpots } from './labels';
+
+import type { SceneLayout } from './layout';
+
+const label = (id: string, text: string, priority: 1 | 2 | 3) => ({
+  id,
+  text,
+  priority,
+  anchor: [0, 0, 0] as [number, number, number],
+});
+
+const layout: Pick<SceneLayout, 'nodes' | 'pods' | 'labels'> = {
+  nodes: [
+    {
+      name: 'mumbai',
+      position: [0, 0, 0],
+      radius: 2.6,
+      cordoned: true,
+      kubelet: [0, 0, 0],
+    },
+  ],
+  pods: [{ slug: 'asktrace', node: 'x', position: [0, 0, 0], size: 1, phase: 'Running', faded: false }],
+  labels: [
+    label('node/control-plane', 'control-plane', 1),
+    label('node/mumbai', 'mumbai', 1),
+    label('unscheduled', 'unscheduled', 1),
+    label('pod/asktrace', 'asktrace', 2),
+    label('component/etcd-control-plane', 'etcd', 3),
+    label('certificate/cka', 'CKA in-progress', 3),
+    label('achievement/star', 'star', 3),
+  ],
+};
+
+const item = (key: string) => labelItems(layout).find((one) => one.key === key);
+
+describe('labelItems', () => {
+  it("gives each kind the concept's text and tone", () => {
+    expect(labelItems(layout).map(({ key, text, tone }) => [key, text, tone])).toEqual([
+      ['node:control-plane', 'control-plane', 'node'],
+      ['node:mumbai', 'mumbai  SchedulingDisabled', 'cordoned'],
+      ['unscheduled', 'unscheduled', 'cordoned'],
+      ['pod:asktrace', 'asktrace', 'pod'],
+      ['component:etcd-control-plane', 'etcd', 'component'],
+      ['certificate:cka', 'CKA in-progress', 'certificate'],
+      ['achievement:star', 'star', 'achievement'],
+    ]);
+  });
+
+  it('always shows nodes, components, and certificates, nodes first when room is short', () => {
+    expect(item('node:mumbai')?.rank).toBe(1);
+    expect(item('component:etcd-control-plane')?.rank).toBe(2);
+    expect(item('certificate:cka')?.rank).toBe(3);
+  });
+
+  it('keeps pod and achievement names for hover, focus, and the selection', () => {
+    expect(item('pod:asktrace')?.rank).toBeUndefined();
+    expect(item('achievement:star')?.rank).toBeUndefined();
+  });
+
+  it("carries a pod's phase for the floating label", () => {
+    expect(item('pod:asktrace')?.phase).toBe('Running');
+    expect(item('node:mumbai')?.phase).toBeUndefined();
+  });
+});
+
+describe('labelSpots', () => {
+  const at = (key: string) =>
+    labelSpots({
+      nodes: [
+        { name: 'live', position: [10, 0, 0], radius: 4, cordoned: false, kubelet: [0, 0, 0] },
+        { name: 'past', position: [-10, 0, 0], radius: 2, cordoned: true, kubelet: [0, 0, 0] },
+      ],
+      labels: [
+        { ...label('node/live', 'live', 1), anchor: [10, 1.2, 4.4] },
+        { ...label('node/past', 'past', 1), anchor: [-10, 1.2, 2.4] },
+        { ...label('certificate/cka', 'CKA', 3), anchor: [3, 1.9, 2] },
+        { ...label('component/etcd', 'etcd', 3), anchor: [-2, 3, 0] },
+        { ...label('pod/asktrace', 'asktrace', 2), anchor: [1, 1, 1] },
+      ],
+    }).get(key);
+
+  it('puts a live node name under its platform, else over its middle, else past its far edge', () => {
+    expect(at('node:live')).toEqual([
+      [10, 1.2, 4.4],
+      [10, 1.2, 0],
+      [10, 1.2, -4.4],
+    ]);
+  });
+
+  it('puts a cordoned one past its far edge first, so its long label stays off the pods', () => {
+    expect(at('node:past')?.[0]).toEqual([-10, 1.2, -2.4]);
+    expect(at('node:past')).toHaveLength(3);
+  });
+
+  it('gives components and certificates a second spot outward from the control plane', () => {
+    expect(at('certificate:cka')).toEqual([
+      [3, 1.9, 2],
+      [5.8, 1.9, 2],
+    ]);
+    expect(at('component:etcd')?.[1]).toEqual([-4.8, 3, 0]);
+    expect(at('pod:asktrace')).toHaveLength(1);
+  });
+});

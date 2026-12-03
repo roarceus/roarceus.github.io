@@ -41,6 +41,9 @@ const SPACING = 1.4;
 /** Clear space between platforms. */
 const GAP = 1.6;
 const PLATFORM_TOP = 0.35;
+/** `CKA in-progress`: the short name in the certificate's title, else its id. */
+const certText = ({ id, name, status }: ClusterSnapshot['certifications'][number]) =>
+  `${/\((\w+)\)/.exec(name)?.[1] ?? id} ${status}`;
 /**
  * The concept puts the most recent node to the right and behind. Past eras sit to the left, a little
  * back: further back (the concept's spot) makes the map too deep for the 2D view at 1024x700.
@@ -244,7 +247,7 @@ export function sceneLayout(snapshot: ClusterSnapshot): SceneLayout {
     layout.markers.push({ kind: 'certificate', id: cert.id, position, node: undefined });
     layout.labels.push({
       id: `certificate/${cert.id}`,
-      text: cert.id,
+      text: certText(cert),
       anchor: vec(position[0], 1.9, position[2]),
       priority: 3,
     });

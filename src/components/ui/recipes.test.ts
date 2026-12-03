@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { STATUS_LOOK, STATUS_PILL, button, chip, focusRing, inputBorder, panel, target } from './recipes';
+import {
+  STATUS_LOOK,
+  STATUS_PILL,
+  button,
+  chip,
+  commandChip,
+  focusRing,
+  inputBorder,
+  panel,
+  target,
+} from './recipes';
 
 const classes = (recipe: string): string[] => recipe.split(/\s+/).filter(Boolean);
 
@@ -39,6 +49,7 @@ describe('ui recipes', () => {
     ['secondary button', button('secondary')],
     ['ghost button', button('ghost')],
     ['chip', chip()],
+    ['command chip', commandChip()],
   ])('gives every %s a 44px target and the focus ring', (_name, recipe) => {
     expect(classes(recipe)).toEqual(expect.arrayContaining([...classes(target), ...classes(focusRing)]));
     expect(classes(target)).toEqual(expect.arrayContaining(['min-h-11', 'min-w-11']));

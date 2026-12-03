@@ -1,0 +1,78 @@
+import type { SceneLayout, Vec3 } from './layout';
+
+/**
+ * The 3D scene's labels (concept behavior inventory §4): text and tone per object. Nodes, components,
+ * and certificates always show while there's room; pods and achievements only for the selection, focus,
+ * or hover.
+ */
+
+export interface LabelItem {
+  /** The object key (`pod:asktrace`), or the layout label's id for labels with no object. */
+  key: string;
+  text: string;
+  tone: 'node' | 'cordoned' | 'component' | 'certificate' | 'pod' | 'achievement';
+  /** Which label keeps its place when two would overlap, lowest first; undefined: not always shown. */
+  rank: number | undefined;
+  /** A pod's phase, for the floating label while it's selected. */
+  phase: SceneLayout['pods'][number]['phase'] | undefined;
+}
+
+const RANKS: Partial<Record<LabelItem['tone'], number>> = {
+  node: 1,
+  cordoned: 1,
+  component: 2,
+  certificate: 3,
+};
+
+/** Layout label ids are `kind/id`; object keys are `kind:id`. */
+const labelKey = (id: string): string => id.replace('/', ':');
+
+export function labelItems(layout: Pick<SceneLayout, 'nodes' | 'pods' | 'labels'>): LabelItem[] {
+  const cordoned = new Set(layout.nodes.filter((node) => node.cordoned).map((node) => `node/${node.name}`));
+  const phases = new Map(layout.pods.map((pod) => [`pod/${pod.slug}`, pod.phase]));
+  const toneOf = (id: string): LabelItem['tone'] => {
+    if (id === 'unscheduled' || cordoned.has(id)) return 'cordoned';
+    return id.slice(0, id.indexOf('/')) as LabelItem['tone'];
+  };
+  return layout.labels.map(({ id, text }) => {
+    const tone = toneOf(id);
+    return {
+      key: labelKey(id),
+      text: cordoned.has(id) ? `${text}  SchedulingDisabled` : text,
+      tone,
+      rank: RANKS[tone],
+      phase: phases.get(id),
+    };
+  });
+}
+
+/** Node labels sit this high, like the layout's anchors under each platform. */
+const NODE_HEIGHT = 1.2;
+/** How far a crowded control plane label may move outward. */
+const OUTWARD = 2.8;
+
+/**
+ * Where each label may go in the scene, best first. A live node's name goes under its platform, else over
+ * its middle, else past its far edge (which can sit beside the next platform and read as its name). A
+ * cordoned node's is long and its platform small, so it starts past the far edge, off the pods.
+ */
+export function labelSpots(layout: Pick<SceneLayout, 'nodes' | 'labels'>): Map<string, Vec3[]> {
+  const nodes = new Map(layout.nodes.map((node) => [`node/${node.name}`, node]));
+  return new Map(
+    layout.labels.map(({ id, anchor, priority }) => {
+      const spots: Vec3[] = [anchor];
+      const node = nodes.get(id);
+      if (node) {
+        const [x, , z] = node.position;
+        const far: Vec3 = [x, NODE_HEIGHT, z - node.radius - 0.4];
+        spots.push([x, NODE_HEIGHT, z]);
+        if (node.cordoned) spots.unshift(far);
+        else spots.push(far);
+      } else if (priority === 3) {
+        const [x, y, z] = anchor;
+        spots.push([x + (x < 0 ? -OUTWARD : OUTWARD), y, z]);
+      }
+      return [labelKey(id), spots];
+    }),
+  );
+}

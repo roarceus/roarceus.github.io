@@ -6,7 +6,7 @@ import type { CommandContext, CommandResult, Line, Selection } from '@/lib/comma
 import { parse, type ParsedCommand } from '@/lib/parser/parse';
 
 import { $panel } from './panel';
-import { $sceneFilter } from './scene';
+import { $homeView, $sceneFilter } from './scene';
 import { $selection } from './selection';
 import { $snapshot, snapshotSettled } from './snapshot-loader';
 import { $terminal, announce, MAX_ENTRIES, summarize, type Entry, type RunSource } from './terminal';
@@ -39,6 +39,25 @@ export function clearTerminal(): void {
   $sceneFilter.set(undefined);
   $panel.set(undefined);
   $selection.set(undefined);
+}
+
+const askHome = () => {
+  $homeView.set($homeView.get() + 1);
+};
+
+/**
+ * Esc (inventory §4): clears the skill filter, else shows the about panel and the home view. Nothing
+ * runs or prints. Says which it did.
+ */
+export function escapeScene(): 'filter' | 'home' {
+  if ($sceneFilter.get() !== undefined) {
+    $sceneFilter.set(undefined);
+    return 'filter';
+  }
+  $panel.set(undefined);
+  $selection.set(undefined);
+  askHome();
+  return 'home';
 }
 
 function pushHistory(input: string): void {
@@ -108,6 +127,8 @@ export async function runCommand(input: string, source: RunSource): Promise<void
     $panel.set(effect.panel && { target: effect.panel, id: entry.id });
     $selection.set(effect.selection);
     if (effect.filter !== 'keep') $sceneFilter.set(effect.filter === 'clear' ? undefined : effect.filter);
+    // The about view (`cluster-info`) also brings a dragged camera home.
+    if (effect.panel === undefined) askHome();
   }
 
   append(entry);

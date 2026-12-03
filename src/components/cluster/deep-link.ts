@@ -18,7 +18,7 @@ import { $terminal } from '@/lib/state/terminal';
 const PHONE = '(max-width: 47.9375rem)';
 
 /** The current URL with `run` set (or removed), keeping other parameters and the hash. */
-function urlWith(run: string | undefined): string {
+export function urlWith(run: string | undefined): string {
   const params = new URLSearchParams(window.location.search);
   if (run === undefined) params.delete('run');
   else params.set('run', run);

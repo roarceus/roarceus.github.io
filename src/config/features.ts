@@ -20,6 +20,8 @@ export const defaultFeatures = {
    */
   cluster3d: false,
   bootSequence: false,
+  /** `exec` and the pod interior (Stage 4, #106 and #107). */
+  podInterior: false,
   chaosMode: false,
 } as const satisfies Record<string, boolean>;
 

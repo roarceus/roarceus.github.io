@@ -46,13 +46,13 @@ for (const { path, view, viewHref } of PAGES) {
 
     test('shows cluster status and version from 768px up', async ({ page }) => {
       const banner = page.getByRole('banner');
-      const ready = banner.getByText('Ready', { exact: true });
+      const health = banner.getByText('All pods healthy', { exact: true });
       const version = banner.getByText(/^v\d+\.\d+\.\d+/);
       if (width(page) < 768) {
-        await expect(ready).toBeHidden();
+        await expect(health).toBeHidden();
         await expect(version).toBeHidden();
       } else {
-        await expect(ready).toBeVisible();
+        await expect(health).toBeVisible();
         await expect(version).toBeVisible();
       }
     });

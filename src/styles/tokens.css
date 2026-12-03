@@ -70,6 +70,9 @@
   --fs-prose: 0.84375rem;
   --fs-hint: 0.78125rem;
   --fs-label: 0.6875rem;
+  /* A command chip's second line, and certificate labels in the scene. */
+  --fs-chip: 0.65625rem;
+  --fs-tag: 0.625rem;
   --leading-tight: 1.2;
   --leading-body: 1.6;
 
@@ -131,6 +134,9 @@
   --scene-light-sky: #bcd2ff;
   --scene-light-sun: #ffffff;
   --scene-packet: #7aa7ff;
+  /* Label edges: control plane components and certificates. */
+  --scene-tag-component: #22365c;
+  --scene-tag-gold: #5b4c22;
   --scene-glow-running: rgb(63 185 80 / 35%);
   --scene-glow-pending: rgb(227 161 47 / 35%);
   --scene-glow-failed: rgb(242 85 75 / 45%);

@@ -22,10 +22,10 @@ function select(root: Element, key: string | undefined): void {
 function filter(root: Element, skill: string | undefined): void {
   if (skill === undefined) root.removeAttribute('data-filter');
   else root.setAttribute('data-filter', skill);
-  // The stage header names the filter, as kubectl would print the selector.
+  // The line under the crumbs names the filter, in 2D and 3D.
   const label = root.closest('section')?.querySelector<HTMLElement>('[data-map-filter]');
   if (label) {
-    label.textContent = skill === undefined ? '' : `-l skill=${skill}`;
+    label.textContent = skill === undefined ? '' : `label selector: skill=${skill}  (Esc to clear)`;
     label.hidden = skill === undefined;
   }
   for (const el of objects(root)) {

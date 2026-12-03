@@ -283,7 +283,7 @@ test.describe('3D scene loader @dashboard', () => {
     // The drag orbited the camera and ran nothing.
     await expect(echo(page, command)).toHaveCount(0);
     expect((await sceneState(page))?.selected).not.toBe('pod:asktrace');
-    await page.getByRole('button', { name: 'Reset camera to the home view' }).click();
+    await page.keyboard.press('Escape');
     await still(page);
     const home = await screenOf(page, 'pod:asktrace');
     await page.mouse.click(home.x, home.y);
@@ -302,7 +302,7 @@ test.describe('3D scene loader @dashboard', () => {
     await expect(details.getByRole('heading', { name: 'etcd', exact: true })).toBeVisible();
   });
 
-  test('goes back to the about panel from Home and from empty ground, clearing the selection', async ({
+  test('goes back to the about panel from Esc and from empty ground, clearing the selection', async ({
     page,
   }) => {
     const stage = await drawn(page);
@@ -311,11 +311,11 @@ test.describe('3D scene loader @dashboard', () => {
     await expect(about).toBeVisible();
     const box = await stage.locator('[data-scene3d] canvas').boundingBox();
     if (!box) throw new Error('no canvas');
-    for (const back of ['Home', 'empty ground'] as const) {
+    for (const back of ['Esc', 'empty ground'] as const) {
       await run(page, 'kubectl describe pod asktrace');
       await expect(details.getByText('describe pod/asktrace', { exact: true })).toBeVisible();
       await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
-      if (back === 'Home') await stage.getByRole('button', { name: 'Reset camera to the home view' }).click();
+      if (back === 'Esc') await page.keyboard.press('Escape');
       // The bottom right corner of the view: nothing stands there.
       else await page.mouse.click(box.x + box.width - 20, box.y + box.height - 20);
       await expect(about).toBeVisible();
@@ -362,7 +362,7 @@ test.describe('3D scene loader @dashboard', () => {
     await expect.poll(async () => (await sceneState(page))?.focused).toBe('pod:asktrace');
   });
 
-  test('keeps the camera above the ground and near the cluster, and Home resets it', async ({ page }) => {
+  test('keeps the camera above the ground and near the cluster, and Esc resets it', async ({ page }) => {
     const stage = await drawn(page);
     const home = await cameraOf(page);
     const box = await stage.locator('[data-scene3d] canvas').boundingBox();
@@ -387,7 +387,7 @@ test.describe('3D scene loader @dashboard', () => {
     await page.mouse.move(middle.x + 600, middle.y + 400, { steps: 10 });
     await page.mouse.up({ button: 'right' });
     expect((await cameraOf(page)).target[1]).toBeCloseTo(0);
-    await stage.getByRole('button', { name: 'Reset camera to the home view' }).click();
+    await page.keyboard.press('Escape');
     await still(page);
     const back = await cameraOf(page);
     expect(back.distance).toBeCloseTo(home.distance, 3);
@@ -426,7 +426,7 @@ test.describe('3D scene loader @dashboard', () => {
     const box = await stage.locator('[data-scene3d] canvas').boundingBox();
     if (!box) throw new Error('no canvas');
     expect(Math.abs(pod.x - (box.x + box.width / 2))).toBeLessThan(box.width * 0.1);
-    await stage.getByRole('button', { name: 'Reset camera to the home view' }).click();
+    await page.keyboard.press('Escape');
     await still(page);
     const back = await cameraOf(page);
     expect(back.distance).toBeCloseTo(home.distance, 3);
@@ -461,7 +461,7 @@ test.describe('3D scene loader @dashboard', () => {
     await countMotion(page);
     await run(page, 'kubectl describe pod asktrace');
     await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(home.distance * 0.6, 1);
-    await page.getByRole('button', { name: 'Reset camera to the home view' }).click();
+    await page.keyboard.press('Escape');
     await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(home.distance, 3);
     expect(await movingFrames(page)).toBe(0);
   });
@@ -554,15 +554,14 @@ test.describe('3D scene loader @dashboard', () => {
     expect(await movingFrames(page)).toBe(0);
   });
 
-  test('shows the selected pod floating label with its phase and node', async ({ page }) => {
+  test('shows the selected pod floating label with its phase', async ({ page }) => {
     const stage = await drawn(page);
     await run(page, 'kubectl describe pod asktrace');
     const tag = stage.locator('[data-label="pod:asktrace"]');
     await expect(tag).toHaveAttribute('data-look', 'selected');
     await expect(tag).toBeVisible();
-    await expect(tag.locator('[data-label-prefix]')).toBeVisible();
-    await expect(tag.locator('[data-label-detail]')).toBeVisible();
-    await expect(tag).toHaveText(/^pod\/asktrace\w+ on \S+$/);
+    await expect(tag).toHaveText(/^pod\/asktrace (Running|Completed)$/);
+    await expect(tag.locator('[data-label-pointer]')).toBeVisible();
   });
 
   test('lights the pods a skill filter matches', async ({ page }) => {
@@ -606,10 +605,7 @@ test.describe('3D scene loader @dashboard', () => {
           key: el.getAttribute('data-label') ?? '',
           ...box(el),
         })),
-        overlays: [
-          ...stage.querySelectorAll('nav, [data-home]'),
-          ...document.querySelectorAll('[data-scene-legend]'),
-        ].map(box),
+        overlays: [...document.querySelectorAll('[data-scene-overlay]')].map(box),
       };
     });
   }
@@ -658,7 +654,7 @@ test.describe('3D scene loader @dashboard', () => {
       .poll(async () => (await labelBoxes(page)).labels.map((l) => l.key))
       .toEqual(expect.arrayContaining(['pod:asktrace', 'component:etcd-control-plane']));
     await expect(stage.locator('[data-label="pod:asktrace"]')).toHaveAttribute('data-look', 'selected');
-    // An overlay that changes size (the crumbs grow with the selection) moves the labels a frame later.
+    // An overlay that changes size moves the labels a frame later.
     await expect(async () => {
       expectDecluttered(await labelBoxes(page), 'pod:asktrace');
     }).toPass();
@@ -668,67 +664,64 @@ test.describe('3D scene loader @dashboard', () => {
     const tag = stage.locator('[data-label="component:kube-scheduler-control-plane"]');
     await expect(tag).toBeVisible();
     await expect(tag).toHaveAttribute('data-look', 'focused');
-    // An overlay that changes size (the crumbs grow with the selection) moves the labels a frame later.
+    // An overlay that changes size moves the labels a frame later.
     await expect(async () => {
       expectDecluttered(await labelBoxes(page), 'pod:asktrace');
     }).toPass();
   });
 
-  test('follows the selection in the breadcrumbs, each part running its command', async ({ page }) => {
+  test('brings a dragged camera home from the About chip, with nothing selected', async ({ page }) => {
     const stage = await drawn(page);
-    // Taken before anything is selected: a selection moves the camera (4c).
     const home = await cameraOf(page);
-    const nav = stage.getByRole('navigation', { name: 'Scene location' });
-    const parts = nav.getByRole('button');
-    // Nothing selected: only the cluster.
-    await expect(parts).toHaveCount(1);
-    await expect(parts.first()).toHaveText('sohan-cluster');
-    const pod = await screenOf(page, 'pod:asktrace');
-    await page.mouse.click(pod.x, pod.y);
-    await expect(parts).toHaveCount(3);
-    await expect(parts.last()).toHaveText('pod/asktrace');
-    await expect(parts.last()).toHaveAttribute('aria-current', 'location');
-    const node = (await parts.nth(1).textContent()) ?? '';
-    await parts.nth(1).click();
-    await expect(echo(page, `kubectl describe node ${node}`)).toHaveCount(1);
-    await expect.poll(async () => (await sceneState(page))?.selected).toBe(`node:${node}`);
-    await expect(parts).toHaveCount(2);
-    // The cluster part runs cluster-info (the about panel, nothing selected) and takes the camera home.
-    await page.mouse.move(pod.x, pod.y);
+    const box = await stage.locator('[data-scene3d] canvas').boundingBox();
+    if (!box) throw new Error('no canvas');
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -400);
     await expect.poll(async () => (await cameraOf(page)).distance).toBeLessThan(home.distance);
-    await parts.first().click();
-    await expect(echo(page, 'kubectl cluster-info')).toHaveCount(2);
-    await expect.poll(async () => (await sceneState(page))?.selected).toBeUndefined();
-    await expect(parts).toHaveCount(1);
-    await expect(
-      page.getByRole('region', { name: 'Details' }).getByText('cluster-info', { exact: true }),
-    ).toBeVisible();
-    expect((await cameraOf(page)).distance).toBeCloseTo(home.distance, 3);
-    // The open object list covers the crumbs, and Shift+Tab goes from it back to them.
-    const toolbar = stage.getByRole('toolbar', { name: 'Scene objects' });
-    await toolbar.getByRole('button').first().focus();
-    const crumbBox = await nav.boundingBox();
-    if (!crumbBox) throw new Error('no crumbs');
-    const covered = await page.evaluate(
-      ({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="toolbar"]') !== null,
-      { x: crumbBox.x + 8, y: crumbBox.y + crumbBox.height / 2 },
-    );
-    expect(covered).toBe(true);
-    await page.keyboard.press('Shift+Tab');
-    await expect(parts.last()).toBeFocused();
+    await page
+      .getByRole('navigation', { name: 'Commands' })
+      .getByRole('link', { name: /^About/ })
+      .click();
+    await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(home.distance, 3);
   });
 
-  test('hides Home, the list, the crumbs, and the labels while the 2D map stands in', async ({ page }) => {
+  test('still comes home after an Esc pressed in the middle of a drag', async ({ page }) => {
     const stage = await drawn(page);
-    const homeButton = stage.getByRole('button', { name: 'Reset camera to the home view' });
-    await expect(homeButton).toBeVisible();
+    const home = await cameraOf(page);
+    const box = await stage.locator('[data-scene3d] canvas').boundingBox();
+    if (!box) throw new Error('no canvas');
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y - 60, { steps: 4 });
+    await page.keyboard.press('Escape');
+    await page.mouse.move(x, y - 120, { steps: 4 });
+    await page.mouse.up();
+    expect((await cameraOf(page)).polar).not.toBeCloseTo(home.polar, 2);
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => (await cameraOf(page)).polar).toBeCloseTo(home.polar, 3);
+  });
+
+  test('opens the object list over the crumbs', async ({ page }) => {
+    const stage = await drawn(page);
+    const crumbs = await stage.getByRole('heading', { name: /namespace: career/ }).boundingBox();
+    if (!crumbs) throw new Error('no crumbs');
+    await stage.getByRole('toolbar', { name: 'Scene objects' }).getByRole('button').first().focus();
+    const covered = await page.evaluate(
+      ({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="toolbar"]') !== null,
+      { x: crumbs.x + 8, y: crumbs.y + crumbs.height / 2 },
+    );
+    expect(covered).toBe(true);
+  });
+
+  test('hides the list and the labels while the 2D map stands in', async ({ page }) => {
+    const stage = await drawn(page);
     await expect(stage.locator('[data-label]:not([data-hidden])').first()).toBeVisible();
     await context(page, 'loseContext');
     await expect(stage).toHaveAttribute('data-renderer', 'svg');
-    await expect(homeButton).toBeHidden();
     await expect(stage.getByRole('toolbar', { name: 'Scene objects' })).toHaveCount(0);
-    await expect(stage.getByRole('navigation', { name: 'Scene location' })).toHaveCount(0);
+    await expect(stage.getByRole('heading', { name: /namespace: career/ })).toBeVisible();
     await expect(stage.locator('[data-scene-labels]')).toHaveCount(0);
   });
 

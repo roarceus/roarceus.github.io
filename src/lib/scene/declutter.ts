@@ -1,8 +1,8 @@
 /**
  * The scene's label declutter pass (stage-4 design doc §9): pure screen math, run each frame the scene
  * draws. Labels go in by rank (lowest first), each centered above one of its anchors, tried in order;
- * a spot that would overlap a label already placed, cover a reserved area (Home, the crumbs, the
- * legend), or leave the scene box is skipped, and a label with no spot left is dropped. A kept label
+ * a spot that would overlap a label already placed, cover a reserved area (the crumbs, the legend,
+ * the open list), or leave the scene box is skipped, and a label with no spot left is dropped. A kept label
  * (the selection, the focus) is pulled back inside the box and below any overlay or earlier kept label
  * instead; it drops only when it is behind the camera.
  */
@@ -46,8 +46,8 @@ const overlaps = (a: Rect, b: Rect, gap: number) =>
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
 /**
- * A kept label pulled inside the box, then below whatever it landed on: an overlay (Home, the crumbs,
- * the open list) or a kept label placed before it. Each move goes further down, so this ends.
+ * A kept label pulled inside the box, then below whatever it landed on: an overlay (the crumbs, the
+ * open list) or a kept label placed before it. Each move goes further down, so this ends.
  */
 function keepInside(wanted: Rect, box: { width: number; height: number }, taken: readonly Rect[]): Rect {
   const inside = (rect: Rect): Rect => ({

@@ -570,8 +570,29 @@ wait for P9 to P11; the repo, demo, and achievement link stay a `Links` kv row u
       concept's form layout, labels, and placeholders; validation and success print in the terminal
       (`contactmessage.v1/sohan created` plus a packet; no thanks line); our offline and server
       strings print there too; phones repeat the last printed line under the button until P6.
-- [ ] P4 chips, legend, crumbs (#149): ten two-line chips, the legend, crumbs, filter text, floating
+- [x] P4 chips, legend, crumbs (#149): ten two-line chips, the legend, crumbs, filter text, floating
       label, health pill, Esc.
+
+#### P4 tasks (#149, approved 2026-12-03, one PR)
+
+Decided: the seven built chips fit one row at 1280 until the other three ship (ten make two rows); the
+cluster-level crumbs are plain text, and the pod-level form comes with the interior (#107); pods and
+achievements show a name on hover or keyboard focus (the concept has none); the tablet and phone
+`Open to work` pills stay until P6.
+
+- [x] **Task A, chips:** `src/config/chips.ts` `commandChips(isOn?)` returns the concept's labels and
+      commands in order, `Step inside a pod` behind `podInterior`, `Break something` and `Self-heal`
+      behind `chaosMode`; two-line 44px chips; completions float over the output, so the terminal keeps
+      its height; `All pods healthy` in the top bar.
+- [x] **Task B, stage chrome:** crumbs (`sohan-cluster namespace: career`) and `label selector: skill=<x>
+(Esc to clear)` top left in 2D and 3D, six legend items, no stage header row.
+- [x] **Task C, labels (TDD):** `src/lib/scene/labels.ts` `labelItems(layout)` and `labelSpots(layout)`: the concept's
+      strings, tones, and places; certificates read `CKA in-progress`; the floating label is `pod/<slug> <Phase>` with a pointer.
+- [x] **Task D, Esc (TDD):** `escapeScene()` in `state/run.ts` clears the filter, else goes to the about
+      view and home; `$homeView` tells the scene to glide home (also sent by `cluster-info`); Esc drops
+      `?run=`, closes open completions first, and does nothing in a form. The Home button goes.
+- [ ] **Task E, verify:** e2e at the four sizes, axe, `pnpm check`, screenshots, README.
+
 - [ ] P5 scene motion (#150): real per-command packet routes (gap audit §8), the control-plane kubelet,
       heartbeats (cordoned fainter), pulses, camera, lifts.
 - [ ] P6 phone stack (#151): scene (2D), panel, terminal in one column below the desk layout.

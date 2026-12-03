@@ -59,6 +59,17 @@ export function chip(): string {
   ].join(' ');
 }
 
+/** Two-line command chip under the prompt: a label over its command (the concept's .cbtn, 44px tall). */
+export function commandChip(): string {
+  return [
+    'grid content-center rounded-md border border-border-strong px-2.5 py-1 text-left whitespace-nowrap',
+    'hover:bg-surface-2',
+    target,
+    focusRing,
+    motion,
+  ].join(' ');
+}
+
 /** Panel surface for cards, the detail panel, and the cluster stage frame. */
 export function panel(): string {
   return 'rounded-lg border border-border bg-surface-1';

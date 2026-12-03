@@ -45,7 +45,10 @@ function setup() {
       build={{ version: '0.4.0', commit: 'abc1234' }}
       base={BASE}
       initial={{ input: 'kubectl get experience', result: INITIAL }}
-      chips={['kubectl get pods -n projects', 'kubectl top skills', 'help']}
+      chips={[
+        { label: 'Projects', command: 'get pods -n projects' },
+        { label: 'Skills', command: 'top skills' },
+      ]}
     />,
   );
   return screen.getByRole<HTMLInputElement>('textbox', { name: 'Command' });
@@ -117,6 +120,14 @@ describe('Terminal', () => {
       fireEvent.keyDown(input, { key: 'Tab' });
     });
     expect(screen.getByText('pods projects')).toBeTruthy();
+    // Esc closes the list and goes no further (the scene's own Esc would go home).
+    let passed = true;
+    await actAsync(() => {
+      passed = fireEvent.keyDown(input, { key: 'Escape' });
+    });
+    expect(passed).toBe(false);
+    expect(screen.queryByText('pods projects')).toBeNull();
+    expect(fireEvent.keyDown(input, { key: 'Escape' })).toBe(true);
   });
 
   it('leaves Tab alone on an empty line or with nothing to complete, so focus can move on', () => {
@@ -146,7 +157,7 @@ describe('Terminal', () => {
 
   it('runs a chip instead of following its plain-view link', async () => {
     setup();
-    const chip = screen.getByRole('link', { name: 'top skills' });
+    const chip = screen.getByRole('link', { name: 'Skills kubectl top skills' });
     expect(chip.getAttribute('href')).toBe('/pr-preview/pr-9/plain/#skills');
     await actAsync(() => {
       expect(fireEvent.click(chip)).toBe(false);
