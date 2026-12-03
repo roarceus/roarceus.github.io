@@ -566,7 +566,7 @@ wait for P9 to P11; the repo, demo, and achievement link stay a `Links` kv row u
       chips and rows run their commands; outside links open a new tab. Component tests per view.
 - [x] **Task C, verify:** e2e (`dashboard.spec.ts`: each view's fields, chips and rows run, paging at
       1024x700), axe, `pnpm check`, screenshots, README.
-- [ ] **P3b-2b, contact (#165, own PR):** `printToTerminal` in `state/run.ts` (TDD); the
+- [x] **P3b-2b, contact (#165, own PR):** `printToTerminal` in `state/run.ts` (TDD); the
       concept's form layout, labels, and placeholders; validation and success print in the terminal
       (`contactmessage.v1/sohan created` plus a packet; no thanks line); our offline and server
       strings print there too; phones repeat the last printed line under the button until P6.

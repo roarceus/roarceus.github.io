@@ -16,11 +16,11 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md);
 - **Shipped:** alignment docs (#156), P1 tokens (#157), P2 terminal, grid, top bar (#158), P3a-1 (#161),
   P3a-2 (#162: tables, describe one-liners), P3b-1 (#164: `$panel`, `panelEffect`, list views, pager),
   P3b-2 (#166: object views, home links), #168 (terminal scroll race, hidden 2D map clicks, two flaky
-  tests). **Next:** P3b-2b (#165), the contact form.
+  tests). **In review:** P3b-2b (#165), the contact form. **Next:** P4 (#149).
 
 ## Next steps
 
-1. P3b-2b contact (#165), P4 chips, legend, crumbs (#149), P5 scene motion (#150),
+1. P4 chips, legend, crumbs (#149), P5 scene motion (#150),
    P6 phone stack (#151); then #105, #106, #107, #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
 2. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 

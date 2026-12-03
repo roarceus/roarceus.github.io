@@ -1,110 +1,144 @@
-import { useRef, useState, type SubmitEvent, type ReactNode } from 'react';
+import { useStore } from '@nanostores/react';
+import { useId, useRef, useState, type SubmitEvent } from 'react';
 
-import { button, focusRing } from '@/components/ui/recipes';
+import { button, focusRing, inputBorder } from '@/components/ui/recipes';
 import { site } from '@/config/site';
+import type { Line } from '@/lib/commands/types';
 import { contactPayload, sendContact, toSubmitResult, type SubmitResult } from '@/lib/contact/submit';
 import { validateContact, type ContactField, type ContactMessage } from '@/lib/contact/validate';
+import { printToTerminal } from '@/lib/state/run';
+import { $terminal } from '@/lib/state/terminal';
 
 /**
- * The contact manifest (`kubectl apply -f contact.yaml`, ADR 0005): a YAML manifest where only the spec
- * values are inputs. It validates with the plain form's rules and sends to the same Web3Forms endpoint,
- * so the dashboard never leaves the page. Loaded on demand by the detail panel. On the one-screen
- * layout it fills the panel and the message box takes the height left, so the form never pages.
+ * The contact manifest (`kubectl apply -f contact.yaml`, ADR 0005, inventory §3): the concept's YAML form.
+ * It validates with the plain form's rules and sends to the same Web3Forms endpoint, so the dashboard
+ * never leaves the page. Errors and results print in the terminal. Loaded on demand by the detail panel.
  */
 
 interface Props {
-  /** Shown when sending fails, so the visitor can still reach me. Missing until data loads. */
+  /** Printed when sending fails, so the visitor can still reach me. Missing until data loads. */
   email: string | undefined;
 }
 
+const INPUT = 'kubectl apply -f contact.yaml';
 const FIELDS: ContactField[] = ['name', 'email', 'message'];
 const EMPTY: ContactMessage = { name: '', email: '', message: '' };
 const AUTOCOMPLETE: Record<ContactField, string> = { name: 'name', email: 'email', message: 'off' };
+const PLACEHOLDER: Record<ContactField, string> = {
+  name: 'Ada Lovelace',
+  email: 'ada@example.com',
+  message: "Saw your cluster. Let's talk.",
+};
 
-const key = 'text-text-muted';
-const inputClass = `min-h-11 w-full min-w-0 rounded-md border border-border bg-surface-2 px-3 py-2 font-mono text-base text-text aria-invalid:border-status-failed ${focusRing}`;
+// The concept's 12px field on the one-screen layout; 44px tall and 16px (no iOS zoom) below it. The focus
+// ring sits inside the field there: the panel's paged box would clip its sides.
+const inputClass = `min-h-11 w-full min-w-0 rounded-md ${inputBorder} bg-bg px-2 py-1 text-base leading-[normal] text-text placeholder:text-text-muted aria-invalid:border-status-failed desk:min-h-0 desk:text-panel desk:leading-[normal] ${focusRing} desk:focus-visible:-outline-offset-3`;
 
-type Status = SubmitResult | 'spam';
+/** The concept's error for a field, plus the plain form's hint for the length rules the concept lacks. */
+function errorLines(field: ContactField, value: string, hint: string): Line[] {
+  const empty = value.trim() === '';
+  const reason = empty && field !== 'email' ? 'required' : 'invalid';
+  const error: Line = { text: `error: validation failed: spec.${field}: ${reason}`, tone: 'error' };
+  return empty || field === 'email' ? [error] : [error, { text: hint, tone: 'muted' }];
+}
 
-function statusLines(result: Status, email: string | undefined): { text: ReactNode; tone: string }[] {
+function resultLines(result: SubmitResult, email: string | undefined): Line[] {
   switch (result) {
     case 'sent':
-    case 'spam':
-      return [
-        { text: 'contactmessage/sohan created', tone: 'text-status-running' },
-        { text: "Thanks, your message is on its way. I'll reply by email.", tone: 'text-text-muted' },
-      ];
+      return [{ text: 'contactmessage.v1/sohan created', tone: 'ok' }];
     case 'invalid':
       return [
-        { text: 'Error from server (Invalid): the message was not accepted.', tone: 'text-status-failed' },
-        { text: 'Check spec and press Apply again.', tone: 'text-text-muted' },
+        { text: 'Error from server (Invalid): the message was not accepted.', tone: 'error' },
+        { text: 'Check spec and press kubectl apply again.', tone: 'muted' },
       ];
     case 'offline':
       return [
-        { text: 'Unable to connect to the server: you seem to be offline.', tone: 'text-status-failed' },
+        { text: 'Unable to connect to the server: you seem to be offline.', tone: 'error' },
         {
-          text: "Your message is still here. Press Apply again when you're back online.",
-          tone: 'text-text-muted',
+          text: "Your message is still here. Press kubectl apply again when you're back online.",
+          tone: 'muted',
         },
       ];
     case 'server-error':
       return [
-        {
-          text: 'Error from server (InternalError): something went wrong on my end.',
-          tone: 'text-status-failed',
-        },
-        {
-          text:
-            email === undefined ? (
-              'Please press Apply again in a moment.'
-            ) : (
-              <>
-                Press Apply again, or email me at{' '}
-                <a href={`mailto:${email}`} className={`link ${focusRing}`}>
-                  {email}
-                </a>
-                .
-              </>
-            ),
-          tone: 'text-text-muted',
-        },
+        { text: 'Error from server (InternalError): something went wrong on my end.', tone: 'error' },
+        ...(email === undefined
+          ? [{ text: 'Please press kubectl apply again in a moment.', tone: 'muted' as const }]
+          : [
+              { text: 'Press kubectl apply again, or email me:', tone: 'muted' as const },
+              { text: email, href: `mailto:${email}` },
+            ]),
       ];
   }
 }
 
+/**
+ * Below the one-screen layout the terminal's output can be off screen (phones hide it), so what the form
+ * printed shows under the button too, until P6 (#151). The terminal's live region already announces it.
+ */
+function Printed({ id, sending }: { id: string; sending: boolean }) {
+  const { entries } = useStore($terminal, { keys: ['entries'] });
+  const last = entries.at(-1);
+  const lines = !sending && last?.source === 'form' && last.result.kind === 'lines' ? last.result.lines : [];
+  return (
+    <div id={id} role="status" aria-live="off" className="text-sm not-empty:mt-2.5 desk:hidden">
+      {lines.map((line) => (
+        <p
+          key={line.text}
+          className={`break-words ${line.tone === 'error' ? 'text-status-failed' : line.tone === 'ok' ? 'text-status-running' : 'text-text-muted'}`}
+        >
+          {line.href === undefined ? (
+            line.text
+          ) : (
+            <a href={line.href} className={`link inline-flex min-h-11 items-center ${focusRing}`}>
+              {line.text}
+            </a>
+          )}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 export function ContactManifest({ email }: Props) {
   const [values, setValues] = useState<ContactMessage>(EMPTY);
-  const [errors, setErrors] = useState<Partial<Record<ContactField, string>>>({});
-  const [status, setStatus] = useState<Status | undefined>(undefined);
+  const [invalid, setInvalid] = useState<ContactField | undefined>(undefined);
   const [sending, setSending] = useState(false);
+  const formId = useId();
+  const printedId = `${formId}-printed`;
   const botcheckRef = useRef<HTMLInputElement>(null);
   const controlsRef = useRef<Partial<Record<ContactField, HTMLInputElement | HTMLTextAreaElement | null>>>(
     {},
   );
 
+  const finish = (result: SubmitResult) => {
+    const sent = result === 'sent';
+    if (sent) setValues(EMPTY);
+    printToTerminal(INPUT, resultLines(result, email), { packet: sent });
+  };
+
   const onSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (sending) return;
     const result = validateContact({ ...values, botcheck: botcheckRef.current?.checked ? 'on' : '' });
-    setStatus(undefined);
     if (result.kind === 'invalid') {
-      setErrors(result.errors);
+      // One error at a time, as the concept.
       const first = FIELDS.find((name) => result.errors[name] !== undefined);
-      if (first) controlsRef.current[first]?.focus();
+      setInvalid(first);
+      if (!first) return;
+      printToTerminal(INPUT, errorLines(first, values[first], result.errors[first] ?? ''));
+      controlsRef.current[first]?.focus();
       return;
     }
-    setErrors({});
+    setInvalid(undefined);
     if (result.kind === 'spam') {
-      setValues(EMPTY);
-      setStatus('spam');
+      finish('sent');
       return;
     }
     setSending(true);
     void sendContact(site.contact.endpoint, contactPayload(result.value, site.contact.accessKey)).then(
       (outcome) => {
-        const submitted = toSubmitResult(outcome);
-        if (submitted === 'sent') setValues(EMPTY);
-        setStatus(submitted);
+        finish(toSubmitResult(outcome));
         setSending(false);
       },
     );
@@ -115,73 +149,35 @@ export function ContactManifest({ email }: Props) {
       aria-label="Contact manifest"
       noValidate
       onSubmit={onSubmit}
-      className="flex flex-col gap-2 font-mono text-sm desk:h-full"
+      className="flex flex-col font-mono text-panel leading-[1.9] text-text"
     >
-      <h2 className="font-normal text-text-muted">apply -f contact.yaml</h2>
-      <div className="flex flex-col gap-0.5 text-text">
-        <p>
-          <span className={key}>apiVersion:</span> v1
-        </p>
-        <p>
-          <span className={key}>kind:</span> ContactMessage
-        </p>
-        <p className={key}>metadata:</p>
-        <p className="pl-[2ch]">
-          <span className={key}>name:</span> sohan
-        </p>
-        <p className={key}>spec:</p>
-      </div>
+      <span className="text-text-muted">apiVersion: v1</span>
+      <span className="text-text-muted">kind: ContactMessage</span>
+      <span className="text-text-muted">spec:</span>
       {FIELDS.map((name) => {
-        const error = errors[name];
-        const id = `contact-manifest-${name}`;
+        const id = `${formId}-${name}`;
         const props = {
           id,
           name,
           value: values[name],
+          placeholder: PLACEHOLDER[name],
           autoComplete: AUTOCOMPLETE[name],
-          'aria-invalid': error === undefined ? undefined : true,
-          'aria-describedby': error === undefined ? undefined : `${id}-error`,
-          className: inputClass,
+          'aria-invalid': name === invalid ? true : undefined,
+          'aria-describedby': name === invalid ? printedId : undefined,
+          ref: (element: HTMLInputElement | HTMLTextAreaElement | null) => {
+            controlsRef.current[name] = element;
+          },
           onChange: (event: { target: { value: string } }) => {
             setValues((current) => ({ ...current, [name]: event.target.value }));
           },
         };
-        const message = name === 'message';
         return (
-          <div
-            key={name}
-            className={
-              message
-                ? 'flex flex-col gap-1 pl-[2ch] desk:min-h-0 desk:flex-1'
-                : 'grid grid-cols-[8ch_minmax(0,1fr)] items-center gap-x-2 gap-y-1 pl-[2ch]'
-            }
-          >
-            <label htmlFor={id} className={key}>{`${name}:`}</label>
-            {message ? (
-              <textarea
-                {...props}
-                rows={3}
-                ref={(element) => {
-                  controlsRef.current[name] = element;
-                }}
-                className={`${inputClass} resize-none desk:min-h-18 desk:flex-1`}
-              />
+          <div key={name} className="flex flex-col">
+            <label htmlFor={id} className="pl-[2ch]">{`${name}:`}</label>
+            {name === 'message' ? (
+              <textarea {...props} rows={3} className={`${inputClass} resize-none`} />
             ) : (
-              <input
-                {...props}
-                type={name === 'email' ? 'email' : 'text'}
-                ref={(element) => {
-                  controlsRef.current[name] = element;
-                }}
-              />
-            )}
-            {error !== undefined && (
-              <p id={`${id}-error`} className={`flex flex-col ${message ? '' : 'col-start-2'}`}>
-                <span className="text-status-failed">
-                  {`error: validation failed: spec.${name}: ${values[name].trim() === '' ? 'Required value' : 'Invalid value'}`}
-                </span>
-                <span className="font-sans text-text-muted">{error}</span>
-              </p>
+              <input {...props} type={name === 'email' ? 'email' : 'text'} className={inputClass} />
             )}
           </div>
         );
@@ -195,19 +191,16 @@ export function ContactManifest({ email }: Props) {
         tabIndex={-1}
         autoComplete="off"
       />
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={sending} className={`${button('primary')} disabled:opacity-70`}>
-          {sending ? 'Applying...' : 'Apply'}
-        </button>
-      </div>
-      <div role="status" className="flex flex-col gap-0.5">
-        {status !== undefined &&
-          statusLines(status, email).map((line) => (
-            <p key={line.tone} className={line.tone}>
-              {line.text}
-            </p>
-          ))}
-      </div>
+      {/* The concept's button takes the form's mono type, which makes it 39px tall. */}
+      <button
+        type="submit"
+        // Not `disabled`, which would drop keyboard focus; onSubmit ignores a second press.
+        aria-disabled={sending || undefined}
+        className={`${button('primary', 'concept')} mt-2.5 self-start py-1.75 font-mono! aria-disabled:opacity-70`}
+      >
+        {sending ? 'Applying...' : 'kubectl apply'}
+      </button>
+      <Printed id={printedId} sending={sending} />
     </form>
   );
 }

@@ -9,7 +9,7 @@ import { SNAPSHOT } from '@/lib/commands/fixtures';
 import { panelView, type PanelView } from '@/lib/commands/panel';
 import type { PanelTarget } from '@/lib/commands/types';
 import { $panel } from '@/lib/state/panel';
-import { runCommand, seedTerminal, setRunContext } from '@/lib/state/run';
+import { printToTerminal, runCommand, seedTerminal, setRunContext } from '@/lib/state/run';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 import { $terminal } from '@/lib/state/terminal';
 
@@ -250,6 +250,8 @@ describe('DetailPanel', () => {
       void runCommand('kubectl apply -f contact.yaml', 'chip');
     });
     expect(await screen.findByRole('form', { name: 'Contact manifest' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Send a message' })).toBeTruthy();
+    expect(screen.getByText('apply -f contact.yaml')).toBeTruthy();
   });
 
   it('has no footer: no Copy link and no pager while the view fits', () => {
@@ -449,6 +451,22 @@ describe('DetailPanel', () => {
       });
       expect(await screen.findByRole('form', { name: 'Contact manifest' })).toBeTruthy();
       expect(screen.queryByText(/is open in the details panel/)).toBeNull();
+      // What the form prints never swaps the form away.
+      act(() => {
+        printToTerminal('kubectl apply -f contact.yaml', [{ text: 'contactmessage.v1/sohan created' }]);
+      });
+      expect(screen.getByRole('form', { name: 'Contact manifest' })).toBeTruthy();
+    });
+
+    it("shows the form's result when the visitor has moved on to other output", async () => {
+      setup();
+      await run('kubectl apply -f contact.yaml');
+      await run('kubectl describe pod asktrace');
+      await run('kubectl get componentstatuses');
+      act(() => {
+        printToTerminal('kubectl apply -f contact.yaml', [{ text: 'contactmessage.v1/sohan created' }]);
+      });
+      expect(screen.getByText('contactmessage.v1/sohan created')).toBeTruthy();
     });
   });
 });

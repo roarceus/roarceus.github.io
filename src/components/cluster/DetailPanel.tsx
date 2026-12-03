@@ -351,9 +351,14 @@ export function DetailPanel({ initial, base }: Props) {
   // Phones: the sheet is where output goes, so once a command runs (not the entry shown with the
   // page) it shows that result; a describe or a list (`get nodes`) shows its view instead.
   const last = entries.at(-1);
+  // What the contact form prints shows under its button, so it never swaps the form away. It's output like
+  // any other once the sheet shows something else (the visitor moved on while it was sending).
+  const lastRun = entries.findLast((entry) => entry.source !== 'form');
+  const underForm = last?.source === 'form' && contact && (lastRun === undefined || lastRun.id === panel?.id);
   const shown =
     last !== undefined &&
     last.source !== 'page' &&
+    !underForm &&
     last.result.kind !== 'detail' &&
     last.id !== panel?.id &&
     // `cluster-info` shows the about view itself, not its lines.
@@ -377,7 +382,7 @@ export function DetailPanel({ initial, base }: Props) {
       {/* The concept's page padding (16px 18px) sits outside the paged box, so every page gets it. */}
       <div className="desk:flex desk:min-h-0 desk:flex-1 desk:flex-col desk:px-4.5 desk:py-4">
         <div ref={boxRef} data-testid="panel-pages" className="desk:min-h-0 desk:flex-1 desk:overflow-hidden">
-          <div ref={contentRef} className={`flex flex-col gap-2.5 ${contact ? 'desk:h-full' : ''}`}>
+          <div ref={contentRef} className="flex flex-col gap-2.5">
             {result ? (
               <>
                 <p className="font-mono text-sm break-all text-text">{`$ ${echoOf(result.input)}`}</p>
@@ -394,11 +399,14 @@ export function DetailPanel({ initial, base }: Props) {
                 </div>
               </>
             ) : contact ? (
-              <Suspense
-                fallback={<p className="font-mono text-sm text-text-muted">Loading contact.yaml...</p>}
-              >
-                <ContactManifest email={data?.profile.links.email} />
-              </Suspense>
+              <>
+                {listHead('kubectl apply -f contact.yaml', 'Send a message')}
+                <Suspense
+                  fallback={<p className="font-mono text-panel text-text-muted">Loading contact.yaml...</p>}
+                >
+                  <ContactManifest email={data?.profile.links.email} />
+                </Suspense>
+              </>
             ) : (
               viewBlocks(selected, base)
             )}

@@ -505,6 +505,27 @@ test.describe('3D scene loader @dashboard', () => {
     expect(mount?.freed.geometries).toBe(mount?.baseline.geometries);
   });
 
+  test('sends a packet when the contact form creates a message, not when it fails', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    // Always mocked: tests must never send real messages.
+    await page.route('https://api.web3forms.com/submit', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '{"success":true}' }),
+    );
+    await drawn(page);
+    await run(page, 'kubectl apply -f contact.yaml');
+    await expect.poll(async () => (await packetsOf(page)).sent).toBe(1);
+    const form = page.getByRole('form', { name: 'Contact manifest' });
+    const button = form.getByRole('button', { name: 'kubectl apply' });
+    await button.press('Enter');
+    await expect(form.getByLabel('name:')).toBeFocused();
+    expect((await packetsOf(page)).sent).toBe(1);
+    await form.getByLabel('name:').fill('Ada Lovelace');
+    await form.getByLabel('email:').fill('ada@example.com');
+    await form.getByLabel('message:').fill('Hello there, nice cluster!');
+    await button.press('Enter');
+    await expect.poll(async () => (await packetsOf(page)).sent).toBe(2);
+  });
+
   test('drops the packets in flight when reduced motion turns on', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.clock.install();
