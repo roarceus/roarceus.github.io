@@ -64,6 +64,11 @@
   --text-xs-fluid: clamp(0.75rem, 0.73rem + 0.1vw, 0.8rem);
   --text-h2-fluid: clamp(1.25rem, 1.1rem + 0.75vw, 1.75rem);
   --text-display-fluid: clamp(2rem, 1.4rem + 3vw, 3.75rem);
+  /* The concept's panel type (inventory §3): title Inter 600, eyebrow/kv/rows mono, prose. */
+  --fs-panel-title: 1.1875rem;
+  --fs-panel: 0.75rem;
+  --fs-prose: 0.84375rem;
+  --fs-hint: 0.78125rem;
   --leading-tight: 1.2;
   --leading-body: 1.6;
 

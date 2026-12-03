@@ -1,4 +1,5 @@
 import { readRunParam } from '@/lib/state/deep-link';
+import { $panel } from '@/lib/state/panel';
 import { runCommand } from '@/lib/state/run';
 import { $selection } from '@/lib/state/selection';
 import { $terminal } from '@/lib/state/terminal';
@@ -55,6 +56,7 @@ export function startDeepLinks(): () => void {
       void runCommand(run, 'deep-link');
       return;
     }
+    $panel.set(undefined);
     $selection.set(undefined);
   };
   window.addEventListener('popstate', onPopState);

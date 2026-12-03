@@ -14,12 +14,12 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md);
   exactly, with a few exceptions. What it does: [inventory](plans/concept-behavior-inventory.md); what
   differs and which PR fixes it: [gap audit](plans/concept-gap-audit.md).
 - **Shipped:** alignment docs (#156), P1 tokens (#157), P2 terminal, grid, top bar (#158), P3a-1 (#161:
-  optional `kubectl`/`k`, the echo, `help`, `about`, unknown command). **In progress:** P3a-2 tables and
-  describe one-liners (#159). Next: P3b panel views (#160). Decisions in the plan.
+  optional `kubectl`/`k`, the echo, `help`, `about`, unknown command), P3a-2 (#162: tables, describe
+  one-liners). **In progress:** P3b panel views (#160), design proposed. Decisions in the plan.
 
 ## Next steps
 
-1. P3a-2 (#159), P3b (#160), P4 chips, legend, crumbs (#149), P5 scene motion (#150), P6 phone stack (#151);
+1. P3b (#160), P4 chips, legend, crumbs (#149), P5 scene motion (#150), P6 phone stack (#151);
    then #105, #106, #107, #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
 2. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
@@ -32,20 +32,18 @@ Gap audit §8 is all decided (ADR 0007 exceptions 6 to 8). Still open: older pro
 
 - Every UI PR posts concept-vs-site screenshots at 1280x800 and 1024x700 (headless Playwright,
   `--use-angle=swiftshader`; the concept fetches three.js r128 and Google Fonts, approved 2026-12-01).
-- Commit from Git Bash with `git commit -F`; run `eval "$(fnm env --shell bash)"` in the same call or husky
-  can't find pnpm. If commitlint rejects a message (body lines max 100; check with `awk 'length>100'`),
-  the next `git add` + commit sweeps both changes in: check `git log` and redo. Write Python edit scripts
-  with the Write tool, raw strings for regexes; `Path.write_text` writes CRLF on Windows (use
-  `newline` set to LF, or run prettier after).
-- Production-only specs fail against a dashboard build by design: run `--grep @dashboard` on it and
-  `--grep-invert @dashboard` on `pnpm build`, as CI does. A full local `@dashboard` run can stall on its
-  last test; run it in the background. Local Firefox doesn't launch; CI runs it.
+- Commit from Git Bash with `git commit -F` and `eval "$(fnm env --shell bash)"` in the same call. A
+  commitlint rejection (body lines max 100) leaves the next commit sweeping both changes in: check `git log`.
+  `Path.write_text` writes CRLF on Windows (pass `newline='\n'` or run prettier after).
+- Run `--grep @dashboard` on a dashboard build and `--grep-invert @dashboard` on `pnpm build`, as CI does;
+  full local `@dashboard` runs go in the background. Local Firefox doesn't launch; CI runs it.
 - `playwright.config.ts` emulates reduced motion; motion tests call `emulateMedia`. Wait for
   `__scene3d.moving()` to be false before reading the camera; `__scene3d.packets()` counts per mount.
 - `dashboard.spec.ts` tests the 2D map (`webgl: false`); 3D lives in `scene3d.spec.ts`. Local WebKit can run
   out of GPU memory with 8 workers: use `--workers=4`. A WebKit `screenshot()` in a spec trips the CSP.
-- The browser pane pauses the scene while hidden; check 3D with headless Playwright. Since #143 nothing is selected at first; e2e that needs a node describes it first. The terminal log keeps a
-  hidden copy of each echo at desk sizes; count the log's copy.
+- The browser pane pauses the scene while hidden; check 3D with headless Playwright. Nothing is selected
+  at first (#143): e2e describes a node first. The terminal log keeps a hidden copy of each echo at desk
+  sizes; count the log's copy. In the browser pane, a typed `\n` doesn't submit: press Return.
 - `expectTappable` probes hit areas with `elementFromPoint` 21px from centre (a point on the edge
   rounds out). A `::after` hit area sits inside the border, so its inset counts the 1px border.
 - `getByRole` names match substrings (`Next page` matched the paging button): pass `exact: true`.
@@ -53,8 +51,12 @@ Gap audit §8 is all decided (ADR 0007 exceptions 6 to 8). Still open: older pro
 - A lost WebGL context hands out no extensions: keep the `WEBGL_lose_context` object from the loss.
 - Table captions are echoed, so e2e table names read `kubectl ...` even when typed with `k`. Concept
   screenshot scripts import `@playwright/test` and live under `test-results/`; serve with
-  `astro preview --port 4329` after a `PUBLIC_ENABLED_FLAGS=clusterDashboard,cluster3d,fixtures` build. In
-  the browser pane, a typed `\n` doesn't submit: press Return. Commit headers max 72 characters.
+  `astro preview --port 4329` after a `PUBLIC_ENABLED_FLAGS=clusterDashboard,cluster3d,fixtures` build, and
+  run them after e2e (Playwright wipes `test-results/`, so e2e logs go to the scratchpad). A stale preview
+  on 4329 blocks the e2e webServer: `pnpm exec astro preview stop`. Projects carry sizes: pass
+  `--project="chromium-*" --project="webkit-*"`. The input is `getByRole('textbox', { name: 'Command' })`.
+- Phones open the dashboard at `#cluster`, where a describe shows the panel in the Details sheet, not the
+  terminal line. The concept's `cmd` tone is `--muted`. Commit headers max 72 characters.
 - Rolldown writes dynamic imports with backticks; the budget script reads both forms. Island budget 26232.
 
 ## Known issues
@@ -65,5 +67,6 @@ Gap audit §8 is all decided (ADR 0007 exceptions 6 to 8). Still open: older pro
 - Tab twice adds a completions hint line that grows the terminal (shrinks the scene): fix in P4. The
   terminal is 34px shorter than the concept until P4's two-line chips. `exec` waits on #106.
 - The object list strip shows a thin scrollbar at 1024x700; multi-touch picking is unit-tested only.
+  Component `Name:` prints the static pod name (deliberate, #162).
 - PR previews serve only the root `404.html`. Scorecard: 8 expected findings. README screenshot: Stage 3.
   Source `~/.ssh/agent.env` before git network commands; use `MSYS2_ENV_CONV_EXCL=BASE_PATH` in Git Bash.

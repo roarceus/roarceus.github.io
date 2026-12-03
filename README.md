@@ -61,8 +61,11 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
 - **Typing:** Tab completes commands, flags, and names; Up and Down walk the history; Ctrl+C and Ctrl+L work.
 - **Clicking:** chips, table names, and help entries run in place; without JavaScript they are plain-view links.
 - **Detail panel:** opens on the about panel (`kubectl cluster-info`) with nothing selected, and follows
-  every `describe`; the `sohan-cluster` crumb, Home, empty ground, and `clear` go back to it. On phones
-  it is the bottom sheet where output shows.
+  every `describe`. Lists open their own views: `get nodes` (experience and education), `get pods`,
+  `top skills`, `get pods -l skill=<name>`, `get certificates` (which also selects the first),
+  `get achievements`, and `logs updates`; each row runs its command. It never scrolls on the desktop
+  layout: long views page with Previous and Next. The `sohan-cluster` crumb, Home, empty ground, and
+  `clear` go back to the about panel. On phones it is the bottom sheet where output shows.
 - **Links:** every view has a shareable `?run=` URL (read-only commands only), and Back and Forward step
   through views.
 - **Contact:** `apply -f contact.yaml`, or the top bar Contact button on the dashboard, opens a contact form
@@ -192,7 +195,7 @@ an unknown flag name fails the build.
 docs/           SPEC, STATUS, plans, ADRs, runbooks, postmortems, content guide, concepts (design prototypes)
 public/         served as-is: favicon, resume, share image (og-image.png), .nojekyll
 src/
-  components/   cluster/ (dashboard stage, the detail panel island with Copy link), layout/ (top bar and site mark, footer, bottom sheet, SEO head
+  components/   cluster/ (dashboard stage, the detail panel island and its list views), layout/ (top bar and site mark, footer, bottom sheet, SEO head
                 tags), plain/ (plain view sections and jump chips), terminal/ (the terminal island: input, output
                 renderer shared with the detail panel, live region), ui/ (button, chip, panel,
                 kubectl table, expander, status pill, tags, links; shared class recipes in recipes.ts)

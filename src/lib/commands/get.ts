@@ -253,6 +253,9 @@ const NAMES = ['all', ...RESOURCES.map((resource) => resource.plural)];
 const find = (word: string): Resource | undefined =>
   RESOURCES.find((resource) => resource.aliases.includes(word.toLowerCase()));
 
+/** The plural a resource word names (`no` to `nodes`), for the panel's effects. */
+export const resourceOf = (word: string): string | undefined => find(word)?.plural;
+
 const FORMATS = ['name', 'wide', 'yaml'];
 
 /** A flag given without its value (`-o` at the end of the line). */

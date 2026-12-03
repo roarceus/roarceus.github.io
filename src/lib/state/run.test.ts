@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import type { CommandResult } from '@/lib/commands/types';
 
+import { $panel } from './panel';
 import { $lastRun, clearTerminal, echoCancel, runCommand, seedTerminal, setRunContext } from './run';
 import { $sceneFilter } from './scene';
 import { $selection } from './selection';
@@ -15,6 +16,7 @@ beforeEach(() => {
   setRunContext({ build: { version: '0.4.0', commit: 'abc1234' }, base: '/' });
   $terminal.set({ entries: [], history: [], announcement: '' });
   $selection.set(undefined);
+  $panel.set(undefined);
   $snapshot.set({ status: 'ready', data: SNAPSHOT });
 });
 
@@ -86,6 +88,36 @@ describe('runCommand', () => {
     expect($terminal.get().history).toEqual(['kubectl describe pod asktrace', 'clear']);
     expect($selection.get()).toBeUndefined();
     expect($terminal.get().announcement).toBe('');
+  });
+
+  it('opens a list in the panel and clears the selection, tagged with the run that opened it', async () => {
+    await runCommand('kubectl describe pod asktrace', 'input');
+    await runCommand('kubectl get nodes', 'chip');
+    expect($selection.get()).toBeUndefined();
+    expect($panel.get()).toEqual({ target: { kind: 'experience' }, id: entries().at(-1)?.id });
+  });
+
+  it('selects the first certificate while the panel shows the list', async () => {
+    await runCommand('kubectl get certificates', 'chip');
+    expect($selection.get()).toEqual({ kind: 'certificate', name: 'cka' });
+    expect($panel.get()?.target).toEqual({ kind: 'certificates' });
+  });
+
+  it('shows what a describe names, and leaves the panel alone for output with no view', async () => {
+    await runCommand('kubectl describe node mastercontrol', 'input');
+    expect($panel.get()?.target).toEqual({ kind: 'node', name: 'mastercontrol' });
+    await runCommand('kubectl version', 'input');
+    await runCommand('kubectl get pods -o yaml', 'input');
+    expect($panel.get()?.target).toEqual({ kind: 'node', name: 'mastercontrol' });
+  });
+
+  it('cluster-info and clear go back to the about view', async () => {
+    await runCommand('kubectl top skills', 'input');
+    await runCommand('kubectl cluster-info', 'input');
+    expect($panel.get()).toBeUndefined();
+    await runCommand('kubectl get achievements', 'input');
+    await runCommand('clear', 'input');
+    expect($panel.get()).toBeUndefined();
   });
 
   it('clearTerminal with no data leaves nothing selected', () => {

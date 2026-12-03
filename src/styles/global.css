@@ -40,6 +40,14 @@
   --ease-standard: var(--ease-standard);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
+  --text-panel-title: var(--fs-panel-title);
+  --text-panel-title--line-height: 1.3;
+  --text-panel: var(--fs-panel);
+  --text-panel--line-height: 1.5;
+  --text-prose: var(--fs-prose);
+  --text-prose--line-height: 1.5;
+  --text-hint: var(--fs-hint);
+  --text-hint--line-height: 1.5;
 }
 
 /* Token-backed utilities Tailwind has no theme namespace for: duration-ui, z-sticky, ... */

@@ -32,6 +32,15 @@ export interface Selection {
   name: string;
 }
 
+/** The panel's list views (inventory §3): what `get nodes`, `top skills`, and the like show. */
+export type ListPanel = 'experience' | 'projects' | 'skills' | 'certificates' | 'achievements' | 'updates';
+
+/**
+ * What the detail panel shows, apart from what the scene selects: `get certificates` shows the list
+ * while the first certificate is selected. `skill` is `get pods -l skill=<name>`'s view.
+ */
+export type PanelTarget = Selection | { kind: ListPanel } | { kind: 'skill'; name: string };
+
 export interface Column {
   key: string;
   label: string;

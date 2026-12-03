@@ -10,14 +10,36 @@ import {
 
 import { nextPage } from '@/lib/state/terminal';
 
+/** A block's top and bottom, in pixels from the top of the content. */
+interface Block {
+  top: number;
+  bottom: number;
+}
+
 /**
  * Where each page starts, in pixels from the top of the content. A page ends before the first block
- * (a direct child of `content`) that doesn't fit whole, so nothing is cut in half; a block taller
- * than the box is stepped through in whole lines instead (the terminal's one long result).
+ * that doesn't fit whole, so nothing is cut in half; a block taller than the box is stepped through
+ * in whole lines instead (the terminal's one long result). Pure, so it's unit-tested.
  */
-function pageStarts(box: HTMLElement, content: HTMLElement | null, line: number): number[] {
-  const height = box.clientHeight;
+export function pageBreaks(blocks: Block[], height: number, scrollHeight: number, line: number): number[] {
   const step = Math.max(line, Math.floor(height / line) * line);
+  const starts = [0];
+  for (let start = 0; start + height < scrollHeight;) {
+    const end = start + height;
+    // The block across the bottom edge starts the next page; with none across it, the first block
+    // below the edge does (one in the gap under the box). One that started on this page or earlier
+    // is taller than the box: step through it.
+    const across = blocks.find(({ top, bottom }) => top < end && bottom > end);
+    const below = across ? undefined : blocks.find(({ top }) => top >= end);
+    const cut = across ?? below;
+    const next = cut && cut.top > start ? cut.top : start + step;
+    starts.push(next);
+    start = next;
+  }
+  return starts;
+}
+
+function pageStarts(box: HTMLElement, content: HTMLElement | null, line: number): number[] {
   const blocks = content
     ? [...content.children].map((child) => {
         const el = child as HTMLElement;
@@ -25,14 +47,7 @@ function pageStarts(box: HTMLElement, content: HTMLElement | null, line: number)
         return { top, bottom: top + el.offsetHeight };
       })
     : [];
-  const starts = [0];
-  for (let start = 0; start + height < box.scrollHeight;) {
-    const cut = blocks.find(({ top, bottom }) => top > start && bottom > start + height);
-    const next = cut && cut.top <= start + height ? cut.top : start + step;
-    starts.push(next);
-    start = next;
-  }
-  return starts;
+  return pageBreaks(blocks, box.clientHeight, box.scrollHeight, line);
 }
 
 const isEditable = (target: EventTarget): boolean =>

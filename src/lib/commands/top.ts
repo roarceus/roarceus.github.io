@@ -11,7 +11,7 @@ const bar = (level: number): string =>
   `${'#'.repeat(level * 2).padEnd(MAX_LEVEL * 2, '.')} ${String(level)}/${String(MAX_LEVEL)}`;
 
 /** Lists the pods that used it; a name with a space is quoted so it stays one selector. */
-const selectorRun = (name: string): string => {
+export const selectorRun = (name: string): string => {
   const selector = `skill=${name.toLowerCase()}`;
   return `kubectl get pods -l ${/\s/.test(selector) ? `"${selector}"` : selector}`;
 };

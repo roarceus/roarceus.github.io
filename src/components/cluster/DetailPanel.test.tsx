@@ -7,8 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { actAsync } from '@/components/terminal/test-utils';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import { panelView, type PanelView } from '@/lib/commands/panel';
+import type { PanelTarget } from '@/lib/commands/types';
+import { $panel } from '@/lib/state/panel';
 import { runCommand, seedTerminal, setRunContext } from '@/lib/state/run';
-import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 import { $terminal } from '@/lib/state/terminal';
 
@@ -39,7 +40,7 @@ function size(box: HTMLElement, scrollHeight: number) {
 beforeEach(() => {
   setRunContext({ build: { version: '0.4.0', commit: 'abc1234' }, base: BASE });
   $terminal.set({ entries: [], history: [], announcement: '' });
-  $selection.set(undefined);
+  $panel.set(undefined);
   $snapshot.set({ status: 'ready', data: SNAPSHOT });
   media({});
 });
@@ -50,11 +51,20 @@ afterEach(() => {
 });
 
 const setup = () => render(<DetailPanel initial={INITIAL} base={BASE} />);
-const select = (kind: 'node' | 'pod' | 'component' | 'certificate' | 'achievement', name: string) => {
+const show = (target: PanelTarget) => {
   act(() => {
-    $selection.set({ kind, name });
+    $panel.set({ target, id: 0 });
   });
 };
+const select = (kind: 'node' | 'pod' | 'component' | 'certificate' | 'achievement', name: string) => {
+  show({ kind, name });
+};
+/** Runs a command the way a click does and waits for it. */
+const run = (line: string) =>
+  actAsync(() => {
+    void runCommand(line, 'chip');
+  });
+const lastInput = () => $terminal.get().entries.at(-1)?.input;
 
 describe('DetailPanel', () => {
   it('opens on the about view: who I am, my status, and the cluster counts', () => {
@@ -76,18 +86,22 @@ describe('DetailPanel', () => {
       fireEvent.click(screen.getByRole('link', { name: '2 Ready, 0 cordoned' }));
     });
     expect($terminal.get().entries.at(-1)?.input).toBe('kubectl get nodes');
+    // The list replaced the about view; go back to it.
+    act(() => {
+      $panel.set(undefined);
+    });
     await actAsync(() => {
       fireEvent.click(screen.getByRole('link', { name: `${String(SNAPSHOT.projects.length)} projects` }));
     });
     expect($terminal.get().entries.at(-1)?.input).toBe('kubectl get pods -n projects');
   });
 
-  it('goes back to the about view when the selection clears', () => {
+  it('goes back to the about view when the panel clears', () => {
     setup();
     select('node', 'mastercontrol');
     expect(screen.getByText('describe node/mastercontrol')).toBeTruthy();
     act(() => {
-      $selection.set(undefined);
+      $panel.set(undefined);
     });
     expect(screen.getByRole('heading', { name: 'Sohan Patil' })).toBeTruthy();
   });
@@ -98,7 +112,7 @@ describe('DetailPanel', () => {
     container.append(document.createRange().createContextualFragment(html));
     document.body.append(container);
     // The terminal island hydrated first and ran `?run=kubectl describe pod asktrace`.
-    $selection.set({ kind: 'pod', name: 'asktrace' });
+    $panel.set({ target: { kind: 'pod', name: 'asktrace' }, id: 0 });
     const errors: unknown[] = [];
     let root: ReturnType<typeof hydrateRoot> | undefined;
     try {
@@ -196,41 +210,112 @@ describe('DetailPanel', () => {
     expect(screen.getByText('describe pod/deployment-gating-bot')).toBeTruthy();
   });
 
-  it('loads the contact manifest on demand, with no copy link', async () => {
+  it('loads the contact manifest on demand', async () => {
     setup();
     await actAsync(() => {
       void runCommand('kubectl apply -f contact.yaml', 'chip');
     });
     expect(await screen.findByRole('form', { name: 'Contact manifest' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /copy link/i })).toBeNull();
   });
 
-  it('copies a link that reopens this view and says so', async () => {
-    const writeText = vi.fn(() => Promise.resolve());
-    vi.stubGlobal('navigator', { clipboard: { writeText } });
+  it('has no footer: no Copy link and no pager while the view fits', () => {
     setup();
     select('pod', 'asktrace');
-    await actAsync(() => {
-      fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
-    });
-    const expected = new URL(
-      `?run=${encodeURIComponent('kubectl describe pod asktrace').replaceAll('%20', '+')}`,
-      location.href,
-    );
-    expect(writeText).toHaveBeenCalledWith(expected.href);
-    expect(screen.getByRole('status').textContent).toBe('Link copied');
+    expect(screen.queryByRole('button', { name: /copy link/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
   });
 
-  it('selects the link in a read-only field when the clipboard refuses', async () => {
-    vi.stubGlobal('navigator', { clipboard: { writeText: () => Promise.reject(new Error('denied')) } });
-    setup();
-    await actAsync(() => {
-      fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+  describe('list views (inventory §3)', () => {
+    it('opens the experience list for get nodes, each entry running its node', async () => {
+      setup();
+      await run('kubectl get nodes');
+      expect(screen.getByText('get nodes')).toBeTruthy();
+      expect(screen.getByRole('heading', { name: 'Experience and education' })).toBeTruthy();
+      expect(screen.getByText('Jan 2024')).toBeTruthy();
+      expect(screen.getAllByText('Northeastern University')).toHaveLength(2);
+      await actAsync(() => {
+        fireEvent.click(screen.getByRole('link', { name: 'DevOps Engineer (Co-op)' }));
+      });
+      expect(lastInput()).toBe('kubectl describe node mastercontrol');
     });
-    const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Link to this view' });
-    expect(field.readOnly).toBe(true);
-    expect(field.value).toContain('?run=kubectl+cluster-info');
-    expect([field.selectionStart, field.selectionEnd]).toEqual([0, field.value.length]);
+
+    it("marks a cordoned node's entries", () => {
+      $snapshot.set({
+        status: 'ready',
+        data: { ...SNAPSHOT, nodes: SNAPSHOT.nodes.map((node) => ({ ...node, cordoned: true })) },
+      });
+      setup();
+      show({ kind: 'experience' });
+      expect(screen.getByText('MasterControl, cordoned')).toBeTruthy();
+    });
+
+    it('lists projects as pods with their phase, each running its describe', async () => {
+      setup();
+      await run('kubectl get pods');
+      expect(screen.getByText('get pods -n projects')).toBeTruthy();
+      expect(screen.getByRole('heading', { name: 'Projects' })).toBeTruthy();
+      expect(screen.getByText('Running').className).toContain('text-status-running');
+      await actAsync(() => {
+        fireEvent.click(screen.getByRole('link', { name: 'asktrace' }));
+      });
+      expect(lastInput()).toBe('kubectl describe pod asktrace');
+    });
+
+    it('shows skills as bars that light up a skill', async () => {
+      setup();
+      await run('kubectl top skills');
+      expect(screen.getByRole('heading', { name: 'Skills' })).toBeTruthy();
+      expect(screen.getByText('Click a skill to light up every project that used it.')).toBeTruthy();
+      expect(screen.getByText('Cloud')).toBeTruthy();
+      expect(screen.getByText('4/5')).toBeTruthy();
+      const aws = screen.getByRole('link', { name: 'AWS 4/5' });
+      await actAsync(() => {
+        fireEvent.click(aws);
+      });
+      expect(lastInput()).toBe('kubectl get pods -l skill=aws');
+      expect(screen.getByRole('heading', { name: 'AWS' })).toBeTruthy();
+    });
+
+    it('shows a skill with its category, level, and pods', async () => {
+      setup();
+      await run('kubectl get pods -l skill=kafka');
+      expect(screen.getByText('get pods -l skill=kafka')).toBeTruthy();
+      expect(screen.getByRole('heading', { name: 'kafka' })).toBeTruthy();
+      const facts = document.querySelector('dl');
+      expect(facts?.textContent).toBe('Category-Levelnot ratedUsed in1 projects');
+      expect(screen.getByRole('link', { name: 'asktrace' })).toBeTruthy();
+    });
+
+    it('lists certificates with their status, running each describe', async () => {
+      setup();
+      await run('kubectl get certificates');
+      expect(screen.getByRole('heading', { name: 'Certifications' })).toBeTruthy();
+      expect(screen.getByText('issued').className).toContain('text-status-running');
+      expect(screen.getAllByText('in-progress')[0]?.className).toContain('text-status-pending');
+      await actAsync(() => {
+        fireEvent.click(screen.getByRole('link', { name: 'CKAD' }));
+      });
+      expect(lastInput()).toBe('kubectl describe certificate ckad');
+    });
+
+    it('lists achievements with their org and month', async () => {
+      setup();
+      await run('kubectl get achievements');
+      expect(screen.getByRole('heading', { name: 'Achievements' })).toBeTruthy();
+      expect(screen.getByText('NEU, Feb 2025')).toBeTruthy();
+      await actAsync(() => {
+        fireEvent.click(screen.getByRole('link', { name: 'Hackathon win' }));
+      });
+      expect(lastInput()).toBe('kubectl describe achievement hackathon-win');
+    });
+
+    it('lists updates newest first with their dates', async () => {
+      setup();
+      await run('kubectl logs updates');
+      expect(screen.getByRole('heading', { name: 'Updates' })).toBeTruthy();
+      const dates = screen.getAllByText(/^\d{4}-\d{2}-\d{2}$/).map((node) => node.textContent);
+      expect(dates).toEqual(['2026-11-20', '2026-10-01']);
+    });
   });
 
   describe('on the one-screen desktop layout', () => {
@@ -245,11 +330,11 @@ describe('DetailPanel', () => {
       select('pod', 'asktrace');
       expect(screen.getByText('1 / 3')).toBeTruthy();
       // Focus on the pager itself (outside the paged content) never turns the page.
-      const next = screen.getByRole('button', { name: 'Next page' });
+      const next = screen.getByRole('button', { name: 'Next' });
       next.getBoundingClientRect = () => ({ top: 300, bottom: 344 }) as DOMRect;
       fireEvent.focus(next);
       expect(screen.getByText('1 / 3')).toBeTruthy();
-      fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Next' }));
       expect(screen.getByText('2 / 3')).toBeTruthy();
       expect(box.scrollTop).toBeGreaterThan(0);
       select('node', 'northeastern');
@@ -278,7 +363,7 @@ describe('DetailPanel', () => {
       setup();
       size(screen.getByTestId('panel-pages'), 100);
       select('pod', 'asktrace');
-      expect(screen.queryByRole('button', { name: 'Next page' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
     });
   });
 
@@ -291,11 +376,16 @@ describe('DetailPanel', () => {
       seedTerminal('kubectl cluster-info', { kind: 'lines', about: true, lines: [{ text: 'seeded' }] });
       setup();
       expect(screen.getByRole('heading', { name: 'Sohan Patil' })).toBeTruthy();
-      await actAsync(() => {
-        void runCommand('get nodes', 'chip');
-      });
-      expect(screen.getByText('$ kubectl get nodes')).toBeTruthy();
-      expect(screen.getByRole('table', { name: 'kubectl get nodes' })).toBeTruthy();
+      await run('kubectl get componentstatuses');
+      expect(screen.getByText('$ kubectl get componentstatuses')).toBeTruthy();
+      expect(screen.getByRole('table', { name: 'kubectl get componentstatuses' })).toBeTruthy();
+    });
+
+    it('shows a list as its view, not the table', async () => {
+      setup();
+      await run('get nodes');
+      expect(screen.getByRole('heading', { name: 'Experience and education' })).toBeTruthy();
+      expect(screen.queryByText('$ kubectl get nodes')).toBeNull();
     });
 
     it('shows cluster-info as the about view, not its terminal lines', async () => {
