@@ -65,6 +65,8 @@ test.describe('contact manifest @dashboard', () => {
   test('follows the top bar Contact link to the plain view on phones', async ({ page }) => {
     test.skip(!isMobile(page), 'phone layout only');
     await page.goto('./');
+    // Leaving while the terminal fetches its data cancels it, which WebKit reports as a page error.
+    await page.waitForLoadState('networkidle');
     await page.getByRole('banner').getByRole('link', { name: 'Contact' }).click();
     await expect(page).toHaveURL(/\/plain\/#contact$/);
   });
