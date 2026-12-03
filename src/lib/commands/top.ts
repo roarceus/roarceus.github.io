@@ -2,11 +2,19 @@ import { error, errorWithMatch } from './format';
 
 import type { Command } from './types';
 
-/** `kubectl top skills` (SPEC §7): each skill with its level as a five-step usage bar. */
+/** `kubectl top skills` (SPEC §7): the concept's 12 highest rated skills, as a `#` bar out of 10. */
 
 const MAX_LEVEL = 5;
+const TOP = 12;
 
-const bar = (level: number): string => '█'.repeat(level) + '░'.repeat(MAX_LEVEL - level);
+const bar = (level: number): string =>
+  `${'#'.repeat(level * 2).padEnd(MAX_LEVEL * 2, '.')} ${String(level)}/${String(MAX_LEVEL)}`;
+
+/** Lists the pods that used it; a name with a space is quoted so it stays one selector. */
+const selectorRun = (name: string): string => {
+  const selector = `skill=${name.toLowerCase()}`;
+  return `kubectl get pods -l ${/\s/.test(selector) ? `"${selector}"` : selector}`;
+};
 
 export const top: Command = {
   verb: 'top',
@@ -32,19 +40,16 @@ export const top: Command = {
       kind: 'table',
       caption: cmd.raw,
       columns: [
-        { key: 'name', label: 'NAME' },
-        { key: 'category', label: 'CATEGORY' },
+        { key: 'skill', label: 'SKILL' },
         { key: 'level', label: 'LEVEL' },
-        { key: 'usage', label: 'USAGE' },
       ],
-      rows: snapshot.skills.flatMap(({ category, items }) =>
-        items.map(({ name, level }) => ({
-          name,
-          category,
-          level: level === undefined ? '-' : `${String(level)}/${String(MAX_LEVEL)}`,
-          usage: level === undefined ? '-' : bar(level),
-        })),
-      ),
+      // Array sort is stable, so equal levels keep their content order.
+      rows: snapshot.skills
+        .flatMap(({ items }) => items)
+        .flatMap(({ name, level }) => (level === undefined ? [] : [{ name, level }]))
+        .sort((a, b) => b.level - a.level)
+        .slice(0, TOP)
+        .map(({ name, level }) => ({ skill: { text: name, run: selectorRun(name) }, level: bar(level) })),
     };
   },
   complete: (args) => (args.length <= 1 ? ['skills'] : []),

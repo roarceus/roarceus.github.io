@@ -1,10 +1,8 @@
-import { joinBase } from '@/lib/utils/url';
-
-import { error, notFound } from './format';
+import { error, newestFirst, notFound, updateLine } from './format';
 
 import type { Command } from './types';
 
-/** `kubectl logs updates [-f]` (SPEC §7): the newest updates, streamed in with `-f`. */
+/** `kubectl logs updates [-f]` (SPEC §7): `<date>  <title>` per update, newest first, streamed in with `-f`. */
 export const logs: Command = {
   verb: 'logs',
   readOnly: true,
@@ -17,10 +15,7 @@ export const logs: Command = {
       return error('error: expected POD or TYPE/NAME argument', 'kubectl logs updates');
     if (target.toLowerCase() !== 'updates')
       return notFound('pods', target, ['updates'], () => 'kubectl logs updates');
-    const lines = snapshot.updates.map((update) => ({
-      text: `${update.date}  ${update.title}: ${update.summary}`,
-      href: joinBase(base, `updates/${update.slug}/`),
-    }));
+    const lines = newestFirst(snapshot.updates).map((update) => updateLine(update, base));
     return follow === undefined ? { kind: 'lines', lines } : { kind: 'lines', lines, stream: true };
   },
   complete: (args) => (args.length <= 1 ? ['updates'] : []),

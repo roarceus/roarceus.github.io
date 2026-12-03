@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { experienceRows } from '@/lib/content/cluster';
-import { kubectlAge } from '@/lib/utils/kubectl';
 
 import { NOW, SNAPSHOT } from './fixtures';
 import { as, exec, texts } from './test-utils';
@@ -11,7 +10,7 @@ import type { CommandResult } from './types';
 const labels = (result: CommandResult) => as(result, 'table').columns.map((column) => column.label);
 
 describe('get nodes', () => {
-  it('shows cordoned eras as SchedulingDisabled, aged from their school or projects', async () => {
+  it('shows cordoned eras as SchedulingDisabled, with roles from their entries', async () => {
     const snapshot = {
       ...SNAPSHOT,
       nodes: [
@@ -62,36 +61,41 @@ describe('get nodes', () => {
       ],
     };
     const { rows } = as(await exec('kubectl get nodes', { snapshot }), 'table');
-    expect(rows.at(-2)).toMatchObject({ status: 'Ready', roles: 'personal', age: '329d' });
-    expect(rows.at(-1)).toMatchObject({ status: 'Ready,SchedulingDisabled', roles: 'education', age: '10y' });
+    expect(rows.at(-2)).toMatchObject({ status: 'Ready', roles: 'personal', pods: '1' });
+    expect(rows.at(-1)).toMatchObject({ status: 'Ready,SchedulingDisabled', roles: 'education', pods: '0' });
   });
 
-  it('lists every node as Ready, with role, age, and the site version', async () => {
+  it('lists the control plane first, then every node with its roles and pod count', async () => {
     const result = await exec('kubectl get nodes');
     const table = as(result, 'table');
     expect(table.caption).toBe('kubectl get nodes');
-    expect(labels(result)).toEqual(['NAME', 'STATUS', 'ROLES', 'AGE', 'VERSION']);
+    expect(labels(result)).toEqual(['NAME', 'STATUS', 'ROLES', 'PODS']);
     expect(table.rows).toEqual([
+      {
+        name: { text: 'control-plane', run: 'kubectl get pods -n kube-system' },
+        status: 'Ready',
+        roles: 'control-plane',
+        pods: '4',
+      },
       {
         name: { text: 'northeastern', run: 'kubectl describe node northeastern' },
         status: 'Ready',
-        roles: 'education',
-        // As old as its oldest declarer: the degree (2024-01), not the TA role.
-        age: kubectlAge('2024-01', NOW),
-        version: 'v0.4.0',
+        // A degree and a TA role on one node, as the concept's `role=education,teaching`.
+        roles: 'education,teaching',
+        pods: '1',
       },
       {
         name: { text: 'mastercontrol', run: 'kubectl describe node mastercontrol' },
         status: 'Ready',
         roles: 'work',
-        age: kubectlAge('2025-06', NOW),
-        version: 'v0.4.0',
+        pods: '1',
       },
     ]);
   });
 
   it('accepts the short names and a single node name', async () => {
-    expect(as(await exec('k get no'), 'table').rows).toHaveLength(2);
+    expect(as(await exec('k get no'), 'table').rows).toHaveLength(3);
+    expect(as(await exec('kubectl get node control-plane'), 'table').rows).toHaveLength(1);
     expect(as(await exec('kubectl get node mastercontrol'), 'table').rows).toHaveLength(1);
   });
 
@@ -136,39 +140,48 @@ describe('get experience', () => {
 });
 
 describe('get pods', () => {
-  it('lists projects in the projects namespace', async () => {
-    const result = await exec('kubectl get pods -n projects');
+  it('lists projects with their node, READY 1/1 whatever the phase', async () => {
+    const result = await exec('kubectl get pods');
     const table = as(result, 'table');
-    expect(table.caption).toBe('kubectl get pods -n projects');
-    expect(labels(result)).toEqual(['NAME', 'READY', 'STATUS', 'RESTARTS', 'AGE']);
-    expect(table.rows[0]).toEqual({
-      name: { text: 'asktrace', run: 'kubectl describe pod asktrace' },
-      ready: '0/1',
-      status: 'Completed',
-      restarts: '0',
-      age: kubectlAge('2025-01', NOW),
-    });
-    expect(table.rows[1]).toMatchObject({ ready: '1/1', status: 'Running', age: '<unknown>' });
+    expect(table.caption).toBe('kubectl get pods');
+    expect(labels(result)).toEqual(['NAME', 'READY', 'STATUS', 'NODE']);
+    expect(table.rows).toEqual([
+      {
+        name: { text: 'asktrace', run: 'kubectl describe pod asktrace' },
+        ready: '1/1',
+        status: 'Completed',
+        node: 'northeastern',
+      },
+      {
+        name: { text: 'roarceus-github-io', run: 'kubectl describe pod roarceus-github-io' },
+        ready: '1/1',
+        status: 'Running',
+        node: '<none>',
+      },
+      {
+        name: { text: 'deployment-gating-bot', run: 'kubectl describe pod deployment-gating-bot' },
+        ready: '1/1',
+        status: 'Completed',
+        node: 'mastercontrol',
+      },
+    ]);
   });
 
-  it('treats get projects as the same table', async () => {
-    expect(as(await exec('kubectl get projects'), 'table').rows).toEqual(
-      as(await exec('kubectl get pods -n projects'), 'table').rows,
-    );
+  it('treats get projects and -n projects as the same table', async () => {
+    const rows = as(await exec('kubectl get pods'), 'table').rows;
+    expect(as(await exec('kubectl get projects'), 'table').rows).toEqual(rows);
+    expect(as(await exec('kubectl get pods -n projects'), 'table').rows).toEqual(rows);
   });
 
-  it('adds NODE and TECH with -o wide', async () => {
-    const result = await exec('kubectl get pods -n projects -o wide');
-    expect(labels(result)).toEqual(['NAME', 'READY', 'STATUS', 'RESTARTS', 'AGE', 'NODE', 'TECH']);
-    const { rows } = as(result, 'table');
-    expect(rows[0]).toMatchObject({ node: 'northeastern', tech: 'Go,Kafka' });
-    expect(rows[1]).toMatchObject({ node: '<none>' });
+  it('adds TECH with -o wide', async () => {
+    const result = await exec('kubectl get pods -o wide');
+    expect(labels(result)).toEqual(['NAME', 'READY', 'STATUS', 'NODE', 'TECH']);
+    expect(as(result, 'table').rows[0]).toMatchObject({ node: 'northeastern', tech: 'Go,Kafka' });
   });
 
   it('finds nothing outside the projects and kube-system namespaces', async () => {
-    expect(texts(await exec('kubectl get pods'))).toEqual(['No resources found in default namespace.']);
-    expect(texts(await exec('kubectl get pods -n kube-public'))).toEqual([
-      'No resources found in kube-public namespace.',
+    expect(as(await exec('kubectl get pods -n kube-public'), 'lines').lines).toEqual([
+      { text: 'No resources found in kube-public namespace.', tone: 'warn' },
     ]);
   });
 
@@ -204,50 +217,14 @@ describe('get -o yaml', () => {
   });
 });
 
-describe('get certificates, achievements, events', () => {
-  it('shows CKA and CKAD in progress', async () => {
-    const result = await exec('kubectl get certificates');
-    expect(
-      as(result, 'table')
-        .rows.slice(0, 2)
-        .map(({ title, status }) => [title, status]),
-    ).toEqual([
-      ['CKA', 'in-progress'],
-      ['CKAD', 'in-progress'],
+describe('get events', () => {
+  it('prints the updates newest first, as logs updates does', async () => {
+    const snapshot = { ...SNAPSHOT, updates: [...SNAPSHOT.updates].reverse() };
+    expect(as(await exec('kubectl get events', { snapshot }), 'lines').lines).toEqual([
+      { text: '2026-11-20  Terminal online', href: '/updates/stage-3/' },
+      { text: '2026-10-01  Dashboard', href: '/updates/stage-2/' },
     ]);
-  });
-
-  it('merges roles, projects, and updates into one timeline, newest first', async () => {
-    const result = await exec('kubectl get events');
-    expect(labels(result)).toEqual(['LAST SEEN', 'TYPE', 'REASON', 'OBJECT', 'MESSAGE']);
-    const { rows } = as(result, 'table');
-    expect(rows.map((row) => row.object)).toEqual([
-      { text: 'update/stage-3', href: '/updates/stage-3/' },
-      { text: 'update/stage-2', href: '/updates/stage-2/' },
-      { text: 'node/northeastern', run: 'kubectl describe node northeastern' },
-      { text: 'pod/deployment-gating-bot', run: 'kubectl describe pod deployment-gating-bot' },
-      { text: 'node/mastercontrol', run: 'kubectl describe node mastercontrol' },
-      { text: 'pod/asktrace', run: 'kubectl describe pod asktrace' },
-    ]);
-    expect(rows[0]).toMatchObject({ 'last-seen': '6d', type: 'Normal', reason: 'Published' });
-    expect(rows[2]).toMatchObject({
-      reason: 'Scheduled',
-      message: 'Teaching Assistant, Network Structures & Cloud Computing (CSYE 6225)',
-    });
-    expect(rows[3]).toMatchObject({ reason: 'Started', message: 'deployment-gating-bot' });
-  });
-});
-
-describe('ages from a clock behind the content', () => {
-  it('shows 0d instead of failing when a date is after now', async () => {
-    const now = new Date('2026-11-19T00:00:00Z');
-    const { rows } = as(await exec('kubectl get events', { now }), 'table');
-    expect(rows[0]).toMatchObject({ 'last-seen': '0d' });
-    expect(
-      as(await exec('kubectl get nodes', { now: new Date('2023-06-01T00:00:00Z') }), 'table').rows[0],
-    ).toMatchObject({
-      age: '0d',
-    });
+    expect(texts(await exec('kubectl get ev -o name'))).toEqual(['event/stage-3', 'event/stage-2']);
   });
 });
 
@@ -299,8 +276,9 @@ describe('get errors', () => {
 });
 
 describe('get pods -n kube-system', () => {
-  it('lists the four control plane static pods, all Running', async () => {
+  it('lists the four control plane static pods, all Running on the control plane', async () => {
     const result = as(await exec('kubectl get pods -n kube-system'), 'table');
+    expect(result.rows.every((row) => row.node === 'control-plane')).toBe(true);
     expect(result.rows.map((row) => [row.name, row.ready, row.status])).toEqual([
       [
         { text: 'etcd-control-plane', run: 'kubectl describe pod etcd-control-plane -n kube-system' },
@@ -357,41 +335,67 @@ describe('get componentstatuses', () => {
 });
 
 describe('get certificates and achievements by id', () => {
-  it('names certificates by id, linked to describe', async () => {
-    const result = as(await exec('kubectl get certificates'), 'table');
-    expect(labels(result)).toEqual(['NAME', 'TITLE', 'ISSUER', 'STATUS', 'DATE']);
-    expect(result.rows[2]).toEqual({
-      name: { text: 'aws-saa', run: 'kubectl describe certificate aws-saa' },
-      title: 'AWS Solutions Architect',
-      issuer: 'AWS',
-      status: 'issued',
-      date: '2024-03',
-    });
+  it('names certificates by id, READY False until issued', async () => {
+    const result = as(await exec('kubectl get certs'), 'table');
+    expect(labels(result)).toEqual(['NAME', 'READY', 'STATUS']);
+    expect(result.rows).toEqual([
+      {
+        name: { text: 'cka', run: 'kubectl describe certificate cka' },
+        ready: 'False',
+        status: 'in-progress',
+      },
+      {
+        name: { text: 'ckad', run: 'kubectl describe certificate ckad' },
+        ready: 'False',
+        status: 'in-progress',
+      },
+      {
+        name: { text: 'aws-saa', run: 'kubectl describe certificate aws-saa' },
+        ready: 'True',
+        status: 'issued',
+      },
+    ]);
   });
 
-  it('names achievements by id, linked to describe', async () => {
-    const result = as(await exec('kubectl get achievements'), 'table');
-    expect(labels(result)).toEqual(['NAME', 'TITLE', 'ORG', 'DATE']);
-    expect(result.rows[0]).toEqual({
-      name: { text: 'hackathon-win', run: 'kubectl describe achievement hackathon-win' },
-      title: 'Hackathon win',
-      org: 'NEU',
-      date: '2025-02',
-    });
+  it('names achievements by id with their org and date', async () => {
+    const [first] = SNAPSHOT.achievements;
+    if (!first) throw new Error('fixture');
+    const snapshot = { ...SNAPSHOT, achievements: [first, { ...first, id: 'solo', org: undefined }] };
+    const result = as(await exec('kubectl get achievements', { snapshot }), 'table');
+    expect(labels(result)).toEqual(['NAME', 'ORG', 'DATE']);
+    expect(result.rows).toEqual([
+      {
+        name: { text: 'hackathon-win', run: 'kubectl describe achievement hackathon-win' },
+        org: 'NEU',
+        date: '2025-02',
+      },
+      { name: { text: 'solo', run: 'kubectl describe achievement solo' }, org: '<none>', date: '2025-02' },
+    ]);
   });
 });
 
 describe('get pods -l skill=', () => {
   it('lists the pods that used the skill and sets the scene filter, ignoring case', async () => {
-    const result = as(await exec('kubectl get pods -l skill=KAFKA -n projects'), 'table');
-    expect(result.rows.map((row) => row.status)).toEqual(['Completed']);
+    const result = as(await exec('kubectl get pods -l skill=KAFKA'), 'table');
+    expect(labels(result)).toEqual(['NAME', 'NODE', 'STATUS']);
+    expect(result.rows).toEqual([
+      {
+        name: { text: 'asktrace', run: 'kubectl describe pod asktrace' },
+        node: 'northeastern',
+        status: 'Completed',
+      },
+    ]);
     expect(result.filter).toEqual({ skill: 'kafka' });
+    expect(as(await exec('kubectl get projects -l skill=astro'), 'table').rows[0]).toMatchObject({
+      node: '<none>',
+    });
   });
 
-  it('says no resources found for a skill nothing used, and sets no filter', async () => {
-    const result = await exec('kubectl get pods -l skill=cobol -n projects');
-    expect(result.kind).toBe('lines');
-    expect(texts(result)).toEqual(['No resources found in projects namespace.']);
+  it('says no resources found in warn for a skill nothing used, and sets no filter', async () => {
+    const result = await exec('kubectl get pods -l skill=cobol');
+    expect(as(result, 'lines').lines).toEqual([
+      { text: 'No resources found in projects namespace.', tone: 'warn' },
+    ]);
   });
 
   it('matches no pods for another label key, and needs a value', async () => {

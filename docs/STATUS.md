@@ -13,14 +13,13 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md);
 - **Direction ([ADR 0007](adr/0007-concept-is-the-design.md)):** match `docs/concepts/cluster-3d-concept.html`
   exactly, with a few exceptions. What it does: [inventory](plans/concept-behavior-inventory.md); what
   differs and which PR fixes it: [gap audit](plans/concept-gap-audit.md).
-- **Shipped:** the alignment docs (#156); P1 tokens (#157); P2 terminal, grid, top bar (#158, closed
-  #147): 360px panel, full-width terminal, 120px paged output, `$` prompt row, concept top bar.
-- **In review:** P3a-1 (#148): optional `kubectl`, the echo, `help`, `about`, unknown command. Next:
-  P3a-2 tables and describe one-liners (#159), P3b panel views (#160). Decisions in the plan.
+- **Shipped:** alignment docs (#156), P1 tokens (#157), P2 terminal, grid, top bar (#158), P3a-1 (#161:
+  optional `kubectl`/`k`, the echo, `help`, `about`, unknown command). **In progress:** P3a-2 tables and
+  describe one-liners (#159). Next: P3b panel views (#160). Decisions in the plan.
 
 ## Next steps
 
-1. P3 panel (#148), P4 chips, legend, crumbs (#149), P5 scene motion (#150), P6 phone stack (#151);
+1. P3a-2 (#159), P3b (#160), P4 chips, legend, crumbs (#149), P5 scene motion (#150), P6 phone stack (#151);
    then #105, #106, #107, #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
 2. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
@@ -31,9 +30,8 @@ Gap audit §8 is all decided (ADR 0007 exceptions 6 to 8). Still open: older pro
 
 ## Gotchas
 
-- Every UI PR now posts concept-vs-site screenshots at 1280x800 and 1024x700. Headless Playwright with
-  `--use-angle=swiftshader` renders both; the concept fetches three.js r128 (cdnjs, jsdelivr, SRI) and
-  Google Fonts (approved 2026-12-01). Our three 0.187 can't stand in: it has no `examples/js` globals.
+- Every UI PR posts concept-vs-site screenshots at 1280x800 and 1024x700 (headless Playwright,
+  `--use-angle=swiftshader`; the concept fetches three.js r128 and Google Fonts, approved 2026-12-01).
 - Commit from Git Bash with `git commit -F`; run `eval "$(fnm env --shell bash)"` in the same call or husky
   can't find pnpm. If commitlint rejects a message (body lines max 100; check with `awk 'length>100'`),
   the next `git add` + commit sweeps both changes in: check `git log` and redo. Write Python edit scripts
@@ -53,6 +51,10 @@ Gap audit §8 is all decided (ADR 0007 exceptions 6 to 8). Still open: older pro
 - `getByRole` names match substrings (`Next page` matched the paging button): pass `exact: true`.
   Resize tests leave the page first (`about:blank`) or they cross the desk boundary.
 - A lost WebGL context hands out no extensions: keep the `WEBGL_lose_context` object from the loss.
+- Table captions are echoed, so e2e table names read `kubectl ...` even when typed with `k`. Concept
+  screenshot scripts import `@playwright/test` and live under `test-results/`; serve with
+  `astro preview --port 4329` after a `PUBLIC_ENABLED_FLAGS=clusterDashboard,cluster3d,fixtures` build. In
+  the browser pane, a typed `\n` doesn't submit: press Return. Commit headers max 72 characters.
 - Rolldown writes dynamic imports with backticks; the budget script reads both forms. Island budget 26232.
 
 ## Known issues

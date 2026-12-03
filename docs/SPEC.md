@@ -316,7 +316,7 @@ view in the panel, and a real command.
   their projects on them. A built-in `personal` node (`role=personal`) holds side projects.
 - **Pods** = projects, scheduled on the node where they were built. Pod status mirrors project status.
   Only planned projects have no node: they wait as Pending pods next to the scheduler ("unscheduled"), and
-  `describe` says why (`Unschedulable`).
+  `describe` shows them on `Node: <none>`.
 - **Inside a pod** (`kubectl exec -it <pod> -- sh`): the container (name, purpose), a ConfigMap (the tech
   stack), a Secret (the project write-up, base64 until decoded), a Service (links as ports), and Events
   (dates and related updates).
