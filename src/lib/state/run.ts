@@ -2,14 +2,14 @@ import { atom } from 'nanostores';
 
 import { panelEffect } from '@/lib/commands/effects';
 import { commandFor, execute } from '@/lib/commands/run';
-import type { CommandContext, CommandResult, Selection } from '@/lib/commands/types';
+import type { CommandContext, CommandResult, Line, Selection } from '@/lib/commands/types';
 import { parse, type ParsedCommand } from '@/lib/parser/parse';
 
 import { $panel } from './panel';
 import { $sceneFilter } from './scene';
 import { $selection } from './selection';
 import { $snapshot, snapshotSettled } from './snapshot-loader';
-import { $terminal, MAX_ENTRIES, summarize, type Entry, type RunSource } from './terminal';
+import { $terminal, announce, MAX_ENTRIES, summarize, type Entry, type RunSource } from './terminal';
 
 /**
  * The one path for running a command (design doc stage-3 §5.3): typing, chips, table names, and `?run=`
@@ -79,6 +79,17 @@ export function seedTerminal(input: string, result: CommandResult): void {
 /** Ctrl+C: echoes the line with `^C` and runs nothing (no history, no announcement). */
 export function echoCancel(input: string): void {
   append({ id: nextId++, input: `${input}^C`, source: 'input', result: { kind: 'lines', lines: [] } });
+}
+
+/**
+ * Prints what the contact form did under `$ <input>`, as the concept does. Nothing runs: history, the
+ * panel, and the selection stay. `packet` sends one through the scene, for a message that was created.
+ */
+export function printToTerminal(input: string, lines: Line[], { packet = false } = {}): void {
+  const entry: Entry = { id: nextId++, input, source: 'form', result: { kind: 'lines', lines } };
+  append(entry);
+  announce(summarize(entry));
+  if (packet) $lastRun.set({ id: entry.id, target: undefined });
 }
 
 export async function runCommand(input: string, source: RunSource): Promise<void> {

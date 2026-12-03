@@ -42,8 +42,9 @@ export function startDeepLinks(): () => void {
         window.history.replaceState(window.history.state, '', urlWith(undefined));
       return;
     }
-    // A deep link or Back/Forward ran it, so the URL already says this; the page's own entry isn't a run.
-    if (last.source === 'deep-link' || last.source === 'page') return;
+    // A deep link or Back/Forward ran it, so the URL already says this; the page's own entry and
+    // what the contact form prints aren't runs.
+    if (last.source === 'deep-link' || last.source === 'page' || last.source === 'form') return;
     const run = linkable(last.input);
     if (run === undefined) window.history.replaceState(window.history.state, '', urlWith(undefined));
     else if (last.result.kind === 'detail') window.history.pushState(null, '', urlWith(run));
