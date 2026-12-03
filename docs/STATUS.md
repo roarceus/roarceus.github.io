@@ -15,11 +15,12 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md);
   differs and which PR fixes it: [gap audit](plans/concept-gap-audit.md).
 - **Shipped:** alignment docs (#156), P1 tokens (#157), P2 terminal, grid, top bar (#158), P3a-1 (#161),
   P3a-2 (#162: tables, describe one-liners), P3b-1 (#164: `$panel`, `panelEffect`, list views, pager),
-  P3b-2 (#166: object views, home links). **Next:** P3b-2b (#165), the contact form.
+  P3b-2 (#166: object views, home links), #168 (terminal scroll race, hidden 2D map clicks, two flaky
+  tests). **In review:** P3b-2b (#165), the contact form. **Next:** P4 (#149).
 
 ## Next steps
 
-1. P3b-2b contact (#165), P4 chips, legend, crumbs (#149), P5 scene motion (#150),
+1. P4 chips, legend, crumbs (#149), P5 scene motion (#150),
    P6 phone stack (#151); then #105, #106, #107, #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
 2. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
@@ -64,6 +65,8 @@ Gap audit §8 is all decided (ADR 0007 exceptions 6 to 8). Still open: older pro
 
 - WebKit flake: the no-JS contact post at 320px. Watching it. CI retries hide first-try failures: read the
   job's annotations even when it's green.
+- Dependabot alert 2 (critical): cross-spawn 7.0.6, a dev dependency, fixed in 7.1.0. Not checked whether
+  Renovate's #138 updates it.
 - Map pods are under 24px at 1024x700 (WCAG 2.5.8's equivalent-control exception covers them).
 - Tab twice adds a completions hint line that grows the terminal (shrinks the scene): fix in P4. The
   terminal is 34px shorter than the concept until P4's two-line chips. `exec` waits on #106.

@@ -1,10 +1,17 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { site } from '@/config/site';
+import { $lastRun, runCommand } from '@/lib/state/run';
+import { $terminal } from '@/lib/state/terminal';
 
 import { ContactManifest } from './ContactManifest';
+
+beforeEach(() => {
+  $terminal.set({ entries: [], history: [], announcement: '' });
+  $lastRun.set(undefined);
+});
 
 afterEach(() => {
   cleanup();
@@ -21,7 +28,7 @@ function fill({ name = 'Ada', email = 'ada@example.com', message = 'Hello there,
 
 async function apply() {
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    fireEvent.click(screen.getByRole('button', { name: 'kubectl apply' }));
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 }
@@ -37,34 +44,54 @@ function respond(outcome: { status: number; body: unknown } | 'offline') {
   return fetcher;
 }
 
-const status = () => screen.getByRole('status');
+/** What the form last printed in the terminal, as text. */
+function printed(): string[] {
+  const last = $terminal.get().entries.at(-1);
+  if (last?.result.kind !== 'lines') return [];
+  return [`$ ${last.input}`, ...last.result.lines.map((line) => line.text)];
+}
+const ECHO = '$ kubectl apply -f contact.yaml';
 
 describe('ContactManifest', () => {
-  it('shows the manifest with a labeled input for each spec field', () => {
+  it("shows the concept's manifest: labels, placeholders, and the kubectl apply button", () => {
     render(<ContactManifest email="hello@example.com" />);
-    expect(screen.getByRole('form', { name: 'Contact manifest' })).toBeTruthy();
-    expect(screen.getByRole('form').textContent).toContain('kind: ContactMessage');
-    expect(field('name').tagName).toBe('INPUT');
+    const form = screen.getByRole('form', { name: 'Contact manifest' });
+    expect(form.textContent).toBe('apiVersion: v1kind: ContactMessagespec:name:email:message:kubectl apply');
+    expect(field('name').getAttribute('placeholder')).toBe('Ada Lovelace');
+    expect(field('email').getAttribute('placeholder')).toBe('ada@example.com');
+    expect(field('message').getAttribute('placeholder')).toBe("Saw your cluster. Let's talk.");
     expect(field('email').getAttribute('type')).toBe('email');
     expect(field('message').tagName).toBe('TEXTAREA');
+    expect(field('message').getAttribute('rows')).toBe('3');
   });
 
-  it('shows kubectl validation errors next to the fields and focuses the first', async () => {
+  it.each([
+    ['name', { name: ' ', email: 'nope', message: '' }, ['spec.name: required']],
+    ['email', { email: '', message: '' }, ['spec.email: invalid']],
+    ['email', { email: 'not-an-email', message: '' }, ['spec.email: invalid']],
+    ['message', { message: '' }, ['spec.message: required']],
+    // Our own length rules, which the concept doesn't have, say what to change.
+    ['message', { message: 'Hi' }, ['spec.message: invalid', 'Please write at least 10 characters.']],
+    [
+      'name',
+      { name: 'a'.repeat(101) },
+      ['spec.name: invalid', 'Please keep your name under 100 characters.'],
+    ],
+  ])('prints the first error and marks only its field: %s %o', async (name, values, [error, ...hint]) => {
     const fetcher = respond({ status: 200, body: { success: true } });
     render(<ContactManifest email="hello@example.com" />);
-    fill({ name: '', email: 'not-an-email' });
+    fill(values);
     await apply();
 
-    expect(screen.getByText('error: validation failed: spec.name: Required value')).toBeTruthy();
-    expect(screen.getByText('error: validation failed: spec.email: Invalid value')).toBeTruthy();
-    expect(screen.getByText('Please enter a valid email address, like name@example.com.')).toBeTruthy();
-    expect(field('email').getAttribute('aria-invalid')).toBe('true');
-    expect(field('message').hasAttribute('aria-invalid')).toBe(false);
-    expect(document.activeElement).toBe(field('name'));
+    expect(printed()).toEqual([ECHO, `error: validation failed: ${String(error)}`, ...hint]);
+    for (const each of ['name', 'email', 'message'])
+      expect(field(each).getAttribute('aria-invalid')).toBe(each === name ? 'true' : null);
+    expect(document.activeElement).toBe(field(name));
     expect(fetcher).not.toHaveBeenCalled();
+    expect($lastRun.get()).toBeUndefined();
   });
 
-  it('sends the Web3Forms payload and reports the message as created', async () => {
+  it('sends the Web3Forms payload, prints the created message, and sends a packet', async () => {
     const fetcher = respond({ status: 200, body: { success: true } });
     render(<ContactManifest email="hello@example.com" />);
     fill();
@@ -79,8 +106,19 @@ describe('ContactManifest', () => {
       email: 'ada@example.com',
       message: 'Hello there, nice cluster!',
     });
-    expect(status().textContent).toContain('contactmessage/sohan created');
+    expect(printed()).toEqual([ECHO, 'contactmessage.v1/sohan created']);
+    expect($lastRun.get()).toEqual({ id: $terminal.get().entries.at(-1)?.id, target: undefined });
     expect((field('name') as HTMLInputElement).value).toBe('');
+  });
+
+  it('clears the error once the message is valid', async () => {
+    respond({ status: 200, body: { success: true } });
+    render(<ContactManifest email="hello@example.com" />);
+    fill({ name: '' });
+    await apply();
+    fill();
+    await apply();
+    expect(field('name').hasAttribute('aria-invalid')).toBe(false);
   });
 
   it('keeps the message and offers a retry when offline', async () => {
@@ -89,9 +127,10 @@ describe('ContactManifest', () => {
     fill();
     await apply();
 
-    expect(status().textContent).toContain('Unable to connect to the server');
+    expect(printed()[1]).toBe('Unable to connect to the server: you seem to be offline.');
     expect((field('message') as HTMLTextAreaElement).value).toBe('Hello there, nice cluster!');
-    expect(screen.getByRole('button', { name: 'Apply' }).hasAttribute('disabled')).toBe(false);
+    expect(screen.getByRole('button', { name: 'kubectl apply' }).hasAttribute('disabled')).toBe(false);
+    expect($lastRun.get()).toBeUndefined();
   });
 
   it('points to email when the server fails', async () => {
@@ -100,10 +139,20 @@ describe('ContactManifest', () => {
     fill();
     await apply();
 
-    expect(status().textContent).toContain('Error from server (InternalError)');
-    expect(screen.getByRole('link', { name: 'hello@example.com' }).getAttribute('href')).toBe(
-      'mailto:hello@example.com',
-    );
+    expect(printed()[1]).toContain('Error from server (InternalError)');
+    const result = $terminal.get().entries.at(-1)?.result;
+    expect(result?.kind === 'lines' && result.lines.at(-1)).toMatchObject({
+      text: 'hello@example.com',
+      href: 'mailto:hello@example.com',
+    });
+  });
+
+  it('only suggests a retry when the server fails before the data loads', async () => {
+    respond({ status: 500, body: null });
+    render(<ContactManifest email={undefined} />);
+    fill();
+    await apply();
+    expect(printed().at(-1)).toBe('Please press kubectl apply again in a moment.');
   });
 
   it('says when the server rejects the message', async () => {
@@ -111,8 +160,7 @@ describe('ContactManifest', () => {
     render(<ContactManifest email="hello@example.com" />);
     fill();
     await apply();
-
-    expect(status().textContent).toContain('Error from server (Invalid)');
+    expect(printed()[1]).toContain('Error from server (Invalid)');
   });
 
   it('drops a filled honeypot quietly, without sending', async () => {
@@ -125,31 +173,51 @@ describe('ContactManifest', () => {
     await apply();
 
     expect(fetcher).not.toHaveBeenCalled();
-    expect(status().textContent).toContain('contactmessage/sohan created');
+    expect(printed()).toEqual([ECHO, 'contactmessage.v1/sohan created']);
   });
 
-  it('disables Apply while sending', async () => {
-    let finish: (response: Response) => void = () => undefined;
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(
-        () =>
-          new Promise<Response>((resolve) => {
-            finish = resolve;
-          }),
-      ),
-    );
+  it('repeats what it printed under the button until another command runs', async () => {
     render(<ContactManifest email="hello@example.com" />);
+    const status = screen.getByRole('status');
+    expect(status.textContent).toBe('');
+    fill({ name: '' });
+    await apply();
+    expect(status.textContent).toBe('error: validation failed: spec.name: required');
+    expect(field('name').getAttribute('aria-describedby')).toBe(status.id);
+    await act(() => runCommand('help', 'input'));
+    expect(status.textContent).toBe('');
+  });
+
+  it('ignores a second apply while sending, keeps focus on the button, and hides the old error', async () => {
+    let finish: (response: Response) => void = () => undefined;
+    const fetcher = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    vi.stubGlobal('fetch', fetcher);
+    render(<ContactManifest email="hello@example.com" />);
+    fill({ name: '' });
+    await apply();
+    expect(screen.getByRole('status').textContent).toContain('spec.name: required');
     fill();
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
-      await Promise.resolve();
-    });
-    expect(screen.getByRole('button', { name: 'Applying...' }).hasAttribute('disabled')).toBe(true);
+    screen.getByRole('button', { name: 'kubectl apply' }).focus();
+    await apply();
+
+    const sending = screen.getByRole('button', { name: 'Applying...' });
+    expect(sending.getAttribute('aria-disabled')).toBe('true');
+    // A disabled button would drop keyboard focus.
+    expect(sending.hasAttribute('disabled')).toBe(false);
+    expect(document.activeElement).toBe(sending);
+    expect(screen.getByRole('status').textContent).toBe('');
+    fireEvent.click(sending);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+
     await act(async () => {
       finish(new Response('{"success":true}', { status: 200 }));
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    expect(screen.getByRole('button', { name: 'Apply' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'kubectl apply' }).hasAttribute('aria-disabled')).toBe(false);
   });
 });

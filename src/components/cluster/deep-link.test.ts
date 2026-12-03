@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SNAPSHOT } from '@/lib/commands/fixtures';
-import { clearTerminal, runCommand, setRunContext } from '@/lib/state/run';
+import { clearTerminal, printToTerminal, runCommand, setRunContext } from '@/lib/state/run';
 import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 import { $terminal } from '@/lib/state/terminal';
@@ -80,6 +80,13 @@ describe('startDeepLinks', () => {
     await settle();
     expect(run()).toBe('kubectl get nodes');
     expect(history.length).toBe(before);
+  });
+
+  it('keeps the URL when the contact form prints, after moving on to another view', async () => {
+    open(PATH);
+    await runCommand('kubectl get nodes', 'chip');
+    printToTerminal('kubectl apply -f contact.yaml', [{ text: 'contactmessage.v1/sohan created' }]);
+    expect(run()).toBe('kubectl get nodes');
   });
 
   it('drops ?run= on clear and for commands a link must not run', async () => {

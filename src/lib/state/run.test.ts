@@ -1,10 +1,18 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import type { CommandResult } from '@/lib/commands/types';
 
 import { $panel } from './panel';
-import { $lastRun, clearTerminal, echoCancel, runCommand, seedTerminal, setRunContext } from './run';
+import {
+  $lastRun,
+  clearTerminal,
+  echoCancel,
+  printToTerminal,
+  runCommand,
+  seedTerminal,
+  setRunContext,
+} from './run';
 import { $sceneFilter } from './scene';
 import { $selection } from './selection';
 import { $snapshot, loadSnapshot } from './snapshot-loader';
@@ -282,5 +290,46 @@ describe('$lastRun (4c packets)', () => {
     seedTerminal('kubectl get experience', { kind: 'lines', lines: [] });
     echoCancel('kubectl get no');
     expect(runs).toEqual([]);
+  });
+});
+
+describe('printToTerminal', () => {
+  const INPUT = 'kubectl apply -f contact.yaml';
+  const lines = [{ text: 'contactmessage.v1/sohan created', tone: 'ok' as const }];
+
+  it('prints under the echoed command and announces it', () => {
+    printToTerminal(INPUT, lines);
+    expect(entries()).toHaveLength(1);
+    expect(entries()[0]).toMatchObject({ input: INPUT, source: 'form', result: { kind: 'lines', lines } });
+    expect($terminal.get().announcement).toBe('contactmessage.v1/sohan created');
+  });
+
+  it('leaves history, the panel, the selection, and the skill filter alone', async () => {
+    await runCommand(INPUT, 'chip');
+    $sceneFilter.set({ skill: 'go' });
+    const [panel, selection] = [$panel.get(), $selection.get()];
+    printToTerminal('kubectl something else', lines);
+    expect($terminal.get().history).toEqual([INPUT]);
+    expect($panel.get()).toBe(panel);
+    expect($selection.get()).toBe(selection);
+    expect($sceneFilter.get()).toEqual({ skill: 'go' });
+  });
+
+  it('sends a packet only when asked', () => {
+    const before = $lastRun.get();
+    printToTerminal(INPUT, lines);
+    expect($lastRun.get()).toBe(before);
+    printToTerminal(INPUT, lines, { packet: true });
+    expect($lastRun.get()).toEqual({ id: entries().at(-1)?.id, target: undefined });
+  });
+
+  it('announces the same text again', () => {
+    vi.useFakeTimers();
+    printToTerminal(INPUT, lines);
+    printToTerminal(INPUT, lines);
+    expect($terminal.get().announcement).toBe('');
+    vi.runAllTimers();
+    expect($terminal.get().announcement).toBe('contactmessage.v1/sohan created');
+    vi.useRealTimers();
   });
 });

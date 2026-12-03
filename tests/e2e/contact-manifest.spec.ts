@@ -1,7 +1,7 @@
 import { expectNoHorizontalOverflow, expectNoSeriousA11yViolations } from '../support/checks';
 import { expect, test } from '../support/fixtures';
 
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 // `kubectl apply -f contact.yaml` on the dashboard (ADR 0005): the contact form opens in place, in the
 // details panel. Web3Forms is always mocked: tests must never send real messages (SPEC §10 Tests).
@@ -20,6 +20,17 @@ async function open(page: Page) {
   return manifest;
 }
 
+/** What the form printed: in the terminal on the one-screen layout, under the button on smaller screens. */
+const printed = (page: Page, text: string) =>
+  page
+    .getByRole('log', { name: 'Terminal output' })
+    .or(page.getByRole('form', { name: 'Contact manifest' }).getByRole('status'))
+    .getByText(text, { exact: true })
+    .filter({ visible: true })
+    .first();
+
+const apply = (manifest: Locator) => manifest.getByRole('button', { name: 'kubectl apply' }).click();
+
 test.describe('contact manifest @dashboard', () => {
   test('sends the message from the panel without leaving the page', async ({ page }) => {
     let payload: Record<string, string> = {};
@@ -31,24 +42,30 @@ test.describe('contact manifest @dashboard', () => {
     await manifest.getByLabel('name:').fill('Ada Lovelace');
     await manifest.getByLabel('email:').fill('ada@example.com');
     await manifest.getByLabel('message:').fill('Hello there, I would like to chat about a role.');
-    await manifest.getByRole('button', { name: 'Apply' }).click();
+    await apply(manifest);
 
-    await expect(manifest.getByRole('status')).toContainText('contactmessage/sohan created');
+    await expect(printed(page, 'contactmessage.v1/sohan created')).toBeVisible();
     await expect(manifest.getByLabel('message:')).toHaveValue('');
     expect(payload).toMatchObject({ name: 'Ada Lovelace', email: 'ada@example.com' });
     expect(new URL(page.url()).pathname).toMatch(/\/$/);
   });
 
-  test('shows kubectl validation errors next to the fields', async ({ page }) => {
+  test('prints one validation error at a time and focuses its field', async ({ page }) => {
     const manifest = await open(page);
-    await manifest.getByLabel('email:').fill('not-an-email');
-    await manifest.getByRole('button', { name: 'Apply' }).click();
-
-    await expect(manifest.getByText('error: validation failed: spec.name: Required value')).toBeVisible();
-    await expect(manifest.getByText('error: validation failed: spec.email: Invalid value')).toBeVisible();
-    await expect(manifest.getByLabel('name:')).toBeFocused();
-    await expectNoHorizontalOverflow(page);
-    await expectNoSeriousA11yViolations(page);
+    for (const [name, error, value] of [
+      ['name:', 'spec.name: required', 'Ada Lovelace'],
+      ['email:', 'spec.email: invalid', 'ada@example.com'],
+      ['message:', 'spec.message: required', 'Hello there, nice cluster!'],
+    ] as const) {
+      await apply(manifest);
+      await expect(printed(page, `error: validation failed: ${error}`)).toBeVisible();
+      await expect(manifest.getByLabel(name)).toBeFocused();
+      await expect(manifest.locator('[aria-invalid="true"]')).toHaveCount(1);
+      await expect(manifest.getByLabel(name)).toHaveAttribute('aria-invalid', 'true');
+      await expectNoHorizontalOverflow(page);
+      if (name === 'name:') await expectNoSeriousA11yViolations(page);
+      await manifest.getByLabel(name).fill(value);
+    }
   });
 
   test('opens from the top bar Contact button in place from 768px', async ({ page }) => {
@@ -69,5 +86,51 @@ test.describe('contact manifest @dashboard', () => {
     await page.waitForLoadState('networkidle');
     await page.getByRole('banner').getByRole('link', { name: 'Contact' }).click();
     await expect(page).toHaveURL(/\/plain\/#contact$/);
+  });
+});
+
+test.describe('contact manifest when the server fails @dashboard', () => {
+  // The browser's own report of the mocked 500.
+  test.use({ expectedConsoleError: /^Failed to load resource: the server responded with a status of 500/ });
+
+  test('keeps the message when the server fails, and says how to reach me', async ({ page }) => {
+    await page.route(ENDPOINT, (route) => route.fulfill({ status: 500, body: '' }));
+    const manifest = await open(page);
+    await manifest.getByLabel('name:').fill('Ada Lovelace');
+    await manifest.getByLabel('email:').fill('ada@example.com');
+    await manifest.getByLabel('message:').fill('Hello there, nice cluster!');
+    await apply(manifest);
+
+    const error = 'Error from server (InternalError): something went wrong on my end.';
+    await expect(printed(page, error)).toBeVisible();
+    await expect(manifest.getByLabel('message:')).toHaveValue('Hello there, nice cluster!');
+    await expect(page.locator('a[href^="mailto:"]').filter({ visible: true }).first()).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await expectNoSeriousA11yViolations(page);
+  });
+
+  test('never scrolls the page at 1024x700, in any state', async ({ page }) => {
+    test.skip(!test.info().project.name.endsWith('-1280'), 'runs in the 1280px project');
+    await page.setViewportSize({ width: 1024, height: 700 });
+    await page.route(ENDPOINT, (route) => route.fulfill({ status: 500, body: '' }));
+    const manifest = await open(page);
+    const expectFits = async () => {
+      expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(700);
+    };
+    await expectFits();
+    // On one page, or paged: the pager brings the button into the box.
+    const button = manifest.getByRole('button', { name: 'kubectl apply' });
+    await button.focus();
+    await expect(button).toBeInViewport({ ratio: 1 });
+    await button.press('Enter');
+    await expect(printed(page, 'error: validation failed: spec.name: required')).toBeVisible();
+    await expect(manifest.getByLabel('name:')).toBeInViewport({ ratio: 1 });
+    await expectFits();
+    await manifest.getByLabel('name:').fill('Ada Lovelace');
+    await manifest.getByLabel('email:').fill('ada@example.com');
+    await manifest.getByLabel('message:').fill('Hello there, nice cluster!');
+    await button.press('Enter');
+    await expect(printed(page, 'Press kubectl apply again, or email me:')).toBeVisible();
+    await expectFits();
   });
 });

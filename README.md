@@ -70,7 +70,7 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
 - **Links:** every view has a shareable `?run=` URL (read-only commands only), and Back and Forward step
   through views.
 - **Contact:** `apply -f contact.yaml`, or the top bar Contact button on the dashboard, opens a contact form
-  shaped like a YAML manifest in the detail panel.
+  shaped like a YAML manifest in the detail panel. Validation errors and results print in the terminal.
 
 ### The cluster map (Stage 4, in previews)
 
