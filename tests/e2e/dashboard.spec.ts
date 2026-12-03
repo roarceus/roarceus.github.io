@@ -111,13 +111,20 @@ test.describe('cluster dashboard @dashboard', () => {
   test('opens the details on the about panel (cluster-info), location included', async ({ page }) => {
     test.skip(isMobile(page), 'covered by the cluster mode test');
     const details = page.getByRole('region', { name: 'Details' });
-    await expect(details.getByRole('heading', { name: 'cluster-info', exact: true })).toBeVisible();
+    await expect(details.getByText('cluster-info', { exact: true })).toBeVisible();
     await expect(details.getByRole('heading', { name: 'Sohan Patil', exact: true })).toBeVisible();
     // The location left the top bar on desk (#141); the about panel shows it.
-    await expect(details.getByText(/, San Francisco Bay Area$/)).toBeVisible();
-    const facts = details.getByRole('list', { name: 'Cluster status' });
-    await expect(facts.getByRole('link', { name: /^\d+ Ready, \d+ cordoned$/ })).toBeVisible();
-    await expect(facts.getByRole('link', { name: /^\d+ projects$/ })).toBeVisible();
+    await expect(details.getByText(/, San Francisco Bay Area\.$/)).toBeVisible();
+    // The concept's kv rows (inventory §3), plus my profiles as outside links (P3b-2).
+    const kv = details.locator('dl');
+    await expect(kv).toContainText(/Status\s*Open to work/);
+    await expect(kv).toContainText(/Nodes\s*\d+ Ready, \d+ cordoned/);
+    await expect(kv).toContainText(/Pods\s*\d+ projects/);
+    for (const name of [/^github\.com\//, /^linkedin\.com\//]) {
+      const link = kv.getByRole('link', { name });
+      await expect(link).toHaveAttribute('target', '_blank');
+      await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    }
   });
 
   for (const [way, command] of [
@@ -158,11 +165,7 @@ test.describe('cluster dashboard @dashboard', () => {
       await expect(details.getByText(head, { exact: true })).toBeVisible();
       await expect(details.getByRole('heading', { name: heading, exact: true })).toBeVisible();
     }
-    await expect(details.getByRole('link', { name: 'node/mastercontrol' })).toBeVisible();
-    await details.getByRole('link', { name: 'All achievements' }).click();
-    await expect(page.getByRole('log', { name: 'Terminal output' })).toContainText(
-      'kubectl get achievements',
-    );
+    await expect(details.locator('dl')).toContainText(/Node\s*mastercontrol/);
   });
 
   test('prints kubectl cluster-info in the terminal with clickable chips', async ({ page }) => {
@@ -908,10 +911,8 @@ test.describe('detail panel @dashboard', () => {
     await page.evaluate(() => {
       (window as Window & { stayHere?: boolean }).stayHere = true;
     });
-    const pod = details
-      .getByRole('list', { name: /^Pods on / })
-      .getByRole('link')
-      .first();
+    // Pod rows are the links named by a slug (award rows have titles).
+    const pod = details.getByRole('link', { name: /^[a-z0-9]+(-[a-z0-9]+)*$/ }).first();
     const slug = await pod.innerText();
     // On the one-screen layout the pods may be on a later page: page forward until it shows in the box.
     // (A trial click would scroll the clipped box behind the pager's back.)
@@ -992,6 +993,52 @@ test.describe('detail panel @dashboard', () => {
     await expect(details.getByText(/^1 \/ \d+$/)).toBeVisible();
   });
 
+  // P3b-2 (#163): the object views, field by field (inventory §3); each pages at 1024x700.
+  test('shows each object view in the concept fields, paging at 1024x700', async ({ page }) => {
+    test.skip(!test.info().project.name.endsWith('-1280'), 'runs in the 1280px project');
+    await page.setViewportSize({ width: 1024, height: 700 });
+    const details = await open(page);
+    for (const [line, eyebrow, keys] of [
+      ['kubectl describe node mastercontrol', 'describe node/mastercontrol', ['Labels', 'Pods', 'Awards']],
+      ['kubectl describe pod asktrace', 'describe pod/asktrace', ['Node', 'Status', 'Started', 'Finished']],
+      [
+        'kubectl describe pod etcd-control-plane -n kube-system',
+        'describe pod/etcd-control-plane -n kube-system',
+        ['Namespace', 'Status', 'Node'],
+      ],
+      ['kubectl describe certificate cka', 'describe certificate/cka', ['Issuer', 'Ready', 'Status']],
+      [
+        'kubectl describe achievement labs-intern-award',
+        'describe achievement/labs-intern-award',
+        ['Org', 'Date', 'Node'],
+      ],
+    ] as const) {
+      await run(page, line);
+      await expect(details.getByText(eyebrow, { exact: true }), line).toBeVisible();
+      await expect(details.getByRole('heading', { level: 2 }), line).toBeVisible();
+      for (const key of keys)
+        await expect(details.locator('dt', { hasText: key }).first(), line).toBeAttached();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight),
+        line,
+      ).toBe(false);
+      const count = details.getByText(/^\d+ \/ \d+$/);
+      if ((await count.count()) > 0) {
+        const pages = Number((/\/ (\d+)$/.exec(await count.innerText()) ?? [])[1]);
+        for (let i = 1; i < pages; i++)
+          await details.getByRole('button', { name: 'Next', exact: true }).click();
+        await expect(count, line).toHaveText(`${String(pages)} / ${String(pages)}`);
+      }
+    }
+    // A pod's skill chip runs its selector.
+    await run(page, 'kubectl describe pod asktrace');
+    const chip = details.getByRole('link', { name: /^skill=/ }).first();
+    const label = await chip.innerText();
+    await chip.click();
+    await expect(details.getByText(`get pods -l ${label}`, { exact: true })).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+  });
+
   test('never scrolls on the one-screen layout: long details page', async ({ page }) => {
     test.skip(!test.info().project.name.endsWith('-1280'), 'runs in the 1280px project');
     await page.setViewportSize({ width: 1024, height: 700 });
@@ -1017,7 +1064,7 @@ test.describe('detail panel @dashboard', () => {
     const details = await open(page);
     await expect(page.getByRole('log', { name: 'Terminal output' })).toBeHidden();
     // The bottom sheet opens on the about view (#143).
-    await expect(details.getByRole('heading', { name: 'cluster-info', exact: true })).toBeVisible();
+    await expect(details.getByText('cluster-info', { exact: true })).toBeVisible();
     // A list shows as its view (P3b), other output as the result.
     await page.getByRole('region', { name: 'Terminal' }).getByRole('link', { name: 'top skills' }).click();
     await expect(details.getByRole('heading', { name: 'Skills', exact: true })).toBeVisible();
@@ -1048,7 +1095,7 @@ test.describe('deep links @dashboard', () => {
     test.skip(isMobile(page), 'phones start on the about view; the sheet shows results (detail panel tests)');
     await page.goto('./');
     await expect(page.getByRole('textbox', { name: 'Command' })).toBeVisible();
-    const about = details(page).getByRole('heading', { name: 'cluster-info', exact: true });
+    const about = details(page).getByText('cluster-info', { exact: true });
     await expect(about).toBeVisible();
 
     const node = 'mastercontrol';
@@ -1088,7 +1135,7 @@ test.describe('deep links @dashboard', () => {
         return;
       }
       await expect(page.getByRole('textbox', { name: 'Command' })).toBeVisible();
-      await expect(details(page).getByRole('heading', { name: 'cluster-info', exact: true })).toBeVisible();
+      await expect(details(page).getByText('cluster-info', { exact: true })).toBeVisible();
       await expect(
         page
           .getByRole('region', { name: 'Terminal' })

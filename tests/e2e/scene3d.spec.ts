@@ -307,7 +307,7 @@ test.describe('3D scene loader @dashboard', () => {
   }) => {
     const stage = await drawn(page);
     const details = page.getByRole('region', { name: 'Details' });
-    const about = details.getByRole('heading', { name: 'cluster-info', exact: true });
+    const about = details.getByText('cluster-info', { exact: true });
     await expect(about).toBeVisible();
     const box = await stage.locator('[data-scene3d] canvas').boundingBox();
     if (!box) throw new Error('no canvas');
@@ -677,9 +677,7 @@ test.describe('3D scene loader @dashboard', () => {
     await expect.poll(async () => (await sceneState(page))?.selected).toBeUndefined();
     await expect(parts).toHaveCount(1);
     await expect(
-      page
-        .getByRole('region', { name: 'Details' })
-        .getByRole('heading', { name: 'cluster-info', exact: true }),
+      page.getByRole('region', { name: 'Details' }).getByText('cluster-info', { exact: true }),
     ).toBeVisible();
     expect((await cameraOf(page)).distance).toBeCloseTo(home.distance, 3);
     // The open object list covers the crumbs, and Shift+Tab goes from it back to them.
