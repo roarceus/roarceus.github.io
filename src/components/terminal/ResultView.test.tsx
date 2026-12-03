@@ -113,18 +113,29 @@ describe('ResultView', () => {
     expect(screen.getByText(/<script>alert/)).toBeTruthy();
   });
 
-  it('prints errors with a suggestion to click', async () => {
-    show({
-      kind: 'error',
-      message: 'error: unknown command "getx" for "kubectl"',
-      suggestion: 'kubectl get nodes',
-    });
-    expect(screen.getByText('error: unknown command "getx" for "kubectl"')).toBeTruthy();
-    expect(screen.getByText('Did you mean this?')).toBeTruthy();
+  it('prints errors with a suggestion to click, on one warn line (concept L518)', async () => {
+    show({ kind: 'error', message: 'error: unknown command "getx"', suggestion: 'kubectl get nodes' });
+    expect(screen.getByText('error: unknown command "getx"').className).toContain('text-status-failed');
+    const line = screen.getByText(/^Did you mean this\?/);
+    expect(line.textContent).toBe('Did you mean this? kubectl get nodes');
+    expect(line.className).toContain('text-status-pending');
     await actAsync(() => {
       fireEvent.click(screen.getByRole('link', { name: 'kubectl get nodes' }));
     });
     expect(lastRun()).toMatchObject({ input: 'kubectl get nodes', source: 'link' });
+  });
+
+  it('renders a line of parts, the parts with a run as links', async () => {
+    show({
+      kind: 'lines',
+      lines: [{ text: 'about | scale', parts: [{ text: 'about', run: 'kubectl about' }, ' | scale'] }],
+    });
+    expect(screen.getByText(/\| scale$/).textContent).toBe('about | scale');
+    expect(screen.queryByRole('link', { name: 'scale' })).toBeNull();
+    await actAsync(() => {
+      fireEvent.click(screen.getByRole('link', { name: 'about' }));
+    });
+    expect(lastRun()).toMatchObject({ input: 'kubectl about', source: 'link' });
   });
 
   it('renders the lines of detail and action results', () => {

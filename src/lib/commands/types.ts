@@ -9,11 +9,16 @@ import type { ParsedCommand } from '@/lib/parser/parse';
 /** A table cell: text, optionally a command to run on click (`run`) or a link (`href`). */
 export type Cell = string | { text: string; run?: string; href?: string };
 
+/** A piece of a line: text, or a command to click (`help`'s lines, concept L476). */
+export type Part = string | { text: string; run: string };
+
 export interface Line {
+  /** The whole line; with `parts`, their texts joined. */
   text: string;
   run?: string;
   href?: string;
   tone?: 'muted' | 'error' | 'ok' | 'warn';
+  parts?: Part[];
 }
 
 /** What the detail panel shows (design doc §5.3). */

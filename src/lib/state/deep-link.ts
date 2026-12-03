@@ -9,12 +9,16 @@ import { MAX_INPUT, parse, type ParsedCommand } from '@/lib/parser/parse';
 
 const CONTROL = /\p{Cc}/u;
 
+/** A bare verb (`?run=describe+pod+asktrace`) runs, and lands in history, as `kubectl <words>`. */
+const KUBECTL = /^(?:kubectl|k)(?:\s|$)/i;
+
 function parseLine(value: string): ParsedCommand | undefined {
-  const direct = parse(value);
-  if (direct.ok) return direct.command;
-  // A bare verb (`?run=describe+pod+asktrace`) means kubectl.
-  const prefixed = parse(`kubectl ${value}`);
-  return prefixed.ok ? prefixed.command : undefined;
+  const parsed = parse(value);
+  if (!parsed.ok) return undefined;
+  const { command } = parsed;
+  return command.program === 'kubectl' && !KUBECTL.test(command.raw)
+    ? { ...command, raw: `kubectl ${command.raw}` }
+    : command;
 }
 
 const allowed = (cmd: ParsedCommand): boolean =>

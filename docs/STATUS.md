@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-01_
+_Last updated: 2026-12-02_
 
 ## Current stage
 
@@ -13,11 +13,10 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md);
 - **Direction ([ADR 0007](adr/0007-concept-is-the-design.md)):** match `docs/concepts/cluster-3d-concept.html`
   exactly, with a few exceptions. What it does: [inventory](plans/concept-behavior-inventory.md); what
   differs and which PR fixes it: [gap audit](plans/concept-gap-audit.md).
-- **Shipped:** the alignment docs (#156, closed #145); P1 tokens (#157, closed #146): concept palette,
-  AA fix tokens `--primary` and `--border-input`, `--cfg`, `--sec`, `--gold`, scene selection colors.
-- **In review:** P2 terminal and proportions (#147): the concept's grid (360px panel, full-width
-  terminal), 120px paged output (Space from anywhere but a control), `$` + input prompt row, the
-  concept top bar (36px buttons, 44px hit areas, no icons, no Open to work pill), dashboard type.
+- **Shipped:** the alignment docs (#156); P1 tokens (#157); P2 terminal, grid, top bar (#158, closed
+  #147): 360px panel, full-width terminal, 120px paged output, `$` prompt row, concept top bar.
+- **In review:** P3a-1 (#148): optional `kubectl`, the echo, `help`, `about`, unknown command. Next:
+  P3a-2 tables and describe one-liners (#159), P3b panel views (#160). Decisions in the plan.
 
 ## Next steps
 
@@ -51,6 +50,8 @@ Gap audit §8 is all decided (ADR 0007 exceptions 6 to 8). Still open: older pro
   hidden copy of each echo at desk sizes; count the log's copy.
 - `expectTappable` probes hit areas with `elementFromPoint` 21px from centre (a point on the edge
   rounds out). A `::after` hit area sits inside the border, so its inset counts the 1px border.
+- `getByRole` names match substrings (`Next page` matched the paging button): pass `exact: true`.
+  Resize tests leave the page first (`about:blank`) or they cross the desk boundary.
 - A lost WebGL context hands out no extensions: keep the `WEBGL_lose_context` object from the loss.
 - Rolldown writes dynamic imports with backticks; the budget script reads both forms. Island budget 26232.
 
@@ -59,7 +60,8 @@ Gap audit §8 is all decided (ADR 0007 exceptions 6 to 8). Still open: older pro
 - WebKit flakes: the phone Contact link (cancelled `cluster.*.json` fetch, about 1 in 6), a canvas pick in
   the breadcrumbs test, the no-JS contact post at 320px. Watching all three.
 - Map pods are under 24px at 1024x700 (WCAG 2.5.8's equivalent-control exception covers them).
+- Tab twice adds a completions hint line that grows the terminal (shrinks the scene): fix in P4. The
+  terminal is 34px shorter than the concept until P4's two-line chips. `exec` waits on #106.
 - The object list strip shows a thin scrollbar at 1024x700; multi-touch picking is unit-tested only.
 - PR previews serve only the root `404.html`. Scorecard: 8 expected findings. README screenshot: Stage 3.
-- Sessions must source `~/.ssh/agent.env` before git network commands. Git Bash rewrites `BASE_PATH=/...`;
-  use `MSYS2_ENV_CONV_EXCL=BASE_PATH`.
+  Source `~/.ssh/agent.env` before git network commands; use `MSYS2_ENV_CONV_EXCL=BASE_PATH` in Git Bash.

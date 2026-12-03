@@ -10,6 +10,7 @@ import { useDesk, useHydrated } from '@/components/ui/useDesk';
 import { usePager } from '@/components/ui/usePager';
 import { isEnabled } from '@/config/features';
 import type { CommandContext, CommandResult } from '@/lib/commands/types';
+import { echoOf } from '@/lib/parser/parse';
 import { seedTerminal, setRunContext } from '@/lib/state/run';
 import { $snapshot, loadSnapshot } from '@/lib/state/snapshot-loader';
 import { $terminal, pageRows } from '@/lib/state/terminal';
@@ -248,7 +249,7 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
                 key={entry.id}
                 className={`flex flex-col gap-1 desk:gap-0 ${entry === last ? '' : 'desk:hidden'}`}
               >
-                <p className="font-mono text-sm whitespace-pre text-text-muted">{`$ ${entry.input}`}</p>
+                <p className="font-mono text-sm whitespace-pre text-text-muted">{`$ ${echoOf(entry.input)}`}</p>
                 <ResultView result={entry.result} base={base} />
               </div>
             ))}

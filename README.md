@@ -54,8 +54,9 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
 - **Commands:** `get` (nodes, experience, pods, certificates, achievements, events, componentstatuses, all;
   `-o wide`, `-o yaml`, `-o name`, `-l skill=<name>`), `describe node|pod|certificate|achievement`, the
   control plane in `-n kube-system`, `top skills`, `logs updates -f`, `apply -f contact.yaml`,
-  `port-forward github|linkedin`, `config use-context plain`, `cluster-info`, `version`, `help`, `clear`.
-  Errors read like kubectl's, with a "Did you mean this?" suggestion.
+  `port-forward github|linkedin`, `config use-context plain`, `about` (or `cluster-info`), `version`,
+  `help`, `clear`. `kubectl` (or `k`) in front is optional: `get nodes` works too. Errors read like
+  kubectl's, with a "Did you mean this?" suggestion.
 - **Typing:** Tab completes commands, flags, and names; Up and Down walk the history; Ctrl+C and Ctrl+L work.
 - **Clicking:** chips, table names, and help entries run in place; without JavaScript they are plain-view links.
 - **Detail panel:** opens on the about panel (`kubectl cluster-info`) with nothing selected, and follows

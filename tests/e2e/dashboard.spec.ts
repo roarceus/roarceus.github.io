@@ -170,7 +170,7 @@ test.describe('cluster dashboard @dashboard', () => {
     const terminal = page.getByRole('region', { name: 'Terminal' });
     await expect(terminal.getByText('$ kubectl cluster-info').filter({ visible: true })).toBeVisible();
     await expect(
-      terminal.getByText(/^Sohan Patil \(.+\) is running at /).filter({ visible: true }),
+      terminal.getByText(/^Kubernetes control plane is running at /).filter({ visible: true }),
     ).toBeVisible();
     const chips = terminal.getByRole('link', { name: /^(get|top|logs|help)/ });
     expect(await chips.count()).toBeGreaterThanOrEqual(4);
@@ -356,7 +356,7 @@ test.describe('terminal @dashboard', () => {
 
     await input.fill('k get pods -n projects');
     await input.press('Enter');
-    await expect(output.getByRole('table', { name: 'k get pods -n projects' })).toBeVisible();
+    await expect(output.getByRole('table', { name: 'kubectl get pods -n projects' })).toBeVisible();
 
     await input.fill('kubectl top skills');
     await input.press('Enter');
@@ -364,8 +364,10 @@ test.describe('terminal @dashboard', () => {
 
     await input.fill('help');
     await input.press('Enter');
-    await expect(output.getByText('$ help').filter({ visible: true })).toBeVisible();
-    await expect(output.getByRole('link', { name: 'kubectl get nodes' }).first()).toBeVisible();
+    await expect(output.getByText('$ kubectl help').filter({ visible: true })).toBeVisible();
+    await expect(
+      output.getByRole('link', { name: 'get nodes', exact: true }).filter({ visible: true }),
+    ).toBeVisible();
   });
 
   test('runs chips and table names in place without navigating', async ({ page }) => {
@@ -386,12 +388,16 @@ test.describe('terminal @dashboard', () => {
     expect(new URL(page.url()).pathname).toMatch(/\/$/);
   });
 
-  test('suggests the closest command for a typo', async ({ page }) => {
+  test('suggests a command for an unknown one, without kubectl in front', async ({ page }) => {
     const { input, output } = await open(page);
-    await input.fill('kubectl getx nodes');
+    await input.fill('g nodes');
     await input.press('Enter');
+    await expect(output.getByText('$ kubectl g nodes').filter({ visible: true })).toBeVisible();
     await expect(
-      output.getByText('Did you mean this?', { exact: true }).filter({ visible: true }),
+      output.getByText('error: unknown command "g nodes"', { exact: true }).filter({ visible: true }),
+    ).toBeVisible();
+    await expect(
+      output.getByText('Did you mean this? kubectl get nodes', { exact: true }).filter({ visible: true }),
     ).toBeVisible();
     await output.getByRole('link', { name: 'kubectl get nodes' }).filter({ visible: true }).click();
     await expect(output.getByRole('table', { name: 'kubectl get nodes' })).toBeVisible();

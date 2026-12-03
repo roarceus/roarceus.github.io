@@ -1,6 +1,6 @@
 import { atom } from 'nanostores';
 
-import { execute } from '@/lib/commands/run';
+import { commandFor, execute } from '@/lib/commands/run';
 import type { CommandContext, CommandResult, Selection } from '@/lib/commands/types';
 import { parse } from '@/lib/parser/parse';
 
@@ -43,7 +43,7 @@ function pushHistory(input: string): void {
   if (input !== '' && history.at(-1) !== input) $terminal.setKey('history', [...history, input]);
 }
 
-/** The result, and whether the command reached the cluster (it parsed). */
+/** The result, and whether the command reached the cluster (it parsed and names a known verb). */
 async function resultFor(input: string): Promise<{ result: CommandResult; sent: boolean }> {
   if (input === '') return { result: { kind: 'lines', lines: [] }, sent: false };
   const parsed = parse(input);
@@ -54,7 +54,7 @@ async function resultFor(input: string): Promise<{ result: CommandResult; sent: 
     snapshot: $snapshot.get().data,
     now: new Date(),
   });
-  return { result, sent: true };
+  return { result, sent: commandFor(parsed.command) !== undefined };
 }
 
 const append = (entry: Entry) => {

@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
 
 import type { CommandResult } from '@/lib/commands/types';
+import { echoOf } from '@/lib/parser/parse';
 
 import { RunLink } from './RunLink';
 
@@ -32,7 +33,7 @@ function breakable(text: string) {
 export function ResultTable({ result, base }: { result: Table; base: string }) {
   return (
     <table className="w-auto border-collapse self-start font-mono text-sm [overflow-wrap:normal] tabular-nums">
-      <caption className="sr-only">{result.caption}</caption>
+      <caption className="sr-only">{echoOf(result.caption)}</caption>
       <thead className="text-text-muted">
         <tr>
           {result.columns.map(({ key, label }) => (
