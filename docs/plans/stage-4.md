@@ -504,11 +504,11 @@ difference. Split any that passes about 500 changed lines.
         the `describe pod` exec hint waits for P8 (#106); any `config` line but `current-context`,
         `get-contexts` and `use-context cluster` opens the plain view for real; certificates are
         READY `False` until issued. Extras (§5 of the gap audit) and kubectl's NotFound errors stay.
-  - [ ] P3b (#160, this PR) panel views: inventory §3, each command's panel effect, contact form strings, pager,
+  - [ ] P3b (#160) panel views: inventory §3, each command's panel effect, contact form strings, pager,
         no footer or status line under the panel. GitHub and LinkedIn links stay on the dashboard
         (my call, 2026-12-02: `cluster-info` no longer prints them), placed with the P3b design.
-        Two PRs: P3b-1 (#160, this PR) list views, effects, pager, footer; P3b-2 (#163) the object
-        views, home links, contact.
+        P3b-1 (#160) list views, effects, pager, footer: shipped in #164. P3b-2 (#163, this PR) the
+        object views and home links; P3b-2b (new issue) the contact form.
 
 #### P3b design (approved 2026-12-02)
 
@@ -551,8 +551,25 @@ snapshot): PanelEffect | undefined` with `{ selection, panel, filter: skill | 'k
       certificates.
 - [x] **Task C, render:** `DetailPanel` renders them with the tokens; the pager restyle; drop
       `CopyLink` (and its file if unused), the footer and the status line. Component tests per view.
-- [ ] **Task D, verify:** e2e (`dashboard.spec.ts`: each list command's panel, rows run their command,
+- [x] **Task D, verify:** e2e (`dashboard.spec.ts`: each list command's panel, rows run their command,
       pager at 1024x700, no footer), axe, `pnpm check`, screenshots, README.
+
+#### P3b-2 tasks (#163, approved 2026-12-02)
+
+Two PRs. Decided: home `Nodes` and `Pods` are plain text (the concept's); the pod's three buttons
+wait for P9 to P11; the repo, demo, and achievement link stay a `Links` kv row until P9.
+
+- [ ] **Task A, view builders (TDD):** `panelView` returns the concept's fields for home (GitHub and
+      LinkedIn rows), node (roles and degrees, awards, pods, counts), pod (kv, skill chips), component,
+      certificate, and achievement. Tests in `panel.test.ts`.
+- [ ] **Task B, render:** `DetailPanel` renders them with the list views' head and a shared `kv` (`dl`);
+      chips and rows run their commands; outside links open a new tab. Component tests per view.
+- [ ] **Task C, verify:** e2e (`dashboard.spec.ts`: each view's fields, chips and rows run, paging at
+      1024x700), axe, `pnpm check`, screenshots, README.
+- [ ] **P3b-2b, contact (own issue and PR):** `printToTerminal` in `state/run.ts` (TDD); the
+      concept's form layout, labels, and placeholders; validation and success print in the terminal
+      (`contactmessage.v1/sohan created` plus a packet; no thanks line); our offline and server
+      strings print there too; phones repeat the last printed line under the button until P6.
 - [ ] P4 chips, legend, crumbs (#149): ten two-line chips, the legend, crumbs, filter text, floating
       label, health pill, Esc.
 - [ ] P5 scene motion (#150): real per-command packet routes (gap audit §8), the control-plane kubelet,
