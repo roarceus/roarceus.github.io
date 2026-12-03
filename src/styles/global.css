@@ -48,6 +48,8 @@
   --text-prose--line-height: 1.5;
   --text-hint: var(--fs-hint);
   --text-hint--line-height: 1.5;
+  --text-label: var(--fs-label);
+  --text-label--line-height: 1.5;
 }
 
 /* Token-backed utilities Tailwind has no theme namespace for: duration-ui, z-sticky, ... */

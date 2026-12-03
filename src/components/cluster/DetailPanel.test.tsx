@@ -65,35 +65,31 @@ const run = (line: string) =>
     void runCommand(line, 'chip');
   });
 const lastInput = () => $terminal.get().entries.at(-1)?.input;
+/** The view's `kv` rows (a `dl`), as key and value text pairs. */
+const kv = () =>
+  [...document.querySelectorAll('dl dt')].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]);
 
 describe('DetailPanel', () => {
-  it('opens on the about view: who I am, my status, and the cluster counts', () => {
+  it('opens on the home view: who I am, my status, the counts, and my profiles', () => {
     setup();
-    expect(screen.getByRole('heading', { name: 'cluster-info' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Sohan Patil' })).toBeTruthy();
-    expect(screen.getByText('I build platforms.')).toBeTruthy();
-    expect(screen.getByText('Software Engineer, Boston, MA')).toBeTruthy();
-    const facts = screen.getByRole('list', { name: 'Cluster status' });
-    expect(facts.textContent).toContain('Open to work');
-    expect(facts.textContent).toContain('2 Ready, 0 cordoned');
-    expect(facts.textContent).toContain(`${String(SNAPSHOT.projects.length)} projects`);
-    expect(screen.getByText(/Nodes are places I worked and studied/)).toBeTruthy();
-  });
-
-  it('runs the node and pod lists from the about view', async () => {
-    setup();
-    await actAsync(() => {
-      fireEvent.click(screen.getByRole('link', { name: '2 Ready, 0 cordoned' }));
-    });
-    expect($terminal.get().entries.at(-1)?.input).toBe('kubectl get nodes');
-    // The list replaced the about view; go back to it.
-    act(() => {
-      $panel.set(undefined);
-    });
-    await actAsync(() => {
-      fireEvent.click(screen.getByRole('link', { name: `${String(SNAPSHOT.projects.length)} projects` }));
-    });
-    expect($terminal.get().entries.at(-1)?.input).toBe('kubectl get pods -n projects');
+    expect(screen.getByText('cluster-info')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Sohan Patil' })).toBeTruthy();
+    expect(screen.getByText('I build platforms. Software Engineer, Boston, MA.')).toBeTruthy();
+    expect(kv()).toEqual([
+      ['Status', 'Open to work'],
+      ['Nodes', '2 Ready, 0 cordoned'],
+      ['Pods', `${String(SNAPSHOT.projects.length)} projects`],
+      ['GitHub', 'github.com/roarceus'],
+      ['LinkedIn', 'linkedin.com/in/sohan'],
+    ]);
+    const github = screen.getByRole('link', { name: 'github.com/roarceus' });
+    expect(github.getAttribute('href')).toBe('https://github.com/roarceus');
+    expect(github.getAttribute('target')).toBe('_blank');
+    expect(github.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(screen.getByRole('link', { name: 'linkedin.com/in/sohan' }).getAttribute('rel')).toBe(
+      'noopener noreferrer',
+    );
+    expect(screen.getByText(/Click one, or step inside a pod to see its config/)).toBeTruthy();
   });
 
   it('goes back to the about view when the panel clears', () => {
@@ -133,49 +129,97 @@ describe('DetailPanel', () => {
     }
   });
 
-  it('describes the selected pod with its status, tech, and outside links in a new tab', () => {
+  it('describes a node: its counts, entries newest first, awards, and pods that run', async () => {
+    const achievements = SNAPSHOT.achievements.map((a) => ({ ...a, node: 'northeastern' }));
+    act(() => {
+      $snapshot.set({ status: 'ready', data: { ...SNAPSHOT, achievements } });
+    });
+    setup();
+    select('node', 'northeastern');
+    expect(screen.getByText('describe node/northeastern')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Northeastern University' })).toBeTruthy();
+    expect(kv()).toEqual([
+      ['Labels', 'Northeastern University'],
+      ['Pods', '1'],
+      ['Awards', '1'],
+    ]);
+    expect(screen.getByText('Master of Science, Information Systems')).toBeTruthy();
+    expect(screen.getByText('Jan 2026 - Apr 2026')).toBeTruthy();
+    expect(screen.getByText('Helped students ship cloud apps.')).toBeTruthy();
+    expect(screen.getByText('- Ran labs.')).toBeTruthy();
+    expect(screen.getByText('awards')).toBeTruthy();
+    await actAsync(() => {
+      fireEvent.click(screen.getByRole('link', { name: 'Hackathon win' }));
+    });
+    expect(lastInput()).toBe('kubectl describe achievement hackathon-win');
+  });
+
+  it('runs a pod of the selected node in place', async () => {
+    setup();
+    select('node', 'mastercontrol');
+    expect(screen.queryByText('awards')).toBeNull();
+    expect(screen.getByText('pods')).toBeTruthy();
+    const pod = screen.getByRole('link', { name: 'deployment-gating-bot' });
+    await actAsync(() => {
+      fireEvent.click(pod);
+    });
+    expect(lastInput()).toBe('kubectl describe pod deployment-gating-bot');
+    expect(screen.getByText('describe pod/deployment-gating-bot')).toBeTruthy();
+  });
+
+  it('describes a pod: tagline, kv, links in a new tab, and skill chips that run', async () => {
     setup();
     select('pod', 'asktrace');
     expect(screen.getByText('describe pod/asktrace')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'askTRACE' })).toBeTruthy();
-    expect(screen.getByText('Completed')).toBeTruthy();
-    expect(screen.getByRole('list', { name: 'Tech used in askTRACE' }).textContent).toBe('GoKafka');
+    expect(screen.getByRole('heading', { level: 2, name: 'askTRACE' })).toBeTruthy();
+    expect(screen.getByText('Course survey insights: Kafka, GKE, and RAG.')).toBeTruthy();
+    expect(kv()).toEqual([
+      ['Node', 'northeastern'],
+      ['Status', 'Completed'],
+      ['Started', 'Jan 2025'],
+      ['Finished', 'Apr 2025'],
+      ['Links', 'Source on GitHub'],
+    ]);
     const source = screen.getByRole('link', { name: 'Source on GitHub' });
     expect(source.getAttribute('href')).toBe('https://github.com/trace-survey-analysis');
     expect(source.getAttribute('target')).toBe('_blank');
     expect(source.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(screen.getByText('labels')).toBeTruthy();
+    await actAsync(() => {
+      fireEvent.click(screen.getByRole('link', { name: 'skill=kafka' }));
+    });
+    expect(lastInput()).toBe('kubectl get pods -l skill=kafka');
   });
 
-  it('describes a control plane component with its labels and runs the list of all of them', async () => {
+  it('describes a control plane component with its kv and sentence', () => {
     setup();
     select('component', 'etcd-control-plane');
     expect(screen.getByText('describe pod/etcd-control-plane -n kube-system')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'etcd' })).toBeTruthy();
-    expect(screen.getByText('Running')).toBeTruthy();
-    expect(screen.getByRole('list', { name: 'Labels on etcd' }).textContent).toBe(
-      'component=etcdtier=control-plane',
-    );
+    expect(screen.getByRole('heading', { level: 2, name: 'etcd' })).toBeTruthy();
+    expect(kv()).toEqual([
+      ['Namespace', 'kube-system'],
+      ['Status', 'Running'],
+      ['Node', 'control-plane'],
+    ]);
     expect(screen.getByText(/Stores the cluster state/)).toBeTruthy();
-    await actAsync(() => {
-      fireEvent.click(screen.getByRole('link', { name: 'All components' }));
-    });
-    expect($terminal.get().entries.at(-1)?.input).toBe('kubectl get pods -n kube-system');
   });
 
-  it('describes a certificate with its status, issuer, and month', () => {
+  it('describes a certificate with its issuer, readiness, and status', () => {
     setup();
     select('certificate', 'aws-saa');
     expect(screen.getByText('describe certificate/aws-saa')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'AWS Solutions Architect' })).toBeTruthy();
-    expect(screen.getByText('Issued')).toBeTruthy();
-    expect(screen.getByText('AWS, Mar 2024')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'All certificates' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'AWS Solutions Architect' })).toBeTruthy();
+    expect(kv()).toEqual([
+      ['Issuer', 'AWS'],
+      ['Ready', 'True'],
+      ['Status', 'issued'],
+    ]);
+    expect(screen.getByText(/the way cert-manager keeps them/)).toBeTruthy();
     select('certificate', 'cka');
-    expect(screen.getByText('In progress')).toBeTruthy();
-    expect(screen.getByText('CNCF')).toBeTruthy();
+    expect(kv()).toContainEqual(['Ready', 'False (in progress)']);
   });
 
-  it('describes an achievement with its org, month, node, summary, and outside link', async () => {
+  it('describes an achievement with its org, date, node, links, and summary', () => {
     const achievements = SNAPSHOT.achievements.map((a) => ({
       ...a,
       node: 'northeastern',
@@ -187,27 +231,17 @@ describe('DetailPanel', () => {
     setup();
     select('achievement', 'hackathon-win');
     expect(screen.getByText('describe achievement/hackathon-win')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Hackathon win, NEU' })).toBeTruthy();
-    expect(screen.getByText('Feb 2025')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Hackathon win' })).toBeTruthy();
+    expect(kv()).toEqual([
+      ['Org', 'NEU'],
+      ['Date', 'Feb 2025'],
+      ['Node', 'northeastern'],
+      ['Links', 'Details'],
+    ]);
     expect(screen.getByText('Won it.')).toBeTruthy();
     const link = screen.getByRole('link', { name: 'Details' });
     expect(link.getAttribute('href')).toBe('https://example.com/win');
     expect(link.getAttribute('target')).toBe('_blank');
-    await actAsync(() => {
-      fireEvent.click(screen.getByRole('link', { name: 'node/northeastern' }));
-    });
-    expect($terminal.get().entries.at(-1)?.input).toBe('kubectl describe node northeastern');
-  });
-
-  it('runs a pod of the selected node in place', async () => {
-    setup();
-    select('node', 'mastercontrol');
-    const pod = screen.getByRole('link', { name: 'deployment-gating-bot' });
-    await actAsync(() => {
-      fireEvent.click(pod);
-    });
-    expect($terminal.get().entries.at(-1)?.input).toBe('kubectl describe pod deployment-gating-bot');
-    expect(screen.getByText('describe pod/deployment-gating-bot')).toBeTruthy();
   });
 
   it('loads the contact manifest on demand', async () => {

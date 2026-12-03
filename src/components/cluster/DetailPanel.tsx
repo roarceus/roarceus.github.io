@@ -3,11 +3,10 @@ import { lazy, Suspense, useRef } from 'react';
 
 import { ResultView } from '@/components/terminal/ResultView';
 import { RunLink } from '@/components/terminal/RunLink';
-import { focusRing, type Status } from '@/components/ui/recipes';
-import { StatusPill } from '@/components/ui/StatusPill';
+import { focusRing } from '@/components/ui/recipes';
 import { useDesk, useHydrated, usePhone } from '@/components/ui/useDesk';
 import { usePager } from '@/components/ui/usePager';
-import { panelView, type PanelPod, type PanelView } from '@/lib/commands/panel';
+import { panelView, type PanelKv, type PanelPod, type PanelView } from '@/lib/commands/panel';
 import type { PodPhase } from '@/lib/content/cluster';
 import { echoOf } from '@/lib/parser/parse';
 import { $panel } from '@/lib/state/panel';
@@ -33,8 +32,6 @@ interface Props {
   base: string;
 }
 
-const PHASE: Record<PodPhase, Status> = { Running: 'running', Pending: 'pending', Completed: 'completed' };
-const eyebrow = 'font-mono text-sm font-normal text-text-muted';
 // The concept's panel type (inventory §3), from the `--fs-*` tokens.
 const listEyebrow = 'font-mono text-panel text-text-muted';
 const listTitle = 'font-sans text-panel-title font-semibold text-balance text-text';
@@ -51,28 +48,41 @@ const PHASE_TONE: Record<PodPhase, string> = {
   Completed: 'text-status-completed',
 };
 
-function Tags({ items, label }: { items: readonly string[]; label: string }) {
+// A skill chip (the concept's `.chip`): drawn 11px, inside a 44px hit area that drops to 24px on the desk.
+const chipLink = `group inline-flex min-h-11 items-center desk:min-h-6 ${focusRing}`;
+const chipFace =
+  'rounded-md border border-border-strong bg-surface-2 px-2 py-0.5 font-mono text-label text-text group-hover:border-cfg group-hover:text-cfg';
+const prose = 'text-prose text-text-muted';
+
+/** The concept's `kv` (a `dl`): muted keys; values as text, or outside links in a new tab. */
+function Kv({ rows }: { rows: PanelKv[] }) {
   return (
-    <ul role="list" aria-label={label} className="flex flex-wrap gap-1.5">
-      {items.map((item) => (
-        <li key={item} className="rounded-full bg-surface-2 px-2.5 py-0.5 font-mono text-xs text-text-muted">
-          {item}
-        </li>
+    <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-0.5 font-mono text-panel">
+      {rows.map((row) => (
+        <div key={row.key} className="contents">
+          <dt className="text-text-muted">{row.key}</dt>
+          <dd className="flex min-w-0 flex-wrap gap-x-3 break-words">
+            {'links' in row
+              ? row.links.map((link) => (
+                  <a
+                    key={link.href}
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={rowLink}
+                  >
+                    {link.label}
+                  </a>
+                ))
+              : row.value}
+          </dd>
+        </div>
       ))}
-    </ul>
+    </dl>
   );
 }
 
-/** An outside link's text: where it goes when that's clear, else plain "Details". */
-function linkLabel(href: string): string {
-  try {
-    return new URL(href).hostname === 'github.com' ? 'Source on GitHub' : 'Details';
-  } catch {
-    return 'Details';
-  }
-}
-
-/** The eyebrow (the command, without `kubectl`) and the title every list view starts with. */
+/** The eyebrow (the command, without `kubectl`) and the title every view starts with. */
 const listHead = (run: string, title: string) => [
   <p key="eyebrow" className={listEyebrow}>
     {run.replace(/^kubectl /, '')}
@@ -153,20 +163,14 @@ function listBlocks(view: PanelView, base: string) {
     case 'skill':
       return [
         ...listHead(view.run, view.title),
-        <dl key="kv" className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 font-mono text-panel">
-          {(
-            [
-              ['Category', view.category],
-              ['Level', view.level],
-              ['Used in', view.usedIn],
-            ] as const
-          ).map(([key, value]) => (
-            <div key={key} className="contents">
-              <dt className="text-text-muted">{key}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>,
+        <Kv
+          key="kv"
+          rows={[
+            { key: 'Category', value: view.category },
+            { key: 'Level', value: view.level },
+            { key: 'Used in', value: view.usedIn },
+          ]}
+        />,
         ...view.pods.map((pod) => podRow(pod, base)),
       ];
     case 'certificates':
@@ -222,214 +226,111 @@ function listBlocks(view: PanelView, base: string) {
   }
 }
 
-/** One block per child, so the pager can break between them. */
+/** The object views (inventory §3), one block per child so the pager can break between them. */
 function viewBlocks(view: PanelView, base: string) {
   const list = listBlocks(view, base);
   if (list) return list;
-  const runLink = `link inline-flex min-h-11 items-center ${focusRing}`;
-  if (view.kind === 'about') {
-    const { profile } = view;
-    const fact = 'flex min-h-11 flex-wrap items-center justify-between gap-x-3';
-    return [
-      <h2 key="head" className={eyebrow}>
-        cluster-info
-      </h2>,
-      <div key="title" className="flex flex-col gap-1">
-        <h3 className="text-xl font-semibold text-text">{profile.name}</h3>
-        <p className="text-text-muted">{`${profile.title}, ${profile.location}`}</p>
-      </div>,
-      <p key="tagline" className="text-text-muted">
-        {profile.tagline}
-      </p>,
-      // A list of facts, the way kubectl prints `Name: value` pairs; each count runs its list.
-      <ul key="facts" role="list" aria-label="Cluster status" className="flex flex-col font-mono text-sm">
-        <li className={fact}>
-          <span className="text-text-muted">Status</span>
-          {profile.openToWork ? <StatusPill status="running" label="Open to work" /> : 'Not looking'}
-        </li>
-        <li className={fact}>
-          <span className="text-text-muted">Nodes</span>
-          <RunLink run="kubectl get nodes" base={base} source="link" className={runLink}>
-            {view.nodes}
-          </RunLink>
-        </li>
-        <li className={fact}>
-          <span className="text-text-muted">Pods</span>
-          <RunLink run="kubectl get pods -n projects" base={base} source="link" className={runLink}>
-            {view.pods}
-          </RunLink>
-        </li>
-      </ul>,
-      <p key="hint" className="text-sm text-text-muted">
-        Nodes are places I worked and studied. Pods are projects. Click one to see what I did there.
-      </p>,
-    ];
-  }
-  if (view.kind === 'node') {
-    return [
-      <h2 key="head" className={eyebrow}>{`describe node/${view.name}`}</h2>,
-      ...view.roles.flatMap((role) => [
-        <div key={`${role.title}-head`} className="flex flex-col gap-1">
-          <h3 className="text-xl font-semibold text-text">
-            {role.title}, <span className="text-text-muted">{role.org}</span>
-          </h3>
-          <p className="font-mono text-sm text-text-muted">{role.range}</p>
-        </div>,
-        <p key={`${role.title}-summary`} className="text-text-muted">
-          {role.summary}
+  // The concept's describe eyebrows name the object as `<kind>/<name>`.
+  const head = (title: string) =>
+    listHead(
+      view.kind === 'about' || !('name' in view)
+        ? view.run
+        : view.kind === 'component'
+          ? `describe pod/${view.name} -n kube-system`
+          : `describe ${view.kind}/${view.name}`,
+      title,
+    );
+  switch (view.kind) {
+    case 'about':
+      return [
+        ...head(view.title),
+        <p key="prose" className={prose}>
+          {view.prose}
         </p>,
-        ...(role.highlights.length > 0
+        <Kv key="kv" rows={view.kv} />,
+        <p key="hint" className="text-hint text-text-muted">
+          Nodes are places I worked and studied. Pods are projects. Click one, or step inside a pod to see its
+          config, secrets, and endpoints.
+        </p>,
+      ];
+    case 'node':
+      return [
+        ...head(view.title),
+        <Kv key="kv" rows={view.kv} />,
+        ...view.entries.flatMap((entry) => [
+          <div key={`${entry.title}-${entry.range}`}>
+            <p className="font-semibold text-text">{entry.title}</p>
+            <p className={listEyebrow}>{entry.range}</p>
+          </div>,
+          ...(entry.summary === undefined
+            ? []
+            : [
+                <p key={`${entry.title}-summary`} className={prose}>
+                  {entry.summary}
+                </p>,
+              ]),
+          ...entry.highlights.map((line) => (
+            <p key={`${entry.title}-${line}`} className={prose}>
+              {`- ${line}`}
+            </p>
+          )),
+        ]),
+        ...(view.awards.length > 0
           ? [
-              <ul
-                key={`${role.title}-highlights`}
-                role="list"
-                aria-label={`Highlights at ${role.org}`}
-                className="flex list-disc flex-col gap-1 pl-5 text-text-muted"
-              >
-                {role.highlights.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>,
-            ]
-          : []),
-        <Tags key={`${role.title}-tech`} items={role.tech} label={`Tech used at ${role.org}`} />,
-      ]),
-      ...(view.pods.length > 0
-        ? [
-            <h3 key="pods" className={eyebrow}>
-              pods
-            </h3>,
-            <ul key="pod-list" role="list" aria-label={`Pods on ${view.name}`} className="flex flex-col">
-              {view.pods.map((pod) => (
-                <li key={pod.slug} className="flex flex-wrap items-center justify-between gap-x-2">
+              <p key="awards" className={listEyebrow}>
+                awards
+              </p>,
+              ...view.awards.map((award) => (
+                <div key={award.id} className={rowClass}>
                   <RunLink
-                    run={`kubectl describe pod ${pod.slug}`}
+                    run={`kubectl describe achievement ${award.id}`}
                     base={base}
                     source="link"
-                    className={`${runLink} font-mono text-sm`}
+                    className={rowLink}
                   >
-                    {pod.slug}
+                    {award.title}
                   </RunLink>
-                  <StatusPill status={PHASE[pod.phase]} />
-                </li>
-              ))}
-            </ul>,
-          ]
-        : []),
-      <p key="all" className="font-mono text-sm">
-        <RunLink run="kubectl get experience" base={base} source="link" className={runLink}>
-          All experience
-        </RunLink>
-      </p>,
-    ];
+                  <span className="shrink-0 text-text-muted">{award.date}</span>
+                </div>
+              )),
+            ]
+          : []),
+        <p key="pods" className={listEyebrow}>
+          pods
+        </p>,
+        ...view.pods.map((pod) => podRow(pod, base)),
+      ];
+    case 'pod':
+      return [
+        ...head(view.title),
+        <p key="prose" className={prose}>
+          {view.prose}
+        </p>,
+        <Kv key="kv" rows={view.kv} />,
+        <p key="labels" className={listEyebrow}>
+          labels
+        </p>,
+        <div key="chips" className="flex flex-wrap gap-x-1.5 desk:gap-y-1.5">
+          {view.skills.map((skill) => (
+            <RunLink key={skill.label} run={skill.run} base={base} source="link" className={chipLink}>
+              <span className={chipFace}>{skill.label}</span>
+            </RunLink>
+          ))}
+        </div>,
+      ];
+    case 'component':
+    case 'certificate':
+    case 'achievement':
+      return [
+        ...head(view.title),
+        <Kv key="kv" rows={view.kv} />,
+        <p key="prose" className={prose}>
+          {view.prose}
+        </p>,
+      ];
+    default:
+      return [];
   }
-  const allLink = (run: string, label: string) => (
-    <p key="all" className="font-mono text-sm">
-      <RunLink run={run} base={base} source="link" className={runLink}>
-        {label}
-      </RunLink>
-    </p>
-  );
-  if (view.kind === 'component') {
-    return [
-      <h2 key="head" className={eyebrow}>{`describe pod/${view.name} -n kube-system`}</h2>,
-      <div key="title" className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h3 className="text-xl font-semibold text-text">{view.title}</h3>
-        <StatusPill status="running" />
-      </div>,
-      <Tags key="labels" items={view.labels} label={`Labels on ${view.title}`} />,
-      <p key="description" className="text-text-muted">
-        {view.description}
-      </p>,
-      allLink('kubectl get pods -n kube-system', 'All components'),
-    ];
-  }
-  if (view.kind === 'certificate') {
-    return [
-      <h2 key="head" className={eyebrow}>{`describe certificate/${view.name}`}</h2>,
-      <div key="title" className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h3 className="text-xl font-semibold text-text">{view.title}</h3>
-        <StatusPill status={view.status} />
-      </div>,
-      <p key="issuer" className="font-mono text-sm text-text-muted">
-        {view.date === undefined ? view.issuer : `${view.issuer}, ${view.date}`}
-      </p>,
-      allLink('kubectl get certificates', 'All certificates'),
-    ];
-  }
-  if (view.kind === 'achievement') {
-    return [
-      <h2 key="head" className={eyebrow}>{`describe achievement/${view.name}`}</h2>,
-      <h3 key="title" className="text-xl font-semibold text-text">
-        {view.title}
-        {view.org !== undefined && (
-          <>
-            , <span className="text-text-muted">{view.org}</span>
-          </>
-        )}
-      </h3>,
-      <p key="where" className="flex flex-wrap items-center gap-x-3 font-mono text-sm text-text-muted">
-        <span>{view.date}</span>
-        {view.node !== undefined && (
-          <RunLink run={`kubectl describe node ${view.node}`} base={base} source="link" className={runLink}>
-            {`node/${view.node}`}
-          </RunLink>
-        )}
-      </p>,
-      <p key="summary" className="text-text-muted">
-        {view.summary}
-      </p>,
-      ...(view.link === undefined
-        ? []
-        : [
-            <p key="link" className="font-mono text-sm">
-              <a href={view.link} target="_blank" rel="noopener noreferrer" className={runLink}>
-                {linkLabel(view.link)}
-              </a>
-            </p>,
-          ]),
-      allLink('kubectl get achievements', 'All achievements'),
-    ];
-  }
-  if (view.kind !== 'pod') return [];
-  return [
-    <h2 key="head" className={eyebrow}>{`describe pod/${view.name}`}</h2>,
-    <div key="title" className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <h3 className="text-xl font-semibold text-text">{view.title}</h3>
-      <StatusPill status={PHASE[view.phase]} />
-    </div>,
-    <p key="summary" className="text-text-muted">
-      {view.summary}
-    </p>,
-    <p key="where" className="flex flex-wrap items-center gap-x-3 font-mono text-sm text-text-muted">
-      {view.range !== undefined && <span>{view.range}</span>}
-      {view.node === undefined ? (
-        <span>node: none (unscheduled)</span>
-      ) : (
-        <RunLink run={`kubectl describe node ${view.node}`} base={base} source="link" className={runLink}>
-          {`node/${view.node}`}
-        </RunLink>
-      )}
-    </p>,
-    <Tags key="tech" items={view.tech} label={`Tech used in ${view.title}`} />,
-    ...(view.links.length > 0
-      ? [
-          <p key="links" className="flex flex-wrap gap-x-4 font-mono text-sm">
-            {view.links.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={runLink}
-              >
-                {link.label}
-              </a>
-            ))}
-          </p>,
-        ]
-      : []),
-  ];
 }
 
 export function DetailPanel({ initial, base }: Props) {

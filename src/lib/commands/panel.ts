@@ -1,6 +1,6 @@
-import type { Pod, PodPhase } from '@/lib/content/cluster';
+import type { PodPhase } from '@/lib/content/cluster';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
-import { formatRange, formatYearMonth } from '@/lib/utils/dates';
+import { formatYearMonth } from '@/lib/utils/dates';
 
 import { newestFirst } from './format';
 import { findComponent, KUBE_SYSTEM } from './kube-system';
@@ -9,18 +9,18 @@ import { selectorRun } from './top';
 import type { PanelTarget } from './types';
 
 /**
- * What the detail panel shows for a selection (design doc stage-3 §5.5), built from the snapshot. The
- * server builds the first view from the same function, so the hydrated panel matches its HTML.
+ * What the detail panel shows for a selection (inventory §3), built from the snapshot. The server
+ * builds the first view from the same function, so the hydrated panel matches its HTML.
  */
 
-interface PanelRole {
-  title: string;
-  org: string;
-  range: string;
-  summary: string;
-  highlights: string[];
-  tech: string[];
+/** An outside link: the dashboard never navigates to another page of the site (ADR 0005). */
+export interface PanelLink {
+  label: string;
+  href: string;
 }
+
+/** A `kv` row (the concept's `dl`): a plain value, or outside links (GitHub, a repo and demo). */
+export type PanelKv = { key: string; value: string } | { key: string; links: PanelLink[] };
 
 /** A pod row: its slug runs `describe pod`, its phase is colored. */
 export interface PanelPod {
@@ -58,62 +58,27 @@ type ListView =
   | { kind: 'achievements'; run: string; items: { id: string; title: string; meta: string }[] }
   | { kind: 'updates'; run: string; items: { date: string; title: string }[] };
 
+/** The object views: the eyebrow (`run`), a title, `kv` rows, and prose, in the concept's order. */
+interface ObjectBase {
+  run: string;
+  title: string;
+  kv: PanelKv[];
+}
+
 export type PanelView =
   | ListView
   /** `cluster-info`: who I am and the cluster's counts, shown while nothing is selected. */
-  | {
-      kind: 'about';
-      run: string;
-      profile: ClusterSnapshot['profile'];
-      /** `4 Ready, 2 cordoned`: nodes taking part now, and past eras. */
-      nodes: string;
-      /** `18 projects`. */
-      pods: string;
-    }
-  | { kind: 'node'; name: string; run: string; label: string; roles: PanelRole[]; pods: Pod[] }
-  | {
-      kind: 'pod';
+  | (ObjectBase & { kind: 'about'; prose: string })
+  | (ObjectBase & {
+      kind: 'node';
       name: string;
-      run: string;
-      title: string;
-      summary: string;
-      phase: PodPhase;
-      node: string | undefined;
-      range: string | undefined;
-      tech: string[];
-      /** Outside links only: the dashboard never navigates to another page of the site (ADR 0005). */
-      links: { label: string; href: string }[];
-    }
-  | {
-      kind: 'component';
-      name: string;
-      run: string;
-      /** The short name (`etcd`). */
-      title: string;
-      labels: string[];
-      description: string;
-    }
-  | {
-      kind: 'certificate';
-      name: string;
-      run: string;
-      title: string;
-      issuer: string;
-      status: 'issued' | 'in-progress';
-      /** `Mar 2024`, or none while in progress. */
-      date: string | undefined;
-    }
-  | {
-      kind: 'achievement';
-      name: string;
-      run: string;
-      title: string;
-      org: string | undefined;
-      date: string;
-      node: string | undefined;
-      summary: string;
-      link: string | undefined;
-    };
+      /** Roles and degrees, newest first; `range` ends in `now` while current. */
+      entries: { title: string; range: string; summary: string | undefined; highlights: string[] }[];
+      awards: { id: string; title: string; date: string }[];
+      pods: PanelPod[];
+    })
+  | (ObjectBase & { kind: 'pod'; name: string; prose: string; skills: { label: string; run: string }[] })
+  | (ObjectBase & { kind: 'component' | 'certificate' | 'achievement'; name: string; prose: string });
 
 export function panelView(
   snapshot: ClusterSnapshot,
@@ -124,54 +89,133 @@ export function panelView(
   if (selection.kind === 'skill') return skillView(snapshot, selection.name);
   const list = listView(snapshot, selection.kind);
   if (list) return list;
-  if (selection.kind === 'component') return componentView(selection.name);
-  if (selection.kind === 'certificate') return certificateView(snapshot, selection.name);
-  if (selection.kind === 'achievement') return achievementView(snapshot, selection.name);
-  if (selection.kind !== 'node' && selection.kind !== 'pod') return undefined;
-  const run = `kubectl describe ${selection.kind} ${selection.name}`;
-  if (selection.kind === 'node') {
-    const node = snapshot.nodes.find((n) => n.name === selection.name);
-    if (!node) return undefined;
-    const roles = snapshot.experience
-      .filter((role) => role.node === node.name)
-      .map((role) => ({
-        title: role.role,
-        org: role.org,
-        range: formatRange(role.start, role.end),
-        summary: role.summary,
-        highlights: role.highlights,
-        tech: role.tech,
-      }));
-    return { kind: 'node', name: node.name, run, label: node.label, roles, pods: node.pods };
+  switch (selection.kind) {
+    case 'node':
+      return nodeView(snapshot, selection.name);
+    case 'pod':
+      return podView(snapshot, selection.name);
+    case 'component':
+      return componentView(selection.name);
+    case 'certificate':
+      return certificateView(snapshot, selection.name);
+    case 'achievement':
+      return achievementView(snapshot, selection.name);
+    default:
+      return undefined;
   }
-  const project = snapshot.projects.find((p) => p.slug === selection.name);
+}
+
+/** `github.com/roarceus`: a profile link as people read it. */
+function shortUrl(href: string): string {
+  return href.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+}
+
+/** An outside link's text: where it goes when that's clear, else plain "Details". */
+function linkLabel(href: string): string {
+  try {
+    return new URL(href).hostname === 'github.com' ? 'Source on GitHub' : 'Details';
+  } catch {
+    return 'Details';
+  }
+}
+
+const linksRow = (links: PanelLink[]): PanelKv[] => (links.length > 0 ? [{ key: 'Links', links }] : []);
+
+function aboutView({ profile, nodes, projects }: ClusterSnapshot): PanelView {
+  const cordoned = nodes.filter((node) => node.cordoned).length;
+  const { github, linkedin } = profile.links;
+  return {
+    kind: 'about',
+    run: 'kubectl cluster-info',
+    title: profile.name,
+    prose: `${profile.tagline} ${profile.title}, ${profile.location}.`,
+    kv: [
+      { key: 'Status', value: profile.openToWork ? 'Open to work' : 'Not looking' },
+      { key: 'Nodes', value: `${String(nodes.length - cordoned)} Ready, ${String(cordoned)} cordoned` },
+      { key: 'Pods', value: `${String(projects.length)} projects` },
+      { key: 'GitHub', links: [{ label: shortUrl(github), href: github }] },
+      { key: 'LinkedIn', links: [{ label: shortUrl(linkedin), href: linkedin }] },
+    ],
+  };
+}
+
+/** The concept's `ym(start) - ym(end)`: both months, `now` while current. */
+const span = (start: string, end: string) =>
+  `${formatYearMonth(start)} - ${end === 'present' ? 'now' : formatYearMonth(end)}`;
+
+function nodeView(snapshot: ClusterSnapshot, name: string): PanelView | undefined {
+  const node = snapshot.nodes.find((n) => n.name === name);
+  if (!node) return undefined;
+  const entries = [
+    ...snapshot.experience
+      .filter((role) => role.node === name)
+      .map((role) => ({ ...role, title: role.role })),
+    ...snapshot.education
+      .filter((school) => school.node === name)
+      .map((school) => ({
+        ...school,
+        title: `${school.degree}, ${school.field}`,
+        org: school.school,
+        summary: undefined,
+      })),
+  ].sort((a, b) => (a.start < b.start ? 1 : a.start > b.start ? -1 : 0));
+  const awards = snapshot.achievements
+    .filter((award) => award.node === name)
+    .map(({ id, title, date }) => ({ id, title, date: formatYearMonth(date) }));
+  return {
+    kind: 'node',
+    name,
+    run: `kubectl describe node ${name}`,
+    title: entries[0]?.org ?? name,
+    kv: [
+      { key: 'Labels', value: node.label },
+      ...(node.cordoned ? [{ key: 'Taints', value: 'SchedulingDisabled (past era)' }] : []),
+      { key: 'Pods', value: String(node.pods.length) },
+      { key: 'Awards', value: String(awards.length) },
+    ],
+    entries: entries.map(({ title, start, end, summary, highlights }) => ({
+      title,
+      range: span(start, end),
+      summary,
+      highlights,
+    })),
+    awards,
+    pods: node.pods.map(({ slug, phase }) => ({ slug, phase })),
+  };
+}
+
+function podView(snapshot: ClusterSnapshot, slug: string): PanelView | undefined {
+  const project = snapshot.projects.find((p) => p.slug === slug);
   if (!project) return undefined;
+  const { start, end, phase } = project;
+  const finished =
+    phase === 'Running'
+      ? 'still running'
+      : end === undefined || end === 'present'
+        ? undefined
+        : formatYearMonth(end);
   const links = [
     project.repo === undefined ? undefined : { label: 'Source on GitHub', href: project.repo },
     project.demo === undefined ? undefined : { label: 'Demo', href: project.demo },
   ].filter((link) => link !== undefined);
   return {
     kind: 'pod',
-    name: project.slug,
-    run,
+    name: slug,
+    run: `kubectl describe pod ${slug}`,
     title: project.name,
-    summary: project.summary,
-    phase: project.phase,
-    node: project.node,
-    range: project.start === undefined ? undefined : formatRange(project.start, project.end),
-    tech: project.tech,
-    links,
-  };
-}
-
-function aboutView({ profile, nodes, projects }: ClusterSnapshot): PanelView {
-  const cordoned = nodes.filter((node) => node.cordoned).length;
-  return {
-    kind: 'about',
-    run: 'kubectl cluster-info',
-    profile,
-    nodes: `${String(nodes.length - cordoned)} Ready, ${String(cordoned)} cordoned`,
-    pods: `${String(projects.length)} projects`,
+    prose: project.summary,
+    kv: [
+      { key: 'Node', value: project.node ?? '<none> (unscheduled)' },
+      { key: 'Status', value: phase },
+      ...(start === undefined
+        ? []
+        : [
+            { key: 'Started', value: formatYearMonth(start) },
+            ...(finished === undefined ? [] : [{ key: 'Finished', value: finished }]),
+          ]),
+      ...linksRow(links),
+    ],
+    skills: project.tech.map((tech) => ({ label: `skill=${tech.toLowerCase()}`, run: selectorRun(tech) })),
   };
 }
 
@@ -184,8 +228,12 @@ function componentView(name: string): PanelView | undefined {
     name: found.name,
     run: `kubectl describe pod ${found.name} -n ${KUBE_SYSTEM}`,
     title: found.short,
-    labels: [`component=${found.short}`, 'tier=control-plane'],
-    description: found.description,
+    kv: [
+      { key: 'Namespace', value: KUBE_SYSTEM },
+      { key: 'Status', value: 'Running' },
+      { key: 'Node', value: 'control-plane' },
+    ],
+    prose: found.description,
   };
 }
 
@@ -197,9 +245,12 @@ function certificateView(snapshot: ClusterSnapshot, id: string): PanelView | und
     name: id,
     run: `kubectl describe certificate ${id}`,
     title: found.name,
-    issuer: found.issuer,
-    status: found.status,
-    date: found.date === undefined ? undefined : formatYearMonth(found.date),
+    kv: [
+      { key: 'Issuer', value: found.issuer },
+      { key: 'Ready', value: found.status === 'in-progress' ? 'False (in progress)' : 'True' },
+      { key: 'Status', value: found.status },
+    ],
+    prose: 'Certificates sit on the control plane, the way cert-manager keeps them in a real cluster.',
   };
 }
 
@@ -211,11 +262,13 @@ function achievementView(snapshot: ClusterSnapshot, id: string): PanelView | und
     name: id,
     run: `kubectl describe achievement ${id}`,
     title: found.title,
-    org: found.org,
-    date: formatYearMonth(found.date),
-    node: found.node,
-    summary: found.summary,
-    link: found.link,
+    kv: [
+      { key: 'Org', value: found.org ?? '-' },
+      { key: 'Date', value: formatYearMonth(found.date) },
+      { key: 'Node', value: found.node ?? '-' },
+      ...linksRow(found.link === undefined ? [] : [{ label: linkLabel(found.link), href: found.link }]),
+    ],
+    prose: found.summary,
   };
 }
 
