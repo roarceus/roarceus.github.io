@@ -11,6 +11,7 @@ import { createClock } from '@/lib/scene/motion';
 import { objectCommand, sceneObjects, type SceneObject } from '@/lib/scene/objects';
 import { HEARTBEAT, heartbeats, packetPlan } from '@/lib/scene/packets';
 import { $reducedMotion } from '@/lib/state/motion';
+import { $panel, keepsCamera } from '@/lib/state/panel';
 import { $lastRun, runCommand } from '@/lib/state/run';
 import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
@@ -283,16 +284,19 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       // Home and empty ground (#143): the camera goes home and, if something is selected, the panel goes
       // back to the about view through `cluster-info`, so the terminal and the URL say so too.
       const showAbout = () => {
-        if ($selection.get() !== undefined) void runCommand('kubectl cluster-info', 'link');
+        if ($selection.get() !== undefined || $panel.get() !== undefined) {
+          void runCommand('kubectl cluster-info', 'link');
+        }
         if (!atHome) goHome();
       };
       const roots = new Map([...pickable(objects)].map(([object, key]) => [key, object]));
       const center = new Vector3();
       // A selection after the start glides to its object; the first view stays the home view.
       const stopFollow = $selection.listen((value) => {
-        // Cleared (the about panel): home, unless Home or the crumb already started that glide.
+        // Cleared: home, unless Home or the crumb already started that glide, or the panel's list
+        // keeps the camera (`top skills`, inventory §1).
         if (value === undefined) {
-          if (!atHome) goHome();
+          if (!atHome && !keepsCamera($panel.get()?.target)) goHome();
           return;
         }
         const root = roots.get(`${value.kind}:${value.name}`);

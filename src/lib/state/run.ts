@@ -1,9 +1,11 @@
 import { atom } from 'nanostores';
 
+import { panelEffect } from '@/lib/commands/effects';
 import { commandFor, execute } from '@/lib/commands/run';
 import type { CommandContext, CommandResult, Selection } from '@/lib/commands/types';
-import { parse } from '@/lib/parser/parse';
+import { parse, type ParsedCommand } from '@/lib/parser/parse';
 
+import { $panel } from './panel';
 import { $sceneFilter } from './scene';
 import { $selection } from './selection';
 import { $snapshot, snapshotSettled } from './snapshot-loader';
@@ -35,6 +37,7 @@ export function clearTerminal(): void {
   $terminal.setKey('entries', []);
   $terminal.setKey('announcement', '');
   $sceneFilter.set(undefined);
+  $panel.set(undefined);
   $selection.set(undefined);
 }
 
@@ -43,8 +46,10 @@ function pushHistory(input: string): void {
   if (input !== '' && history.at(-1) !== input) $terminal.setKey('history', [...history, input]);
 }
 
-/** The result, and whether the command reached the cluster (it parsed and names a known verb). */
-async function resultFor(input: string): Promise<{ result: CommandResult; sent: boolean }> {
+/** The result, its parsed command, and whether it reached the cluster (it parsed and names a known verb). */
+async function resultFor(
+  input: string,
+): Promise<{ result: CommandResult; sent: boolean; command?: ParsedCommand }> {
   if (input === '') return { result: { kind: 'lines', lines: [] }, sent: false };
   const parsed = parse(input);
   if (!parsed.ok) return { result: { kind: 'error', message: parsed.error }, sent: false };
@@ -54,7 +59,7 @@ async function resultFor(input: string): Promise<{ result: CommandResult; sent: 
     snapshot: $snapshot.get().data,
     now: new Date(),
   });
-  return { result, sent: commandFor(parsed.command) !== undefined };
+  return { result, sent: commandFor(parsed.command) !== undefined, command: parsed.command };
 }
 
 const append = (entry: Entry) => {
@@ -79,24 +84,21 @@ export function echoCancel(input: string): void {
 export async function runCommand(input: string, source: RunSource): Promise<void> {
   const trimmed = input.trim();
   pushHistory(trimmed);
-  const { result, sent } = await resultFor(trimmed);
+  const { result, sent, command } = await resultFor(trimmed);
   // Stage 6 analytics hook: every run passes here once, with its source.
   if (result.kind === 'action' && result.action === 'clear') {
     clearTerminal();
     return;
   }
-  if (result.kind === 'detail') {
-    $selection.set(result.target);
-    $sceneFilter.set(undefined);
-  }
-  if (result.kind === 'table' && result.filter) $sceneFilter.set(result.filter);
-  // `cluster-info`: the about panel, with nothing selected or lit.
-  if (result.kind === 'lines' && result.about) {
-    $selection.set(undefined);
-    $sceneFilter.set(undefined);
+  const entry: Entry = { id: nextId++, input: trimmed, source, result };
+  const effect = command && panelEffect(command, result, $snapshot.get().data);
+  if (effect) {
+    // The panel first: the scene reads it when the selection clears (`top skills` keeps the camera).
+    $panel.set(effect.panel && { target: effect.panel, id: entry.id });
+    $selection.set(effect.selection);
+    if (effect.filter !== 'keep') $sceneFilter.set(effect.filter === 'clear' ? undefined : effect.filter);
   }
 
-  const entry: Entry = { id: nextId++, input: trimmed, source, result };
   append(entry);
   $terminal.setKey('announcement', summarize(entry));
   if (sent) $lastRun.set({ id: entry.id, target: result.kind === 'detail' ? result.target : undefined });
