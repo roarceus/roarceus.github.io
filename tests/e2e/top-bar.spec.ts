@@ -44,6 +44,11 @@ for (const { path, view, viewHref } of PAGES) {
       );
     });
 
+    test('marks the view switch with a symbol', async ({ page }) => {
+      const nav = page.getByRole('banner').getByRole('navigation', { name: 'Site' });
+      await expect(nav.getByRole('link', { name: view, exact: true }).locator('svg')).toBeVisible();
+    });
+
     test('shows cluster status and version from 768px up', async ({ page }) => {
       const banner = page.getByRole('banner');
       const health = banner.getByText('All pods healthy', { exact: true });
@@ -76,6 +81,18 @@ for (const { path, view, viewHref } of PAGES) {
     });
   });
 }
+
+// No project is 360px wide, and it is the tightest width that isn't 320px.
+test('fits on one row at 360px @dashboard', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  for (const path of ['./', 'plain/']) {
+    await page.goto(path);
+    await page.evaluate(() => document.fonts.ready);
+    const nav = await page.getByRole('navigation', { name: 'Site' }).boundingBox();
+    const home = await page.getByRole('banner').getByRole('link').first().boundingBox();
+    expect(nav?.y ?? 0, path).toBeLessThan((home?.y ?? 0) + (home?.height ?? 0));
+  }
+});
 
 test('thickens the link underline on hover and keyboard focus', async ({ page }) => {
   await page.goto('plain/');

@@ -192,7 +192,8 @@ hidden until they ship.
 I answered the open questions after the first review of this audit; ADR 0007 exceptions 6 to 8 record
 the ones that differ from the concept.
 
-1. **Resume stays** in the top bar (SPEC §4's always-visible control), the only top bar difference.
+1. **Resume stays** in the top bar (SPEC §4's always-visible control), and the view switch
+   keeps its symbol (2026-12-03; P2 had dropped it). These are the only top bar differences.
 2. **Drop the chrome the concept lacks:** the Home button, the stage header row, the top bar's `Open to
 work` pill, Copy link, and the panel's version footer (About, Esc, and the crumb go home; the address
    bar has the `?run=` URL; the version is in the top bar).

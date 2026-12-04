@@ -51,8 +51,8 @@ Exceptions, and only these (6 to 8 were decided after review, the same day):
    static pods. It heartbeats like every node and serves `logs updates`. Cordoned nodes keep a fainter
    heartbeat (`Ready,SchedulingDisabled` means the kubelet still reports), and `rollout restart` brings
    the new pod up before the old one stops, as a rolling update does. The concept's output lines stay.
-8. **Small product calls** (gap audit §8): Resume stays in the top bar; the boot is skipped on repeat
-   visits within a session; shipped commands the concept lacks keep working.
+8. **Small product calls** (gap audit §8): Resume stays in the top bar; the view switch there has a symbol
+   (added 2026-12-03); the boot is skipped on repeat visits within a session; shipped commands the concept lacks keep working.
 
 ## Alternatives considered
 
