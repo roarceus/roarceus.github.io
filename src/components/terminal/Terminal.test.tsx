@@ -297,6 +297,23 @@ describe('Terminal', () => {
     });
   });
 
+  it('keeps both maps in step with the selection: the wide one and the upright one', () => {
+    const maps = ['wide', 'upright'].map((arrangement) => {
+      const map = document.createElement('div');
+      map.dataset.clusterMap = arrangement;
+      const pod = document.createElement('a');
+      pod.dataset.object = 'pod:asktrace';
+      map.append(pod);
+      document.body.append(map);
+      return map;
+    });
+    setup();
+    $selection.set({ kind: 'pod', name: 'asktrace' });
+    for (const map of maps) expect(map.querySelector('[data-selected]')).not.toBeNull();
+    for (const map of maps) map.remove();
+    $selection.set(undefined);
+  });
+
   it('opens port-forward targets in a new tab', async () => {
     const open = vi.fn();
     vi.stubGlobal('open', open);

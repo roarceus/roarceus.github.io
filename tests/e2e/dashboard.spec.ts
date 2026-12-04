@@ -65,11 +65,12 @@ test.describe('cluster dashboard @dashboard', () => {
     await expect(stage.locator('[data-object][aria-current]')).toHaveCount(0);
     await expect(stage.locator('[data-object][data-selected]')).toHaveCount(0);
     // Side projects run on the personal node; only pending projects are unscheduled (stage-4 §7).
-    await expect(stage.locator('[data-object="node:personal"]')).toBeVisible();
+    await expect(stage.locator('[data-object="node:personal"]:visible')).toBeVisible();
   });
 
   test('draws every kind of object on the map, cordoned eras included', async ({ page }) => {
-    test.skip(isMobile(page), 'phones keep the cards');
+    // On phones the map is in cluster mode.
+    if (isMobile(page)) await page.goto('./#cluster');
     const stage = page.getByRole('region', { name: 'Cluster map' });
     await expect(stage.getByRole('link', { name: 'node mumbai, cordoned, 6 pods' })).toBeVisible();
     await expect(
@@ -80,23 +81,23 @@ test.describe('cluster dashboard @dashboard', () => {
     }
     await expect(stage.getByRole('link', { name: 'certificate cka', exact: true })).toBeVisible();
     await expect(stage.getByRole('link', { name: 'achievement star-award' })).toBeVisible();
-    const box = await stage.locator('[data-cluster-map]').boundingBox();
+    const box = await stage.locator('[data-cluster-map]:visible').boundingBox();
     expect(box?.height ?? 0, 'the map is not an empty box').toBeGreaterThan(80);
   });
 
   test('runs a map object in place, keeps the page, and follows the selection', async ({ page }) => {
-    test.skip(isMobile(page), 'phones keep the cards');
+    test.skip(isMobile(page), 'a tap on a phone opens the plain view (#177)');
     const stage = page.getByRole('region', { name: 'Cluster map' });
     // Clicks run in place once the terminal has hydrated (before that, they are plain links).
     await expect(page.getByRole('textbox', { name: 'Command' })).toBeVisible();
-    const pod = stage.locator('[data-object="pod:asktrace"]');
+    const pod = stage.locator('[data-object="pod:asktrace"]:visible');
     await pod.click();
     await expect(page.getByRole('log', { name: 'Terminal output' })).toContainText(
       'kubectl describe pod asktrace',
     );
     expect(new URL(page.url()).pathname, 'stays on the page').toMatch(/\/$/);
     await expect(pod).toHaveAttribute('aria-current', 'true');
-    await expect(stage.locator('[data-object="node:mastercontrol"]')).not.toHaveAttribute(
+    await expect(stage.locator('[data-object="node:mastercontrol"]:visible')).not.toHaveAttribute(
       'aria-current',
       'true',
     );
@@ -105,8 +106,8 @@ test.describe('cluster dashboard @dashboard', () => {
     await input.fill('kubectl get pods -l skill=kafka -n projects');
     await input.press('Enter');
     await expect(stage.getByText('label selector: skill=kafka (Esc to clear)')).toBeVisible();
-    await expect(stage.locator('[data-object="pod:asktrace"]')).not.toHaveAttribute('data-dimmed');
-    await expect(stage.locator('[data-object="pod:safehaven"]')).toHaveAttribute('data-dimmed', '');
+    await expect(stage.locator('[data-object="pod:asktrace"]:visible')).not.toHaveAttribute('data-dimmed');
+    await expect(stage.locator('[data-object="pod:safehaven"]:visible')).toHaveAttribute('data-dimmed', '');
   });
 
   test('opens the details on the about panel (cluster-info), location included', async ({ page }) => {
@@ -138,7 +139,7 @@ test.describe('cluster dashboard @dashboard', () => {
       const details = page.getByRole('region', { name: 'Details' });
       const input = page.getByRole('textbox', { name: 'Command' });
       await expect(input).toBeVisible();
-      const node = stage.locator('[data-object="node:mastercontrol"]');
+      const node = stage.locator('[data-object="node:mastercontrol"]:visible');
       await input.fill('kubectl describe node mastercontrol');
       await input.press('Enter');
       await expect(details.getByText('describe node/mastercontrol')).toBeVisible();
@@ -153,7 +154,7 @@ test.describe('cluster dashboard @dashboard', () => {
   test('shows a component, a certificate, and an achievement in the details when clicked', async ({
     page,
   }) => {
-    test.skip(isMobile(page), 'phones keep the cards');
+    test.skip(isMobile(page), 'a tap on a phone opens the plain view (#177)');
     await expect(page.getByRole('textbox', { name: 'Command' })).toBeVisible();
     const stage = page.getByRole('region', { name: 'Cluster map' });
     const details = page.getByRole('region', { name: 'Details' });
@@ -162,7 +163,7 @@ test.describe('cluster dashboard @dashboard', () => {
       ['certificate:cka', 'describe certificate/cka', /Certified Kubernetes Administrator/],
       ['achievement:labs-intern-award', 'describe achievement/labs-intern-award', /Labs Intern Award/],
     ] as const) {
-      await stage.locator(`[data-object="${key}"]`).click();
+      await stage.locator(`[data-object="${key}"]:visible`).click();
       await expect(details.getByText(head, { exact: true })).toBeVisible();
       await expect(details.getByRole('heading', { name: heading, exact: true })).toBeVisible();
     }
@@ -201,6 +202,42 @@ test.describe('cluster dashboard @dashboard', () => {
     await page.evaluate(() => document.fonts.ready);
     expect(await stage.boundingBox()).toEqual(before);
   });
+
+  // ADR 0008: held upright, the nodes stand in two columns.
+  for (const [viewport, arrangement] of [
+    [{ width: 320, height: 640 }, 'upright'],
+    [{ width: 375, height: 812 }, 'upright'],
+    [{ width: 768, height: 1024 }, 'upright'],
+    [{ width: 844, height: 390 }, 'wide'],
+    [{ width: 1024, height: 1366 }, 'wide'],
+  ] as const) {
+    test(`draws the ${arrangement} map at ${String(viewport.width)}x${String(viewport.height)}`, async ({
+      page,
+    }) => {
+      test.skip(!test.info().project.name.endsWith('-1280'), 'runs in the 1280px project');
+      await page.setViewportSize(viewport);
+      await page.goto('./#cluster');
+      const map = page.locator('[data-cluster-map]:visible');
+      await expect(map).toHaveAttribute('data-cluster-map', arrangement);
+      const names = await map.locator('.name').evaluateAll((els) =>
+        els.map((el) => {
+          const { left, right, top, bottom } = el.getBoundingClientRect();
+          return { name: el.textContent.trim(), left, right, top, bottom };
+        }),
+      );
+      expect(names.length).toBeGreaterThan(1);
+      for (const a of names) {
+        expect(a.left, a.name).toBeGreaterThanOrEqual(0);
+        expect(a.right, a.name).toBeLessThanOrEqual(viewport.width);
+        const over = names.filter(
+          (b) => a !== b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom,
+        );
+        expect(over, `nothing over ${a.name}`).toEqual([]);
+      }
+      await expectNoHorizontalOverflow(page);
+      await expectNoSeriousA11yViolations(page);
+    });
+  }
 
   test('launches and leaves cluster mode on phones', async ({ page }) => {
     test.skip(!isMobile(page), 'cluster mode is the phone layout');
@@ -308,16 +345,15 @@ test.describe('cluster dashboard without JavaScript @dashboard', () => {
   });
 
   test('links every map object to the plain view', async ({ page }) => {
-    test.skip(isMobile(page), 'phones keep the cards');
-    await page.goto('./');
+    await page.goto(isMobile(page) ? './#cluster' : './');
     const stage = page.getByRole('region', { name: 'Cluster map' });
-    const href = (object: string) => stage.locator(`[data-object="${object}"]`).getAttribute('href');
+    const href = (object: string) => stage.locator(`[data-object="${object}"]:visible`).getAttribute('href');
     expect(await href('pod:asktrace')).toMatch(/\/projects\/asktrace\/$/);
     expect(await href('node:mastercontrol')).toMatch(/\/plain\/#experience$/);
     expect(await href('certificate:cka')).toMatch(/\/plain\/#certifications$/);
     expect(await href('achievement:star-award')).toMatch(/\/plain\/#awards$/);
     expect(await href('component:etcd-control-plane')).toMatch(/\/plain\/$/);
-    await stage.locator('[data-object="pod:asktrace"]').click();
+    await stage.locator('[data-object="pod:asktrace"]:visible').click();
     await expect(page).toHaveURL(/\/projects\/asktrace\/$/);
   });
 });

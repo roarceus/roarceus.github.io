@@ -46,29 +46,53 @@ const PLATFORM_TOP = 0.35;
 /** `CKA in-progress`: the short name in the certificate's title, else its id. */
 const certText = ({ id, name, status }: ClusterSnapshot['certifications'][number]) =>
   `${/\((\w+)\)/.exec(name)?.[1] ?? id} ${status}`;
+
+interface Spot {
+  at: readonly [number, number];
+  radius: number;
+}
+/** Where the nodes stand: around the control plane, or in two columns on an upright phone. */
+export type Arrangement = 'wide' | 'upright';
 /**
- * The concept's platforms (its `LAYOUT`), taken in recency order, as [x, z]. `personal` is ours (ADR
- * 0007, exception 1) and has the free spot at the back left. More nodes than spots, or one that outgrew
- * its spot, and every node goes on the rings below instead.
+ * Platforms as [x, z], taken in recency order. `wide` is the concept's (its `LAYOUT`); `personal` is ours
+ * (ADR 0007, exception 1) and has the free spot at the back left. `upright` is ours too (ADR 0008). More
+ * nodes than spots, or one that outgrew its spot, and every node goes on the rings below instead.
  */
-const SPOTS = {
-  live: [
-    { at: [-10, 3.5], radius: 4.2 },
-    { at: [7, -8], radius: 4.2 },
-    { at: [8.5, 6.5], radius: 4.2 },
-  ],
-  personal: [{ at: [-7, -8.5], radius: 4.2 }],
-  past: [
-    { at: [-19, -10], radius: 3.2 },
-    { at: [-6, -18], radius: 2.6 },
-  ],
-} as const;
+const SPOTS: Record<Arrangement, Record<'live' | 'personal' | 'past', readonly Spot[]>> = {
+  wide: {
+    live: [
+      { at: [-10, 3.5], radius: 4.2 },
+      { at: [7, -8], radius: 4.2 },
+      { at: [8.5, 6.5], radius: 4.2 },
+    ],
+    personal: [{ at: [-7, -8.5], radius: 4.2 }],
+    past: [
+      { at: [-19, -10], radius: 3.2 },
+      { at: [-6, -18], radius: 2.6 },
+    ],
+  },
+  upright: {
+    live: [
+      { at: [-5.3, 10.2], radius: 4.2 },
+      { at: [5.3, -10.2], radius: 4.2 },
+      { at: [5.3, 10.2], radius: 4.2 },
+    ],
+    personal: [{ at: [-5.3, -10.2], radius: 4.2 }],
+    past: [
+      { at: [5.3, -19.6], radius: 3.2 },
+      { at: [-5.3, -19.6], radius: 2.6 },
+    ],
+  },
+};
 /** The least clear space between platforms on the spots (the concept's closest pair has 1.59). */
 const SPOT_GAP = 1.5;
 /** The back left corner, where no component hides it from the home view. */
 const CONTROL_PLANE_KUBELET: Vec3 = [-3.5, 0.6, -2];
-/** The first unscheduled pod and the step to the next, as in the concept. */
-const UNSCHEDULED = { at: [5.2, 3.2, -4.8], step: [1.5, -0.4] } as const;
+/** The first unscheduled pod and the step to the next: the concept's, or beside the upright control plane. */
+const UNSCHEDULED = {
+  wide: { at: [5.2, 3.2, -4.8], step: [1.5, -0.4] },
+  upright: { at: [6.2, 3.2, 0.6], step: [1.5, -0.4] },
+} as const;
 /** The rings: the most recent node to the right and behind, past eras to the left. */
 const FIRST_ANGLE = -50;
 const CORDONED_ANGLE = -165;
@@ -150,9 +174,10 @@ interface Plate {
 }
 type Placed = Plate & { x: number; z: number };
 
-/** Today's nodes on the concept's spots; undefined when there are too many, or two would touch. */
-function onSpots(plates: Plate[]): Placed[] | undefined {
-  const free = { live: [...SPOTS.live], personal: [...SPOTS.personal], past: [...SPOTS.past] };
+/** Today's nodes on the arrangement's spots; undefined when there are too many, or two would touch. */
+function onSpots(plates: Plate[], arrangement: Arrangement): Placed[] | undefined {
+  const { live, personal, past } = SPOTS[arrangement];
+  const free = { live: [...live], personal: [...personal], past: [...past] };
   const placed: Placed[] = [];
   for (const plate of plates) {
     const { cordoned, role } = plate.node;
@@ -204,9 +229,9 @@ function onRings(plates: Plate[]): Placed[] {
   ];
 }
 
-export function sceneLayout(snapshot: ClusterSnapshot): SceneLayout {
+export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement = 'wide'): SceneLayout {
   const plates = snapshot.nodes.map((node) => ({ node, ...platform(node.pods.length, node.cordoned) }));
-  const placed = onSpots(plates) ?? onRings(plates);
+  const placed = onSpots(plates, arrangement) ?? onRings(plates);
 
   const layout: SceneLayout = {
     nodes: [],
@@ -282,8 +307,8 @@ export function sceneLayout(snapshot: ClusterSnapshot): SceneLayout {
   }
 
   // Pending pods float in a row behind the scheduler, waiting for a node.
-  const [ux, uy, uz] = UNSCHEDULED.at;
-  const [dx, dz] = UNSCHEDULED.step;
+  const [ux, uy, uz] = UNSCHEDULED[arrangement].at;
+  const [dx, dz] = UNSCHEDULED[arrangement].step;
   snapshot.unscheduled.forEach((pod, i) => {
     const position = vec(ux + i * dx, uy, uz + i * dz);
     layout.pods.push({ slug: pod.slug, node: undefined, position, size: 1, phase: pod.phase, faded: false });

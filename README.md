@@ -76,13 +76,13 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
 
 ### The cluster map (Stage 4, in previews)
 
-- **From 768px:** a 2D map drawn from the same layout the 3D scene will use: the control plane in the
+- **Layout:** a 2D map drawn from the same layout as the 3D scene: the control plane in the
   middle, nodes around it sized to their pods, past eras faded and cordoned at the back left, certificates
   and achievements as markers, Pending pods behind the scheduler.
 - **Clicking:** every object runs its `describe` in place; without JavaScript it links to the plain view.
 - **In sync:** the selection follows any command, click, or link, and `get pods -l skill=<name>` dims the
   pods that didn't use it.
-- **Phones** keep the node cards.
+- **Phones held upright** get the nodes in two columns. Until the new phone page ships, a tap there opens the plain view.
 - **3D scene (behind the `cluster3d` flag):** from 900px wide with WebGL2 ([ADR 0008](docs/adr/0008-3d-at-every-size.md)), the scene loads lazily and draws
   the static cluster (platforms, control plane, pods, certificate and award markers) from the same layout
   as the map, then the map fades out. The selection and the skill filter light the same objects as on the

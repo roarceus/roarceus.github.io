@@ -75,7 +75,7 @@ test.describe('3D scene loader @dashboard', () => {
     await expect(stage.locator('[data-scene3d] canvas')).toHaveAttribute('aria-hidden', 'true');
     // The scene drew the cluster, so the map fades out and leaves the tab order (Task 7).
     await expect(stage).toHaveAttribute('data-renderer', 'webgl');
-    await expect(stage.locator('[data-cluster-map]')).toBeHidden();
+    await expect(stage.locator('[data-cluster-map="wide"]')).toBeHidden();
     await expectNoHorizontalOverflow(page);
     expect(await page.evaluate(() => document.scrollingElement?.scrollHeight ?? 0)).toBeLessThanOrEqual(700);
   });
@@ -114,7 +114,7 @@ test.describe('3D scene loader @dashboard', () => {
     await expect(stage).toHaveAttribute('data-scene3d', 'ready');
     await context(page, 'loseContext');
     await expect(stage).toHaveAttribute('data-renderer', 'svg');
-    await expect(stage.locator('[data-cluster-map]')).toBeVisible();
+    await expect(stage.locator('[data-cluster-map="wide"]')).toBeVisible();
     const notice = stage.locator('[data-scene-notice]');
     await expect(notice).toContainText('The 3D view lost its graphics context.');
     await expect(notice.getByRole('button', { name: 'Try 3D again' })).toBeVisible();
@@ -150,7 +150,7 @@ test.describe('3D scene loader @dashboard', () => {
     const stage = page.getByRole('region', { name: 'Cluster map' });
     await expect(stage).toHaveAttribute('data-scene3d', 'ready');
     // Nothing selected at first (the about panel, #143), as on the map.
-    await expect(stage.locator('[data-cluster-map] [data-object][data-selected]')).toHaveCount(0);
+    await expect(stage.locator('[data-cluster-map="wide"] [data-object][data-selected]')).toHaveCount(0);
     expect((await sceneState(page))?.selected).toBeUndefined();
     await run(page, 'kubectl describe pod asktrace');
     await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
@@ -158,7 +158,7 @@ test.describe('3D scene loader @dashboard', () => {
     const mapDimmed = async () =>
       (
         await stage
-          .locator('[data-cluster-map] [data-object^="pod:"][data-dimmed]')
+          .locator('[data-cluster-map="wide"] [data-object^="pod:"][data-dimmed]')
           .evaluateAll((els) =>
             els.map((el) => (el as HTMLElement).dataset.object?.slice('pod:'.length) ?? ''),
           )
@@ -180,7 +180,7 @@ test.describe('3D scene loader @dashboard', () => {
     await page.setViewportSize({ width: 880, height: 700 });
     await expect(stage.locator('[data-scene3d]')).toHaveCount(0);
     await expect(stage).toHaveAttribute('data-renderer', 'svg');
-    await expect(stage.locator('[data-object="pod:asktrace"]')).toHaveAttribute('data-selected', '');
+    await expect(stage.locator('[data-object="pod:asktrace"]:visible')).toHaveAttribute('data-selected', '');
     await expect(stage.locator('[data-scene-notice]')).toBeHidden();
     await expectNoHorizontalOverflow(page);
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -201,7 +201,7 @@ test.describe('3D scene loader @dashboard', () => {
         window.__scene3d?.stop();
       });
       await expect(stage.locator('[data-scene3d]')).toHaveCount(0);
-      await expect(stage.locator('[data-cluster-map]')).toBeVisible();
+      await expect(stage.locator('[data-cluster-map="wide"]')).toBeVisible();
       await page.evaluate(() => {
         window.__scene3d?.start();
       });
@@ -362,7 +362,7 @@ test.describe('3D scene loader @dashboard', () => {
     await page.keyboard.press('Escape');
     await expect(about).toBeVisible();
     await expect.poll(async () => (await sceneState(page))?.selected).toBeUndefined();
-    await expect(stage.locator('[data-cluster-map] [data-object][data-selected]')).toHaveCount(0);
+    await expect(stage.locator('[data-cluster-map="wide"] [data-object][data-selected]')).toHaveCount(0);
   });
 
   test('reaches every object from the keyboard list and runs its command with Enter', async ({ page }) => {
@@ -372,7 +372,7 @@ test.describe('3D scene loader @dashboard', () => {
     // Hidden from sight until it has focus, one Tab stop, and one button per object on the map.
     expect((await toolbar.boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
     const keysOf = (els: Element[]) => els.map((el) => el.getAttribute('data-object'));
-    const mapObjects = await stage.locator('[data-cluster-map] [data-object]').evaluateAll(keysOf);
+    const mapObjects = await stage.locator('[data-cluster-map="wide"] [data-object]').evaluateAll(keysOf);
     const firstKey = mapObjects[0];
     expect(await buttons.evaluateAll(keysOf)).toEqual(mapObjects);
     await buttons.first().focus();
@@ -629,7 +629,7 @@ test.describe('3D scene loader @dashboard', () => {
     const state = await sceneState(page);
     const mapLit = (
       await stage
-        .locator('[data-cluster-map] [data-object^="pod:"]:not([data-dimmed])')
+        .locator('[data-cluster-map="wide"] [data-object^="pod:"]:not([data-dimmed])')
         .evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.object?.slice('pod:'.length) ?? ''))
     ).sort();
     expect(state?.lit).toEqual(mapLit);
@@ -690,7 +690,7 @@ test.describe('3D scene loader @dashboard', () => {
   test('labels the nodes, the selection, and the hover without overlap at 1024x700', async ({ page }) => {
     const stage = await drawn(page, { width: 1024, height: 700 });
     const nodes = await stage
-      .locator('[data-cluster-map] [data-object^="node:"]')
+      .locator('[data-cluster-map="wide"] [data-object^="node:"]')
       .evaluateAll((els) => els.map((el) => el.getAttribute('data-object')));
     // At home every node name shows, and the pod tags wait for a hover, focus, or selection.
     await expect
@@ -806,7 +806,7 @@ test.describe('3D scene loader @dashboard', () => {
       const stage = page.getByRole('region', { name: 'Cluster map' });
       await expect(stage.locator('[data-scene3d]')).toHaveCount(0);
       await expect(stage).not.toHaveAttribute('data-scene3d');
-      await expect(stage.locator('[data-cluster-map]')).toBeVisible();
+      await expect(stage.locator('[data-cluster-map="wide"]')).toBeVisible();
     });
   });
 });

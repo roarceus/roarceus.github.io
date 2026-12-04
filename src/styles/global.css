@@ -96,6 +96,9 @@
  */
 @custom-variant desk (@media screen and (min-width: 56.25rem));
 
+/* Phones and tablets held upright, where the nodes stand in two columns (ADR 0008). */
+@custom-variant upright (@media (width < 56.25rem) and (orientation: portrait));
+
 @layer base {
   /* A page that fills the window (BaseLayout `fill`): the top bar, then main takes the rest, and the
      parts inside scroll in their own boxes. dvh follows mobile browser bars; vh is the fallback. */
