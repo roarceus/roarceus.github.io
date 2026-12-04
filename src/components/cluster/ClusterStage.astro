@@ -1,26 +1,19 @@
 ---
-// The cluster stage (design doc §4.6): a fixed slot that holds the node cards on phones, the SVG map
-// from 768px (stage-4 Task 4), and later the WebGL scene (data-renderer), so swapping the renderer
-// never moves the layout. Built from content only. Scene colors (--scene-*) are allowed here (ADR 0002).
+// The cluster stage (design doc §4.6): a fixed slot that holds the SVG map (stage-4 Task 4) and later the
+// WebGL scene (data-renderer), so swapping the renderer never moves the layout. Built from content only.
+// Scene colors (--scene-*) are allowed here (ADR 0002).
 import ClusterMap from '@/components/cluster/ClusterMap.astro';
 import { button, focusRing } from '@/components/ui/recipes';
-import StatusPill from '@/components/ui/StatusPill.astro';
-import type { ClusterNode, Pod } from '@/lib/content/cluster';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
-import { url } from '@/lib/utils/url';
 
 interface Props {
-  nodes: readonly ClusterNode[];
-  unscheduled: readonly Pod[];
   /** Everything on the map, cordoned eras included. */
   snapshot: ClusterSnapshot;
   /** Grid placement from the page. */
   class?: string;
 }
 
-const { nodes, unscheduled, snapshot, class: className } = Astro.props;
-const section = (role: ClusterNode['role']) => (role === 'education' ? 'education' : 'experience');
-const phase = (pod: Pod) => pod.phase.toLowerCase() as 'running' | 'pending' | 'completed';
+const { snapshot, class: className } = Astro.props;
 const LEGEND = [
   ['Completed', 'bg-status-completed'],
   ['Running', 'bg-status-running'],
@@ -29,31 +22,31 @@ const LEGEND = [
   ['Award, cert', 'bg-gold'],
   ['request', 'bg-(--scene-packet)'],
 ] as const;
-const podLink = `link ${focusRing} inline-flex min-h-11 items-center break-all font-mono text-sm`;
 ---
 
 <section
   aria-label="Cluster map"
   data-renderer="svg"
   class:list={[
-    'relative flex min-h-[24rem] flex-col rounded-lg border border-border bg-(--scene-bg) desk:min-h-0 desk:rounded-none desk:border-0',
+    'relative flex min-h-[24rem] flex-col rounded-lg border border-border bg-(--scene-bg) upright:min-h-[75svh] desk:min-h-0 desk:rounded-none desk:border-0',
     className,
   ]}
 >
-  <!-- The concept's crumbs and filter line, over the map's corner in 2D and 3D; above the cards on phones. -->
+  <!-- The concept's crumbs and filter line, over the map's corner in 2D and 3D. -->
   <div
     data-scene-overlay
-    class="pointer-events-none z-sticky px-4 pt-3 font-mono text-panel text-text-muted scene-text md:absolute md:top-3 md:left-3.5 md:p-0"
+    class="pointer-events-none absolute top-3 left-3.5 z-sticky font-mono text-panel text-text-muted scene-text"
   >
     <h2 id="cluster-heading" tabindex="-1" class:list={['text-panel font-normal', focusRing]}>
-      <span class="font-medium text-text max-md:hidden">sohan-cluster</span> namespace: career
+      <span class="font-medium text-text">sohan-cluster</span> namespace: career
     </h2>
     <p data-map-filter hidden class="mt-2 text-cfg max-md:hidden"></p>
   </div>
 
   <!-- The 3D scene mounts in this slot under the map (stage-4 Task 6, scene3d/load.ts). -->
-  <div data-scene-slot class="relative hidden min-h-0 flex-1 md:block">
-    <ClusterMap snapshot={snapshot} />
+  <div data-scene-slot class="relative min-h-0 flex-1">
+    <ClusterMap snapshot={snapshot} arrangement="wide" />
+    <ClusterMap snapshot={snapshot} arrangement="upright" />
     <!--
       Shown when the 3D scene falls back to the map (stage-4 design doc §10); scene3d/load.ts fills it.
       Silent itself: the terminal's live region announces it once. Under the crumbs and the filter line.
@@ -69,57 +62,6 @@ const podLink = `link ${focusRing} inline-flex min-h-11 items-center break-all f
       </button>
     </div>
   </div>
-
-  <!-- Phones keep the cards (Stage 4 doesn't change the phone layout). -->
-  <ul role="list" aria-label="Nodes" class="grid flex-1 content-start gap-3 p-4 sm:grid-cols-2 md:hidden">
-    {nodes.map((node) => (
-      <li
-        data-card={node.name}
-        class="flex flex-col gap-2 rounded-lg border border-(--scene-platform-edge) bg-(--scene-platform) p-4"
-      >
-        <p class="flex flex-wrap items-center justify-between gap-2">
-          <a href={url(`plain/#${section(node.role)}`)} class:list={[podLink, 'font-semibold text-text']}>
-            {node.name}
-          </a>
-          <StatusPill status="running" label="Ready" />
-        </p>
-        <p class="font-mono text-xs text-text">
-          role={node.role}
-          <span class="sr-only">, {node.label}</span>
-        </p>
-        {node.pods.length > 0 ? (
-          <ul role="list" aria-label={`Pods on ${node.name}`} class="flex flex-col">
-            {node.pods.map((pod) => (
-              <li class="flex flex-wrap items-center justify-between gap-x-2">
-                <a href={url(`projects/${pod.slug}/`)} class={podLink}>
-                  {pod.slug}
-                </a>
-                <StatusPill status={phase(pod)} />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p class="font-mono text-xs text-text">No pods</p>
-        )}
-      </li>
-    ))}
-  </ul>
-
-  {unscheduled.length > 0 && (
-    <div class="border-t border-border px-4 py-3 md:hidden">
-      <p class="font-mono text-xs text-text-muted">unscheduled</p>
-      <ul role="list" aria-label="Unscheduled pods" class="flex flex-wrap gap-x-6">
-        {unscheduled.map((pod) => (
-          <li class="flex items-center gap-2">
-            <a href={url(`projects/${pod.slug}/`)} class={podLink}>
-              {pod.slug}
-            </a>
-            <StatusPill status={phase(pod)} />
-          </li>
-        ))}
-      </ul>
-    </div>
-  )}
 
   <!-- On the one-screen layout the legend floats over the scene's corner, as in the concept. -->
   <ul

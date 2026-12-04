@@ -194,7 +194,8 @@ test.describe('contact form without JavaScript', () => {
     });
     await page.goto('./plain/#contact');
     await fillValid(page);
-    await form(page).getByRole('button', { name: 'Send message' }).click();
+    // Enter, not a click: WebKit can lose a click while late fonts still move the page. Other tests click it.
+    await form(page).getByRole('button', { name: 'Send message' }).press('Enter');
     await expect.poll(() => body).toContain('name=Ada+Lovelace');
     const params = new URLSearchParams(body);
     expect(params.get('email')).toBe('ada@example.com');

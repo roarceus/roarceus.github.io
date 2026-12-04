@@ -27,7 +27,7 @@ import { url } from '@/lib/utils/url';
 const dashboard = isEnabled('clusterDashboard');
 const { data: profile } = await getProfile();
 const cluster = dashboard ? await getCluster() : undefined;
-// The Stage 2 cards show live nodes; cordoned eras join the map in Stage 4 (the 2D map, Task 4).
+// The phone home lists the roles on live nodes.
 const liveNodes = cluster?.nodes.filter((node) => !node.cordoned) ?? [];
 const onMap = new Set(liveNodes.map((node) => node.name));
 // The terminal's data file, content-hashed (stage-3 design §5.1); preloaded so the first command
@@ -128,12 +128,7 @@ const roles = dashboard ? (await getExperience()).filter(({ data }) => onMap.has
             {profile.openToWork && <StatusPill status="running" label="Open to work" />}
           </p>
         </div>
-        <ClusterStage
-          nodes={liveNodes}
-          unscheduled={cluster.unscheduled}
-          snapshot={terminal.snapshot}
-          class="desk:col-start-1 desk:row-start-1"
-        />
+        <ClusterStage snapshot={terminal.snapshot} class="desk:col-start-1 desk:row-start-1" />
         <!-- From 900px wide the panel sits beside the scene, above the full-width terminal (the concept's grid). -->
         <div
           data-panel-column

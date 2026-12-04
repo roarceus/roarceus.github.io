@@ -103,6 +103,42 @@ describe('sceneLayout', () => {
     });
   });
 
+  it('stands the nodes in two columns on the upright spots, around the control plane', () => {
+    const { nodes } = sceneLayout(snapshot(), 'upright');
+    expect(Object.fromEntries(nodes.map((n) => [n.name, n.position]))).toEqual({
+      northeastern: [-5.3, 0, 10.2],
+      mastercontrol: [5.3, 0, -10.2],
+      capgemini: [5.3, 0, 10.2],
+      personal: [-5.3, 0, -10.2],
+      mumbai: [5.3, 0, -19.6],
+      'sparks-foundation': [-5.3, 0, -19.6],
+    });
+  });
+
+  it('keeps the upright platforms apart, and taller than wide', () => {
+    const { nodes } = sceneLayout(snapshot(), 'upright');
+    for (const a of nodes) {
+      expect(flat(a.position)).toBeGreaterThan(a.radius + 4.8);
+      for (const b of nodes) {
+        if (a !== b) expect(dist(a.position, b.position)).toBeGreaterThan(a.radius + b.radius);
+      }
+    }
+    const span = (axis: 0 | 2) =>
+      Math.max(...nodes.map((n) => n.position[axis] + n.radius)) -
+      Math.min(...nodes.map((n) => n.position[axis] - n.radius));
+    expect(span(2)).toBeGreaterThan(span(0) * 1.5);
+  });
+
+  it('keeps Pending pods off the upright nodes and their names', () => {
+    const { nodes, pods } = sceneLayout(snapshot(), 'upright');
+    const pending = pods.find((pod) => pod.node === undefined);
+    if (!pending) throw new Error('no pending pod');
+    for (const n of nodes) {
+      const apart = Math.hypot(n.position[0] - pending.position[0], n.position[2] - pending.position[2]);
+      expect(apart - n.radius, n.name).toBeGreaterThan(3);
+    }
+  });
+
   it('rings the nodes by recency, past eras further out, once there are more than the spots hold', () => {
     const { nodes } = sceneLayout(snapshot([node('new-job', 2), ...TODAY]));
     const live = nodes.filter((n) => !n.cordoned);

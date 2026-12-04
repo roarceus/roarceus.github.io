@@ -2,23 +2,28 @@
 // The 2D cluster map (design doc stage-4 §5, Task 4): the scene layout seen from above with a slight
 // tilt, drawn as SVG from content at build time. Every object is a real link to its plain-view
 // section; with JavaScript, the page's delegated listener runs its `data-run` command in place and
-// map-sync marks the selection and the skill filter. Scene colors (--scene-*) are allowed here.
+// map-sync marks the selection and the skill filter. The page holds one map per arrangement and CSS
+// shows the one that fits, so it works without JavaScript. Scene colors (--scene-*) are allowed here.
 import { plainHref } from '@/lib/commands/fallback';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
-import { sceneLayout, type Vec3 } from '@/lib/scene/layout';
+import { sceneLayout, type Arrangement, type Vec3 } from '@/lib/scene/layout';
 import { sceneObjects } from '@/lib/scene/objects';
 import { url } from '@/lib/utils/url';
 
 interface Props {
   snapshot: ClusterSnapshot;
+  arrangement: Arrangement;
 }
 
-const { snapshot } = Astro.props;
-const layout = sceneLayout(snapshot);
+const { snapshot, arrangement } = Astro.props;
+const layout = sceneLayout(snapshot, arrangement);
 const base = url('');
 
-/** Depth is squashed so the map reads as the 3D camera's view from above and in front. */
-const TILT = 0.45;
+/**
+ * Depth is squashed so the map reads as the 3D camera's view from above and in front; less on a phone,
+ * which has the height to spare.
+ */
+const TILT = arrangement === 'upright' ? 0.75 : 0.45;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 // Height lifts things up the screen, so floating Pending pods sit above the control plane.
 const LIFT = 0.5;
@@ -63,12 +68,15 @@ const short = (name: string) => name.replace(/-control-plane$/, '');
 ---
 
 <svg
-  data-cluster-map
+  data-cluster-map={arrangement}
   viewBox={viewBox}
   preserveAspectRatio="xMidYMid meet"
   role="group"
   aria-label="Nodes, pods, and the control plane"
-  class="cluster-map absolute inset-0 block h-full w-full"
+  class:list={[
+    'cluster-map absolute inset-0 h-full w-full',
+    arrangement === 'upright' ? 'hidden upright:block' : 'block upright:hidden',
+  ]}
 >
   <g aria-hidden="true">
     {layout.nodes

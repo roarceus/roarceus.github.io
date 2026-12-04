@@ -12,12 +12,13 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md), which lists wh
 - **Direction ([ADR 0007](adr/0007-concept-is-the-design.md)):** match `docs/concepts/cluster-3d-concept.html`
   exactly, with a few exceptions. What it does: [inventory](plans/concept-behavior-inventory.md); what
   differs and which PR fixes it: [gap audit](plans/concept-gap-audit.md).
-- **Done:** 4a, 4b, 4c, and P1 to P5 of 4c+ (P5, scene motion: #173). **In progress:** P6a small desktop windows
-  (#174), then P6b phone view (#151), both from [ADR 0008](adr/0008-3d-at-every-size.md).
+- **Done:** 4a, 4b, 4c, and P1 to P6a of 4c+ (P6a, small desktop windows: #175). **In progress:** P6b, the phone
+  view ([ADR 0008](adr/0008-3d-at-every-size.md)), in three PRs: the upright map (#176), the phone page and its
+  window (#177), then 3D on it (#151).
 
 ## Next steps
 
-1. P6a (#174), P6b (#151), then #105, #106, #107, #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
+1. P6b (#176, #177, #151), then #105, #106, #107, #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
 2. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
 ## Open questions
@@ -40,8 +41,9 @@ preview stop`. After a Markdown plugin change: `pnpm exec astro build --force`.
 - **Motion tests:** the config emulates reduced motion, so call `emulateMedia`. Wait for
   `__scene3d.gliding()` to be false, not `moving()`; freeze time (`page.clock`) to catch things mid-flight.
   2D tests are in `dashboard.spec.ts` (`webgl: false`), 3D in `scene3d.spec.ts`. The browser pane pauses 3D.
-- **Scene:** OrbitControls reports a press as over after our click handler, so `onPick` ends the drag itself.
-  A pod with no node bobs, so the loop never rests while one exists (none today).
+- **Scene:** two 2D maps (wide, upright; CSS shows one), so e2e locators need `:visible`, or `="wide"` under
+  3D. OrbitControls reports a press as over after our click handler, so `onPick` ends the drag itself. A pod
+  with no node bobs, so the loop never rests while one exists (none today).
 - **Selectors:** Playwright `getByRole` matches substrings (`exact: true`); Testing Library's don't. The input
   is `getByRole('textbox', { name: 'Command' })`. Table names read `kubectl ...` even when typed with `k`.
 - **Pages of the panel:** trial clicks scroll its box (page by bounding box), rows past page 1 click
@@ -50,10 +52,10 @@ preview stop`. After a Markdown plugin change: `pnpm exec astro build --force`.
 
 ## Known issues
 
-- WebKit flake: the no-JS contact post at 320px. At 320x640 the contact error needs a scroll (P6).
+- Locally, WebKit's process rarely dies in no-JS tests (#176). At 320x640 the contact error needs a scroll (P6).
 - Dependabot alert 2 (critical, dev only): cross-spawn; Renovate's #138 fixes it.
-- Map pods are under 24px at 1024x700 (WCAG 2.5.8's equivalent-control exception). The object list strip
-  shows a thin scrollbar there. The 3D ground is greyer than the concept's (#109).
+- Map pods are under 24px at 1024x700 and on phones (WCAG 2.5.8's equivalent-control exception). The 3D
+  ground is greyer than the concept's (#109).
 - Seven chips make one row at 1280 until #106 and Stage 6 add three. Real iOS Safari is untested.
 - PR previews serve only the root `404.html`. Scorecard: 8 expected findings. README screenshot: Stage 3.
 - Source `~/.ssh/agent.env` before git network commands; use `MSYS2_ENV_CONV_EXCL=BASE_PATH` in Git Bash.

@@ -600,18 +600,21 @@ achievements show a name on hover or keyboard focus (the concept has none); the 
   - [x] Nodes stand on the concept's spots (decided 2026-12-03); `personal` has the free one at the back
         left, and more nodes than spots fall back to the old rings.
   - The `exec` route is unit-tested; its e2e test comes with the command (#106).
-- [ ] P6 small windows and phones ([ADR 0008](../adr/0008-3d-at-every-size.md), approved 2026-12-04), two PRs:
-  - [ ] **P6a, small desktop windows (#174):** the `desk` variant and `DESK_QUERY` (shared by `useDesk.ts` and
+- [ ] P6 small windows and phones ([ADR 0008](../adr/0008-3d-at-every-size.md), approved 2026-12-04):
+  - [x] **P6a, small desktop windows (#174, shipped in #175):** the `desk` variant and `DESK_QUERY` (shared by `useDesk.ts` and
         `scene3d/load.ts`) start at 900px wide (`56.25rem`), with no height limit; the body is at least 560px
         (`35rem`) tall; the terminal spans both columns. E2e: 900x700, 1024x600, 1280x650, 1785x675 (grid, no
         page scroll, 3D), and 1280x500 (the page scrolls, nothing cut off).
-  - [ ] **P6b, phone view (#151):** under 900px, only the 3D scene, a details window, and a row of buttons.
-    - [ ] `sceneLayout(snapshot, 'upright')` (TDD), used by the 2D map and the scene.
+  - [ ] **P6b, phone view:** under 900px, only the 3D scene, a details window, and a row of buttons. Three PRs:
+        the upright map (#176), the page and its window (#177), 3D on it (#151).
+    - [x] #176: `sceneLayout(snapshot, 'upright')` (TDD), drawn by the 2D map in upright windows under 900px. A
+          phone on its side keeps the wide arrangement, which fits its shape. The node cards are gone.
+    - [ ] #151: the scene uses the upright arrangement too.
     - [ ] Phones on their side that are 900px or wider (iPhone Pro Max, 932x430) get the phone view too.
     - [ ] The page: full-screen scene, name and title over it, buttons, no panel or terminal.
     - [ ] The window: opens on a selection or a button, closes with its button and Esc, returns focus.
     - [ ] The camera keeps the selected object above the window; lighter graphics; 3D loads after settling.
-    - [ ] Remove the bottom sheet, Launch cluster, node cards, and `#cluster`.
+    - [ ] Remove the bottom sheet, Launch cluster, and `#cluster`.
 - [ ] P7 the boot (#105), the concept's.
 - [ ] P8 interior commands (#106) and P9 the interior scene (#107), the concept's (sub-stage 4d below).
 - P10 to P13 (`delete pod`, `scale`, `chaos`, `rollout restart`) are planned in Stage 6 (#152,
