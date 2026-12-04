@@ -6,11 +6,31 @@ import type { Locator, Page } from '@playwright/test';
 
 /** SPEC §4: no horizontal page scroll at any width. */
 export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
-  const { scrollWidth, innerWidth } = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    innerWidth: window.innerWidth,
-  }));
-  expect(scrollWidth).toBeLessThanOrEqual(innerWidth);
+  // Measured together with what sticks out, so a CI-only failure can be diagnosed from the log alone.
+  const { scrollWidth, innerWidth, clientWidth, wide } = await page.evaluate(() => {
+    const clipped = (el: Element) => {
+      for (let up = el.parentElement; up && up !== document.body; up = up.parentElement)
+        if (getComputedStyle(up).overflowX !== 'visible') return true;
+      return false;
+    };
+    const root = document.documentElement;
+    const past = [...document.body.querySelectorAll('*')].filter(
+      (el) => el.getBoundingClientRect().right > root.clientWidth + 0.5 && !clipped(el),
+    );
+    return {
+      scrollWidth: root.scrollWidth,
+      innerWidth: window.innerWidth,
+      clientWidth: root.clientWidth,
+      wide: past.slice(0, 8).map((el) => {
+        const { left, right } = el.getBoundingClientRect();
+        return `<${el.tagName.toLowerCase()} class="${(el.getAttribute('class') ?? '').slice(0, 60)}"> ${String(left)} to ${String(right)}`;
+      }),
+    };
+  });
+  expect(
+    scrollWidth,
+    `content ${String(clientWidth)}px wide; past it: ${wide.join(' | ')}`,
+  ).toBeLessThanOrEqual(innerWidth);
 }
 
 /** SPEC §10: zero serious or critical axe violations. */
