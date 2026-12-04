@@ -594,7 +594,7 @@ achievements show a name on hover or keyboard focus (the concept has none); the 
 - [x] **Task E, verify:** e2e at the four sizes, axe, `pnpm check`, screenshots, README.
 
 - [x] P5 scene motion (#150): real per-command packet routes (gap audit §8), the control-plane kubelet,
-      heartbeats (cordoned fainter), pulses, camera, lifts.
+      heartbeats (cordoned fainter), pulses, camera, lifts. Shipped in #173.
   - [x] The view switch's symbols (Plain view, Cluster view, Home) are back in the top bar, in this PR
         instead of their own.
   - [x] Nodes stand on the concept's spots (decided 2026-12-03); `personal` has the free one at the back
