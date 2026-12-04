@@ -605,16 +605,17 @@ achievements show a name on hover or keyboard focus (the concept has none); the 
         `scene3d/load.ts`) start at 900px wide (`56.25rem`), with no height limit; the body is at least 560px
         (`35rem`) tall; the terminal spans both columns. E2e: 900x700, 1024x600, 1280x650, 1785x675 (grid, no
         page scroll, 3D), and 1280x500 (the page scrolls, nothing cut off).
-  - [ ] **P6b, phone view:** under 900px, only the 3D scene, a details window, and a row of buttons. Three PRs:
-        the upright map (#176), the page and its window (#177), 3D on it (#151).
+  - [ ] **P6b, phone view:** under 900px, only the 3D scene, a details window, and a row of buttons. Four PRs:
+        the upright map (#176), the page (#177), its details window (#179), 3D on it (#151).
     - [x] #176, shipped in #178: `sceneLayout(snapshot, 'upright')` (TDD), drawn by the 2D map in upright windows under 900px. A
           phone on its side keeps the wide arrangement, which fits its shape. The node cards are gone.
     - [ ] #151: the scene uses the upright arrangement too.
-    - [ ] Phones on their side that are 900px or wider (iPhone Pro Max, 932x430) get the phone view too.
-    - [ ] The page: full-screen scene, name and title over it, buttons, no panel or terminal.
-    - [ ] The window: opens on a selection or a button, closes with its button and Esc, returns focus.
+    - [x] #177: phones on their side that are 900px or wider (iPhone Pro Max, 932x430) get the phone view too.
+    - [x] #177: the page: full-screen map, name and title over it, buttons, no panel or terminal. Buttons, taps,
+          and Contact open the plain view until #179.
+    - [ ] #179: the window: opens on a selection or a button, closes with its button and Esc, returns focus.
     - [ ] The camera keeps the selected object above the window; lighter graphics; 3D loads after settling.
-    - [ ] Remove the bottom sheet, Launch cluster, and `#cluster`.
+    - [x] #177: remove the bottom sheet, Launch cluster, and `#cluster`.
 - [ ] P7 the boot (#105), the concept's.
 - [ ] P8 interior commands (#106) and P9 the interior scene (#107), the concept's (sub-stage 4d below).
 - P10 to P13 (`delete pod`, `scale`, `chaos`, `rollout restart`) are planned in Stage 6 (#152,

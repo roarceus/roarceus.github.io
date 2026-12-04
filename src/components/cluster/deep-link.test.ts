@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import { clearTerminal, printToTerminal, runCommand, setRunContext } from '@/lib/state/run';
@@ -17,13 +17,6 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const entries = () => $terminal.get().entries;
 const run = () => new URLSearchParams(location.search).get('run');
 
-function phone(matches: boolean) {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: matches && query.includes('max-width'),
-    media: query,
-  }));
-}
-
 function open(url: string) {
   stop();
   history.replaceState(null, '', url);
@@ -35,12 +28,10 @@ beforeEach(() => {
   $terminal.set({ entries: [], history: [], announcement: '' });
   $selection.set(undefined);
   $snapshot.set({ status: 'ready', data: SNAPSHOT });
-  phone(false);
 });
 
 afterEach(() => {
   stop();
-  vi.unstubAllGlobals();
   history.replaceState(null, '', PATH);
 });
 
@@ -124,17 +115,6 @@ describe('startDeepLinks', () => {
     window.dispatchEvent(new PopStateEvent('popstate'));
     await settle();
     expect($selection.get()).toBeUndefined();
-  });
-
-  it('opens cluster mode on phones, keeping the hash on later URLs', async () => {
-    phone(true);
-    open(`${PATH}?run=kubectl+describe+pod+asktrace`);
-    await settle();
-    expect(location.hash).toBe('#cluster');
-    await runCommand('kubectl get nodes', 'chip');
-    await settle();
-    expect(location.hash).toBe('#cluster');
-    expect(run()).toBe('kubectl get nodes');
   });
 
   it('stops following runs once stopped', async () => {

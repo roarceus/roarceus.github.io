@@ -13,12 +13,12 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md), which lists wh
   exactly, with a few exceptions. What it does: [inventory](plans/concept-behavior-inventory.md); what
   differs and which PR fixes it: [gap audit](plans/concept-gap-audit.md).
 - **Done:** 4a, 4b, 4c, P1 to P6a of 4c+, and the first part of P6b, the upright map (#176, shipped in #178).
-  **In progress:** the rest of P6b, the phone view ([ADR 0008](adr/0008-3d-at-every-size.md)): the phone page and
-  its window (#177), then 3D on it (#151).
+  **In progress:** the rest of P6b, the phone view ([ADR 0008](adr/0008-3d-at-every-size.md)): the phone page
+  (#177, in review), its details window (#179), then 3D on it (#151).
 
 ## Next steps
 
-1. P6b (#177, #151), then #105, #106, #107, #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
+1. P6b (#179, #151), then #105, #106, #107, #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
 2. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
 ## Open questions
@@ -52,7 +52,9 @@ preview stop`. After a Markdown plugin change: `pnpm exec astro build --force`.
 
 ## Known issues
 
-- Locally, WebKit's process rarely dies in no-JS tests (#176). At 320x640 the contact error needs a scroll (P6).
+- Locally, WebKit's process rarely dies in no-JS tests (#176). #179 is built and tested on the local branch
+  `feat/stage-4-phone-window`: take its files onto a new branch from `main`. It leaves the terminal's scrolling
+  code (Jump to latest) unused, to remove after it.
 - Dependabot alert 2 (critical, dev only): cross-spawn; Renovate's #138 fixes it.
 - Map pods are under 24px at 1024x700 and on phones (WCAG 2.5.8's equivalent-control exception). The 3D
   ground is greyer than the concept's (#109).

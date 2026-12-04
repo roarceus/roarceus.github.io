@@ -4,6 +4,11 @@ import { expect } from './fixtures';
 
 import type { Locator, Page } from '@playwright/test';
 
+/** Waits until clicks run commands in place. Phones hide the prompt, but it's in the page once React is. */
+export async function expectHydrated(page: Page): Promise<void> {
+  await expect(page.getByLabel('Command', { exact: true })).toBeAttached();
+}
+
 /** SPEC §4: no horizontal page scroll at any width. */
 export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   // Measured together with what sticks out, so a CI-only failure can be diagnosed from the log alone.

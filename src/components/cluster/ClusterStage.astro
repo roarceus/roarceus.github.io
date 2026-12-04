@@ -3,17 +3,19 @@
 // WebGL scene (data-renderer), so swapping the renderer never moves the layout. Built from content only.
 // Scene colors (--scene-*) are allowed here (ADR 0002).
 import ClusterMap from '@/components/cluster/ClusterMap.astro';
-import { button, focusRing } from '@/components/ui/recipes';
+import { button } from '@/components/ui/recipes';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 
 interface Props {
   /** Everything on the map, cordoned eras included. */
   snapshot: ClusterSnapshot;
+  /** Named over the map on phones, in place of the crumbs. */
+  person: { name: string; title: string };
   /** Grid placement from the page. */
   class?: string;
 }
 
-const { snapshot, class: className } = Astro.props;
+const { snapshot, person, class: className } = Astro.props;
 const LEGEND = [
   ['Completed', 'bg-status-completed'],
   ['Running', 'bg-status-running'],
@@ -27,24 +29,23 @@ const LEGEND = [
 <section
   aria-label="Cluster map"
   data-renderer="svg"
-  class:list={[
-    'relative flex min-h-[24rem] flex-col rounded-lg border border-border bg-(--scene-bg) upright:min-h-[75svh] desk:min-h-0 desk:rounded-none desk:border-0',
-    className,
-  ]}
+  class:list={['relative flex min-h-0 flex-col bg-(--scene-bg) print:min-h-96', className]}
 >
-  <!-- The concept's crumbs and filter line, over the map's corner in 2D and 3D. -->
+  <!-- The concept's crumbs and filter line (on phones my name and title), over the map's corner in 2D and 3D. -->
   <div
     data-scene-overlay
     class="pointer-events-none absolute top-3 left-3.5 z-sticky font-mono text-panel text-text-muted scene-text"
   >
-    <h2 id="cluster-heading" tabindex="-1" class:list={['text-panel font-normal', focusRing]}>
+    <h1 class="font-sans text-base font-semibold text-text desk:hidden">{person.name}</h1>
+    <p class="font-sans text-panel desk:hidden">{person.title}</p>
+    <h2 class="text-panel font-normal phone:hidden">
       <span class="font-medium text-text">sohan-cluster</span> namespace: career
     </h2>
-    <p data-map-filter hidden class="mt-2 text-cfg max-md:hidden"></p>
+    <p data-map-filter hidden class="mt-2 text-cfg phone:hidden"></p>
   </div>
 
   <!-- The 3D scene mounts in this slot under the map (stage-4 Task 6, scene3d/load.ts). -->
-  <div data-scene-slot class="relative min-h-0 flex-1">
+  <div data-scene-slot class="relative min-h-0 flex-1 upright:mt-14">
     <ClusterMap snapshot={snapshot} arrangement="wide" />
     <ClusterMap snapshot={snapshot} arrangement="upright" />
     <!--
@@ -68,7 +69,7 @@ const LEGEND = [
     role="list"
     aria-label="Legend"
     data-scene-overlay
-    class="flex flex-wrap gap-x-3 gap-y-1 border-t border-border px-4 py-3 font-mono text-label text-text-muted scene-text desk:pointer-events-none desk:absolute desk:bottom-2 desk:left-2.5 desk:border-0 desk:px-1 desk:py-0.5"
+    class="flex flex-wrap gap-x-3 gap-y-1 border-t border-border px-4 py-3 font-mono text-label text-text-muted scene-text desk:pointer-events-none desk:absolute desk:bottom-2 desk:left-2.5 desk:border-0 desk:px-1 desk:py-0.5 phone:hidden"
   >
     {LEGEND.map(([label, color]) => (
       <li class="inline-flex items-center gap-1.25">
@@ -87,13 +88,3 @@ const LEGEND = [
       0 0 4px var(--scene-bg);
   }
 </style>
-
-<script>
-  // Cluster mode on phones opens through the #cluster link (CSS :target, no JS needed). With JS, move
-  // focus to the stage heading so keyboard and screen reader users land in the cluster.
-  function focusStage(): void {
-    if (window.location.hash === '#cluster') document.getElementById('cluster-heading')?.focus();
-  }
-  window.addEventListener('hashchange', focusStage);
-  focusStage();
-</script>

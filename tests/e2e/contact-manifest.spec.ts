@@ -7,10 +7,11 @@ import type { Locator, Page } from '@playwright/test';
 // details panel. Web3Forms is always mocked: tests must never send real messages (SPEC §10 Tests).
 // Needs PUBLIC_ENABLED_FLAGS=clusterDashboard (CI's dashboard job).
 const ENDPOINT = 'https://api.web3forms.com/submit';
-const isMobile = (page: Page): boolean => (page.viewportSize()?.width ?? 1280) < 768;
+const isMobile = (page: Page): boolean => (page.viewportSize()?.width ?? 1280) < 900;
 
 async function open(page: Page) {
-  await page.goto(isMobile(page) ? './#cluster' : './');
+  test.skip(isMobile(page), 'phones open the plain view until the details window (#179)');
+  await page.goto('./');
   const input = page.getByRole('textbox', { name: 'Command' });
   await expect(input).toBeVisible();
   await input.fill('kubectl apply -f contact.yaml');
@@ -68,8 +69,8 @@ test.describe('contact manifest @dashboard', () => {
     }
   });
 
-  test('opens from the top bar Contact button in place from 768px', async ({ page }) => {
-    test.skip(isMobile(page), 'phones follow the link to the plain view');
+  test('opens from the top bar Contact button in place', async ({ page }) => {
+    test.skip(isMobile(page), 'covered by phone.spec.ts');
     await page.goto('./');
     await expect(page.getByRole('textbox', { name: 'Command' })).toBeVisible();
     await page.getByRole('banner').getByRole('link', { name: 'Contact' }).click();
@@ -77,15 +78,6 @@ test.describe('contact manifest @dashboard', () => {
     await expect(page.getByRole('form', { name: 'Contact manifest' })).toBeVisible();
     expect(new URL(page.url()).pathname).toMatch(/\/$/);
     expect(new URL(page.url()).hash).toBe('');
-  });
-
-  test('follows the top bar Contact link to the plain view on phones', async ({ page }) => {
-    test.skip(!isMobile(page), 'phone layout only');
-    await page.goto('./');
-    // Leaving while the terminal fetches its data cancels it, which WebKit reports as a page error.
-    await page.waitForLoadState('networkidle');
-    await page.getByRole('banner').getByRole('link', { name: 'Contact' }).click();
-    await expect(page).toHaveURL(/\/plain\/#contact$/);
   });
 });
 

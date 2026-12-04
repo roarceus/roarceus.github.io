@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { DESK_QUERY } from '@/components/ui/useDesk';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import { setRunContext } from '@/lib/state/run';
 import { $selection } from '@/lib/state/selection';
@@ -14,7 +15,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function phone(matches: boolean) {
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: matches && query.includes('max-width'),
+    matches: !matches && query === DESK_QUERY,
     media: query,
   }));
 }
@@ -65,7 +66,7 @@ describe('startPageRunLinks', () => {
     },
   );
 
-  it('keeps the link on phones, where the plain view is the page', () => {
+  it('keeps the link on phones, until the details window', () => {
     phone(true);
     expect(click(contactLink()).defaultPrevented).toBe(false);
   });

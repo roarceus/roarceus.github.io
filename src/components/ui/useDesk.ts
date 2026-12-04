@@ -1,11 +1,14 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * The one-screen desktop layout (ADR 0005, ADR 0008): a screen at least 900px wide. The `desk` variant in
- * src/styles/global.css is the same query.
+ * The one-screen desktop layout (ADR 0005, ADR 0008): a screen at least 900px wide that isn't a phone on
+ * its side. The `desk` variant in src/styles/global.css is the same query; every other screen gets the
+ * phone page (`phone`).
  */
-export const DESK_QUERY = 'screen and (min-width: 56.25rem)';
-/** Phones: below Tailwind's `md` (768px), where cluster mode shows the bottom sheet. */
+export const DESK_QUERY =
+  'screen and (min-width: 56.25rem) and ((min-width: 64rem) or (min-height: 30.0625rem) or (pointer: fine))';
+
+/** Phones: below Tailwind's `md` (768px). */
 const PHONE_QUERY = '(max-width: 47.9375rem)';
 
 function useMediaQuery(query: string): boolean {

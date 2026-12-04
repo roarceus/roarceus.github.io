@@ -156,7 +156,19 @@ describe('Terminal', () => {
     expect(input.value).toBe('kubectl');
   });
 
+  it('keeps the plain-view links of the buttons on phones, until their details window (#179)', () => {
+    setup();
+    expect(fireEvent.click(screen.getByRole('link', { name: 'Skills kubectl top skills' }))).toBe(true);
+    expect(entries()).toHaveLength(1);
+  });
+
   it('runs a chip instead of following its plain-view link', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === DESK_QUERY,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
     setup();
     const chip = screen.getByRole('link', { name: 'Skills kubectl top skills' });
     expect(chip.getAttribute('href')).toBe('/pr-preview/pr-9/plain/#skills');
