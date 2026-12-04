@@ -8,12 +8,13 @@ import {
   $lastRun,
   clearTerminal,
   echoCancel,
+  escapeScene,
   printToTerminal,
   runCommand,
   seedTerminal,
   setRunContext,
 } from './run';
-import { $sceneFilter } from './scene';
+import { $homeView, $sceneFilter } from './scene';
 import { $selection } from './selection';
 import { $snapshot, loadSnapshot } from './snapshot-loader';
 import { $terminal, MAX_ENTRIES, summarize } from './terminal';
@@ -29,6 +30,40 @@ beforeEach(() => {
 });
 
 const entries = () => $terminal.get().entries;
+
+describe('escapeScene', () => {
+  it('clears the skill filter first, and leaves the panel and the camera', () => {
+    $sceneFilter.set({ skill: 'go' });
+    $panel.set({ target: { kind: 'skill', name: 'go' }, id: 1 });
+    const home = $homeView.get();
+    expect(escapeScene()).toBe('filter');
+    expect($sceneFilter.get()).toBeUndefined();
+    expect($panel.get()?.target).toEqual({ kind: 'skill', name: 'go' });
+    expect($homeView.get()).toBe(home);
+  });
+
+  it('goes to the about view and home without a filter, and runs no command', () => {
+    $sceneFilter.set(undefined);
+    $selection.set({ kind: 'pod', name: 'asktrace' });
+    $panel.set({ target: { kind: 'pod', name: 'asktrace' }, id: 1 });
+    const home = $homeView.get();
+    expect(escapeScene()).toBe('home');
+    expect($selection.get()).toBeUndefined();
+    expect($panel.get()).toBeUndefined();
+    expect($homeView.get()).toBe(home + 1);
+    expect(entries()).toEqual([]);
+  });
+});
+
+describe('the home view', () => {
+  it('is asked for by cluster-info even with nothing selected, for a camera dragged away', async () => {
+    const home = $homeView.get();
+    await runCommand('kubectl cluster-info', 'chip');
+    expect($homeView.get()).toBe(home + 1);
+    await runCommand('kubectl top skills', 'chip');
+    expect($homeView.get()).toBe(home + 1);
+  });
+});
 
 describe('runCommand', () => {
   it('appends one entry, records the source, pushes history, and announces the result', async () => {

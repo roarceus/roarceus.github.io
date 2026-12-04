@@ -58,6 +58,8 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
   `port-forward github|linkedin`, `config use-context plain`, `about` (or `cluster-info`), `version`,
   `help`, `clear`. `kubectl` (or `k`) in front is optional: `get nodes` works too. Errors read like
   kubectl's, with a "Did you mean this?" suggestion.
+- **Chips:** seven two-line chips (label and command) run the main views. `Step inside a pod`,
+  `Break something`, and `Self-heal` wait behind flags until their commands exist.
 - **Typing:** Tab completes commands, flags, and names; Up and Down walk the history; Ctrl+C and Ctrl+L work.
 - **Clicking:** chips, table names, and help entries run in place; without JavaScript they are plain-view links.
 - **Detail panel:** opens on the about panel (`kubectl cluster-info`: status, counts, and my GitHub and
@@ -65,8 +67,8 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
   `skill=` labels run `get pods -l skill=<name>`. Lists open their own views: `get nodes` (experience and education), `get pods`,
   `top skills`, `get pods -l skill=<name>`, `get certificates` (which also selects the first),
   `get achievements`, and `logs updates`; each row runs its command. It never scrolls on the desktop
-  layout: long views page with Previous and Next. The `sohan-cluster` crumb, Home, empty ground, and
-  `clear` go back to the about panel. On phones it is the bottom sheet where output shows.
+  layout: long views page with Previous and Next. Esc, the About chip, empty ground, and
+  `clear` go back to the about panel (Esc clears a skill filter first). On phones it is the bottom sheet where output shows.
 - **Links:** every view has a shareable `?run=` URL (read-only commands only), and Back and Forward step
   through views.
 - **Contact:** `apply -f contact.yaml`, or the top bar Contact button on the dashboard, opens a contact form
@@ -87,12 +89,11 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
   map. Resizing across 1024x700 switches between the scene and the map and keeps the selection. A lost
   WebGL context or a scene that can't start shows the map with a notice and a "Try 3D again" button; a
   restored context brings the scene back. Clicking an object runs its `describe` (dragging orbits the
-  camera, which stays above the ground and near the cluster; Home resets it), and a keyboard list of
-  every object appears when it takes focus. Node names always show; component, marker, and pod tags
-  show on hover, focus, or selection, and a declutter pass keeps labels off each other, Home, the
-  breadcrumbs, and the legend. The breadcrumbs (`sohan-cluster / <node> / pod/<slug>`) follow the
-  selection, and each part runs its command. Selecting an object glides the camera to it (Home glides
-  back, a drag takes over), the selected pod's label adds its phase and node, and a skill filter lights
+  camera, which stays above the ground and near the cluster; Esc or the About chip resets it), and a keyboard list of
+  every object appears when it takes focus. Node, component, and certificate labels show
+  where there's room; pod and achievement names show on hover or focus, and a declutter pass keeps labels
+  off each other, the crumbs, and the legend. Selecting an object glides the camera to it (Esc glides
+  back, a drag takes over), a selected pod gets a floating `pod/<slug> <Phase>` label, and a skill filter lights
   the pods that used it. Describing an object sends a packet from it to the apiserver and etcd and back,
   and it pulses when the packet lands (other commands send theirs from the bottom of the view, by the
   terminal); live kubelets send the apiserver a heartbeat every 5 seconds. With reduced motion the camera cuts and nothing flies. The boot

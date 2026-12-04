@@ -4,10 +4,12 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { startDeepLinks } from '@/components/cluster/deep-link';
 import { startMapSync } from '@/components/cluster/map-sync';
 import { startPageRunLinks } from '@/components/cluster/page-run-links';
+import { startSceneKeys } from '@/components/cluster/scene-keys';
 import { startScene3d, startScene3dWithHook } from '@/components/cluster/scene3d/load';
-import { button, chip, focusRing } from '@/components/ui/recipes';
+import { button, commandChip, focusRing } from '@/components/ui/recipes';
 import { useDesk, useHydrated } from '@/components/ui/useDesk';
 import { usePager } from '@/components/ui/usePager';
+import type { CommandChip } from '@/config/chips';
 import { isEnabled } from '@/config/features';
 import type { CommandContext, CommandResult } from '@/lib/commands/types';
 import { echoOf } from '@/lib/parser/parse';
@@ -34,8 +36,7 @@ interface Props {
   base: string;
   /** The server-rendered first entry. */
   initial: { input: string; result: CommandResult };
-  /** Whole command lines; the chip drops the leading `kubectl`. */
-  chips: string[];
+  chips: CommandChip[];
 }
 
 /**
@@ -128,6 +129,7 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
   useEffect(() => startDeepLinks(), []);
   // The top bar's Contact button runs `apply -f contact.yaml` in place (ADR 0005).
   useEffect(() => startPageRunLinks(), []);
+  useEffect(() => startSceneKeys(), []);
   useEffect(() => {
     const map = document.querySelector('[data-cluster-map]');
     return map ? startMapSync(map) : undefined;
@@ -316,12 +318,13 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
       <nav aria-label="Commands">
         <ul
           role="list"
-          className="flex [scrollbar-width:none] gap-2 overflow-x-auto md:flex-wrap md:overflow-visible"
+          className="flex [scrollbar-width:none] gap-1.5 overflow-x-auto md:flex-wrap md:overflow-visible"
         >
-          {chips.map((run) => (
-            <li key={run} className="shrink-0">
-              <RunLink run={run} base={base} source="chip" className={chip()}>
-                {run.replace(/^kubectl /, '')}
+          {chips.map(({ label, command }) => (
+            <li key={command} className="shrink-0">
+              <RunLink run={`kubectl ${command}`} base={base} source="chip" className={commandChip()}>
+                <span className="font-sans text-hint leading-tight font-medium text-text">{label}</span>{' '}
+                <span className="font-mono text-chip text-text-muted">{`kubectl ${command}`}</span>
               </RunLink>
             </li>
           ))}

@@ -26,7 +26,13 @@ function snapshot(nodes: ClusterNode[] = TODAY): ClusterSnapshot {
     nodes,
     unscheduled: [{ slug: 'homelab', name: 'Homelab', phase: 'Pending' }],
     certifications: [
-      { id: 'cka', name: 'CKA', issuer: 'The Linux Foundation', status: 'in-progress', date: undefined },
+      {
+        id: 'cka',
+        name: 'Kubernetes Administrator (CKA)',
+        issuer: 'The Linux Foundation',
+        status: 'in-progress',
+        date: undefined,
+      },
       { id: 'ckad', name: 'CKAD', issuer: 'The Linux Foundation', status: 'in-progress', date: undefined },
     ],
     achievements: [
@@ -164,7 +170,8 @@ describe('sceneLayout', () => {
     expect(of('node/control-plane')).toMatchObject({ text: 'control-plane', priority: 1 });
     expect(of('pod/homelab')).toMatchObject({ text: 'homelab', priority: 2 });
     expect(of('component/etcd-control-plane')).toMatchObject({ text: 'etcd', priority: 3 });
-    expect(of('certificate/cka')).toMatchObject({ priority: 3 });
+    expect(of('certificate/cka')).toMatchObject({ text: 'CKA in-progress', priority: 3 });
+    expect(of('certificate/ckad')).toMatchObject({ text: 'ckad in-progress' });
     expect(labels).toHaveLength(1 + 6 + 19 + 1 + 4 + 4 + 1);
   });
 

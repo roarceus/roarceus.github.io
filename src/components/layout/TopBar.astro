@@ -6,7 +6,6 @@
 // A page can put its own title in the `who` slot after the version (the dashboard's name and role on
 // the one-screen layout, as in the concept, #141).
 import { button, focusRing, target } from '@/components/ui/recipes';
-import StatusPill from '@/components/ui/StatusPill.astro';
 import { buildInfo } from '@/config/build-info';
 import { isEnabled } from '@/config/features';
 import { getProfile } from '@/lib/content/queries';
@@ -65,8 +64,9 @@ const compact = 'max-sm:px-2.5';
         <!-- Below 360px only the mark shows; the link keeps its name for screen readers. -->
         <span class="max-[359px]:sr-only sm:hidden">sohan</span>
       </a>
-      <span class="shrink-0 max-md:hidden">
-        <StatusPill status="running" label="Ready" />
+      <!-- The concept's health pill. Nothing can fail until `chaos` (Stage 6), so it's fixed text. -->
+      <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-status-running-soft px-2.5 py-0.5 font-mono text-xs font-medium whitespace-nowrap text-status-running-pill before:size-1.75 before:rounded-full before:bg-current before:content-[''] max-md:hidden">
+        All pods healthy
       </span>
       <span class="shrink-0 font-mono text-xs text-text-muted max-md:hidden">v{buildInfo.version}</span>
       <slot name="who" />

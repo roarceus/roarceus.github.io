@@ -1,26 +1,24 @@
-import { useStore } from '@nanostores/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Box3, PCFShadowMap, PerspectiveCamera, Vector3, WebGLRenderer } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-import { button } from '@/components/ui/recipes';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
-import { crumbs } from '@/lib/scene/crumbs';
-import { sceneLayout, type SceneLayout, type Vec3 } from '@/lib/scene/layout';
+import { labelItems, labelSpots } from '@/lib/scene/labels';
+import { sceneLayout, type SceneLayout } from '@/lib/scene/layout';
 import { createClock } from '@/lib/scene/motion';
 import { objectCommand, sceneObjects, type SceneObject } from '@/lib/scene/objects';
 import { HEARTBEAT, heartbeats, packetPlan } from '@/lib/scene/packets';
 import { $reducedMotion } from '@/lib/state/motion';
 import { $panel, keepsCamera } from '@/lib/state/panel';
 import { $lastRun, runCommand } from '@/lib/state/run';
+import { $homeView } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 
 import { connectScene } from './adapter';
 import { buildScene, pickTier } from './build';
 import { boundPan, cameraLimits, fitCamera, fitTarget, focusView } from './camera';
-import { Crumbs } from './Crumbs';
-import { Labels, type LabelItem, type LabelsHandle } from './Labels';
+import { Labels, type LabelsHandle } from './Labels';
 import { startLoop } from './loop';
 import { glideCamera } from './motion';
 import { ObjectList } from './ObjectList';
@@ -41,71 +39,38 @@ const FOG = { near: 1.1, far: 2 };
  * restore rebuilds the scene and reports ready again. Cleanup frees every geometry, material, and the
  * renderer, and is safe under a StrictMode double mount.
  *
- * Picking, the keyboard list, and Home (Task 8a): a click on an object runs its command (selection then
- * comes back through the stores, like a typed command), a click on empty ground or Home goes back to the
- * home view and the about panel (#143), and the camera orbits within limits that keep it above the ground and near the cluster.
+ * Picking and the keyboard list (Task 8a): a click on an object runs its command (selection then
+ * comes back through the stores, like a typed command), a click on empty ground goes back to the
+ * home view and the about panel (#143), and so do Esc and `cluster-info` (#149). The camera orbits within
+ * limits that keep it above the ground and near the cluster.
  *
- * Labels and breadcrumbs (Task 8b): every drawn frame places the labels (node names always, the
- * selection, focus, and hover too), kept off each other and off the overlays; the crumbs follow the
- * selection and run their commands.
+ * Labels (Task 8b, #149): every drawn frame places the labels (`lib/scene/labels.ts` says which show),
+ * kept off each other and off the overlays.
  *
- * Motion (4c): a new selection glides the camera to its object, and Home or empty ground glides back
+ * Motion (4c): a new selection glides the camera to its object, and Esc or empty ground glides back
  * (a drag takes over). The loop keeps drawing only while the motion clock runs; reduced motion cuts.
  * Every command run sends a packet: a describe's from the object it names to the apiserver and etcd
  * and back, then the object pulses; anything else from the bottom of the view (toward the terminal).
  * Live kubelets send heartbeats every 5 s. Reduced motion sends none and drops any in flight.
  */
 
-/** Node labels sit this high, like the layout's anchors under each platform. */
-const LABEL_HEIGHT = 1.2;
+/** The open object list: the labels stay off it, as they do off the stage's crumbs and legend. */
+const OVERLAYS = '[role="toolbar"]';
 
-/** Overlays the labels stay off: the crumbs, the open object list, Home, and the stage's legend. */
-const OVERLAYS = 'nav, [role="toolbar"], [data-home]';
-
-/** Layout label ids are `kind/id`; object keys are `kind:id`. */
-const labelKey = (id: string) => id.replace('/', ':');
-
-/** The floating label's second line (4c): a pod's phase and where it runs. */
-const podDetail = ({ phase, node }: SceneLayout['pods'][number]) =>
-  node === undefined ? `${phase}, unscheduled` : `${phase} on ${node}`;
-
-function labelItems(layout: SceneLayout): LabelItem[] {
-  const cordoned = new Set(layout.nodes.filter((node) => node.cordoned).map((node) => `node:${node.name}`));
-  const pods = new Map(layout.pods.map((pod) => [`pod:${pod.slug}`, pod]));
-  return layout.labels.map(({ id, text, priority }) => {
-    const key = labelKey(id);
-    const pod = pods.get(key);
-    return {
-      key,
-      text,
-      note: cordoned.has(key) ? 'SchedulingDisabled' : undefined,
-      prefix: pod ? 'pod/' : undefined,
-      detail: pod ? podDetail(pod) : undefined,
-      always: priority <= 1,
-    };
-  });
-}
 export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   /** The drawn scene's objects for the keyboard list; empty while nothing is drawn. */
   const [objects, setObjects] = useState<readonly SceneObject[]>([]);
-  /** The drawn scene's layout, for the labels and crumbs. */
+  /** The drawn scene's layout, for the labels. */
   const [scene, setScene] = useState<{ layout: SceneLayout }>();
-  const selection = useStore($selection);
   const focusRef = useRef<(key: string | undefined) => void>(undefined);
-  /** The camera's home view (the crumb, which runs `cluster-info` itself). */
-  const homeRef = useRef<() => void>(undefined);
-  /** Home: the home view and the about panel. */
-  const aboutRef = useRef<() => void>(undefined);
   const invalidateRef = useRef<() => void>(undefined);
   const labelsRef = useRef<LabelsHandle>(null);
   const topRef = useRef<HTMLDivElement>(null);
   const labels = useMemo(() => (scene ? labelItems(scene.layout) : []), [scene]);
-  const trail = useMemo(() => (scene ? crumbs(selection, scene.layout) : []), [scene, selection]);
   const onLabelsLayout = useCallback(() => invalidateRef.current?.(), []);
 
-  // The labels stay off the overlays, so a frame follows when one changes size: the crumbs grow with
-  // a deeper selection (after the frame that showed it), and the list opens into a strip.
+  // The labels stay off the object list, so a frame follows when it opens into a strip.
   const hasOverlays = objects.length > 0;
   useEffect(() => {
     const top = topRef.current;
@@ -149,26 +114,15 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       const objects = buildScene(layout, tier, palette);
       let ready = false;
       let drawn = baseline;
-      // A node name goes under its platform, else over its middle, else past its far edge (at 1024x700
-      // a low platform's front spot is under the legend). The middle comes before the far edge, which
-      // can sit beside the next platform and read as its name.
-      const anchors = new Map<string, Vec3[]>(
-        layout.labels.map((label) => [labelKey(label.id), [label.anchor]]),
-      );
-      for (const node of layout.nodes) {
-        const [x, , z] = node.position;
-        anchors
-          .get(`node:${node.name}`)
-          ?.push([x, LABEL_HEIGHT, z], [x, LABEL_HEIGHT, z - node.radius - 0.4]);
-      }
+      const anchors = labelSpots(layout);
       const point = new Vector3();
-      const legend = canvas.closest('section')?.querySelector('[data-scene-legend]');
+      const chrome = canvas.closest('section')?.querySelectorAll('[data-scene-overlay]') ?? [];
       // Reads every rect first, then the label layer writes: one layout per frame.
       const placeLabels = () => {
         const handle = labelsRef.current;
         if (!handle) return;
         const box = canvas.getBoundingClientRect();
-        const overlays = [...(topRef.current?.querySelectorAll(OVERLAYS) ?? []), ...(legend ? [legend] : [])];
+        const overlays = [...(topRef.current?.querySelectorAll(OVERLAYS) ?? []), ...chrome];
         const reserved = overlays
           .map((element) => element.getBoundingClientRect())
           // The closed list is visually hidden: a 1px box.
@@ -275,13 +229,18 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       };
       const goHome = () => {
         const { clientWidth: width, clientHeight: height } = canvas;
-        if (width === 0 || height === 0) return;
+        // Mid-drag the camera stays the visitor's, so it isn't home and a later press still works.
+        if (width === 0 || height === 0 || dragging) return;
         const probe = new PerspectiveCamera();
         fitCamera(probe, objects.extent, width / height);
         atHome = true;
         glideTo({ position: probe.position, target: fitTarget(objects.extent) });
       };
-      // Home and empty ground (#143): the camera goes home and, if something is selected, the panel goes
+      // Esc and `cluster-info` bring a dragged camera home; with a selection to clear, that already did.
+      const stopHome = $homeView.listen(() => {
+        if (!atHome) goHome();
+      });
+      // Empty ground (#143): the camera goes home and, if something is selected, the panel goes
       // back to the about view through `cluster-info`, so the terminal and the URL say so too.
       const showAbout = () => {
         if ($selection.get() !== undefined || $panel.get() !== undefined) {
@@ -293,7 +252,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       const center = new Vector3();
       // A selection after the start glides to its object; the first view stays the home view.
       const stopFollow = $selection.listen((value) => {
-        // Cleared: home, unless Home or the crumb already started that glide, or the panel's list
+        // Cleared: home, unless that glide already started, or the panel's list
         // keeps the camera (`top skills`, inventory §1).
         if (value === undefined) {
           if (!atHome && !keepsCamera($panel.get()?.target)) goHome();
@@ -382,8 +341,6 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         listed = key;
         link.focus(key ?? hovered);
       };
-      homeRef.current = goHome;
-      aboutRef.current = showAbout;
       invalidateRef.current = () => {
         loop.invalidate();
       };
@@ -421,13 +378,12 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       stop = (freed) => {
         fit = undefined;
         focusRef.current = undefined;
-        homeRef.current = undefined;
-        aboutRef.current = undefined;
         invalidateRef.current = undefined;
         setObjects([]);
         setScene(undefined);
         stopPicking();
         stopFollow();
+        stopHome();
         stopReduced();
         stopRuns();
         clearInterval(beating);
@@ -505,37 +461,16 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         </div>
       )}
       {objects.length > 0 && (
-        // Top of the scene: the crumbs on the left (the list covers them while it has focus) and Home
-        // on the right. The notice takes the top left only in 2D, where this hides; the legend floats
-        // over the bottom left.
+        // The keyboard list opens over the crumbs, so it sits above them.
         <div
           ref={topRef}
-          className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-end gap-2 in-data-[renderer=svg]:hidden"
+          className="pointer-events-none absolute inset-x-3 top-3 z-dock in-data-[renderer=svg]:hidden"
         >
-          <div className="relative min-w-0 flex-1">
-            <Crumbs
-              items={trail}
-              onRun={(command) => void runCommand(command, 'link')}
-              onHome={() => homeRef.current?.()}
-            />
-            {/* The open list covers the crumbs; both stay in the tab order, crumbs first. */}
-            <div className="absolute inset-x-0 top-0">
-              <ObjectList
-                objects={objects}
-                onFocus={(key) => focusRef.current?.(key)}
-                onRun={(command) => void runCommand(command, 'link')}
-              />
-            </div>
-          </div>
-          <button
-            type="button"
-            data-home
-            aria-label="Reset camera to the home view"
-            className={`${button('secondary')} pointer-events-auto shrink-0 bg-surface-1`}
-            onClick={() => aboutRef.current?.()}
-          >
-            Home
-          </button>
+          <ObjectList
+            objects={objects}
+            onFocus={(key) => focusRef.current?.(key)}
+            onRun={(command) => void runCommand(command, 'link')}
+          />
         </div>
       )}
     </>

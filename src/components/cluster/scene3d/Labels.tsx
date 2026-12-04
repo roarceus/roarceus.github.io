@@ -1,20 +1,7 @@
 import { memo, useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 
 import { declutter, type LabelCandidate, type Rect, type Spot } from '@/lib/scene/declutter';
-
-export interface LabelItem {
-  /** The object key (`pod:asktrace`), or the layout label's id for labels with no object. */
-  key: string;
-  text: string;
-  /** A muted second line (`SchedulingDisabled` on cordoned eras). */
-  note?: string | undefined;
-  /** The floating label (4c): shown before `text` while selected (`pod/`). */
-  prefix?: string | undefined;
-  /** The floating label (4c): a muted line shown while selected (a pod's phase and node). */
-  detail?: string | undefined;
-  /** Shown whenever there's room (node names); the rest only for the selection, focus, or hover. */
-  always: boolean;
-}
+import type { LabelItem } from '@/lib/scene/labels';
 
 /** One drawn frame, as the label layer needs it. */
 export interface LabelFrame {
@@ -25,7 +12,7 @@ export interface LabelFrame {
   selected: string | undefined;
   /** The keyboard list's focus, or the pointer's hover. */
   focused: string | undefined;
-  /** Overlays the labels stay off (Home, the crumbs, the legend), in the box's pixels. */
+  /** Overlays the labels stay off (the open object list, the crumbs, the legend), in the box's pixels. */
   reserved: readonly Rect[];
 }
 
@@ -39,6 +26,25 @@ interface Props {
   /** The spans are in the page, or the fonts finished loading: a frame should place them. */
   onLayout?: () => void;
 }
+
+/** The concept's .tag looks (inventory §4). A selected pod's label is the floating one instead. */
+const TONES: Record<LabelItem['tone'], string> = {
+  node: 'border-border-strong text-panel text-text',
+  cordoned: 'border-dashed border-border-strong text-panel text-text-muted',
+  component: 'border-(--scene-tag-component) text-label text-accent-soft',
+  certificate: 'border-(--scene-tag-gold) text-tag text-gold',
+  achievement: 'border-(--scene-tag-gold) text-tag text-gold',
+  pod: 'border-border-strong text-label text-text data-[look=selected]:rounded-md data-[look=selected]:border-accent data-[look=selected]:bg-surface-2 data-[look=selected]:px-2.5 data-[look=selected]:py-1.5 data-[look=selected]:text-panel data-[look=selected]:font-normal data-[look=selected]:text-accent-soft',
+};
+
+const PHASES: Record<NonNullable<LabelItem['phase']>, string> = {
+  Running: 'text-status-running',
+  Completed: 'text-status-completed',
+  Pending: 'text-status-pending',
+};
+
+/** Room between the floating label and its pod, for the pointer. */
+const POINTER = 10;
 
 /**
  * The scene's label layer (stage-4 design doc §9): HTML over the canvas, rendered once per scene.
@@ -92,7 +98,7 @@ export const Labels = memo(function Labels({ items, ref, onLayout }: Props) {
         for (const item of items) {
           const isSelected = item.key === selected;
           const isFocused = item.key === focused;
-          if (!item.always && !isSelected && !isFocused) continue;
+          if (item.rank === undefined && !isSelected && !isFocused) continue;
           const span = spansRef.current.get(item.key);
           const spots = project(item.key);
           if (!span || !spots) continue;
@@ -105,11 +111,12 @@ export const Labels = memo(function Labels({ items, ref, onLayout }: Props) {
           candidates.push({
             id: item.key,
             // The selection, then focus or hover, both always kept (the open list would otherwise hide
-            // the tag of the object the keyboard is on); then the node names.
-            rank: isSelected ? 0 : isFocused ? 1 : 2,
+            // the tag of the object the keyboard is on); then the items' own order.
+            rank: isSelected ? 0 : isFocused ? 1 : 1 + (item.rank ?? 0),
             keep: isSelected || isFocused,
             spots,
-            ...measured,
+            width: measured.width,
+            height: measured.height + (isSelected && item.phase ? POINTER : 0),
           });
         }
         const shown = declutter(candidates, { width, height }, reserved);
@@ -120,6 +127,15 @@ export const Labels = memo(function Labels({ items, ref, onLayout }: Props) {
             continue;
           }
           delete span.dataset.hidden;
+          // Moved off its pod's spot, the floating label has nothing under it to point at.
+          const wanted = candidates.find((one) => one.id === key);
+          const spot = wanted?.spots[0];
+          const moved =
+            wanted !== undefined &&
+            spot !== undefined &&
+            (Math.abs(place.left + wanted.width / 2 - spot.x) > 1 ||
+              Math.abs(place.top + wanted.height - spot.y) > 1);
+          span.toggleAttribute('data-moved', moved);
           span.dataset.look = key === selected ? 'selected' : key === focused ? 'focused' : 'plain';
           span.style.transform = `translate(${String(Math.round(place.left))}px, ${String(Math.round(place.top))}px)`;
         }
@@ -145,19 +161,20 @@ export const Labels = memo(function Labels({ items, ref, onLayout }: Props) {
           data-label={item.key}
           data-hidden=""
           data-look="plain"
-          className="group absolute top-0 left-0 rounded border border-transparent bg-(--scene-bg)/85 px-1 font-mono text-xs leading-4 whitespace-nowrap text-text data-hidden:invisible data-[look=focused]:border-border-strong data-[look=focused]:bg-surface-1 data-[look=selected]:border-accent-soft data-[look=selected]:bg-surface-1 data-[look=selected]:text-accent-soft"
+          className={`group absolute top-0 left-0 rounded-md border bg-bg/85 px-2 py-0.75 font-mono leading-tight font-medium whitespace-nowrap data-hidden:invisible data-[look=focused]:border-accent-soft ${TONES[item.tone]}`}
         >
-          {item.prefix !== undefined && (
-            <span data-label-prefix className="hidden group-data-[look=selected]:inline">
-              {item.prefix}
-            </span>
-          )}
+          {item.phase !== undefined && <span className="hidden group-data-[look=selected]:inline">pod/</span>}
           {item.text}
-          {item.note !== undefined && <span className="block text-text-muted">{item.note}</span>}
-          {item.detail !== undefined && (
-            <span data-label-detail className="hidden text-text-muted group-data-[look=selected]:block">
-              {item.detail}
-            </span>
+          {item.phase !== undefined && (
+            <>
+              <span className={`hidden group-data-[look=selected]:inline ${PHASES[item.phase]}`}>
+                {` ${item.phase}`}
+              </span>
+              <span
+                data-label-pointer
+                className="absolute -bottom-1.5 left-1/2 hidden size-2.5 -translate-x-1/2 rotate-45 border-r border-b border-accent bg-surface-2 group-not-data-moved:group-data-[look=selected]:block"
+              />
+            </>
           )}
         </span>
       ))}

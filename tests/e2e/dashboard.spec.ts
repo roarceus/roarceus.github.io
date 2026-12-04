@@ -54,12 +54,13 @@ test.describe('cluster dashboard @dashboard', () => {
     await expect(details.getByText('Open to work', { exact: true })).toBeVisible();
   });
 
-  test('draws the nodes from content and counts them in the header', async ({ page }) => {
+  test('draws the nodes from content, under the crumbs', async ({ page }) => {
     test.skip(isMobile(page), 'covered by the cluster mode test');
     const stage = page.getByRole('region', { name: 'Cluster map' });
     const count = await stage.locator('[data-object^="node:"]').count();
     expect(count).toBeGreaterThan(0);
-    await expect(stage.getByText(`${String(count)}/${String(count)} nodes ready`)).toBeVisible();
+    await expect(stage.getByRole('heading', { name: 'sohan-cluster namespace: career' })).toBeVisible();
+    await expect(stage.getByText(/nodes ready/)).toHaveCount(0);
     // Nothing is selected at first: the panel shows the about view (#143).
     await expect(stage.locator('[data-object][aria-current]')).toHaveCount(0);
     await expect(stage.locator('[data-object][data-selected]')).toHaveCount(0);
@@ -103,7 +104,7 @@ test.describe('cluster dashboard @dashboard', () => {
     const input = page.getByRole('textbox', { name: 'Command' });
     await input.fill('kubectl get pods -l skill=kafka -n projects');
     await input.press('Enter');
-    await expect(stage.getByText('-l skill=kafka')).toBeVisible();
+    await expect(stage.getByText('label selector: skill=kafka (Esc to clear)')).toBeVisible();
     await expect(stage.locator('[data-object="pod:asktrace"]')).not.toHaveAttribute('data-dimmed');
     await expect(stage.locator('[data-object="pod:safehaven"]')).toHaveAttribute('data-dimmed', '');
   });
@@ -175,8 +176,17 @@ test.describe('cluster dashboard @dashboard', () => {
     await expect(
       terminal.getByText(/^Kubernetes control plane is running at /).filter({ visible: true }),
     ).toBeVisible();
-    const chips = terminal.getByRole('link', { name: /^(get|top|logs|help)/ });
-    expect(await chips.count()).toBeGreaterThanOrEqual(4);
+    const chips = terminal.getByRole('navigation', { name: 'Commands' }).getByRole('link');
+    // The concept's order; the other three wait for their features.
+    await expect(chips).toHaveText([
+      /^About\s*kubectl cluster-info$/,
+      /^Experience\s*kubectl get nodes$/,
+      /^Projects\s*kubectl get pods -n projects$/,
+      /^Skills\s*kubectl top skills$/,
+      /^Certifications\s*kubectl get certificates$/,
+      /^Achievements\s*kubectl get achievements$/,
+      /^Updates\s*kubectl logs updates$/,
+    ]);
     for (const chip of await chips.all()) {
       const box = await chip.boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(MIN_TARGET);
@@ -410,7 +420,10 @@ test.describe('terminal @dashboard', () => {
     await expect(
       output.getByText('Did you mean this? kubectl get nodes', { exact: true }).filter({ visible: true }),
     ).toBeVisible();
-    await output.getByRole('link', { name: 'kubectl get nodes' }).filter({ visible: true }).click();
+    await output
+      .getByRole('link', { name: 'kubectl get nodes', exact: true })
+      .filter({ visible: true })
+      .click();
     await expectListed(page, output, 'kubectl get nodes', 'Experience and education');
   });
 
@@ -619,7 +632,8 @@ test.describe('one-screen desktop @dashboard', () => {
   for (const [viewport, min] of [
     [
       { width: 1024, height: 700 },
-      { stage: 390, panel: 340, pages: 2 },
+      // Two rows of 44px chips (#149); the concept's scene is 362px here, with 40px chips.
+      { stage: 340, panel: 340, pages: 2 },
     ],
     [
       { width: 1280, height: 800 },
@@ -673,6 +687,74 @@ test.describe('one-screen desktop @dashboard', () => {
     if (browserName !== 'webkit')
       expect(stops, 'map objects take focus').toContain('node mastercontrol, 2 pods');
     expect(await pageScrolls(page)).toBe(false);
+  });
+
+  test('lists completions over the output without resizing the terminal', async ({ page }) => {
+    const input = await open(page, { width: 1024, height: 700 });
+    const terminal = page.getByRole('region', { name: 'Terminal' });
+    const before = await terminal.boundingBox();
+    await input.fill('kubectl get ');
+    await input.press('Tab');
+    await input.press('Tab');
+    const list = terminal.getByText(/nodes experience pods/);
+    await expect(list).toBeVisible();
+    const box = await list.boundingBox();
+    const field = await input.boundingBox();
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(field?.y ?? 0);
+    expect(await terminal.boundingBox()).toEqual(before);
+    await input.press('Escape');
+    await expect(list).toBeHidden();
+  });
+
+  // The seven built chips: one row at 1280, two at 1024 (the concept's ten make two at both).
+  for (const [width, height, rows] of [
+    [1280, 800, 1],
+    [1024, 700, 2],
+  ] as const) {
+    test(`lays the chips out in ${String(rows)} row(s) at ${String(width)}x${String(height)}`, async ({
+      page,
+    }) => {
+      await open(page, { width, height });
+      await page.evaluate(() => document.fonts.ready);
+      const chips = page.getByRole('navigation', { name: 'Commands' }).getByRole('link');
+      const boxes = await chips.evaluateAll((els) =>
+        els.map((el) => {
+          const { y, height } = el.getBoundingClientRect();
+          return { y, height };
+        }),
+      );
+      expect(new Set(boxes.map((box) => box.y)).size).toBe(rows);
+      for (const box of boxes) expect(box.height).toBeCloseTo(44, 0);
+    });
+  }
+
+  test('clears the skill filter with Esc, then goes back to the about view', async ({ page }) => {
+    const input = await open(page, { width: 1280, height: 800 });
+    const stage = page.getByRole('region', { name: 'Cluster map' });
+    const details = page.getByRole('region', { name: 'Details' });
+    await input.fill('kubectl get pods -l skill=kafka');
+    await input.press('Enter');
+    const filter = stage.getByText('label selector: skill=kafka (Esc to clear)');
+    await expect(filter).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(filter).toBeHidden();
+    await expect(details.getByText(/^get pods -l skill=kafka/)).toBeVisible();
+    await expect(page).toHaveURL(/run=/);
+    await page.keyboard.press('Escape');
+    await expect(details.getByText('cluster-info', { exact: true })).toBeVisible();
+    await expect(page).not.toHaveURL(/run=/);
+    // Nothing ran: the terminal still shows the last command.
+    await expect(page.getByText('$ kubectl get pods -l skill=kafka').filter({ visible: true })).toBeVisible();
+  });
+
+  test('keeps a drafted contact message on Esc', async ({ page }) => {
+    const input = await open(page, { width: 1280, height: 800 });
+    await input.fill('kubectl apply -f contact.yaml');
+    await input.press('Enter');
+    const message = page.getByRole('region', { name: 'Details' }).getByRole('textbox').first();
+    await message.fill('hello');
+    await message.press('Escape');
+    await expect(message).toHaveValue('hello');
   });
 
   test('keeps Up and Down in the input for history, never scrolling', async ({ page }) => {

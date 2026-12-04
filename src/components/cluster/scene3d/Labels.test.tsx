@@ -3,19 +3,15 @@ import { cleanup, render } from '@testing-library/react';
 import { createRef, Profiler } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { Labels, type LabelFrame, type LabelItem, type LabelsHandle } from './Labels';
+import type { LabelItem } from '@/lib/scene/labels';
+
+import { Labels, type LabelFrame, type LabelsHandle } from './Labels';
 
 const ITEMS: readonly LabelItem[] = [
-  { key: 'node:mastercontrol', text: 'mastercontrol', always: true },
-  { key: 'node:oldjob', text: 'oldjob', note: 'SchedulingDisabled', always: true },
-  {
-    key: 'pod:asktrace',
-    text: 'asktrace',
-    prefix: 'pod/',
-    detail: 'Running on mastercontrol',
-    always: false,
-  },
-  { key: 'pod:later', text: 'later', always: false },
+  { key: 'node:mastercontrol', text: 'mastercontrol', tone: 'node', rank: 1, phase: undefined },
+  { key: 'node:oldjob', text: 'oldjob  SchedulingDisabled', tone: 'cordoned', rank: 1, phase: undefined },
+  { key: 'pod:asktrace', text: 'asktrace', tone: 'pod', rank: undefined, phase: 'Running' },
+  { key: 'pod:later', text: 'later', tone: 'pod', rank: undefined, phase: 'Pending' },
 ];
 
 /** Anchors far apart, so nothing overlaps unless a test moves one. */
@@ -85,7 +81,7 @@ describe('Labels', () => {
     const { shown, update, label } = setup();
     update();
     expect(shown()).toEqual(['node:mastercontrol', 'node:oldjob']);
-    expect(label('node:oldjob')?.textContent).toBe('oldjobSchedulingDisabled');
+    expect(label('node:oldjob')?.textContent).toBe('oldjob  SchedulingDisabled');
     expect(label('node:mastercontrol')?.style.transform).toBe('translate(80px, 84px)');
   });
 
@@ -143,13 +139,25 @@ describe('Labels', () => {
   });
 
   describe('the floating label (4c)', () => {
-    it('gives the selected pod its kind, phase, and node', () => {
+    it('reads pod/<slug> <Phase> for the selected pod', () => {
       const { label, update } = setup();
       update({ selected: 'pod:asktrace' });
-      const tag = label('pod:asktrace');
-      expect(tag?.dataset.look).toBe('selected');
-      expect(tag?.querySelector('[data-label-prefix]')?.textContent).toBe('pod/');
-      expect(tag?.querySelector('[data-label-detail]')?.textContent).toBe('Running on mastercontrol');
+      expect(label('pod:asktrace')?.dataset.look).toBe('selected');
+      expect(label('pod:asktrace')?.textContent).toBe('pod/asktrace Running');
+    });
+
+    it('floats above its pod, leaving room for the pointer', () => {
+      const { label, update } = setup();
+      update({ selected: 'pod:asktrace' });
+      // 16 tall, 10 above the anchor at y 200.
+      expect(label('pod:asktrace')?.style.transform).toBe('translate(80px, 174px)');
+      expect(label('pod:asktrace')?.dataset.moved).toBeUndefined();
+    });
+
+    it('drops the pointer when the label had to move away from its pod', () => {
+      const { label, update } = setup();
+      update({ selected: 'pod:asktrace', reserved: [{ left: 60, top: 160, width: 80, height: 40 }] });
+      expect(label('pod:asktrace')?.dataset.moved).toBe('');
     });
 
     it('measures the selected look, so the bigger label still stays inside the box', () => {

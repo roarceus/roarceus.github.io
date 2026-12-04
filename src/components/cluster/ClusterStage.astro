@@ -19,10 +19,16 @@ interface Props {
 }
 
 const { nodes, unscheduled, snapshot, class: className } = Astro.props;
-const all = snapshot.nodes;
-const podCount = all.reduce((sum, node) => sum + node.pods.length, 0) + snapshot.unscheduled.length;
 const section = (role: ClusterNode['role']) => (role === 'education' ? 'education' : 'experience');
 const phase = (pod: Pod) => pod.phase.toLowerCase() as 'running' | 'pending' | 'completed';
+const LEGEND = [
+  ['Completed', 'bg-status-completed'],
+  ['Running', 'bg-status-running'],
+  ['Creating', 'bg-status-pending'],
+  ['Failing', 'bg-status-failed'],
+  ['Award, cert', 'bg-gold'],
+  ['request', 'bg-(--scene-packet)'],
+] as const;
 const podLink = `link ${focusRing} inline-flex min-h-11 items-center break-all font-mono text-sm`;
 ---
 
@@ -34,28 +40,28 @@ const podLink = `link ${focusRing} inline-flex min-h-11 items-center break-all f
     className,
   ]}
 >
-  <header class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border px-4 py-3 font-mono text-sm text-text-muted desk:py-2">
-    <h2 id="cluster-heading" tabindex="-1" class:list={['font-mono text-sm font-normal', focusRing]}>
-      namespace: career
+  <!-- The concept's crumbs and filter line, over the map's corner in 2D and 3D; above the cards on phones. -->
+  <div
+    data-scene-overlay
+    class="pointer-events-none z-sticky px-4 pt-3 font-mono text-panel text-text-muted scene-text md:absolute md:top-3 md:left-3.5 md:p-0"
+  >
+    <h2 id="cluster-heading" tabindex="-1" class:list={['text-panel font-normal', focusRing]}>
+      <span class="font-medium text-text max-md:hidden">sohan-cluster</span> namespace: career
     </h2>
-    <p data-map-filter hidden class="text-accent-soft max-md:hidden"></p>
-    <p>
-      {all.length}/{all.length} nodes ready, {podCount} pods
-    </p>
-  </header>
+    <p data-map-filter hidden class="mt-2 text-cfg max-md:hidden"></p>
+  </div>
 
   <!-- The 3D scene mounts in this slot under the map (stage-4 Task 6, scene3d/load.ts). -->
   <div data-scene-slot class="relative hidden min-h-0 flex-1 md:block">
     <ClusterMap snapshot={snapshot} />
     <!--
       Shown when the 3D scene falls back to the map (stage-4 design doc §10); scene3d/load.ts fills it.
-      Silent itself: the terminal's live region announces it once. Top left, since the legend floats
-      over the bottom left on the one-screen layout.
+      Silent itself: the terminal's live region announces it once. Under the crumbs and the filter line.
     -->
     <div
       data-scene-notice
       hidden
-      class="absolute top-3 left-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-border bg-surface-1 px-3 py-2 font-mono text-sm text-text"
+      class="absolute top-16 left-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-border bg-surface-1 px-3 py-2 font-mono text-sm text-text"
     >
       <p data-scene-notice-text></p>
       <button type="button" data-scene-retry class={button('secondary')}>
@@ -119,20 +125,26 @@ const podLink = `link ${focusRing} inline-flex min-h-11 items-center break-all f
   <ul
     role="list"
     aria-label="Legend"
-    data-scene-legend
-    class="flex flex-wrap gap-2 border-t border-border px-4 py-3 desk:pointer-events-none desk:absolute desk:bottom-2 desk:left-2 desk:rounded-md desk:border-0 desk:bg-(--scene-bg)/85 desk:px-2 desk:py-1"
+    data-scene-overlay
+    class="flex flex-wrap gap-x-3 gap-y-1 border-t border-border px-4 py-3 font-mono text-label text-text-muted scene-text desk:pointer-events-none desk:absolute desk:bottom-2 desk:left-2.5 desk:border-0 desk:px-1 desk:py-0.5"
   >
-    <li>
-      <StatusPill status="running" />
-    </li>
-    <li>
-      <StatusPill status="pending" />
-    </li>
-    <li>
-      <StatusPill status="completed" />
-    </li>
+    {LEGEND.map(([label, color]) => (
+      <li class="inline-flex items-center gap-1.25">
+        <span aria-hidden="true" class:list={['size-2.25 rounded-xs', color]} />
+        {label}
+      </li>
+    ))}
   </ul>
 </section>
+
+<style>
+  /* Readable over whatever the scene draws under it, with no box, as in the concept. */
+  .scene-text {
+    text-shadow:
+      0 0 2px var(--scene-bg),
+      0 0 4px var(--scene-bg);
+  }
+</style>
 
 <script>
   // Cluster mode on phones opens through the #cluster link (CSS :target, no JS needed). With JS, move

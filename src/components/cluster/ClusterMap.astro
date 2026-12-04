@@ -146,7 +146,7 @@ const short = (name: string) => name.replace(/-control-plane$/, '');
           />
         )}
         <text class="tip" x={x} y={r2(y - 0.8)} text-anchor="middle">
-          {marker.id}
+          {labelOf(`${marker.kind}/${marker.id}`)?.text}
         </text>
       </a>
     );

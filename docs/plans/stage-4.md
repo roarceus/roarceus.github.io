@@ -495,7 +495,7 @@ difference. Split any that passes about 500 changed lines.
 - [x] P1 tokens (#146, shipped in #157): concept palette, `--cfg`, `--sec`, `--gold`, pills, scene colors, AA fixes.
 - [x] P2 terminal and proportions (#147, shipped in #158): full-width terminal, 360px panel, 120px output, the
       paging line, the prompt row, the top bar.
-- [ ] P3 panel content and command output (#148): every panel view, the concept's output strings,
+- [x] P3 panel content and command output (#148, shipped in #161 to #169): every panel view, the concept's output strings,
       `about`, optional `kubectl`. Three PRs:
   - [x] P3a-1 (#148, shipped in #161): optional `kubectl`/`k`, the `$ kubectl <words>` echo, the
         unknown-command error, `help`, `about`, `config`, `apply`.
@@ -504,11 +504,11 @@ difference. Split any that passes about 500 changed lines.
         the `describe pod` exec hint waits for P8 (#106); any `config` line but `current-context`,
         `get-contexts` and `use-context cluster` opens the plain view for real; certificates are
         READY `False` until issued. Extras (§5 of the gap audit) and kubectl's NotFound errors stay.
-  - [ ] P3b (#160) panel views: inventory §3, each command's panel effect, contact form strings, pager,
+  - [x] P3b (#160) panel views: inventory §3, each command's panel effect, contact form strings, pager,
         no footer or status line under the panel. GitHub and LinkedIn links stay on the dashboard
         (my call, 2026-12-02: `cluster-info` no longer prints them), placed with the P3b design.
         P3b-1 (#160) list views, effects, pager, footer: shipped in #164. P3b-2 (#163) the object
-        views and home links: shipped in #166. P3b-2b (#165) the contact form.
+        views and home links: shipped in #166. P3b-2b (#165) the contact form: shipped in #169.
 
 #### P3b design (approved 2026-12-02)
 
@@ -566,12 +566,33 @@ wait for P9 to P11; the repo, demo, and achievement link stay a `Links` kv row u
       chips and rows run their commands; outside links open a new tab. Component tests per view.
 - [x] **Task C, verify:** e2e (`dashboard.spec.ts`: each view's fields, chips and rows run, paging at
       1024x700), axe, `pnpm check`, screenshots, README.
-- [x] **P3b-2b, contact (#165, own PR):** `printToTerminal` in `state/run.ts` (TDD); the
+- [x] **P3b-2b, contact (#165, shipped in #169):** `printToTerminal` in `state/run.ts` (TDD); the
       concept's form layout, labels, and placeholders; validation and success print in the terminal
       (`contactmessage.v1/sohan created` plus a packet; no thanks line); our offline and server
       strings print there too; phones repeat the last printed line under the button until P6.
-- [ ] P4 chips, legend, crumbs (#149): ten two-line chips, the legend, crumbs, filter text, floating
+- [x] P4 chips, legend, crumbs (#149): ten two-line chips, the legend, crumbs, filter text, floating
       label, health pill, Esc.
+
+#### P4 tasks (#149, approved 2026-12-03, one PR)
+
+Decided: the seven built chips fit one row at 1280 until the other three ship (ten make two rows); the
+cluster-level crumbs are plain text, and the pod-level form comes with the interior (#107); pods and
+achievements show a name on hover or keyboard focus (the concept has none); the tablet and phone
+`Open to work` pills stay until P6.
+
+- [x] **Task A, chips:** `src/config/chips.ts` `commandChips(isOn?)` returns the concept's labels and
+      commands in order, `Step inside a pod` behind `podInterior`, `Break something` and `Self-heal`
+      behind `chaosMode`; two-line 44px chips; completions float over the output, so the terminal keeps
+      its height; `All pods healthy` in the top bar.
+- [x] **Task B, stage chrome:** crumbs (`sohan-cluster namespace: career`) and `label selector: skill=<x>
+(Esc to clear)` top left in 2D and 3D, six legend items, no stage header row.
+- [x] **Task C, labels (TDD):** `src/lib/scene/labels.ts` `labelItems(layout)` and `labelSpots(layout)`: the concept's
+      strings, tones, and places; certificates read `CKA in-progress`; the floating label is `pod/<slug> <Phase>` with a pointer.
+- [x] **Task D, Esc (TDD):** `escapeScene()` in `state/run.ts` clears the filter, else goes to the about
+      view and home; `$homeView` tells the scene to glide home (also sent by `cluster-info`); Esc drops
+      `?run=`, closes open completions first, and does nothing in a form. The Home button goes.
+- [ ] **Task E, verify:** e2e at the four sizes, axe, `pnpm check`, screenshots, README.
+
 - [ ] P5 scene motion (#150): real per-command packet routes (gap audit §8), the control-plane kubelet,
       heartbeats (cordoned fainter), pulses, camera, lifts.
 - [ ] P6 phone stack (#151): scene (2D), panel, terminal in one column below the desk layout.

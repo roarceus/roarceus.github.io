@@ -109,14 +109,16 @@ export function TerminalInput({ build, base }: Props) {
       echoCancel(value);
       setCursor(undefined);
       edit('');
-    } else if (key === 'Escape') {
+    } else if (key === 'Escape' && options.length > 0) {
+      // Closes the list only: the scene's Esc skips an event someone used.
+      event.preventDefault();
       setOptions([]);
     }
   }
 
   return (
-    // The hint takes no space while empty, so hydrating the input fits the box the server reserved.
-    <div className="flex flex-col">
+    // The completions float over the output, so listing them never resizes the terminal or the scene.
+    <div className="relative flex flex-col">
       <div className="flex items-center gap-2 font-mono text-sm">
         <label htmlFor={id} className="sr-only">
           Command
@@ -143,7 +145,11 @@ export function TerminalInput({ build, base }: Props) {
           placeholder="kubectl exec -it asktrace -- sh"
         />
       </div>
-      <p id={`${id}-hint`} className="mt-1 font-mono text-xs text-text-muted empty:mt-0" aria-live="polite">
+      <p
+        id={`${id}-hint`}
+        className="absolute inset-x-0 bottom-full z-sticky mb-1 rounded-md font-mono text-xs text-text-muted not-empty:border not-empty:border-border not-empty:bg-surface-2 not-empty:px-2.5 not-empty:py-1.5"
+        aria-live="polite"
+      >
         {options.length > 0 ? options.join(' ') : ''}
       </p>
     </div>
