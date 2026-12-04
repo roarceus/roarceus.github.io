@@ -579,7 +579,7 @@ The project follows a full company-style lifecycle. Every phase below has an own
   self-hosted scripts, styles, and fonts only, plus the analytics and contact-form endpoints. No inline event handlers.
   Astro writes the tag with a hash for each inline script and style it emits, never `'unsafe-inline'`
   ([ADR 0004](adr/0004-astro-hashed-csp.md)); CI audits every built page.
-- External links use `rel="noopener noreferrer"`. No third-party scripts beyond analytics.
+- External links open in a new tab with `rel="noopener noreferrer"`. No third-party scripts beyond analytics.
 - `SECURITY.md` explaining how to report a vulnerability.
 
 ### Release

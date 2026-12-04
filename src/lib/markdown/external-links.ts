@@ -1,6 +1,6 @@
 /**
- * Off-site links in rendered Markdown get rel="noopener noreferrer" (SPEC §10b), the same as links
- * built with the ExternalLink component. The Sätteri plugin that calls this lives in
+ * Off-site links in rendered Markdown open in a new tab with rel="noopener noreferrer" (SPEC §10b),
+ * the same as links built with the ExternalLink component. The Sätteri plugin that calls this lives in
  * astro.config.mjs, where Sätteri's types apply.
  */
 
