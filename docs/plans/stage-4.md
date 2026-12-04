@@ -607,7 +607,7 @@ achievements show a name on hover or keyboard focus (the concept has none); the 
         page scroll, 3D), and 1280x500 (the page scrolls, nothing cut off).
   - [ ] **P6b, phone view:** under 900px, only the 3D scene, a details window, and a row of buttons. Three PRs:
         the upright map (#176), the page and its window (#177), 3D on it (#151).
-    - [x] #176: `sceneLayout(snapshot, 'upright')` (TDD), drawn by the 2D map in upright windows under 900px. A
+    - [x] #176, shipped in #178: `sceneLayout(snapshot, 'upright')` (TDD), drawn by the 2D map in upright windows under 900px. A
           phone on its side keeps the wide arrangement, which fits its shape. The node cards are gone.
     - [ ] #151: the scene uses the upright arrangement too.
     - [ ] Phones on their side that are 900px or wider (iPhone Pro Max, 932x430) get the phone view too.
