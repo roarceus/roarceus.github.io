@@ -146,19 +146,20 @@ Production-grade layout. New top-level folders or changes to this structure need
 **Always-visible simple controls** (top bar on every page): name, `Plain view` / `Cluster view` toggle,
 `Resume`, `Contact`. These never hide behind interaction.
 
-**Phones and tablets (below the one-screen size):** `/` opens on the concept's stack: the 2D map, the
-detail panel, then the terminal with its chips, in one scrolling column ([ADR 0007](adr/0007-concept-is-the-design.md)).
-Everything is reachable by tapping; typing is optional. The plain view stays one tap away in the top bar.
+**Phones and upright tablets (under 900px wide):** `/` is only the 3D cluster, full screen, with no page scroll
+([ADR 0008](adr/0008-3d-at-every-size.md)). Tapping an object opens its details in a window over the scene, and
+a row of buttons along the bottom covers the rest, so typing is never needed. The plain view stays one tap away
+in the top bar.
 
 **No-JS:** `/` must show the hero and links to all sections without JavaScript.
 
 **One playground** ([ADR 0005](adr/0005-3d-cluster-one-screen.md)): with JavaScript on, the cluster view never
 sends visitors to another page. Command chips, table names, nodes, pods, and control plane components run
-their command in place: output in the terminal, details in the detail panel (below the map on phones).
+their command in place: output in the terminal, details in the detail panel (a window over the scene on phones).
 On desktop the whole portfolio lives on one fixed screen: no page scroll, and no scrolling inside any panel
 (long content pages instead, see "Responsive and mobile requirements"). The URL follows along as `?run=<command>` (for example
 `/?run=kubectl+describe+pod+asktrace`) through the History API, so Back and Forward step through what was
-viewed and links can be shared. A query string, not a hash, because phones use `#cluster` for cluster mode.
+viewed and links can be shared. A query string, so it never clashes with in-page anchors.
 `?run=` accepts only read-only commands (`get`, `describe`, `top`, `logs` without `-f`, `version`, `help`,
 `cluster-info`) up to 200 characters; anything else is ignored and the page loads normally. While
 `clusterDashboard` is off, `?run=` is ignored. Only the `Plain view` toggle and
@@ -172,17 +173,18 @@ Mobile is a first-class target, not an afterthought. Build mobile-first and scal
 
 - **Supported widths:** every page works from **320px** to **2560px** wide, portrait and landscape.
   Reference breakpoints: `sm 640`, `md 768`, `lg 1024`, `xl 1280`, `2xl 1536` (Tailwind defaults).
-- **Layouts per size** (the concept's, [ADR 0007](adr/0007-concept-is-the-design.md)):
-  - **Desk, from 1024x700:** one fixed screen ([ADR 0005](adr/0005-3d-cluster-one-screen.md)): the top bar;
+- **Layouts per size** (the concept's, [ADR 0007](adr/0007-concept-is-the-design.md); 3D at every size,
+  [ADR 0008](adr/0008-3d-at-every-size.md)):
+  - **Desk, from 900px wide:** one fixed screen ([ADR 0005](adr/0005-3d-cluster-one-screen.md)): the top bar;
     the 3D scene (2D map without WebGL2) beside a 360px detail panel; the terminal full width underneath,
     with a 120px output, the prompt, and the chips. Nothing scrolls, neither the page nor any panel: the
     scene draws to fit its box, the panel splits long content into pages (Previous, `1 / 2`, Next), and the
     terminal shows only the latest result and pages a long one (`-- more (1/2) -- Space for next page`).
-  - **Below that (phones, tablets, short windows, 200% zoom):** the concept's stack, one scrolling column:
-    the top bar, the 2D map (about 58% of the viewport height), the panel (min 420px tall, its content
-    in normal flow), then the terminal. Below 900px the top bar drops my title; below 560px it drops my
-    name too. The concept switches at 900px; we switch at the one-screen size so content is never cut off
-    (WCAG 1.4.10). Print uses normal flow.
+    Under 560px tall the page itself scrolls, so content is never cut off (WCAG 1.4.10).
+  - **Under 900px (phones, upright tablets, 200% zoom):** the top bar and the 3D scene, full screen, with no
+    page scroll, no side panel, and no terminal. Details open in a window over the lower part of the scene
+    and page when long; a row of buttons runs along the bottom. Nodes stand in an upright arrangement.
+  - Print uses normal flow.
 - **No horizontal page scroll at any width.** Wide content (tables, YAML, code) scrolls inside its own container.
   Terminal tables reflow or switch to a stacked "card" format on narrow screens.
 - **Touch:** tap targets ≥ 44×44px with adequate spacing; nothing depends on hover (hover only enhances);
@@ -663,25 +665,25 @@ chips, accessibility. **Done when:** every command works and is unit-tested; e2e
 and table names run in place without leaving `/` (section 4, "One playground").
 
 ### Stage 4 — 3D cluster → v0.5.0
-The 3D scene ([ADR 0005](adr/0005-3d-cluster-one-screen.md)) behind the `cluster3d` flag, lazy-loaded on screens of
-at least 1024×700 with WebGL: hexagon nodes, pods, the control plane, cordoned past eras, unscheduled pods,
+The 3D scene ([ADR 0005](adr/0005-3d-cluster-one-screen.md)) behind the `cluster3d` flag, lazy-loaded where
+WebGL2 is available ([ADR 0008](adr/0008-3d-at-every-size.md)): hexagon nodes, pods, the control plane, cordoned past eras, unscheduled pods,
 certificates and achievement markers, request packets and kubelet heartbeats, selection with camera glide and
 a floating label, skills as label selectors, the boot sequence (section 9), going inside a pod (`exec`:
 container, ConfigMap, Secret, Service, Events), and two-way sync with the terminal, panel, and `?run=` URL.
 From [ADR 0007](adr/0007-concept-is-the-design.md) the whole page matches the concept: tokens, the terminal
-and proportions, panel content, chips, legend, crumbs, scene motion, and the phone stack, in the PRs
+and proportions, panel content, chips, legend, crumbs, scene motion, and the phone view, in the PRs
 planned in the [gap audit](plans/concept-gap-audit.md) §7.
 Built with plain three.js (chosen in the [Stage 4 design](plans/stage-4-design.md)). A 2D
-map with the same data is the fallback for phones, tablets, and browsers without WebGL, and replaces the Stage
+map with the same data is the fallback for browsers without WebGL, and replaces the Stage
 2 placeholder cards (nodes sized to their pods, no empty boxes from 768px to 2560px). Likely split into
 several PRs at planning. **Done when:** everything in the scene is clickable and keyboard reachable (an
 accessible list mirrors it), clicks echo commands in the terminal, nothing on the one-screen layout scrolls,
 the page matches the concept side by side at 1280x800 and 1024x700 (differences only where the gap audit
-allows them), and the phone and plain-view budgets are unchanged.
+allows them), the plain-view budget is unchanged, and Lighthouse mobile stays at 90 or more.
 
 ### Stage 5 — Polish → v0.6.0
 Transitions, empty/loading/error states, OG images. (The boot sequence and the pod dive moved into Stage 4
-with its design; the phone layout became the concept's stack in Stage 4, ADR 0007.)
+with its design; the phone layout became the full-screen scene in Stage 4, ADR 0008.)
 
 ### Stage 6 — Game layer → v0.7.0
 The concept's game commands (section 8, gap audit P10 to P13): `delete pod` with self-healing, `scale`,
@@ -711,6 +713,8 @@ effects (off by default).
 
 ## Changelog
 
+- **2026-12-04** ([ADR 0008](adr/0008-3d-at-every-size.md)): 3D at every size; the desk layout starts at 900px
+  wide; under that the page is only the 3D cluster, full screen. Changed section 4 and Stage 4 in section 11.
 - **2026-12-01** ([ADR 0007](adr/0007-concept-is-the-design.md)): the concept became the design. Rewrote
   section 5 (concept palette and type, AA fixes), section 7 (commands and terminal behavior from the
   concept), section 8 (the concept's game commands), section 9 (the concept's boot), the phone and

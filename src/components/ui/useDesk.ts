@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * The one-screen desktop layout (ADR 0005). Must match the `desk` variant in src/styles/global.css:
- * a screen at least 1024px wide and 700px tall.
+ * The one-screen desktop layout (ADR 0005, ADR 0008): a screen at least 900px wide. The `desk` variant in
+ * src/styles/global.css is the same query.
  */
-const DESK_QUERY = 'screen and (min-width: 64rem) and (min-height: 43.75rem)';
+export const DESK_QUERY = 'screen and (min-width: 56.25rem)';
 /** Phones: below Tailwind's `md` (768px), where cluster mode shows the bottom sheet. */
 const PHONE_QUERY = '(max-width: 47.9375rem)';
 

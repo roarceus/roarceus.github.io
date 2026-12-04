@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-03_
+_Last updated: 2026-12-04_
 
 ## Current stage
 
@@ -12,11 +12,12 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md), which lists wh
 - **Direction ([ADR 0007](adr/0007-concept-is-the-design.md)):** match `docs/concepts/cluster-3d-concept.html`
   exactly, with a few exceptions. What it does: [inventory](plans/concept-behavior-inventory.md); what
   differs and which PR fixes it: [gap audit](plans/concept-gap-audit.md).
-- **Done:** 4a, 4b, 4c, and P1 to P5 of 4c+ (P5, scene motion: #173). **In progress:** P6 phone stack (#151).
+- **Done:** 4a, 4b, 4c, and P1 to P5 of 4c+ (P5, scene motion: #173). **In progress:** P6a small desktop windows
+  (#174), then P6b phone view (#151), both from [ADR 0008](adr/0008-3d-at-every-size.md).
 
 ## Next steps
 
-1. P6 (#151), then #105, #106, #107, #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
+1. P6a (#174), P6b (#151), then #105, #106, #107, #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
 2. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
 ## Open questions
