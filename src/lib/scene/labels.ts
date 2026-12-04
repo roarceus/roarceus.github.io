@@ -48,8 +48,9 @@ export function labelItems(layout: Pick<SceneLayout, 'nodes' | 'pods' | 'labels'
 
 /** Node labels sit this high, like the layout's anchors under each platform. */
 const NODE_HEIGHT = 1.2;
-/** How far a crowded control plane label may move outward. */
+/** How far a crowded control plane label may move outward; a certificate's, then further. */
 const OUTWARD = 2.8;
+const FURTHER = 4.4;
 
 /**
  * Where each label may go in the scene, best first. A live node's name goes under its platform, else over
@@ -71,6 +72,7 @@ export function labelSpots(layout: Pick<SceneLayout, 'nodes' | 'labels'>): Map<s
       } else if (priority === 3) {
         const [x, y, z] = anchor;
         spots.push([x + (x < 0 ? -OUTWARD : OUTWARD), y, z]);
+        if (id.startsWith('certificate/')) spots.push([x + FURTHER, y, z]);
       }
       return [labelKey(id), spots];
     }),

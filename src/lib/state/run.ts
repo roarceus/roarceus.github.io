@@ -2,8 +2,9 @@ import { atom } from 'nanostores';
 
 import { panelEffect } from '@/lib/commands/effects';
 import { commandFor, execute } from '@/lib/commands/run';
-import type { CommandContext, CommandResult, Line, Selection } from '@/lib/commands/types';
+import type { CommandContext, CommandResult, Line } from '@/lib/commands/types';
 import { parse, type ParsedCommand } from '@/lib/parser/parse';
+import type { SceneRequest } from '@/lib/scene/packets';
 
 import { $panel } from './panel';
 import { $homeView, $sceneFilter } from './scene';
@@ -26,11 +27,11 @@ export function setRunContext(next: Pick<CommandContext, 'build' | 'base'>): voi
 let nextId = 1;
 
 /**
- * The newest command that reached the cluster (4c): the 3D scene sends one packet per change. Parse
- * errors, blank lines, `clear`, Ctrl+C, and the page's seeded result never set it. `target` is what a
- * describe selected, where the packet ends. A new object every run, so the same command twice fires twice.
+ * The newest command or contact message, for the 3D scene's packets: `lib/scene/packets.ts` decides
+ * where they go, if anywhere. Parse errors, unknown verbs, blank lines, `clear`, Ctrl+C, and the page's
+ * seeded result never set it. A new object every run, so the same command twice fires twice.
  */
-export const $lastRun = atom<{ id: number; target: Selection | undefined } | undefined>(undefined);
+export const $lastRun = atom<{ id: number; request: SceneRequest } | undefined>(undefined);
 
 /** Empties the output (history stays, as in a shell) and goes back to the about panel. */
 export function clearTerminal(): void {
@@ -65,20 +66,18 @@ function pushHistory(input: string): void {
   if (input !== '' && history.at(-1) !== input) $terminal.setKey('history', [...history, input]);
 }
 
-/** The result, its parsed command, and whether it reached the cluster (it parsed and names a known verb). */
-async function resultFor(
-  input: string,
-): Promise<{ result: CommandResult; sent: boolean; command?: ParsedCommand }> {
-  if (input === '') return { result: { kind: 'lines', lines: [] }, sent: false };
+/** The result, and the parsed command when its verb is a known one. */
+async function resultFor(input: string): Promise<{ result: CommandResult; command?: ParsedCommand }> {
+  if (input === '') return { result: { kind: 'lines', lines: [] } };
   const parsed = parse(input);
-  if (!parsed.ok) return { result: { kind: 'error', message: parsed.error }, sent: false };
+  if (!parsed.ok) return { result: { kind: 'error', message: parsed.error } };
   if ($snapshot.get().status === 'loading') await snapshotSettled();
   const result = await execute(parsed.command, {
     ...context,
     snapshot: $snapshot.get().data,
     now: new Date(),
   });
-  return { result, sent: commandFor(parsed.command) !== undefined, command: parsed.command };
+  return commandFor(parsed.command) ? { result, command: parsed.command } : { result };
 }
 
 const append = (entry: Entry) => {
@@ -102,19 +101,24 @@ export function echoCancel(input: string): void {
 
 /**
  * Prints what the contact form did under `$ <input>`, as the concept does. Nothing runs: history, the
- * panel, and the selection stay. `packet` sends one through the scene, for a message that was created.
+ * panel, and the selection stay. `apply` sends a packet through the scene: the message was created, or
+ * the cluster turned it down.
  */
-export function printToTerminal(input: string, lines: Line[], { packet = false } = {}): void {
+export function printToTerminal(
+  input: string,
+  lines: Line[],
+  { apply }: { apply?: 'created' | 'rejected' | undefined } = {},
+): void {
   const entry: Entry = { id: nextId++, input, source: 'form', result: { kind: 'lines', lines } };
   append(entry);
   announce(summarize(entry));
-  if (packet) $lastRun.set({ id: entry.id, target: undefined });
+  if (apply) $lastRun.set({ id: entry.id, request: { apply } });
 }
 
 export async function runCommand(input: string, source: RunSource): Promise<void> {
   const trimmed = input.trim();
   pushHistory(trimmed);
-  const { result, sent, command } = await resultFor(trimmed);
+  const { result, command } = await resultFor(trimmed);
   // Stage 6 analytics hook: every run passes here once, with its source.
   if (result.kind === 'action' && result.action === 'clear') {
     clearTerminal();
@@ -133,5 +137,5 @@ export async function runCommand(input: string, source: RunSource): Promise<void
 
   append(entry);
   $terminal.setKey('announcement', summarize(entry));
-  if (sent) $lastRun.set({ id: entry.id, target: result.kind === 'detail' ? result.target : undefined });
+  if (command) $lastRun.set({ id: entry.id, request: { command, result } });
 }

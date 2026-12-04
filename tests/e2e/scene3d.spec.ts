@@ -289,6 +289,32 @@ test.describe('3D scene loader @dashboard', () => {
     await page.mouse.click(home.x, home.y);
     await expect(echo(page, command)).toHaveCount(1);
     await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
+    // A click brings the camera to the pod, as the typed command does.
+    await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(19, 1);
+  });
+
+  test('still refits the home view after a click on nothing', async ({ page }) => {
+    const stage = await drawn(page);
+    const home = await cameraOf(page);
+    const box = await stage.locator('[data-scene3d] canvas').boundingBox();
+    if (!box) throw new Error('no canvas');
+    await page.mouse.click(box.x + box.width - 20, box.y + box.height - 20);
+    // A portrait window is too narrow for the home view's distance, so it pulls back.
+    await page.setViewportSize({ width: 1024, height: 1366 });
+    await expect.poll(async () => (await cameraOf(page)).distance).toBeGreaterThan(home.distance + 5);
+  });
+
+  test('finishes a glide that a click on nothing interrupts', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const stage = await drawn(page);
+    const box = await stage.locator('[data-scene3d] canvas').boundingBox();
+    if (!box) throw new Error('no canvas');
+    await run(page, 'kubectl describe node mastercontrol');
+    await expect.poll(() => page.evaluate(() => window.__scene3d?.moving?.())).toBe(true);
+    await page.mouse.click(box.x + box.width - 20, box.y + box.height - 20);
+    await still(page);
+    // A glide ends 24 away from a node; stopped partway, it is further.
+    expect((await cameraOf(page)).distance).toBeCloseTo(24, 0);
   });
 
   test('shows a clicked control plane component in the details', async ({ page }) => {
@@ -302,26 +328,26 @@ test.describe('3D scene loader @dashboard', () => {
     await expect(details.getByRole('heading', { name: 'etcd', exact: true })).toBeVisible();
   });
 
-  test('goes back to the about panel from Esc and from empty ground, clearing the selection', async ({
-    page,
-  }) => {
+  test('goes back to the about panel on Esc; a click on nothing does nothing', async ({ page }) => {
     const stage = await drawn(page);
     const details = page.getByRole('region', { name: 'Details' });
     const about = details.getByText('cluster-info', { exact: true });
     await expect(about).toBeVisible();
     const box = await stage.locator('[data-scene3d] canvas').boundingBox();
     if (!box) throw new Error('no canvas');
-    for (const back of ['Esc', 'empty ground'] as const) {
-      await run(page, 'kubectl describe pod asktrace');
-      await expect(details.getByText('describe pod/asktrace', { exact: true })).toBeVisible();
-      await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
-      if (back === 'Esc') await page.keyboard.press('Escape');
-      // The bottom right corner of the view: nothing stands there.
-      else await page.mouse.click(box.x + box.width - 20, box.y + box.height - 20);
-      await expect(about).toBeVisible();
-      await expect.poll(async () => (await sceneState(page))?.selected).toBeUndefined();
-      await expect(stage.locator('[data-cluster-map] [data-object][data-selected]')).toHaveCount(0);
-    }
+    await run(page, 'kubectl describe pod asktrace');
+    await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
+    await still(page);
+    const close = await cameraOf(page);
+    // The bottom right corner of the view: nothing stands there.
+    await page.mouse.click(box.x + box.width - 20, box.y + box.height - 20);
+    await expect(details.getByText('describe pod/asktrace', { exact: true })).toBeVisible();
+    expect((await sceneState(page))?.selected).toBe('pod:asktrace');
+    expect((await cameraOf(page)).position).toEqual(close.position);
+    await page.keyboard.press('Escape');
+    await expect(about).toBeVisible();
+    await expect.poll(async () => (await sceneState(page))?.selected).toBeUndefined();
+    await expect(stage.locator('[data-cluster-map] [data-object][data-selected]')).toHaveCount(0);
   });
 
   test('reaches every object from the keyboard list and runs its command with Enter', async ({ page }) => {
@@ -341,7 +367,8 @@ test.describe('3D scene loader @dashboard', () => {
     // A pointer passing over the scene doesn't take the outline from the keyboard.
     const pod = await screenOf(page, 'pod:asktrace');
     await page.mouse.move(pod.x, pod.y);
-    await page.mouse.move(pod.x + 5, pod.y + 5);
+    // Up, away from the pods in front of it.
+    await page.mouse.move(pod.x, pod.y - 3);
     expect((await sceneState(page))?.focused).toBe(firstKey);
     // Walk the whole list with the arrow keys; each step lights its object.
     const count = await buttons.count();
@@ -381,12 +408,12 @@ test.describe('3D scene loader @dashboard', () => {
     expect(moved.polar).toBeGreaterThan(home.polar);
     expect(moved.position[1]).toBeGreaterThan(0);
     expect(moved.distance).toBeLessThanOrEqual(moved.limits.maxDistance + 1e-6);
-    // A right-drag pans; the target never leaves the cluster's ground.
+    // A right-drag doesn't pan (the concept's).
     await page.mouse.move(middle.x, middle.y);
     await page.mouse.down({ button: 'right' });
     await page.mouse.move(middle.x + 600, middle.y + 400, { steps: 10 });
     await page.mouse.up({ button: 'right' });
-    expect((await cameraOf(page)).target[1]).toBeCloseTo(0);
+    expect((await cameraOf(page)).target).toEqual(home.target);
     await page.keyboard.press('Escape');
     await still(page);
     const back = await cameraOf(page);
@@ -420,7 +447,7 @@ test.describe('3D scene loader @dashboard', () => {
     await still(page);
     const close = await cameraOf(page);
     // Closer in, at the same angle, looking at the pod.
-    expect(close.distance).toBeCloseTo(home.distance * 0.6, 1);
+    expect(close.distance).toBeCloseTo(19, 1);
     expect(close.polar).toBeCloseTo(home.polar, 3);
     const pod = await screenOf(page, 'pod:asktrace');
     const box = await stage.locator('[data-scene3d] canvas').boundingBox();
@@ -460,7 +487,7 @@ test.describe('3D scene loader @dashboard', () => {
     const home = await cameraOf(page);
     await countMotion(page);
     await run(page, 'kubectl describe pod asktrace');
-    await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(home.distance * 0.6, 1);
+    await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(19, 1);
     await page.keyboard.press('Escape');
     await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(home.distance, 3);
     expect(await movingFrames(page)).toBe(0);
@@ -472,7 +499,7 @@ test.describe('3D scene loader @dashboard', () => {
     return count;
   };
 
-  test('sends one packet per command, pulses the target, beats, idles, and frees it all', async ({
+  test('sends packets for what reaches the cluster, pulses, beats, idles, and frees it all', async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -483,17 +510,19 @@ test.describe('3D scene loader @dashboard', () => {
     await expect.poll(async () => (await packetsOf(page)).sent).toBe(1);
     await run(page, 'kubectl describe pod asktrace');
     await expect.poll(async () => (await packetsOf(page)).sent).toBe(2);
-    // Neither a typo nor clear reaches the cluster.
+    // Neither a typo nor what kubectl answers by itself reaches the cluster.
     await run(page, 'kubeclt get nodes');
+    await run(page, 'kubectl frobnicate');
+    await run(page, 'help');
     await run(page, 'clear');
     await expect(echo(page, 'kubectl get nodes')).toHaveCount(0);
     expect((await packetsOf(page)).sent).toBe(2);
-    // The describe lands on its kubelet, the pod pulses, and then nothing moves.
+    // The describe's reply lands, the pod pulses, and then nothing moves.
     await expect.poll(async () => (await packetsOf(page)).flying, { timeout: 4000 }).toBe(0);
     await expect.poll(async () => (await packetsOf(page)).pulses).toBe(0);
     await still(page);
-    // Live kubelets beat every 5 s, and the loop idles again after each round.
-    await expect.poll(async () => (await packetsOf(page)).heartbeats, { timeout: 7000 }).toBeGreaterThan(0);
+    // One kubelet beats every 1.8 s, and the loop idles again after each.
+    await expect.poll(async () => (await packetsOf(page)).heartbeats, { timeout: 4000 }).toBeGreaterThan(0);
     await expect.poll(async () => (await packetsOf(page)).heartbeats).toBe(0);
     await still(page);
     // The shared dot geometry goes with the scene.
@@ -505,7 +534,18 @@ test.describe('3D scene loader @dashboard', () => {
     expect(mount?.freed.geometries).toBe(mount?.baseline.geometries);
   });
 
-  test('sends a packet when the contact form creates a message, not when it fails', async ({ page }) => {
+  test('logs reads the updates through the control plane kubelet', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await drawn(page);
+    await run(page, 'kubectl logs updates');
+    await expect.poll(async () => (await packetsOf(page)).flying).toBe(1);
+    // Each update's node (or the control plane) pulses once the reply lands.
+    await expect.poll(async () => (await packetsOf(page)).pulses).toBeGreaterThan(0);
+    await expect.poll(async () => (await packetsOf(page)).flying, { timeout: 4000 }).toBe(0);
+    await expect.poll(async () => (await packetsOf(page)).pulses, { timeout: 8000 }).toBe(0);
+  });
+
+  test('sends a packet when the contact form is submitted, not when it opens', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     // Always mocked: tests must never send real messages.
     await page.route('https://api.web3forms.com/submit', (route) =>
@@ -513,12 +553,14 @@ test.describe('3D scene loader @dashboard', () => {
     );
     await drawn(page);
     await run(page, 'kubectl apply -f contact.yaml');
-    await expect.poll(async () => (await packetsOf(page)).sent).toBe(1);
     const form = page.getByRole('form', { name: 'Contact manifest' });
     const button = form.getByRole('button', { name: 'kubectl apply' });
+    await expect(button).toBeVisible();
+    expect((await packetsOf(page)).sent).toBe(0);
+    // Refused: the packet turns back at the apiserver.
     await button.press('Enter');
     await expect(form.getByLabel('name:')).toBeFocused();
-    expect((await packetsOf(page)).sent).toBe(1);
+    await expect.poll(async () => (await packetsOf(page)).sent).toBe(1);
     await form.getByLabel('name:').fill('Ada Lovelace');
     await form.getByLabel('email:').fill('ada@example.com');
     await form.getByLabel('message:').fill('Hello there, nice cluster!');
@@ -548,8 +590,8 @@ test.describe('3D scene loader @dashboard', () => {
     await run(page, 'kubectl get nodes');
     await run(page, 'kubectl describe pod asktrace');
     await expect(echo(page, 'kubectl describe pod asktrace')).toHaveCount(1);
-    // Past one heartbeat round.
-    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 5500)));
+    // Past a heartbeat.
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 2500)));
     expect(await packetsOf(page)).toMatchObject({ sent: 0, flying: 0, heartbeats: 0, pulses: 0 });
     expect(await movingFrames(page)).toBe(0);
   });

@@ -22,6 +22,7 @@ const SELECTED = '#0000aa';
 const ACCENT = '#0000bb';
 const EDGE_SELECTED = '#0000cc';
 const COMPONENT_SELECTED = '#0000dd';
+const LIT = '#0000ee';
 const box = new BoxGeometry(1, 1, 1);
 const edges = new EdgesGeometry(box);
 
@@ -84,7 +85,13 @@ function setup() {
       accent: ACCENT,
       edgeSelected: EDGE_SELECTED,
       componentSelected: COMPONENT_SELECTED,
+      lit: LIT,
     },
+    podNodes: new Map([
+      ['api', 'acme'],
+      ['web', 'acme'],
+      ['cli', undefined],
+    ]),
     podSkills: new Map([
       ['api', ['go', 'k8s']],
       ['web', ['react']],
@@ -120,35 +127,20 @@ describe('connectScene selection', () => {
     expect(link.state().selected).toBeUndefined();
   });
 
-  it('recolors only the selected pod and keeps its phase color', () => {
+  it("lights the selected pod's node, and leaves the pod its phase color", () => {
     const { selection, mesh, node, materials, invalidate } = setup();
     invalidate.mockClear();
     selection.set({ kind: 'pod', name: 'api' });
-    const api = mesh('pods', 'api');
-    expect(hex(bodyOf(api).color)).toBe('#00ff00');
-    expect(hex(bodyOf(api).emissive)).toBe(ACCENT);
-    expect(hex(lineOf(api).color)).toBe(EDGE_SELECTED);
-    // Everything else is back on (or still on) its shared material.
-    expect(bodyOf(mesh('pods', 'web'))).toBe(materials.running);
-    expect(edgeOf(mesh('pods', 'web'))).toBe(materials.podEdge);
+    expect(bodyOf(mesh('pods', 'api'))).toBe(materials.running);
+    expect(hex(bodyOf(node('acme').children[0] as Mesh).color)).toBe(SELECTED);
+    expect(hex(lineOf(node('acme')).color)).toBe(EDGE_SELECTED);
+    expect(invalidate).toHaveBeenCalled();
+    // Still its node, then one with no node.
+    selection.set({ kind: 'pod', name: 'web' });
+    expect(hex(bodyOf(node('acme').children[0] as Mesh).color)).toBe(SELECTED);
+    selection.set({ kind: 'pod', name: 'cli' });
     expect((node('acme').children[0] as Mesh).material).toBe(materials.platform);
     expect(edgeOf(node('acme'))).toBe(materials.edge);
-    expect(invalidate).toHaveBeenCalled();
-  });
-
-  it('lifts and grows the selected pod so a small one stands out, and sets it back after', () => {
-    const { selection, mesh } = setup();
-    // The fake pods start at the origin with size 1.
-    const api = mesh('pods', 'api');
-    selection.set({ kind: 'pod', name: 'api' });
-    expect(bodyOf(api).emissiveIntensity).toBeGreaterThanOrEqual(0.5);
-    expect(api.position.y).toBeGreaterThan(0);
-    expect([api.position.x, api.position.z]).toEqual([0, 0]);
-    expect(api.scale.x).toBeGreaterThan(1);
-    selection.set({ kind: 'pod', name: 'web' });
-    expect(api.position.y).toBe(0);
-    expect(api.scale.x).toBe(1);
-    expect(mesh('pods', 'web').position.y).toBeGreaterThan(0);
   });
 
   it('keeps a cordoned node faded and dashed when selected', () => {
@@ -186,14 +178,14 @@ describe('connectScene selection', () => {
 });
 
 describe('connectScene filter', () => {
-  it('dims the pods without the skill, and only pods', () => {
+  it('dims the pods without the skill to 12%, and only pods', () => {
     const { filter, mesh, node, materials, link } = setup();
     filter.set({ skill: 'go' });
     expect(link.state().dimmed).toEqual(['cli', 'web']);
     const web = bodyOf(mesh('pods', 'web'));
     expect(web.transparent).toBe(true);
-    expect(web.opacity).toBeCloseTo(0.25);
-    expect(lineOf(mesh('pods', 'web')).opacity).toBeCloseTo(0.15);
+    expect(web.opacity).toBeCloseTo(0.12);
+    expect(lineOf(mesh('pods', 'web')).opacity).toBeLessThan(0.12);
     expect(mesh('pods', 'web').castShadow).toBe(false);
     expect((node('acme').children[0] as Mesh).material).toBe(materials.platform);
     filter.set(undefined);
@@ -207,44 +199,78 @@ describe('connectScene filter', () => {
     filter.set({ skill: 'go' });
     expect(link.state().lit).toEqual(['api']);
     const api = bodyOf(mesh('pods', 'api'));
-    expect(hex(api.emissive)).toBe(ACCENT);
-    expect(api.emissiveIntensity).toBeCloseTo(0.3);
+    expect(hex(api.emissive)).toBe(LIT);
     expect(api.opacity).toBe(1);
     filter.set(undefined);
     expect(link.state().lit).toEqual([]);
     expect(bodyOf(mesh('pods', 'api'))).toBe(materials.running);
   });
+});
 
-  it('keeps the selection glow on a selected pod the filter lights', () => {
-    const { filter, selection, mesh } = setup();
+describe('connectScene step', () => {
+  // The fake pods start at the origin.
+  const y = (mesh: Mesh) => mesh.position.y;
+
+  it('lifts the selected pod and the hovered one, and puts them back after', () => {
+    const { selection, mesh, link } = setup();
     selection.set({ kind: 'pod', name: 'api' });
-    filter.set({ skill: 'go' });
-    expect(bodyOf(mesh('pods', 'api')).emissiveIntensity).toBeCloseTo(0.5);
+    link.focus('pod:web');
+    link.step(0, false);
+    expect([y(mesh('pods', 'api')), y(mesh('pods', 'web'))]).toEqual([0.5, 0.2]);
+    selection.set(undefined);
+    link.focus(undefined);
+    link.step(16, false);
+    expect([y(mesh('pods', 'api')), y(mesh('pods', 'web'))]).toEqual([0, 0]);
   });
 
-  it('dims a selected pod the filter leaves out but keeps its outline', () => {
-    const { filter, selection, mesh } = setup();
-    selection.set({ kind: 'pod', name: 'web' });
+  it('keeps moving only while something bobs, and never under reduced motion', () => {
+    const { objects, filter, selection, link } = setup();
+    // cli waits for a node, so it bobs.
+    expect(link.step(0, false)).toBe(true);
+    expect(link.step(0, true)).toBe(false);
+    objects.pods.delete('cli');
+    const settled = connectScene(objects, {
+      stores: { selection, filter },
+      palette: {
+        selected: SELECTED,
+        accent: ACCENT,
+        edgeSelected: EDGE_SELECTED,
+        componentSelected: ACCENT,
+        lit: LIT,
+      },
+      podNodes: new Map([
+        ['api', 'acme'],
+        ['web', 'acme'],
+      ]),
+      podSkills: new Map([['api', ['go']]]),
+      invalidate: vi.fn(),
+    });
+    selection.set({ kind: 'pod', name: 'api' });
+    expect(settled.step(0, false)).toBe(false);
     filter.set({ skill: 'go' });
-    const web = mesh('pods', 'web');
-    expect(bodyOf(web).opacity).toBeCloseTo(0.25);
-    expect(hex(bodyOf(web).emissive)).toBe(ACCENT);
-    expect(hex(lineOf(web).color)).toBe(EDGE_SELECTED);
+    expect(settled.step(0, false)).toBe(true);
+    filter.set(undefined);
+    expect(settled.step(0, false)).toBe(false);
+  });
+
+  it('puts every pod back when stopped', () => {
+    const { selection, mesh, link } = setup();
+    selection.set({ kind: 'pod', name: 'api' });
+    link.step(0, false);
+    link.stop();
+    expect(y(mesh('pods', 'api'))).toBe(0);
   });
 });
 
 describe('connectScene focus', () => {
-  it("outlines a focused pod without the selection's glow or lift", () => {
+  it('outlines a focused pod', () => {
     const { mesh, link, invalidate, materials } = setup();
     const api = mesh('pods', 'api');
-    const { y } = api.position;
     invalidate.mockClear();
     link.focus('pod:api');
     expect(hex(lineOf(api).color)).toBe(ACCENT);
     expect(lineOf(api).opacity).toBe(1);
     expect(bodyOf(api)).toBe(materials.running);
-    expect(api.position.y).toBe(y);
-    expect(api.scale.x).toBe(1);
     expect(invalidate).toHaveBeenCalledOnce();
     expect(link.state().focused).toBe('pod:api');
   });
@@ -267,10 +293,10 @@ describe('connectScene focus', () => {
 
   it('keeps the selected look when the selected object takes focus', () => {
     const { selection, mesh, link } = setup();
-    selection.set({ kind: 'pod', name: 'api' });
-    const selected = bodyOf(mesh('pods', 'api'));
-    link.focus('pod:api');
-    expect(bodyOf(mesh('pods', 'api'))).toBe(selected);
+    selection.set({ kind: 'component', name: 'etcd' });
+    const selected = bodyOf(mesh('components', 'etcd'));
+    link.focus('component:etcd');
+    expect(bodyOf(mesh('components', 'etcd'))).toBe(selected);
   });
 
   it('moves focus and clears it', () => {
@@ -320,8 +346,8 @@ describe('connectScene cleanup', () => {
 
   it('frees the materials it made', () => {
     const { selection, mesh, link } = setup();
-    selection.set({ kind: 'pod', name: 'api' });
-    const made = bodyOf(mesh('pods', 'api'));
+    selection.set({ kind: 'component', name: 'etcd' });
+    const made = bodyOf(mesh('components', 'etcd'));
     const dispose = vi.spyOn(made, 'dispose');
     link.stop();
     expect(dispose).toHaveBeenCalled();

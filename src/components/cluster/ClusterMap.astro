@@ -98,6 +98,7 @@ const short = (name: string) => name.replace(/-control-plane$/, '');
   })}
 
   <polygon class="control-plane" points={hex([0, 0, 0], layout.controlPlane.radius)} aria-hidden="true" />
+  <polygon class="kubelet" points={hex(layout.controlPlane.kubelet, 0.35)} aria-hidden="true" />
   <text
     class="name"
     x="0"

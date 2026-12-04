@@ -134,6 +134,8 @@
   --scene-light-sky: #bcd2ff;
   --scene-light-sun: #ffffff;
   --scene-packet: #7aa7ff;
+  --scene-heartbeat: #3f6e52;
+  --scene-lit: #0f5a3e;
   /* Label edges: control plane components and certificates. */
   --scene-tag-component: #22365c;
   --scene-tag-gold: #5b4c22;

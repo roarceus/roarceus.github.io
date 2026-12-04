@@ -88,7 +88,8 @@ describe('ContactManifest', () => {
       expect(field(each).getAttribute('aria-invalid')).toBe(each === name ? 'true' : null);
     expect(document.activeElement).toBe(field(name));
     expect(fetcher).not.toHaveBeenCalled();
-    expect($lastRun.get()).toBeUndefined();
+    // The packet turns back at the apiserver.
+    expect($lastRun.get()?.request).toEqual({ apply: 'rejected' });
   });
 
   it('sends the Web3Forms payload, prints the created message, and sends a packet', async () => {
@@ -107,7 +108,10 @@ describe('ContactManifest', () => {
       message: 'Hello there, nice cluster!',
     });
     expect(printed()).toEqual([ECHO, 'contactmessage.v1/sohan created']);
-    expect($lastRun.get()).toEqual({ id: $terminal.get().entries.at(-1)?.id, target: undefined });
+    expect($lastRun.get()).toEqual({
+      id: $terminal.get().entries.at(-1)?.id,
+      request: { apply: 'created' },
+    });
     expect((field('name') as HTMLInputElement).value).toBe('');
   });
 

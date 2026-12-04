@@ -4,15 +4,39 @@
  * motion (design doc §12) a tween lands on its end state as it is added, so nothing ever moves.
  */
 
-/** Slow at both ends: the camera glide's curve. */
-export function easeInOutCubic(t: number): number {
-  return t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+/** Fast, then slowing to a stop: the concept's glide. */
+export function easeOutCubic(t: number): number {
+  return 1 - (1 - t) ** 3;
+}
+
+interface PodState {
+  selected: boolean;
+  hovered: boolean;
+  /** The skill filter matches it. */
+  lit: boolean;
+  /** It has no node yet. */
+  pending: boolean;
+}
+
+/** Whether a pod keeps moving by itself. */
+export const podBobs = ({ lit, pending }: PodState): boolean => lit || pending;
+
+/** How far a pod is off its resting height at a frame's time (the concept's numbers); `x`, `y`: at rest. */
+export function podOffset(
+  state: PodState,
+  { now, x, y, reduced }: { now: number; x: number; y: number; reduced: boolean },
+): number {
+  const lift = (state.selected ? 0.5 : 0) + (state.hovered ? 0.2 : 0);
+  if (reduced) return lift;
+  const glow = state.lit ? 0.35 + Math.sin(now / 300 + y) * 0.1 : 0;
+  const wait = state.pending ? Math.sin(now / 600 + x) * 0.15 : 0;
+  return lift + glow + wait;
 }
 
 interface Tween {
   /** In milliseconds. */
   duration: number;
-  /** Defaults to `easeInOutCubic`. */
+  /** Defaults to `easeOutCubic`. */
   ease?: (t: number) => number;
   /** Called each frame with the eased progress, from 0 to 1 (always 1 on the last call). */
   apply: (k: number) => void;
@@ -56,7 +80,7 @@ export function createClock({ reduced }: { reduced: () => boolean }): Clock {
       for (const tween of running) {
         tween.start ??= now;
         const t = tween.duration <= 0 ? 1 : Math.min(1, (now - tween.start) / tween.duration);
-        const ease = tween.ease ?? easeInOutCubic;
+        const ease = tween.ease ?? easeOutCubic;
         tween.apply(t === 1 ? 1 : ease(t));
         if (t === 1) remove(tween);
       }

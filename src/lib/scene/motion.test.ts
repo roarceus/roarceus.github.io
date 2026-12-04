@@ -1,17 +1,41 @@
 import { describe, expect, it } from 'vitest';
 
-import { createClock, easeInOutCubic } from './motion';
+import { createClock, easeOutCubic, podOffset } from './motion';
 
-describe('easeInOutCubic', () => {
-  it('starts at 0, passes the middle at 0.5, and ends at 1', () => {
-    expect(easeInOutCubic(0)).toBe(0);
-    expect(easeInOutCubic(0.5)).toBe(0.5);
-    expect(easeInOutCubic(1)).toBe(1);
+describe('easeOutCubic', () => {
+  it("starts fast and settles slowly, as the concept's glide", () => {
+    expect([0, 0.5, 1].map(easeOutCubic)).toEqual([0, 0.875, 1]);
+  });
+});
+
+describe('podOffset', () => {
+  const still = { selected: false, hovered: false, lit: false, pending: false };
+
+  it('lifts a selected pod 0.5 and a hovered one 0.2', () => {
+    const at = { now: 0, x: 0, y: 0, reduced: false };
+    expect(podOffset(still, at)).toBe(0);
+    expect(podOffset({ ...still, selected: true }, at)).toBe(0.5);
+    expect(podOffset({ ...still, hovered: true }, at)).toBe(0.2);
+    expect(podOffset({ ...still, selected: true, hovered: true }, at)).toBe(0.7);
   });
 
-  it('starts and ends slowly', () => {
-    expect(easeInOutCubic(0.1)).toBeLessThan(0.1);
-    expect(easeInOutCubic(0.9)).toBeGreaterThan(0.9);
+  it('bobs the pods a filter matches, and the ones waiting for a node', () => {
+    const over = (state: typeof still) =>
+      Array.from({ length: 80 }, (_, i) =>
+        podOffset(state, { now: i * 50, x: 5.2, y: 0.85, reduced: false }),
+      );
+    const lit = over({ ...still, lit: true });
+    expect(Math.min(...lit)).toBeCloseTo(0.25, 1);
+    expect(Math.max(...lit)).toBeCloseTo(0.45, 1);
+    const pending = over({ ...still, pending: true });
+    expect(Math.min(...pending)).toBeCloseTo(-0.15, 1);
+    expect(Math.max(...pending)).toBeCloseTo(0.15, 1);
+  });
+
+  it('keeps the lifts but never bobs under reduced motion', () => {
+    const at = { now: 450, x: 5.2, y: 0.85, reduced: true };
+    expect(podOffset({ ...still, lit: true, pending: true }, at)).toBe(0);
+    expect(podOffset({ ...still, selected: true }, at)).toBe(0.5);
   });
 });
 
@@ -37,13 +61,13 @@ describe('createClock', () => {
     expect(seen.at(-1)).toBe(1);
   });
 
-  it('eases with ease in-out cubic by default', () => {
+  it('eases out by default', () => {
     const clock = createClock({ reduced: still });
     const seen: number[] = [];
     clock.add({ duration: 100, apply: (k) => seen.push(k) });
     clock.step(0);
     clock.step(25);
-    expect(seen[1]).toBeCloseTo(easeInOutCubic(0.25));
+    expect(seen[1]).toBeCloseTo(easeOutCubic(0.25));
   });
 
   it('is active only while a tween runs', () => {

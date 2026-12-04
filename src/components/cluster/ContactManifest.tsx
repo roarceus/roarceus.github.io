@@ -114,7 +114,7 @@ export function ContactManifest({ email }: Props) {
   const finish = (result: SubmitResult) => {
     const sent = result === 'sent';
     if (sent) setValues(EMPTY);
-    printToTerminal(INPUT, resultLines(result, email), { packet: sent });
+    printToTerminal(INPUT, resultLines(result, email), { apply: sent ? 'created' : undefined });
   };
 
   const onSubmit = (event: SubmitEvent<HTMLFormElement>) => {
@@ -126,7 +126,9 @@ export function ContactManifest({ email }: Props) {
       const first = FIELDS.find((name) => result.errors[name] !== undefined);
       setInvalid(first);
       if (!first) return;
-      printToTerminal(INPUT, errorLines(first, values[first], result.errors[first] ?? ''));
+      printToTerminal(INPUT, errorLines(first, values[first], result.errors[first] ?? ''), {
+        apply: 'rejected',
+      });
       controlsRef.current[first]?.focus();
       return;
     }

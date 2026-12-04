@@ -1,32 +1,34 @@
-import { Mesh, MeshBasicMaterial, Plane, Raycaster, SphereGeometry, Vector2, Vector3 } from 'three';
+import {
+  DoubleSide,
+  Mesh,
+  MeshBasicMaterial,
+  Plane,
+  Raycaster,
+  RingGeometry,
+  SphereGeometry,
+  Vector2,
+  Vector3,
+} from 'three';
 
 import type { Vec3 } from '@/lib/scene/layout';
 import type { Clock } from '@/lib/scene/motion';
-import {
-  HEARTBEAT,
-  MAX_IN_FLIGHT,
-  packetAt,
-  pulseScale,
-  totalMs,
-  type heartbeats,
-  type PacketPlan,
-} from '@/lib/scene/packets';
+import { MAX_IN_FLIGHT, packetAt, type heartbeats, type PacketPlan } from '@/lib/scene/packets';
 
-import type { Camera, Object3D, Scene } from 'three';
+import type { Palette } from './palette';
+import type { Camera, Scene } from 'three';
 
 /**
- * Packets, arrival pulses, and heartbeats in the scene (stage-4 design doc §9, 4c), on the motion clock
- * so the loop draws only while one flies. Every dot shares one sphere and two materials, freed by
- * `dispose`; dots are scene children only while they fly. Routes and timing come from
- * `@/lib/scene/packets`. The caller never sends under reduced motion, and `clear` drops everything
- * when it turns on.
+ * Packets, pulses, and heartbeats in the scene (ADR 0007), on the motion clock so the loop draws only
+ * while one moves. Dots share a sphere and their materials; a pulse's ring fades, so it has its own.
+ * Routes and timing come from `@/lib/scene/packets`. The caller never sends under reduced motion, and
+ * `clear` drops everything when it turns on.
  */
 
-/** Pulse length (the target grows to 1.12 and back). */
-const PULSE_MS = 300;
-/** Dot sizes, in scene units: a packet, and a heartbeat (smaller and fainter). */
-const SIZE = { packet: 0.26, beat: 0.14 };
-const BEAT_OPACITY = 0.55;
+/** The concept's dot. */
+const DOT = 0.22;
+const FAINT = 0.45;
+/** The concept's hex ring: it grows by 6 a second and is gone after 1.2 s. */
+const RING = { inner: 0.6, outer: 0.85, ms: 1200, perMs: 6 / 1000 };
 
 const linear = (t: number) => t;
 
@@ -45,20 +47,17 @@ export function viewBottom(camera: Camera): Vec3 | undefined {
   return [hit.x, hit.y, hit.z];
 }
 
-interface Flight {
-  mesh: Mesh;
-  /** Stops the tween where it is. */
-  cancel: () => void;
-  /** Ends it now: off the scene, and its target pulses. */
-  land: () => void;
+/** One moving thing: off the scene when it ends or is dropped. */
+interface Effect {
+  drop: () => void;
 }
 
 interface Packets {
   send: (plan: PacketPlan) => void;
-  beat: (round: ReturnType<typeof heartbeats>) => void;
-  /** Drops every packet, dot, and pulse at once, putting pulsed objects back to their size. */
+  beat: (beat: ReturnType<typeof heartbeats>[number]) => void;
+  /** Drops every dot and ring at once. */
   clear: () => void;
-  /** For the `fixtures` hook: packets sent since the start, and what is in flight now. */
+  /** For the `fixtures` hook: commands that sent packets since the start, and what moves now. */
   count: () => { sent: number; flying: number; heartbeats: number; pulses: number };
   dispose: () => void;
 }
@@ -66,132 +65,123 @@ interface Packets {
 export function createPackets(
   scene: Scene,
   clock: Clock,
-  { color, roots }: { color: string; roots: ReadonlyMap<string, Object3D> },
+  colors: Pick<Palette, 'packet' | 'heartbeat' | 'gold'>,
 ): Packets {
-  const geometry = new SphereGeometry(1, 12, 8);
-  const packetMaterial = new MeshBasicMaterial({ color });
-  const beatMaterial = new MeshBasicMaterial({ color, transparent: true, opacity: BEAT_OPACITY });
-  let flights: Flight[] = [];
-  let beats = new Set<Flight>();
-  const pulses = new Map<string, () => void>();
+  const sphere = new SphereGeometry(DOT, 12, 12);
+  const ring = new RingGeometry(RING.inner, RING.outer, 6).rotateX(-Math.PI / 2);
+  const packet = new MeshBasicMaterial({ color: colors.packet });
+  const heartbeat = new MeshBasicMaterial({ color: colors.heartbeat });
+  const faint = new MeshBasicMaterial({ color: colors.heartbeat, transparent: true, opacity: FAINT });
+  /** The dots of each command in flight, oldest first. */
+  let commands: Set<Effect>[] = [];
+  const beats = new Set<Effect>();
+  const pulses = new Set<Effect>();
   let sent = 0;
 
-  const dot = (material: MeshBasicMaterial, size: number, at: Vec3) => {
-    const mesh = new Mesh(geometry, material);
-    mesh.scale.setScalar(size);
-    mesh.position.set(...at);
+  /** Shows `mesh` from `after` for `ms`, moved by `apply`, as part of `group`. */
+  const play = (
+    mesh: Mesh,
+    { after, ms }: { after: number; ms: number },
+    group: Set<Effect>,
+    apply: (elapsed: number) => void,
+    ended: () => void = () => undefined,
+  ) => {
+    mesh.visible = after === 0;
     scene.add(mesh);
-    return mesh;
-  };
-
-  /**
-   * Scales the target up and back. It multiplies whatever scale the object has, and if the adapter sets
-   * a new one mid-pulse (a selection), the pulse carries on from that one and ends on it exactly.
-   */
-  const pulse = (key: string | undefined) => {
-    const root = key === undefined ? undefined : roots.get(key);
-    if (key === undefined || !root) return;
-    pulses.get(key)?.();
-    let base = root.scale.x;
-    let written = base;
-    const set = (k: number) => {
-      if (root.scale.x !== written) base = root.scale.x;
-      written = base * pulseScale(k);
-      root.scale.setScalar(written);
-    };
-    const cancel = clock.add({
-      duration: PULSE_MS,
-      ease: linear,
-      apply: (k) => {
-        set(k);
-        if (k === 1) pulses.delete(key);
-      },
-    });
-    pulses.set(key, () => {
-      cancel();
-      set(1);
-      pulses.delete(key);
-    });
-  };
-
-  const beat: Packets['beat'] = (round) => {
-    for (const { from, to, delay } of round) {
-      const hops = [{ from, to, ms: HEARTBEAT.ms }];
-      const total = delay + HEARTBEAT.ms;
-      const mesh = dot(beatMaterial, SIZE.beat, from);
-      mesh.visible = delay === 0;
-      const flight: Flight = {
-        mesh,
-        cancel: () => undefined,
-        land: () => {
-          flight.cancel();
-          scene.remove(mesh);
-          beats.delete(flight);
-        },
-      };
-      flight.cancel = clock.add({
-        duration: total,
-        ease: linear,
-        apply: (k) => {
-          const elapsed = k * total - delay;
-          mesh.visible = elapsed >= 0;
-          mesh.position.set(...packetAt(hops, Math.max(0, elapsed)));
-          if (k === 1) flight.land();
-        },
-      });
-      beats.add(flight);
-    }
-  };
-
-  const send = (plan: PacketPlan) => {
-    if (plan.hops.length === 0) return;
-    sent++;
-    // The oldest finishes at once, so a burst of commands never crowds the scene.
-    while (flights.length >= MAX_IN_FLIGHT) flights[0]?.land();
-    const total = totalMs(plan.hops);
-    const mesh = dot(packetMaterial, SIZE.packet, packetAt(plan.hops, 0));
-    const flight: Flight = {
-      mesh,
-      cancel: () => undefined,
-      land: () => {
-        flight.cancel();
+    let cancel: () => void = () => undefined;
+    const effect: Effect = {
+      drop: () => {
+        cancel();
         scene.remove(mesh);
-        flights = flights.filter((other) => other !== flight);
-        // Back home: the target pulses.
-        pulse(plan.arrive);
+        group.delete(effect);
+        ended();
       },
     };
-    flight.cancel = clock.add({
-      duration: total,
+    group.add(effect);
+    cancel = clock.add({
+      duration: after + ms,
       ease: linear,
       apply: (k) => {
-        mesh.position.set(...packetAt(plan.hops, k * total));
-        if (k === 1) flight.land();
+        const elapsed = k * (after + ms) - after;
+        mesh.visible = elapsed >= 0;
+        if (k === 1) effect.drop();
+        else if (elapsed >= 0) apply(elapsed);
       },
     });
-    flights = [...flights, flight];
   };
+
+  const fly = (
+    { hops, after }: PacketPlan['flights'][number],
+    material: MeshBasicMaterial,
+    group: Set<Effect>,
+  ) => {
+    const mesh = new Mesh(sphere, material);
+    mesh.position.set(...packetAt(hops, 0));
+    const ms = hops.reduce((sum, hop) => sum + hop.ms, 0);
+    play(mesh, { after, ms }, group, (elapsed) => {
+      mesh.position.set(...packetAt(hops, elapsed));
+    });
+  };
+
+  const pulse = ({ at, after, tone }: PacketPlan['pulses'][number]) => {
+    const material = new MeshBasicMaterial({
+      color: colors[tone],
+      transparent: true,
+      depthWrite: false,
+      side: DoubleSide,
+    });
+    const mesh = new Mesh(ring, material);
+    mesh.position.set(...at);
+    play(
+      mesh,
+      { after, ms: RING.ms },
+      pulses,
+      (elapsed) => {
+        mesh.scale.setScalar(1 + elapsed * RING.perMs);
+        material.opacity = 1 - elapsed / RING.ms;
+      },
+      () => {
+        material.dispose();
+      },
+    );
+  };
+
+  const drop = (group: Set<Effect>) => {
+    for (const effect of [...group]) effect.drop();
+  };
+  const inFlight = () => commands.filter((group) => group.size > 0);
 
   const clear = () => {
-    for (const flight of [...flights, ...beats]) {
-      flight.cancel();
-      scene.remove(flight.mesh);
-    }
-    flights = [];
-    beats = new Set();
-    for (const stop of [...pulses.values()]) stop();
+    for (const group of [...commands, beats, pulses]) drop(group);
+    commands = [];
   };
 
   return {
-    send,
-    beat,
+    send: (plan) => {
+      if (plan.flights.length > 0) {
+        sent++;
+        commands = inFlight();
+        // The oldest goes, so a burst of commands never crowds the scene.
+        while (commands.length >= MAX_IN_FLIGHT) drop(commands.shift() ?? new Set());
+        const group = new Set<Effect>();
+        for (const flight of plan.flights) fly(flight, packet, group);
+        commands.push(group);
+      }
+      plan.pulses.forEach(pulse);
+    },
+    beat: ({ hop, faint: isFaint }) => {
+      fly({ hops: [hop], after: 0 }, isFaint ? faint : heartbeat, beats);
+    },
     clear,
-    count: () => ({ sent, flying: flights.length, heartbeats: beats.size, pulses: pulses.size }),
+    count: () => ({
+      sent,
+      flying: inFlight().length,
+      heartbeats: beats.size,
+      pulses: pulses.size,
+    }),
     dispose: () => {
       clear();
-      geometry.dispose();
-      packetMaterial.dispose();
-      beatMaterial.dispose();
+      for (const resource of [sphere, ring, packet, heartbeat, faint]) resource.dispose();
     },
   };
 }

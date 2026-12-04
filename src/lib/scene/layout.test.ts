@@ -91,14 +91,61 @@ describe('sceneLayout', () => {
     ]);
   });
 
-  it('rings the live nodes in recency order and puts cordoned eras further out', () => {
+  it("puts today's nodes on the concept's spots, with personal in its free one", () => {
     const { nodes } = sceneLayout(snapshot());
+    expect(Object.fromEntries(nodes.map((n) => [n.name, n.position]))).toEqual({
+      northeastern: [-10, 0, 3.5],
+      mastercontrol: [7, 0, -8],
+      capgemini: [8.5, 0, 6.5],
+      personal: [-7, 0, -8.5],
+      mumbai: [-19, 0, -10],
+      'sparks-foundation': [-6, 0, -18],
+    });
+  });
+
+  it('rings the nodes by recency, past eras further out, once there are more than the spots hold', () => {
+    const { nodes } = sceneLayout(snapshot([node('new-job', 2), ...TODAY]));
     const live = nodes.filter((n) => !n.cordoned);
-    const cordoned = nodes.filter((n) => n.cordoned);
-    expect(live.map((n) => n.name)).toEqual(['northeastern', 'mastercontrol', 'personal', 'capgemini']);
     const ring = Math.max(...live.map((n) => flat(n.position)));
     for (const n of live) expect(flat(n.position)).toBeCloseTo(ring, 1);
-    for (const n of cordoned) expect(flat(n.position)).toBeGreaterThan(ring);
+    for (const n of nodes.filter((n) => n.cordoned)) expect(flat(n.position)).toBeGreaterThan(ring);
+  });
+
+  it('rings the nodes when one grew too big for its spot', () => {
+    const { nodes } = sceneLayout(snapshot([node('northeastern', 5), node('busy', 60), node('third', 1)]));
+    for (const a of nodes) {
+      expect(flat(a.position)).toBeGreaterThan(a.radius + 4.8);
+      for (const b of nodes) {
+        if (a !== b) expect(dist(a.position, b.position)).toBeGreaterThan(a.radius + b.radius);
+      }
+    }
+  });
+
+  it("fills a platform in the concept's order: the middle, right, left, then the front", () => {
+    const layout = sceneLayout(snapshot());
+    const [x, , z] = layout.nodes.find((n) => n.name === 'northeastern')?.position ?? [0, 0, 0];
+    const at = layout.pods
+      .filter((p) => p.node === 'northeastern')
+      .map((p) => [Math.round((p.position[0] - x) * 10) / 10, Math.round((p.position[2] - z) * 10) / 10]);
+    expect(at).toEqual([
+      [0, 0],
+      [1.4, 0],
+      [-1.4, 0],
+      [0.7, 1.2],
+      [-0.7, 1.2],
+    ]);
+  });
+
+  it('puts a kubelet on the back rim of the control plane, clear of the components', () => {
+    const { controlPlane } = sceneLayout(snapshot());
+    const { kubelet } = controlPlane;
+    expect(kubelet[2]).toBeLessThan(0);
+    expect(flat(kubelet)).toBeLessThan(controlPlane.radius);
+    for (const component of controlPlane.components) {
+      expect(
+        flat([kubelet[0] - component.position[0], 0, kubelet[2] - component.position[2]]),
+      ).toBeGreaterThan(1);
+    }
   });
 
   it("pins today's arrangement", () => {
@@ -135,13 +182,14 @@ describe('sceneLayout', () => {
         if (a !== b) expect(dist(a.position, b.position)).toBeGreaterThanOrEqual(a.size);
   });
 
-  it('parks Pending pods by the scheduler and fades pods on cordoned eras', () => {
+  it("floats Pending pods in the concept's row and fades pods on cordoned eras", () => {
     const layout = sceneLayout(snapshot());
-    const scheduler = layout.controlPlane.components.find((c) => c.name === 'kube-scheduler-control-plane');
-    const pending = layout.pods.find((p) => p.slug === 'homelab');
-    if (!scheduler || !pending) throw new Error('missing');
-    expect(pending).toMatchObject({ node: undefined, phase: 'Pending', faded: false });
-    expect(dist(pending.position, scheduler.position)).toBeLessThan(4);
+    expect(layout.pods.find((p) => p.slug === 'homelab')).toMatchObject({
+      node: undefined,
+      phase: 'Pending',
+      faded: false,
+      position: [5.2, 3.2, -4.8],
+    });
     expect(layout.pods.filter((p) => p.node === 'mumbai').every((p) => p.faded)).toBe(true);
     expect(layout.pods.filter((p) => p.node === 'northeastern').some((p) => p.faded)).toBe(false);
   });
