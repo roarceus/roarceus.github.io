@@ -204,7 +204,7 @@ describe('DetailPanel', () => {
     expect(screen.getByText(/Stores the cluster state/)).toBeTruthy();
   });
 
-  it('describes a certificate with its issuer, readiness, and status', () => {
+  it('describes a certificate with its issuer, readiness, status, and credential link', () => {
     setup();
     select('certificate', 'aws-saa');
     expect(screen.getByText('describe certificate/aws-saa')).toBeTruthy();
@@ -213,7 +213,11 @@ describe('DetailPanel', () => {
       ['Issuer', 'AWS'],
       ['Ready', 'True'],
       ['Status', 'issued'],
+      ['Links', 'Verify credential'],
     ]);
+    const verify = screen.getByRole('link', { name: 'Verify credential' });
+    expect(verify.getAttribute('href')).toBe('https://example.com/badges/aws-saa');
+    expect(verify.getAttribute('target')).toBe('_blank');
     expect(screen.getByText(/the way cert-manager keeps them/)).toBeTruthy();
     select('certificate', 'cka');
     expect(kv()).toContainEqual(['Ready', 'False (in progress)']);

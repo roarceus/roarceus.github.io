@@ -128,7 +128,14 @@ export const SNAPSHOT: ClusterSnapshot = {
   certifications: [
     { id: 'cka', name: 'CKA', issuer: 'CNCF', status: 'in-progress', date: undefined },
     { id: 'ckad', name: 'CKAD', issuer: 'CNCF', status: 'in-progress', date: undefined },
-    { id: 'aws-saa', name: 'AWS Solutions Architect', issuer: 'AWS', status: 'issued', date: '2024-03' },
+    {
+      id: 'aws-saa',
+      name: 'AWS Solutions Architect',
+      issuer: 'AWS',
+      status: 'issued',
+      date: '2024-03',
+      link: 'https://example.com/badges/aws-saa',
+    },
   ],
   achievements: [
     {

@@ -192,10 +192,10 @@ const certificates: Resource = {
   kind: 'Certificate',
   columns: cols('NAME', 'READY', 'STATUS'),
   items: ({ snapshot }) =>
-    snapshot.certifications.map(({ id, name, issuer, status, date }) => ({
+    snapshot.certifications.map(({ id, name, issuer, status, date, link }) => ({
       name: id,
       row: { name: describeLink('certificate', id), ready: status === 'issued' ? 'True' : 'False', status },
-      manifest: manifest('Certificate', id, { title: name, issuer, status, date }),
+      manifest: manifest('Certificate', id, { title: name, issuer, status, date, link }),
     })),
 };
 
