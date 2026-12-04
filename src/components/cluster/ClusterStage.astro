@@ -3,7 +3,7 @@
 // WebGL scene (data-renderer), so swapping the renderer never moves the layout. Built from content only.
 // Scene colors (--scene-*) are allowed here (ADR 0002).
 import ClusterMap from '@/components/cluster/ClusterMap.astro';
-import { button } from '@/components/ui/recipes';
+import { button, focusRing } from '@/components/ui/recipes';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 
 interface Props {
@@ -36,12 +36,32 @@ const LEGEND = [
     data-scene-overlay
     class="pointer-events-none absolute top-3 left-3.5 z-sticky font-mono text-panel text-text-muted scene-text"
   >
-    <h1 class="font-sans text-base font-semibold text-text desk:hidden">{person.name}</h1>
+    <!-- Takes focus when the phone's details window closes and what opened it can't (useWindowFocus). -->
+    <h1
+      id="cluster-heading"
+      tabindex="-1"
+      class:list={['font-sans text-base font-semibold text-text desk:hidden', focusRing]}
+    >
+      {person.name}
+    </h1>
     <p class="font-sans text-panel desk:hidden">{person.title}</p>
     <h2 class="text-panel font-normal phone:hidden">
       <span class="font-medium text-text">sohan-cluster</span> namespace: career
     </h2>
-    <p data-map-filter hidden class="mt-2 text-cfg phone:hidden"></p>
+    <p data-map-filter hidden class="mt-2 text-cfg phone:hidden">
+      label selector: skill=<span data-map-filter-skill></span> (Esc to clear)
+    </p>
+    <button
+      type="button"
+      data-map-filter
+      data-clear-filter
+      hidden
+      class:list={[button('secondary'), 'pointer-events-auto mt-2 bg-surface-1 font-mono desk:hidden']}
+    >
+      <span>
+        Clear skill=<span data-map-filter-skill></span>
+      </span>
+    </button>
   </div>
 
   <!-- The 3D scene mounts in this slot under the map (stage-4 Task 6, scene3d/load.ts). -->

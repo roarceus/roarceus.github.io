@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { SNAPSHOT } from '@/lib/commands/fixtures';
+import { $panelOpen, closePanel } from '@/lib/state/panel';
 import { clearTerminal, printToTerminal, runCommand, setRunContext } from '@/lib/state/run';
 import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
@@ -115,6 +116,14 @@ describe('startDeepLinks', () => {
     window.dispatchEvent(new PopStateEvent('popstate'));
     await settle();
     expect($selection.get()).toBeUndefined();
+    expect($panelOpen.get()).toBe(false);
+  });
+
+  it('drops ?run= when the details close, so a reload does not open them again', async () => {
+    open(`${PATH}?run=kubectl+get+nodes&x=1`);
+    await settle();
+    closePanel();
+    expect(location.search).toBe('?x=1');
   });
 
   it('stops following runs once stopped', async () => {

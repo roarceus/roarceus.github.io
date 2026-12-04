@@ -4,14 +4,16 @@ import { lazy, Suspense, useRef } from 'react';
 import { ResultView } from '@/components/terminal/ResultView';
 import { RunLink } from '@/components/terminal/RunLink';
 import { focusRing } from '@/components/ui/recipes';
-import { useDesk, useHydrated, usePhone } from '@/components/ui/useDesk';
+import { useDesk, useHydrated } from '@/components/ui/useDesk';
 import { usePager } from '@/components/ui/usePager';
 import { panelView, type PanelKv, type PanelPod, type PanelView } from '@/lib/commands/panel';
 import type { PodPhase } from '@/lib/content/cluster';
 import { echoOf } from '@/lib/parser/parse';
-import { $panel } from '@/lib/state/panel';
+import { $panel, $panelOpen, closePanel } from '@/lib/state/panel';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 import { $terminal } from '@/lib/state/terminal';
+
+import { useWindowFocus } from './useWindowFocus';
 
 // Its own chunk: only `kubectl apply -f contact.yaml` loads it (ADR 0005, design doc §5.5).
 const ContactManifest = lazy(() =>
@@ -21,8 +23,9 @@ const ContactManifest = lazy(() =>
 /**
  * The detail panel island (design doc stage-3 §5.5). The server renders `initial` (the about view,
  * `cluster-info`, #143), so no-JS and first paint are unchanged; after hydration it follows `$panel`: a `describe`,
- * a list (`get nodes`, `top skills`, ...), a clicked name, and the map. On phones it is the bottom sheet's content, so it shows the latest
- * terminal result once a command runs. On the one-screen layout it never scrolls: long details page.
+ * a list (`get nodes`, `top skills`, ...), a clicked name, and the map. It never scrolls: long details page.
+ * On phones it is a window over the map (ADR 0008), closed until something runs. There is no terminal there,
+ * so it shows the results that have no view of their own too.
  * `apply -f contact.yaml` swaps the details for the contact manifest form.
  */
 
@@ -36,7 +39,7 @@ interface Props {
 // The concept's `font:` shorthand resets line-height to normal for eyebrows and kv rows.
 const listEyebrow = 'font-mono text-panel leading-[normal] text-text-muted';
 const listTitle = 'font-sans text-panel-title font-semibold text-balance text-text';
-// A row's command: 44px tall where the panel scrolls (tablets, phones), 24px on the desk (WCAG 2.5.8).
+// A row's command: 44px tall on phones, 24px on the desk (WCAG 2.5.8).
 const rowLink = `link inline-flex min-h-11 items-center text-left desk:min-h-6 ${focusRing}`;
 const rowClass = 'flex items-baseline justify-between gap-2.5 font-mono text-panel';
 // The concept's pager button: 12px, 32px drawn, a 44px hit area (`::after` 7px out, past the 1px border).
@@ -338,7 +341,8 @@ export function DetailPanel({ initial, base }: Props) {
   const { data } = useStore($snapshot, { keys: ['data'] });
   const { entries } = useStore($terminal, { keys: ['entries'] });
   const desk = useDesk();
-  const phone = usePhone();
+  const open = useStore($panelOpen);
+  const panelRef = useRef<HTMLElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
 
@@ -348,11 +352,11 @@ export function DetailPanel({ initial, base }: Props) {
   const contact = hydrated && target?.kind === 'contact';
   const live = hydrated && target && data ? panelView(data, target) : undefined;
   const selected = live ?? initial;
-  // Phones: the sheet is where output goes, so once a command runs (not the entry shown with the
+  // Phones: the window is where output goes, so once a command runs (not the entry shown with the
   // page) it shows that result; a describe or a list (`get nodes`) shows its view instead.
   const last = entries.at(-1);
   // What the contact form prints shows under its button, so it never swaps the form away. It's output like
-  // any other once the sheet shows something else (the visitor moved on while it was sending).
+  // any other once the window shows something else (the visitor moved on while it was sending).
   const lastRun = entries.findLast((entry) => entry.source !== 'form');
   const underForm = last?.source === 'form' && contact && (lastRun === undefined || lastRun.id === panel?.id);
   const shown =
@@ -363,30 +367,59 @@ export function DetailPanel({ initial, base }: Props) {
     last.id !== panel?.id &&
     // `cluster-info` shows the about view itself, not its lines.
     !(last.result.kind === 'lines' && last.result.about);
-  const result = hydrated && phone && shown ? last : undefined;
+  const result = hydrated && !desk && shown ? last : undefined;
   const key = result ? `run-${String(result.id)}` : contact ? 'contact' : selected.run;
-  const pager = usePager(boxRef, contentRef, desk, key);
+  const pager = usePager(boxRef, contentRef, true, key);
+  // Closed in the server's HTML, and until hydration.
+  const windowOpen = hydrated && open;
+  useWindowFocus(panelRef, { phone: hydrated && !desk, open: windowOpen, runId: lastRun?.id });
+  const paging = pager.pages > 1 && (
+    <>
+      <button type="button" onClick={pager.previous} className={pagerButton}>
+        Previous
+      </button>
+      <p className="tabular-nums">{`${String(pager.page + 1)} / ${String(pager.pages)}`}</p>
+      <button type="button" onClick={pager.next} className={pagerButton}>
+        Next
+      </button>
+    </>
+  );
+  // A contact form gets the whole height of the map, so it fits on one page on most phones.
+  const height = contact && !result ? 'phone:self-stretch' : 'phone:h-[min(52dvh,21.25rem)] phone:self-end';
 
   return (
     // Paging keys on the focusable panel, the way the arrow keys scroll a scroll box.
     // eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions
     <section
+      ref={panelRef}
       aria-label="Details"
-      // Takes focus so Space and Page Up/Down page it on the one-screen layout (WCAG 2.1.1).
+      // Takes focus so Space and Page Up/Down page it (WCAG 2.1.1), and as the phone's window opens.
       // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex
       tabIndex={0}
       onKeyDown={pager.onKeyDown}
       onFocus={pager.onFocus}
-      className={`relative flex flex-col gap-3 rounded-lg border border-border bg-surface-1 p-4 sm:p-5 desk:min-h-0 desk:flex-1 desk:gap-0 desk:rounded-none desk:border-0 desk:p-0 ${focusRing} desk:focus-visible:-outline-offset-2`}
+      className={`relative flex min-h-0 flex-1 flex-col bg-surface-1 ${focusRing} focus-visible:-outline-offset-2 phone:z-sheet phone:col-start-1 phone:row-start-1 phone:m-2 phone:overflow-hidden phone:rounded-2xl phone:border phone:border-border-strong phone:landscape:h-auto phone:landscape:w-1/2 phone:landscape:self-stretch phone:landscape:justify-self-end ${height} ${windowOpen ? '' : 'phone:hidden'}`}
     >
+      {!desk && (
+        <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 font-mono text-panel text-text-muted print:hidden desk:hidden">
+          {paging}
+          <button type="button" onClick={closePanel} className={`${pagerButton} ml-auto`}>
+            Close
+          </button>
+        </div>
+      )}
       {/* The concept's page padding (16px 18px) sits outside the paged box, so every page gets it. */}
-      <div className="desk:flex desk:min-h-0 desk:flex-1 desk:flex-col desk:px-4.5 desk:py-4">
-        <div ref={boxRef} data-testid="panel-pages" className="desk:min-h-0 desk:flex-1 desk:overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col px-4.5 py-4 phone:px-4 phone:py-3">
+        <div
+          ref={boxRef}
+          data-testid="panel-pages"
+          className="min-h-0 flex-1 overflow-hidden print:overflow-visible"
+        >
           <div ref={contentRef} className="flex flex-col gap-2.5">
             {result ? (
               <>
                 <p className="font-mono text-sm break-all text-text">{`$ ${echoOf(result.input)}`}</p>
-                {/* Wide tables scroll sideways inside the sheet, never the page (SPEC §4). */}
+                {/* Wide tables scroll sideways inside the window, never the page (SPEC §4). */}
                 <div
                   role="region"
                   aria-label="Command output"
@@ -414,15 +447,9 @@ export function DetailPanel({ initial, base }: Props) {
         </div>
       </div>
       {/* The concept's pager: only with two or more pages, and never paged away itself. */}
-      {desk && pager.pages > 1 && (
-        <div className="flex items-center justify-between gap-2 border-t border-border py-2 font-mono text-panel text-text-muted desk:px-3">
-          <button type="button" onClick={pager.previous} className={pagerButton}>
-            Previous
-          </button>
-          <p className="tabular-nums">{`${String(pager.page + 1)} / ${String(pager.pages)}`}</p>
-          <button type="button" onClick={pager.next} className={pagerButton}>
-            Next
-          </button>
+      {desk && paging && (
+        <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2 font-mono text-panel text-text-muted">
+          {paging}
         </div>
       )}
     </section>

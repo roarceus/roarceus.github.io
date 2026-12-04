@@ -8,9 +8,6 @@ import { useSyncExternalStore } from 'react';
 export const DESK_QUERY =
   'screen and (min-width: 56.25rem) and ((min-width: 64rem) or (min-height: 30.0625rem) or (pointer: fine))';
 
-/** Phones: below Tailwind's `md` (768px). */
-const PHONE_QUERY = '(max-width: 47.9375rem)';
-
 function useMediaQuery(query: string): boolean {
   return useSyncExternalStore(
     (onChange) => {
@@ -42,6 +39,3 @@ export const useHydrated = (): boolean =>
 
 /** True on the one-screen desktop layout. */
 export const useDesk = (): boolean => useMediaQuery(DESK_QUERY);
-
-/** True on phones (below 768px). */
-export const usePhone = (): boolean => useMediaQuery(PHONE_QUERY);

@@ -73,8 +73,8 @@ function resultLines(result: SubmitResult, email: string | undefined): Line[] {
 }
 
 /**
- * Below the one-screen layout the terminal's output can be off screen (phones hide it), so what the form
- * printed shows under the button too, until P6 (#151). The terminal's live region already announces it.
+ * Phones have no terminal, so what the form printed shows in it too: under the field it's about, which may
+ * be on another page than the button, or else under the button. The live region already announces it.
  */
 function Printed({ id, sending }: { id: string; sending: boolean }) {
   const { entries } = useStore($terminal, { keys: ['entries'] });
@@ -153,9 +153,12 @@ export function ContactManifest({ email }: Props) {
       onSubmit={onSubmit}
       className="flex flex-col font-mono text-panel leading-[1.9] text-text"
     >
-      <span className="text-text-muted">apiVersion: v1</span>
-      <span className="text-text-muted">kind: ContactMessage</span>
-      <span className="text-text-muted">spec:</span>
+      {/* Dropped on a phone on its side, where they would push every field off the first page. */}
+      <div className="flex flex-col text-text-muted phone:landscape:hidden">
+        <span>apiVersion: v1</span>
+        <span>kind: ContactMessage</span>
+        <span>spec:</span>
+      </div>
       {FIELDS.map((name) => {
         const id = `${formId}-${name}`;
         const props = {
@@ -181,6 +184,7 @@ export function ContactManifest({ email }: Props) {
             ) : (
               <input {...props} type={name === 'email' ? 'email' : 'text'} className={inputClass} />
             )}
+            {name === invalid && <Printed id={printedId} sending={sending} />}
           </div>
         );
       })}
@@ -202,7 +206,7 @@ export function ContactManifest({ email }: Props) {
       >
         {sending ? 'Applying...' : 'kubectl apply'}
       </button>
-      <Printed id={printedId} sending={sending} />
+      {invalid === undefined && <Printed id={printedId} sending={sending} />}
     </form>
   );
 }

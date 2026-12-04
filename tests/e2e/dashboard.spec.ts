@@ -1112,7 +1112,6 @@ test.describe('deep links @dashboard', () => {
   const run = (page: Page) => new URL(page.url()).searchParams.get('run');
 
   test('opens the view a ?run= link names', async ({ page }) => {
-    skipPhones(page);
     await page.goto('./?run=kubectl+describe+pod+asktrace');
     await expect(details(page).getByText('describe pod/asktrace')).toBeVisible();
     expect(run(page)).toBe('kubectl describe pod asktrace');

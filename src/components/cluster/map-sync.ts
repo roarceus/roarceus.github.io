@@ -22,10 +22,10 @@ function select(root: Element, key: string | undefined): void {
 function filter(root: Element, skill: string | undefined): void {
   if (skill === undefined) root.removeAttribute('data-filter');
   else root.setAttribute('data-filter', skill);
-  // The line under the crumbs names the filter, in 2D and 3D.
-  const label = root.closest('section')?.querySelector<HTMLElement>('[data-map-filter]');
-  if (label) {
-    label.textContent = skill === undefined ? '' : `label selector: skill=${skill}  (Esc to clear)`;
+  // The line under the crumbs names the filter, in 2D and 3D; on phones it's a button that clears it.
+  for (const label of root.closest('section')?.querySelectorAll<HTMLElement>('[data-map-filter]') ?? []) {
+    const name = label.querySelector('[data-map-filter-skill]');
+    if (name) name.textContent = skill ?? '';
     label.hidden = skill === undefined;
   }
   for (const el of objects(root)) {

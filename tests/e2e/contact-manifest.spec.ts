@@ -1,4 +1,4 @@
-import { expectNoHorizontalOverflow, expectNoSeriousA11yViolations } from '../support/checks';
+import { expectHydrated, expectNoHorizontalOverflow, expectNoSeriousA11yViolations } from '../support/checks';
 import { expect, test } from '../support/fixtures';
 
 import type { Locator, Page } from '@playwright/test';
@@ -10,18 +10,21 @@ const ENDPOINT = 'https://api.web3forms.com/submit';
 const isMobile = (page: Page): boolean => (page.viewportSize()?.width ?? 1280) < 900;
 
 async function open(page: Page) {
-  test.skip(isMobile(page), 'phones open the plain view until the details window (#179)');
   await page.goto('./');
-  const input = page.getByRole('textbox', { name: 'Command' });
-  await expect(input).toBeVisible();
-  await input.fill('kubectl apply -f contact.yaml');
-  await input.press('Enter');
+  await expectHydrated(page);
+  if (isMobile(page)) {
+    await page.getByRole('banner').getByRole('link', { name: 'Contact' }).press('Enter');
+  } else {
+    const input = page.getByRole('textbox', { name: 'Command' });
+    await input.fill('kubectl apply -f contact.yaml');
+    await input.press('Enter');
+  }
   const manifest = page.getByRole('form', { name: 'Contact manifest' });
   await expect(manifest).toBeVisible();
   return manifest;
 }
 
-/** What the form printed: in the terminal on the one-screen layout, under the button on smaller screens. */
+/** What the form printed: in the terminal on the one-screen layout, in the form itself on phones. */
 const printed = (page: Page, text: string) =>
   page
     .getByRole('log', { name: 'Terminal output' })
@@ -30,7 +33,8 @@ const printed = (page: Page, text: string) =>
     .filter({ visible: true })
     .first();
 
-const apply = (manifest: Locator) => manifest.getByRole('button', { name: 'kubectl apply' }).click();
+/** With the keyboard: focus turns to the button's page, which a click would scroll to behind the pager. */
+const apply = (manifest: Locator) => manifest.getByRole('button', { name: 'kubectl apply' }).press('Enter');
 
 test.describe('contact manifest @dashboard', () => {
   test('sends the message from the panel without leaving the page', async ({ page }) => {
@@ -70,9 +74,8 @@ test.describe('contact manifest @dashboard', () => {
   });
 
   test('opens from the top bar Contact button in place', async ({ page }) => {
-    test.skip(isMobile(page), 'covered by phone.spec.ts');
     await page.goto('./');
-    await expect(page.getByRole('textbox', { name: 'Command' })).toBeVisible();
+    await expectHydrated(page);
     await page.getByRole('banner').getByRole('link', { name: 'Contact' }).click();
 
     await expect(page.getByRole('form', { name: 'Contact manifest' })).toBeVisible();

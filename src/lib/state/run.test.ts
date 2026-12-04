@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import type { CommandResult } from '@/lib/commands/types';
 
-import { $panel } from './panel';
+import { $panel, $panelOpen } from './panel';
 import {
   $lastRun,
   clearTerminal,
@@ -36,7 +36,7 @@ describe('escapeScene', () => {
     $sceneFilter.set({ skill: 'go' });
     $panel.set({ target: { kind: 'skill', name: 'go' }, id: 1 });
     const home = $homeView.get();
-    expect(escapeScene()).toBe('filter');
+    escapeScene();
     expect($sceneFilter.get()).toBeUndefined();
     expect($panel.get()?.target).toEqual({ kind: 'skill', name: 'go' });
     expect($homeView.get()).toBe(home);
@@ -47,11 +47,42 @@ describe('escapeScene', () => {
     $selection.set({ kind: 'pod', name: 'asktrace' });
     $panel.set({ target: { kind: 'pod', name: 'asktrace' }, id: 1 });
     const home = $homeView.get();
-    expect(escapeScene()).toBe('home');
+    escapeScene();
     expect($selection.get()).toBeUndefined();
     expect($panel.get()).toBeUndefined();
     expect($homeView.get()).toBe(home + 1);
     expect(entries()).toEqual([]);
+  });
+});
+
+describe('the details window', () => {
+  beforeEach(() => {
+    $panelOpen.set(false);
+    $sceneFilter.set(undefined);
+  });
+
+  it.each(['kubectl describe pod asktrace', 'kubectl cluster-info', 'kubectl apply -f contact.yaml'])(
+    'opens for %s',
+    async (line) => {
+      await runCommand(line, 'chip');
+      expect($panelOpen.get()).toBe(true);
+    },
+  );
+
+  it('stays closed for the page entry, Ctrl+C, and what the contact form prints', () => {
+    seedTerminal('kubectl cluster-info', { kind: 'lines', lines: [] });
+    echoCancel('kubectl get');
+    printToTerminal('kubectl apply -f contact.yaml', [{ text: 'contactmessage.v1/sohan created' }]);
+    expect($panelOpen.get()).toBe(false);
+  });
+
+  it.each([
+    ['clear', clearTerminal],
+    ['Esc', escapeScene],
+  ])('closes on %s', async (_, close) => {
+    await runCommand('kubectl cluster-info', 'chip');
+    close();
+    expect($panelOpen.get()).toBe(false);
   });
 });
 

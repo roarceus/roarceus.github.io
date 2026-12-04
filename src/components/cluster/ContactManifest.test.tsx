@@ -180,16 +180,22 @@ describe('ContactManifest', () => {
     expect(printed()).toEqual([ECHO, 'contactmessage.v1/sohan created']);
   });
 
-  it('repeats what it printed under the button until another command runs', async () => {
+  it('repeats what it printed: an error under its field, the rest under the button', async () => {
     render(<ContactManifest email="hello@example.com" />);
-    const status = screen.getByRole('status');
-    expect(status.textContent).toBe('');
+    const status = () => screen.getByRole('status');
+    expect(status().textContent).toBe('');
     fill({ name: '' });
     await apply();
-    expect(status.textContent).toBe('error: validation failed: spec.name: required');
-    expect(field('name').getAttribute('aria-describedby')).toBe(status.id);
+    expect(status().textContent).toBe('error: validation failed: spec.name: required');
+    expect(field('name').getAttribute('aria-describedby')).toBe(status().id);
+    expect(field('name').nextElementSibling).toBe(status());
     await act(() => runCommand('help', 'input'));
-    expect(status.textContent).toBe('');
+    expect(status().textContent).toBe('');
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response('{"success":true}')));
+    fill();
+    await apply();
+    expect(status().textContent).toBe('contactmessage.v1/sohan created');
+    expect(status().previousElementSibling).toBe(screen.getByRole('button'));
   });
 
   it('ignores a second apply while sending, keeps focus on the button, and hides the old error', async () => {

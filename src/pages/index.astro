@@ -6,7 +6,7 @@
 //   line under the panel. The panes form one full-bleed grid split by 1px lines (#141): no gaps, no
 //   rounded corners, no outer padding. The name and role move into the top bar, as in the concept.
 // - Every other screen (the `phone` variant): the map full screen, my name over it, and a row of buttons, with
-//   no page scroll. Taps open the plain view until the details window ships (#179).
+//   no page scroll. The panel is a window over the map, closed until something is tapped.
 import ClusterStage from '@/components/cluster/ClusterStage.astro';
 import DetailPanel from '@/components/cluster/DetailPanel.astro';
 import HomeHero from '@/components/plain/HomeHero.astro';
@@ -55,11 +55,12 @@ const panel = terminal && panelView(terminal.snapshot, undefined);
           person={profile}
           class="desk:col-start-1 desk:row-start-1 phone:col-start-1 phone:row-start-1"
         />
-        <!-- On desk the panel sits beside the scene, above the full-width terminal (the concept's grid). -->
+        <!-- On desk the panel sits beside the scene, above the full-width terminal (the concept's grid). On
+             phones it is a window in the map's own cell. -->
         <div
           data-panel-column
           class:list={[
-            'desk:col-start-2 desk:row-start-1 desk:flex desk:min-h-0 desk:flex-col desk:border-l desk:border-border phone:hidden',
+            'desk:col-start-2 desk:row-start-1 desk:flex desk:min-h-0 desk:flex-col desk:border-l desk:border-border phone:contents',
             !panel && 'hidden',
           ]}
         >

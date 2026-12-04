@@ -6,7 +6,7 @@ import type { CommandContext, CommandResult, Line } from '@/lib/commands/types';
 import { parse, type ParsedCommand } from '@/lib/parser/parse';
 import type { SceneRequest } from '@/lib/scene/packets';
 
-import { $panel } from './panel';
+import { $panel, $panelOpen, closePanel } from './panel';
 import { $homeView, $sceneFilter } from './scene';
 import { $selection } from './selection';
 import { $snapshot, snapshotSettled } from './snapshot-loader';
@@ -38,8 +38,7 @@ export function clearTerminal(): void {
   $terminal.setKey('entries', []);
   $terminal.setKey('announcement', '');
   $sceneFilter.set(undefined);
-  $panel.set(undefined);
-  $selection.set(undefined);
+  closePanel();
 }
 
 const askHome = () => {
@@ -48,17 +47,15 @@ const askHome = () => {
 
 /**
  * Esc (inventory §4): clears the skill filter, else shows the about panel and the home view. Nothing
- * runs or prints. Says which it did.
+ * runs or prints.
  */
-export function escapeScene(): 'filter' | 'home' {
+export function escapeScene(): void {
   if ($sceneFilter.get() !== undefined) {
     $sceneFilter.set(undefined);
-    return 'filter';
+    return;
   }
-  $panel.set(undefined);
-  $selection.set(undefined);
+  closePanel();
   askHome();
-  return 'home';
 }
 
 function pushHistory(input: string): void {
@@ -136,6 +133,7 @@ export async function runCommand(input: string, source: RunSource): Promise<void
   }
 
   append(entry);
+  $panelOpen.set(true);
   $terminal.setKey('announcement', summarize(entry));
   if (command) $lastRun.set({ id: entry.id, request: { command, result } });
 }

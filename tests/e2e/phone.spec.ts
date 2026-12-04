@@ -8,13 +8,15 @@ import { expect, test } from '../support/fixtures';
 
 import type { Locator, Page } from '@playwright/test';
 
-// The phone page (ADR 0008): the map full screen with a row of buttons. Needs
+// The phone page (ADR 0008): the map full screen with a row of buttons, and details in a window. Needs
 // PUBLIC_ENABLED_FLAGS=clusterDashboard (CI's dashboard job).
 test.use({ webgl: false });
 
 const stage = (page: Page) => page.getByRole('region', { name: 'Cluster map' });
 const details = (page: Page) => page.getByRole('region', { name: 'Details' });
 const buttons = (page: Page) => page.getByRole('navigation', { name: 'Commands' });
+const object = (page: Page, key: string) => stage(page).locator(`[data-object="${key}"]:visible`);
+const run = (page: Page) => new URL(page.url()).searchParams.get('run');
 
 async function expectOneScreen(page: Page) {
   expect(
@@ -53,6 +55,17 @@ test.describe('phone page sizes @dashboard', () => {
         expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(MIN_TARGET);
       }
       await expectNoSeriousA11yViolations(page);
+
+      await buttons(page).getByRole('link', { name: 'Experience', exact: true }).press('Enter');
+      await expect(details(page).getByRole('heading', { name: 'Experience and education' })).toBeVisible();
+      const map = await boxOf(stage(page));
+      const panel = await boxOf(details(page));
+      expect(panel.y + panel.height, 'the buttons stay clear').toBeLessThanOrEqual(map.y + map.height);
+      // Over the lower half, or the right half on a phone on its side.
+      if (width > height) expect(panel.x).toBeGreaterThanOrEqual(width / 2 - 16);
+      else expect(panel.y).toBeGreaterThan(map.y + map.height * 0.25);
+      await expectOneScreen(page);
+      await expectNoSeriousA11yViolations(page);
     });
   }
 
@@ -76,20 +89,62 @@ test.describe('phone page sizes @dashboard', () => {
   });
 });
 
-test('opens the plain view from a button, the map, and Contact on phones @dashboard', async ({ page }) => {
-  test.skip((page.viewportSize()?.width ?? 1280) >= 900, 'phone page only');
-  for (const [link, to] of [
-    [buttons(page).getByRole('link', { name: 'Skills', exact: true }), /\/plain\/#skills$/],
-    [stage(page).locator('[data-object="pod:asktrace"]:visible'), /\/projects\/asktrace\/$/],
-    [page.getByRole('banner').getByRole('link', { name: 'Contact' }), /\/plain\/#contact$/],
-  ] as const) {
+test.describe('phone details window @dashboard', () => {
+  test.beforeEach(({ page }) => {
+    test.skip((page.viewportSize()?.width ?? 1280) >= 900, 'phone page only');
+  });
+
+  test('opens on a tap on the map and closes with its button', async ({ page }) => {
     await page.goto('./');
     await expectHydrated(page);
-    // Leaving while the terminal fetches its data cancels it, which WebKit reports as a page error.
-    await page.waitForLoadState('networkidle');
-    await link.press('Enter');
-    await expect(page).toHaveURL(to);
-  }
+    await object(page, 'pod:asktrace').click();
+    await expect(details(page).getByText('describe pod/asktrace')).toBeVisible();
+    await expect(details(page)).toBeFocused();
+    expect(run(page)).toBe('kubectl describe pod asktrace');
+    await expectOneScreen(page);
+
+    await details(page).getByRole('button', { name: 'Close' }).click();
+    await expect(details(page)).toBeHidden();
+    expect(run(page)).toBeNull();
+    await expect(stage(page).locator('[data-selected]')).toHaveCount(0);
+  });
+
+  test('closes with Esc, and focus goes back to the button that opened it', async ({ page }) => {
+    await page.goto('./');
+    await expectHydrated(page);
+    const about = buttons(page).getByRole('link', { name: 'About', exact: true });
+    await about.press('Enter');
+    await expect(details(page)).toBeFocused();
+    await expect(details(page).getByRole('heading', { name: 'Sohan Patil', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(details(page)).toBeHidden();
+    await expect(about).toBeFocused();
+  });
+
+  test('opens from a ?run= link', async ({ page }) => {
+    await page.goto('./?run=kubectl+get+nodes');
+    await expect(details(page).getByRole('heading', { name: 'Experience and education' })).toBeVisible();
+  });
+
+  test('closes with the browser Back button', async ({ page }) => {
+    await page.goto('./');
+    await expectHydrated(page);
+    await object(page, 'node:mastercontrol').press('Enter');
+    await expect(details(page).getByText('describe node/mastercontrol')).toBeVisible();
+    await page.goBack();
+    await expect(details(page)).toBeHidden();
+  });
+
+  test('keeps a skill lit after closing, with a button that clears it', async ({ page }) => {
+    await page.goto('./?run=kubectl+get+pods+-l+skill%3Dkafka');
+    await expect(details(page).getByText('get pods -l skill=kafka', { exact: true })).toBeVisible();
+    await details(page).getByRole('button', { name: 'Close' }).click();
+    const clear = stage(page).getByRole('button', { name: 'Clear skill=kafka' });
+    await expect(object(page, 'pod:safehaven')).toHaveAttribute('data-dimmed', '');
+    await clear.click();
+    await expect(clear).toBeHidden();
+    await expect(object(page, 'pod:safehaven')).not.toHaveAttribute('data-dimmed');
+  });
 });
 
 test.describe('phone page without JavaScript @dashboard', () => {
