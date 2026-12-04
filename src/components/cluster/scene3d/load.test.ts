@@ -2,11 +2,12 @@
 import { createElement, useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { DESK_QUERY } from '@/components/ui/useDesk';
 import { $sceneMode } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
 import { $terminal } from '@/lib/state/terminal';
 
-import { canUse3d, mountScene, NOTICE, SCENE_QUERY, startScene3d, startScene3dWithHook } from './load';
+import { canUse3d, mountScene, NOTICE, startScene3d, startScene3dWithHook } from './load';
 
 import type { SceneModule, SceneProps } from './types';
 
@@ -24,14 +25,14 @@ function fakeWindow({ matches = true, gl = true, throws = false } = {}) {
     removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
   };
   const matchMedia = vi.fn((media: string) => {
-    query.matches = matches && media === SCENE_QUERY;
+    query.matches = matches && media === DESK_QUERY;
     return query;
   });
   const win = {
     matchMedia,
     document: { createElement: () => ({ getContext }) },
   } as unknown as Window;
-  /** Resizes across 1024x700: the media query changes and tells its listeners. */
+  /** Resizes across 900px wide: the media query changes and tells its listeners. */
   const resize = (fits: boolean) => {
     matches = fits;
     query.matches = fits;
@@ -41,7 +42,7 @@ function fakeWindow({ matches = true, gl = true, throws = false } = {}) {
 }
 
 describe('canUse3d', () => {
-  it('is true with the flag on, a 1024x700 screen, and WebGL2, and frees the test context', () => {
+  it('is true with the flag on, a desk-size screen, and WebGL2, and frees the test context', () => {
     const { win, getContext, loseContext } = fakeWindow();
     expect(canUse3d(win, true)).toBe(true);
     expect(getContext).toHaveBeenCalledWith('webgl2');
@@ -54,11 +55,10 @@ describe('canUse3d', () => {
     expect(getContext).not.toHaveBeenCalled();
   });
 
-  it('is false below 1024x700 (the same query as the one-screen layout)', () => {
+  it('is false below the one-screen layout', () => {
     const { win, getContext } = fakeWindow({ matches: false });
     expect(canUse3d(win, true)).toBe(false);
     expect(getContext).not.toHaveBeenCalled();
-    expect(SCENE_QUERY).toBe('screen and (min-width: 64rem) and (min-height: 43.75rem)');
   });
 
   it('is false without WebGL2, or when creating a context throws', () => {
@@ -246,7 +246,7 @@ describe('startScene3d switching and fallback', () => {
 
   const settle = () => new Promise((done) => setTimeout(done, 400));
 
-  it('drops the scene below 1024x700 and brings it back above, keeping the selection', async () => {
+  it('drops the scene below 900px wide and brings it back above, keeping the selection', async () => {
     const { root, scenes } = stage();
     const { win, resize } = fakeWindow();
     const { load } = controllable();

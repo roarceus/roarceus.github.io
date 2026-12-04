@@ -19,7 +19,7 @@ Coming next, already in PR previews behind a flag: the cluster dashboard on `/`.
 
 **v0.4.0 is live: Stage 3 (terminal engine) is done.** Stage 3 made the
 dashboard's terminal real: `kubectl`-style commands with real-looking output, Tab completion, history, and
-clickable names and chips that run in place. On desktops at least 1024 by 700 pixels the dashboard fits one
+clickable names and chips that run in place. In windows at least 900 pixels wide the dashboard fits one
 screen as one edge-to-edge grid split by thin lines, and nothing scrolls: long output and long details
 page like `less`
 ([ADR 0005](docs/adr/0005-3d-cluster-one-screen.md)). The dashboard stays behind the `clusterDashboard`
@@ -83,10 +83,10 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
 - **In sync:** the selection follows any command, click, or link, and `get pods -l skill=<name>` dims the
   pods that didn't use it.
 - **Phones** keep the node cards.
-- **3D scene (behind the `cluster3d` flag):** from 1024x700 with WebGL2, the scene loads lazily and draws
+- **3D scene (behind the `cluster3d` flag):** from 900px wide with WebGL2 ([ADR 0008](docs/adr/0008-3d-at-every-size.md)), the scene loads lazily and draws
   the static cluster (platforms, control plane, pods, certificate and award markers) from the same layout
   as the map, then the map fades out. The selection and the skill filter light the same objects as on the
-  map. Resizing across 1024x700 switches between the scene and the map and keeps the selection. A lost
+  map. Resizing across 900px wide switches between the scene and the map and keeps the selection. A lost
   WebGL context or a scene that can't start shows the map with a notice and a "Try 3D again" button; a
   restored context brings the scene back. Clicking an object runs its `describe` (dragging orbits the
   camera, which stays above the ground and near the cluster; Esc or the About chip resets it), and a keyboard list of

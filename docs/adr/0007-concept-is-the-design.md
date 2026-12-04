@@ -35,7 +35,7 @@ Exceptions, and only these (6 to 8 were decided after review, the same day; 9 la
    takes the free spot at the back left; the other nodes stand where the concept puts them.
 2. **WCAG AA and 44px targets stay.** Where a concept value fails, we change only that value, by the
    smallest amount that passes, so the look holds (the audit lists each one).
-3. **Phones get the concept's own stack** (scene, panel, terminal, top to bottom, as its 900px media query
+3. _(Replaced 2026-12-04 by [ADR 0008](0008-3d-at-every-size.md).)_ **Phones get the concept's own stack** (scene, panel, terminal, top to bottom, as its 900px media query
    does) with the 2D map, not 3D. 3D stays at 1024x700 and up with WebGL2 (ADR 0005, ADR 0006).
 4. **Things that are fake in the concept are real here:** the version is the build's version, the
    contact form sends, `config use-context plain` goes to `/plain/`, and fonts are self-hosted (the CSP

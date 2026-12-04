@@ -5,6 +5,7 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { actAsync } from '@/components/terminal/test-utils';
+import { DESK_QUERY } from '@/components/ui/useDesk';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import { panelView, type PanelView } from '@/lib/commands/panel';
 import type { PanelTarget } from '@/lib/commands/types';
@@ -24,7 +25,7 @@ const INITIAL: PanelView = view;
 /** Which media queries match: the one-screen layout (`desk`) and phones (below 768px). */
 function media({ desk = false, phone = false }: { desk?: boolean; phone?: boolean }) {
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query.includes('43.75rem') ? desk : query.includes('max-width') ? phone : false,
+    matches: query === DESK_QUERY ? desk : query.includes('max-width') ? phone : false,
     media: query,
     addEventListener: () => undefined,
     removeEventListener: () => undefined,

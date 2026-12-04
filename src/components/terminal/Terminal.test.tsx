@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { DESK_QUERY } from '@/components/ui/useDesk';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import type { CommandResult } from '@/lib/commands/types';
 import { $selection } from '@/lib/state/selection';
@@ -306,9 +307,9 @@ describe('Terminal', () => {
 
   describe('on the one-screen desktop layout', () => {
     beforeEach(() => {
-      // The `desk` media query (src/components/terminal/useDesk.ts) matches.
+      // The `desk` media query (src/components/ui/useDesk.ts) matches.
       vi.stubGlobal('matchMedia', (query: string) => ({
-        matches: query.includes('43.75rem'),
+        matches: query === DESK_QUERY,
         media: query,
         addEventListener: () => undefined,
         removeEventListener: () => undefined,

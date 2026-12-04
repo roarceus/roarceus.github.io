@@ -4,7 +4,7 @@ import { expect, test } from '../support/fixtures';
 import type { Page } from '@playwright/test';
 
 // The lazy 3D scene (stage-4 Task 6, ADR 0006): its chunk loads only with the `cluster3d` flag, on a
-// screen at least 1024x700, with WebGL2. Everyone else keeps the 2D map and never downloads it.
+// screen at least 900px wide (ADR 0008; phones follow in #151), with WebGL2. Everyone else keeps the 2D map and never downloads it.
 const SCENE_CHUNK = /\/Scene3D\.[^/]*\.js$/;
 
 function sceneRequests(page: Page): string[] {
@@ -35,15 +35,14 @@ test.describe('3D scene loader @dashboard', () => {
     );
   });
 
-  test('never loads the 3D chunk on phones, tablets, short windows, or the plain view', async ({ page }) => {
+  test('never loads the 3D chunk on phones, upright tablets, or the plain view', async ({ page }) => {
     const requested = sceneRequests(page);
     for (const [path, viewport] of [
       ['./', { width: 375, height: 812 }],
       ['./', { width: 800, height: 1024 }],
-      ['./', { width: 1280, height: 650 }],
       ['plain/', { width: 1280, height: 800 }],
     ] as const) {
-      // Leave the page first: resizing the open 1280x650 dashboard to 1280x800 crosses into the desk
+      // Leave the page first: resizing the open 800x1024 dashboard to 1280x800 crosses into the desk
       // size, where loading the chunk is right, before the next page opens.
       await page.goto('about:blank');
       await page.setViewportSize(viewport);
@@ -52,6 +51,17 @@ test.describe('3D scene loader @dashboard', () => {
     }
     expect(requested).toEqual([]);
   });
+
+  for (const viewport of [
+    { width: 900, height: 700 },
+    { width: 1024, height: 600 },
+    { width: 1785, height: 675 },
+  ]) {
+    test(`shows 3D in a ${String(viewport.width)}x${String(viewport.height)} window`, async ({ page }) => {
+      const stage = await drawn(page, viewport);
+      await expect(stage).toHaveAttribute('data-renderer', 'webgl');
+    });
+  }
 
   test('loads the scene at 1024x700 with WebGL2 and swaps it in for the 2D map', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 700 });
@@ -158,7 +168,7 @@ test.describe('3D scene loader @dashboard', () => {
     expect((await sceneState(page))?.dimmed).not.toContain('asktrace');
   });
 
-  test('switches to the map below 1024x700 and back above it, keeping the selection', async ({ page }) => {
+  test('switches to the map below 900px wide and back above it, keeping the selection', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('./');
     const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
@@ -167,7 +177,7 @@ test.describe('3D scene loader @dashboard', () => {
     await expect(stage).toHaveAttribute('data-scene3d', 'ready');
     await run(page, 'kubectl describe pod asktrace');
     await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
-    await page.setViewportSize({ width: 900, height: 700 });
+    await page.setViewportSize({ width: 880, height: 700 });
     await expect(stage.locator('[data-scene3d]')).toHaveCount(0);
     await expect(stage).toHaveAttribute('data-renderer', 'svg');
     await expect(stage.locator('[data-object="pod:asktrace"]')).toHaveAttribute('data-selected', '');

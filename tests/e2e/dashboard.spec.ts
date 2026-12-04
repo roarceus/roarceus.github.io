@@ -468,8 +468,8 @@ test.describe('terminal @dashboard', () => {
   });
 });
 
-// The one-screen desktop layout (stage-3 plan, Task 6b): from 1024x700 the dashboard fills the window
-// and each part scrolls in its own box; smaller, zoomed, or printed, the page flows as usual.
+// The one-screen desktop layout (stage-3 plan, Task 6b): from 900px wide the dashboard fills the window
+// (ADR 0008); narrower, zoomed, or printed, the page flows as usual.
 test.describe('one-screen desktop @dashboard', () => {
   // Sets its own viewports, so one desktop project per engine is enough.
   test.beforeEach(() => {
@@ -512,7 +512,11 @@ test.describe('one-screen desktop @dashboard', () => {
   }
 
   for (const viewport of [
+    { width: 900, height: 700 },
+    { width: 1024, height: 600 },
     { width: 1024, height: 700 },
+    { width: 1280, height: 650 },
+    { width: 1785, height: 675 },
     { width: 1280, height: 800 },
     { width: 1920, height: 1080 },
     { width: 2560, height: 1440 },
@@ -532,7 +536,9 @@ test.describe('one-screen desktop @dashboard', () => {
   // The seamless desk layout (#141, the concept's frame): the title bar, scene, panel, and terminal form
   // one full-bleed grid split by 1px lines, with no gaps, no rounded corners, and no outer padding.
   for (const viewport of [
+    { width: 900, height: 700 },
     { width: 1024, height: 700 },
+    { width: 1785, height: 675 },
     { width: 1280, height: 800 },
     { width: 1920, height: 1080 },
     { width: 2560, height: 1440 },
@@ -877,7 +883,7 @@ test.describe('one-screen desktop @dashboard', () => {
 
   // Below the one-screen layout the output is a scroll box that follows new results.
   test('follows new output at the bottom and offers a jump when scrolled up', async ({ page }) => {
-    const input = await open(page, { width: 1280, height: 650 });
+    const input = await open(page, { width: 880, height: 650 });
     const log = await fillOutput(page, input);
     const atBottom = () => log.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight <= 8);
     await expect.poll(atBottom).toBe(true);
@@ -931,25 +937,34 @@ test.describe('one-screen desktop @dashboard', () => {
     expect(t).toBeLessThan(l * 0.75);
   });
 
-  for (const [label, viewport] of [
-    ['below 700px tall', { width: 1280, height: 650 }],
-    // 1280x800 at 200% browser zoom has a 640x400 CSS viewport.
-    ['at 200% zoom', { width: 640, height: 400 }],
-  ] as const) {
-    test(`scrolls the page normally ${label}`, async ({ page }) => {
-      await page.setViewportSize(viewport);
-      await page.goto(viewport.width < 768 ? './#cluster' : './');
-      expect(await pageScrolls(page)).toBe(true);
-      await expect(page.locator('body > footer')).toBeVisible();
-      for (const name of ['Cluster map', 'Details']) {
-        const clipped = await page
-          .getByRole('region', { name })
-          .evaluate((el) => el.scrollHeight > el.clientHeight + 1);
-        expect(clipped, `${name} is not clipped`).toBe(false);
-      }
-      await expectNoHorizontalOverflow(page);
-    });
-  }
+  // ADR 0008: the layout stays in a very short window, at its least height, and the page scrolls.
+  test('scrolls the page under 560px tall, with every part whole', async ({ page }) => {
+    const input = await open(page, { width: 1280, height: 420 });
+    expect(await pageScrolls(page)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(560);
+    for (const name of ['Cluster map', 'Details', 'Terminal']) {
+      const box = await page.getByRole('region', { name }).boundingBox();
+      expect(box?.height ?? 0, `${name} has room`).toBeGreaterThanOrEqual(200);
+    }
+    await input.click();
+    await expect(input).toBeInViewport({ ratio: 1 });
+    await expectNoHorizontalOverflow(page);
+  });
+
+  // 1280x800 at 200% browser zoom has a 640x400 CSS viewport.
+  test('scrolls the page normally at 200% zoom', async ({ page }) => {
+    await page.setViewportSize({ width: 640, height: 400 });
+    await page.goto('./#cluster');
+    expect(await pageScrolls(page)).toBe(true);
+    await expect(page.locator('body > footer')).toBeVisible();
+    for (const name of ['Cluster map', 'Details']) {
+      const clipped = await page
+        .getByRole('region', { name })
+        .evaluate((el) => el.scrollHeight > el.clientHeight + 1);
+      expect(clipped, `${name} is not clipped`).toBe(false);
+    }
+    await expectNoHorizontalOverflow(page);
+  });
 
   test('prints in normal flow with the footer', async ({ page }) => {
     await open(page, { width: 1280, height: 800 });
