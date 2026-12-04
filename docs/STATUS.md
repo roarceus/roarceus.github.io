@@ -41,7 +41,7 @@ Gap audit §8 is all decided (ADR 0007 exceptions 6 to 8). Still open: older pro
   full local `@dashboard` runs go in the background
   (`--workers=2`; a run orphaned by a closed session eats the memory, and knip then fails to allocate). Local Firefox doesn't launch; CI runs it.
 - `playwright.config.ts` emulates reduced motion; motion tests call `emulateMedia`. Wait for
-  `__scene3d.moving()` to be false before reading the camera; `__scene3d.packets()` counts per mount.
+  `__scene3d.gliding()` to be false before reading the camera (heartbeats keep `moving()` true half the time); `__scene3d.packets()` counts per mount.
   To catch something mid-flight, freeze time (`page.clock.install()`, then `pauseAt`) instead of polling.
 - `dashboard.spec.ts` tests the 2D map (`webgl: false`); 3D lives in `scene3d.spec.ts`. Local WebKit can run
   out of GPU memory with 8 workers: use `--workers=4`. A WebKit `screenshot()` in a spec trips the CSP.

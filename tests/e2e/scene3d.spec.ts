@@ -233,9 +233,14 @@ test.describe('3D scene loader @dashboard', () => {
     if (!camera) throw new Error('no camera');
     return camera;
   };
-  /** Waits for the motion clock to stop (a glide ends after about 900 ms). */
+  /** Heartbeats fly about half the time: checked often, or every check could land on one. */
+  const OFTEN = { intervals: [50], timeout: 10_000 };
+  /** Waits until nothing moves, between two heartbeats. */
   const still = (page: Page) =>
-    expect.poll(() => page.evaluate(() => window.__scene3d?.moving?.() ?? false)).toBe(false);
+    expect.poll(() => page.evaluate(() => window.__scene3d?.moving?.() ?? false), OFTEN).toBe(false);
+  /** Waits for the camera to arrive, whatever else moves. */
+  const arrived = (page: Page) =>
+    expect.poll(() => page.evaluate(() => window.__scene3d?.gliding?.() ?? false)).toBe(false);
   /** The terminal log's echo of `command` (in the DOM at every width; desk shows only the latest). */
   const echo = (page: Page, command: string) =>
     page.getByRole('log', { name: 'Terminal output' }).getByText(`$ ${command}`, { exact: true });
@@ -284,7 +289,7 @@ test.describe('3D scene loader @dashboard', () => {
     await expect(echo(page, command)).toHaveCount(0);
     expect((await sceneState(page))?.selected).not.toBe('pod:asktrace');
     await page.keyboard.press('Escape');
-    await still(page);
+    await arrived(page);
     const home = await screenOf(page, 'pod:asktrace');
     await page.mouse.click(home.x, home.y);
     await expect(echo(page, command)).toHaveCount(1);
@@ -310,9 +315,9 @@ test.describe('3D scene loader @dashboard', () => {
     const box = await stage.locator('[data-scene3d] canvas').boundingBox();
     if (!box) throw new Error('no canvas');
     await run(page, 'kubectl describe node mastercontrol');
-    await expect.poll(() => page.evaluate(() => window.__scene3d?.moving?.())).toBe(true);
+    await expect.poll(async () => (await sceneState(page))?.selected, OFTEN).toBe('node:mastercontrol');
     await page.mouse.click(box.x + box.width - 20, box.y + box.height - 20);
-    await still(page);
+    await arrived(page);
     // A glide ends 24 away from a node; stopped partway, it is further.
     expect((await cameraOf(page)).distance).toBeCloseTo(24, 0);
   });
@@ -337,7 +342,7 @@ test.describe('3D scene loader @dashboard', () => {
     if (!box) throw new Error('no canvas');
     await run(page, 'kubectl describe pod asktrace');
     await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
-    await still(page);
+    await arrived(page);
     const close = await cameraOf(page);
     // The bottom right corner of the view: nothing stands there.
     await page.mouse.click(box.x + box.width - 20, box.y + box.height - 20);
@@ -415,7 +420,7 @@ test.describe('3D scene loader @dashboard', () => {
     await page.mouse.up({ button: 'right' });
     expect((await cameraOf(page)).target).toEqual(home.target);
     await page.keyboard.press('Escape');
-    await still(page);
+    await arrived(page);
     const back = await cameraOf(page);
     expect(back.distance).toBeCloseTo(home.distance, 3);
     expect(back.polar).toBeCloseTo(home.polar, 3);
@@ -443,8 +448,9 @@ test.describe('3D scene loader @dashboard', () => {
     const home = await cameraOf(page);
     await countMotion(page);
     await run(page, 'kubectl describe pod asktrace');
-    await expect.poll(() => movingFrames(page)).toBeGreaterThan(5);
-    await still(page);
+    await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
+    await arrived(page);
+    expect(await movingFrames(page)).toBeGreaterThan(5);
     const close = await cameraOf(page);
     // Closer in, at the same angle, looking at the pod.
     expect(close.distance).toBeCloseTo(19, 1);
@@ -454,7 +460,7 @@ test.describe('3D scene loader @dashboard', () => {
     if (!box) throw new Error('no canvas');
     expect(Math.abs(pod.x - (box.x + box.width / 2))).toBeLessThan(box.width * 0.1);
     await page.keyboard.press('Escape');
-    await still(page);
+    await arrived(page);
     const back = await cameraOf(page);
     expect(back.distance).toBeCloseTo(home.distance, 3);
     expect(back.target).toEqual(home.target);
@@ -472,11 +478,11 @@ test.describe('3D scene loader @dashboard', () => {
     await page.setViewportSize({ width: 1100, height: 760 });
     await expect.poll(height).not.toBe(before);
     await expect.poll(async () => (await cameraOf(page)).distance).toBeLessThan(home.distance * 0.7);
-    await still(page);
+    await arrived(page);
     // And the view stays on the pod while the box changes size again.
     await page.setViewportSize({ width: 1024, height: 700 });
     await expect.poll(height).toBe(before);
-    await still(page);
+    await arrived(page);
     expect((await cameraOf(page)).distance).toBeLessThan(home.distance * 0.7);
   });
 
@@ -522,8 +528,8 @@ test.describe('3D scene loader @dashboard', () => {
     await expect.poll(async () => (await packetsOf(page)).pulses).toBe(0);
     await still(page);
     // One kubelet beats every 1.8 s, and the loop idles again after each.
-    await expect.poll(async () => (await packetsOf(page)).heartbeats, { timeout: 4000 }).toBeGreaterThan(0);
-    await expect.poll(async () => (await packetsOf(page)).heartbeats).toBe(0);
+    await expect.poll(async () => (await packetsOf(page)).heartbeats, OFTEN).toBeGreaterThan(0);
+    await expect.poll(async () => (await packetsOf(page)).heartbeats, OFTEN).toBe(0);
     await still(page);
     // The shared dot geometry goes with the scene.
     await page.evaluate(() => {

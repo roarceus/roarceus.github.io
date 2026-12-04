@@ -366,6 +366,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       if (hook) {
         hook.state = link.state;
         hook.moving = () => clock.active() || settling;
+        hook.gliding = () => heading !== undefined || settling;
         hook.packets = packets.count;
         hook.screen = (key) => {
           const root = roots.get(key);
