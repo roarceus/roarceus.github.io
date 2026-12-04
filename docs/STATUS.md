@@ -17,13 +17,12 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md);
   P3a-2 (#162: tables, describe one-liners), P3b-1 (#164: `$panel`, `panelEffect`, list views, pager),
   P3b-2 (#166: object views, home links), #168 (terminal scroll race, hidden 2D map clicks, two flaky
   tests), P3b-2b (#169: the contact form, `printToTerminal`). P4 (#170: chips, legend,
-  labels, Esc), #172 (CKA issued, new resume, outside links in a new tab). **In progress:** P5 (#150) on
-  `feat/stage-4-concept-scene-motion`: only the top bar's view symbols so far, no PR open yet.
+  labels, Esc), #172 (CKA issued, new resume, outside links in a new tab). **In review:** P5 (#150: scene
+  motion, the concept's node spots, the top bar's view symbols).
 
 ## Next steps
 
-1. P5 scene motion (#150): post a plan and wait for a go, then build on the branch above;
-   P6 phone stack (#151); then #105, #106, #107, #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
+1. P6 phone stack (#151); then #105, #106, #107, #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
 2. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
 ## Open questions
@@ -46,6 +45,9 @@ Gap audit §8 is all decided (ADR 0007 exceptions 6 to 8). Still open: older pro
   To catch something mid-flight, freeze time (`page.clock.install()`, then `pauseAt`) instead of polling.
 - `dashboard.spec.ts` tests the 2D map (`webgl: false`); 3D lives in `scene3d.spec.ts`. Local WebKit can run
   out of GPU memory with 8 workers: use `--workers=4`. A WebKit `screenshot()` in a spec trips the CSP.
+- OrbitControls reports a press as over only after our click handler: `onPick` in `Scene3D.tsx` ends the
+  drag itself, or the camera never glides. A pod with no node bobs, so the loop draws nonstop while one
+  exists (none today).
 - The browser pane pauses the scene while hidden (check 3D headless) and a typed `\n` doesn't submit.
   Nothing is selected at first (#143). The log keeps a hidden copy of each echo at desk sizes.
 - `expectTappable` probes `elementFromPoint` 21px from centre; an `::after` inset counts the 1px border.

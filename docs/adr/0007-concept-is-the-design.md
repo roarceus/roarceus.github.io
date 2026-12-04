@@ -29,9 +29,10 @@ is written down in [`concept-behavior-inventory.md`](../plans/concept-behavior-i
 today against it, and the PR that closes each gap, is in
 [`concept-gap-audit.md`](../plans/concept-gap-audit.md).
 
-Exceptions, and only these (6 to 8 were decided after review, the same day):
+Exceptions, and only these (6 to 8 were decided after review, the same day; 9 later):
 
-1. **The `personal` node stays.** Side projects need a home, and it's already in the content model.
+1. **The `personal` node stays.** Side projects need a home, and it's already in the content model. It
+   takes the free spot at the back left; the other nodes stand where the concept puts them.
 2. **WCAG AA and 44px targets stay.** Where a concept value fails, we change only that value, by the
    smallest amount that passes, so the look holds (the audit lists each one).
 3. **Phones get the concept's own stack** (scene, panel, terminal, top to bottom, as its 900px media query
@@ -52,7 +53,11 @@ Exceptions, and only these (6 to 8 were decided after review, the same day):
    heartbeat (`Ready,SchedulingDisabled` means the kubelet still reports), and `rollout restart` brings
    the new pod up before the old one stops, as a rolling update does. The concept's output lines stay.
 8. **Small product calls** (gap audit §8): Resume stays in the top bar; the view switch there has a symbol
-   (added 2026-12-03); the boot is skipped on repeat visits within a session; shipped commands the concept lacks keep working.
+   (added 2026-12-03); the boot is skipped on repeat visits within a session; shipped commands the concept
+   lacks keep working.
+9. **Scene motion** (decided 2026-12-03, #150): the home view pulls back in a narrow or portrait window, so
+   every node shows; the scheduler doesn't spin, so the scene can stop drawing when nothing moves; and the
+   kubelets heartbeat in turn instead of at random.
 
 ## Alternatives considered
 
