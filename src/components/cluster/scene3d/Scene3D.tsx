@@ -4,10 +4,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { labelItems, labelSpots } from '@/lib/scene/labels';
-import { sceneLayout, type SceneLayout } from '@/lib/scene/layout';
+import { sceneLayout, type SceneLayout, type Vec3 } from '@/lib/scene/layout';
 import { createClock } from '@/lib/scene/motion';
 import { objectCommand, sceneObjects, type SceneObject } from '@/lib/scene/objects';
-import { HEARTBEAT, heartbeats, packetPlan } from '@/lib/scene/packets';
+import { HEARTBEAT, heartbeats, packetPlan, routeOf } from '@/lib/scene/packets';
 import { $reducedMotion } from '@/lib/state/motion';
 import { $panel, keepsCamera } from '@/lib/state/panel';
 import { $lastRun, runCommand } from '@/lib/state/run';
@@ -17,10 +17,10 @@ import { $snapshot } from '@/lib/state/snapshot-loader';
 
 import { connectScene } from './adapter';
 import { buildScene, pickTier } from './build';
-import { boundPan, cameraLimits, fitCamera, fitTarget, focusView } from './camera';
+import { cameraLimits, focusView, HOME_DISTANCE, homeView, setLens } from './camera';
 import { Labels, type LabelsHandle } from './Labels';
 import { startLoop } from './loop';
-import { glideCamera } from './motion';
+import { glideCamera, type View } from './motion';
 import { ObjectList } from './ObjectList';
 import { createPackets, viewBottom } from './packets';
 import { readPalette } from './palette';
@@ -28,8 +28,12 @@ import { pickable, startPicking } from './pick';
 
 import type { SceneProps } from './types';
 
-/** The concept's fog ran from about 1.1 to 2 times the camera distance: the far ground fades out. */
-const FOG = { near: 1.1, far: 2 };
+/** The concept's fog at its home distance: the far ground fades out. */
+const FOG = { near: 48, far: 90 };
+/** OrbitControls' damping: a drag settles instead of stopping dead. */
+const DAMPING = 0.08;
+/** A selected pod's floating label sits this far above it. */
+const FLOAT = 0.7;
 
 /**
  * The 3D scene island (stage-4 Tasks 7 and 7b, ADR 0006): draws the cluster from the content snapshot,
@@ -39,19 +43,17 @@ const FOG = { near: 1.1, far: 2 };
  * restore rebuilds the scene and reports ready again. Cleanup frees every geometry, material, and the
  * renderer, and is safe under a StrictMode double mount.
  *
- * Picking and the keyboard list (Task 8a): a click on an object runs its command (selection then
- * comes back through the stores, like a typed command), a click on empty ground goes back to the
- * home view and the about panel (#143), and so do Esc and `cluster-info` (#149). The camera orbits within
- * limits that keep it above the ground and near the cluster.
+ * Picking and the keyboard list (Task 8a): a click on an object runs its command (selection then comes
+ * back through the stores, like a typed command), and a click on nothing does nothing. Esc and
+ * `cluster-info` bring the camera home (#149).
  *
  * Labels (Task 8b, #149): every drawn frame places the labels (`lib/scene/labels.ts` says which show),
  * kept off each other and off the overlays.
  *
- * Motion (4c): a new selection glides the camera to its object, and Esc or empty ground glides back
- * (a drag takes over). The loop keeps drawing only while the motion clock runs; reduced motion cuts.
- * Every command run sends a packet: a describe's from the object it names to the apiserver and etcd
- * and back, then the object pulses; anything else from the bottom of the view (toward the terminal).
- * Live kubelets send heartbeats every 5 s. Reduced motion sends none and drops any in flight.
+ * Motion (#150, the concept's): a new selection glides the camera to its object, and clearing it glides
+ * home (a drag takes over). Commands send packets along their real Kubernetes route, and every kubelet
+ * heartbeats in turn. The loop keeps drawing only while something moves; under reduced motion nothing
+ * does, and state lands at once.
  */
 
 /** The open object list: the labels stay off it, as they do off the stage's crumbs and legend. */
@@ -116,7 +118,15 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       let drawn = baseline;
       const anchors = labelSpots(layout);
       const point = new Vector3();
+      const top = new Vector3();
       const chrome = canvas.closest('section')?.querySelectorAll('[data-scene-overlay]') ?? [];
+      /** The selected pod's label follows it as it lifts and bobs. */
+      const anchorsOf = (key: string, selected: string | undefined): Vec3[] | undefined => {
+        const pod = key === selected ? objects.pods.get(key.slice('pod:'.length)) : undefined;
+        if (!pod) return anchors.get(key);
+        top.copy(pod.position);
+        return [[top.x, top.y + FLOAT, top.z]];
+      };
       // Reads every rect first, then the label layer writes: one layout per frame.
       const placeLabels = () => {
         const handle = labelsRef.current;
@@ -138,7 +148,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
           width: box.width,
           height: box.height,
           project: (key) =>
-            anchors.get(key)?.map((anchor) => {
+            anchorsOf(key, selected)?.map((anchor) => {
               point.set(...anchor).project(camera);
               return {
                 x: ((point.x + 1) / 2) * box.width,
@@ -152,10 +162,14 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
           reserved,
         });
       };
+      let settling = false;
       const clock = createClock({ reduced: () => $reducedMotion.get() });
       // Paused until the first fit, so the first frame (which hides the map) is never unframed.
       const loop = startLoop((now) => {
-        const moving = clock.step(now);
+        const gliding = clock.step(now);
+        const bobbing = link.step(now, $reducedMotion.get());
+        // Damping: a drag's leftover speed, until it's gone.
+        settling = controls.update();
         renderer.render(objects.scene, camera);
         placeLabels();
         if (!ready) {
@@ -163,11 +177,12 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
           drawn = { ...renderer.info.memory };
           onReady();
         }
-        return moving;
+        return gliding || bobbing || settling;
       });
       loop.pause();
       const link = connectScene(objects, {
         palette,
+        podNodes: new Map(layout.pods.map((pod) => [pod.slug, pod.node])),
         podSkills: new Map(
           data.projects.map((project) => [project.slug, project.tech.map((skill) => skill.toLowerCase())]),
         ),
@@ -175,47 +190,60 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
           loop.invalidate();
         },
       });
-      // No damping: the camera moves only while the pointer does, so frames stay on demand.
       const controls = new OrbitControls(camera, canvas);
-      // Pans slide along the ground: screen-space panning would push the target up, and boundPan
-      // would throw that away.
-      controls.screenSpacePanning = false;
-      const moved = () => {
-        // A pan past the cluster's edge is pulled back; update() reports the change again, in bounds.
-        if (boundPan(controls.target, camera.position, objects.extent)) controls.update();
-        loop.invalidate();
-      };
-      controls.addEventListener('change', moved);
+      controls.enablePan = false;
+      controls.dampingFactor = DAMPING;
       // The camera glide (4c): from wherever the camera is to a new view; a drag takes over.
-      let homeDistance = 0;
       let cancelGlide: (() => void) | undefined;
       let dragging = false;
       /** Whether the camera is on (or gliding to) the home view, which a resize refits. */
       let atHome = true;
       /** Where a running glide ends: packets leave from the bottom of that view. */
-      let heading: { position: Vector3; target: Vector3 } | undefined;
+      let heading: View | undefined;
+      /** Restarts the glide this press stopped, if the press turns out to be a click. */
+      let resumeGlide: (() => void) | undefined;
       const stopGlide = () => {
         cancelGlide?.();
         cancelGlide = undefined;
         heading = undefined;
       };
+      const moved = () => {
+        // A press alone moves nothing, so a click on nothing leaves the camera home.
+        if (dragging) atHome = false;
+        loop.invalidate();
+      };
+      controls.addEventListener('change', moved);
       const dragStart = () => {
         dragging = true;
-        atHome = false;
+        const to = heading;
+        if (to) {
+          const home = atHome;
+          resumeGlide = () => {
+            atHome = home;
+            glideTo(to);
+          };
+          // Stopped partway, a glide home isn't home.
+          atHome = false;
+        }
         stopGlide();
       };
       const dragEnd = () => {
         dragging = false;
+        resumeGlide = undefined;
       };
       controls.addEventListener('start', dragStart);
       controls.addEventListener('end', dragEnd);
-      const glideTo = (to: { position: Vector3; target: Vector3 }) => {
+      const glideTo = (to: View) => {
         stopGlide();
         // The visitor's hand wins: a selection made mid-drag leaves the camera to them.
         if (dragging) return;
-        // Ends inside the cluster's ground, so the pan bound never fights the glide.
-        boundPan(to.target, to.position, objects.extent);
         const from = { position: camera.position.clone(), target: controls.target.clone() };
+        // A drag's leftover speed would bend the glide: spend it, then put the camera back.
+        const damping = controls.enableDamping;
+        controls.enableDamping = false;
+        controls.update();
+        controls.enableDamping = damping;
+        camera.position.copy(from.position);
         heading = { position: to.position.clone(), target: to.target.clone() };
         cancelGlide = glideCamera(clock, from, to, (position, target) => {
           camera.position.copy(position);
@@ -231,25 +259,14 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         const { clientWidth: width, clientHeight: height } = canvas;
         // Mid-drag the camera stays the visitor's, so it isn't home and a later press still works.
         if (width === 0 || height === 0 || dragging) return;
-        const probe = new PerspectiveCamera();
-        fitCamera(probe, objects.extent, width / height);
         atHome = true;
-        glideTo({ position: probe.position, target: fitTarget(objects.extent) });
+        glideTo(homeView(objects.extent, width / height));
       };
       // Esc and `cluster-info` bring a dragged camera home; with a selection to clear, that already did.
       const stopHome = $homeView.listen(() => {
         if (!atHome) goHome();
       });
-      // Empty ground (#143): the camera goes home and, if something is selected, the panel goes
-      // back to the about view through `cluster-info`, so the terminal and the URL say so too.
-      const showAbout = () => {
-        if ($selection.get() !== undefined || $panel.get() !== undefined) {
-          void runCommand('kubectl cluster-info', 'link');
-        }
-        if (!atHome) goHome();
-      };
       const roots = new Map([...pickable(objects)].map(([object, key]) => [key, object]));
-      const center = new Vector3();
       // A selection after the start glides to its object; the first view stays the home view.
       const stopFollow = $selection.listen((value) => {
         // Cleared: home, unless that glide already started, or the panel's list
@@ -259,17 +276,16 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
           return;
         }
         const root = roots.get(`${value.kind}:${value.name}`);
-        if (!root || homeDistance === 0) return;
-        new Box3().setFromObject(root).getCenter(center);
+        if (!root) return;
         atHome = false;
-        glideTo(focusView(camera.position, controls.target, center, homeDistance, value.kind));
+        glideTo(focusView(camera.position, controls.target, root.position, value.kind));
       });
-      const packets = createPackets(objects.scene, clock, { color: palette.packet, roots });
-      // One packet per command run (the store fires on each new run, never for the current one).
+      const packets = createPackets(objects.scene, clock, palette);
+      // The store fires on each new run, never for the current one.
       const stopRuns = $lastRun.listen((run) => {
         if (!run || $reducedMotion.get()) return;
-        // A command with no target leaves from the bottom of the view (toward the terminal); with a
-        // glide running, the view it ends on.
+        // kubectl is the bottom of the view, toward the terminal; with a glide running, of the view it
+        // ends on.
         let view: PerspectiveCamera = camera;
         if (heading) {
           view = camera.clone();
@@ -277,29 +293,35 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
           view.lookAt(heading.target);
           view.updateMatrixWorld();
         }
-        packets.send(packetPlan(layout, run.target, viewBottom(view)));
+        packets.send(packetPlan(layout, routeOf(run.request, data), viewBottom(view)));
         loop.invalidate();
       });
-      // A round only while the tab shows and the last one has landed, so none pile up while hidden.
+      // One kubelet at a time, only while the tab shows and the last one has landed, so none pile up.
+      const beats = heartbeats(layout);
+      let beat = 0;
       const beating = setInterval(() => {
         if ($reducedMotion.get() || document.hidden || packets.count().heartbeats > 0) return;
-        packets.beat(heartbeats(layout));
+        const next = beats[beat++ % beats.length];
+        if (next) packets.beat(next);
         loop.invalidate();
       }, HEARTBEAT.every);
       // Turned on mid-motion: packets and pulses vanish, and a glide lands where it was going.
       const stopReduced = $reducedMotion.subscribe((reduced) => {
+        controls.enableDamping = !reduced;
+        loop.invalidate();
         if (!reduced) return;
         packets.clear();
         clock.finish();
-        loop.invalidate();
       });
       let hovered: string | undefined;
       let listed: string | undefined;
       const stopPicking = startPicking(canvas, camera, objects, {
         onPick: (key) => {
+          // A click is no drag; OrbitControls only says so after this, and the glide needs to know now.
+          dragging = false;
+          resumeGlide?.();
           const command = key === undefined ? undefined : objectCommand(key);
           if (command !== undefined) void runCommand(command, 'link');
-          else showAbout();
         },
         onHover: (key) => {
           hovered = key;
@@ -314,23 +336,18 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         if (width === 0 || height === 0) return;
         renderer.setSize(width, height, false);
         const aspect = width / height;
-        const home = atHome ? camera : new PerspectiveCamera();
-        const distance = fitCamera(home, objects.extent, aspect);
-        homeDistance = distance;
+        const home = homeView(objects.extent, aspect);
+        setLens(camera, aspect, home.distance);
         if (atHome) {
           stopGlide();
-          controls.target.copy(fitTarget(objects.extent));
-        } else {
-          camera.aspect = aspect;
-          camera.near = home.near;
-          camera.far = home.far;
-          camera.updateProjectionMatrix();
+          camera.position.copy(home.position);
+          controls.target.copy(home.target);
         }
         if (objects.scene.fog && 'near' in objects.scene.fog) {
-          objects.scene.fog.near = distance * FOG.near;
-          objects.scene.fog.far = distance * FOG.far;
+          objects.scene.fog.near = (FOG.near * home.distance) / HOME_DISTANCE;
+          objects.scene.fog.far = (FOG.far * home.distance) / HOME_DISTANCE;
         }
-        Object.assign(controls, cameraLimits(distance));
+        Object.assign(controls, cameraLimits(home.distance));
         controls.update();
         loop.resume();
         loop.invalidate();
@@ -348,7 +365,8 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       setScene({ layout });
       if (hook) {
         hook.state = link.state;
-        hook.moving = clock.active;
+        hook.moving = () => clock.active() || settling;
+        hook.gliding = () => heading !== undefined || settling;
         hook.packets = packets.count;
         hook.screen = (key) => {
           const root = roots.get(key);
@@ -454,7 +472,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
 
   return (
     <>
-      <canvas ref={canvasRef} aria-hidden="true" className="block h-full w-full" />
+      <canvas ref={canvasRef} aria-hidden="true" className="block h-full w-full cursor-grab" />
       {labels.length > 0 && (
         <div className="contents in-data-[renderer=svg]:hidden">
           <Labels items={labels} ref={labelsRef} onLayout={onLabelsLayout} />

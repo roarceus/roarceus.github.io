@@ -67,8 +67,8 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
   `skill=` labels run `get pods -l skill=<name>`. Lists open their own views: `get nodes` (experience and education), `get pods`,
   `top skills`, `get pods -l skill=<name>`, `get certificates` (which also selects the first),
   `get achievements`, and `logs updates`; each row runs its command. It never scrolls on the desktop
-  layout: long views page with Previous and Next. Esc, the About chip, empty ground, and
-  `clear` go back to the about panel (Esc clears a skill filter first). On phones it is the bottom sheet where output shows.
+  layout: long views page with Previous and Next. Esc, the About chip, and `clear`
+  go back to the about panel (Esc clears a skill filter first). On phones it is the bottom sheet where output shows.
 - **Links:** every view has a shareable `?run=` URL (read-only commands only), and Back and Forward step
   through views.
 - **Contact:** `apply -f contact.yaml`, or the top bar Contact button on the dashboard, opens a contact form
@@ -77,8 +77,8 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
 ### The cluster map (Stage 4, in previews)
 
 - **From 768px:** a 2D map drawn from the same layout the 3D scene will use: the control plane in the
-  middle, nodes around it sized to their pods, past eras faded and cordoned on the left, certificates and
-  achievements as markers, Pending pods beside the scheduler.
+  middle, nodes around it sized to their pods, past eras faded and cordoned at the back left, certificates
+  and achievements as markers, Pending pods behind the scheduler.
 - **Clicking:** every object runs its `describe` in place; without JavaScript it links to the plain view.
 - **In sync:** the selection follows any command, click, or link, and `get pods -l skill=<name>` dims the
   pods that didn't use it.
@@ -94,10 +94,11 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
   where there's room; pod and achievement names show on hover or focus, and a declutter pass keeps labels
   off each other, the crumbs, and the legend. Selecting an object glides the camera to it (Esc glides
   back, a drag takes over), a selected pod gets a floating `pod/<slug> <Phase>` label, and a skill filter lights
-  the pods that used it. Describing an object sends a packet from it to the apiserver and etcd and back,
-  and it pulses when the packet lands (other commands send theirs from the bottom of the view, by the
-  terminal); live kubelets send the apiserver a heartbeat every 5 seconds. With reduced motion the camera cuts and nothing flies. The boot
-  comes next. Smaller screens and browsers without WebGL2 keep the 2D map.
+  the pods that used it. Commands send packets from the bottom of the view, by the terminal, along their
+  real Kubernetes route: a `get` or `describe` reads etcd through the apiserver and what it names pulses on
+  the reply, `logs` goes through a kubelet, and what kubectl answers by itself sends nothing. The kubelets,
+  the control plane's included, take turns sending the apiserver a heartbeat. With reduced motion the
+  camera cuts and nothing flies. The boot comes next. Smaller screens and browsers without WebGL2 keep the 2D map.
 
 Everything stays reachable without typing (clickable map, command chips, plain view), works from 320px to
 2560px, and respects reduced motion.

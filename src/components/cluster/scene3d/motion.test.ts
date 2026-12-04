@@ -21,7 +21,8 @@ describe('glideCamera', () => {
     clock.step(450);
     expect(clock.step(900)).toBe(false);
     expect(seen[0]).toEqual({ position: [0, 10, 10], target: [0, 0, 0] });
-    expect(seen[1]?.target).toEqual([2, 0, -2]);
+    // Ease-out: most of the way there at half time.
+    expect(seen[1]?.target).toEqual([3.5, 0, -3.5]);
     expect(seen.at(-1)).toEqual({ position: [4, 10, 6], target: [4, 0, -4] });
   });
 

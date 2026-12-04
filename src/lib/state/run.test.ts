@@ -298,10 +298,16 @@ describe('$lastRun (4c packets)', () => {
     });
   });
 
-  it('fires once per command run, with the describe target', async () => {
+  it('fires once per command run, with the command and its result', async () => {
     await runCommand('kubectl get nodes', 'input');
     await runCommand('kubectl describe pod asktrace', 'link');
-    expect(runs.map((run) => run?.target)).toEqual([undefined, { kind: 'pod', name: 'asktrace' }]);
+    expect(runs.map((run) => run?.request)).toMatchObject([
+      { command: { verb: 'get' }, result: { kind: 'table' } },
+      {
+        command: { verb: 'describe' },
+        result: { kind: 'detail', target: { kind: 'pod', name: 'asktrace' } },
+      },
+    ]);
     expect(runs.map((run) => run?.id)).toEqual(entries().map((entry) => entry.id));
   });
 
@@ -354,8 +360,8 @@ describe('printToTerminal', () => {
     const before = $lastRun.get();
     printToTerminal(INPUT, lines);
     expect($lastRun.get()).toBe(before);
-    printToTerminal(INPUT, lines, { packet: true });
-    expect($lastRun.get()).toEqual({ id: entries().at(-1)?.id, target: undefined });
+    printToTerminal(INPUT, lines, { apply: 'rejected' });
+    expect($lastRun.get()).toEqual({ id: entries().at(-1)?.id, request: { apply: 'rejected' } });
   });
 
   it('announces the same text again', () => {

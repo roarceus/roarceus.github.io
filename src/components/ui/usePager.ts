@@ -71,6 +71,19 @@ export function usePager(
   const [pages, setPages] = useState(1);
   const starts = useRef([0]);
   const current = useRef(0);
+  /** The control whose page shows, until the reader turns the page. */
+  const followed = useRef<HTMLElement | undefined>(undefined);
+
+  /** The page a control in the content is on. */
+  const pageOf = useCallback(
+    (control: HTMLElement) => {
+      const el = content.current;
+      if (!el?.contains(control)) return -1;
+      const top = control.getBoundingClientRect().top - el.getBoundingClientRect().top;
+      return starts.current.findLastIndex((start) => start <= top);
+    },
+    [content],
+  );
 
   const show = useCallback(
     (index: number) => {
@@ -99,15 +112,19 @@ export function usePager(
     starts.current = pageStarts(el, content.current, line);
     setPages(starts.current.length);
     // Layout settles after the first measure (fonts, streamed lines, a resized window): keep the page
-    // the reader is on, with its scroll position and clip recomputed for the new layout.
-    current.current = Math.min(current.current, starts.current.length - 1);
+    // the reader is on, with its scroll position and clip recomputed for the new layout. A control can
+    // take focus before the first measure, or move to another page: its page shows.
+    const focused = followed.current;
+    const index = focused && focused === document.activeElement ? pageOf(focused) : -1;
+    current.current = index >= 0 ? index : Math.min(current.current, starts.current.length - 1);
     setPage(current.current);
     show(current.current);
-  }, [box, content, active, show]);
+  }, [box, content, active, show, pageOf]);
 
   useEffect(() => {
     // Only a paged box is moved; below the one-screen layout the box scrolls and follows on its own.
     current.current = 0;
+    followed.current = undefined;
     measure();
   }, [measure, resetKey]);
 
@@ -123,6 +140,7 @@ export function usePager(
   }, [box, content, active, measure]);
 
   const go = (next: number) => {
+    followed.current = undefined;
     const target = Math.max(0, Math.min(starts.current.length - 1, next));
     current.current = target;
     setPage(target);
@@ -146,13 +164,12 @@ export function usePager(
 
   /** Focus that lands on a field on another page (Tab, an error focusing a field) turns to that page. */
   const onFocus = (event: FocusEvent<HTMLElement>) => {
-    const el = content.current;
     // Only what pages: the pager buttons and the panel itself sit outside the content.
-    if (!active || pages < 2 || !el || !(event.target instanceof HTMLElement) || !el.contains(event.target))
-      return;
-    const top = event.target.getBoundingClientRect().top - el.getBoundingClientRect().top;
-    const index = starts.current.findLastIndex((start) => start <= top);
-    if (index >= 0 && index !== current.current) go(index);
+    if (!active || !(event.target instanceof HTMLElement)) return;
+    const index = pageOf(event.target);
+    if (index < 0) return;
+    if (index !== current.current) go(index);
+    followed.current = event.target;
   };
 
   return {

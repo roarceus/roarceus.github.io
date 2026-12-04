@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, DirectionalLight, LineDashedMaterial, Material } from 'three';
+import { BufferGeometry, Color, DirectionalLight, LineDashedMaterial, Material, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import type { SceneLayout } from '@/lib/scene/layout';
@@ -27,6 +27,8 @@ const palette: Palette = {
   cordonedEdge: '#00000f',
   podEdge: '#000010',
   packet: '#000020',
+  heartbeat: '#000021',
+  lit: '#000022',
   sky: '#000011',
   sun: '#000012',
   selected: '#000014',
@@ -43,6 +45,7 @@ const layout: SceneLayout = {
   controlPlane: {
     position: [0, 0, 0],
     radius: 4.8,
+    kubelet: [-3.5, 0.6, -2],
     components: [
       { name: 'kube-apiserver-control-plane', position: [0, 1.55, 0], shape: 'prism' },
       { name: 'etcd-control-plane', position: [-2.4, 1, -1.3], shape: 'cylinder' },
@@ -121,6 +124,18 @@ describe('buildScene', () => {
   it('links only live kubelets to the control plane', () => {
     const { links } = buildScene(layout, 'high', palette);
     expect(links).toHaveLength(1);
+  });
+
+  it('gives the control plane a kubelet like the nodes have', () => {
+    const { scene } = buildScene(layout, 'high', palette);
+    const kubelets = all(scene, (o): o is Mesh => 'isMesh' in o).filter(
+      (mesh) => standard(mesh).color.getHex() === hex(palette.kubelet),
+    );
+    expect(kubelets).toHaveLength(3);
+    const own = kubelets.find(
+      (mesh) => mesh.getWorldPosition(new Vector3()).distanceTo(new Vector3(-3.5, 0.6, -2)) < 0.01,
+    );
+    expect(own).toBeDefined();
   });
 
   it('shares geometries and materials between objects of the same kind', () => {

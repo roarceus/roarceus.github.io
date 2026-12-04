@@ -109,6 +109,28 @@ test.describe('contact manifest when the server fails @dashboard', () => {
     await expectNoSeriousA11yViolations(page);
   });
 
+  test('shows a control focused before the panel counts its pages', async ({ page }) => {
+    test.skip(!test.info().project.name.endsWith('-1280'), 'runs in the 1280px project');
+    await page.setViewportSize({ width: 1024, height: 700 });
+    // Focuses the button as the form appears, before the panel measures it.
+    await page.addInitScript(() => {
+      const observer = new MutationObserver(() => {
+        const button = document.querySelector<HTMLElement>(
+          'form[aria-label="Contact manifest"] [type=submit]',
+        );
+        if (!button) return;
+        observer.disconnect();
+        button.focus();
+      });
+      observer.observe(document, { childList: true, subtree: true });
+    });
+    const manifest = await open(page);
+    const button = manifest.getByRole('button', { name: 'kubectl apply' });
+    await expect(button).toBeFocused();
+    await expect(page.getByRole('region', { name: 'Details' }).getByText(/^\d+ \/ \d+$/)).toBeVisible();
+    await expect(button).toBeInViewport({ ratio: 1 });
+  });
+
   test('never scrolls the page at 1024x700, in any state', async ({ page }) => {
     test.skip(!test.info().project.name.endsWith('-1280'), 'runs in the 1280px project');
     await page.setViewportSize({ width: 1024, height: 700 });

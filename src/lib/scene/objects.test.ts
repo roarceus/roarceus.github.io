@@ -12,6 +12,7 @@ const layout: SceneLayout = {
   controlPlane: {
     position: [0, 0, 0],
     radius: 4.8,
+    kubelet: [0, 0, 0],
     components: [{ name: 'kube-apiserver-control-plane', position: [0, 0, 0], shape: 'prism' }],
   },
   pods: [

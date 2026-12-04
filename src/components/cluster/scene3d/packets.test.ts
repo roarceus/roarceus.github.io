@@ -1,144 +1,140 @@
-import { Mesh, Object3D, PerspectiveCamera, Scene } from 'three';
+import { Mesh, PerspectiveCamera, Scene } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { Vec3 } from '@/lib/scene/layout';
 import { createClock } from '@/lib/scene/motion';
 import type { PacketPlan } from '@/lib/scene/packets';
 
 import { createPackets, viewBottom } from './packets';
 
-const plan = (arrive?: string): PacketPlan => ({
-  hops: [
-    { from: [0, 0, 10], to: [0, 1, 0], ms: 300 },
-    { from: [0, 1, 0], to: [-2, 1, -1], ms: 200 },
-  ],
-  arrive,
+import type { MeshBasicMaterial } from 'three';
+
+const COLORS = { packet: '#000001', heartbeat: '#000002', gold: '#000003' };
+const HOPS: PacketPlan['flights'][number]['hops'] = [
+  { from: [0, 0, 10], to: [0, 1, 0], ms: 300 },
+  { from: [0, 1, 0], to: [-2, 1, -1], ms: 200 },
+];
+const plan = (more: Partial<PacketPlan> = {}): PacketPlan => ({
+  flights: [{ hops: HOPS, after: 0 }],
+  pulses: [],
+  ...more,
 });
-const quick = (arrive: string): PacketPlan => ({
-  hops: [{ from: [0, 0, 0], to: [1, 0, 0], ms: 10 }],
-  arrive,
-});
+const BEAT = { hop: { from: [5, 1, 5], to: [0, 2.9, 0], ms: 900 }, faint: false } as const;
 
 function setup() {
   const scene = new Scene();
   const clock = createClock({ reduced: () => false });
-  const pod = new Object3D();
-  const node = new Object3D();
-  const roots = new Map<string, Object3D>([
-    ['pod:a', pod],
-    ['node:n', node],
-  ]);
-  const packets = createPackets(scene, clock, { color: '#5b8def', roots });
-  const dots = () => scene.children.filter((child): child is Mesh => child instanceof Mesh);
-  return { scene, clock, pod, node, packets, dots };
+  const packets = createPackets(scene, clock, COLORS);
+  const meshes = () => scene.children.filter((child): child is Mesh => child instanceof Mesh);
+  const material = (mesh: Mesh | undefined) => mesh?.material as MeshBasicMaterial;
+  return { clock, packets, meshes, material };
 }
 
 describe('createPackets', () => {
-  it('flies one packet along its hops, then removes it and pulses the target once', () => {
-    const { clock, pod, packets, dots } = setup();
-    packets.send(plan('pod:a'));
+  it('flies a dot along its hops, then removes it', () => {
+    const { clock, packets, meshes } = setup();
+    packets.send(plan());
     expect(packets.count()).toMatchObject({ sent: 1, flying: 1 });
-    expect(dots()).toHaveLength(1);
     clock.step(0);
-    expect(dots()[0]?.position.toArray()).toEqual([0, 0, 10]);
+    expect(meshes()[0]?.position.toArray()).toEqual([0, 0, 10]);
     clock.step(300);
-    expect(dots()[0]?.position.toArray()).toEqual([0, 1, 0]);
-    expect(clock.step(500)).toBe(true); // the pulse starts on the next frame
-    expect(dots()).toHaveLength(0);
-    expect(packets.count()).toMatchObject({ sent: 1, flying: 0, pulses: 1 });
-    clock.step(510);
-    clock.step(660);
-    expect(pod.scale.x).toBeCloseTo(1.12, 2);
-    expect(clock.step(810)).toBe(false);
-    expect(pod.scale.x).toBe(1);
+    expect(meshes()[0]?.position.toArray()).toEqual([0, 1, 0]);
+    expect(clock.step(500)).toBe(false);
+    expect(meshes()).toHaveLength(0);
+    expect(packets.count()).toMatchObject({ sent: 1, flying: 0 });
+  });
+
+  it('keeps a later dot hidden until it leaves, and counts one command', () => {
+    const { clock, packets, meshes } = setup();
+    packets.send(
+      plan({
+        flights: [
+          { hops: HOPS, after: 0 },
+          { hops: HOPS, after: 400 },
+        ],
+      }),
+    );
+    expect(packets.count()).toMatchObject({ sent: 1, flying: 1 });
+    clock.step(0);
+    clock.step(399);
+    expect(meshes().map((dot) => dot.visible)).toEqual([true, false]);
+    clock.step(401);
+    expect(meshes().map((dot) => dot.visible)).toEqual([true, true]);
+    clock.step(900);
+    expect(packets.count().flying).toBe(0);
+  });
+
+  it('pulses a hex ring on the ground that grows 6x a second and fades out over 1.2 s', () => {
+    const { clock, packets, meshes, material } = setup();
+    packets.send({ flights: [], pulses: [{ at: [3, 0.5, 4], after: 100, tone: 'gold' }] });
+    const [ring] = meshes();
+    clock.step(0);
+    expect(ring?.visible).toBe(false);
+    expect(packets.count()).toMatchObject({ flying: 0, pulses: 1 });
+    clock.step(700);
+    expect(ring?.visible).toBe(true);
+    expect(ring?.position.toArray()).toEqual([3, 0.5, 4]);
+    expect(ring?.scale.x).toBeCloseTo(4.6);
+    expect(material(ring).opacity).toBeCloseTo(0.5);
+    expect(material(ring).color.getHexString()).toBe('000003');
+    expect(clock.step(1300)).toBe(false);
+    expect(meshes()).toHaveLength(0);
     expect(packets.count().pulses).toBe(0);
   });
 
-  it('keeps at most 4 in flight: a fifth finishes the oldest at once (with its pulse)', () => {
-    const { clock, node, packets, dots } = setup();
-    packets.send(plan('node:n'));
-    for (let i = 0; i < 3; i++) packets.send(plan());
-    clock.step(0);
-    packets.send(plan());
-    expect(packets.count()).toMatchObject({ sent: 5, flying: 4, pulses: 1 });
-    expect(dots()).toHaveLength(4);
-    clock.step(10);
-    clock.step(160);
-    expect(node.scale.x).toBeGreaterThan(1.1);
+  it('keeps at most 4 commands in flight: a fifth drops the oldest', () => {
+    const { packets, meshes } = setup();
+    for (let i = 0; i < 5; i++) packets.send(plan());
+    expect(packets.count()).toMatchObject({ sent: 5, flying: 4 });
+    expect(meshes()).toHaveLength(4);
   });
 
-  it('pulses nothing for a get or a target the scene lacks', () => {
+  it('counts nothing for a command that sends nothing', () => {
     const { clock, packets } = setup();
-    packets.send(plan());
-    packets.send(plan('pod:missing'));
-    clock.step(0);
-    clock.step(500);
-    expect(packets.count()).toMatchObject({ flying: 0, pulses: 0 });
+    packets.send({ flights: [], pulses: [] });
+    expect(packets.count()).toMatchObject({ sent: 0, flying: 0 });
+    expect(clock.active()).toBe(false);
   });
 
-  it("lands a pulse on the adapter's newer scale when the selection changes mid-pulse", () => {
-    const { clock, pod, packets } = setup();
-    packets.send(quick('pod:a'));
+  it('flies a heartbeat in its own color, fainter from a cordoned node, not counted as a packet', () => {
+    const { clock, packets, meshes, material } = setup();
+    packets.beat(BEAT);
+    packets.beat({ ...BEAT, faint: true });
+    expect(packets.count()).toMatchObject({ sent: 0, flying: 0, heartbeats: 2 });
+    const [live, faint] = meshes();
+    expect(material(live).color.getHexString()).toBe('000002');
+    expect(material(faint).opacity).toBeLessThan(material(live).opacity);
     clock.step(0);
-    clock.step(10);
-    clock.step(20);
-    clock.step(100);
-    pod.scale.setScalar(1.15); // the adapter grows the newly selected pod
-    clock.step(200);
-    clock.step(320);
-    expect(pod.scale.x).toBe(1.15);
-  });
-
-  it('sends heartbeat dots hidden until their start, not counted as packets', () => {
-    const { clock, packets, dots } = setup();
-    const to: Vec3 = [0, 1, 0];
-    packets.beat([
-      { from: [5, 0.6, 5], to, delay: 0 },
-      { from: [-5, 0.6, -5], to, delay: 300 },
-    ]);
-    expect(packets.count()).toMatchObject({ flying: 0, heartbeats: 2 });
-    clock.step(0);
-    clock.step(100);
-    expect(dots().map((dot) => dot.visible)).toEqual([true, false]);
-    clock.step(400);
-    expect(dots().every((dot) => dot.visible)).toBe(true);
-    expect(clock.step(1000)).toBe(false);
-    expect(dots()).toHaveLength(0);
+    expect(clock.step(900)).toBe(false);
     expect(packets.count().heartbeats).toBe(0);
   });
 
-  it('clear drops every packet, dot, and pulse at once (reduced motion turned on)', () => {
-    const { clock, pod, packets, dots } = setup();
-    packets.send(quick('pod:a'));
-    clock.step(0);
-    clock.step(10);
-    clock.step(20);
-    clock.step(170);
-    packets.send(plan('pod:a'));
-    packets.beat([{ from: [5, 0.6, 5], to: [0, 1, 0], delay: 0 }]);
+  it('clear drops every dot and ring at once (reduced motion turned on)', () => {
+    const { clock, packets, meshes } = setup();
+    packets.send(plan({ pulses: [{ at: [0, 0.5, 0], after: 500, tone: 'packet' }] }));
+    packets.beat(BEAT);
     packets.clear();
-    expect(dots()).toHaveLength(0);
-    expect(pod.scale.x).toBe(1);
+    expect(meshes()).toHaveLength(0);
     expect(packets.count()).toMatchObject({ flying: 0, heartbeats: 0, pulses: 0 });
     expect(clock.active()).toBe(false);
   });
 
-  it('shares one geometry and its materials, freed by dispose', () => {
-    const { packets, dots } = setup();
-    packets.send(plan());
-    packets.send(plan());
-    packets.beat([{ from: [5, 0.6, 5], to: [0, 1, 0], delay: 0 }]);
-    const [a, b, beat] = dots();
-    if (!a || !b || !beat) throw new Error('dots');
-    expect(a.geometry).toBe(b.geometry);
-    expect(beat.geometry).toBe(a.geometry);
-    expect(a.material).toBe(b.material);
-    const freed = [a.geometry, a.material, beat.material].map((resource) =>
-      vi.spyOn(resource as { dispose: () => void }, 'dispose'),
-    );
+  it('frees its geometries and materials on dispose, and a ring its own material when it ends', () => {
+    const { clock, packets, meshes, material } = setup();
+    packets.send({ flights: [], pulses: [{ at: [0, 0.5, 0], after: 0, tone: 'gold' }] });
+    const ended = vi.spyOn(material(meshes()[0]), 'dispose');
+    clock.step(0);
+    clock.step(1200);
+    expect(ended).toHaveBeenCalledOnce();
+
+    packets.send(plan({ pulses: [{ at: [0, 0.5, 0], after: 500, tone: 'gold' }] }));
+    packets.beat(BEAT);
+    const freed = meshes().flatMap((mesh) => [
+      vi.spyOn(mesh.geometry, 'dispose'),
+      vi.spyOn(material(mesh), 'dispose'),
+    ]);
     packets.dispose();
-    expect(dots()).toHaveLength(0);
-    for (const spy of freed) expect(spy).toHaveBeenCalledOnce();
+    expect(meshes()).toHaveLength(0);
+    for (const spy of freed) expect(spy).toHaveBeenCalled();
   });
 });
 

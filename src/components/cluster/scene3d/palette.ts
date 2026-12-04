@@ -21,6 +21,9 @@ const TOKENS = {
   cordonedEdge: 'scene-cordoned-edge',
   podEdge: 'scene-pod-edge',
   packet: 'scene-packet',
+  heartbeat: 'scene-heartbeat',
+  /** A pod the skill filter matches. */
+  lit: 'scene-lit',
   sky: 'scene-light-sky',
   sun: 'scene-light-sun',
   /** The selection, as on the 2D map. */

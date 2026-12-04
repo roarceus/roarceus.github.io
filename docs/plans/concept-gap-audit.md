@@ -192,7 +192,8 @@ hidden until they ship.
 I answered the open questions after the first review of this audit; ADR 0007 exceptions 6 to 8 record
 the ones that differ from the concept.
 
-1. **Resume stays** in the top bar (SPEC §4's always-visible control), the only top bar difference.
+1. **Resume stays** in the top bar (SPEC §4's always-visible control), and the view switch
+   keeps its symbol (2026-12-03; P2 had dropped it). These are the only top bar differences.
 2. **Drop the chrome the concept lacks:** the Home button, the stage header row, the top bar's `Open to
 work` pill, Copy link, and the panel's version footer (About, Esc, and the crumb go home; the address
    bar has the `?run=` URL; the version is in the top bar).
@@ -207,6 +208,8 @@ work` pill, Copy link, and the panel's version footer (About, Esc, and the crumb
    nodes keep a fainter heartbeat. `rollout restart` surges: the new pod runs before the old one stops.
    `delete pod` on a cordoned node keeps the concept's error (a game simplification: the replacement
    would have to land on another org).
+9. **Node spots and motion** (2026-12-03, #150): nodes stand where the concept puts them and `personal`
+   takes the free spot at the back left. ADR 0007 exception 9 lists the motion differences.
 
 ### Packet routes (P5 #150, and P8, P10 to P13 for their commands)
 

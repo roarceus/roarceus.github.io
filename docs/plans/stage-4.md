@@ -571,7 +571,7 @@ wait for P9 to P11; the repo, demo, and achievement link stay a `Links` kv row u
       (`contactmessage.v1/sohan created` plus a packet; no thanks line); our offline and server
       strings print there too; phones repeat the last printed line under the button until P6.
 - [x] P4 chips, legend, crumbs (#149): ten two-line chips, the legend, crumbs, filter text, floating
-      label, health pill, Esc.
+      label, health pill, Esc. Shipped in #170.
 
 #### P4 tasks (#149, approved 2026-12-03, one PR)
 
@@ -591,10 +591,15 @@ achievements show a name on hover or keyboard focus (the concept has none); the 
 - [x] **Task D, Esc (TDD):** `escapeScene()` in `state/run.ts` clears the filter, else goes to the about
       view and home; `$homeView` tells the scene to glide home (also sent by `cluster-info`); Esc drops
       `?run=`, closes open completions first, and does nothing in a form. The Home button goes.
-- [ ] **Task E, verify:** e2e at the four sizes, axe, `pnpm check`, screenshots, README.
+- [x] **Task E, verify:** e2e at the four sizes, axe, `pnpm check`, screenshots, README.
 
-- [ ] P5 scene motion (#150): real per-command packet routes (gap audit §8), the control-plane kubelet,
+- [x] P5 scene motion (#150): real per-command packet routes (gap audit §8), the control-plane kubelet,
       heartbeats (cordoned fainter), pulses, camera, lifts.
+  - [x] The view switch's symbols (Plain view, Cluster view, Home) are back in the top bar, in this PR
+        instead of their own.
+  - [x] Nodes stand on the concept's spots (decided 2026-12-03); `personal` has the free one at the back
+        left, and more nodes than spots fall back to the old rings.
+  - The `exec` route is unit-tested; its e2e test comes with the command (#106).
 - [ ] P6 phone stack (#151): scene (2D), panel, terminal in one column below the desk layout.
 - [ ] P7 the boot (#105), the concept's.
 - [ ] P8 interior commands (#106) and P9 the interior scene (#107), the concept's (sub-stage 4d below).

@@ -16,6 +16,8 @@ export interface SceneLayout {
   controlPlane: {
     position: Vec3;
     radius: number;
+    /** On the back rim: the control plane runs its components as static pods (ADR 0007, exception 7). */
+    kubelet: Vec3;
     components: { name: string; position: Vec3; shape: Shape }[];
   };
   pods: {
@@ -45,9 +47,29 @@ const PLATFORM_TOP = 0.35;
 const certText = ({ id, name, status }: ClusterSnapshot['certifications'][number]) =>
   `${/\((\w+)\)/.exec(name)?.[1] ?? id} ${status}`;
 /**
- * The concept puts the most recent node to the right and behind. Past eras sit to the left, a little
- * back: further back (the concept's spot) makes the map too deep for the 2D view at 1024x700.
+ * The concept's platforms (its `LAYOUT`), taken in recency order, as [x, z]. `personal` is ours (ADR
+ * 0007, exception 1) and has the free spot at the back left. More nodes than spots, or one that outgrew
+ * its spot, and every node goes on the rings below instead.
  */
+const SPOTS = {
+  live: [
+    { at: [-10, 3.5], radius: 4.2 },
+    { at: [7, -8], radius: 4.2 },
+    { at: [8.5, 6.5], radius: 4.2 },
+  ],
+  personal: [{ at: [-7, -8.5], radius: 4.2 }],
+  past: [
+    { at: [-19, -10], radius: 3.2 },
+    { at: [-6, -18], radius: 2.6 },
+  ],
+} as const;
+/** The least clear space between platforms on the spots (the concept's closest pair has 1.59). */
+const SPOT_GAP = 1.5;
+/** The back left corner, where no component hides it from the home view. */
+const CONTROL_PLANE_KUBELET: Vec3 = [-3.5, 0.6, -2];
+/** The first unscheduled pod and the step to the next, as in the concept. */
+const UNSCHEDULED = { at: [5.2, 3.2, -4.8], step: [1.5, -0.4] } as const;
+/** The rings: the most recent node to the right and behind, past eras to the left. */
 const FIRST_ANGLE = -50;
 const CORDONED_ANGLE = -165;
 
@@ -64,20 +86,23 @@ const round = (n: number): number => Math.round(n * 100) / 100 + 0;
 const vec = (x: number, y: number, z: number): Vec3 => [round(x), round(y), round(z)];
 const rad = (degrees: number) => (degrees * Math.PI) / 180;
 
-/** Hex lattice points around the origin, nearest first (ties broken by angle), `spacing` apart. */
+/**
+ * Hex lattice points around the origin, nearest first, `spacing` apart. Ties go in the concept's order:
+ * the middle row, then the front, then the back, right before left.
+ */
 function hexSlots(count: number, spacing: number): [number, number][] {
-  const points: { x: number; z: number; d: number; a: number }[] = [];
+  const points: { x: number; z: number; d: number }[] = [];
   // Enough rings that the nearest `count` points are all in the lattice.
   const rings = Math.ceil(1.2 * Math.sqrt(count)) + 2;
   for (let i = -rings; i <= rings; i++) {
     for (let j = -rings; j <= rings; j++) {
       const x = (i + j / 2) * spacing;
       const z = ((j * Math.sqrt(3)) / 2) * spacing;
-      points.push({ x, z, d: round(Math.hypot(x, z)), a: round(Math.atan2(z, x)) });
+      points.push({ x, z, d: round(Math.hypot(x, z)) });
     }
   }
   return points
-    .sort((p, q) => p.d - q.d || p.a - q.a)
+    .sort((p, q) => p.d - q.d || round(Math.abs(p.z) - Math.abs(q.z)) || round(q.z - p.z) || q.x - p.x)
     .slice(0, count)
     .map(({ x, z }) => [x, z]);
 }
@@ -117,8 +142,33 @@ function ringFor(radii: number[], inner: number): number {
   return Math.max(inner + widest + GAP, around, pair);
 }
 
-export function sceneLayout(snapshot: ClusterSnapshot): SceneLayout {
-  const plates = snapshot.nodes.map((node) => ({ node, ...platform(node.pods.length, node.cordoned) }));
+interface Plate {
+  node: ClusterSnapshot['nodes'][number];
+  size: number;
+  slots: [number, number][];
+  radius: number;
+}
+type Placed = Plate & { x: number; z: number };
+
+/** Today's nodes on the concept's spots; undefined when there are too many, or two would touch. */
+function onSpots(plates: Plate[]): Placed[] | undefined {
+  const free = { live: [...SPOTS.live], personal: [...SPOTS.personal], past: [...SPOTS.past] };
+  const placed: Placed[] = [];
+  for (const plate of plates) {
+    const { cordoned, role } = plate.node;
+    const spot = free[cordoned ? 'past' : role === 'personal' ? 'personal' : 'live'].shift();
+    if (!spot) return undefined;
+    placed.push({ ...plate, x: spot.at[0], z: spot.at[1], radius: Math.max(plate.radius, spot.radius) });
+  }
+  const all = [{ x: 0, z: 0, radius: CONTROL_PLANE_RADIUS }, ...placed];
+  const apart = all.every((a, i) =>
+    all.slice(i + 1).every((b) => Math.hypot(a.x - b.x, a.z - b.z) >= a.radius + b.radius + SPOT_GAP),
+  );
+  return apart ? placed : undefined;
+}
+
+/** Any number of nodes of any size: live ones ringed by recency, past eras further out. */
+function onRings(plates: Plate[]): Placed[] {
   const live = plates.filter((plate) => !plate.node.cordoned);
   const past = plates.filter((plate) => plate.node.cordoned);
 
@@ -143,14 +193,29 @@ export function sceneLayout(snapshot: ClusterSnapshot): SceneLayout {
     // Past eras sit side by side seen from above, so their name labels need the extra room.
     GAP * 3,
   );
-  const placed = [
-    ...live.map((plate, i) => ({ ...plate, ring: liveRing, angle: liveAngles[i] ?? 0 })),
-    ...past.map((plate, i) => ({ ...plate, ring: pastRing, angle: pastAngles[i] ?? 0 })),
+  const at = (plate: Plate, ring: number, angle = 0): Placed => ({
+    ...plate,
+    x: Math.cos(rad(angle)) * ring,
+    z: Math.sin(rad(angle)) * ring,
+  });
+  return [
+    ...live.map((plate, i) => at(plate, liveRing, liveAngles[i])),
+    ...past.map((plate, i) => at(plate, pastRing, pastAngles[i])),
   ];
+}
+
+export function sceneLayout(snapshot: ClusterSnapshot): SceneLayout {
+  const plates = snapshot.nodes.map((node) => ({ node, ...platform(node.pods.length, node.cordoned) }));
+  const placed = onSpots(plates) ?? onRings(plates);
 
   const layout: SceneLayout = {
     nodes: [],
-    controlPlane: { position: [0, 0, 0], radius: CONTROL_PLANE_RADIUS, components: [] },
+    controlPlane: {
+      position: [0, 0, 0],
+      radius: CONTROL_PLANE_RADIUS,
+      kubelet: CONTROL_PLANE_KUBELET,
+      components: [],
+    },
     pods: [],
     markers: [],
     labels: [
@@ -164,18 +229,17 @@ export function sceneLayout(snapshot: ClusterSnapshot): SceneLayout {
   };
   const centers = new Map<string, { x: number; z: number; radius: number }>();
 
-  for (const { node, ring, angle, radius, size, slots } of placed) {
-    const x = Math.cos(rad(angle)) * ring;
-    const z = Math.sin(rad(angle)) * ring;
+  for (const { node, x, z, radius, size, slots } of placed) {
     centers.set(node.name, { x, z, radius });
     // The kubelet sits on the edge facing the control plane, where its packets leave.
+    const reach = Math.hypot(x, z);
     const inward = radius - 0.8;
     layout.nodes.push({
       name: node.name,
       position: vec(x, 0, z),
       radius,
       cordoned: node.cordoned,
-      kubelet: vec(x - (x / ring) * inward, 0.6, z - (z / ring) * inward),
+      kubelet: vec(x - (x / reach) * inward, 0.6, z - (z / reach) * inward),
     });
     layout.labels.push({
       id: `node/${node.name}`,
@@ -217,11 +281,11 @@ export function sceneLayout(snapshot: ClusterSnapshot): SceneLayout {
     });
   }
 
-  // Pending pods float in a row beside the scheduler, waiting for a node.
-  const scheduler = COMPONENT_SPOTS['kube-scheduler'];
+  // Pending pods float in a row behind the scheduler, waiting for a node.
+  const [ux, uy, uz] = UNSCHEDULED.at;
+  const [dx, dz] = UNSCHEDULED.step;
   snapshot.unscheduled.forEach((pod, i) => {
-    const [sx, sz] = scheduler?.at ?? [0, 0];
-    const position = vec(sx + 1.2 + i * 1.4, 3.2, sz - 1.4 - i * 0.4);
+    const position = vec(ux + i * dx, uy, uz + i * dz);
     layout.pods.push({ slug: pod.slug, node: undefined, position, size: 1, phase: pod.phase, faded: false });
     layout.labels.push({
       id: `pod/${pod.slug}`,
@@ -231,11 +295,11 @@ export function sceneLayout(snapshot: ClusterSnapshot): SceneLayout {
     });
   });
   if (snapshot.unscheduled.length > 0) {
-    const [sx, sz] = scheduler?.at ?? [0, 0];
+    const middle = (snapshot.unscheduled.length - 1) / 2;
     layout.labels.push({
       id: 'unscheduled',
       text: 'unscheduled',
-      anchor: vec(sx + 1.2, 4.6, sz - 1.4),
+      anchor: vec(ux + middle * dx, 4.6, uz + middle * dz),
       priority: 1,
     });
   }
@@ -276,16 +340,16 @@ export function sceneLayout(snapshot: ClusterSnapshot): SceneLayout {
 }
 
 /**
- * A point on a raised curve from `from` to `to` (packet paths), at `t` from 0 to 1: a quadratic Bezier
- * peaking above both ends, higher for longer spans.
+ * A point on a raised curve from `from` to `to` (packet paths), at `t` from 0 to 1: the concept's
+ * quadratic Bezier, higher for longer spans.
  */
 export function arcAt(from: Vec3, to: Vec3, t: number): Vec3 {
   if (t <= 0) return from;
   if (t >= 1) return to;
-  const span = Math.hypot(to[0] - from[0], to[2] - from[2]);
+  const span = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
   const control: Vec3 = [
     (from[0] + to[0]) / 2,
-    Math.max(from[1], to[1]) + 1 + span * 0.25,
+    (from[1] + to[1]) / 2 + 2 + span * 0.12,
     (from[2] + to[2]) / 2,
   ];
   const a = (1 - t) ** 2;
