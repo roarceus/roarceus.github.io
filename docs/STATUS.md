@@ -52,7 +52,7 @@ preview stop`. After a Markdown plugin change: `pnpm exec astro build --force`.
 
 ## Known issues
 
-- WebKit flakes: the no-JS contact post at 320px; locally its process rarely dies in no-JS tests (#176). At 320x640 the contact error needs a scroll (P6).
+- Locally, WebKit's process rarely dies in no-JS tests (#176). At 320x640 the contact error needs a scroll (P6).
 - Dependabot alert 2 (critical, dev only): cross-spawn; Renovate's #138 fixes it.
 - Map pods are under 24px at 1024x700 and on phones (WCAG 2.5.8's equivalent-control exception). The 3D
   ground is greyer than the concept's (#109).
