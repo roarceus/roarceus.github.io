@@ -1,7 +1,9 @@
 - id: cka
   name: Certified Kubernetes Administrator (CKA)
   issuer: The Linux Foundation
-  status: in-progress
+  status: issued
+  date: 2026-12
+  credentialUrl: https://www.credly.com/badges/e3e96d7a-9466-4004-89ff-5f09cad49583/public_url
 - id: ckad
   name: Certified Kubernetes Application Developer (CKAD)
   issuer: The Linux Foundation

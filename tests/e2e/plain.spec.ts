@@ -70,8 +70,14 @@ test.describe('plain view', () => {
     ).toBeGreaterThan(0);
   });
 
-  test('shows both certifications as in progress', async ({ page }) => {
-    await expect(page.locator('#certifications').getByText('In progress')).toHaveCount(2);
+  test('shows the CKA as issued with its credential, and the CKAD as in progress', async ({ page }) => {
+    const certifications = page.locator('#certifications');
+    await expect(certifications.getByText('In progress')).toHaveCount(1);
+    await expect(certifications.getByText('Issued', { exact: true })).toHaveCount(1);
+    await expect(certifications.getByRole('link', { name: /credential/i })).toHaveAttribute(
+      'href',
+      /^https:\/\/www\.credly\.com\/badges\//,
+    );
   });
 
   test('marks external links noopener noreferrer', async ({ page }) => {
