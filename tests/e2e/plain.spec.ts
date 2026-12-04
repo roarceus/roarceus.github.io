@@ -70,20 +70,27 @@ test.describe('plain view', () => {
     ).toBeGreaterThan(0);
   });
 
-  test('shows both certifications as in progress', async ({ page }) => {
-    await expect(page.locator('#certifications').getByText('In progress')).toHaveCount(2);
+  test('shows the CKA as issued with its credential, and the CKAD as in progress', async ({ page }) => {
+    const certifications = page.locator('#certifications');
+    await expect(certifications.getByText('In progress')).toHaveCount(1);
+    await expect(certifications.getByText('Issued', { exact: true })).toHaveCount(1);
+    await expect(certifications.getByRole('link', { name: /^Verify credential/ })).toHaveAttribute(
+      'href',
+      /^https:\/\/www\.credly\.com\/badges\//,
+    );
   });
 
-  test('marks external links noopener noreferrer', async ({ page }) => {
-    const rels = await page
-      .locator('a[href^="https://"]')
-      .evaluateAll((links) => links.map((a) => a.getAttribute('rel') ?? ''));
-    expect(rels.length).toBeGreaterThan(0);
-    for (const rel of rels) {
-      expect(rel).toContain('noopener');
-      expect(rel).toContain('noreferrer');
-    }
-  });
+  // The second page has a link in its Markdown body.
+  for (const path of ['./plain/', './updates/started-leetcode/']) {
+    test(`opens external links in a new tab, noopener noreferrer: ${path}`, async ({ page }) => {
+      await page.goto(path);
+      const links = await page
+        .locator('a[href^="https://"]')
+        .evaluateAll((all) => all.map((a) => [a.getAttribute('target'), a.getAttribute('rel')]));
+      expect(links.length).toBeGreaterThan(0);
+      for (const link of links) expect(link).toEqual(['_blank', 'noopener noreferrer']);
+    });
+  }
 
   test('links a resume that serves a PDF', async ({ page }) => {
     const href = await page

@@ -250,6 +250,7 @@ function certificateView(snapshot: ClusterSnapshot, id: string): PanelView | und
       { key: 'Issuer', value: found.issuer },
       { key: 'Ready', value: found.status === 'in-progress' ? 'False (in progress)' : 'True' },
       { key: 'Status', value: found.status },
+      ...linksRow(found.link === undefined ? [] : [{ label: 'Verify credential', href: found.link }]),
     ],
     prose: 'Certificates sit on the control plane, the way cert-manager keeps them in a real cluster.',
   };

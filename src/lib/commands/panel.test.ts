@@ -182,7 +182,7 @@ describe('panelView objects (inventory §3)', () => {
     expect(panelView(SNAPSHOT, { kind: 'component', name: 'etcd' })).toEqual(etcd);
   });
 
-  it('describes a certificate with its issuer, readiness, and status', () => {
+  it('describes a certificate with its issuer, readiness, status, and credential link', () => {
     const prose = 'Certificates sit on the control plane, the way cert-manager keeps them in a real cluster.';
     expect(panelView(SNAPSHOT, { kind: 'certificate', name: 'aws-saa' })).toEqual({
       kind: 'certificate',
@@ -193,6 +193,10 @@ describe('panelView objects (inventory §3)', () => {
         { key: 'Issuer', value: 'AWS' },
         { key: 'Ready', value: 'True' },
         { key: 'Status', value: 'issued' },
+        {
+          key: 'Links',
+          links: [{ label: 'Verify credential', href: 'https://example.com/badges/aws-saa' }],
+        },
       ],
       prose,
     });

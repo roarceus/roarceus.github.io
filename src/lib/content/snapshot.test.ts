@@ -113,7 +113,18 @@ const input = (): SnapshotInput => ({
     },
   ],
   skills: [{ id: 'cloud', data: { category: 'Cloud', order: 1, items: [{ name: 'AWS', level: 4 }] } }],
-  certifications: [{ id: 'cka', data: { name: 'CKA', issuer: 'CNCF', status: 'in-progress' } }],
+  certifications: [
+    {
+      id: 'cka',
+      data: {
+        name: 'CKA',
+        issuer: 'CNCF',
+        status: 'issued',
+        date: '2026-12',
+        credentialUrl: 'https://example.com/badges/cka',
+      },
+    },
+  ],
   achievements: [
     {
       id: 'labs-award',
@@ -246,7 +257,14 @@ describe('buildSnapshot', () => {
   it('carries skills, certifications, and achievements', () => {
     expect(snapshot.skills).toEqual([{ category: 'Cloud', items: [{ name: 'AWS', level: 4 }] }]);
     expect(snapshot.certifications).toEqual([
-      { id: 'cka', name: 'CKA', issuer: 'CNCF', status: 'in-progress', date: undefined },
+      {
+        id: 'cka',
+        name: 'CKA',
+        issuer: 'CNCF',
+        status: 'issued',
+        date: '2026-12',
+        link: 'https://example.com/badges/cka',
+      },
     ]);
     expect(snapshot.achievements).toEqual([
       {

@@ -57,6 +57,20 @@ describe('ResultView', () => {
     expect(lastRun()).toMatchObject({ input: 'kubectl describe node mastercontrol', source: 'link' });
   });
 
+  it('opens printed outside links in a new tab, and site links in this one', () => {
+    show({
+      kind: 'lines',
+      lines: [
+        { text: 'github', href: 'https://github.com/roarceus' },
+        { text: 'plain', href: '/plain/' },
+      ],
+    });
+    const github = screen.getByRole('link', { name: 'github' });
+    expect(github.getAttribute('target')).toBe('_blank');
+    expect(github.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(screen.getByRole('link', { name: 'plain' }).getAttribute('target')).toBeNull();
+  });
+
   it('lets a modified click open the plain view in a new tab', () => {
     show({ kind: 'lines', lines: [{ text: 'help', run: 'help' }] });
     expect(fireEvent.click(screen.getByRole('link', { name: 'help' }), { ctrlKey: true })).toBe(true);

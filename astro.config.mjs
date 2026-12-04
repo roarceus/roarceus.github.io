@@ -61,7 +61,7 @@ export default defineConfig({
       // Site copy must read as human-written: no curly quotes or typographic dashes added at
       // build time (tests/static/content-style.test.ts checks the source, the e2e the output).
       features: { smartPunctuation: false },
-      // Off-site links in Markdown get rel="noopener noreferrer", like the ExternalLink component.
+      // Off-site links in Markdown open in a new tab with rel="noopener noreferrer", like ExternalLink.
       hastPlugins: [
         {
           name: 'external-links',
@@ -69,7 +69,9 @@ export default defineConfig({
             filter: ['a'],
             visit(node, ctx) {
               const rel = externalLinkRel(node.properties);
-              if (rel) ctx.setProperty(node, 'rel', rel);
+              if (!rel) return;
+              ctx.setProperty(node, 'rel', rel);
+              ctx.setProperty(node, 'target', '_blank');
             },
           },
         },

@@ -39,7 +39,11 @@ function LineView({ line, base }: { line: Line; base: string }) {
         {line.text}
       </RunLink>
     ) : line.href !== undefined ? (
-      <a href={line.href} className="link">
+      <a
+        href={line.href}
+        className="link"
+        {...(/^https?:/i.test(line.href) && { target: '_blank', rel: 'noopener noreferrer' })}
+      >
         {line.text}
       </a>
     ) : (

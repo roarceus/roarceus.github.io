@@ -20,4 +20,4 @@ where I focused on DevOps and cloud. During the Master's I did a DevOps co-op at
 deployment tooling and an AI agent setup that migrated dozens of services. After that I was a TA for
 Northeastern's cloud computing course.
 
-I'm in the San Francisco Bay Area now. I'm looking for my next role and studying for the CKA and CKAD.
+I'm in the San Francisco Bay Area now. I'm looking for my next role and studying for the CKAD.

@@ -74,4 +74,4 @@ my answers (2026-11-25). Nothing is invented: unknowns stay `TODO(sohan)` or are
 - MasterControl "DevOps Intern" (old update) is now "DevOps Engineer (Co-op)".
 - Old capabilities blurbs, "fun facts", spoken languages, testimonials, phone, Instagram, and the 2020
   Coursera certificates are dropped (answers A2 to A5).
-- CKA and CKAD are both listed as in progress.
+- The CKA is listed as issued (December 2026, linked to Credly) and the CKAD as in progress.

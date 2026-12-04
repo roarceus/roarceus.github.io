@@ -114,6 +114,8 @@ export interface ClusterSnapshot {
     issuer: string;
     status: 'issued' | 'in-progress';
     date: string | undefined;
+    /** Where the credential can be verified, once issued. */
+    link?: string | undefined;
   }[];
   achievements: {
     id: string;
@@ -203,6 +205,7 @@ export function buildSnapshot(input: SnapshotInput): ClusterSnapshot {
       issuer: data.issuer,
       status: data.status,
       date: data.date,
+      link: data.credentialUrl,
     })),
     achievements: sortByDateDesc(input.achievements).map(({ id, data }) => ({
       id,
