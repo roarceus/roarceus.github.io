@@ -28,6 +28,18 @@ export const $terminal = map<{ entries: Entry[]; history: string[]; announcement
   announcement: '',
 });
 
+let nextId = 1;
+
+/** A new entry's id: unique for the page, so the output keys stay stable. */
+export function newEntryId(): number {
+  return nextId++;
+}
+
+/** Adds an entry to the output, keeping the last `MAX_ENTRIES`. */
+export function appendEntry(entry: Entry): void {
+  $terminal.setKey('entries', [...$terminal.get().entries, entry].slice(-MAX_ENTRIES));
+}
+
 /**
  * Says `text` through the live region, for news that isn't a command result (the 2D fallback). The
  * same text twice is no change to the region, so it clears first and says it again a moment later.
