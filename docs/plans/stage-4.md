@@ -609,13 +609,13 @@ achievements show a name on hover or keyboard focus (the concept has none); the 
         the upright map (#176), the page with its details window (#177, #179), 3D on it (#151).
     - [x] #176, shipped in #178: `sceneLayout(snapshot, 'upright')` (TDD), drawn by the 2D map in upright windows under 900px. A
           phone on its side keeps the wide arrangement, which fits its shape. The node cards are gone.
-    - [x] #151: the scene uses the upright arrangement too.
+    - [x] #151, shipped in #182: the scene uses the upright arrangement too.
     - [x] #177, shipped in #180: phones on their side that are 900px or wider (iPhone Pro Max, 932x430) get the phone view too.
     - [x] #177: the page: full-screen map, name and title over it, buttons, no panel or terminal.
     - [x] #179, shipped in #180: the window: opens on a selection or a button, closes with its button and Esc, returns focus. Contact
           gets the map's full height, so its form fits on one page on most phones.
     - [ ] #181: remove the terminal's scrolling code, which nothing reaches now.
-    - [x] #151: the camera keeps the selected object clear of the window; lighter graphics; 3D loads after
+    - [x] #151, shipped in #182: the camera keeps the selected object clear of the window; lighter graphics; 3D loads after
           the page settles. Phones that draw in software keep the 2D map.
     - [x] #177: remove the bottom sheet, Launch cluster, and `#cluster`.
 - [ ] P7 the boot (#105), the concept's.
