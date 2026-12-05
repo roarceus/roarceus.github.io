@@ -43,6 +43,8 @@ export function pickTier(caps: { maxSamples: number; maxTextureSize: number }, p
 
 export interface SceneObjects {
   scene: Scene;
+  /** The control plane's platform and kubelet; its components are in `components`. */
+  controlPlane: Group;
   nodes: Map<string, Group>;
   components: Map<string, Mesh>;
   pods: Map<string, Mesh>;
@@ -190,11 +192,13 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
   }
 
   const { controlPlane } = layout;
-  addKubelet(
-    platform(controlPlane.position, controlPlane.radius, false, material.controlPlane),
-    controlPlane.kubelet,
+  const controlPlaneGroup = platform(
+    controlPlane.position,
+    controlPlane.radius,
     false,
+    material.controlPlane,
   );
+  addKubelet(controlPlaneGroup, controlPlane.kubelet, false);
   const shapes = {
     prism: () => new CylinderGeometry(1.1, 1.1, 2.4, 6),
     cylinder: () => new CylinderGeometry(0.72, 0.72, 1.3, 20),
@@ -244,6 +248,7 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
 
   return {
     scene,
+    controlPlane: controlPlaneGroup,
     nodes,
     components,
     pods,

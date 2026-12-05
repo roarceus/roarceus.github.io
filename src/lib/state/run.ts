@@ -6,6 +6,7 @@ import type { CommandContext, CommandResult, Line } from '@/lib/commands/types';
 import { parse, type ParsedCommand } from '@/lib/parser/parse';
 import type { SceneRequest } from '@/lib/scene/packets';
 
+import { skipBoot } from './boot';
 import { $panel, $panelOpen, closePanel } from './panel';
 import { $homeView, $sceneFilter } from './scene';
 import { $selection } from './selection';
@@ -115,6 +116,8 @@ export function printToTerminal(
 }
 
 export async function runCommand(input: string, source: RunSource): Promise<void> {
+  // Any command skips the boot; its own output shows instead of the boot's closing lines.
+  skipBoot({ closing: false });
   const trimmed = input.trim();
   pushHistory(trimmed);
   const { result, command } = await resultFor(trimmed);

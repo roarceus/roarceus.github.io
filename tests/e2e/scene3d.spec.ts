@@ -894,6 +894,166 @@ test.describe('3D scene loader @dashboard', () => {
     await expect(stage.locator('[data-scene-labels]')).toHaveCount(0);
   });
 
+  test.describe('the boot', () => {
+    const log = (page: Page) => page.getByRole('log', { name: 'Terminal output' });
+    const skip = (page: Page) => page.getByRole('button', { name: 'Skip boot' });
+    const closing = (page: Page) =>
+      log(page).getByText('Kubernetes control plane is running', { exact: true });
+    const bootTime = (page: Page) => page.evaluate(() => window.__scene3d?.boot?.() ?? -1);
+    /** The names in the watch's lines, oldest first. */
+    const watched = async (page: Page) =>
+      (await log(page).innerText())
+        .split('\n')
+        .map((line) => /^(control-plane|node\/\S+|pods|cluster sohan-cluster)\s/.exec(line)?.[1])
+        .filter((name) => name !== undefined);
+
+    test.beforeEach(async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+    });
+
+    test('rises while the terminal watches the nodes, then prints cluster-info', async ({ page }) => {
+      const stage = await drawn(page);
+      await expect(echo(page, 'kubectl get nodes --watch')).toBeVisible();
+      await expect(skip(page)).toBeVisible();
+      expect(await bootTime(page)).toBeLessThan(4);
+      // At the scene's bottom right, as the concept's, in mono.
+      const button = await skip(page).boundingBox();
+      const canvas = await stage.locator('[data-scene3d] canvas').boundingBox();
+      if (!button || !canvas) throw new Error('no box');
+      expect(canvas.x + canvas.width - (button.x + button.width)).toBeCloseTo(14, 0);
+      expect(canvas.y + canvas.height - (button.y + button.height)).toBeCloseTo(12, 0);
+      expect(await skip(page).evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/mono/i);
+      expect(await packetsOf(page)).toMatchObject({ heartbeats: 0 });
+      // The page's first entry is a cluster-info too; the boot's is the last.
+      await expect(echo(page, 'kubectl cluster-info').last()).toBeVisible({ timeout: 5000 });
+      await expect(closing(page)).toBeVisible();
+      await expect(
+        log(page).getByText('Try a chip below, or double-click a pod to step inside it'),
+      ).toBeVisible();
+      await expect(skip(page)).toHaveCount(0);
+      await expect.poll(() => bootTime(page)).toBe(4);
+      await still(page);
+      await expect.poll(async () => (await packetsOf(page)).heartbeats, OFTEN).toBeGreaterThan(0);
+    });
+
+    test('adds one watch line every 400ms, keeping the last five', async ({ page }) => {
+      await page.clock.install();
+      await drawn(page);
+      await expect(echo(page, 'kubectl get nodes --watch')).toBeVisible();
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+      // Time moves in 10ms steps, and each new line's arrival is noted (the terminal draws on the clock
+      // too, a little after each tick).
+      const arrivals: { at: number; names: string[] }[] = [];
+      let shown = await watched(page);
+      for (let at = 0; at <= 2000; at += 10) {
+        await page.clock.runFor(10);
+        const names = await watched(page);
+        if (names.join() !== shown.join()) arrivals.push({ at, names });
+        shown = names;
+      }
+      test.skip(arrivals.length < 3, 'the watch ended before the scene drew');
+      // The first arrival may be a line that came before the pause; from the second on, one every 400ms.
+      // (A line that grows the watch draws a little later than one that slides it, so single gaps vary.)
+      const [, second] = arrivals;
+      const lastArrival = arrivals.at(-1);
+      if (!second || !lastArrival) throw new Error('no arrivals');
+      const gap = (lastArrival.at - second.at) / (arrivals.length - 2);
+      expect(Math.abs(gap - 400)).toBeLessThanOrEqual(60);
+      // Each arrival adds one line and keeps the last five, until the closing lines take the watch's place.
+      for (const [i, { names }] of arrivals.entries()) {
+        const previous = arrivals[i - 1]?.names ?? [];
+        expect(names.length).toBeLessThanOrEqual(5);
+        if (previous.length > 0 && names.length > 0) expect(names.at(-2)).toBe(previous.at(-1));
+      }
+      // The rest of the watch, then the closing lines take its place.
+      await page.clock.runFor(400 * 8);
+      await page.clock.resume();
+      await expect(closing(page)).toBeVisible();
+    });
+
+    test('skips with the Skip boot button, and keyboard focus moves to the object list', async ({ page }) => {
+      await drawn(page);
+      await skip(page).focus();
+      await page.keyboard.press('Enter');
+      await expect(skip(page)).toHaveCount(0);
+      await expect(closing(page)).toBeVisible();
+      expect(await bootTime(page)).toBe(4);
+      await expect(
+        page.getByRole('toolbar', { name: 'Scene objects' }).getByRole('button').first(),
+      ).toBeFocused();
+      await expectNoSeriousA11yViolations(page);
+    });
+
+    test('skips with a press on the scene', async ({ page }) => {
+      const stage = await drawn(page);
+      const box = await stage.locator('[data-scene3d] canvas').boundingBox();
+      if (!box) throw new Error('no canvas');
+      await page.mouse.move(box.x + 20, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.up();
+      await expect(skip(page)).toHaveCount(0);
+      await expect(closing(page)).toBeVisible();
+      await expect.poll(() => bootTime(page)).toBe(4);
+    });
+
+    test('skips when a command runs, which shows instead of the closing lines', async ({ page }) => {
+      await drawn(page);
+      await expect(skip(page)).toBeVisible();
+      await run(page, 'kubectl get nodes');
+      await expect(skip(page)).toHaveCount(0);
+      await expect(echo(page, 'kubectl get nodes')).toBeVisible();
+      await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 3000)));
+      await expect(closing(page)).toHaveCount(0);
+      await expect(echo(page, 'kubectl get nodes --watch')).toHaveCount(1);
+    });
+
+    test('runs once a session: a reload shows the page at once', async ({ page }) => {
+      await drawn(page);
+      await expect(echo(page, 'kubectl get nodes --watch')).toBeVisible();
+      await page.reload();
+      await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute(
+        'data-scene3d',
+        'ready',
+      );
+      await expect(skip(page)).toHaveCount(0);
+      await expect(echo(page, 'kubectl get nodes --watch')).toHaveCount(0);
+      expect(await bootTime(page)).toBe(4);
+    });
+
+    test('does not boot under reduced motion', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await drawn(page);
+      await expect(skip(page)).toHaveCount(0);
+      await expect(echo(page, 'kubectl get nodes --watch')).toHaveCount(0);
+      expect(await bootTime(page)).toBe(4);
+    });
+
+    test('does not boot with a ?run= link', async ({ page }) => {
+      await drawn(page, undefined, './?run=kubectl+get+pods');
+      await expect(echo(page, 'kubectl get pods')).toBeVisible();
+      await expect(skip(page)).toHaveCount(0);
+      await expect(echo(page, 'kubectl get nodes --watch')).toHaveCount(0);
+      expect(await bootTime(page)).toBe(4);
+    });
+
+    test('rises on a phone with no watch lines, and a tap skips it', async ({ page }) => {
+      await drawn(page, { width: 390, height: 844 });
+      await expect(skip(page)).toBeVisible();
+      expect((await skip(page).boundingBox())?.height).toBeGreaterThanOrEqual(36);
+      expect(await bootTime(page)).toBeLessThan(4);
+      await expect(echo(page, 'kubectl get nodes --watch')).toHaveCount(0);
+      await expect(details(page)).toBeHidden();
+      await expectNoHorizontalOverflow(page);
+      const box = await page.locator('[data-scene3d] canvas').boundingBox();
+      if (!box) throw new Error('no canvas');
+      // On the ground at the left edge, clear of every object.
+      await page.mouse.click(box.x + 8, box.y + box.height / 2);
+      await expect(skip(page)).toHaveCount(0);
+      await expect.poll(() => bootTime(page)).toBe(4);
+      await expect(echo(page, 'kubectl cluster-info')).toHaveCount(0);
+    });
+  });
+
   test.describe('when the chunk fails to load', () => {
     test.use({
       expectedConsoleError:

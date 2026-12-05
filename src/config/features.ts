@@ -19,6 +19,10 @@ export const defaultFeatures = {
    * WebGL2; everyone else keeps the 2D map. On in previews, off in production until approved.
    */
   cluster3d: false,
+  /**
+   * The concept's boot (SPEC §9, #105): the 3D scene rises while the terminal watches the nodes come up,
+   * once per session. On in previews, off in production until approved.
+   */
   bootSequence: false,
   /** `exec` and the pod interior (Stage 4, #106 and #107). */
   podInterior: false,

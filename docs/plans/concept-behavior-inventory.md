@@ -253,7 +253,7 @@ to 0.48 s), each easing up over about 0.6 s; meanwhile the terminal shows `$ kub
 `pods` `<n> scheduled`, `cluster sohan-cluster` `Ready` (ok); names padded to 24. Then it prints
 `$ kubectl cluster-info` (cmd), `Kubernetes control plane is running` (ok), `Try a chip below, or
 double-click a pod to step inside it`. Skip: the `Skip boot` button, a press on the canvas, or running any
-command; the scene then finishes rising 8x faster. No heartbeats during the boot. With reduced motion: no
+command; the scene then stands at once. A watch that ends by itself lets what still rises finish 8x faster. No heartbeats during the boot. With reduced motion: no
 boot, no Skip button, the final three lines at once. (The concept boots on every load.)
 
 ## 8. Layout and type

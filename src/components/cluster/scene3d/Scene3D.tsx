@@ -1,13 +1,19 @@
+import { useStore } from '@nanostores/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Box3, PCFShadowMap, PerspectiveCamera, Vector3, WebGLRenderer } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
+import { focusRing } from '@/components/ui/recipes';
+import { isEnabled } from '@/config/features';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
+import { advanceBoot, BOOT_DONE, shouldBoot, watchLines } from '@/lib/scene/boot';
 import { labelItems, labelSpots } from '@/lib/scene/labels';
 import { sceneLayout, type SceneLayout, type Vec3 } from '@/lib/scene/layout';
 import { createClock } from '@/lib/scene/motion';
 import { objectCommand, sceneObjects, type SceneObject } from '@/lib/scene/objects';
 import { HEARTBEAT, heartbeats, packetPlan, routeOf } from '@/lib/scene/packets';
+import { $boot, bootSeen, skipBoot, startBoot } from '@/lib/state/boot';
+import { readRunParam } from '@/lib/state/deep-link';
 import { $reducedMotion } from '@/lib/state/motion';
 import { $panel, keepsCamera } from '@/lib/state/panel';
 import { $lastRun, runCommand } from '@/lib/state/run';
@@ -16,6 +22,7 @@ import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 
 import { connectScene } from './adapter';
+import { riseScene } from './boot';
 import { buildScene, pickTier } from './build';
 import {
   cameraLimits,
@@ -73,6 +80,17 @@ const FLOAT = 0.7;
  * slides until what the camera looks at is in the middle of what still shows.
  */
 
+/**
+ * The concept's `#skip`: a 36px button in mono 11px at the scene's bottom right. Not the `button()` recipe,
+ * whose `relative` and sans font would win over these. The hit area grows to 44px, as the recipe's does.
+ */
+const SKIP_BUTTON = [
+  'absolute right-3.5 bottom-3 z-dock inline-flex min-h-9 min-w-11 cursor-pointer items-center',
+  'rounded-md border border-border-strong bg-surface-1 px-3 font-mono text-label text-text',
+  "hover:border-accent-soft hover:text-accent-soft after:absolute after:inset-x-0 after:-inset-y-1.25 after:content-['']",
+  focusRing,
+].join(' ');
+
 /** The open object list: the labels stay off it, as they do off the stage's crumbs and legend. */
 const OVERLAYS = '[role="toolbar"]';
 
@@ -86,6 +104,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
   const invalidateRef = useRef<() => void>(undefined);
   const labelsRef = useRef<LabelsHandle>(null);
   const topRef = useRef<HTMLDivElement>(null);
+  const boot = useStore($boot);
   const labels = useMemo(() => (scene ? labelItems(scene.layout, scene) : []), [scene]);
   const onLabelsLayout = useCallback(() => invalidateRef.current?.(), []);
 
@@ -135,6 +154,33 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       const palette = readPalette(canvas);
       const layout = sceneLayout(data, arrangement);
       const objects = buildScene(layout, tier, palette);
+      // The boot (SPEC §9): on the first scene of a session only. A scene rebuilt mid-boot (a turned
+      // phone, a restored context) rises again while the watch goes on.
+      const booting =
+        $boot.get() === 'watching' ||
+        ($boot.get() === 'off' &&
+          shouldBoot({
+            flag: isEnabled('bootSequence'),
+            scene3d: true,
+            reduced: $reducedMotion.get(),
+            run: readRunParam(window.location.search) !== undefined,
+            seen: bootSeen(),
+          }));
+      if (booting && $boot.get() === 'off') startBoot({ lines: watchLines(layout), print: !phone });
+      const rising = booting ? riseScene(objects, layout) : undefined;
+      rising?.apply(0);
+      let bootTime = booting ? 0 : BOOT_DONE;
+      let bootFrame: number | undefined;
+      /** Sizes the rising objects for this frame; true while any still grows. */
+      const rise = (now: number): boolean => {
+        if (!rising || bootTime >= BOOT_DONE) return false;
+        const dt = bootFrame === undefined ? 0 : Math.min(0.05, (now - bootFrame) / 1000);
+        bootFrame = now;
+        const phase = $boot.get();
+        bootTime = phase === 'skipped' ? BOOT_DONE : advanceBoot(bootTime, dt, phase === 'watching');
+        rising.apply(bootTime);
+        return bootTime < BOOT_DONE;
+      };
       const home = (aspect: number) =>
         phone ? phoneHome(objects.extent, aspect, arrangement) : homeView(objects.extent, aspect);
       let ready = false;
@@ -194,6 +240,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       const loop = startLoop((now) => {
         const gliding = clock.step(now);
         const bobbing = link.step(now, $reducedMotion.get());
+        const growing = rise(now);
         // Damping: a drag's leftover speed, until it's gone.
         settling = controls.update();
         renderer.render(objects.scene, camera);
@@ -203,7 +250,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
           drawn = { ...renderer.info.memory };
           onReady();
         }
-        return gliding || bobbing || settling;
+        return gliding || bobbing || settling || growing;
       });
       loop.pause();
       const link = connectScene(objects, {
@@ -353,6 +400,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       const beats = heartbeats(layout);
       let beat = 0;
       const beating = setInterval(() => {
+        if ($boot.get() === 'watching') return;
         if ($reducedMotion.get() || document.hidden || packets.count().heartbeats > 0) return;
         const next = beats[beat++ % beats.length];
         if (next) packets.beat(next);
@@ -365,6 +413,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         if (!reduced) return;
         packets.clear();
         clock.finish();
+        skipBoot({ closing: true });
       });
       let hovered: string | undefined;
       let listed: string | undefined;
@@ -433,7 +482,8 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       setScene({ layout, phone });
       if (hook) {
         hook.state = link.state;
-        hook.moving = () => clock.active() || settling;
+        hook.moving = () => clock.active() || settling || bootTime < BOOT_DONE;
+        hook.boot = () => bootTime;
         hook.gliding = () => heading !== undefined || settling;
         hook.packets = packets.count;
         hook.screen = (key) => {
@@ -490,6 +540,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
           delete hook.screen;
           delete hook.camera;
           delete hook.moving;
+          delete hook.boot;
           delete hook.packets;
         }
         if (freed) hook?.memory.push({ baseline, drawn, freed: { ...renderer.info.memory } });
@@ -505,6 +556,10 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
 
     // A lost context (the GPU reset, out of memory) would leave a dead canvas: hand the stage to the map
     // and stop drawing. preventDefault tells the browser we can restore, so it may give the context back.
+    // A press on the scene skips the boot, as the Skip boot button does.
+    const skipOnPress = () => {
+      skipBoot({ closing: true });
+    };
     const lost = (event: Event) => {
       event.preventDefault();
       contextLost = true;
@@ -528,6 +583,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
     });
     canvas.addEventListener('webglcontextlost', lost);
     canvas.addEventListener('webglcontextrestored', restored);
+    canvas.addEventListener('pointerdown', skipOnPress);
 
     // The cluster comes from the snapshot the terminal loads; until it's there, the map stays.
     // (subscribe calls back at once with the current state.)
@@ -542,6 +598,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       stopScreen();
       canvas.removeEventListener('webglcontextlost', lost);
       canvas.removeEventListener('webglcontextrestored', restored);
+      canvas.removeEventListener('pointerdown', skipOnPress);
       observer.disconnect();
       detailsObserver.disconnect();
       stop?.(true);
@@ -558,6 +615,20 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 hidden h-8 bg-linear-to-b from-(--scene-bg) to-transparent upright:block"
       />
+      {boot === 'watching' && scene && (
+        <button
+          type="button"
+          onClick={(event) => {
+            const focused = document.activeElement === event.currentTarget;
+            skipBoot({ closing: true });
+            // The button goes; keyboard focus moves on to the scene's object list instead of the page.
+            if (focused) topRef.current?.querySelector<HTMLElement>('button')?.focus();
+          }}
+          className={SKIP_BUTTON}
+        >
+          Skip boot
+        </button>
+      )}
       {labels.length > 0 && (
         <div className="contents in-data-[renderer=svg]:hidden">
           <Labels items={labels} ref={labelsRef} onLayout={onLabelsLayout} />

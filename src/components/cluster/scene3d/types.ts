@@ -54,8 +54,10 @@ declare global {
         target: number[];
         limits: { minDistance: number; maxDistance: number; maxPolarAngle: number };
       };
-      /** Whether anything moves: the camera, packets, pulses, heartbeats. */
+      /** Whether anything moves: the camera, packets, pulses, heartbeats, the boot. */
       moving?: () => boolean;
+      /** Boot time in seconds (SPEC §9): 0 to 4 while the scene rises, 4 once everything stands. */
+      boot?: () => number;
       /** Whether the camera does: a glide, or a drag settling. */
       gliding?: () => boolean;
       /** Packets sent since the scene started, and what flies now (4c-2). */
