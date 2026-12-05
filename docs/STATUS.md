@@ -12,9 +12,9 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md), which lists wh
 - **Direction ([ADR 0007](adr/0007-concept-is-the-design.md)):** match `docs/concepts/cluster-3d-concept.html`
   exactly, with a few exceptions. What it does: [inventory](plans/concept-behavior-inventory.md); what
   differs and which PR fixes it: [gap audit](plans/concept-gap-audit.md).
-- **Done:** 4a, 4b, 4c, P1 to P6a of 4c+, and the first part of P6b, the upright map (#176, shipped in #178).
-  **In progress:** the rest of P6b, the phone view ([ADR 0008](adr/0008-3d-at-every-size.md)): the phone page
-  and its details window (#177, #179, in review in #180), then 3D on it (#151).
+- **Done:** 4a, 4b, 4c, P1 to P6a of 4c+, and two parts of P6b, the phone view
+  ([ADR 0008](adr/0008-3d-at-every-size.md)): the upright map (#176, shipped in #178) and the phone page with
+  its details window (#177, #179, shipped in #180). **In progress:** 3D on that page (#151).
 
 ## Next steps
 
@@ -38,6 +38,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 preview stop`. After a Markdown plugin change: `pnpm exec astro build --force`.
 - **Local e2e:** `--workers=2` in the background, `--project="chromium-*" --project="webkit-*"`; Firefox runs
   in CI only. A green CI job can hide retries: read its annotations, reproduce with `--retries=0`.
+- **Leaving the dashboard in a test:** call `finishLoading(page)` first. WebKit reports the data file, cut off
+  mid-load, as a page error.
 - **Motion tests:** the config emulates reduced motion, so call `emulateMedia`. Wait for
   `__scene3d.gliding()` to be false, not `moving()`; freeze time (`page.clock`) to catch things mid-flight.
   2D tests are in `dashboard.spec.ts` (`webgl: false`), 3D in `scene3d.spec.ts`. The browser pane pauses 3D.

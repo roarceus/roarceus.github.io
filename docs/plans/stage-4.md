@@ -610,9 +610,9 @@ achievements show a name on hover or keyboard focus (the concept has none); the 
     - [x] #176, shipped in #178: `sceneLayout(snapshot, 'upright')` (TDD), drawn by the 2D map in upright windows under 900px. A
           phone on its side keeps the wide arrangement, which fits its shape. The node cards are gone.
     - [ ] #151: the scene uses the upright arrangement too.
-    - [x] #177: phones on their side that are 900px or wider (iPhone Pro Max, 932x430) get the phone view too.
+    - [x] #177, shipped in #180: phones on their side that are 900px or wider (iPhone Pro Max, 932x430) get the phone view too.
     - [x] #177: the page: full-screen map, name and title over it, buttons, no panel or terminal.
-    - [x] #179: the window: opens on a selection or a button, closes with its button and Esc, returns focus. Contact
+    - [x] #179, shipped in #180: the window: opens on a selection or a button, closes with its button and Esc, returns focus. Contact
           gets the map's full height, so its form fits on one page on most phones.
     - [ ] #181: remove the terminal's scrolling code, which nothing reaches now.
     - [ ] The camera keeps the selected object above the window; lighter graphics; 3D loads after settling.
