@@ -619,6 +619,30 @@ achievements show a name on hover or keyboard focus (the concept has none); the 
           the page settles. Phones that draw in software keep the 2D map.
     - [x] #177: remove the bottom sheet, Launch cluster, and `#cluster`.
 - [ ] P7 the boot (#105), the concept's.
+
+#### P7 tasks (#105, one PR, behind `bootSequence`)
+
+Decided 2026-12-05: phones rise with no watch lines and no closing lines (`Skip boot` and a tap skip it, the
+details window stays closed); one announcement at the end; the session key is written when the boot starts,
+so a reload mid-boot does not boot again. Proposed: a skip by button or scene press prints the closing three
+lines (the concept leaves the partial watch); a skip by command shows that command's output.
+
+- [ ] **Task A, boot plan (TDD):** `src/lib/scene/boot.ts`: `watchLines(snapshot)` (control plane, nodes from
+      the snapshot with cordoned ones `Ready,SchedulingDisabled`, `pods <n> scheduled`, the cluster; padded
+      to 24, tones), `CLOSING` lines, `shouldBoot({ reduced, run, scene3d, seen, flag })`, `rise(t, delay)`
+      and `riseDelay(kind, index, name)` with the concept's timings, `WATCH_MS = 400`, `SKIP_SPEED = 8`.
+      Tests in `boot.test.ts`.
+- [ ] **Task B, boot state (TDD):** `src/lib/state/boot.ts`: `$boot` (`idle`, `running`, `done`),
+      `startBoot`, `skipBoot`, the session key in try/catch; `runCommand` skips a running boot first; the
+      watch prints as one terminal entry that grows, then the closing lines, then one announcement. Tests
+      in `boot.test.ts` and `run.test.ts` (fake timers).
+- [ ] **Task C, the scene:** `scene3d/boot.ts` scales the control plane, components, nodes, and pods by
+      `rise`, keeps the loop drawing while anything rises, and speeds up 8x after a skip; Scene3D starts
+      the boot on mount, shows `Skip boot` at the bottom right, skips on a press on the canvas, and holds
+      heartbeats until it ends; phones get the rise only. Adapter tests.
+- [ ] **Task D, verify:** e2e in `scene3d.spec.ts` (`emulateMedia`, `page.clock`): lines 400ms apart, the
+      closing lines, Skip boot, a scene press, a command, a reload in the session, reduced motion, `?run=`,
+      phones (rise, no lines); axe; `pnpm check`; screenshots at 1280x800, 1024x700, and a phone; README.
 - [ ] P8 interior commands (#106) and P9 the interior scene (#107), the concept's (sub-stage 4d below).
 - P10 to P13 (`delete pod`, `scale`, `chaos`, `rollout restart`) are planned in Stage 6 (#152,
   #153, #154, #155), behind `chaosMode` (gap audit §8).
