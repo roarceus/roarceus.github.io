@@ -44,11 +44,16 @@ function stop(phase: 'ended' | 'skipped'): void {
   $boot.set(phase);
 }
 
+/** Prints a new entry, or updates the one with `id` where it is (the contact form may print after it). */
 function show(input: string, lines: Line[], id = newEntryId()): number {
   const entry: Entry = { id, input, source: 'page', result: { kind: 'lines', lines } };
   const { entries } = $terminal.get();
-  if (entries.at(-1)?.id === id) $terminal.setKey('entries', [...entries.slice(0, -1), entry]);
-  else appendEntry(entry);
+  if (entries.some((shown) => shown.id === id)) {
+    $terminal.setKey(
+      'entries',
+      entries.map((shown) => (shown.id === id ? entry : shown)),
+    );
+  } else appendEntry(entry);
   return id;
 }
 
@@ -65,6 +70,7 @@ function close(): void {
  * scene still rises for as long as the watch would take, and the terminal shows nothing.
  */
 export function startBoot({ lines, print }: { lines: Line[]; print: boolean }): void {
+  if ($boot.get() === 'watching') return;
   markSeen();
   printing = print;
   $boot.set('watching');

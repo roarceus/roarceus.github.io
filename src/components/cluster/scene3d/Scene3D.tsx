@@ -619,10 +619,10 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         <button
           type="button"
           onClick={(event) => {
-            const focused = document.activeElement === event.currentTarget;
             skipBoot({ closing: true });
-            // The button goes; keyboard focus moves on to the scene's object list instead of the page.
-            if (focused) topRef.current?.querySelector<HTMLElement>('button')?.focus();
+            // The button goes; from the keyboard (a click with no pointer), focus moves on to the scene's
+            // object list instead of the page. A mouse click leaves the list closed.
+            if (event.detail === 0) topRef.current?.querySelector<HTMLElement>('button')?.focus();
           }}
           className={SKIP_BUTTON}
         >

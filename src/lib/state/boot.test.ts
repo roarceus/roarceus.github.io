@@ -5,7 +5,7 @@ import { CLOSING, WATCH, watchFrame, watchLines } from '@/lib/scene/boot';
 import { sceneLayout } from '@/lib/scene/layout';
 
 import { $boot, bootSeen, skipBoot, startBoot } from './boot';
-import { runCommand, setRunContext } from './run';
+import { clearTerminal, echoCancel, printToTerminal, runCommand, setRunContext } from './run';
 import { $snapshot } from './snapshot-loader';
 import { $terminal, summarize } from './terminal';
 
@@ -141,6 +141,41 @@ describe('skipping', () => {
     expect(last()?.input).toBe('kubectl nope');
     vi.advanceTimersByTime(WATCH.every * lines.length);
     expect(entries()).toHaveLength(2);
+  });
+});
+
+describe('other output during the watch', () => {
+  it('keeps one watch entry when the contact form prints', () => {
+    startBoot({ lines, print: true });
+    printToTerminal('kubectl apply -f contact.yaml', [{ text: 'contactmessage.v1/sohan created' }]);
+    vi.advanceTimersByTime(WATCH.every);
+    const ids = entries().map((entry) => entry.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(entries().filter((entry) => entry.input === WATCH.input)).toHaveLength(1);
+    expect(last()?.input).toBe('kubectl apply -f contact.yaml');
+  });
+
+  it('is skipped by Ctrl+L, and stays cleared', () => {
+    startBoot({ lines, print: true });
+    clearTerminal();
+    expect($boot.get()).toBe('skipped');
+    vi.advanceTimersByTime(WATCH.every * lines.length);
+    expect(entries()).toHaveLength(0);
+  });
+
+  it('is skipped by Ctrl+C, with no closing lines', () => {
+    startBoot({ lines, print: true });
+    echoCancel('kubectl get');
+    expect($boot.get()).toBe('skipped');
+    vi.advanceTimersByTime(WATCH.every * lines.length);
+    expect(entries().map((entry) => entry.input)).toEqual([WATCH.input, 'kubectl get^C']);
+  });
+
+  it('starts once, however often it is asked', () => {
+    startBoot({ lines, print: true });
+    startBoot({ lines, print: true });
+    vi.advanceTimersByTime(WATCH.every * lines.length);
+    expect(entries().map((entry) => entry.input)).toEqual([WATCH.input, CLOSING.input]);
   });
 });
 

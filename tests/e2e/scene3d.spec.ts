@@ -984,6 +984,15 @@ test.describe('3D scene loader @dashboard', () => {
       await expectNoSeriousA11yViolations(page);
     });
 
+    test('skips with a mouse click on Skip boot, leaving the object list closed', async ({ page }) => {
+      await drawn(page);
+      await skip(page).click();
+      await expect(closing(page)).toBeVisible();
+      const list = page.getByRole('toolbar', { name: 'Scene objects' });
+      expect(await list.evaluate((el) => el.contains(document.activeElement))).toBe(false);
+      expect((await sceneState(page))?.focused).toBeUndefined();
+    });
+
     test('skips with a press on the scene', async ({ page }) => {
       const stage = await drawn(page);
       const box = await stage.locator('[data-scene3d] canvas').boundingBox();

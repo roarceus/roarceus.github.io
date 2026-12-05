@@ -42,6 +42,8 @@ export const $lastRun = atom<{ id: number; request: SceneRequest } | undefined>(
 
 /** Empties the output (history stays, as in a shell) and goes back to the about panel. */
 export function clearTerminal(): void {
+  // Ctrl+L and `clear` skip the boot too, so the watch doesn't print into the cleared output.
+  skipBoot({ closing: false });
   $terminal.setKey('entries', []);
   $terminal.setKey('announcement', '');
   $sceneFilter.set(undefined);
@@ -96,6 +98,7 @@ export function seedTerminal(input: string, result: CommandResult): void {
 
 /** Ctrl+C: echoes the line with `^C` and runs nothing (no history, no announcement). */
 export function echoCancel(input: string): void {
+  skipBoot({ closing: false });
   append({ id: newEntryId(), input: `${input}^C`, source: 'input', result: { kind: 'lines', lines: [] } });
 }
 
