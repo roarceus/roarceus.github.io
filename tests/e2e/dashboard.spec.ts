@@ -2,6 +2,7 @@ import {
   expectHydrated,
   expectNoHorizontalOverflow,
   expectNoSeriousA11yViolations,
+  finishLoading,
   MIN_TARGET,
 } from '../support/checks';
 import { expect, test } from '../support/fixtures';
@@ -207,6 +208,7 @@ test.describe('cluster dashboard @dashboard', () => {
       page,
     }) => {
       test.skip(!test.info().project.name.endsWith('-1280'), 'runs in the 1280px project');
+      await finishLoading(page);
       await page.setViewportSize(viewport);
       await page.goto('./');
       const map = page.locator('[data-cluster-map]:visible');
@@ -232,6 +234,7 @@ test.describe('cluster dashboard @dashboard', () => {
   }
 
   test('switches to the cluster view from the plain view', async ({ page }) => {
+    await finishLoading(page);
     await page.goto('./plain/');
     const link = page.getByRole('navigation', { name: 'Site' }).getByRole('link', { name: 'Cluster view' });
     await expect(link).toBeVisible();

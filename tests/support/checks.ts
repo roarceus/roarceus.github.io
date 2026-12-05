@@ -9,6 +9,14 @@ export async function expectHydrated(page: Page): Promise<void> {
   await expect(page.getByLabel('Command', { exact: true })).toBeAttached();
 }
 
+/**
+ * Call before leaving the dashboard for another page: WebKit reports the terminal's data file, cut off
+ * mid-load, as a page error ("due to access control checks").
+ */
+export async function finishLoading(page: Page): Promise<void> {
+  await page.waitForLoadState('networkidle');
+}
+
 /** SPEC §4: no horizontal page scroll at any width. */
 export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   // Measured together with what sticks out, so a CI-only failure can be diagnosed from the log alone.
