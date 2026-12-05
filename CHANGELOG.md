@@ -1,5 +1,45 @@
 # Changelog
 
+## [0.5.0](https://github.com/roarceus/roarceus.github.io/compare/v0.4.0...v0.5.0) (2026-12-05)
+
+
+### Features
+
+* **cluster:** add scene labels and breadcrumbs ([#130](https://github.com/roarceus/roarceus.github.io/issues/130)) ([0010df7](https://github.com/roarceus/roarceus.github.io/commit/0010df7921805bbb4fc324d8acabac33c998590c))
+* **cluster:** add scene picking, camera clamps, and the object list ([#129](https://github.com/roarceus/roarceus.github.io/issues/129)) ([cf70063](https://github.com/roarceus/roarceus.github.io/commit/cf7006335a5afe061c69820cbdd2b512e9a8df24))
+* **cluster:** add the cluster3d flag and lazy scene loader ([#117](https://github.com/roarceus/roarceus.github.io/issues/117)) ([f795e6e](https://github.com/roarceus/roarceus.github.io/commit/f795e6e0478295e87c7947b39c27df339c889fd9)), closes [#102](https://github.com/roarceus/roarceus.github.io/issues/102)
+* **cluster:** add the motion clock, camera glide, and floating label ([#133](https://github.com/roarceus/roarceus.github.io/issues/133)) ([84ebefe](https://github.com/roarceus/roarceus.github.io/commit/84ebefef18a0aab528d88c6f8b4ce0a514532d33))
+* **cluster:** add the scene layout and the 2d cluster map ([#114](https://github.com/roarceus/roarceus.github.io/issues/114)) ([613b4ef](https://github.com/roarceus/roarceus.github.io/commit/613b4ef5f327ccdece3843af9949e472957a97d6))
+* **cluster:** connect the scene to the stores and switch renderers ([#126](https://github.com/roarceus/roarceus.github.io/issues/126)) ([9129d4e](https://github.com/roarceus/roarceus.github.io/commit/9129d4e178a2fe81c4abfd7170115ebe36dfbf56))
+* **cluster:** give phones a full-screen map and a details window ([#180](https://github.com/roarceus/roarceus.github.io/issues/180)) ([0d1b750](https://github.com/roarceus/roarceus.github.io/commit/0d1b75065557757d60d2b1c7769a091c581c2cab))
+* **cluster:** move the scene as the concept does ([#173](https://github.com/roarceus/roarceus.github.io/issues/173)) ([d11d3c4](https://github.com/roarceus/roarceus.github.io/commit/d11d3c471d41e486496b7d07026f8d55ac306a05))
+* **cluster:** open the dashboard on the about panel ([#144](https://github.com/roarceus/roarceus.github.io/issues/144)) ([5900532](https://github.com/roarceus/roarceus.github.io/commit/59005328b101f33d31c4852e3f3ea641a6a21c93))
+* **cluster:** render the static 3d scene ([#121](https://github.com/roarceus/roarceus.github.io/issues/121)) ([1d20c74](https://github.com/roarceus/roarceus.github.io/commit/1d20c74e6f11edf848239e0280c8da4a5e24399a)), closes [#103](https://github.com/roarceus/roarceus.github.io/issues/103)
+* **cluster:** send packets and heartbeats through the scene ([#135](https://github.com/roarceus/roarceus.github.io/issues/135)) ([4b41ffe](https://github.com/roarceus/roarceus.github.io/commit/4b41ffe9f48afc773a10b2ae431f7a5b54c72483))
+* **cluster:** show an upright 2d map on phones ([#178](https://github.com/roarceus/roarceus.github.io/issues/178)) ([adad648](https://github.com/roarceus/roarceus.github.io/commit/adad648304a4a689b6f39e367186203337c906b2))
+* **cluster:** show the 3d cluster on phones ([#182](https://github.com/roarceus/roarceus.github.io/issues/182)) ([10a8878](https://github.com/roarceus/roarceus.github.io/commit/10a887802132f526cb16d2df5286ec2bad43c8bb))
+* **cluster:** show the concept's chips, legend, and labels ([#170](https://github.com/roarceus/roarceus.github.io/issues/170)) ([539858d](https://github.com/roarceus/roarceus.github.io/commit/539858d387b883b6b4aa9f98b6e3533a193f3776))
+* **cluster:** show the concept's contact form ([#169](https://github.com/roarceus/roarceus.github.io/issues/169)) ([ca9f543](https://github.com/roarceus/roarceus.github.io/commit/ca9f5432178f97b77a3dd90e6dcf5ac35d32fdf4))
+* **cluster:** show the concept's object views ([#166](https://github.com/roarceus/roarceus.github.io/issues/166)) ([f8fc6e4](https://github.com/roarceus/roarceus.github.io/commit/f8fc6e4b25fd21616a7406ba16f86d61c2ef80f3))
+* **cluster:** show the concept's panel list views and effects ([#164](https://github.com/roarceus/roarceus.github.io/issues/164)) ([79a1a99](https://github.com/roarceus/roarceus.github.io/commit/79a1a995092971867d8a325fef88bb448b697b72))
+* **commands:** add kube-system, cs, certificate, and skill commands ([#113](https://github.com/roarceus/roarceus.github.io/issues/113)) ([d67b47b](https://github.com/roarceus/roarceus.github.io/commit/d67b47b5be6d0a1f1871b0cc9e7928b09826278b))
+* **commands:** print the concept's tables and describe one-liners ([#162](https://github.com/roarceus/roarceus.github.io/issues/162)) ([e3e0d0c](https://github.com/roarceus/roarceus.github.io/commit/e3e0d0c91d7f4ec52d94a6b6be00dc85cdee5d86))
+* **content:** add cordoned and personal nodes and scene links ([#111](https://github.com/roarceus/roarceus.github.io/issues/111)) ([b18e37f](https://github.com/roarceus/roarceus.github.io/commit/b18e37f8e2f7405e2795e34fad6f0aaa0e33445d))
+* **content:** add the cka, the new resume, and new-tab outside links ([#172](https://github.com/roarceus/roarceus.github.io/issues/172)) ([d3be293](https://github.com/roarceus/roarceus.github.io/commit/d3be29379cfa73aad5677167c2eab252530ebd83))
+* **design:** move the tokens to the concept's palette ([#157](https://github.com/roarceus/roarceus.github.io/issues/157)) ([edf308f](https://github.com/roarceus/roarceus.github.io/commit/edf308f5fa2985b2e0d330b7b7af698da5bc4b63))
+* **terminal:** match the concept's terminal, grid, and top bar ([#158](https://github.com/roarceus/roarceus.github.io/issues/158)) ([543c103](https://github.com/roarceus/roarceus.github.io/commit/543c1033143dad8d7052de245afb495758cb5727)), closes [#147](https://github.com/roarceus/roarceus.github.io/issues/147)
+* **terminal:** print the concept's help, about, and unknown command ([#161](https://github.com/roarceus/roarceus.github.io/issues/161)) ([5e73d02](https://github.com/roarceus/roarceus.github.io/commit/5e73d026f89a1981c7c0c53dd003450446efb49b))
+* **ui:** give the panel and scene room on the one-screen layout ([#116](https://github.com/roarceus/roarceus.github.io/issues/116)) ([e1b6f73](https://github.com/roarceus/roarceus.github.io/commit/e1b6f73f153149136bc9100b7f949845104778a1)), closes [#115](https://github.com/roarceus/roarceus.github.io/issues/115)
+* **ui:** join the desk panes into one seamless grid ([#142](https://github.com/roarceus/roarceus.github.io/issues/142)) ([fd5363c](https://github.com/roarceus/roarceus.github.io/commit/fd5363c876af3f8df1e42b9f16e3402dedfc5cec))
+
+
+### Bug Fixes
+
+* **terminal:** keep the output one height on the desk layout ([#137](https://github.com/roarceus/roarceus.github.io/issues/137)) ([98e705d](https://github.com/roarceus/roarceus.github.io/commit/98e705d96853fd08b46ae4b929f3359da5c3e92c)), closes [#136](https://github.com/roarceus/roarceus.github.io/issues/136)
+* **ui:** keep the new layout and 3d in small desktop windows ([#175](https://github.com/roarceus/roarceus.github.io/issues/175)) ([d0cd307](https://github.com/roarceus/roarceus.github.io/commit/d0cd307f3b02ed5a0a9681393415c018d4daed5d))
+* **ui:** keep the terminal's scroll place and 3d clicks on target ([#168](https://github.com/roarceus/roarceus.github.io/issues/168)) ([9ab0075](https://github.com/roarceus/roarceus.github.io/commit/9ab0075d57dc5eaddd327857e8dd0a0c296bde9c))
+* **ui:** show components, certificates, and achievements in the panel ([#140](https://github.com/roarceus/roarceus.github.io/issues/140)) ([11a5842](https://github.com/roarceus/roarceus.github.io/commit/11a5842fb57266d8b38fb2c8044a5afd67e8bbbb)), closes [#139](https://github.com/roarceus/roarceus.github.io/issues/139)
+
 ## [0.4.0](https://github.com/roarceus/roarceus.github.io/compare/v0.3.0...v0.4.0) (2026-11-27)
 
 
