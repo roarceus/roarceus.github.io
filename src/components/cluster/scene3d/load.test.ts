@@ -12,11 +12,26 @@ import { canUse3d, mountScene, NOTICE, startScene3d, startScene3dWithHook } from
 import type { SceneModule, SceneProps } from './types';
 
 /** A window whose screen, WebGL2 context, and idle moment we control. */
-function fakeWindow({ desk = true, gl = true, throws = false, loaded = true } = {}) {
+function fakeWindow({
+  desk = true,
+  gl = true,
+  throws = false,
+  loaded = true,
+  renderer = 'ANGLE (Apple, ANGLE Metal Renderer: Apple A17 Pro, Unspecified Version)',
+} = {}) {
   const loseContext = vi.fn();
+  const RENDERER = 0x1f01;
+  const UNMASKED_RENDERER_WEBGL = 0x9246;
   const getContext = vi.fn(() => {
     if (throws) throw new Error('blocked');
-    return gl ? { getExtension: () => ({ loseContext }) } : null;
+    if (!gl) return null;
+    return {
+      RENDERER,
+      // Chrome and Safari hide the real name behind this one; the debug extension gives it.
+      getParameter: (name: number) => (name === UNMASKED_RENDERER_WEBGL ? renderer : 'WebKit WebGL'),
+      getExtension: (name: string) =>
+        name === 'WEBGL_lose_context' ? { loseContext } : { UNMASKED_RENDERER_WEBGL },
+    };
   });
   const events = new EventTarget();
   const idle = new Set<() => void>();
@@ -52,8 +67,27 @@ describe('canUse3d', () => {
     expect(loseContext).toHaveBeenCalledOnce();
   });
 
-  it('is true on phones too', () => {
+  const SWIFTSHADER = 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)';
+
+  it('is true on phones with graphics hardware', () => {
     expect(canUse3d(fakeWindow({ desk: false }).win)).toBe(true);
+  });
+
+  it.each([SWIFTSHADER, 'llvmpipe (LLVM 15.0.7, 256 bits)', 'Microsoft Basic Render Driver'])(
+    'is false on phones that draw in software (%s), and frees the test context',
+    (renderer) => {
+      const { win, loseContext } = fakeWindow({ desk: false, renderer });
+      expect(canUse3d(win)).toBe(false);
+      expect(loseContext).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('lets e2e tests have 3D on phones with software graphics', () => {
+    expect(canUse3d(fakeWindow({ desk: false, renderer: SWIFTSHADER }).win, { software: true })).toBe(true);
+  });
+
+  it('keeps software graphics on a desk-size screen', () => {
+    expect(canUse3d(fakeWindow({ renderer: SWIFTSHADER }).win)).toBe(true);
   });
 
   it('is false without WebGL2, or when creating a context throws', () => {
@@ -264,6 +298,17 @@ describe('startScene3d switching and fallback', () => {
     expect(load).not.toHaveBeenCalled();
     rest();
     expect(load).toHaveBeenCalledOnce();
+    stop();
+  });
+
+  it('keeps the map on a phone with software graphics, and says nothing', () => {
+    const { root, notice } = stage();
+    const { load } = controllable();
+    const { win, rest } = fakeWindow({ desk: false, renderer: 'SwiftShader' });
+    const stop = startScene3d(root, { load, win });
+    rest();
+    expect(load).not.toHaveBeenCalled();
+    expect(notice.hidden).toBe(true);
     stop();
   });
 

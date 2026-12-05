@@ -58,6 +58,8 @@ preview stop`. After a Markdown plugin change: `pnpm exec astro build --force`.
 - Dependabot alert 2 (critical, dev only): cross-spawn; Renovate's #138 fixes it.
 - Pods are under 24px on the 2D map at 1024x700 and on phones, and in the phones' 3D home view (WCAG 2.5.8's
   equivalent-control exception). The 3D ground is greyer than the concept's (#109).
+- Phones that draw WebGL in software keep the 2D map, and CI has no GPU, so CI's Lighthouse measures the phone's
+  2D map, not 3D. 3D speed on a real phone is unmeasured.
 - Seven chips make one row at 1280 until #106 and Stage 6 add three. Real iOS Safari is untested.
 - PR previews serve only the root `404.html`. Scorecard: 8 expected findings. README screenshot: Stage 3.
 - Source `~/.ssh/agent.env` before git network commands; use `MSYS2_ENV_CONV_EXCL=BASE_PATH` in Git Bash.

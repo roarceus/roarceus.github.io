@@ -12,7 +12,8 @@ import type { SceneModule } from './types';
 /**
  * The lazy 3D scene loader (stage-4 Tasks 6 and 7b, ADR 0006). The 3D chunk (three.js and our scene
  * code) loads only with the `cluster3d` flag and WebGL2 (three.js r187 needs it), at every window size
- * (ADR 0008). Everyone else keeps the server-rendered 2D map. A lost context or a failed start falls back
+ * (ADR 0008), except phones whose browser would draw it in software (no GPU, or one it won't use), where
+ * it would hold up the page. Everyone else keeps the server-rendered 2D map. A lost context or a failed start falls back
  * to the map with a notice. This file never imports three.js itself.
  */
 
@@ -27,13 +28,28 @@ export const NOTICE = {
 
 const loadScene = (): Promise<SceneModule> => import('./Scene3D');
 
-/** True when the browser has WebGL2. Creates and frees one throwaway context. */
-export function canUse3d(win: Window): boolean {
+/** Renderers that draw on the processor: Chrome's fallback, Mesa's, and Windows' (no GPU, or one it won't use). */
+const SOFTWARE = /swiftshader|llvmpipe|softpipe|basic render/i;
+
+/** The graphics renderer's name. Chrome and Safari give it only through the debug extension. */
+function rendererOf(gl: WebGL2RenderingContext): string {
+  const name = String(gl.getParameter(gl.RENDERER));
+  if (name !== 'WebKit WebGL') return name;
+  const debug = gl.getExtension('WEBGL_debug_renderer_info');
+  return debug ? String(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)) : name;
+}
+
+/**
+ * True when the browser has WebGL2, on a phone only with graphics hardware (unless `software`, for e2e tests
+ * on machines without a GPU). Creates and frees one throwaway context.
+ */
+export function canUse3d(win: Window, { software = false } = {}): boolean {
   try {
     const gl = win.document.createElement('canvas').getContext('webgl2');
     if (!gl) return false;
+    const drawsInSoftware = sceneScreen(win).phone && !software && SOFTWARE.test(rendererOf(gl));
     gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return true;
+    return !drawsInSoftware;
   } catch {
     return false;
   }
@@ -139,6 +155,8 @@ export async function mountScene(
 interface StartOptions {
   load?: () => Promise<SceneModule>;
   win?: Window;
+  /** 3D on phones with software graphics too. */
+  software?: boolean;
 }
 
 /**
@@ -148,7 +166,7 @@ interface StartOptions {
  */
 export function startScene3d(
   stage: HTMLElement,
-  { load = loadScene, win = window }: StartOptions = {},
+  { load = loadScene, win = window, software = false }: StartOptions = {},
 ): () => void {
   const notice = stage.querySelector<HTMLElement>('[data-scene-notice]');
   const text = notice?.querySelector('[data-scene-notice-text]');
@@ -180,7 +198,7 @@ export function startScene3d(
   };
 
   const mount = () => {
-    if (!canUse3d(win)) return;
+    if (!canUse3d(win, { software })) return;
     const id = ++generation;
     void mountScene(stage, load, () => stopped || id !== generation, {
       onReady: () => {
@@ -223,9 +241,11 @@ export function startScene3d(
 
 /**
  * `startScene3d` for the `fixtures` build: also puts `window.__scene3d` up, so the e2e test can stop
- * and restart the scene in place and read the memory each mount reports (stage-4 Task 7).
+ * and restart the scene in place and read the memory each mount reports (stage-4 Task 7). A test that sets
+ * `window.__software3d` gets 3D on phones without a GPU, as CI's machines are.
  */
-export function startScene3dWithHook(stage: HTMLElement, options: StartOptions = {}): () => void {
+export function startScene3dWithHook(stage: HTMLElement, given: StartOptions = {}): () => void {
+  const options = { software: window.__software3d === true, ...given };
   let stop = startScene3d(stage, options);
   window.__scene3d = {
     start: () => {

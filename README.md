@@ -100,7 +100,8 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
   real Kubernetes route: a `get` or `describe` reads etcd through the apiserver and what it names pulses on
   the reply, `logs` goes through a kubelet, and what kubectl answers by itself sends nothing. The kubelets,
   the control plane's included, take turns sending the apiserver a heartbeat. With reduced motion the
-  camera cuts and nothing flies. The boot comes next. Browsers without WebGL2 keep the 2D map.
+  camera cuts and nothing flies. The boot comes next. Browsers without WebGL2, and phones that would draw the scene in
+  software (no GPU, or one the browser won't use), keep the 2D map.
 
 Everything stays reachable without typing (clickable map, command chips, plain view), works from 320px to
 2560px, and respects reduced motion.

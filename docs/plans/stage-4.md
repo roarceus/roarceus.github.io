@@ -616,7 +616,7 @@ achievements show a name on hover or keyboard focus (the concept has none); the 
           gets the map's full height, so its form fits on one page on most phones.
     - [ ] #181: remove the terminal's scrolling code, which nothing reaches now.
     - [x] #151: the camera keeps the selected object clear of the window; lighter graphics; 3D loads after
-          the page settles.
+          the page settles. Phones that draw in software keep the 2D map.
     - [x] #177: remove the bottom sheet, Launch cluster, and `#cluster`.
 - [ ] P7 the boot (#105), the concept's.
 - [ ] P8 interior commands (#106) and P9 the interior scene (#107), the concept's (sub-stage 4d below).

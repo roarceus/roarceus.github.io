@@ -1,4 +1,9 @@
-import { expectNoHorizontalOverflow, expectNoSeriousA11yViolations, MIN_TARGET } from '../support/checks';
+import {
+  expectNoHorizontalOverflow,
+  finishLoading,
+  expectNoSeriousA11yViolations,
+  MIN_TARGET,
+} from '../support/checks';
 import { expect, test } from '../support/fixtures';
 
 import type { Page } from '@playwright/test';
@@ -28,7 +33,11 @@ test.describe('3D scene in production', () => {
 });
 
 test.describe('3D scene loader @dashboard', () => {
-  test.beforeEach(() => {
+  test.beforeEach(async ({ page }) => {
+    // CI has no GPU, and phones without one keep the 2D map.
+    await page.addInitScript(() => {
+      window.__software3d = true;
+    });
     test.skip(
       !test.info().project.name.endsWith('-1280'),
       'sets its own viewports; runs in the 1280px project',
@@ -210,12 +219,37 @@ test.describe('3D scene loader @dashboard', () => {
       reducedMotion: 'reduce',
     });
     const page = await context.newPage();
+    await page.addInitScript(() => {
+      window.__software3d = true;
+    });
     await page.goto('./');
     await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready');
     const pod = await screenOf(page, 'pod:asktrace');
     await page.touchscreen.tap(pod.x, pod.y);
     await expect(details(page).getByText('describe pod/asktrace')).toBeVisible();
     await expectClear(page, 'pod:asktrace');
+    await context.close();
+  });
+
+  test('keeps the 2D map on a phone with software graphics', async ({ browser }) => {
+    test.skip(
+      test.info().project.name !== 'chromium-1280',
+      'needs Chromium, which names its software renderer',
+    );
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });
+    const page = await context.newPage();
+    const requested = sceneRequests(page);
+    await page.goto('./');
+    await finishLoading(page);
+    await page.evaluate(() => new Promise((done) => requestIdleCallback(done)));
+    const software = await page.evaluate(() => {
+      const gl = document.createElement('canvas').getContext('webgl2');
+      const debug = gl?.getExtension('WEBGL_debug_renderer_info');
+      return debug ? /swiftshader/i.test(String(gl?.getParameter(debug.UNMASKED_RENDERER_WEBGL))) : false;
+    });
+    test.skip(!software, 'this machine draws with a GPU');
+    expect(requested).toEqual([]);
+    await expect(page.locator('[data-cluster-map="upright"]')).toBeVisible();
     await context.close();
   });
 
