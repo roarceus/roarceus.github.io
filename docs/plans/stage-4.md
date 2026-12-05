@@ -626,21 +626,24 @@ Decided 2026-12-05: phones rise with no watch lines and no closing lines (`Skip 
 details window stays closed); one announcement at the end; the session key is written when the boot starts,
 so a reload mid-boot does not boot again. Proposed: a skip by button or scene press prints the closing three
 lines (the concept leaves the partial watch); a skip by command shows that command's output.
+Approved 2026-12-05. Found while building: the concept's skip stands the scene at once (`bootT = 99`);
+8x applies only after a watch that ends by itself (the inventory said otherwise; fixed). Ctrl+L and Ctrl+C
+skip the boot too.
 
-- [ ] **Task A, boot plan (TDD):** `src/lib/scene/boot.ts`: `watchLines(snapshot)` (control plane, nodes from
+- [x] **Task A, boot plan (TDD):** `src/lib/scene/boot.ts`: `watchLines(snapshot)` (control plane, nodes from
       the snapshot with cordoned ones `Ready,SchedulingDisabled`, `pods <n> scheduled`, the cluster; padded
       to 24, tones), `CLOSING` lines, `shouldBoot({ reduced, run, scene3d, seen, flag })`, `rise(t, delay)`
       and `riseDelay(kind, index, name)` with the concept's timings, `WATCH_MS = 400`, `SKIP_SPEED = 8`.
       Tests in `boot.test.ts`.
-- [ ] **Task B, boot state (TDD):** `src/lib/state/boot.ts`: `$boot` (`idle`, `running`, `done`),
+- [x] **Task B, boot state (TDD):** `src/lib/state/boot.ts`: `$boot` (`idle`, `running`, `done`),
       `startBoot`, `skipBoot`, the session key in try/catch; `runCommand` skips a running boot first; the
       watch prints as one terminal entry that grows, then the closing lines, then one announcement. Tests
       in `boot.test.ts` and `run.test.ts` (fake timers).
-- [ ] **Task C, the scene:** `scene3d/boot.ts` scales the control plane, components, nodes, and pods by
+- [x] **Task C, the scene:** `scene3d/boot.ts` scales the control plane, components, nodes, and pods by
       `rise`, keeps the loop drawing while anything rises, and speeds up 8x after a skip; Scene3D starts
       the boot on mount, shows `Skip boot` at the bottom right, skips on a press on the canvas, and holds
       heartbeats until it ends; phones get the rise only. Adapter tests.
-- [ ] **Task D, verify:** e2e in `scene3d.spec.ts` (`emulateMedia`, `page.clock`): lines 400ms apart, the
+- [x] **Task D, verify:** e2e in `scene3d.spec.ts` (`emulateMedia`, `page.clock`): lines 400ms apart, the
       closing lines, Skip boot, a scene press, a command, a reload in the session, reduced motion, `?run=`,
       phones (rise, no lines); axe; `pnpm check`; screenshots at 1280x800, 1024x700, and a phone; README.
 - [ ] P8 interior commands (#106) and P9 the interior scene (#107), the concept's (sub-stage 4d below).

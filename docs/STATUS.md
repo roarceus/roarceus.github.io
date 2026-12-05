@@ -16,7 +16,7 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md), which lists wh
   ([ADR 0008](adr/0008-3d-at-every-size.md)): the upright map (#176, shipped in #178), the phone page with
   its details window (#177, #179, shipped in #180), 3D on that page (#151, shipped in #182), and removing
   the terminal's unused scrolling code (#181, shipped in #183).
-  **In progress:** P7, the boot (#105), behind `bootSequence`.
+  **In progress:** P7, the boot (#105), behind `bootSequence` (on in previews and CI's dashboard build).
 
 ## Next steps
 
@@ -57,6 +57,10 @@ preview stop`. After a Markdown plugin change: `pnpm exec astro build --force`.
   is `getByRole('textbox', { name: 'Command' })`. Table names read `kubectl ...` even when typed with `k`.
 - **Pages of the panel:** trial clicks scroll its box (page by bounding box), rows past page 1 click
   unreliably, and WebKit can add a page late: re-read `n / m` each step. Resize tests leave the page first.
+- **Boot:** any @dashboard e2e test that turns motion on boots on its first load (the watch replaces the first
+  entry, heartbeats wait about 3s). With `page.clock` paused, the terminal draws on the fake clock a little
+  after each tick, so measure average gaps. The `button()` recipe's `relative` and `font-sans` win over
+  `absolute` and `font-mono`: write a positioned button's classes out (`SKIP_BUTTON` in Scene3D).
 - **Contact form:** its output has source `form`, and must not change the URL or replace the form.
 
 ## Known issues
