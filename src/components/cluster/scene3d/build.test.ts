@@ -190,4 +190,8 @@ describe('pickTier', () => {
     expect(pickTier({ maxSamples: 0, maxTextureSize: 16384 })).toBe('low');
     expect(pickTier({ maxSamples: 8, maxTextureSize: 4096 })).toBe('low');
   });
+
+  it('is always low on phones', () => {
+    expect(pickTier({ maxSamples: 4, maxTextureSize: 8192 }, true)).toBe('low');
+  });
 });

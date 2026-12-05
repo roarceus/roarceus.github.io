@@ -1,10 +1,10 @@
-import { expectNoHorizontalOverflow } from '../support/checks';
+import { expectNoHorizontalOverflow, expectNoSeriousA11yViolations, MIN_TARGET } from '../support/checks';
 import { expect, test } from '../support/fixtures';
 
 import type { Page } from '@playwright/test';
 
-// The lazy 3D scene (stage-4 Task 6, ADR 0006): its chunk loads only with the `cluster3d` flag, on a
-// screen at least 900px wide (ADR 0008; phones follow in #151), with WebGL2. Everyone else keeps the 2D map and never downloads it.
+// The lazy 3D scene (stage-4 Task 6, ADR 0006): its chunk loads only with the `cluster3d` flag and
+// WebGL2, at every window size (ADR 0008). Everyone else keeps the 2D map and never downloads it.
 const SCENE_CHUNK = /\/Scene3D\.[^/]*\.js$/;
 
 function sceneRequests(page: Page): string[] {
@@ -35,20 +35,10 @@ test.describe('3D scene loader @dashboard', () => {
     );
   });
 
-  test('never loads the 3D chunk on phones, upright tablets, or the plain view', async ({ page }) => {
+  test('never loads the 3D chunk in the plain view', async ({ page }) => {
     const requested = sceneRequests(page);
-    for (const [path, viewport] of [
-      ['./', { width: 375, height: 812 }],
-      ['./', { width: 800, height: 1024 }],
-      ['plain/', { width: 1280, height: 800 }],
-    ] as const) {
-      // Leave the page first: resizing the open 800x1024 dashboard to 1280x800 crosses into the desk
-      // size, where loading the chunk is right, before the next page opens.
-      await page.goto('about:blank');
-      await page.setViewportSize(viewport);
-      await page.goto(path);
-      await page.waitForLoadState('networkidle');
-    }
+    await page.goto('plain/');
+    await page.waitForLoadState('networkidle');
     expect(requested).toEqual([]);
   });
 
@@ -168,25 +158,112 @@ test.describe('3D scene loader @dashboard', () => {
     expect((await sceneState(page))?.dimmed).not.toContain('asktrace');
   });
 
-  test('switches to the map below 900px wide and back above it, keeping the selection', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
+  const details = (page: Page) => page.getByRole('region', { name: 'Details' });
+  /** Waits until the pod shows in the part of the scene the details window leaves free. */
+  const expectClear = (page: Page, key: string) =>
+    expect(async () => {
+      const pod = await screenOf(page, key);
+      const scene = await page.locator('[data-scene3d] canvas').boundingBox();
+      const cover = await details(page).boundingBox();
+      if (!scene || !cover) throw new Error('no box');
+      expect(pod.x).toBeGreaterThan(scene.x);
+      expect(pod.y).toBeGreaterThan(scene.y);
+      expect(pod.x < cover.x || pod.y < cover.y, 'clear of the window').toBe(true);
+    }).toPass();
+
+  for (const [width, height] of [
+    [320, 568],
+    [375, 667],
+    [768, 1024],
+    [844, 390],
+  ] as const) {
+    test(`keeps a tapped pod clear of its details at ${String(width)}x${String(height)}`, async ({
+      page,
+    }) => {
+      const stage = await drawn(page, { width, height });
+      await expect(stage.locator('[data-cluster-map]:visible')).toHaveCount(0);
+      await expectNoSeriousA11yViolations(page);
+      const pod = await screenOf(page, 'pod:asktrace');
+      await page.mouse.click(pod.x, pod.y);
+      await expect(details(page).getByText('describe pod/asktrace')).toBeVisible();
+      await expectClear(page, 'pod:asktrace');
+      await expectNoHorizontalOverflow(page);
+      expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(height);
+      await expectNoSeriousA11yViolations(page);
+      await details(page).getByRole('button', { name: 'Close' }).click();
+      // Home again, with the picture back in the middle.
+      await expect
+        .poll(async () => {
+          const back = await screenOf(page, 'pod:asktrace');
+          return Math.hypot(back.x - pod.x, back.y - pod.y);
+        })
+        .toBeLessThan(2);
+    });
+  }
+
+  test('shows 3D on a phone on its side that is over 900px wide', async ({ browser }) => {
+    test.skip(test.info().project.name !== 'chromium-1280', 'needs Chromium to emulate a phone');
+    const context = await browser.newContext({
+      viewport: { width: 932, height: 430 },
+      isMobile: true,
+      hasTouch: true,
+      reducedMotion: 'reduce',
+    });
+    const page = await context.newPage();
     await page.goto('./');
-    const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
-    test.skip(!webgl2, 'this browser has no WebGL2 here');
-    const stage = page.getByRole('region', { name: 'Cluster map' });
-    await expect(stage).toHaveAttribute('data-scene3d', 'ready');
-    await run(page, 'kubectl describe pod asktrace');
+    await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready');
+    const pod = await screenOf(page, 'pod:asktrace');
+    await page.touchscreen.tap(pod.x, pod.y);
+    await expect(details(page).getByText('describe pod/asktrace')).toBeVisible();
+    await expectClear(page, 'pod:asktrace');
+    await context.close();
+  });
+
+  test('rearranges when the phone turns, keeping the selection clear of its details', async ({ page }) => {
+    const stage = await drawn(page, { width: 390, height: 844 });
+    /** How far apart the front and back rows are on screen. */
+    const rows = async () => {
+      const [past, live] = [await screenOf(page, 'node:mumbai'), await screenOf(page, 'node:northeastern')];
+      return live.y - past.y;
+    };
+    expect(await rows()).toBeGreaterThan(300);
+    const pod = await screenOf(page, 'pod:asktrace');
+    await page.mouse.click(pod.x, pod.y);
+    await expectClear(page, 'pod:asktrace');
+    await page.setViewportSize({ width: 844, height: 390 });
     await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
-    await page.setViewportSize({ width: 880, height: 700 });
-    await expect(stage.locator('[data-scene3d]')).toHaveCount(0);
-    await expect(stage).toHaveAttribute('data-renderer', 'svg');
-    await expect(stage.locator('[data-object="pod:asktrace"]:visible')).toHaveAttribute('data-selected', '');
-    await expect(stage.locator('[data-scene-notice]')).toBeHidden();
-    await expectNoHorizontalOverflow(page);
+    await expectClear(page, 'pod:asktrace');
     await page.setViewportSize({ width: 1280, height: 800 });
-    await expect(stage).toHaveAttribute('data-renderer', 'webgl');
     await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
+    await expect(stage).toHaveAttribute('data-renderer', 'webgl');
     await expect(stage.locator('canvas')).toHaveCount(1);
+  });
+
+  test('keeps the picture where it is when Skills opens over a chosen pod', async ({ page }) => {
+    await drawn(page, { width: 390, height: 844 });
+    const pod = await screenOf(page, 'pod:asktrace');
+    await page.mouse.click(pod.x, pod.y);
+    await expectClear(page, 'pod:asktrace');
+    await page.getByRole('navigation', { name: 'Commands' }).getByRole('link', { name: 'Skills' }).click();
+    await expect.poll(async () => (await sceneState(page))?.selected).toBeUndefined();
+    await expectClear(page, 'pod:asktrace');
+  });
+
+  test('opens a ?run= link on a phone with its pod clear of the details', async ({ page }) => {
+    await drawn(page, { width: 390, height: 844 }, './?run=kubectl+describe+pod+asktrace');
+    await expect(details(page)).toBeVisible();
+    await expectClear(page, 'pod:asktrace');
+  });
+
+  test('offers 3D again on a phone after a lost context', async ({ page }) => {
+    const stage = await drawn(page, { width: 375, height: 667 });
+    await context(page, 'loseContext');
+    await expect(stage.locator('[data-cluster-map="upright"]')).toBeVisible();
+    const retry = stage.getByRole('button', { name: 'Try 3D again' });
+    expect((await retry.boundingBox())?.height).toBeGreaterThanOrEqual(MIN_TARGET);
+    await expectNoHorizontalOverflow(page);
+    await retry.click();
+    await expect(stage).toHaveAttribute('data-renderer', 'webgl');
   });
 
   test('frees its GPU memory every time it unmounts, and leaves one canvas', async ({ page }) => {
@@ -223,9 +300,9 @@ test.describe('3D scene loader @dashboard', () => {
   });
 
   /** Opens the dashboard at `viewport` and waits for the scene; skips where WebGL2 isn't available. */
-  async function drawn(page: Page, viewport = { width: 1280, height: 800 }) {
+  async function drawn(page: Page, viewport = { width: 1280, height: 800 }, path = './') {
     await page.setViewportSize(viewport);
-    await page.goto('./');
+    await page.goto(path);
     const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
     test.skip(!webgl2, 'this browser has no WebGL2 here');
     const stage = page.getByRole('region', { name: 'Cluster map' });

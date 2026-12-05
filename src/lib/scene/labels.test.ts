@@ -48,6 +48,11 @@ describe('labelItems', () => {
     ]);
   });
 
+  it('leaves SchedulingDisabled off on phones, which have no room for it', () => {
+    const past = labelItems(layout, { phone: true }).find((one) => one.key === 'node:mumbai');
+    expect(past).toMatchObject({ text: 'mumbai', tone: 'cordoned' });
+  });
+
   it('always shows nodes, components, and certificates, nodes first when room is short', () => {
     expect(item('node:mumbai')?.rank).toBe(1);
     expect(item('component:etcd-control-plane')?.rank).toBe(2);

@@ -3,7 +3,7 @@ import { Vector3 } from 'three';
 import type { Clock } from '@/lib/scene/motion';
 
 /** The camera glide's length (design doc stage-4 §9): long enough to follow, short enough not to wait. */
-const GLIDE_MS = 900;
+export const GLIDE_MS = 900;
 
 export interface View {
   position: Vector3;

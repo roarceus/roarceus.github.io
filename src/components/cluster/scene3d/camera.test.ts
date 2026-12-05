@@ -3,7 +3,16 @@ import { describe, expect, it } from 'vitest';
 
 import type { Vec3 } from '@/lib/scene/layout';
 
-import { cameraLimits, focusView, HOME_DISTANCE, homeView, setLens } from './camera';
+import {
+  cameraLimits,
+  clearMiddle,
+  focusView,
+  HOME_DISTANCE,
+  homeView,
+  phoneHome,
+  setLens,
+  shiftView,
+} from './camera';
 
 /** About where the concept's platforms end. */
 const extent: Vec3[] = [
@@ -55,6 +64,91 @@ describe('homeView', () => {
   );
 });
 
+describe('phoneHome', () => {
+  /** About where its two columns end. */
+  const columns: Vec3[] = [
+    [-9.5, 0, 14.4],
+    [9.5, 0, 14.4],
+    [-8, 0, -22.2],
+    [8.5, 0, -22.8],
+  ];
+
+  it.each([
+    ['375x667', 375 / 480],
+    ['390x844', 390 / 640],
+    ['768x1024', 768 / 840],
+  ])('fits every node and centers them at %s', (_, aspect) => {
+    const { position, target, distance } = phoneHome(columns, aspect, 'upright');
+    const camera = new PerspectiveCamera();
+    setLens(camera, aspect, distance);
+    camera.position.copy(position);
+    camera.lookAt(target);
+    camera.updateMatrixWorld();
+    const points = columns.map((point) => new Vector3(...point).project(camera));
+    const xs = points.map(({ x }) => x);
+    const ys = points.map(({ y }) => y);
+    const [left, right, bottom, top] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    expect(Math.max(right, top)).toBeLessThanOrEqual(0.951);
+    expect(Math.max(right, top)).toBeGreaterThan(0.94);
+    // Perspective leaves the direction with room to spare slightly off the middle.
+    expect(Math.abs(left + right)).toBeLessThan(0.1);
+    expect(Math.abs(bottom + top)).toBeLessThan(0.1);
+    expect(target.y).toBeCloseTo(0);
+    expect(position.distanceTo(target)).toBeCloseTo(distance);
+  });
+
+  it('stands the cluster on the right of a phone on its side, clear of my name', () => {
+    const aspect = 844 / 280;
+    const { position, target, distance } = phoneHome(extent, aspect, 'wide');
+    const camera = new PerspectiveCamera();
+    setLens(camera, aspect, distance);
+    camera.position.copy(position);
+    camera.lookAt(target);
+    camera.updateMatrixWorld();
+    const xs = extent.map((point) => new Vector3(...point).project(camera).x);
+    expect(Math.max(...xs)).toBeCloseTo(0.85);
+    expect(Math.min(...xs)).toBeGreaterThan(-0.6);
+  });
+
+  it("comes closer than the concept's view on a phone on its side, from the same angle", () => {
+    const { position, target, distance } = phoneHome(extent, 844 / 280, 'wide');
+    expect(distance).toBeLessThan(HOME_DISTANCE);
+    const direction = position.clone().sub(target).normalize();
+    expect(direction.distanceTo(new Vector3(0, 27, 35).normalize())).toBeCloseTo(0);
+  });
+});
+
+describe('clearMiddle', () => {
+  const box = { left: 0, top: 50, width: 400, height: 600 };
+  it.each([
+    ['nothing over the scene', { left: 400, top: 50, width: 300, height: 600 }, [0, 0]],
+    ['a closed window', { left: 0, top: 0, width: 0, height: 0 }, [0, 0]],
+    ['a window over the lower half', { left: 8, top: 350, width: 384, height: 292 }, [0, -0.25]],
+    ['a window over the right half', { left: 200, top: 58, width: 192, height: 584 }, [-0.25, 0]],
+  ] as const)('is the middle of what stays visible with %s', (_, cover, expected) => {
+    const { x, y } = clearMiddle(box, cover);
+    expect(x).toBeCloseTo(expected[0]);
+    expect(y).toBeCloseTo(expected[1]);
+  });
+});
+
+describe('shiftView', () => {
+  it('moves what the camera looks at by a share of the picture, and back', () => {
+    const camera = new PerspectiveCamera();
+    setLens(camera, 400 / 600, HOME_DISTANCE);
+    camera.position.set(0, 10, 10);
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+    shiftView(camera, { x: 0, y: -0.25 }, 400, 600);
+    expect(new Vector3().project(camera).y).toBeCloseTo(0.5);
+    expect(new Vector3().project(camera).x).toBeCloseTo(0);
+    shiftView(camera, { x: -0.25, y: 0 }, 400, 600);
+    expect(new Vector3().project(camera).x).toBeCloseTo(-0.5);
+    shiftView(camera, { x: 0, y: 0 }, 400, 600);
+    expect(new Vector3().project(camera).x).toBeCloseTo(0);
+  });
+});
+
 describe('cameraLimits', () => {
   it("has the concept's limits", () => {
     expect(cameraLimits(HOME_DISTANCE)).toEqual({ minDistance: 6, maxDistance: 60, maxPolarAngle: 1.25 });
@@ -82,6 +176,11 @@ describe('focusView', () => {
     expect(offset.length()).toBeCloseTo(distance);
     const direction = position.clone().sub(target).normalize();
     expect(offset.normalize().distanceTo(direction)).toBeCloseTo(0);
+  });
+
+  it('steps further back on an upright phone, so the whole node shows around a pod', () => {
+    const view = focusView(position, target, new Vector3(), 'pod', 'upright');
+    expect(view.position.length()).toBeCloseTo(26);
   });
 
   it('stays well above an object seen from low down', () => {
