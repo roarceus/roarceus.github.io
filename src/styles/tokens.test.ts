@@ -133,7 +133,6 @@ describe('design tokens', () => {
     'z-skip',
     'topbar-h',
     'jumpbar-h',
-    'terminal-h',
     'text-xs-fluid',
     'text-h2-fluid',
     'leading-tight',
