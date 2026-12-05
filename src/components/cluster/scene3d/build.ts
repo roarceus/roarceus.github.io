@@ -36,9 +36,9 @@ import type { Palette } from './palette';
 
 type Tier = 'high' | 'low';
 
-/** High gets soft shadows; low gets none (design doc §10). The frame-time probe comes in 4e. */
-export function pickTier(caps: { maxSamples: number; maxTextureSize: number }): Tier {
-  return caps.maxSamples >= 4 && caps.maxTextureSize >= 8192 ? 'high' : 'low';
+/** High gets soft shadows; low, and so every phone, gets none (design doc §10). The frame-time probe comes in 4e. */
+export function pickTier(caps: { maxSamples: number; maxTextureSize: number }, phone = false): Tier {
+  return !phone && caps.maxSamples >= 4 && caps.maxTextureSize >= 8192 ? 'high' : 'low';
 }
 
 export interface SceneObjects {

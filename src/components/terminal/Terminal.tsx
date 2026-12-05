@@ -136,8 +136,7 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
       for (const stop of stops) stop();
     };
   }, []);
-  // The lazy 3D scene (stage-4 Tasks 6 and 7b): it loads only where it can run, and comes and goes as
-  // the window crosses 900px wide. Everyone else keeps the map.
+  // The lazy 3D scene (stage-4 Tasks 6 and 7b): it loads only where it can run. Everyone else keeps the map.
   useEffect(() => {
     const stage = document.querySelector<HTMLElement>('[data-renderer]');
     if (!stage || !isEnabled('cluster3d')) return undefined;

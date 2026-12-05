@@ -27,7 +27,11 @@ const RANKS: Partial<Record<LabelItem['tone'], number>> = {
 /** Layout label ids are `kind/id`; object keys are `kind:id`. */
 const labelKey = (id: string): string => id.replace('/', ':');
 
-export function labelItems(layout: Pick<SceneLayout, 'nodes' | 'pods' | 'labels'>): LabelItem[] {
+/** Phones have no room for a past node's `SchedulingDisabled`; its details say it. */
+export function labelItems(
+  layout: Pick<SceneLayout, 'nodes' | 'pods' | 'labels'>,
+  { phone = false } = {},
+): LabelItem[] {
   const cordoned = new Set(layout.nodes.filter((node) => node.cordoned).map((node) => `node/${node.name}`));
   const phases = new Map(layout.pods.map((pod) => [`pod/${pod.slug}`, pod.phase]));
   const toneOf = (id: string): LabelItem['tone'] => {
@@ -38,7 +42,7 @@ export function labelItems(layout: Pick<SceneLayout, 'nodes' | 'pods' | 'labels'
     const tone = toneOf(id);
     return {
       key: labelKey(id),
-      text: cordoned.has(id) ? `${text}  SchedulingDisabled` : text,
+      text: !phone && cordoned.has(id) ? `${text}  SchedulingDisabled` : text,
       tone,
       rank: RANKS[tone],
       phase: phases.get(id),

@@ -17,14 +17,25 @@ import { $snapshot } from '@/lib/state/snapshot-loader';
 
 import { connectScene } from './adapter';
 import { buildScene, pickTier } from './build';
-import { cameraLimits, focusView, HOME_DISTANCE, homeView, setLens } from './camera';
+import {
+  cameraLimits,
+  clearMiddle,
+  focusView,
+  HOME_DISTANCE,
+  homeView,
+  phoneHome,
+  setLens,
+  shiftView,
+  type Shift,
+} from './camera';
 import { Labels, type LabelsHandle } from './Labels';
 import { startLoop } from './loop';
-import { glideCamera, type View } from './motion';
+import { GLIDE_MS, glideCamera, type View } from './motion';
 import { ObjectList } from './ObjectList';
 import { createPackets, viewBottom } from './packets';
 import { readPalette } from './palette';
 import { pickable, startPicking } from './pick';
+import { sceneScreen, watchScreen } from './screen';
 
 import type { SceneProps } from './types';
 
@@ -32,6 +43,8 @@ import type { SceneProps } from './types';
 const FOG = { near: 48, far: 90 };
 /** OrbitControls' damping: a drag settles instead of stopping dead. */
 const DAMPING = 0.08;
+/** Sharper than this costs GPU time nobody sees (design doc §10); phones have less of it. */
+const MAX_PIXEL_RATIO = { desk: 2, phone: 1.5 };
 /** A selected pod's floating label sits this far above it. */
 const FLOAT = 0.7;
 
@@ -54,6 +67,10 @@ const FLOAT = 0.7;
  * home (a drag takes over). Commands send packets along their real Kubernetes route, and every kubelet
  * heartbeats in turn. The loop keeps drawing only while something moves; under reduced motion nothing
  * does, and state lands at once.
+ *
+ * Phones (ADR 0008): lighter graphics, and the upright arrangement on an upright screen, so turning the phone
+ * rebuilds the scene. The details window covers part of the scene, so away from the home view the picture
+ * slides until what the camera looks at is in the middle of what still shows.
  */
 
 /** The open object list: the labels stay off it, as they do off the stage's crumbs and legend. */
@@ -64,12 +81,12 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
   /** The drawn scene's objects for the keyboard list; empty while nothing is drawn. */
   const [objects, setObjects] = useState<readonly SceneObject[]>([]);
   /** The drawn scene's layout, for the labels. */
-  const [scene, setScene] = useState<{ layout: SceneLayout }>();
+  const [scene, setScene] = useState<{ layout: SceneLayout; phone: boolean }>();
   const focusRef = useRef<(key: string | undefined) => void>(undefined);
   const invalidateRef = useRef<() => void>(undefined);
   const labelsRef = useRef<LabelsHandle>(null);
   const topRef = useRef<HTMLDivElement>(null);
-  const labels = useMemo(() => (scene ? labelItems(scene.layout) : []), [scene]);
+  const labels = useMemo(() => (scene ? labelItems(scene.layout, scene) : []), [scene]);
   const onLabelsLayout = useCallback(() => invalidateRef.current?.(), []);
 
   // The labels stay off the object list, so a frame follows when it opens into a strip.
@@ -94,10 +111,6 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       onError();
       return;
     }
-    // Capped at 2 (design doc §10): sharper than that costs GPU time nobody sees.
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    const tier = pickTier(renderer.capabilities);
-    renderer.shadowMap.enabled = tier === 'high';
     renderer.shadowMap.type = PCFShadowMap;
     const hook = window.__scene3d;
     const baseline = { ...renderer.info.memory };
@@ -109,12 +122,24 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
     let fit: (() => void) | undefined;
     const observer = new ResizeObserver(() => fit?.());
     observer.observe(canvas);
+    // Beside the scene on the one-screen layout; on phones a window over it.
+    const details = document.querySelector('[data-details]');
+    let aim: (() => void) | undefined;
+    const detailsObserver = new ResizeObserver(() => aim?.());
+    if (details) detailsObserver.observe(details);
 
     const start = (data: ClusterSnapshot) => {
+      const { phone, arrangement } = sceneScreen();
+      const tier = pickTier(renderer.capabilities, phone);
+      renderer.shadowMap.enabled = tier === 'high';
       const palette = readPalette(canvas);
-      const layout = sceneLayout(data);
+      const layout = sceneLayout(data, arrangement);
       const objects = buildScene(layout, tier, palette);
+      const home = (aspect: number) =>
+        phone ? phoneHome(objects.extent, aspect, arrangement) : homeView(objects.extent, aspect);
       let ready = false;
+      let live = true;
+      let compiled = false;
       let drawn = baseline;
       const anchors = labelSpots(layout);
       const point = new Vector3();
@@ -133,6 +158,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         if (!handle) return;
         const box = canvas.getBoundingClientRect();
         const overlays = [...(topRef.current?.querySelectorAll(OVERLAYS) ?? []), ...chrome];
+        if (details) overlays.push(details);
         const reserved = overlays
           .map((element) => element.getBoundingClientRect())
           // The closed list is visually hidden: a 1px box.
@@ -164,7 +190,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       };
       let settling = false;
       const clock = createClock({ reduced: () => $reducedMotion.get() });
-      // Paused until the first fit, so the first frame (which hides the map) is never unframed.
+      // Paused until the shaders are compiled, so the first frame (which hides the map) never holds up the page.
       const loop = startLoop((now) => {
         const gliding = clock.step(now);
         const bobbing = link.step(now, $reducedMotion.get());
@@ -255,20 +281,45 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         });
         loop.invalidate();
       };
+      // The picture slides with its own glide: the window opens (or closes) a moment after the selection.
+      let shift: Shift = { x: 0, y: 0 };
+      let aimed = shift;
+      let cancelShift: (() => void) | undefined;
+      const applyShift = () => {
+        shiftView(camera, shift, canvas.clientWidth, canvas.clientHeight);
+      };
+      aim = () => {
+        const to =
+          details && !atHome
+            ? clearMiddle(canvas.getBoundingClientRect(), details.getBoundingClientRect())
+            : { x: 0, y: 0 };
+        if (to.x === aimed.x && to.y === aimed.y) return;
+        aimed = to;
+        cancelShift?.();
+        const from = shift;
+        cancelShift = clock.add({
+          duration: GLIDE_MS,
+          apply: (k) => {
+            shift = { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k };
+            applyShift();
+          },
+        });
+        loop.invalidate();
+      };
       const goHome = () => {
         const { clientWidth: width, clientHeight: height } = canvas;
         // Mid-drag the camera stays the visitor's, so it isn't home and a later press still works.
         if (width === 0 || height === 0 || dragging) return;
         atHome = true;
-        glideTo(homeView(objects.extent, width / height));
+        aim?.();
+        glideTo(home(width / height));
       };
       // Esc and `cluster-info` bring a dragged camera home; with a selection to clear, that already did.
       const stopHome = $homeView.listen(() => {
         if (!atHome) goHome();
       });
       const roots = new Map([...pickable(objects)].map(([object, key]) => [key, object]));
-      // A selection after the start glides to its object; the first view stays the home view.
-      const stopFollow = $selection.listen((value) => {
+      const follow = (value: ReturnType<typeof $selection.get>) => {
         // Cleared: home, unless that glide already started, or the panel's list
         // keeps the camera (`top skills`, inventory §1).
         if (value === undefined) {
@@ -278,8 +329,10 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         const root = roots.get(`${value.kind}:${value.name}`);
         if (!root) return;
         atHome = false;
-        glideTo(focusView(camera.position, controls.target, root.position, value.kind));
-      });
+        aim?.();
+        glideTo(focusView(camera.position, controls.target, root.position, value.kind, arrangement));
+      };
+      const stopFollow = $selection.listen(follow);
       const packets = createPackets(objects.scene, clock, palette);
       // The store fires on each new run, never for the current one.
       const stopRuns = $lastRun.listen((run) => {
@@ -334,25 +387,40 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       fit = () => {
         const { clientWidth: width, clientHeight: height } = canvas;
         if (width === 0 || height === 0) return;
-        renderer.setSize(width, height, false);
+        // This clears the canvas, so not before something can be drawn.
+        if (compiled) renderer.setSize(width, height, false);
         const aspect = width / height;
-        const home = homeView(objects.extent, aspect);
-        setLens(camera, aspect, home.distance);
+        const view = home(aspect);
+        setLens(camera, aspect, view.distance);
+        aim?.();
+        applyShift();
         if (atHome) {
           stopGlide();
-          camera.position.copy(home.position);
-          controls.target.copy(home.target);
+          camera.position.copy(view.position);
+          controls.target.copy(view.target);
         }
         if (objects.scene.fog && 'near' in objects.scene.fog) {
-          objects.scene.fog.near = (FOG.near * home.distance) / HOME_DISTANCE;
-          objects.scene.fog.far = (FOG.far * home.distance) / HOME_DISTANCE;
+          objects.scene.fog.near = (FOG.near * view.distance) / HOME_DISTANCE;
+          objects.scene.fog.far = (FOG.far * view.distance) / HOME_DISTANCE;
         }
-        Object.assign(controls, cameraLimits(home.distance));
+        Object.assign(controls, cameraLimits(view.distance));
         controls.update();
-        loop.resume();
+        if (compiled) loop.resume();
         loop.invalidate();
       };
       fit();
+      const draw = () => {
+        if (!live) return;
+        compiled = true;
+        const sharpest = phone ? MAX_PIXEL_RATIO.phone : MAX_PIXEL_RATIO.desk;
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, sharpest));
+        fit?.();
+      };
+      // Off the main thread where the browser can. A failure shows up (or not) when the scene draws.
+      renderer.compileAsync(objects.scene, camera).then(draw, draw);
+      // The first view is the home view. On phones the window may be open over what's selected (a link to it,
+      // or a turned phone), so the camera goes there.
+      if (phone && $selection.get()) follow($selection.get());
       // The list's focus wins over a hover, so the outline stays on what the keyboard is on.
       focusRef.current = (key) => {
         listed = key;
@@ -362,7 +430,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         loop.invalidate();
       };
       setObjects(sceneObjects(layout));
-      setScene({ layout });
+      setScene({ layout, phone });
       if (hook) {
         hook.state = link.state;
         hook.moving = () => clock.active() || settling;
@@ -394,6 +462,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         };
       }
       stop = (freed) => {
+        live = false;
         fit = undefined;
         focusRef.current = undefined;
         invalidateRef.current = undefined;
@@ -407,6 +476,8 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         clearInterval(beating);
         packets.dispose();
         stopGlide();
+        cancelShift?.();
+        aim = undefined;
         controls.removeEventListener('change', moved);
         controls.removeEventListener('start', dragStart);
         controls.removeEventListener('end', dragEnd);
@@ -448,6 +519,13 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       stop = undefined;
       if (snapshot) tryStart(snapshot);
     };
+    // Another arrangement, or other graphics: a new scene, with the same selection from the stores.
+    const stopScreen = watchScreen(() => {
+      if (!snapshot || contextLost) return;
+      stop?.(false);
+      stop = undefined;
+      tryStart(snapshot);
+    });
     canvas.addEventListener('webglcontextlost', lost);
     canvas.addEventListener('webglcontextrestored', restored);
 
@@ -461,9 +539,11 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
 
     return () => {
       unsubscribe();
+      stopScreen();
       canvas.removeEventListener('webglcontextlost', lost);
       canvas.removeEventListener('webglcontextrestored', restored);
       observer.disconnect();
+      detailsObserver.disconnect();
       stop?.(true);
       renderer.dispose();
       renderer.forceContextLoss();
@@ -473,6 +553,11 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
   return (
     <>
       <canvas ref={canvasRef} aria-hidden="true" className="block h-full w-full cursor-grab" />
+      {/* On upright phones the ground fades out under my name, instead of ending at a line. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 hidden h-8 bg-linear-to-b from-(--scene-bg) to-transparent upright:block"
+      />
       {labels.length > 0 && (
         <div className="contents in-data-[renderer=svg]:hidden">
           <Labels items={labels} ref={labelsRef} onLayout={onLabelsLayout} />

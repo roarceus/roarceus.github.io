@@ -11,59 +11,88 @@ import { canUse3d, mountScene, NOTICE, startScene3d, startScene3dWithHook } from
 
 import type { SceneModule, SceneProps } from './types';
 
-/** A window whose media query and WebGL2 context we control. */
-function fakeWindow({ matches = true, gl = true, throws = false } = {}) {
+/** A window whose screen, WebGL2 context, and idle moment we control. */
+function fakeWindow({
+  desk = true,
+  gl = true,
+  throws = false,
+  loaded = true,
+  renderer = 'ANGLE (Apple, ANGLE Metal Renderer: Apple A17 Pro, Unspecified Version)',
+} = {}) {
   const loseContext = vi.fn();
+  const RENDERER = 0x1f01;
+  const UNMASKED_RENDERER_WEBGL = 0x9246;
   const getContext = vi.fn(() => {
     if (throws) throw new Error('blocked');
-    return gl ? { getExtension: () => ({ loseContext }) } : null;
+    if (!gl) return null;
+    return {
+      RENDERER,
+      // Chrome and Safari hide the real name behind this one; the debug extension gives it.
+      getParameter: (name: number) => (name === UNMASKED_RENDERER_WEBGL ? renderer : 'WebKit WebGL'),
+      getExtension: (name: string) =>
+        name === 'WEBGL_lose_context' ? { loseContext } : { UNMASKED_RENDERER_WEBGL },
+    };
   });
-  const listeners = new Set<() => void>();
-  const query = {
-    matches,
-    addEventListener: (_: string, listener: () => void) => listeners.add(listener),
-    removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+  const events = new EventTarget();
+  const idle = new Set<() => void>();
+  const win = Object.assign(events, {
+    matchMedia: (media: string) => ({ matches: desk && media === DESK_QUERY }),
+    document: { createElement: () => ({ getContext }), readyState: loaded ? 'complete' : 'interactive' },
+    requestIdleCallback: (go: () => void) => {
+      idle.add(go);
+      return go;
+    },
+    cancelIdleCallback: (go: () => void) => idle.delete(go),
+  }) as unknown as Window;
+  /** The page goes quiet: what waited for it runs. */
+  const rest = () => {
+    for (const go of idle) go();
+    idle.clear();
   };
-  const matchMedia = vi.fn((media: string) => {
-    query.matches = matches && media === DESK_QUERY;
-    return query;
-  });
-  const win = {
-    matchMedia,
-    document: { createElement: () => ({ getContext }) },
-  } as unknown as Window;
-  /** Resizes across 900px wide: the media query changes and tells its listeners. */
-  const resize = (fits: boolean) => {
-    matches = fits;
-    query.matches = fits;
-    for (const listener of listeners) listener();
+  return {
+    win,
+    getContext,
+    loseContext,
+    idle,
+    rest,
+    finishLoading: () => events.dispatchEvent(new Event('load')),
   };
-  return { win, getContext, loseContext, matchMedia, resize, listeners };
 }
 
 describe('canUse3d', () => {
-  it('is true with the flag on, a desk-size screen, and WebGL2, and frees the test context', () => {
+  it('is true with WebGL2, and frees the test context', () => {
     const { win, getContext, loseContext } = fakeWindow();
-    expect(canUse3d(win, true)).toBe(true);
+    expect(canUse3d(win)).toBe(true);
     expect(getContext).toHaveBeenCalledWith('webgl2');
     expect(loseContext).toHaveBeenCalledOnce();
   });
 
-  it('is false with the flag off, and never touches WebGL', () => {
-    const { win, getContext } = fakeWindow();
-    expect(canUse3d(win, false)).toBe(false);
-    expect(getContext).not.toHaveBeenCalled();
+  const SWIFTSHADER = 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)';
+
+  it('is true on phones with graphics hardware', () => {
+    expect(canUse3d(fakeWindow({ desk: false }).win)).toBe(true);
   });
 
-  it('is false below the one-screen layout', () => {
-    const { win, getContext } = fakeWindow({ matches: false });
-    expect(canUse3d(win, true)).toBe(false);
-    expect(getContext).not.toHaveBeenCalled();
+  it.each([SWIFTSHADER, 'llvmpipe (LLVM 15.0.7, 256 bits)', 'Microsoft Basic Render Driver'])(
+    'is false on phones that draw in software (%s), and frees the test context',
+    (renderer) => {
+      const { win, loseContext } = fakeWindow({ desk: false, renderer });
+      expect(canUse3d(win)).toBe(false);
+      expect(loseContext).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('lets e2e tests have 3D on phones with software graphics', () => {
+    expect(canUse3d(fakeWindow({ desk: false, renderer: SWIFTSHADER }).win, { software: true })).toBe(true);
+  });
+
+  it('keeps software graphics on a desk-size screen', () => {
+    expect(canUse3d(fakeWindow({ renderer: SWIFTSHADER }).win)).toBe(true);
   });
 
   it('is false without WebGL2, or when creating a context throws', () => {
-    expect(canUse3d(fakeWindow({ gl: false }).win, true)).toBe(false);
-    expect(canUse3d(fakeWindow({ throws: true }).win, true)).toBe(false);
+    expect(canUse3d(fakeWindow({ gl: false }).win)).toBe(false);
+    expect(canUse3d(fakeWindow({ throws: true }).win)).toBe(false);
   });
 });
 
@@ -246,46 +275,67 @@ describe('startScene3d switching and fallback', () => {
 
   const settle = () => new Promise((done) => setTimeout(done, 400));
 
-  it('drops the scene below 900px wide and brings it back above, keeping the selection', async () => {
-    const { root, scenes } = stage();
-    const { win, resize } = fakeWindow();
+  it('loads at once on a desk-size screen', async () => {
+    const { root } = stage();
     const { load } = controllable();
-    $selection.set({ kind: 'pod', name: 'api' });
+    const stop = startScene3d(root, { load, win: fakeWindow({ loaded: false }).win });
+    expect(load).toHaveBeenCalledOnce();
+    await vi.waitFor(() => {
+      expect($sceneMode.get()).toEqual({ mode: '3d' });
+    });
+    stop();
+    expect($sceneMode.get()).toEqual({ mode: '2d' });
+  });
+
+  it('waits on phones until the page has loaded and gone quiet, and only then touches WebGL', () => {
+    const { root } = stage();
+    const { load } = controllable();
+    const { win, getContext, rest, finishLoading } = fakeWindow({ desk: false, loaded: false });
     const stop = startScene3d(root, { load, win });
-    await vi.waitFor(() => {
-      expect(root.dataset.renderer).toBe('webgl');
-    });
-    expect($sceneMode.get()).toEqual({ mode: '3d' });
-    resize(false);
-    await vi.waitFor(() => {
-      expect(scenes()).toBe(0);
-    });
-    expect(root.dataset.renderer).toBe('svg');
-    expect($sceneMode.get()).toEqual({ mode: '2d', reason: 'size' });
-    resize(true);
-    await vi.waitFor(() => {
-      expect(root.dataset.renderer).toBe('webgl');
-    });
-    expect(load).toHaveBeenCalledTimes(2);
-    expect($selection.get()).toEqual({ kind: 'pod', name: 'api' });
-    // A switch is expected, so it says nothing.
-    expect($terminal.get().announcement).toBe('');
+    rest();
+    expect(getContext).not.toHaveBeenCalled();
+    finishLoading();
+    expect(load).not.toHaveBeenCalled();
+    rest();
+    expect(load).toHaveBeenCalledOnce();
     stop();
   });
 
-  it('settles a burst of resizes into one switch', async () => {
-    const { root } = stage();
-    const { win, resize } = fakeWindow();
+  it('keeps the map on a phone with software graphics, and says nothing', () => {
+    const { root, notice } = stage();
     const { load } = controllable();
+    const { win, rest } = fakeWindow({ desk: false, renderer: 'SwiftShader' });
+    const stop = startScene3d(root, { load, win });
+    rest();
+    expect(load).not.toHaveBeenCalled();
+    expect(notice.hidden).toBe(true);
+    stop();
+  });
+
+  it('loads on phones in a browser without idle callbacks (Safari)', async () => {
+    const { root } = stage();
+    const { load } = controllable();
+    const { win } = fakeWindow({ desk: false });
+    Reflect.deleteProperty(win, 'requestIdleCallback');
     const stop = startScene3d(root, { load, win });
     await vi.waitFor(() => {
-      expect(root.dataset.renderer).toBe('webgl');
+      expect(load).toHaveBeenCalledOnce();
     });
-    for (const fits of [false, true, false, true]) resize(fits);
-    await settle();
-    expect(load).toHaveBeenCalledOnce();
-    expect(root.dataset.renderer).toBe('webgl');
     stop();
+  });
+
+  it('never loads when stopped while it waits for the page', () => {
+    const { root } = stage();
+    const { load } = controllable();
+    const { win, idle, rest, finishLoading } = fakeWindow({ desk: false, loaded: false });
+    startScene3d(root, { load, win })();
+    finishLoading();
+    expect(idle.size).toBe(0);
+    const { win: quiet, rest: restQuiet } = fakeWindow({ desk: false });
+    startScene3d(root, { load, win: quiet })();
+    rest();
+    restQuiet();
+    expect(load).not.toHaveBeenCalled();
   });
 
   it('shows the map and the notice when the context is lost, and comes back on restore', async () => {
@@ -310,11 +360,10 @@ describe('startScene3d switching and fallback', () => {
     stop();
   });
 
-  it('stays on the map after a failed start until Try 3D again, even across resizes', async () => {
+  it('stays on the map after a failed start until Try 3D again', async () => {
     const { root, notice, scenes } = stage();
-    const { win, resize } = fakeWindow();
     const { load, last } = controllable();
-    const stop = startScene3d(root, { load, win });
+    const stop = startScene3d(root, { load, win: fakeWindow().win });
     await vi.waitFor(() => {
       expect(root.dataset.renderer).toBe('webgl');
     });
@@ -325,14 +374,6 @@ describe('startScene3d switching and fallback', () => {
     expect(notice.hidden).toBe(false);
     expect(notice.textContent).toContain(NOTICE.error);
     expect($terminal.get().announcement).toBe(NOTICE.error);
-    resize(false);
-    await vi.waitFor(() => {
-      expect(notice.hidden).toBe(true);
-    });
-    resize(true);
-    await vi.waitFor(() => {
-      expect(notice.hidden).toBe(false);
-    });
     expect(load).toHaveBeenCalledOnce();
     notice.querySelector('button')?.click();
     await vi.waitFor(() => {
@@ -341,7 +382,7 @@ describe('startScene3d switching and fallback', () => {
     expect(notice.hidden).toBe(true);
     expect(load).toHaveBeenCalledTimes(2);
     stop();
-    expect($sceneMode.get()).toEqual({ mode: '2d', reason: 'size' });
+    expect($sceneMode.get()).toEqual({ mode: '2d' });
   });
 
   it('never loads the scene without WebGL2, and says nothing', async () => {
@@ -352,14 +393,5 @@ describe('startScene3d switching and fallback', () => {
     expect(load).not.toHaveBeenCalled();
     expect(notice.hidden).toBe(true);
     stop();
-  });
-
-  it('stops listening for resizes when stopped', () => {
-    const { root } = stage();
-    const { win, listeners } = fakeWindow({ matches: false });
-    const stop = startScene3d(root, { load: controllable().load, win });
-    expect(listeners.size).toBe(1);
-    stop();
-    expect(listeners.size).toBe(0);
   });
 });

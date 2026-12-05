@@ -1,24 +1,24 @@
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { DESK_QUERY } from '@/components/ui/useDesk';
 import { $sceneMode } from '@/lib/state/scene';
 import type { SceneMode } from '@/lib/state/scene';
 import { announce } from '@/lib/state/terminal';
+
+import { sceneScreen } from './screen';
 
 import type { SceneModule } from './types';
 
 /**
  * The lazy 3D scene loader (stage-4 Tasks 6 and 7b, ADR 0006). The 3D chunk (three.js and our scene
- * code) loads only with the `cluster3d` flag, on a screen at least 900px wide (the one-screen layout),
- * with WebGL2 (three.js r187 needs it). Everyone else keeps the server-rendered 2D map. The window
- * size is checked live: the scene comes and goes as it crosses 900px wide, and the selection stays
- * (it lives in the stores). A lost context or a failed start falls back to the map with a notice.
- * This file never imports three.js itself.
+ * code) loads only with the `cluster3d` flag and WebGL2 (three.js r187 needs it), at every window size
+ * (ADR 0008), except phones whose browser would draw it in software (no GPU, or one it won't use), where
+ * it would hold up the page. Everyone else keeps the server-rendered 2D map. A lost context or a failed start falls back
+ * to the map with a notice. This file never imports three.js itself.
  */
 
-/** Resizing fires many changes; switch once it settles. */
-const DEBOUNCE_MS = 250;
+/** Where the browser has no idle callbacks (Safari), phones wait this long after the page has loaded. */
+const SETTLE_MS = 200;
 
 export const NOTICE = {
   lost: 'Showing the 2D map. The 3D view lost its graphics context.',
@@ -28,17 +28,55 @@ export const NOTICE = {
 
 const loadScene = (): Promise<SceneModule> => import('./Scene3D');
 
-/** True when this window should get the 3D scene. Creates and frees one throwaway WebGL2 context. */
-export function canUse3d(win: Window, enabled: boolean): boolean {
-  if (!enabled || !win.matchMedia(DESK_QUERY).matches) return false;
+/** Renderers that draw on the processor: Chrome's fallback, Mesa's, and Windows' (no GPU, or one it won't use). */
+const SOFTWARE = /swiftshader|llvmpipe|softpipe|basic render/i;
+
+/** The graphics renderer's name. Chrome and Safari give it only through the debug extension. */
+function rendererOf(gl: WebGL2RenderingContext): string {
+  const name = String(gl.getParameter(gl.RENDERER));
+  if (name !== 'WebKit WebGL') return name;
+  const debug = gl.getExtension('WEBGL_debug_renderer_info');
+  return debug ? String(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)) : name;
+}
+
+/**
+ * True when the browser has WebGL2, on a phone only with graphics hardware (unless `software`, for e2e tests
+ * on machines without a GPU). Creates and frees one throwaway context.
+ */
+export function canUse3d(win: Window, { software = false } = {}): boolean {
   try {
     const gl = win.document.createElement('canvas').getContext('webgl2');
     if (!gl) return false;
+    const drawsInSoftware = sceneScreen(win).phone && !software && SOFTWARE.test(rendererOf(gl));
     gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return true;
+    return !drawsInSoftware;
   } catch {
     return false;
   }
+}
+
+/**
+ * Runs `go` at once on a desk-size screen. On phones it waits until the page has loaded and gone quiet, so
+ * 3D never competes with the first paint for a slow processor. Returns a cancel.
+ */
+function whenSettled(win: Window, go: () => void): () => void {
+  if (!sceneScreen(win).phone) {
+    go();
+    return () => undefined;
+  }
+  let idle: number | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const rest = () => {
+    if ('requestIdleCallback' in win) idle = win.requestIdleCallback(go);
+    else timer = setTimeout(go, SETTLE_MS);
+  };
+  if (win.document.readyState === 'complete') rest();
+  else win.addEventListener('load', rest, { once: true });
+  return () => {
+    win.removeEventListener('load', rest);
+    if (idle !== undefined) win.cancelIdleCallback(idle);
+    clearTimeout(timer);
+  };
 }
 
 interface SceneEvents {
@@ -117,6 +155,8 @@ export async function mountScene(
 interface StartOptions {
   load?: () => Promise<SceneModule>;
   win?: Window;
+  /** 3D on phones with software graphics too. */
+  software?: boolean;
 }
 
 /**
@@ -126,26 +166,21 @@ interface StartOptions {
  */
 export function startScene3d(
   stage: HTMLElement,
-  { load = loadScene, win = window }: StartOptions = {},
+  { load = loadScene, win = window, software = false }: StartOptions = {},
 ): () => void {
-  const query = win.matchMedia(DESK_QUERY);
   const notice = stage.querySelector<HTMLElement>('[data-scene-notice]');
   const text = notice?.querySelector('[data-scene-notice-text]');
   const retry = notice?.querySelector('[data-scene-retry]');
   let stopped = false;
   let generation = 0;
-  let pending = false;
   let unmount: (() => void) | undefined;
-  let timer: ReturnType<typeof setTimeout> | undefined;
 
-  const fallback = (mode: SceneMode = $sceneMode.get()) =>
-    mode.mode === '2d' && mode.reason !== 'size' ? mode.reason : undefined;
+  const fallback = (mode: SceneMode = $sceneMode.get()) => (mode.mode === '2d' ? mode.reason : undefined);
 
   const show = () => {
     if (!notice) return;
     const reason = fallback();
-    // The notice is about the desk layout; under 900px wide the map is the view anyway.
-    notice.hidden = stopped || reason === undefined || !query.matches;
+    notice.hidden = stopped || reason === undefined;
     if (text && reason) text.textContent = NOTICE[reason];
   };
   const set = (mode: SceneMode) => {
@@ -157,15 +192,14 @@ export function startScene3d(
    * from another island's effect cleanup, and React can't unmount a root while it commits. */
   const drop = () => {
     generation++;
-    pending = false;
     const done = unmount;
     unmount = undefined;
     if (done) queueMicrotask(done);
   };
 
   const mount = () => {
+    if (!canUse3d(win, { software })) return;
     const id = ++generation;
-    pending = true;
     void mountScene(stage, load, () => stopped || id !== generation, {
       onReady: () => {
         const restored = fallback() === 'lost';
@@ -177,64 +211,41 @@ export function startScene3d(
         announce(NOTICE.lost);
       },
       onError: () => {
-        if (id === generation) {
-          pending = false;
-          unmount = undefined;
-        }
+        if (id === generation) unmount = undefined;
         set({ mode: '2d', reason: 'error' });
         announce(NOTICE.error);
       },
     }).then((done) => {
       if (id !== generation) return;
-      pending = false;
       unmount = done;
     });
   };
 
-  const apply = () => {
-    if (stopped) return;
-    if (!query.matches) {
-      // Under 900px wide the map is the view. A fallback stays until "Try 3D again".
-      drop();
-      if (fallback()) show();
-      else set({ mode: '2d', reason: 'size' });
-      return;
-    }
-    show();
-    if (fallback() || pending || unmount) return;
-    if (canUse3d(win, true)) mount();
-  };
-
-  const onChange = () => {
-    clearTimeout(timer);
-    timer = setTimeout(apply, DEBOUNCE_MS);
-  };
   const onRetry = () => {
     drop();
-    set({ mode: '2d', reason: 'size' });
-    apply();
+    set({ mode: '2d' });
+    mount();
   };
 
-  query.addEventListener('change', onChange);
   retry?.addEventListener('click', onRetry);
-  apply();
+  const cancel = whenSettled(win, mount);
 
   return () => {
     stopped = true;
-    clearTimeout(timer);
-    query.removeEventListener('change', onChange);
+    cancel();
     retry?.removeEventListener('click', onRetry);
     drop();
-    $sceneMode.set({ mode: '2d', reason: 'size' });
-    show();
+    set({ mode: '2d' });
   };
 }
 
 /**
  * `startScene3d` for the `fixtures` build: also puts `window.__scene3d` up, so the e2e test can stop
- * and restart the scene in place and read the memory each mount reports (stage-4 Task 7).
+ * and restart the scene in place and read the memory each mount reports (stage-4 Task 7). A test that sets
+ * `window.__software3d` gets 3D on phones without a GPU, as CI's machines are.
  */
-export function startScene3dWithHook(stage: HTMLElement, options: StartOptions = {}): () => void {
+export function startScene3dWithHook(stage: HTMLElement, given: StartOptions = {}): () => void {
+  const options = { software: window.__software3d === true, ...given };
   let stop = startScene3d(stage, options);
   window.__scene3d = {
     start: () => {

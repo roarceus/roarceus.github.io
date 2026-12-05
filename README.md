@@ -82,12 +82,13 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
 - **Clicking:** every object runs its `describe` in place; without JavaScript it links to the plain view.
 - **In sync:** the selection follows any command, click, or link, and `get pods -l skill=<name>` dims the
   pods that didn't use it.
-- **Phones** get the map full screen with a row of buttons, the nodes in two columns when held upright.
+- **Phones** get the cluster full screen with a row of buttons, the nodes in two columns when held upright.
   Details and the contact form open in a window over it.
-- **3D scene (behind the `cluster3d` flag):** from 900px wide with WebGL2 ([ADR 0008](docs/adr/0008-3d-at-every-size.md)), the scene loads lazily and draws
+- **3D scene (behind the `cluster3d` flag):** at every window size with WebGL2 ([ADR 0008](docs/adr/0008-3d-at-every-size.md)), the scene loads lazily and draws
   the static cluster (platforms, control plane, pods, certificate and award markers) from the same layout
   as the map, then the map fades out. The selection and the skill filter light the same objects as on the
-  map. Resizing across 900px wide switches between the scene and the map and keeps the selection. A lost
+  map. On phones it loads after the page settles, with lighter graphics and the phone's own node
+  arrangement, and keeps the selected object clear of the details window. A lost
   WebGL context or a scene that can't start shows the map with a notice and a "Try 3D again" button; a
   restored context brings the scene back. Clicking an object runs its `describe` (dragging orbits the
   camera, which stays above the ground and near the cluster; Esc or the About chip resets it), and a keyboard list of
@@ -99,7 +100,8 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
   real Kubernetes route: a `get` or `describe` reads etcd through the apiserver and what it names pulses on
   the reply, `logs` goes through a kubelet, and what kubectl answers by itself sends nothing. The kubelets,
   the control plane's included, take turns sending the apiserver a heartbeat. With reduced motion the
-  camera cuts and nothing flies. The boot comes next. Smaller screens and browsers without WebGL2 keep the 2D map.
+  camera cuts and nothing flies. The boot comes next. Browsers without WebGL2, and phones that would draw the scene in
+  software (no GPU, or one the browser won't use), keep the 2D map.
 
 Everything stays reachable without typing (clickable map, command chips, plain view), works from 320px to
 2560px, and respects reduced motion.

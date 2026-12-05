@@ -393,6 +393,7 @@ export function DetailPanel({ initial, base }: Props) {
     <section
       ref={panelRef}
       aria-label="Details"
+      data-details
       // Takes focus so Space and Page Up/Down page it (WCAG 2.1.1), and as the phone's window opens.
       // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex
       tabIndex={0}

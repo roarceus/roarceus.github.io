@@ -30,6 +30,8 @@ interface SceneMemory {
 
 declare global {
   interface Window {
+    /** Test-only, in the `fixtures` build: set before the page loads, phones draw 3D in software too. */
+    __software3d?: boolean;
     /** Test-only, in the `fixtures` build: e2e restarts the scene and reads its memory (Task 7). */
     __scene3d?: {
       start: () => void;

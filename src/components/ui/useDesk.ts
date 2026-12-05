@@ -8,6 +8,12 @@ import { useSyncExternalStore } from 'react';
 export const DESK_QUERY =
   'screen and (min-width: 56.25rem) and ((min-width: 64rem) or (min-height: 30.0625rem) or (pointer: fine))';
 
+/**
+ * Phones and tablets held upright, where the cluster's nodes stand in two columns (ADR 0008). The same query
+ * as the `upright` variant in src/styles/global.css.
+ */
+export const UPRIGHT_QUERY = '(width < 56.25rem) and (orientation: portrait)';
+
 function useMediaQuery(query: string): boolean {
   return useSyncExternalStore(
     (onChange) => {
