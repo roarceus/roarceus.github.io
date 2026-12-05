@@ -105,7 +105,6 @@
   /* Layout */
   --topbar-h: 3.5rem;
   --jumpbar-h: 3.25rem;
-  --terminal-h: 14rem;
   /* The cluster dashboard (and its top bar and footer) grows to this; text pages stay narrower. */
   --shell-wide: 120rem;
 

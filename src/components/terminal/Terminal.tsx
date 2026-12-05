@@ -69,8 +69,6 @@ const SPACE_KEEPERS = [
   '[role="option"]',
 ].join(', ');
 
-const isAtBottom = (box: HTMLElement) => box.scrollHeight - box.scrollTop - box.clientHeight <= 8;
-
 /** Opens `port-forward` targets and follows `config use-context plain`, once per entry. */
 function useActions() {
   const { entries } = useStore($terminal, { keys: ['entries'] });
@@ -99,23 +97,14 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
   const { status } = useStore($snapshot, { keys: ['status'] });
   const hydrated = useHydrated();
   const lastId = entries.at(-1)?.id;
-  // Below the one-screen layout the output scrolls. Follow it only while the reader is at the bottom;
-  // scrolled up, new output waits behind "Jump to latest". `seenId` is the newest entry they were at
-  // the bottom for.
-  const [atBottom, setAtBottom] = useState(true);
-  const [seenId, setSeenId] = useState(lastId);
-  const atBottomRef = useRef(true);
-  // Where the box was when last at the bottom, to notice a scroll up before its event arrives.
-  const bottomTopRef = useRef(0);
   const outputId = useId();
   const frameRef = useRef<HTMLDivElement>(null);
   const outputRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  // On the one-screen layout nothing scrolls (ADR 0005): the output shows only the latest result and
-  // pages it like `less`, as the concept does. Earlier commands come back with Up/Down in the input.
+  // Nothing scrolls (ADR 0005): the output shows only the latest result and pages it like `less`, as
+  // the concept does. Earlier commands come back with Up/Down in the input. Phones hide the output, and
+  // `desk` is false until hydration, so the pager waits for it.
   const desk = useDesk();
-  const deskRef = useRef(desk);
-  deskRef.current = desk;
   const last = entries.at(-1);
   const pager = usePager(outputRef, contentRef, desk, lastId);
   const pagerRef = useRef(pager);
@@ -175,53 +164,6 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
     };
   }, [desk]);
 
-  const toBottom = () => {
-    const box = outputRef.current;
-    if (!box) return;
-    box.scrollTop = box.scrollHeight;
-    bottomTopRef.current = box.scrollTop;
-  };
-
-  // Follows new output while the reader is at the bottom. Browsers send the scroll event a frame late, so
-  // a box that moved up since is a reader scrolling up, unless it's at its end (the output shrank).
-  const follow = () => {
-    const box = outputRef.current;
-    if (!box || !atBottomRef.current) return;
-    if (box.scrollTop < bottomTopRef.current - 8 && !isAtBottom(box)) return;
-    toBottom();
-  };
-
-  useEffect(() => {
-    // The one-screen layout pages the same box, so its positions mean nothing here.
-    if (desk) bottomTopRef.current = 0;
-    else follow();
-  }, [lastId, desk]);
-
-  // Streamed lines grow the output after the entry lands: keep following while at the bottom.
-  useEffect(() => {
-    const content = contentRef.current;
-    if (!content || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => {
-      if (!deskRef.current) follow();
-    });
-    observer.observe(content);
-    return () => {
-      observer.disconnect();
-    };
-  }, []);
-
-  const onScroll = () => {
-    const box = outputRef.current;
-    if (!box) return;
-    const bottom = isAtBottom(box);
-    atBottomRef.current = bottom;
-    if (bottom) bottomTopRef.current = box.scrollTop;
-    setAtBottom(bottom);
-    if (bottom) setSeenId(lastId);
-  };
-
-  const showJump = !desk && !atBottom && lastId !== seenId;
-
   return (
     <section
       aria-label="Terminal"
@@ -244,7 +186,7 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
           if (window.getSelection()?.isCollapsed === false) return;
           pager.advance();
         }}
-        className={`relative desk:flex desk:h-30 desk:flex-col phone:hidden ${desk && pager.pages > 1 ? 'desk:cursor-pointer' : ''}`}
+        className={`desk:flex desk:h-30 desk:flex-col phone:hidden ${desk && pager.pages > 1 ? 'desk:cursor-pointer' : ''}`}
       >
         {/* Paging keys on the focusable log, the way the arrow keys scroll a scroll box. */}
         {/* eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions */}
@@ -254,22 +196,18 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
           role="log"
           aria-live="off"
           aria-label="Terminal output"
-          // Takes keyboard focus so the arrow keys scroll it, or, on the one-screen layout, Page Up and
-          // Down page it (WCAG 2.1.1). Space is the document's: it pages from anywhere but a control.
+          // Takes keyboard focus so Page Up and Down page it (WCAG 2.1.1). Space is the document's: it
+          // pages from anywhere but a control.
           // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex
           tabIndex={0}
-          onScroll={onScroll}
           onKeyDown={(event) => {
             if (event.key !== ' ') pager.onKeyDown(event);
           }}
-          className="terminal-output relative flex max-h-[max(var(--terminal-h),40vh)] flex-col overflow-auto rounded-md leading-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-soft desk:h-25 desk:max-h-none desk:shrink-0 desk:overflow-hidden"
+          className="terminal-output relative flex flex-col overflow-hidden rounded-md leading-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-soft desk:h-25 desk:shrink-0"
         >
-          <div ref={contentRef} className="flex flex-col gap-3 desk:gap-0">
+          <div ref={contentRef} className="flex flex-col">
             {entries.map((entry) => (
-              <div
-                key={entry.id}
-                className={`flex flex-col gap-1 desk:gap-0 ${entry === last ? '' : 'desk:hidden'}`}
-              >
+              <div key={entry.id} className={`flex flex-col ${entry === last ? '' : 'desk:hidden'}`}>
                 <p className="font-mono text-sm whitespace-pre text-text-muted">{`$ ${echoOf(entry.input)}`}</p>
                 <ResultView result={entry.result} base={base} />
               </div>
@@ -285,18 +223,6 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
             className={`terminal-output hidden cursor-pointer self-start font-mono text-sm leading-5 whitespace-pre text-accent-soft desk:block ${focusRing}`}
           >
             {`-- more (${String(pager.page + 1)}/${String(pager.pages)}) -- Space for next page`}
-          </button>
-        )}
-        {showJump && (
-          <button
-            type="button"
-            onClick={() => {
-              toBottom();
-              outputRef.current?.focus();
-            }}
-            className={`${button('secondary')} absolute right-2 bottom-2`}
-          >
-            Jump to latest
           </button>
         )}
       </div>

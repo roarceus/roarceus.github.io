@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-04_
+_Last updated: 2026-12-05_
 
 ## Current stage
 
@@ -14,11 +14,12 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md), which lists wh
   differs and which PR fixes it: [gap audit](plans/concept-gap-audit.md).
 - **Done:** 4a, 4b, 4c, P1 to P6a of 4c+, and two parts of P6b, the phone view
   ([ADR 0008](adr/0008-3d-at-every-size.md)): the upright map (#176, shipped in #178) and the phone page with
-  its details window (#177, #179, shipped in #180). **In review:** 3D on that page (#151).
+  its details window (#177, #179, shipped in #180), and 3D on that page (#151, shipped in #182).
+  **In progress:** removing the terminal's unused scrolling code (#181), the last of P6b.
 
 ## Next steps
 
-1. The rest of P6b (#181), then #105, #106, #107, #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
+1. #181, then #105, #106, #107, #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
 2. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
 ## Open questions
@@ -43,6 +44,11 @@ preview stop`. After a Markdown plugin change: `pnpm exec astro build --force`.
 - **Motion tests:** the config emulates reduced motion, so call `emulateMedia`. Wait for
   `__scene3d.gliding()` to be false, not `moving()`; freeze time (`page.clock`) to catch things mid-flight.
   2D tests are in `dashboard.spec.ts` (`webgl: false`), 3D in `scene3d.spec.ts`. The browser pane pauses 3D.
+- **Software WebGL:** Playwright's headless Chromium always draws WebGL in SwiftShader, so e2e tests that need
+  phone 3D set `window.__software3d = true` with `addInitScript` (the fixtures build reads it). lhci uses the
+  installed Chrome, which has a GPU here but not in CI: measure software graphics with
+  `--settings.chromeFlags="--use-angle=swiftshader --enable-unsafe-swiftshader"`.
+- **Logs:** write logs and scripts to the session scratchpad; e2e wipes `test-results/`.
 - **Scene:** two 2D maps (wide, upright; CSS shows one), so e2e locators need `:visible`, or `="wide"` under
   3D. OrbitControls reports a press as over after our click handler, so `onPick` ends the drag itself. A pod
   with no node bobs, so the loop never rests while one exists (none today).
