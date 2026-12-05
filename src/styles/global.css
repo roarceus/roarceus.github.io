@@ -90,11 +90,16 @@
 }
 
 /*
- * The one-screen desktop dashboard: a screen at least 900px wide, the concept's breakpoint (ADR 0008).
+ * The one-screen desktop dashboard: a screen at least 900px wide, the concept's breakpoint (ADR 0008),
+ * except phones on their side (932x430), which are touch screens under 481px tall and
+ * 1024px wide.
  * Zoom shrinks the CSS viewport, so 200% zoom on 1280x800 gets the narrow page. Screen only: printing
  * keeps the normal flow and the footer.
  */
-@custom-variant desk (@media screen and (min-width: 56.25rem));
+@custom-variant desk (@media screen and (min-width: 56.25rem) and ((min-width: 64rem) or (min-height: 30.0625rem) or (pointer: fine)));
+
+/* Every other screen: the phone page, which is the cluster full screen (ADR 0008). */
+@custom-variant phone (@media screen and (not ((min-width: 56.25rem) and ((min-width: 64rem) or (min-height: 30.0625rem) or (pointer: fine)))));
 
 /* Phones and tablets held upright, where the nodes stand in two columns (ADR 0008). */
 @custom-variant upright (@media (width < 56.25rem) and (orientation: portrait));
@@ -102,7 +107,7 @@
 @layer base {
   /* A page that fills the window (BaseLayout `fill`): the top bar, then main takes the rest, and the
      parts inside scroll in their own boxes. dvh follows mobile browser bars; vh is the fallback. */
-  @variant desk {
+  @media screen {
     /* The concept's body type, on the dashboard only: content pages keep 16px for reading. */
     body[data-shell='fill'] {
       display: flex;
@@ -112,6 +117,10 @@
       min-height: 35rem;
       font-size: 0.875rem;
       line-height: 1.5;
+
+      @variant phone {
+        min-height: 20rem;
+      }
     }
 
     @supports (height: 100dvh) {

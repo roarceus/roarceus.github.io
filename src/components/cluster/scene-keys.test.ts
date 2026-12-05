@@ -1,15 +1,20 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { $panel } from '@/lib/state/panel';
+import { DESK_QUERY } from '@/components/ui/useDesk';
+import { $panel, $panelOpen } from '@/lib/state/panel';
 import { $sceneFilter } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
 
 import { startSceneKeys } from './scene-keys';
 
 let stop: () => void;
+let desk = true;
 
 beforeEach(() => {
+  desk = true;
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: desk && query === DESK_QUERY }));
+  $panelOpen.set(true);
   const input = document.createElement('input');
   input.id = 'cmd';
   const form = document.createElement('form');
@@ -17,7 +22,6 @@ beforeEach(() => {
   message.id = 'message';
   form.append(message);
   document.body.replaceChildren(input, form);
-  history.replaceState(null, '', '/?run=kubectl+describe+pod+asktrace&x=1');
   $sceneFilter.set(undefined);
   $panel.set({ target: { kind: 'pod', name: 'asktrace' }, id: 1 });
   $selection.set({ kind: 'pod', name: 'asktrace' });
@@ -26,6 +30,7 @@ beforeEach(() => {
 
 afterEach(() => {
   stop();
+  vi.unstubAllGlobals();
 });
 
 const press = (selector = 'body', init: KeyboardEventInit = {}) => {
@@ -34,18 +39,42 @@ const press = (selector = 'body', init: KeyboardEventInit = {}) => {
 };
 
 describe('startSceneKeys', () => {
-  it('goes home on Esc, from the prompt too, and drops run from the URL', () => {
+  it('goes home on Esc, from the prompt too', () => {
     press('#cmd');
     expect($selection.get()).toBeUndefined();
-    expect(window.location.search).toBe('?x=1');
   });
 
-  it('clears only the filter when there is one, so the URL keeps its view', () => {
+  it('clears only the filter when there is one, so the panel keeps its view', () => {
     $sceneFilter.set({ skill: 'go' });
     press();
     expect($sceneFilter.get()).toBeUndefined();
     expect($selection.get()).toBeDefined();
-    expect(window.location.search).toContain('run=');
+    expect($panelOpen.get()).toBe(true);
+  });
+
+  it('on phones, closes the details window first, then clears the filter', () => {
+    desk = false;
+    $sceneFilter.set({ skill: 'go' });
+    press();
+    expect($panelOpen.get()).toBe(false);
+    expect($sceneFilter.get()).toEqual({ skill: 'go' });
+    press();
+    expect($sceneFilter.get()).toBeUndefined();
+  });
+
+  it('clears the filter with its button, for screens without an Esc key', () => {
+    const button = document.createElement('button');
+    button.dataset.clearFilter = '';
+    const heading = document.createElement('h1');
+    heading.id = 'cluster-heading';
+    heading.tabIndex = -1;
+    document.body.append(button, heading);
+    $sceneFilter.set({ skill: 'go' });
+    button.click();
+    expect($sceneFilter.get()).toBeUndefined();
+    // The button hides itself, so focus moves on.
+    expect(document.activeElement).toBe(heading);
+    expect($panel.get()).toBeDefined();
   });
 
   it('leaves Esc alone in a form, so a drafted message survives', () => {

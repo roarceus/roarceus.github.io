@@ -1,21 +1,32 @@
+import { DESK_QUERY } from '@/components/ui/useDesk';
+import { $panelOpen, closePanel } from '@/lib/state/panel';
 import { escapeScene } from '@/lib/state/run';
-
-import { urlWith } from './deep-link';
+import { $sceneFilter } from '@/lib/state/scene';
 
 /**
  * Esc on the dashboard (concept behavior inventory §4): clears the skill filter, else goes back to the
- * about view and the home camera. No command runs, so the URL drops its `?run=` here. A form keeps its
- * Esc, so a drafted message isn't lost. Returns a function that stops it.
+ * about view and the home camera. On phones it closes the details window first. A form keeps its Esc, so a
+ * drafted message isn't lost. The phone's "Clear" button clears the filter too. Returns a function that
+ * stops it.
  */
 export function startSceneKeys(): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     if (event.target instanceof Element && event.target.closest('form')) return;
-    if (escapeScene() === 'home') window.history.replaceState(window.history.state, '', urlWith(undefined));
+    if ($panelOpen.get() && !window.matchMedia(DESK_QUERY).matches) closePanel();
+    else escapeScene();
   };
+  const onClick = (event: MouseEvent) => {
+    if (!(event.target instanceof Element) || !event.target.closest('[data-clear-filter]')) return;
+    $sceneFilter.set(undefined);
+    // The button hides with the filter, which would drop keyboard focus.
+    document.getElementById('cluster-heading')?.focus();
+  };
+  document.addEventListener('click', onClick);
   document.addEventListener('keydown', onKeyDown);
   return () => {
     document.removeEventListener('keydown', onKeyDown);
+    document.removeEventListener('click', onClick);
   };
 }

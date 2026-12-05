@@ -226,9 +226,9 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
   return (
     <section
       aria-label="Terminal"
-      className="flex flex-col gap-3 rounded-lg border border-border bg-surface-2 p-4 desk:gap-2 desk:rounded-none desk:border-x-0 desk:border-b-0 desk:bg-surface-1 desk:px-4 desk:pt-2.5 desk:pb-3"
+      className="flex flex-col gap-2 border-t border-border bg-surface-1 px-4 pt-2.5 pb-3 phone:px-2 phone:py-2"
     >
-      {/* On phones the bottom sheet (the detail panel island) shows the output instead. On the
+      {/* On phones only the buttons show; the details window has the output. On the
           one-screen layout this is the concept's 120px box: the latest result, its echo first, and a
           last line for `-- more (i/n) -- Space for next page`. It keeps that height whatever it holds,
           so running a command never resizes the scene above. CSS (`desk:`) switches the layout, so the
@@ -245,7 +245,7 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
           if (window.getSelection()?.isCollapsed === false) return;
           pager.advance();
         }}
-        className={`relative max-md:hidden desk:flex desk:h-30 desk:flex-col ${desk && pager.pages > 1 ? 'desk:cursor-pointer' : ''}`}
+        className={`relative desk:flex desk:h-30 desk:flex-col phone:hidden ${desk && pager.pages > 1 ? 'desk:cursor-pointer' : ''}`}
       >
         {/* Paging keys on the focusable log, the way the arrow keys scroll a scroll box. */}
         {/* eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions */}
@@ -316,17 +316,17 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
         </div>
       )}
       {/* The concept's prompt row: `$` and a full-width input, nothing else. */}
-      <div className="min-h-11">{hydrated && <TerminalInput build={build} base={base} />}</div>
+      <div className="min-h-11 phone:hidden">{hydrated && <TerminalInput build={build} base={base} />}</div>
       <nav aria-label="Commands">
         <ul
           role="list"
-          className="flex [scrollbar-width:none] gap-1.5 overflow-x-auto md:flex-wrap md:overflow-visible"
+          className="flex [scrollbar-width:none] gap-1.5 overflow-x-auto desk:flex-wrap desk:overflow-visible"
         >
           {chips.map(({ label, command }) => (
             <li key={command} className="shrink-0">
               <RunLink run={`kubectl ${command}`} base={base} source="chip" className={commandChip()}>
                 <span className="font-sans text-hint leading-tight font-medium text-text">{label}</span>{' '}
-                <span className="font-mono text-chip text-text-muted">{`kubectl ${command}`}</span>
+                <span className="font-mono text-chip text-text-muted phone:hidden">{`kubectl ${command}`}</span>
               </RunLink>
             </li>
           ))}

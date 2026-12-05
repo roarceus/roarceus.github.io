@@ -12,13 +12,13 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md), which lists wh
 - **Direction ([ADR 0007](adr/0007-concept-is-the-design.md)):** match `docs/concepts/cluster-3d-concept.html`
   exactly, with a few exceptions. What it does: [inventory](plans/concept-behavior-inventory.md); what
   differs and which PR fixes it: [gap audit](plans/concept-gap-audit.md).
-- **Done:** 4a, 4b, 4c, and P1 to P6a of 4c+ (P6a, small desktop windows: #175). **In progress:** P6b, the phone
-  view ([ADR 0008](adr/0008-3d-at-every-size.md)), in three PRs: the upright map (#176), the phone page and its
-  window (#177), then 3D on it (#151).
+- **Done:** 4a, 4b, 4c, P1 to P6a of 4c+, and the first part of P6b, the upright map (#176, shipped in #178).
+  **In progress:** the rest of P6b, the phone view ([ADR 0008](adr/0008-3d-at-every-size.md)): the phone page
+  and its details window (#177, #179, in review in #180), then 3D on it (#151).
 
 ## Next steps
 
-1. P6b (#176, #177, #151), then #105, #106, #107, #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
+1. P6b (#151, #181), then #105, #106, #107, #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
 2. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
 ## Open questions
@@ -52,7 +52,7 @@ preview stop`. After a Markdown plugin change: `pnpm exec astro build --force`.
 
 ## Known issues
 
-- Locally, WebKit's process rarely dies in no-JS tests (#176). At 320x640 the contact error needs a scroll (P6).
+- Locally, WebKit's process rarely dies in no-JS tests (#176).
 - Dependabot alert 2 (critical, dev only): cross-spawn; Renovate's #138 fixes it.
 - Map pods are under 24px at 1024x700 and on phones (WCAG 2.5.8's equivalent-control exception). The 3D
   ground is greyer than the concept's (#109).

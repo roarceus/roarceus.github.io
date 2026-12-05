@@ -41,11 +41,14 @@ export function pageBreaks(blocks: Block[], height: number, scrollHeight: number
 
 function pageStarts(box: HTMLElement, content: HTMLElement | null, line: number): number[] {
   const blocks = content
-    ? [...content.children].map((child) => {
-        const el = child as HTMLElement;
-        const top = el.offsetTop - content.offsetTop;
-        return { top, bottom: top + el.offsetHeight };
-      })
+    ? [...content.children]
+        // The contact form pages between its fields, so none is cut in half.
+        .flatMap((child) => (child instanceof HTMLFormElement ? [...child.children] : [child]))
+        .map((child) => {
+          const el = child as HTMLElement;
+          const top = el.offsetTop - content.offsetTop;
+          return { top, bottom: top + el.offsetHeight };
+        })
     : [];
   return pageBreaks(blocks, box.clientHeight, box.scrollHeight, line);
 }
@@ -55,7 +58,7 @@ const isEditable = (target: EventTarget): boolean =>
   (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 
 /**
- * Pages a box that must never scroll (ADR 0005: nothing scrolls on the one-screen layout). The box
+ * Pages a box that must never scroll (ADR 0005, ADR 0008). The box
  * clips its content (overflow hidden) and the pager moves `scrollTop` a page at a time, like `less`.
  * A part of the next page that shows below a page break is clipped, so each page shows whole blocks
  * or whole lines. `resetKey` changing (a new result or item) goes back to page 1; content that grows

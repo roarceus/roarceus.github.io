@@ -1,35 +1,25 @@
 ---
 // `/` (SPEC §4, design doc §4.6). Production shows the pre-rendered hero until the cluster dashboard
 // is ready (flag `clusterDashboard`, off in production). With the flag on:
-// - 768px and up: hero line, cluster stage, detail panel, and docked terminal, stacked (until #151).
 // - From 900px wide (the `desk` variant, ADR 0008): one screen, no page scroll, the concept's grid
 //   (inventory §8): the scene beside a 360px panel, the terminal full width underneath; the footer becomes a status
 //   line under the panel. The panes form one full-bleed grid split by 1px lines (#141): no gaps, no
 //   rounded corners, no outer padding. The name and role move into the top bar, as in the concept.
-// - Phones: the plain layout first, with a "Launch cluster" link to #cluster. CSS :target opens
-//   cluster mode (stage, bottom sheet, chip bar) without JavaScript; Back or the browser's back
-//   button leaves it.
+// - Every other screen (the `phone` variant): the map full screen, my name over it, and a row of buttons, with
+//   no page scroll. The panel is a window over the map, closed until something is tapped.
 import ClusterStage from '@/components/cluster/ClusterStage.astro';
 import DetailPanel from '@/components/cluster/DetailPanel.astro';
-import BottomSheet from '@/components/layout/BottomSheet.astro';
 import HomeHero from '@/components/plain/HomeHero.astro';
 import TerminalDock from '@/components/terminal/TerminalDock.astro';
-import Button from '@/components/ui/Button.astro';
-import { focusRing, target } from '@/components/ui/recipes';
-import StatusPill from '@/components/ui/StatusPill.astro';
 import { buildInfo } from '@/config/build-info';
 import { isEnabled } from '@/config/features';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { panelView } from '@/lib/commands/panel';
-import { getCluster, getExperience, getProfile, getSnapshot } from '@/lib/content/queries';
+import { getProfile, getSnapshot } from '@/lib/content/queries';
 import { url } from '@/lib/utils/url';
 
 const dashboard = isEnabled('clusterDashboard');
 const { data: profile } = await getProfile();
-const cluster = dashboard ? await getCluster() : undefined;
-// The phone home lists the roles on live nodes.
-const liveNodes = cluster?.nodes.filter((node) => !node.cordoned) ?? [];
-const onMap = new Set(liveNodes.map((node) => node.name));
 // The terminal's data file, content-hashed (stage-3 design §5.1); preloaded so the first command
 // doesn't wait on it.
 const terminal = dashboard
@@ -39,14 +29,13 @@ const snapshotHref = terminal && url(`cluster.${terminal.hash}.json`);
 // The detail panel opens on the about view (`cluster-info`, #143) with nothing selected, built from the
 // snapshot it reads after hydration.
 const panel = terminal && panelView(terminal.snapshot, undefined);
-const roles = dashboard ? (await getExperience()).filter(({ data }) => onMap.has(data.node)) : [];
 ---
 
 <BaseLayout person view="cluster" wide={dashboard} fill={dashboard}>
   {snapshotHref && <link slot="head" rel="preload" as="fetch" crossorigin="anonymous" href={snapshotHref} />}
   <!-- The one-screen layout's title, in the top bar (#141). Only one h1 is ever displayed: this one on
-       desk, the dashboard's title row or the phone layout's below it. The role truncates to fit. -->
-  {cluster && terminal && (
+       desk, or the one over the map (ClusterStage) on phones. The role truncates to fit. -->
+  {terminal && (
     <div slot="top-bar" class="hidden min-w-0 items-center gap-3 desk:flex">
       <h1 class="shrink-0 text-base font-semibold text-text">{profile.name}</h1>
       <p data-top-role title={profile.title} class="min-w-0 truncate text-sm text-text-muted">
@@ -54,97 +43,31 @@ const roles = dashboard ? (await getExperience()).filter(({ data }) => onMap.has
       </p>
     </div>
   )}
-  {cluster === undefined || terminal === undefined ? (
+  {terminal === undefined ? (
     <main id="main">
       <HomeHero />
     </main>
   ) : (
-    <main
-      id="main"
-      class="dashboard mx-auto w-full max-w-(--shell-wide) px-4 py-6 sm:px-8 sm:py-8 desk:flex desk:max-w-none desk:flex-col desk:px-0 desk:py-0"
-    >
-      <div data-mobile-home class="flex flex-col gap-6 md:hidden">
-        <div class="flex flex-col gap-3">
-          <h1 class="text-[length:var(--text-display-fluid)] leading-tight font-semibold tracking-tight text-text">
-            {profile.name}
-          </h1>
-          <p class="text-lg text-text">{profile.title}</p>
-          <p class="flex flex-wrap items-center gap-x-3 gap-y-2 font-mono text-sm text-text-muted">
-            <span>{profile.location}</span>
-            {profile.openToWork && <StatusPill status="running" label="Open to work" />}
-          </p>
-        </div>
-        <Button variant="primary" href="#cluster">
-          Launch cluster
-        </Button>
-        <section aria-labelledby="mobile-experience" class="flex flex-col gap-3">
-          <h2 id="mobile-experience" class="font-mono text-sm text-text-muted">
-            experience
-          </h2>
-          <ul role="list" aria-label="Experience" class="flex flex-col gap-3">
-            {roles.map(({ data }) => (
-              <li class="rounded-lg border border-border bg-surface-1 p-4">
-                <p class="font-semibold text-text">{data.role}</p>
-                <p class="text-text-muted">{data.org}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <a
-          href={url('plain/')}
-          class:list={['link self-start font-mono text-sm', target, 'inline-flex items-center']}
-        >
-          Full portfolio
-        </a>
-      </div>
-
-      <div
-        id="cluster"
-        class="cluster-view flex flex-col gap-4 max-md:hidden max-md:target:flex desk:grid desk:min-h-0 desk:flex-1 desk:grid-cols-[minmax(0,1fr)_22.5rem] desk:grid-rows-[minmax(0,1fr)_auto] desk:gap-0"
-      >
-        <div class="flex items-center justify-between gap-3 md:hidden">
-          <p class="font-mono text-sm text-text-muted">sohan-cluster</p>
-          <a
-            href={url()}
-            class:list={[
-              'link inline-flex items-center rounded-md px-2 font-mono text-sm',
-              target,
-              focusRing,
-            ]}
-          >
-            Back
-          </a>
-        </div>
-        <div class="flex flex-col gap-1 desk:hidden">
-          <!-- Only one h1 is ever displayed: this one, the top bar's on desk, or the phone layout's when
-               cluster mode is closed. -->
-          <h1 class="text-[length:var(--text-h2-fluid)] leading-tight font-semibold text-text">
-            {profile.name}
-          </h1>
-          <p class="flex flex-wrap items-center gap-x-3 gap-y-2 text-text-muted">
-            <span>
-              {profile.title}, {profile.location}
-            </span>
-            {profile.openToWork && <StatusPill status="running" label="Open to work" />}
-          </p>
-        </div>
-        <ClusterStage snapshot={terminal.snapshot} class="desk:col-start-1 desk:row-start-1" />
-        <!-- From 900px wide the panel sits beside the scene, above the full-width terminal (the concept's grid). -->
+    <main id="main" class="flex flex-col">
+      <div class="grid min-h-0 flex-1 grid-cols-1 desk:grid-cols-[minmax(0,1fr)_22.5rem] desk:grid-rows-[minmax(0,1fr)_auto] phone:grid-rows-[minmax(0,1fr)_auto]">
+        <ClusterStage
+          snapshot={terminal.snapshot}
+          person={profile}
+          class="desk:col-start-1 desk:row-start-1 phone:col-start-1 phone:row-start-1"
+        />
+        <!-- On desk the panel sits beside the scene, above the full-width terminal (the concept's grid). On
+             phones it is a window in the map's own cell. -->
         <div
           data-panel-column
           class:list={[
-            'desk:col-start-2 desk:row-start-1 desk:flex desk:min-h-0 desk:flex-col desk:border-l desk:border-border desk:bg-surface-1',
+            'desk:col-start-2 desk:row-start-1 desk:flex desk:min-h-0 desk:flex-col desk:border-l desk:border-border phone:contents',
             !panel && 'hidden',
           ]}
         >
-          {panel && (
-            <BottomSheet class="desk:flex desk:min-h-0 desk:flex-1 desk:flex-col">
-              <DetailPanel view={panel} />
-            </BottomSheet>
-          )}
+          {panel && <DetailPanel view={panel} />}
         </div>
         {terminal && snapshotHref && (
-          <div class="desk:col-span-2 desk:col-start-1 desk:row-start-2">
+          <div class="min-w-0 desk:col-span-2 desk:col-start-1 desk:row-start-2">
             <TerminalDock snapshot={terminal.snapshot} snapshotHref={snapshotHref} />
           </div>
         )}
@@ -152,10 +75,3 @@ const roles = dashboard ? (await getExperience()).filter(({ data }) => onMap.has
     </main>
   )}
 </BaseLayout>
-
-<style>
-  /* In cluster mode the phone's plain layout steps aside. */
-  .dashboard:has(#cluster:target) [data-mobile-home] {
-    display: none;
-  }
-</style>

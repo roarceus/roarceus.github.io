@@ -9,7 +9,7 @@ import { DESK_QUERY } from '@/components/ui/useDesk';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import { panelView, type PanelView } from '@/lib/commands/panel';
 import type { PanelTarget } from '@/lib/commands/types';
-import { $panel } from '@/lib/state/panel';
+import { $panel, $panelOpen } from '@/lib/state/panel';
 import { printToTerminal, runCommand, seedTerminal, setRunContext } from '@/lib/state/run';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 import { $terminal } from '@/lib/state/terminal';
@@ -22,10 +22,10 @@ const view = panelView(SNAPSHOT, undefined);
 if (!view) throw new Error('no about view');
 const INITIAL: PanelView = view;
 
-/** Which media queries match: the one-screen layout (`desk`) and phones (below 768px). */
-function media({ desk = false, phone = false }: { desk?: boolean; phone?: boolean }) {
+/** The one-screen layout, or the phone page. */
+function media({ desk }: { desk: boolean }) {
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query === DESK_QUERY ? desk : query.includes('max-width') ? phone : false,
+    matches: desk && query === DESK_QUERY,
     media: query,
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
@@ -43,7 +43,8 @@ beforeEach(() => {
   $terminal.set({ entries: [], history: [], announcement: '' });
   $panel.set(undefined);
   $snapshot.set({ status: 'ready', data: SNAPSHOT });
-  media({});
+  $panelOpen.set(false);
+  media({ desk: true });
 });
 
 afterEach(() => {
@@ -360,10 +361,6 @@ describe('DetailPanel', () => {
   });
 
   describe('on the one-screen desktop layout', () => {
-    beforeEach(() => {
-      media({ desk: true });
-    });
-
     it('pages long details instead of scrolling, and a new item opens on page 1', () => {
       setup();
       const box = screen.getByTestId('panel-pages');
@@ -408,9 +405,66 @@ describe('DetailPanel', () => {
     });
   });
 
-  describe('on phones, in the bottom sheet', () => {
+  describe('on phones, in its window', () => {
+    let opener: HTMLButtonElement;
+
     beforeEach(() => {
-      media({ phone: true });
+      media({ desk: false });
+      opener = document.createElement('button');
+      const heading = document.createElement('h1');
+      heading.id = 'cluster-heading';
+      heading.tabIndex = -1;
+      document.body.append(opener, heading);
+    });
+
+    afterEach(() => {
+      document.body.replaceChildren();
+    });
+
+    const details = () => screen.getByRole('region', { name: 'Details' });
+    const close = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    };
+
+    it('takes focus as it opens, and gives it back to what opened it', async () => {
+      setup();
+      opener.focus();
+      await run('kubectl cluster-info');
+      expect(document.activeElement).toBe(details());
+      close();
+      expect($panelOpen.get()).toBe(false);
+      expect(document.activeElement).toBe(opener);
+    });
+
+    it('gives focus to the cluster heading when what opened it cannot take it', async () => {
+      setup();
+      await run('kubectl describe pod asktrace');
+      opener.focus();
+      await run('kubectl top skills');
+      expect(document.activeElement).toBe(details());
+      opener.remove();
+      close();
+      expect(document.activeElement?.id).toBe('cluster-heading');
+    });
+
+    it('leaves focus on a control inside it', async () => {
+      setup();
+      await run('kubectl describe pod asktrace');
+      const link = screen.getAllByRole('link')[0];
+      link?.focus();
+      act(() => {
+        printToTerminal('kubectl apply -f contact.yaml', [{ text: 'contactmessage.v1/sohan created' }]);
+      });
+      expect(document.activeElement).not.toBe(details());
+    });
+
+    it('pages long details', () => {
+      setup();
+      size(screen.getByTestId('panel-pages'), 250);
+      select('pod', 'asktrace');
+      expect(screen.getByText('1 / 3')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+      expect(screen.getByText('2 / 3')).toBeTruthy();
     });
 
     it('keeps the about view until a command runs, then shows the latest result', async () => {
@@ -449,7 +503,7 @@ describe('DetailPanel', () => {
       expect(screen.getByRole('heading', { name: 'askTRACE' })).toBeTruthy();
     });
 
-    it('shows the contact manifest in the sheet, not the terminal echo', async () => {
+    it('shows the contact manifest in the window, not the terminal echo', async () => {
       setup();
       await actAsync(() => {
         void runCommand('kubectl apply -f contact.yaml', 'chip');

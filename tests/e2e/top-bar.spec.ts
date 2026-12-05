@@ -2,6 +2,7 @@ import {
   expectNoHorizontalOverflow,
   expectNoSeriousA11yViolations,
   expectTappable,
+  finishLoading,
   MIN_TARGET,
 } from '../support/checks';
 import { expect, test } from '../support/fixtures';
@@ -91,6 +92,7 @@ test('fits on one row at 360px @dashboard', async ({ page }) => {
     const nav = await page.getByRole('navigation', { name: 'Site' }).boundingBox();
     const home = await page.getByRole('banner').getByRole('link').first().boundingBox();
     expect(nav?.y ?? 0, path).toBeLessThan((home?.y ?? 0) + (home?.height ?? 0));
+    await finishLoading(page);
   }
 });
 

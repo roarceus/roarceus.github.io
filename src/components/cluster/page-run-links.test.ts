@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import { setRunContext } from '@/lib/state/run';
@@ -11,13 +11,6 @@ import { startPageRunLinks } from './page-run-links';
 
 let stop: () => void = () => undefined;
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-
-function phone(matches: boolean) {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: matches && query.includes('max-width'),
-    media: query,
-  }));
-}
 
 function contactLink(): HTMLAnchorElement {
   const link = document.createElement('a');
@@ -39,14 +32,12 @@ beforeEach(() => {
   $terminal.set({ entries: [], history: [], announcement: '' });
   $selection.set(undefined);
   $snapshot.set({ status: 'ready', data: SNAPSHOT });
-  phone(false);
   stop = startPageRunLinks();
 });
 
 afterEach(() => {
   stop();
   document.body.replaceChildren();
-  vi.unstubAllGlobals();
 });
 
 describe('startPageRunLinks', () => {
@@ -64,11 +55,6 @@ describe('startPageRunLinks', () => {
       expect(click(contactLink(), init).defaultPrevented).toBe(false);
     },
   );
-
-  it('keeps the link on phones, where the plain view is the page', () => {
-    phone(true);
-    expect(click(contactLink()).defaultPrevented).toBe(false);
-  });
 
   it('ignores links without data-run, and stops when asked', () => {
     const plain = document.createElement('a');

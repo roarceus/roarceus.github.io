@@ -58,13 +58,16 @@ describe('startMapSync', () => {
     const label = document.createElement('p');
     label.dataset.mapFilter = '';
     label.hidden = true;
+    const name = document.createElement('span');
+    name.dataset.mapFilterSkill = '';
+    label.append('skill=', name);
     const root = map();
     section.append(label, root);
     const stop = startMapSync(root);
     $sceneFilter.set({ skill: 'kafka' });
     expect(flagged(root, 'data-dimmed')).toEqual(['pod:deployment-gating-bot']);
     expect(root.getAttribute('data-filter')).toBe('kafka');
-    expect(label.textContent).toBe('label selector: skill=kafka  (Esc to clear)');
+    expect(label.textContent).toBe('skill=kafka');
     expect(label.hidden).toBe(false);
     $sceneFilter.set({ skill: 'argo cd' });
     expect(flagged(root, 'data-dimmed')).toEqual(['pod:asktrace']);
