@@ -679,7 +679,7 @@ Starts with a short proposal (interior layout and panel views) and waits for my 
 - [x] **State and commands:** `$insidePod` (the plan's `$sceneLevel`); `exec`, `exit`, `decode`, `get configmap|secret|service`,
       `get events --for`, `describe svc`; any other command leaves the pod; `?run=` refuses `exec` and
       `exit`; the suggestion list gains `exec -it asktrace -- sh` (TDD).
-- [ ] **Verify:** `pnpm check`, e2e, budgets, README, gap audit.
+- [x] **Verify:** `pnpm check`, e2e, budgets, README, gap audit.
 
 ### Task 10: Interior commands and parser (#106)
 

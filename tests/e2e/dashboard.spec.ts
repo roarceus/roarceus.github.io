@@ -358,8 +358,9 @@ test.describe('terminal @dashboard', () => {
       await input.fill(line);
       await input.press('Enter');
     };
-    const shown = (text: string | RegExp) =>
-      terminal.getByText(text, { exact: true }).filter({ visible: true });
+    // The log, not the live region that repeats the last line for screen readers.
+    const log = terminal.getByRole('log', { name: 'Terminal output' });
+    const shown = (text: string | RegExp) => log.getByText(text, { exact: true }).filter({ visible: true });
 
     await type('kubectl exec -it asktrace -- sh');
     await expect(shown('Defaulted container "main" in pod "asktrace"')).toBeVisible();
