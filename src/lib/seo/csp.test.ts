@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
-import { auditCsp, cspDirectives, hoistCspMeta } from './csp';
+import { auditCsp, cspDirectives, hoistCspMeta, scriptHash } from './csp';
 
 const ENDPOINT = 'https://api.web3forms.com/submit';
 const sha = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
@@ -22,6 +22,12 @@ function page({
 } = {}) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">${first}<meta http-equiv="content-security-policy" content="${policy}">${head}<script>${LOADER}</script><style>${STYLE}</style></head><body>${body}</body></html>`;
 }
+
+describe('scriptHash', () => {
+  it("gives the hash Astro's scriptDirective takes for an inline script we write ourselves", () => {
+    expect(`'${scriptHash(LOADER)}'`).toBe(sha(LOADER));
+  });
+});
 
 describe('cspDirectives', () => {
   it('lists every directive except script-src and style-src, which Astro adds with hashes', () => {

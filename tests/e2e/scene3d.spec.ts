@@ -1063,6 +1063,97 @@ test.describe('3D scene loader @dashboard', () => {
     });
   });
 
+  test.describe('until 3D is ready (#185)', () => {
+    /**
+     * From before the first paint until the scene is ready, notes every frame on which a 2D map shows
+     * (`window.saw2d`), so a flash of the map between first paint and 3D fails.
+     */
+    const watchForMap = (page: Page) =>
+      page.addInitScript(() => {
+        const seen: string[] = [];
+        const watch = { seen, frames: 0 };
+        Object.assign(window, { saw2d: watch });
+        const sample = () => {
+          if (document.querySelector('[data-renderer="webgl"]')) return;
+          // Nothing is painted until every stylesheet in the head has loaded (they block rendering): from
+          // then on, no map may show.
+          const links = [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')];
+          if (links.length === 0 || links.some((link) => link.sheet === null)) {
+            requestAnimationFrame(sample);
+            return;
+          }
+          watch.frames += 1;
+          for (const map of document.querySelectorAll<SVGElement>('[data-cluster-map]')) {
+            const box = map.getBoundingClientRect();
+            if (box.width > 0 && getComputedStyle(map).visibility === 'visible') {
+              seen.push(`${map.dataset.clusterMap ?? ''}@${String(Math.round(performance.now()))}ms`);
+            }
+          }
+          requestAnimationFrame(sample);
+        };
+        requestAnimationFrame(sample);
+      });
+    /** The maps seen after the first paint, and how many frames were checked (none would prove nothing). */
+    const saw2d = (page: Page) =>
+      page.evaluate(
+        () =>
+          (window as Window & { saw2d?: { seen: string[]; frames: number } }).saw2d ?? {
+            seen: ['no sampler'],
+            frames: 0,
+          },
+      );
+
+    for (const viewport of [
+      { width: 1280, height: 800 },
+      { width: 390, height: 844 },
+    ]) {
+      test(`never shows the 2D map before 3D at ${String(viewport.width)}x${String(viewport.height)}`, async ({
+        page,
+      }) => {
+        await watchForMap(page);
+        await drawn(page, viewport);
+        const { seen, frames } = await saw2d(page);
+        expect(seen).toEqual([]);
+        expect(frames).toBeGreaterThan(0);
+      });
+    }
+
+    test('shows the map from the first paint without WebGL2', async ({ page }) => {
+      await page.addInitScript(() => {
+        Reflect.deleteProperty(window, 'WebGL2RenderingContext');
+      });
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto('./');
+      expect(await page.evaluate(() => document.documentElement.hasAttribute('data-hold3d'))).toBe(false);
+      await expect(page.locator('[data-cluster-map="wide"]')).toBeVisible();
+    });
+
+    test('shows the map after 6 seconds if 3D never arrives', async ({ page }) => {
+      await page.clock.install();
+      // The chunk is asked for and never answered.
+      await page.route(SCENE_CHUNK, () => undefined);
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto('./');
+      const map = page.locator('[data-cluster-map="wide"]');
+      await expect(map).toBeHidden();
+      await page.clock.runFor(5000);
+      await expect(map).toBeHidden();
+      await page.clock.runFor(1000);
+      await expect(map).toBeVisible();
+    });
+
+    test('shows the map without JavaScript', async ({ browser }) => {
+      const context = await browser.newContext({
+        javaScriptEnabled: false,
+        viewport: { width: 1280, height: 800 },
+      });
+      const page = await context.newPage();
+      await page.goto('./');
+      await expect(page.locator('[data-cluster-map="wide"]')).toBeVisible();
+      await context.close();
+    });
+  });
+
   test.describe('when the chunk fails to load', () => {
     test.use({
       expectedConsoleError:

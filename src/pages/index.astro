@@ -9,6 +9,7 @@
 //   no page scroll. The panel is a window over the map, closed until something is tapped.
 import ClusterStage from '@/components/cluster/ClusterStage.astro';
 import DetailPanel from '@/components/cluster/DetailPanel.astro';
+import { HOLD_SCRIPT } from '@/components/cluster/scene3d/hold';
 import HomeHero from '@/components/plain/HomeHero.astro';
 import TerminalDock from '@/components/terminal/TerminalDock.astro';
 import { buildInfo } from '@/config/build-info';
@@ -33,6 +34,8 @@ const panel = terminal && panelView(terminal.snapshot, undefined);
 
 <BaseLayout person view="cluster" wide={dashboard} fill={dashboard}>
   {snapshotHref && <link slot="head" rel="preload" as="fetch" crossorigin="anonymous" href={snapshotHref} />}
+  <!-- Before the first paint: holds the 2D map back while the 3D scene loads (#185, scene3d/hold.ts). -->
+  {terminal && isEnabled('cluster3d') && <script slot="head" is:inline set:html={HOLD_SCRIPT} />}
   <!-- The one-screen layout's title, in the top bar (#141). Only one h1 is ever displayed: this one on
        desk, or the one over the map (ClusterStage) on phones. The role truncates to fit. -->
   {terminal && (

@@ -8,10 +8,11 @@ import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
 
+import { HOLD_SCRIPT } from './src/components/cluster/scene3d/hold.ts';
 import { site as siteConfig } from './src/config/site.ts';
 import { codeTheme, styleToClass } from './src/lib/markdown/code-highlight.ts';
 import { externalLinkRel } from './src/lib/markdown/external-links.ts';
-import { cspDirectives, hoistCspMeta } from './src/lib/seo/csp.ts';
+import { cspDirectives, hoistCspMeta, scriptHash } from './src/lib/seo/csp.ts';
 
 /**
  * Moves Astro's CSP meta tag to right after <meta charset> in every built page (ADR 0004): a meta CSP
@@ -44,8 +45,14 @@ export default defineConfig({
   output: 'static',
   // The CSP meta tag on every built page (ADR 0004): Astro adds script-src and style-src with a
   // SHA-256 hash of each inline script and style it emits, so islands load without 'unsafe-inline'.
-  // Build only: the dev server injects its own inline code.
-  security: { csp: { directives: cspDirectives(siteConfig.contact.endpoint) } },
+  // Build only: the dev server injects its own inline code. Our own inline script, the hold on the 2D map
+  // (#185), Astro doesn't hash, so its hash is listed here.
+  security: {
+    csp: {
+      directives: cspDirectives(siteConfig.contact.endpoint),
+      scriptDirective: { hashes: [scriptHash(HOLD_SCRIPT)] },
+    },
+  },
   trailingSlash: 'always',
   integrations: [
     react(),

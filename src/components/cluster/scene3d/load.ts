@@ -5,6 +5,7 @@ import { $sceneMode } from '@/lib/state/scene';
 import type { SceneMode } from '@/lib/state/scene';
 import { announce } from '@/lib/state/terminal';
 
+import { releaseHold } from './hold';
 import { sceneScreen } from './screen';
 
 import type { SceneModule } from './types';
@@ -187,6 +188,10 @@ export function startScene3d(
     $sceneMode.set(mode);
     show();
   };
+  // The head script holds the 2D map back while 3D loads (#185): let it show once 3D has drawn or won't.
+  const release = () => {
+    releaseHold(stage.ownerDocument);
+  };
 
   /** Drops the scene, mounted or still loading. Unmounts after the current task: this often runs
    * from another island's effect cleanup, and React can't unmount a root while it commits. */
@@ -198,21 +203,27 @@ export function startScene3d(
   };
 
   const mount = () => {
-    if (!canUse3d(win, { software })) return;
+    if (!canUse3d(win, { software })) {
+      release();
+      return;
+    }
     const id = ++generation;
     void mountScene(stage, load, () => stopped || id !== generation, {
       onReady: () => {
         const restored = fallback() === 'lost';
         set({ mode: '3d' });
+        release();
         if (restored) announce(NOTICE.restored);
       },
       onLost: () => {
         set({ mode: '2d', reason: 'lost' });
+        release();
         announce(NOTICE.lost);
       },
       onError: () => {
         if (id === generation) unmount = undefined;
         set({ mode: '2d', reason: 'error' });
+        release();
         announce(NOTICE.error);
       },
     }).then((done) => {
@@ -233,6 +244,7 @@ export function startScene3d(
   return () => {
     stopped = true;
     cancel();
+    release();
     retry?.removeEventListener('click', onRetry);
     drop();
     set({ mode: '2d' });

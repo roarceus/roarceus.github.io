@@ -202,6 +202,11 @@ const short = (name: string) => name.replace(/-control-plane$/, '');
     font-family: var(--font-mono);
     overflow: visible;
   }
+  /* While 3D loads, the head script holds the map back (#185): the stage shows its ground, not a flash of
+     the 2D map. The loader lets it show as soon as 3D draws or can't run. */
+  :global(html[data-hold3d]) .cluster-map {
+    visibility: hidden;
+  }
   /* Once the 3D scene has drawn, the map fades out over it and leaves the tab order (stage-4 Task 7). It
      stops taking clicks at once: `visibility` only changes when the fade ends. */
   :global([data-renderer='webgl']) .cluster-map {
