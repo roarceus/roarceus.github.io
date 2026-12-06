@@ -135,13 +135,20 @@ function hexSlots(count: number, spacing: number): [number, number][] {
 const MARKER_RADIUS = 0.32;
 const KUBELET_RADIUS = 0.35;
 const MARKER_GAP = 2 * MARKER_RADIUS;
-/** Candidate spots on the rim, tried from the far side of the kubelet outward, alternating sides. */
+/** Candidate spots on the rim, tried from the starting spot outward, alternating sides. */
 const MARKER_STEPS = 96;
+/**
+ * Where the first award starts looking: the rim's left or right corner. In 3D the node's name floats
+ * over the front of the deck and would hide a front marker; on the 2D maps a back marker's triangle
+ * (drawn pointing up) would poke past the outline. The side corners suit both.
+ */
+const RIGHT = 0;
+const LEFT = Math.PI;
 
 /**
- * Where an achievement marker goes on a node's rim: the first spot, from the side opposite the kubelet
- * outward, at least a marker width from the kubelet, every pod, and the markers already there; if none
- * is, the roomiest one.
+ * Where an achievement marker goes on a node's rim: the first spot, from the side corner away from the
+ * kubelet outward, at least a marker width from the kubelet, every pod, and the markers already there;
+ * if none is, the roomiest one.
  */
 function markerSpot(
   center: { x: number; z: number; radius: number },
@@ -151,7 +158,7 @@ function markerSpot(
 ): Vec3 {
   // The flat edges' inscribed circle, less the cone's radius and a sliver, so the cone stays on the deck.
   const reach = center.radius * Math.cos(Math.PI / 6) - MARKER_RADIUS - 0.08;
-  const away = Math.atan2(center.z - kubelet[2], center.x - kubelet[0]);
+  const start = kubelet[0] < center.x ? RIGHT : LEFT;
   const room = (x: number, z: number): number =>
     Math.min(
       Math.hypot(x - kubelet[0], z - kubelet[2]) - MARKER_RADIUS - KUBELET_RADIUS,
@@ -164,8 +171,8 @@ function markerSpot(
   let best: { x: number; z: number; room: number } | undefined;
   for (let i = 0; i < MARKER_STEPS; i++) {
     const turn = Math.ceil(i / 2) * (i % 2 === 0 ? -1 : 1) * ((2 * Math.PI) / MARKER_STEPS);
-    const x = center.x + Math.cos(away + turn) * reach;
-    const z = center.z + Math.sin(away + turn) * reach;
+    const x = center.x + Math.cos(start + turn) * reach;
+    const z = center.z + Math.sin(start + turn) * reach;
     const spot = { x, z, room: room(x, z) };
     if (spot.room >= MARKER_GAP) return vec(x, 0.8, z);
     if (!best || spot.room > best.room) best = spot;
@@ -384,8 +391,8 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement 
     });
   });
 
-  // Achievements: small markers on the rim of the node where they were earned, as far round from the
-  // kubelet as they can go, each clear of the kubelet, the pods, and the markers before it (#187).
+  // Achievements: small markers on the rim of the node where they were earned, at a side corner away
+  // from the kubelet, each clear of the kubelet, the pods, and the markers before it (#187).
   const kubeletOf = new Map(layout.nodes.map((n) => [n.name, n.kubelet]));
   const placedOn = new Map<string, Vec3[]>();
   for (const award of snapshot.achievements) {

@@ -101,9 +101,9 @@ exports[`sceneLayout > pins today's arrangement 3`] = `
     "kind": "achievement",
     "node": "mastercontrol",
     "position": [
-      9.13,
+      10.24,
       0.8,
-      -10.44,
+      -8,
     ],
   },
   {
@@ -111,9 +111,9 @@ exports[`sceneLayout > pins today's arrangement 3`] = `
     "kind": "achievement",
     "node": "capgemini",
     "position": [
-      11.07,
+      11.74,
       0.8,
-      8.47,
+      6.5,
     ],
   },
 ]
