@@ -4,7 +4,7 @@ _Last updated: 2026-12-05_
 
 ## Current stage
 
-**Stage 4 (3D cluster): in progress, sub-stage 4c+.** v0.4.0 is live; release PR #112 (0.5.0) stays open
+**Stage 4 (3D cluster): in progress, sub-stage 4d.** v0.4.0 is live; release PR #112 (0.5.0) stays open
 until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md), which lists what each PR shipped;
 [milestone](https://github.com/roarceus/roarceus.github.io/milestone/5). The dashboard stays behind
 `clusterDashboard`, the scene behind `cluster3d` (both on in previews).
@@ -12,16 +12,14 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md), which lists wh
 - **Direction ([ADR 0007](adr/0007-concept-is-the-design.md)):** match `docs/concepts/cluster-3d-concept.html`
   exactly, with a few exceptions. What it does: [inventory](plans/concept-behavior-inventory.md); what
   differs and which PR fixes it: [gap audit](plans/concept-gap-audit.md).
-- **Done:** 4a, 4b, 4c, and P1 to P6 of 4c+. P6b was the phone view
-  ([ADR 0008](adr/0008-3d-at-every-size.md)): the upright map (#176, shipped in #178), the phone page with
-  its details window (#177, #179, shipped in #180), 3D on that page (#151, shipped in #182), and removing
-  the terminal's unused scrolling code (#181, shipped in #183).
-  **In progress:** P7, the boot (#105), behind `bootSequence` (on in previews and CI's dashboard build), and
-  no 2D flash before 3D (#185), both in #184.
+- **Done:** 4a, 4b, 4c, and 4c+ (P1 to P7). P6b was the phone view ([ADR 0008](adr/0008-3d-at-every-size.md),
+  #178, #180, #182, #183); P7 the boot behind `bootSequence` and no 2D flash before 3D (#184).
+  **In progress:** 4d. P8, the interior commands (#106) behind `podInterior`, and the achievement markers'
+  spot (#187), in one PR. The approved 4d proposal is in the plan.
 
 ## Next steps
 
-1. #105, then #106, #107, #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
+1. #106 (with #187), then #107, #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
 2. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
 ## Open questions
@@ -33,10 +31,14 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 - **Screenshots:** every UI PR posts concept-vs-site at 1280x800 and 1024x700 (headless Playwright,
   `--use-angle=swiftshader`; the concept fetches three.js and Google Fonts, approved). Scripts live under
   `test-results/` and run after e2e, which wipes it. `addStyleTag` needs `bypassCSP: true`.
+- **pnpm:** may be missing from PATH. `eval "$(fnm env --shell bash)"` puts it there; else
+  `corepack enable pnpm --install-directory <scratchpad>/bin`, that folder first in PATH (husky needs it too).
+- **Static safety:** `tests/static/no-raw-html.test.ts` allows `set:html` in `index.astro` and `new Function`
+  in `scene3d/hold.test.ts` only; anything new needs a reason there.
 - **Commits:** from Git Bash, `git commit -F` with `eval "$(fnm env --shell bash)"` in the same call; body
   lines max 100. A rejected commit sweeps into the next one: check `git log`. Python writes CRLF here.
 - **Builds:** `pnpm check` rebuilds dist without flags; rebuild with
-  `PUBLIC_ENABLED_FLAGS=clusterDashboard,cluster3d,fixtures` before `--grep @dashboard` or screenshots
+  `PUBLIC_ENABLED_FLAGS=clusterDashboard,cluster3d,bootSequence,podInterior,fixtures` before `--grep @dashboard` or screenshots
   (`--grep-invert @dashboard` runs on `pnpm build`). A stale preview on 4329 blocks e2e: `pnpm exec astro
 preview stop`. After a Markdown plugin change: `pnpm exec astro build --force`.
 - **Local e2e:** `--workers=2` in the background, `--project="chromium-*" --project="webkit-*"`; Firefox runs
@@ -62,7 +64,7 @@ preview stop`. After a Markdown plugin change: `pnpm exec astro build --force`.
   entry, heartbeats wait about 3s). With `page.clock` paused, the terminal draws on the fake clock a little
   after each tick, so measure average gaps. The `button()` recipe's `relative` and `font-sans` win over
   `absolute` and `font-mono`: write a positioned button's classes out (`SKIP_BUTTON` in Scene3D).
-- **Island budget:** about 400 bytes of headroom (25823 of 26232 gzipped). Keep scene-only code out of
+- **Island budget:** about 350 bytes of headroom (25879 of 26232 gzipped). Keep scene-only code out of
   modules the terminal imports (`run.ts`, `terminal.ts`): the boot watches `$terminal` instead.
 - **Inline scripts:** Astro doesn't hash `is:inline` scripts; list them in `astro.config.mjs`
   (`scriptDirective.hashes`, `scriptHash()`), or `check-csp.mjs` fails. A frame sampler that checks what
