@@ -247,6 +247,102 @@ describe('sceneLayout', () => {
     expect(markers.map((m) => m.node)).toEqual([undefined, undefined, expect.any(String), 'capgemini']);
   });
 
+  describe('achievement markers (#187)', () => {
+    /** The cone's width in the scene (radius 0.32), the kubelet's radius, and the gap asked for. */
+    const MARKER = 0.32;
+    const KUBELET = 0.35;
+    const GAP = 2 * MARKER;
+
+    const award = (id: string, at: string) => ({
+      id,
+      title: id,
+      org: undefined,
+      node: at,
+      date: '2020-01',
+      summary: '',
+      link: undefined,
+    });
+
+    /** Edge-to-edge gaps on the ground from each marker to its kubelet, its pods, and other markers. */
+    function gaps(snap: ClusterSnapshot): { what: string; gap: number }[] {
+      const { nodes, pods: placed, markers } = sceneLayout(snap);
+      const ground = (v: Vec3): Vec3 => [v[0], 0, v[2]];
+      const awards = markers.filter((m) => m.kind === 'achievement');
+      return awards.flatMap((m) => {
+        const home = nodes.find((n) => n.name === m.node);
+        if (!home) throw new Error(`no node ${String(m.node)}`);
+        const at = ground(m.position);
+        return [
+          { what: `${m.id} to kubelet`, gap: dist(at, ground(home.kubelet)) - MARKER - KUBELET },
+          ...placed
+            .filter((p) => p.node === m.node)
+            .map((p) => ({
+              what: `${m.id} to ${p.slug}`,
+              gap: dist(at, ground(p.position)) - MARKER - (p.size * Math.SQRT2) / 2,
+            })),
+          ...awards
+            .filter((other) => other !== m)
+            .map((other) => ({
+              what: `${m.id} to ${other.id}`,
+              gap: dist(at, ground(other.position)) - 2 * MARKER,
+            })),
+        ];
+      });
+    }
+
+    const close = (snap: ClusterSnapshot, gap = GAP) =>
+      gaps(snap)
+        .filter((found) => found.gap < gap)
+        .map(({ what, gap }) => `${what}: ${gap.toFixed(2)}`);
+
+    it('keeps each marker a marker width from the kubelet, the pods, and the other markers', () => {
+      expect(close(snapshot())).toEqual([]);
+    });
+
+    it('does the same for the real content: two awards on mumbai, one on mastercontrol and capgemini', () => {
+      const real = snapshot([
+        node('northeastern', 5),
+        node('mastercontrol', 2),
+        { ...node('personal', 2), role: 'personal' as const },
+        node('capgemini', 2),
+        node('mumbai', 6, true),
+        node('sparks-foundation', 1, true),
+      ]);
+      real.achievements = [
+        award('labs-intern-award', 'mastercontrol'),
+        award('star-award', 'capgemini'),
+        award('best-final-year-project', 'mumbai'),
+        award('sciencefest-first-place', 'mumbai'),
+      ];
+      expect(close(real)).toEqual([]);
+    });
+
+    // A full deck (12 pods, the most a 4.2 platform holds) with three awards has no rim spot a whole
+    // marker width clear, so there it keeps most of one; real nodes hold at most 7 pods and 2 awards.
+    it('does the same on every spot, for 1 to 12 pods and 1 to 3 awards', () => {
+      const found: string[] = [];
+      for (let spot = 0; spot < 4; spot++) {
+        for (let count = 1; count <= 12; count++) {
+          for (let awards = 1; awards <= 3; awards++) {
+            const nodes = ['a', 'b', 'c', 'd'].map((name, i) => node(name, i === spot ? count : 1));
+            const snap = snapshot(nodes);
+            const target = nodes[spot]?.name ?? 'a';
+            snap.achievements = Array.from({ length: awards }, (_, j) =>
+              award(`${target}-${String(j)}`, target),
+            );
+            const full = count === 12 && awards === 3;
+            found.push(
+              ...close(snap, full ? 0.8 * GAP : GAP).map(
+                (line) => `spot ${String(spot)}, ${String(count)} pods: ${line}`,
+              ),
+            );
+          }
+        }
+      }
+      expect(found).toEqual([]);
+    });
+  });
+
   it('labels every node, pod, component, and marker, by priority', () => {
     const { labels } = sceneLayout(snapshot());
     const of = (id: string) => labels.find((l) => l.id === id);
