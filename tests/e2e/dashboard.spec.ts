@@ -351,6 +351,30 @@ test.describe('terminal @dashboard', () => {
       (await page.evaluate(() => (window as Window & { stayHere?: boolean }).stayHere === true));
   }
 
+  test('steps inside a pod, reads its resources, and leaves with exit (#106)', async ({ page }) => {
+    const { input, terminal } = await open(page);
+    const type = async (line: string) => {
+      await input.fill(line);
+      await input.press('Enter');
+    };
+    const shown = (text: string) => terminal.getByText(text, { exact: true }).filter({ visible: true });
+
+    await type('kubectl exec -it asktrace -- sh');
+    await expect(shown('Defaulted container "main" in pod "asktrace"')).toBeVisible();
+    await type('get configmap');
+    await expect(shown(/^configmap\/asktrace-config {2}\d+ keys$/)).toBeVisible();
+    await type('decode asktrace');
+    await expect(
+      shown("$ kubectl get secret asktrace-story -o jsonpath='{.data.story}' | base64 -d"),
+    ).toBeVisible();
+    await expect(shown('note: base64 is an encoding, not encryption. Anyone can decode it.')).toBeVisible();
+    await type('exit');
+    await expect(shown('exit')).toBeVisible();
+    // Back at the cluster level, exit is an unknown command again.
+    await type('exit');
+    await expect(shown('error: unknown command "exit"')).toBeVisible();
+  });
+
   test('runs typed commands and prints real kubectl output', async ({ page }) => {
     const { input, terminal } = await open(page);
     await input.fill('kubectl get nodes');

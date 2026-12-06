@@ -38,6 +38,7 @@ export const help: Command = {
   verb: 'help',
   readOnly: true,
   needsData: false,
-  run: () => ({ kind: 'lines', lines: LINES.map(([text, tone]) => line(text, tone)) }),
+  // Inside a pod, help keeps the terminal there (the concept's).
+  run: (_, { pod }) => ({ kind: 'lines', lines: LINES.map(([text, tone]) => line(text, tone)), pod }),
   complete: () => [],
 };

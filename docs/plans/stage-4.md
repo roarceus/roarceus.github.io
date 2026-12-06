@@ -671,20 +671,21 @@ Starts with a short proposal (interior layout and panel views) and waits for my 
 
 #### P8 tasks (#106 and #187, one PR, behind `podInterior`)
 
-- [ ] **#187:** a failing distance test in `layout.test.ts` (markers at least one marker width from the
+- [x] **#187:** a failing distance test in `layout.test.ts` (markers at least one marker width from the
       kubelet, every pod, and each other, fixtures and real content), then the fix in `layout.ts`; the
       snapshot updated on purpose; 3D, the 2D map, and the phone's map checked.
-- [ ] **Parser:** the one decode pipeline; any other pipe is a parse error (TDD).
-- [ ] **State and commands:** `$sceneLevel`; `exec`, `exit`, `decode`, `get configmap|secret|service`,
+- [x] **Pipes:** the one decode pipeline; any other pipe is an error (TDD). It lives in the interior chunk,
+      not the parser: in the parser it cost the island 273 bytes and broke the budget.
+- [x] **State and commands:** `$insidePod` (the plan's `$sceneLevel`); `exec`, `exit`, `decode`, `get configmap|secret|service`,
       `get events --for`, `describe svc`; any other command leaves the pod; `?run=` refuses `exec` and
       `exit`; the suggestion list gains `exec -it asktrace -- sh` (TDD).
 - [ ] **Verify:** `pnpm check`, e2e, budgets, README, gap audit.
 
 ### Task 10: Interior commands and parser (#106)
 
-- Files: `src/lib/parser/parse.ts` (only the pipeline `get secret <slug>-story -o jsonpath='{.data.story}'
-| base64 -d`), `src/lib/commands/exec.ts`, `get.ts` (configmap, secret, events `--for`), `describe.ts`
-  (svc), `src/lib/state/scene.ts` (`$sceneLevel`).
+- Files (as shipped): `src/lib/commands/interior.ts` (a lazy chunk: exec, exit, decode, the pipeline
+  `get secret <slug>-story -o jsonpath='{.data.story}' | base64 -d`, configmap, secret, svc, events
+  `--for`), `registry.ts`, `run.ts` (asks the chunk first), `src/lib/state/scene.ts` (`$insidePod`).
 - Tests: kubectl-accurate output for each; `exec` prints `Defaulted container "main" in pod "<slug>"`;
   `exit` outside a pod is a no-op line; the decode output starts with the note that base64 is an encoding;
   any other pipe is a parse error; `exec` and `exit` refused by the `?run=` allowlist.

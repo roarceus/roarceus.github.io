@@ -7,7 +7,7 @@ import { parse, type ParsedCommand } from '@/lib/parser/parse';
 import type { SceneRequest } from '@/lib/scene/packets';
 
 import { $panel, $panelOpen, closePanel } from './panel';
-import { $homeView, $sceneFilter } from './scene';
+import { $homeView, $insidePod, $sceneFilter } from './scene';
 import { $selection } from './selection';
 import { $snapshot, snapshotSettled } from './snapshot-loader';
 import {
@@ -79,6 +79,7 @@ async function resultFor(input: string): Promise<{ result: CommandResult; comman
     ...context,
     snapshot: $snapshot.get().data,
     now: new Date(),
+    pod: $insidePod.get(),
   });
   return commandFor(parsed.command) ? { result, command: parsed.command } : { result };
 }
@@ -123,7 +124,8 @@ export async function runCommand(input: string, source: RunSource): Promise<void
     clearTerminal();
     return;
   }
-  const entry: Entry = { id: newEntryId(), input: trimmed, source, result };
+  $insidePod.set(result.pod);
+  const entry: Entry = { id: newEntryId(), input: result.echo ?? trimmed, source, result };
   const effect = command && panelEffect(command, result, $snapshot.get().data);
   if (effect) {
     // The panel first: the scene reads it when the selection clears (`top skills` keeps the camera).

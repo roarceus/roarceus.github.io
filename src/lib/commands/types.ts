@@ -46,30 +46,41 @@ export interface Column {
   label: string;
 }
 
-export type CommandResult =
+/**
+ * What every result may add (#106): `pod` is the pod the terminal is inside after it (the interior
+ * commands set it; anything else leaves), and `echo` replaces the line echoed after `$ ` (`decode`).
+ */
+interface ResultBase {
+  pod?: string | undefined;
+  echo?: string;
+}
+
+export type CommandResult = ResultBase &
   /**
-   * `warning` prints above the table (kubectl's stderr line); `filter` is a skill label selector the
-   * scene lights up (`get pods -l skill=go`).
+   * In a table, `warning` prints above it (kubectl's stderr line) and `filter` is a skill label
+   * selector the scene lights up (`get pods -l skill=go`).
    */
-  | {
-      kind: 'table';
-      caption: string;
-      columns: Column[];
-      rows: Record<string, Cell>[];
-      warning?: string;
-      filter?: { skill: string };
-    }
-  /** The detail panel shows `target`; `lines` echo in the terminal. */
-  | { kind: 'detail'; target: Selection; lines: Line[] }
-  | { kind: 'yaml'; text: string }
-  /**
-   * `stream`: the terminal reveals the lines one by one (instantly under reduced motion). `about`: the
-   * panel goes back to the about view (`cluster-info`), clearing the selection and the skill filter.
-   */
-  | { kind: 'lines'; lines: Line[]; stream?: boolean; about?: true }
-  /** `suggestion` is a whole command line, printed under "Did you mean this?". */
-  | { kind: 'error'; message: string; suggestion?: string }
-  | { kind: 'action'; action: 'clear' | 'navigate' | 'open'; href?: string; lines?: Line[] };
+  (
+    | {
+        kind: 'table';
+        caption: string;
+        columns: Column[];
+        rows: Record<string, Cell>[];
+        warning?: string;
+        filter?: { skill: string };
+      }
+    /** The detail panel shows `target`; `lines` echo in the terminal. */
+    | { kind: 'detail'; target: Selection; lines: Line[] }
+    | { kind: 'yaml'; text: string }
+    /**
+     * `stream`: the terminal reveals the lines one by one (instantly under reduced motion). `about`: the
+     * panel goes back to the about view (`cluster-info`), clearing the selection and the skill filter.
+     */
+    | { kind: 'lines'; lines: Line[]; stream?: boolean; about?: true }
+    /** `suggestion` is a whole command line, printed under "Did you mean this?". */
+    | { kind: 'error'; message: string; suggestion?: string }
+    | { kind: 'action'; action: 'clear' | 'navigate' | 'open'; href?: string; lines?: Line[] }
+  );
 
 export interface CommandContext {
   /** Missing until `cluster.<hash>.json` loads (or when it failed). */
@@ -80,6 +91,8 @@ export interface CommandContext {
   base: string;
   /** The clock for AGE columns. */
   now: Date;
+  /** The pod the terminal is inside (`exec`), if any. */
+  pod?: string | undefined;
 }
 
 export type DataContext = CommandContext & { snapshot: ClusterSnapshot };

@@ -100,7 +100,7 @@ Same families (Inter, JetBrains Mono); ours are self-hosted variable fonts (exce
 | `describe node / pod / component` one-liners and hints                   | different   | ours print full describe blocks                                                       | P3        |
 | `apply -f contact.yaml`                                                  | different   | ours: other output and validation strings; real send stays                            | P3        |
 | unknown command error                                                    | different   | ours `error: unknown command "<w>" for "kubectl"`                                     | P3        |
-| `exec`, `exit`, `decode`, inside commands                                | missing     |                                                                                       | P8        |
+| `exec`, `exit`, `decode`, inside commands                                | shipped     | behind `podInterior`; panel views come with P9                                        | P8        |
 | `delete pod`                                                             | missing     |                                                                                       | P10       |
 | `chaos`                                                                  | missing     | flag `chaosMode` only                                                                 | P12       |
 | `rollout restart`                                                        | missing     |                                                                                       | P13       |
