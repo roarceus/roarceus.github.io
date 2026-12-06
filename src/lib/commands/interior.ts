@@ -8,8 +8,9 @@ import type { CommandResult, DataContext, Line } from './types';
 
 /**
  * Inside a pod (inventory §5, #106): `exec`, `exit`, `decode`, and the pod's ConfigMap, Secret, Service,
- * and Events. A lazy chunk: the registry and `get`/`describe` import it only when one of these runs, so
- * the terminal island stays in its budget. Results carry `pod`, the pod the terminal is in afterwards.
+ * and Events. A lazy chunk, so the terminal island stays in its budget: the registry's `exec`, `exit`,
+ * and `decode` load it when they run, and `execute` asks its `first` before anything else for pipes,
+ * `--for`, and every command inside a pod. Results carry `pod`, the pod the terminal is in afterwards.
  */
 
 type Project = DataContext['snapshot']['projects'][number];
@@ -78,8 +79,8 @@ const base64 = (text: string): string =>
   btoa(Array.from(new TextEncoder().encode(text), (byte) => String.fromCharCode(byte)).join(''));
 
 /**
- * `decode <slug>` (the Secret view's button) and the pipeline the parser turns into it: the story,
- * after the note that base64 hides nothing.
+ * `decode <slug>` (the Secret view's button) and the pipeline `piped` turns into it: the story, after
+ * the note that base64 hides nothing.
  */
 export function decode(cmd: ParsedCommand, ctx: DataContext): CommandResult {
   const piped = cmd.raw.includes('|');
@@ -163,6 +164,13 @@ const KIND = {
 
 /** `get events --for pod/<slug>`: the pod's life as kubectl lists events, oldest first. */
 function events(target: string, cmd: ParsedCommand, ctx: DataContext): CommandResult {
+  // Only pods keep events here; kubectl finds none for anything else.
+  if (target.includes('/') && !/^pods?\//i.test(target)) {
+    return stay(
+      { kind: 'lines', lines: [{ text: 'No resources found in projects namespace.', tone: 'warn' }] },
+      ctx,
+    );
+  }
   const slug = target.replace(/^pods?\//i, '');
   const project = find(ctx, slug);
   if (!project) {
@@ -219,12 +227,13 @@ function events(target: string, cmd: ParsedCommand, ctx: DataContext): CommandRe
 
 /**
  * `get` and `describe` of what lives in the pod (and `get events --for` anywhere); undefined for
- * anything else, which `get` and `describe` answer as before.
+ * anything else, which the registry answers as before.
  */
 function inside(cmd: ParsedCommand, ctx: DataContext): CommandResult | undefined {
   const [type = '', name] = splitTypeName(cmd.args);
   const target = cmd.flags.for;
-  if (cmd.verb === 'get' && KIND.events.test(type) && typeof target === 'string') {
+  if (cmd.verb === 'get' && KIND.events.test(type) && target !== undefined) {
+    if (target === true) return stay(error("error: flag needs an argument: 'for' in --for"), ctx);
     return events(target, cmd, ctx);
   }
   const project = find(ctx, ctx.pod);

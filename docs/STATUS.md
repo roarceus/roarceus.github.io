@@ -64,8 +64,9 @@ preview stop`. After a Markdown plugin change: `pnpm exec astro build --force`.
   entry, heartbeats wait about 3s). With `page.clock` paused, the terminal draws on the fake clock a little
   after each tick, so measure average gaps. The `button()` recipe's `relative` and `font-sans` win over
   `absolute` and `font-mono`: write a positioned button's classes out (`SKIP_BUTTON` in Scene3D).
-- **Island budget:** about 350 bytes of headroom (25879 of 26232 gzipped). Keep scene-only code out of
-  modules the terminal imports (`run.ts`, `terminal.ts`): the boot watches `$terminal` instead.
+- **Island budget:** re-baselined in #106 to 28907 (measured 26279 plus 10%). Interior code goes in
+  the lazy chunk (`lib/commands/interior.ts`, loaded by `registry.ts`'s `interior()`). Keep scene-only
+  code out of modules the terminal imports (`run.ts`, `terminal.ts`): the boot watches `$terminal`.
 - **Inline scripts:** Astro doesn't hash `is:inline` scripts; list them in `astro.config.mjs`
   (`scriptDirective.hashes`, `scriptHash()`), or `check-csp.mjs` fails. A frame sampler that checks what
   shows must wait for the head stylesheets (`link.sheet`): Chromium reports no paint entries headless.
@@ -79,6 +80,8 @@ preview stop`. After a Markdown plugin change: `pnpm exec astro build --force`.
   equivalent-control exception). The 3D ground is greyer than the concept's (#109).
 - Phones that draw WebGL in software keep the 2D map, and CI has no GPU, so CI's Lighthouse measures the phone's
   2D map, not 3D. 3D speed on a real phone is unmeasured.
-- Seven chips make one row at 1280 until #106 and Stage 6 add three. Real iOS Safari is untested.
+- Eight chips make two rows at 1280 and 1024, as the concept's ten do. Real iOS Safari is untested.
+- Mumbai's two award markers sit on its deck's back edge (its six pods fill the front); on the 2D maps
+  their triangles cross the outline.
 - PR previews serve only the root `404.html`. Scorecard: 8 expected findings. README screenshot: Stage 3.
 - Source `~/.ssh/agent.env` before git network commands; use `MSYS2_ENV_CONV_EXCL=BASE_PATH` in Git Bash.

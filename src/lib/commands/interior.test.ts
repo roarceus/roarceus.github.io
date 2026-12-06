@@ -178,6 +178,16 @@ describe('inside a pod', () => {
     }
   });
 
+  it('hints at exec from describe pod, only for a pod with a node', async () => {
+    const { lines } = as(await exec('describe pod asktrace'), 'detail');
+    expect(lines.at(-1)).toEqual({
+      text: 'hint: kubectl exec -it asktrace -- sh to step inside',
+      tone: 'warn',
+    });
+    const unscheduled = as(await exec('describe pod roarceus-github-io'), 'detail');
+    expect(unscheduled.lines).toHaveLength(1);
+  });
+
   it('keeps help inside the pod', async () => {
     expect(podOf(await inside('help'))).toBe('asktrace');
   });
@@ -273,5 +283,14 @@ describe('get events --for', () => {
     expect(as(await exec('get events --for pod/nope'), 'error').message).toBe(
       'Error from server (NotFound): pods "nope" not found',
     );
+  });
+
+  it('finds no events for anything but a pod, and asks for a value', async () => {
+    expect(texts(await exec('get events --for node/northeastern'))).toEqual([
+      'No resources found in projects namespace.',
+    ]);
+    const missing = as(await inside('get events --for'), 'error');
+    expect(missing.message).toBe("error: flag needs an argument: 'for' in --for");
+    expect(missing.pod).toBe('asktrace');
   });
 });

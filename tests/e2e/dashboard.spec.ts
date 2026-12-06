@@ -172,7 +172,7 @@ test.describe('cluster dashboard @dashboard', () => {
       terminal.getByText(/^Kubernetes control plane is running at /).filter({ visible: true }),
     ).toBeVisible();
     const chips = terminal.getByRole('navigation', { name: 'Commands' }).getByRole('link');
-    // The concept's order; the other three wait for their features.
+    // The concept's order; the other two wait for Stage 6 (chaosMode).
     await expect(chips).toHaveText([
       /^About\s*kubectl cluster-info$/,
       /^Experience\s*kubectl get nodes$/,
@@ -181,6 +181,7 @@ test.describe('cluster dashboard @dashboard', () => {
       /^Certifications\s*kubectl get certificates$/,
       /^Achievements\s*kubectl get achievements$/,
       /^Updates\s*kubectl logs updates$/,
+      /^Step inside a pod\s*kubectl exec -it asktrace -- sh$/,
     ]);
     for (const chip of await chips.all()) {
       const box = await chip.boundingBox();
@@ -357,7 +358,8 @@ test.describe('terminal @dashboard', () => {
       await input.fill(line);
       await input.press('Enter');
     };
-    const shown = (text: string) => terminal.getByText(text, { exact: true }).filter({ visible: true });
+    const shown = (text: string | RegExp) =>
+      terminal.getByText(text, { exact: true }).filter({ visible: true });
 
     await type('kubectl exec -it asktrace -- sh');
     await expect(shown('Defaulted container "main" in pod "asktrace"')).toBeVisible();
@@ -650,7 +652,8 @@ test.describe('one-screen desktop @dashboard', () => {
     ],
     [
       { width: 1280, height: 800 },
-      { stage: 490, panel: 440, pages: 2 },
+      // Two rows of chips since `Step inside a pod` (#106), as the concept's ten make.
+      { stage: 440, panel: 440, pages: 2 },
     ],
     [
       { width: 1920, height: 1080 },
@@ -719,9 +722,9 @@ test.describe('one-screen desktop @dashboard', () => {
     await expect(list).toBeHidden();
   });
 
-  // The seven built chips: one row at 1280, two at 1024 (the concept's ten make two at both).
+  // The eight built chips make two rows at 1280 and 1024, as the concept's ten do.
   for (const [width, height, rows] of [
-    [1280, 800, 1],
+    [1280, 800, 2],
     [1024, 700, 2],
   ] as const) {
     test(`lays the chips out in ${String(rows)} row(s) at ${String(width)}x${String(height)}`, async ({

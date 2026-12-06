@@ -96,8 +96,8 @@ function pod(slug: string, ctx: DataContext, namespace: string | undefined): Com
     ['Node', found.node ?? '<none>'],
     ['Status', found.phase],
   ]);
-  // The concept's hint, once `exec` exists (#106).
-  if (!isEnabled('podInterior')) return result;
+  // The concept's hint, once `exec` exists (#106), for a pod `exec` can reach.
+  if (!isEnabled('podInterior') || found.node === undefined) return result;
   const hint = { text: `hint: kubectl exec -it ${slug} -- sh to step inside`, tone: 'warn' as const };
   return { ...result, lines: [...result.lines, hint] };
 }
