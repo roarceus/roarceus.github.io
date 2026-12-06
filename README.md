@@ -103,8 +103,10 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
   camera cuts and nothing flies. On the first visit of a session (behind the `bootSequence` flag), the
   scene rises piece by piece while the terminal runs `kubectl get nodes --watch`; `Skip boot`, a press on
   the scene, or any command skips it, and phones rise with no lines. Reduced motion and `?run=` links skip
-  it. Browsers without WebGL2, and phones that would draw the scene in
-  software (no GPU, or one the browser won't use), keep the 2D map.
+  it. While 3D loads, the stage shows only its ground, not the 2D map: a tiny script in the head holds
+  the map back and the loader lets it show if 3D can't run, or after 6 seconds. Browsers without WebGL2,
+  and phones that would draw the scene in software (no GPU, or one the browser won't use), keep the 2D
+  map.
 
 Everything stays reachable without typing (clickable map, command chips, plain view), works from 320px to
 2560px, and respects reduced motion.

@@ -16,7 +16,8 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md), which lists wh
   ([ADR 0008](adr/0008-3d-at-every-size.md)): the upright map (#176, shipped in #178), the phone page with
   its details window (#177, #179, shipped in #180), 3D on that page (#151, shipped in #182), and removing
   the terminal's unused scrolling code (#181, shipped in #183).
-  **In progress:** P7, the boot (#105), behind `bootSequence` (on in previews and CI's dashboard build).
+  **In progress:** P7, the boot (#105), behind `bootSequence` (on in previews and CI's dashboard build), and
+  no 2D flash before 3D (#185), both in #184.
 
 ## Next steps
 
@@ -63,6 +64,9 @@ preview stop`. After a Markdown plugin change: `pnpm exec astro build --force`.
   `absolute` and `font-mono`: write a positioned button's classes out (`SKIP_BUTTON` in Scene3D).
 - **Island budget:** about 400 bytes of headroom (25823 of 26232 gzipped). Keep scene-only code out of
   modules the terminal imports (`run.ts`, `terminal.ts`): the boot watches `$terminal` instead.
+- **Inline scripts:** Astro doesn't hash `is:inline` scripts; list them in `astro.config.mjs`
+  (`scriptDirective.hashes`, `scriptHash()`), or `check-csp.mjs` fails. A frame sampler that checks what
+  shows must wait for the head stylesheets (`link.sheet`): Chromium reports no paint entries headless.
 - **Contact form:** its output has source `form`, and must not change the URL or replace the form.
 
 ## Known issues

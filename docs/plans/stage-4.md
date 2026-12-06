@@ -646,6 +646,9 @@ skip the boot too.
 - [x] **Task D, verify:** e2e in `scene3d.spec.ts` (`emulateMedia`, `page.clock`): lines 400ms apart, the
       closing lines, Skip boot, a scene press, a command, a reload in the session, reduced motion, `?run=`,
       phones (rise, no lines); axe; `pnpm check`; screenshots at 1280x800, 1024x700, and a phone; README.
+- [x] #185, in the boot's PR (#184): the 2D map no longer flashes before 3D. A head script holds it back
+      (`data-hold3d`, `scene3d/hold.ts`, its CSP hash in the config); the loader lets it show when 3D draws
+      or can't run, and the script after 6 s. E2e samples every frame from the first paint.
 - [ ] P8 interior commands (#106) and P9 the interior scene (#107), the concept's (sub-stage 4d below).
 - P10 to P13 (`delete pod`, `scale`, `chaos`, `rollout restart`) are planned in Stage 6 (#152,
   #153, #154, #155), behind `chaosMode` (gap audit §8).

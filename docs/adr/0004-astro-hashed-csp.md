@@ -33,6 +33,10 @@ Use Astro's built-in `security.csp`:
   CSS variables plus a `styleToClass` transformer (`src/lib/markdown/code-highlight.ts`) output classes
   instead; `global.css` maps them to design tokens that already pass AA.
 - The policy applies to builds only. The dev server injects its own inline code.
+- Our own inline scripts (`is:inline`), which Astro doesn't hash, list their hash in the config through
+  `security.csp.scriptDirective.hashes`, computed from the same constant the page renders
+  (`scriptHash()` in `csp.ts`), so they can't drift apart. The first is the hold on the 2D map (#185,
+  `scene3d/hold.ts`), which has to run before the first paint and so can't be a bundled module.
 
 ## Checks
 
