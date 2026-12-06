@@ -79,7 +79,7 @@ jobs:
         env:
           # fixtures: test-only pages for the e2e CSP checks (ADR 0004). cluster3d: the lazy 3D scene
           # (ADR 0006).
-          PUBLIC_ENABLED_FLAGS: clusterDashboard,cluster3d,bootSequence,fixtures
+          PUBLIC_ENABLED_FLAGS: clusterDashboard,cluster3d,bootSequence,podInterior,fixtures
         run: pnpm exec astro build --outDir dist-dashboard
 
       - name: Check the CSP of every built page (ADR 0004)
@@ -101,7 +101,7 @@ jobs:
           BASE_PATH: /pr-preview/pr-0/
         run: |
           # Once as production ships, once with the dashboard flag as previews ship.
-          for flags in "" clusterDashboard,cluster3d,bootSequence,fixtures; do
+          for flags in "" clusterDashboard,cluster3d,bootSequence,podInterior,fixtures; do
             PUBLIC_ENABLED_FLAGS="$flags" pnpm exec astro build --outDir dist-base-check
             node .github/scripts/check-csp.mjs dist-base-check
             bad=$(grep -rhoE '(href|src|action)="/[^"]*"|url\(/[^)]*\)' dist-base-check --include='*.html' --include='*.css' \

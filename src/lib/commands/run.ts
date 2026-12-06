@@ -1,12 +1,13 @@
+import { isEnabled } from '@/config/features';
 import { wordsOf, type ParsedCommand } from '@/lib/parser/parse';
 
 import { CONTACT_FILE } from './apply';
 import { error } from './format';
 import { skillNames } from './get';
 import { KUBE_SYSTEM } from './kube-system';
-import { registry } from './registry';
+import { interior, registry } from './registry';
 
-import type { Command, CommandContext, CommandResult } from './types';
+import type { Command, CommandContext, CommandResult, DataContext } from './types';
 
 /**
  * Runs a parsed command against the registry (design doc stage-3 §5.2). Pure apart from the lazy
@@ -17,9 +18,16 @@ const VERBS = [...registry.keys()];
 
 /**
  * What an unknown command suggests: the first of these its verb starts, else `help` (concept L518).
- * The concept's `exec -it asktrace -- sh` joins them with #106; until then it would suggest an error.
+ * The concept's `exec -it asktrace -- sh` (the chip's pod) is there once `exec` is (#106).
  */
-const SUGGESTIONS = ['get nodes', 'get pods', 'top skills', 'logs updates', 'help'];
+const SUGGESTIONS = [
+  'get nodes',
+  'get pods',
+  'top skills',
+  ...(isEnabled('podInterior') ? ['exec -it asktrace -- sh'] : []),
+  'logs updates',
+  'help',
+];
 
 const verbOf = (cmd: ParsedCommand): string =>
   (cmd.program === 'kubectl' ? (cmd.flags.help === undefined ? cmd.verb : 'help') : cmd.program) ?? 'help';
@@ -28,6 +36,14 @@ const verbOf = (cmd: ParsedCommand): string =>
 export const commandFor = (cmd: ParsedCommand): Command | undefined => registry.get(verbOf(cmd));
 
 export async function execute(cmd: ParsedCommand, ctx: CommandContext): Promise<CommandResult> {
+  // Pipes, `get events --for`, and anything inside a pod ask the interior chunk first (#106); the cast
+  // follows the snapshot check.
+  const piped =
+    isEnabled('podInterior') &&
+    ctx.snapshot &&
+    (ctx.pod ?? cmd.flags.for ?? cmd.raw.includes('|')) &&
+    (await interior()).first(cmd, ctx as DataContext);
+  if (piped) return piped;
   const command = commandFor(cmd);
   if (!command) {
     const verb = verbOf(cmd);

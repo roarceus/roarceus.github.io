@@ -1,3 +1,4 @@
+import { isEnabled } from '@/config/features';
 import { formatYearMonth } from '@/lib/utils/dates';
 
 import { error, exampleNode, notFound, splitTypeName, unknownType } from './format';
@@ -90,12 +91,15 @@ function pod(slug: string, ctx: DataContext, namespace: string | undefined): Com
       (m) => `kubectl describe pod ${m}`,
     );
   }
-  // The concept's `hint: kubectl exec -it <slug> -- sh` waits for exec (P8, #106).
-  return oneLine({ kind: 'pod', name: slug }, [
+  const result = oneLine({ kind: 'pod', name: slug }, [
     ['Name', slug],
     ['Node', found.node ?? '<none>'],
     ['Status', found.phase],
   ]);
+  // The concept's hint, once `exec` exists (#106), for a pod `exec` can reach.
+  if (!isEnabled('podInterior') || found.node === undefined) return result;
+  const hint = { text: `hint: kubectl exec -it ${slug} -- sh to step inside`, tone: 'warn' as const };
+  return { ...result, lines: [...result.lines, hint] };
 }
 
 function certificate(id: string, { snapshot }: DataContext): CommandResult {

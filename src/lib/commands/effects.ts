@@ -68,6 +68,8 @@ export function panelEffect(
   result: CommandResult,
   snapshot: ClusterSnapshot | undefined,
 ): PanelEffect | undefined {
+  // Inside a pod the panel waits for the interior views (#107).
+  if (result.pod !== undefined) return undefined;
   if (result.kind === 'detail') {
     const { target } = result;
     if (target.kind !== 'achievement') return show(target, target);

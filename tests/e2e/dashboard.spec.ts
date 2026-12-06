@@ -172,7 +172,7 @@ test.describe('cluster dashboard @dashboard', () => {
       terminal.getByText(/^Kubernetes control plane is running at /).filter({ visible: true }),
     ).toBeVisible();
     const chips = terminal.getByRole('navigation', { name: 'Commands' }).getByRole('link');
-    // The concept's order; the other three wait for their features.
+    // The concept's order; the other two wait for Stage 6 (chaosMode).
     await expect(chips).toHaveText([
       /^About\s*kubectl cluster-info$/,
       /^Experience\s*kubectl get nodes$/,
@@ -181,6 +181,7 @@ test.describe('cluster dashboard @dashboard', () => {
       /^Certifications\s*kubectl get certificates$/,
       /^Achievements\s*kubectl get achievements$/,
       /^Updates\s*kubectl logs updates$/,
+      /^Step inside a pod\s*kubectl exec -it asktrace -- sh$/,
     ]);
     for (const chip of await chips.all()) {
       const box = await chip.boundingBox();
@@ -350,6 +351,32 @@ test.describe('terminal @dashboard', () => {
       new URL(page.url()).pathname === path &&
       (await page.evaluate(() => (window as Window & { stayHere?: boolean }).stayHere === true));
   }
+
+  test('steps inside a pod, reads its resources, and leaves with exit (#106)', async ({ page }) => {
+    const { input, terminal } = await open(page);
+    const type = async (line: string) => {
+      await input.fill(line);
+      await input.press('Enter');
+    };
+    // The log, not the live region that repeats the last line for screen readers.
+    const log = terminal.getByRole('log', { name: 'Terminal output' });
+    const shown = (text: string | RegExp) => log.getByText(text, { exact: true }).filter({ visible: true });
+
+    await type('kubectl exec -it asktrace -- sh');
+    await expect(shown('Defaulted container "main" in pod "asktrace"')).toBeVisible();
+    await type('get configmap');
+    await expect(shown(/^configmap\/asktrace-config {2}\d+ keys$/)).toBeVisible();
+    await type('decode asktrace');
+    await expect(
+      shown("$ kubectl get secret asktrace-story -o jsonpath='{.data.story}' | base64 -d"),
+    ).toBeVisible();
+    await expect(shown('note: base64 is an encoding, not encryption. Anyone can decode it.')).toBeVisible();
+    await type('exit');
+    await expect(shown('exit')).toBeVisible();
+    // Back at the cluster level, exit is an unknown command again.
+    await type('exit');
+    await expect(shown('error: unknown command "exit"')).toBeVisible();
+  });
 
   test('runs typed commands and prints real kubectl output', async ({ page }) => {
     const { input, terminal } = await open(page);
@@ -626,7 +653,8 @@ test.describe('one-screen desktop @dashboard', () => {
     ],
     [
       { width: 1280, height: 800 },
-      { stage: 490, panel: 440, pages: 2 },
+      // Two rows of chips since `Step inside a pod` (#106), as the concept's ten make.
+      { stage: 440, panel: 440, pages: 2 },
     ],
     [
       { width: 1920, height: 1080 },
@@ -695,9 +723,9 @@ test.describe('one-screen desktop @dashboard', () => {
     await expect(list).toBeHidden();
   });
 
-  // The seven built chips: one row at 1280, two at 1024 (the concept's ten make two at both).
+  // The eight built chips make two rows at 1280 and 1024, as the concept's ten do.
   for (const [width, height, rows] of [
-    [1280, 800, 1],
+    [1280, 800, 2],
     [1024, 700, 2],
   ] as const) {
     test(`lays the chips out in ${String(rows)} row(s) at ${String(width)}x${String(height)}`, async ({

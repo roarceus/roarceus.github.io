@@ -129,6 +129,8 @@ export function routeOf(request: SceneRequest, snapshot: ClusterSnapshot): Route
   if ('apply' in request) return single(request.apply === 'created' ? READ : APISERVER_ONLY);
   const { command, result } = request;
   if (command.program !== 'kubectl' || command.flags.help !== undefined) return NOTHING;
+  // Inside a pod the cluster is out of sight: only `exec` (into the pod, or another) sends a packet.
+  if (result.pod !== undefined && command.verb !== 'exec') return NOTHING;
   if (result.kind === 'error') return errorRoute(result.message);
   switch (command.verb) {
     case 'exec':

@@ -13,6 +13,12 @@ export const $sceneFilter = atom<{ skill: string } | undefined>(undefined);
 export const $homeView = atom(0);
 
 /**
+ * The pod the terminal is inside (`exec`, #106), or undefined at the cluster level. Each run sets it
+ * from its result: the interior commands keep or move it, `help` keeps it, anything else leaves.
+ */
+export const $insidePod = atom<string | undefined>(undefined);
+
+/**
  * Which renderer the stage shows (design doc stage-4 §6, §10). `2d` with no reason: 3D hasn't loaded (yet).
  * The reasons: `lost` (the GPU dropped the context; a restore brings the scene back), or `error` (it
  * couldn't start); then the stage stays 2D until "Try 3D again". Never stored across visits.

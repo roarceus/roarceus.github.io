@@ -131,6 +131,55 @@ function hexSlots(count: number, spacing: number): [number, number][] {
     .map(({ x, z }) => [x, z]);
 }
 
+/** An achievement cone's radius in the scene, the kubelet's, and the gap kept between them (#187). */
+const MARKER_RADIUS = 0.32;
+const KUBELET_RADIUS = 0.35;
+const MARKER_GAP = 2 * MARKER_RADIUS;
+/** Candidate spots on the rim, tried from the starting spot outward, alternating sides. */
+const MARKER_STEPS = 96;
+/**
+ * Where the first award starts looking: the rim's left or right corner. In 3D the node's name floats
+ * over the front of the deck and would hide a front marker; on the 2D maps a back marker's triangle
+ * (drawn pointing up) would poke past the outline. The side corners suit both.
+ */
+const RIGHT = 0;
+const LEFT = Math.PI;
+
+/**
+ * Where an achievement marker goes on a node's rim: the first spot, from the side corner away from the
+ * kubelet outward, at least a marker width from the kubelet, every pod, and the markers already there;
+ * if none is, the roomiest one.
+ */
+function markerSpot(
+  center: { x: number; z: number; radius: number },
+  kubelet: Vec3,
+  pods: { position: Vec3; size: number }[],
+  taken: Vec3[],
+): Vec3 {
+  // The flat edges' inscribed circle, less the cone's radius and a sliver, so the cone stays on the deck.
+  const reach = center.radius * Math.cos(Math.PI / 6) - MARKER_RADIUS - 0.08;
+  const start = kubelet[0] < center.x ? RIGHT : LEFT;
+  const room = (x: number, z: number): number =>
+    Math.min(
+      Math.hypot(x - kubelet[0], z - kubelet[2]) - MARKER_RADIUS - KUBELET_RADIUS,
+      ...pods.map(
+        ({ position, size }) =>
+          Math.hypot(x - position[0], z - position[2]) - MARKER_RADIUS - (size * Math.SQRT2) / 2,
+      ),
+      ...taken.map((spot) => Math.hypot(x - spot[0], z - spot[2]) - 2 * MARKER_RADIUS),
+    );
+  let best: { x: number; z: number; room: number } | undefined;
+  for (let i = 0; i < MARKER_STEPS; i++) {
+    const turn = Math.ceil(i / 2) * (i % 2 === 0 ? -1 : 1) * ((2 * Math.PI) / MARKER_STEPS);
+    const x = center.x + Math.cos(start + turn) * reach;
+    const z = center.z + Math.sin(start + turn) * reach;
+    const spot = { x, z, room: room(x, z) };
+    if (spot.room >= MARKER_GAP) return vec(x, 0.8, z);
+    if (!best || spot.room > best.room) best = spot;
+  }
+  return vec(best?.x ?? center.x, 0.8, best?.z ?? center.z);
+}
+
 /** The platform radius that fits `count` pods inside its inscribed circle. */
 function platform(count: number, cordoned: boolean) {
   const size = cordoned ? POD_SIZE.cordoned : POD_SIZE.live;
@@ -342,16 +391,23 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement 
     });
   });
 
-  // Achievements: small markers on the rim of the node where they were earned.
-  const perNode = new Map<string, number>();
+  // Achievements: small markers on the rim of the node where they were earned, at a side corner away
+  // from the kubelet, each clear of the kubelet, the pods, and the markers before it (#187).
+  const kubeletOf = new Map(layout.nodes.map((n) => [n.name, n.kubelet]));
+  const placedOn = new Map<string, Vec3[]>();
   for (const award of snapshot.achievements) {
     const center = award.node === undefined ? undefined : centers.get(award.node);
-    if (!award.node || !center) continue;
-    const j = perNode.get(award.node) ?? 0;
-    perNode.set(award.node, j + 1);
-    const angle = 2.4 + j * 0.5;
-    const reach = center.radius * Math.cos(Math.PI / 6) - 0.5;
-    const position = vec(center.x + Math.cos(angle) * reach, 0.8, center.z + Math.sin(angle) * reach);
+    const kubelet = award.node === undefined ? undefined : kubeletOf.get(award.node);
+    if (!award.node || !center || !kubelet) continue;
+    const taken = placedOn.get(award.node) ?? [];
+    placedOn.set(award.node, taken);
+    const position = markerSpot(
+      center,
+      kubelet,
+      layout.pods.filter((pod) => pod.node === award.node),
+      taken,
+    );
+    taken.push(position);
     layout.markers.push({ kind: 'achievement', id: award.id, position, node: award.node });
     layout.labels.push({
       id: `achievement/${award.id}`,

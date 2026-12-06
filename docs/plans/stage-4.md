@@ -439,7 +439,7 @@ Starts with a short proposal (timings, reduced-motion behavior) and waits for my
       SPEC §9's after-boot selection. Before the boot. Shipped in #144.
 - [x] Concept alignment docs (shipped in #156, closed #145): ADR 0007, the behavior inventory, the gap audit, SPEC
       §4, §5, §7, §8, §9, §11, and this plan.
-- [ ] 4c-3 (#105): the boot, now as the concept's (moved after the alignment PRs; see "Sub-stage 4c+").
+- [x] 4c-3 (#105): the boot, now as the concept's (moved after the alignment PRs; see "Sub-stage 4c+").
 
 > As built (4c-1, #133): `createClock` and `easeInOutCubic` in `src/lib/scene/motion.ts` (pure, TDD);
 > `glideCamera` in `scene3d/motion.ts`; `focusView` in `camera.ts` (0.8x the home distance for a node,
@@ -618,7 +618,7 @@ achievements show a name on hover or keyboard focus (the concept has none); the 
     - [x] #151, shipped in #182: the camera keeps the selected object clear of the window; lighter graphics; 3D loads after
           the page settles. Phones that draw in software keep the 2D map.
     - [x] #177: remove the bottom sheet, Launch cluster, and `#cluster`.
-- [ ] P7 the boot (#105), the concept's.
+- [x] P7 the boot (#105), the concept's (#184, with #185).
 
 #### P7 tasks (#105, one PR, behind `bootSequence`)
 
@@ -657,11 +657,35 @@ skip the boot too.
 
 Starts with a short proposal (interior layout and panel views) and waits for my go.
 
+**Proposal approved (2026-12-06):**
+
+- Output: the concept's lines (as P3 did), with kubectl's errors where the concept has none.
+- The interior commands live in a lazy chunk, `src/lib/commands/interior.ts`: the terminal island has
+  about 350 bytes of budget left, so the registry gets only small `exec`, `exit`, and `decode` entries,
+  and `get` and `describe` hand their in-pod resources to the chunk.
+- P8 (#106) ships the commands and `$sceneLevel` behind `podInterior`; their panel requests wait for the
+  panel views in P9. `kubectl get secrets` outside a pod keeps its refusal.
+- P9 (#107) ships the concept's room in 3D (phones too), a flat room on the 2D map (the container and four
+  resource tiles that run the same commands), the panel views, Step inside, double click, crumbs, and Esc.
+- #187 rides in P8's PR: achievement markers go on the rim's far side from each node's kubelet.
+
+#### P8 tasks (#106 and #187, one PR, behind `podInterior`)
+
+- [x] **#187:** a failing distance test in `layout.test.ts` (markers at least one marker width from the
+      kubelet, every pod, and each other, fixtures and real content), then the fix in `layout.ts`; the
+      snapshot updated on purpose; 3D, the 2D map, and the phone's map checked.
+- [x] **Pipes:** the one decode pipeline; any other pipe is an error (TDD). It lives in the interior chunk,
+      not the parser: in the parser it cost the island 273 bytes and broke the budget.
+- [x] **State and commands:** `$insidePod` (the plan's `$sceneLevel`); `exec`, `exit`, `decode`, `get configmap|secret|service`,
+      `get events --for`, `describe svc`; any other command leaves the pod; `?run=` refuses `exec` and
+      `exit`; the suggestion list gains `exec -it asktrace -- sh` (TDD).
+- [x] **Verify:** `pnpm check`, e2e, budgets, README, gap audit.
+
 ### Task 10: Interior commands and parser (#106)
 
-- Files: `src/lib/parser/parse.ts` (only the pipeline `get secret <slug>-story -o jsonpath='{.data.story}'
-| base64 -d`), `src/lib/commands/exec.ts`, `get.ts` (configmap, secret, events `--for`), `describe.ts`
-  (svc), `src/lib/state/scene.ts` (`$sceneLevel`).
+- Files (as shipped): `src/lib/commands/interior.ts` (a lazy chunk: exec, exit, decode, the pipeline
+  `get secret <slug>-story -o jsonpath='{.data.story}' | base64 -d`, configmap, secret, svc, events
+  `--for`), `registry.ts`, `run.ts` (asks the chunk first), `src/lib/state/scene.ts` (`$insidePod`).
 - Tests: kubectl-accurate output for each; `exec` prints `Defaulted container "main" in pod "<slug>"`;
   `exit` outside a pod is a no-op line; the decode output starts with the note that base64 is an encoding;
   any other pipe is a parse error; `exec` and `exit` refused by the `?run=` allowlist.
