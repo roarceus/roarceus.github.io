@@ -61,6 +61,8 @@ preview stop`. After a Markdown plugin change: `pnpm exec astro build --force`.
   entry, heartbeats wait about 3s). With `page.clock` paused, the terminal draws on the fake clock a little
   after each tick, so measure average gaps. The `button()` recipe's `relative` and `font-sans` win over
   `absolute` and `font-mono`: write a positioned button's classes out (`SKIP_BUTTON` in Scene3D).
+- **Island budget:** about 400 bytes of headroom (25823 of 26232 gzipped). Keep scene-only code out of
+  modules the terminal imports (`run.ts`, `terminal.ts`): the boot watches `$terminal` instead.
 - **Contact form:** its output has source `form`, and must not change the URL or replace the form.
 
 ## Known issues

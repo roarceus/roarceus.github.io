@@ -145,14 +145,18 @@ describe('skipping', () => {
 });
 
 describe('other output during the watch', () => {
-  it('keeps one watch entry when the contact form prints', () => {
+  it('is skipped when the contact form prints, keeping one watch entry', () => {
     startBoot({ lines, print: true });
     printToTerminal('kubectl apply -f contact.yaml', [{ text: 'contactmessage.v1/sohan created' }]);
-    vi.advanceTimersByTime(WATCH.every);
-    const ids = entries().map((entry) => entry.id);
-    expect(new Set(ids).size).toBe(ids.length);
-    expect(entries().filter((entry) => entry.input === WATCH.input)).toHaveLength(1);
-    expect(last()?.input).toBe('kubectl apply -f contact.yaml');
+    expect($boot.get()).toBe('skipped');
+    vi.advanceTimersByTime(WATCH.every * lines.length);
+    expect(entries().map((entry) => entry.input)).toEqual([WATCH.input, 'kubectl apply -f contact.yaml']);
+  });
+
+  it('is skipped on phones too, where it prints nothing', async () => {
+    startBoot({ lines, print: false });
+    await runCommand('kubectl get nodes', 'chip');
+    expect($boot.get()).toBe('skipped');
   });
 
   it('is skipped by Ctrl+L, and stays cleared', () => {

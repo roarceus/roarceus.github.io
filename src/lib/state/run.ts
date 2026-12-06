@@ -6,7 +6,6 @@ import type { CommandContext, CommandResult, Line } from '@/lib/commands/types';
 import { parse, type ParsedCommand } from '@/lib/parser/parse';
 import type { SceneRequest } from '@/lib/scene/packets';
 
-import { skipBoot } from './boot';
 import { $panel, $panelOpen, closePanel } from './panel';
 import { $homeView, $sceneFilter } from './scene';
 import { $selection } from './selection';
@@ -42,8 +41,6 @@ export const $lastRun = atom<{ id: number; request: SceneRequest } | undefined>(
 
 /** Empties the output (history stays, as in a shell) and goes back to the about panel. */
 export function clearTerminal(): void {
-  // Ctrl+L and `clear` skip the boot too, so the watch doesn't print into the cleared output.
-  skipBoot({ closing: false });
   $terminal.setKey('entries', []);
   $terminal.setKey('announcement', '');
   $sceneFilter.set(undefined);
@@ -98,7 +95,6 @@ export function seedTerminal(input: string, result: CommandResult): void {
 
 /** Ctrl+C: echoes the line with `^C` and runs nothing (no history, no announcement). */
 export function echoCancel(input: string): void {
-  skipBoot({ closing: false });
   append({ id: newEntryId(), input: `${input}^C`, source: 'input', result: { kind: 'lines', lines: [] } });
 }
 
@@ -119,8 +115,6 @@ export function printToTerminal(
 }
 
 export async function runCommand(input: string, source: RunSource): Promise<void> {
-  // Any command skips the boot; its own output shows instead of the boot's closing lines.
-  skipBoot({ closing: false });
   const trimmed = input.trim();
   pushHistory(trimmed);
   const { result, command } = await resultFor(trimmed);

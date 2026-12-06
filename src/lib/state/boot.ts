@@ -36,15 +36,34 @@ function markSeen(): void {
 }
 
 let timer: ReturnType<typeof setInterval> | undefined;
+let unlisten: (() => void) | undefined;
 let printing = false;
 
 function stop(phase: 'ended' | 'skipped'): void {
   clearInterval(timer);
   timer = undefined;
+  unlisten?.();
+  unlisten = undefined;
   $boot.set(phase);
 }
 
-/** Prints a new entry, or updates the one with `id` where it is (the contact form may print after it). */
+/**
+ * Anything else in the terminal skips the boot, with no closing lines: a command, `clear` and Ctrl+L,
+ * Ctrl+C, the contact form. Watching the store keeps the boot out of `run.ts`, so it loads with the
+ * 3D scene and not with the terminal (the island budget).
+ */
+function skipOnOutput(after: number, own: number | undefined): () => void {
+  let count = $terminal.get().entries.length;
+  return $terminal.listen(({ entries }) => {
+    const cleared = entries.length < count;
+    count = entries.length;
+    if (cleared || entries.some((entry) => entry.id > after && entry.id !== own)) {
+      skipBoot({ closing: false });
+    }
+  });
+}
+
+/** Prints a new entry, or updates the one with `id` where it is. */
 function show(input: string, lines: Line[], id = newEntryId()): number {
   const entry: Entry = { id, input, source: 'page', result: { kind: 'lines', lines } };
   const { entries } = $terminal.get();
@@ -75,7 +94,10 @@ export function startBoot({ lines, print }: { lines: Line[]; print: boolean }): 
   printing = print;
   $boot.set('watching');
   let index = 0;
+  // Entries after this one are someone else's.
+  const after = newEntryId();
   const id = print ? show(WATCH.input, watchFrame(lines, index)) : undefined;
+  unlisten = skipOnOutput(after, id);
   timer = setInterval(() => {
     index += 1;
     if (index < lines.length) {
@@ -88,8 +110,8 @@ export function startBoot({ lines, print }: { lines: Line[]; print: boolean }): 
 }
 
 /**
- * Cuts the watch short. The button and a press on the scene print the closing lines; a command passes
- * `closing: false`, since its own output follows.
+ * Cuts the watch short. The button and a press on the scene print the closing lines; other output skips
+ * it with `closing: false`, since that output shows instead.
  */
 export function skipBoot({ closing }: { closing: boolean }): void {
   if ($boot.get() !== 'watching') return;
