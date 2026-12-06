@@ -10,7 +10,15 @@ import { $panel, $panelOpen, closePanel } from './panel';
 import { $homeView, $sceneFilter } from './scene';
 import { $selection } from './selection';
 import { $snapshot, snapshotSettled } from './snapshot-loader';
-import { $terminal, announce, MAX_ENTRIES, summarize, type Entry, type RunSource } from './terminal';
+import {
+  $terminal,
+  announce,
+  appendEntry as append,
+  newEntryId,
+  summarize,
+  type Entry,
+  type RunSource,
+} from './terminal';
 
 /**
  * The one path for running a command (design doc stage-3 §5.3): typing, chips, table names, and `?run=`
@@ -23,8 +31,6 @@ let context: Pick<CommandContext, 'build' | 'base'> = { build: { version: '', co
 export function setRunContext(next: Pick<CommandContext, 'build' | 'base'>): void {
   context = next;
 }
-
-let nextId = 1;
 
 /**
  * The newest command or contact message, for the 3D scene's packets: `lib/scene/packets.ts` decides
@@ -77,10 +83,6 @@ async function resultFor(input: string): Promise<{ result: CommandResult; comman
   return commandFor(parsed.command) ? { result, command: parsed.command } : { result };
 }
 
-const append = (entry: Entry) => {
-  $terminal.setKey('entries', [...$terminal.get().entries, entry].slice(-MAX_ENTRIES));
-};
-
 /**
  * Shows the server-rendered first result (`kubectl cluster-info`) as the first entry, so the
  * hydrated island matches the HTML. Only before anything has run, so a cleared terminal stays clear.
@@ -88,12 +90,12 @@ const append = (entry: Entry) => {
 export function seedTerminal(input: string, result: CommandResult): void {
   const { entries, history } = $terminal.get();
   if (entries.length > 0 || history.length > 0) return;
-  append({ id: nextId++, input, source: 'page', result });
+  append({ id: newEntryId(), input, source: 'page', result });
 }
 
 /** Ctrl+C: echoes the line with `^C` and runs nothing (no history, no announcement). */
 export function echoCancel(input: string): void {
-  append({ id: nextId++, input: `${input}^C`, source: 'input', result: { kind: 'lines', lines: [] } });
+  append({ id: newEntryId(), input: `${input}^C`, source: 'input', result: { kind: 'lines', lines: [] } });
 }
 
 /**
@@ -106,7 +108,7 @@ export function printToTerminal(
   lines: Line[],
   { apply }: { apply?: 'created' | 'rejected' | undefined } = {},
 ): void {
-  const entry: Entry = { id: nextId++, input, source: 'form', result: { kind: 'lines', lines } };
+  const entry: Entry = { id: newEntryId(), input, source: 'form', result: { kind: 'lines', lines } };
   append(entry);
   announce(summarize(entry));
   if (apply) $lastRun.set({ id: entry.id, request: { apply } });
@@ -121,7 +123,7 @@ export async function runCommand(input: string, source: RunSource): Promise<void
     clearTerminal();
     return;
   }
-  const entry: Entry = { id: nextId++, input: trimmed, source, result };
+  const entry: Entry = { id: newEntryId(), input: trimmed, source, result };
   const effect = command && panelEffect(command, result, $snapshot.get().data);
   if (effect) {
     // The panel first: the scene reads it when the selection clears (`top skills` keeps the camera).

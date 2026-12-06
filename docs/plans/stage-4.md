@@ -600,12 +600,12 @@ achievements show a name on hover or keyboard focus (the concept has none); the 
   - [x] Nodes stand on the concept's spots (decided 2026-12-03); `personal` has the free one at the back
         left, and more nodes than spots fall back to the old rings.
   - The `exec` route is unit-tested; its e2e test comes with the command (#106).
-- [ ] P6 small windows and phones ([ADR 0008](../adr/0008-3d-at-every-size.md), approved 2026-12-04):
+- [x] P6 small windows and phones ([ADR 0008](../adr/0008-3d-at-every-size.md), approved 2026-12-04):
   - [x] **P6a, small desktop windows (#174, shipped in #175):** the `desk` variant and `DESK_QUERY` (shared by `useDesk.ts` and
         `scene3d/load.ts`) start at 900px wide (`56.25rem`), with no height limit; the body is at least 560px
         (`35rem`) tall; the terminal spans both columns. E2e: 900x700, 1024x600, 1280x650, 1785x675 (grid, no
         page scroll, 3D), and 1280x500 (the page scrolls, nothing cut off).
-  - [ ] **P6b, phone view:** under 900px, only the 3D scene, a details window, and a row of buttons. Three PRs:
+  - [x] **P6b, phone view:** under 900px, only the 3D scene, a details window, and a row of buttons. Three PRs:
         the upright map (#176), the page with its details window (#177, #179), 3D on it (#151).
     - [x] #176, shipped in #178: `sceneLayout(snapshot, 'upright')` (TDD), drawn by the 2D map in upright windows under 900px. A
           phone on its side keeps the wide arrangement, which fits its shape. The node cards are gone.
@@ -614,11 +614,41 @@ achievements show a name on hover or keyboard focus (the concept has none); the 
     - [x] #177: the page: full-screen map, name and title over it, buttons, no panel or terminal.
     - [x] #179, shipped in #180: the window: opens on a selection or a button, closes with its button and Esc, returns focus. Contact
           gets the map's full height, so its form fits on one page on most phones.
-    - [ ] #181: remove the terminal's scrolling code, which nothing reaches now.
+    - [x] #181, shipped in #183: remove the terminal's scrolling code, which nothing reaches now.
     - [x] #151, shipped in #182: the camera keeps the selected object clear of the window; lighter graphics; 3D loads after
           the page settles. Phones that draw in software keep the 2D map.
     - [x] #177: remove the bottom sheet, Launch cluster, and `#cluster`.
 - [ ] P7 the boot (#105), the concept's.
+
+#### P7 tasks (#105, one PR, behind `bootSequence`)
+
+Decided 2026-12-05: phones rise with no watch lines and no closing lines (`Skip boot` and a tap skip it, the
+details window stays closed); one announcement at the end; the session key is written when the boot starts,
+so a reload mid-boot does not boot again. Proposed: a skip by button or scene press prints the closing three
+lines (the concept leaves the partial watch); a skip by command shows that command's output.
+Approved 2026-12-05. Found while building: the concept's skip stands the scene at once (`bootT = 99`);
+8x applies only after a watch that ends by itself (the inventory said otherwise; fixed). Ctrl+L and Ctrl+C
+skip the boot too.
+
+- [x] **Task A, boot plan (TDD):** `src/lib/scene/boot.ts`: `watchLines(snapshot)` (control plane, nodes from
+      the snapshot with cordoned ones `Ready,SchedulingDisabled`, `pods <n> scheduled`, the cluster; padded
+      to 24, tones), `CLOSING` lines, `shouldBoot({ reduced, run, scene3d, seen, flag })`, `rise(t, delay)`
+      and `riseDelay(kind, index, name)` with the concept's timings, `WATCH_MS = 400`, `SKIP_SPEED = 8`.
+      Tests in `boot.test.ts`.
+- [x] **Task B, boot state (TDD):** `src/lib/state/boot.ts`: `$boot` (`idle`, `running`, `done`),
+      `startBoot`, `skipBoot`, the session key in try/catch; `runCommand` skips a running boot first; the
+      watch prints as one terminal entry that grows, then the closing lines, then one announcement. Tests
+      in `boot.test.ts` and `run.test.ts` (fake timers).
+- [x] **Task C, the scene:** `scene3d/boot.ts` scales the control plane, components, nodes, and pods by
+      `rise`, keeps the loop drawing while anything rises, and speeds up 8x after a skip; Scene3D starts
+      the boot on mount, shows `Skip boot` at the bottom right, skips on a press on the canvas, and holds
+      heartbeats until it ends; phones get the rise only. Adapter tests.
+- [x] **Task D, verify:** e2e in `scene3d.spec.ts` (`emulateMedia`, `page.clock`): lines 400ms apart, the
+      closing lines, Skip boot, a scene press, a command, a reload in the session, reduced motion, `?run=`,
+      phones (rise, no lines); axe; `pnpm check`; screenshots at 1280x800, 1024x700, and a phone; README.
+- [x] #185, in the boot's PR (#184): the 2D map no longer flashes before 3D. A head script holds it back
+      (`data-hold3d`, `scene3d/hold.ts`, its CSP hash in the config); the loader lets it show when 3D draws
+      or can't run, and the script after 6 s. E2e samples every frame from the first paint.
 - [ ] P8 interior commands (#106) and P9 the interior scene (#107), the concept's (sub-stage 4d below).
 - P10 to P13 (`delete pod`, `scale`, `chaos`, `rollout restart`) are planned in Stage 6 (#152,
   #153, #154, #155), behind `chaosMode` (gap audit §8).

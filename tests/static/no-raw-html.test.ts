@@ -9,17 +9,26 @@ import { describe, expect, it } from 'vitest';
  */
 
 const SET_HTML = /\bset:html\b/;
+const NEW_FUNCTION = /\bnew Function\b/;
 const FORBIDDEN = [
   /\binnerHTML\b/,
   /\bouterHTML\b/,
   /dangerouslySetInnerHTML/,
   /\beval\(/,
-  /\bnew Function\b/,
+  NEW_FUNCTION,
   SET_HTML,
 ];
 
-/** The one exception: JSON-LD, serialized by `lib/seo/meta.ts` with every `<` escaped. */
-const ALLOWED: Record<string, RegExp[]> = { 'src/components/layout/SeoHead.astro': [SET_HTML] };
+/**
+ * The exceptions, none of them fed by a visitor: JSON-LD, serialized by `lib/seo/meta.ts` with every `<`
+ * escaped; the 2D map's hold script (#185), a constant inlined in the head; and that script's test,
+ * which runs the constant against fakes.
+ */
+const ALLOWED: Record<string, RegExp[]> = {
+  'src/components/layout/SeoHead.astro': [SET_HTML],
+  'src/pages/index.astro': [SET_HTML],
+  'src/components/cluster/scene3d/hold.test.ts': [NEW_FUNCTION],
+};
 
 const files = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

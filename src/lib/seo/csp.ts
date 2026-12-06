@@ -11,6 +11,14 @@ type Directive =
   `${'default-src' | 'img-src' | 'font-src' | 'connect-src' | 'object-src' | 'base-uri' | 'form-action'} ${string}`;
 
 /** Every directive but `script-src` and `style-src`. The only off-site endpoint is the contact form's. */
+/**
+ * The hash of an inline script we write ourselves (`is:inline`), which Astro doesn't hash: the config
+ * passes it to `security.csp.scriptDirective.hashes`.
+ */
+export function scriptHash(source: string): `sha256-${string}` {
+  return `sha256-${createHash('sha256').update(source).digest('base64')}`;
+}
+
 export function cspDirectives(contactEndpoint: string): Directive[] {
   const contact = new URL(contactEndpoint).origin;
   return [

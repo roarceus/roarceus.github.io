@@ -107,7 +107,7 @@ Same families (Inter, JetBrains Mono); ours are self-hosted variable fonts (exce
 | `scale`                                                                  | missing     |                                                                                       | P11       |
 | ten two-line chips                                                       | different   | ours five one-line chips                                                              | P4        |
 | `Step inside <slug>` scene button                                        | missing     |                                                                                       | P9        |
-| `Skip boot`                                                              | missing     |                                                                                       | P7        |
+| `Skip boot`                                                              | shipped     | (P7: a button skip also prints the closing lines)                                     | P7        |
 | pod panel buttons                                                        | missing     | Step inside (P9), delete pod (P10), scale to 3 (P11)                                  | P9 to P11 |
 | skill chips as buttons                                                   | different   | ours are tags, not buttons                                                            | P3        |
 | rows                                                                     | different   | ours are links with pills                                                             | P3        |
@@ -134,7 +134,7 @@ Same families (Inter, JetBrains Mono); ours are self-hosted variable fonts (exce
 | double click enters a pod                                                | missing     |                                                                                       | P9        |
 | Space pages the terminal                                                 | shipped     | (P2: anywhere but a control, so Space still presses buttons)                          | P2        |
 | Up/Down history                                                          | shipped     | (plus Tab completion, an extra)                                                       |           |
-| boot                                                                     | missing     |                                                                                       | P7        |
+| boot                                                                     | shipped     | (P7: once per session; phones rise with no lines)                                     | P7        |
 | pod interior scene                                                       | missing     |                                                                                       | P9        |
 | unscheduled pods float and bob                                           | different   | ours: a still row by the scheduler                                                    | P5        |
 | keyboard object list                                                     | extra, kept | the concept has no keyboard path into the scene (AA)                                  |           |

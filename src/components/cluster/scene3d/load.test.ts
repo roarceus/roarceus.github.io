@@ -385,6 +385,68 @@ describe('startScene3d switching and fallback', () => {
     expect($sceneMode.get()).toEqual({ mode: '2d' });
   });
 
+  describe('the hold on the 2D map (#185)', () => {
+    const hold = () => {
+      document.documentElement.setAttribute('data-hold3d', '');
+    };
+    const held = () => document.documentElement.hasAttribute('data-hold3d');
+    afterEach(() => {
+      document.documentElement.removeAttribute('data-hold3d');
+    });
+
+    it('lets the map show once the scene is ready', async () => {
+      hold();
+      const { root } = stage();
+      const { load } = controllable();
+      const stop = startScene3d(root, { load, win: fakeWindow().win });
+      expect(held()).toBe(true);
+      await vi.waitFor(() => {
+        expect($sceneMode.get()).toEqual({ mode: '3d' });
+      });
+      expect(held()).toBe(false);
+      stop();
+    });
+
+    it('lets the map show at once without WebGL2', () => {
+      hold();
+      const { root } = stage();
+      const stop = startScene3d(root, { load: controllable().load, win: fakeWindow({ gl: false }).win });
+      expect(held()).toBe(false);
+      stop();
+    });
+
+    it('lets the map show on a phone with software graphics once it has checked', () => {
+      hold();
+      const { root } = stage();
+      const { win, rest } = fakeWindow({ desk: false, renderer: 'SwiftShader' });
+      const stop = startScene3d(root, { load: controllable().load, win });
+      expect(held()).toBe(true);
+      rest();
+      expect(held()).toBe(false);
+      stop();
+    });
+
+    it('lets the map show when the chunk fails to load', async () => {
+      hold();
+      const { root } = stage();
+      const load = vi.fn(() => Promise.reject(new Error('offline')));
+      const stop = startScene3d(root, { load, win: fakeWindow().win });
+      await vi.waitFor(() => {
+        expect(held()).toBe(false);
+      });
+      stop();
+    });
+
+    it('lets the map show when the scene stops', () => {
+      hold();
+      const { root } = stage();
+      const { win } = fakeWindow({ desk: false, loaded: false });
+      const stop = startScene3d(root, { load: controllable().load, win });
+      stop();
+      expect(held()).toBe(false);
+    });
+  });
+
   it('never loads the scene without WebGL2, and says nothing', async () => {
     const { root, notice } = stage();
     const { load } = controllable();

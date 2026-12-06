@@ -12,14 +12,16 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md), which lists wh
 - **Direction ([ADR 0007](adr/0007-concept-is-the-design.md)):** match `docs/concepts/cluster-3d-concept.html`
   exactly, with a few exceptions. What it does: [inventory](plans/concept-behavior-inventory.md); what
   differs and which PR fixes it: [gap audit](plans/concept-gap-audit.md).
-- **Done:** 4a, 4b, 4c, P1 to P6a of 4c+, and two parts of P6b, the phone view
-  ([ADR 0008](adr/0008-3d-at-every-size.md)): the upright map (#176, shipped in #178) and the phone page with
-  its details window (#177, #179, shipped in #180), and 3D on that page (#151, shipped in #182).
-  **In progress:** removing the terminal's unused scrolling code (#181), the last of P6b.
+- **Done:** 4a, 4b, 4c, and P1 to P6 of 4c+. P6b was the phone view
+  ([ADR 0008](adr/0008-3d-at-every-size.md)): the upright map (#176, shipped in #178), the phone page with
+  its details window (#177, #179, shipped in #180), 3D on that page (#151, shipped in #182), and removing
+  the terminal's unused scrolling code (#181, shipped in #183).
+  **In progress:** P7, the boot (#105), behind `bootSequence` (on in previews and CI's dashboard build), and
+  no 2D flash before 3D (#185), both in #184.
 
 ## Next steps
 
-1. #181, then #105, #106, #107, #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
+1. #105, then #106, #107, #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
 2. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
 ## Open questions
@@ -56,6 +58,15 @@ preview stop`. After a Markdown plugin change: `pnpm exec astro build --force`.
   is `getByRole('textbox', { name: 'Command' })`. Table names read `kubectl ...` even when typed with `k`.
 - **Pages of the panel:** trial clicks scroll its box (page by bounding box), rows past page 1 click
   unreliably, and WebKit can add a page late: re-read `n / m` each step. Resize tests leave the page first.
+- **Boot:** any @dashboard e2e test that turns motion on boots on its first load (the watch replaces the first
+  entry, heartbeats wait about 3s). With `page.clock` paused, the terminal draws on the fake clock a little
+  after each tick, so measure average gaps. The `button()` recipe's `relative` and `font-sans` win over
+  `absolute` and `font-mono`: write a positioned button's classes out (`SKIP_BUTTON` in Scene3D).
+- **Island budget:** about 400 bytes of headroom (25823 of 26232 gzipped). Keep scene-only code out of
+  modules the terminal imports (`run.ts`, `terminal.ts`): the boot watches `$terminal` instead.
+- **Inline scripts:** Astro doesn't hash `is:inline` scripts; list them in `astro.config.mjs`
+  (`scriptDirective.hashes`, `scriptHash()`), or `check-csp.mjs` fails. A frame sampler that checks what
+  shows must wait for the head stylesheets (`link.sheet`): Chromium reports no paint entries headless.
 - **Contact form:** its output has source `form`, and must not change the URL or replace the form.
 
 ## Known issues
