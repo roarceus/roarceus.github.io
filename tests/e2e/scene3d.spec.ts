@@ -354,6 +354,31 @@ test.describe('3D scene loader @dashboard', () => {
     return stage;
   }
 
+  /**
+   * `drawn` on a clock that stands still from the first script on: only this steps it, a frame at a
+   * time, until the scene has drawn. Whatever runs on the clock (the boot's watch) has then barely
+   * started, however long a slow runner took to draw, and no pause has to race a busy page.
+   */
+  async function drawnOnPausedClock(page: Page) {
+    await page.clock.install({ time: 0 });
+    await page.clock.pauseAt(1000);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('./');
+    const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
+    test.skip(!webgl2, 'this browser has no WebGL2 here');
+    const stage = page.getByRole('region', { name: 'Cluster map' });
+    await expect
+      .poll(
+        async () => {
+          await page.clock.runFor(16);
+          return stage.getAttribute('data-scene3d');
+        },
+        { intervals: [0] },
+      )
+      .toBe('ready');
+    return stage;
+  }
+
   const screenOf = async (page: Page, key: string) => {
     const point = await page.evaluate((k) => window.__scene3d?.screen?.(k), key);
     if (!point) throw new Error(`${key} is not in the scene`);
@@ -1108,16 +1133,15 @@ test.describe('3D scene loader @dashboard', () => {
     });
 
     test('adds one watch line every 400ms, keeping the last five', async ({ page }) => {
-      await page.clock.install();
-      await drawn(page);
+      await drawnOnPausedClock(page);
       await expect(echo(page, 'kubectl get nodes --watch')).toBeVisible();
-      await pauseSoon(page, 100);
-      // Time moves in 10ms steps, and each new line's arrival is noted (the terminal draws on the clock
-      // too, a little after each tick).
+      // Time moves in 50ms steps, and each new line's arrival is noted (the terminal draws on the clock
+      // too, a little after each tick). Only these steps move time, so the scene's frames (drawn in
+      // software on CI) stay few enough for the test's time limit.
       const arrivals: { at: number; names: string[] }[] = [];
       let shown = await watched(page);
-      for (let at = 0; at <= 2000; at += 10) {
-        await page.clock.runFor(10);
+      for (let at = 0; at <= 2000; at += 50) {
+        await page.clock.runFor(50);
         // React renders in a real-time task (a MessageChannel the fake clock leaves alone): let the one it
         // queued run first, or a loaded runner reads the log before the new line and notes it a step late.
         await page.evaluate(
@@ -1169,9 +1193,7 @@ test.describe('3D scene loader @dashboard', () => {
 
     test('skips with a mouse click on Skip boot, leaving the object list closed', async ({ page }) => {
       // Time stands still for the click: on a slow runner the boot could end mid-click and take the button.
-      await page.clock.install();
-      await drawn(page);
-      await pauseSoon(page, 100);
+      await drawnOnPausedClock(page);
       await skip(page).click();
       await page.clock.resume();
       await expect(closing(page)).toBeVisible();
