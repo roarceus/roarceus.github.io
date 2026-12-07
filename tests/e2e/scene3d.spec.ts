@@ -1316,7 +1316,9 @@ test.describe('3D scene loader @dashboard', () => {
     });
 
     test('shows the map after 6 seconds if 3D never arrives', async ({ page }) => {
-      await page.clock.install();
+      // Paused from the start, so only runFor moves time: a running clock also counts the page's load.
+      await page.clock.install({ time: 0 });
+      await page.clock.pauseAt(1000);
       // The chunk is asked for and never answered.
       await page.route(SCENE_CHUNK, () => undefined);
       await page.setViewportSize({ width: 1280, height: 800 });
