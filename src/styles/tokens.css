@@ -144,6 +144,7 @@
   --scene-room-floor: #121a27;
   --scene-room-wall: #2b3c58;
   --scene-events: #8fa1bb;
+  --scene-lock: #d8d2ff;
   --scene-glow-running: rgb(63 185 80 / 35%);
   --scene-glow-pending: rgb(227 161 47 / 35%);
   --scene-glow-failed: rgb(242 85 75 / 45%);

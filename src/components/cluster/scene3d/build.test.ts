@@ -35,6 +35,12 @@ const palette: Palette = {
   edgeSelected: '#000016',
   componentSelected: '#000017',
   accent: '#000015',
+  cfg: '#000030',
+  sec: '#000031',
+  lock: '#000032',
+  events: '#000033',
+  roomFloor: '#000034',
+  roomWall: '#000035',
 };
 
 const layout: SceneLayout = {
@@ -166,6 +172,23 @@ describe('buildScene', () => {
     expect(Math.min(...xs)).toBeCloseTo(-18 - 2.6 * reach);
     expect(Math.max(...xs)).toBeCloseTo(8 + 4.2 * reach);
     expect(Math.max(...extent.map(([, y]) => y))).toBeGreaterThanOrEqual(3.2);
+  });
+
+  it('keeps the cluster in one group a pod room can hide, apart from the ground and the lights', () => {
+    const objects = buildScene(layout, 'high', palette);
+    expect(objects.cluster.parent).toBe(objects.scene);
+    for (const group of [objects.controlPlane, ...objects.nodes.values()])
+      expect(group.parent).toBe(objects.cluster);
+    for (const mesh of [
+      ...objects.pods.values(),
+      ...objects.components.values(),
+      ...objects.markers.values(),
+    ])
+      expect(mesh.parent).toBe(objects.cluster);
+    for (const link of objects.links) expect(link.parent).toBe(objects.cluster);
+    expect(
+      objects.scene.children.filter((child) => child !== objects.cluster).map((child) => child.type),
+    ).toEqual(['Mesh', 'HemisphereLight', 'DirectionalLight']);
   });
 
   it('frees every geometry and material on dispose', () => {
