@@ -4,6 +4,8 @@
 // section; with JavaScript, the page's delegated listener runs its `data-run` command in place and
 // map-sync marks the selection and the skill filter. The page holds one map per arrangement and CSS
 // shows the one that fits, so it works without JavaScript. Scene colors (--scene-*) are allowed here.
+// Each map also holds the pod interior's room (#190): one template, filled by map-sync with the pod
+// the terminal is inside, drawn in place of the cluster.
 import { plainHref } from '@/lib/commands/fallback';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { sceneLayout, type Arrangement, type Vec3 } from '@/lib/scene/layout';
@@ -65,11 +67,46 @@ const link = (key: string) => {
 };
 const podY = (size: number) => size * 0.75;
 const short = (name: string) => name.replace(/-control-plane$/, '');
+
+/**
+ * The room: the concept's floor (a hex of radius 8) and spots seen from above, in the room's own view,
+ * which map-sync swaps in so the room fills the box. `%` is the slug map-sync puts in. The upright
+ * room tilts less (it has the height), which spreads a phone's labels.
+ */
+const RT = arrangement === 'upright' ? 0.95 : TILT;
+const roomAt = (x: number, z: number) => ({ x: r2(x), y: r2(z * RT) });
+// Room above the back labels and the crumbs, and below the front ones and the legend.
+const roomView = [-8.6, -6.93 * RT - 2.2, 17.2, 13.86 * RT + 3.4].map((n) => String(r2(n))).join(' ');
+const roomFloor = Array.from({ length: 6 }, (_, i) => {
+  const { x, y } = roomAt(8 * Math.cos((Math.PI / 3) * i), 8 * Math.sin((Math.PI / 3) * i));
+  return `${String(x)},${String(y)}`;
+}).join(' ');
+const room = roomAt(0, 0);
+const tiles = [
+  {
+    kind: 'ConfigMap',
+    name: '%-config',
+    run: 'get configmap %-config -o yaml',
+    spot: [-4.6, -1.6],
+    top: 0.45,
+  },
+  { kind: 'Secret', name: '%-story', run: 'get secret %-story -o yaml', spot: [4.4, -1.8], top: 1 },
+  { kind: 'Service', name: '%', run: 'describe svc %', spot: [3.4, 3.6], top: 1.1 * RT + 0.5 },
+  { kind: 'Events', name: undefined, run: 'get events --for pod/%', spot: [-3.6, 3.6], top: 1 },
+].map((tile) => ({ ...tile, ...roomAt(tile.spot[0] ?? 0, tile.spot[1] ?? 0), s: 0.8 }));
+/**
+ * Half a tile's target, in tile sizes, and how far it leans away from the container (up for the back
+ * tiles, whose labels sit there, down for the front ones). Phones get 44px targets (SPEC §4); the
+ * squashed wide room leans them apart so the back and front ones don't overlap.
+ */
+const HIT = arrangement === 'upright' ? { w: 2.1, h: 2.1, lean: 0 } : { w: 1.6, h: 1.6, lean: 0.4 };
+const fills = (run: string, label: string) => `data-run:kubectl ${run}|aria-label:${label}`;
 ---
 
 <svg
   data-cluster-map={arrangement}
   viewBox={viewBox}
+  data-view={viewBox}
   preserveAspectRatio="xMidYMid meet"
   role="group"
   aria-label="Nodes, pods, and the control plane"
@@ -170,6 +207,7 @@ const short = (name: string) => name.replace(/-control-plane$/, '');
       <a
         {...link(`pod:${pod.slug}`)}
         class:list={['pod', pod.phase.toLowerCase(), { faded: pod.faded }]}
+        data-phase={pod.phase.toLowerCase()}
         data-skills={project?.tech.map((skill) => skill.toLowerCase()).join('|')}
       >
         <rect
@@ -194,6 +232,123 @@ const short = (name: string) => name.replace(/-control-plane$/, '');
       </a>
     );
   })}
+
+  <g
+    class="room"
+    data-room
+    data-view={roomView}
+    data-t="aria-label:Inside pod/%"
+    role="group"
+    aria-label="Inside a pod"
+  >
+    <polygon class="floor" points={roomFloor} aria-hidden="true" />
+    <g aria-hidden="true">
+      {tiles.map((tile) => (
+        <line class="wire" x1={room.x} y1={room.y} x2={tile.x} y2={tile.y} />
+      ))}
+    </g>
+    <a href={base} data-t={fills('describe pod %', 'container main')} class="tile container">
+      <rect
+        class="hit"
+        x={r2(room.x - 0.8 * Math.max(HIT.w, 1.7))}
+        y={r2(room.y - 0.8 * HIT.h)}
+        width={r2(1.6 * Math.max(HIT.w, 1.7))}
+        height={r2(1.6 * HIT.h)}
+      />
+      <rect
+        class="shape"
+        x={r2(room.x - 1.3)}
+        y={r2(room.y - 0.9)}
+        width={r2(2.6)}
+        height={r2(1.8)}
+        rx="0.12"
+      />
+      <text x={room.x} y={r2(room.y - 0.9)} dy="-0.5em" text-anchor="middle">
+        container: main
+      </text>
+    </a>
+    {tiles.map(({ kind, name, run, spot, top, x, y, s: size }) => (
+      <a
+        href={base}
+        data-t={fills(run, `${kind} ${name ?? 'for pod/%'}`)}
+        class:list={['tile', kind.toLowerCase()]}
+      >
+        <rect
+          class="hit"
+          x={r2(x - size * HIT.w)}
+          y={r2(y - size * (HIT.h + Math.sign(spot[1] ?? 0) * -HIT.lean))}
+          width={r2(size * HIT.w * 2)}
+          height={r2(size * HIT.h * 2)}
+        />
+        {kind === 'ConfigMap' && (
+          <rect
+            class="shape"
+            x={r2(x - size * 1.4)}
+            y={r2(y - size * 0.45)}
+            width={r2(size * 2.8)}
+            height={r2(size * 0.9)}
+            rx="0.1"
+          />
+        )}
+        {kind === 'Secret' && (
+          <>
+            <rect
+              class="shape"
+              x={r2(x - size)}
+              y={r2(y - size)}
+              width={r2(size * 2)}
+              height={r2(size * 2)}
+              rx="0.1"
+            />
+            <path
+              class="lock"
+              d={`M${String(r2(x - size * 0.3))},${String(r2(y))} v${String(r2(-size * 0.25))} a${String(r2(size * 0.3))},${String(r2(size * 0.3))} 0 0 1 ${String(r2(size * 0.6))},0 v${String(r2(size * 0.25))}`}
+            />
+            <rect
+              class="lock-body"
+              x={r2(x - size * 0.45)}
+              y={r2(y)}
+              width={r2(size * 0.9)}
+              height={r2(size * 0.6)}
+              rx="0.06"
+            />
+          </>
+        )}
+        {kind === 'Service' && (
+          <ellipse
+            class="shape ring"
+            cx={x}
+            cy={y}
+            rx={r2(size * 1.1)}
+            ry={r2(size * 1.1 * RT + size * 0.3)}
+          />
+        )}
+        {kind === 'Events' && (
+          <>
+            <rect
+              class="shape"
+              x={r2(x - size)}
+              y={r2(y - size * 0.6)}
+              width={r2(size * 2)}
+              height={r2(size * 1.2)}
+            />
+            <ellipse class="shape" cx={x} cy={r2(y + size * 0.6)} rx={size} ry={r2(size * 0.4)} />
+            <ellipse class="shape cap" cx={x} cy={r2(y - size * 0.6)} rx={size} ry={r2(size * 0.4)} />
+          </>
+        )}
+        <text x={x} y={r2(y - size * top)} text-anchor="middle">
+          {name !== undefined && (
+            <tspan class="kind" x={x} dy="-1.85em">
+              {kind}
+            </tspan>
+          )}
+          <tspan x={x} dy={name === undefined ? '-0.6em' : '1.25em'} data-t={name && `text:${name}`}>
+            {name ?? kind}
+          </tspan>
+        </text>
+      </a>
+    ))}
+  </g>
 </svg>
 
 <style>
@@ -301,6 +456,79 @@ const short = (name: string) => name.replace(/-control-plane$/, '');
   }
   .pod.faded .shape {
     opacity: 0.45;
+  }
+  /* Inside a pod the room takes the cluster's place (#190). */
+  .room,
+  .cluster-map[data-inside] > :not(.room) {
+    display: none;
+  }
+  .cluster-map[data-inside] .room {
+    display: inline;
+  }
+  /* The room's view is closer than the cluster's, so its outlines are sized in pixels, as labels are. */
+  .floor {
+    fill: var(--scene-platform);
+    stroke: var(--scene-platform-edge);
+    stroke-width: calc(2px * var(--u, 0.07));
+  }
+  .room .wire {
+    stroke-width: calc(1.5px * var(--u, 0.07));
+    stroke-dasharray: calc(6px * var(--u, 0.07)) calc(5px * var(--u, 0.07));
+  }
+  .cluster-map .room a:focus-visible .shape:not(.ring) {
+    stroke-width: calc(3px * var(--u, 0.07));
+  }
+  /* The ring is all stroke: focus recolors it and keeps its width. */
+  .cluster-map .room a:focus-visible .shape.ring {
+    stroke-width: 0.3;
+  }
+  .room text .kind {
+    fill: var(--text-muted);
+    font-size: calc(10px * var(--u, 0.07));
+  }
+  /* A tile's target: the area round its shape, so a click between shapes and labels still lands. */
+  .tile .hit {
+    fill: transparent;
+  }
+  .tile .shape {
+    stroke: var(--scene-bg);
+    stroke-width: calc(1px * var(--u, 0.07));
+  }
+  .configmap .shape {
+    fill: var(--cfg);
+  }
+  .secret .shape {
+    fill: var(--sec);
+  }
+  .secret .lock {
+    fill: none;
+    stroke: var(--scene-bg);
+    stroke-width: 0.14;
+  }
+  .secret .lock-body {
+    fill: var(--scene-bg);
+  }
+  .service .shape.ring {
+    fill: none;
+    stroke: var(--scene-edge-selected);
+    stroke-width: 0.3;
+  }
+  .events .shape {
+    fill: var(--status-completed);
+  }
+  .events .shape.cap {
+    fill: var(--text-muted);
+  }
+  .room[data-phase='running'] .container .shape {
+    fill: var(--status-running);
+  }
+  .room[data-phase='completed'] .container .shape {
+    fill: var(--status-completed);
+  }
+  .room[data-phase='pending'] .container .shape {
+    fill: var(--status-pending-soft);
+    stroke: var(--status-pending);
+    stroke-dasharray: 0.2 0.12;
   }
   .cluster-map [data-dimmed] {
     opacity: 0.25;

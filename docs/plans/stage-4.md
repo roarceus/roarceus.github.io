@@ -703,9 +703,20 @@ P9a (#107 and #189, this branch):
 - [x] **Panel views:** container, ConfigMap, Secret, decoded, Service, Events (`panel.ts`, TDD;
       `DetailPanel.tsx`, component tests).
 - [x] **Ways in and out:** the pod panel's Step inside, crumbs, Esc, the phone's Leave button; e2e.
-- [ ] **Verify:** `pnpm check`, e2e, widths, budgets, README, gap audit.
+- [x] **Verify:** `pnpm check`, e2e, widths, budgets, README, gap audit (shipped in #192).
 
-P9b (#190): the 2D room. P9c (#191): the 3D room, the scene's Step inside, double click.
+P9b (#190, this branch): the 2D room.
+
+- [x] **Design:** phone, tablet, and desktop states posted and approved (2026-12-06).
+- [x] **Room:** one room template per 2D map in `ClusterMap.astro`; map-sync fills names, runs, and the
+      container's phase from `$insidePod`, and swaps the room and the cluster (TDD in `map-sync.test.ts`).
+      The room has its own viewBox, which map-sync swaps in, so it fills the box at every size; 44px
+      tile targets on phones (island +288 bytes, 27312 of 28907).
+- [x] **E2e:** enter by `exec`, click each tile (keyboard too), leave; both maps (`webgl: false`), phones.
+- [x] **minimatch:** refresh the lockfile so only 11.0.10 is left (GHSA-3924-r96c-gp9w); own commit.
+- [ ] **Verify:** `pnpm check`, e2e, widths 320 to 2560, budgets, README, gap audit.
+
+P9c (#191): the 3D room, the scene's Step inside, double click.
 
 ### Task 10: Interior commands and parser (#106)
 

@@ -135,7 +135,7 @@ Same families (Inter, JetBrains Mono); ours are self-hosted variable fonts (exce
 | Space pages the terminal                                                 | shipped     | (P2: anywhere but a control, so Space still presses buttons)                          | P2        |
 | Up/Down history                                                          | shipped     | (plus Tab completion, an extra)                                                       |           |
 | boot                                                                     | shipped     | (P7: once per session; phones rise with no lines)                                     | P7        |
-| pod interior scene                                                       | missing     | the 2D room (#190), the 3D room (#191)                                                | P9b, P9c  |
+| pod interior scene                                                       | partial     | the 2D room shipped (#190); the 3D room is #191                                       | P9b, P9c  |
 | unscheduled pods float and bob                                           | different   | ours: a still row by the scheduler                                                    | P5        |
 | keyboard object list                                                     | extra, kept | the concept has no keyboard path into the scene (AA)                                  |           |
 | `personal` node                                                          | extra, kept | exception 1                                                                           |           |
