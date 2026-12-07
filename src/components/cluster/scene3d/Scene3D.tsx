@@ -325,14 +325,16 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         heading = undefined;
       };
       const moved = () => {
-        // A press alone moves nothing, so a click on nothing leaves the camera home.
-        if (dragging) atHome = false;
+        // A press alone moves nothing, so a click on nothing leaves the camera home (or on the room's view).
+        if (dragging) {
+          atHome = false;
+          roomAtView = false;
+        }
         loop.invalidate();
       };
       controls.addEventListener('change', moved);
       const dragStart = () => {
         dragging = true;
-        roomAtView = false;
         const to = heading;
         if (to) {
           const home = atHome;
