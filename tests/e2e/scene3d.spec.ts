@@ -991,8 +991,28 @@ test.describe('3D scene loader @dashboard', () => {
         .poll(async () => (await cameraOf(page)).distance)
         .toBeCloseTo(wide, 1)
         .catch(async (error: unknown) => {
-          const fits = await page.evaluate(() => window.__scene3d?.fits);
-          throw new Error(`The room's view kept its place; resizes and refits: ${JSON.stringify(fits)}`, {
+          // The page's own view of the box, and whether it still draws frames (the resize steps run with them).
+          const seen = await page.evaluate(async () => {
+            const frame = await Promise.race([
+              new Promise<string>((resolve) =>
+                requestAnimationFrame(() => {
+                  resolve('frame');
+                }),
+              ),
+              new Promise<string>((resolve) =>
+                setTimeout(() => {
+                  resolve('no frame in 1s');
+                }, 1000),
+              ),
+            ]);
+            return {
+              inner: [innerWidth, innerHeight],
+              visibility: document.visibilityState,
+              frame,
+              fits: window.__scene3d?.fits,
+            };
+          });
+          throw new Error(`The room's view kept its place; the page saw: ${JSON.stringify(seen)}`, {
             cause: error,
           });
         });
