@@ -100,15 +100,15 @@ Same families (Inter, JetBrains Mono); ours are self-hosted variable fonts (exce
 | `describe node / pod / component` one-liners and hints                   | different   | ours print full describe blocks                                                       | P3        |
 | `apply -f contact.yaml`                                                  | different   | ours: other output and validation strings; real send stays                            | P3        |
 | unknown command error                                                    | different   | ours `error: unknown command "<w>" for "kubectl"`                                     | P3        |
-| `exec`, `exit`, `decode`, inside commands                                | shipped     | behind `podInterior`; panel views come with P9                                        | P8        |
+| `exec`, `exit`, `decode`, inside commands                                | shipped     | behind `podInterior`; their panel views shipped in P9a (#107)                         | P8, P9a   |
 | `delete pod`                                                             | missing     |                                                                                       | P10       |
 | `chaos`                                                                  | missing     | flag `chaosMode` only                                                                 | P12       |
 | `rollout restart`                                                        | missing     |                                                                                       | P13       |
 | `scale`                                                                  | missing     |                                                                                       | P11       |
 | ten two-line chips                                                       | different   | ours five one-line chips                                                              | P4        |
-| `Step inside <slug>` scene button                                        | missing     |                                                                                       | P9        |
+| `Step inside <slug>` scene button                                        | missing     | the 3D room PR (#191)                                                                 | P9c       |
 | `Skip boot`                                                              | shipped     | (P7: a button skip also prints the closing lines)                                     | P7        |
-| pod panel buttons                                                        | missing     | Step inside (P9), delete pod (P10), scale to 3 (P11)                                  | P9 to P11 |
+| pod panel buttons                                                        | partly      | Step inside (P9a, shipped), delete pod (P10), scale to 3 (P11)                        | P9 to P11 |
 | skill chips as buttons                                                   | different   | ours are tags, not buttons                                                            | P3        |
 | rows                                                                     | different   | ours are links with pills                                                             | P3        |
 | list views (certs, awards, skills, projects, experience, updates, skill) | missing     |                                                                                       | P3        |
@@ -117,11 +117,11 @@ Same families (Inter, JetBrains Mono); ours are self-hosted variable fonts (exce
 | contact view                                                             | different   | strings and layout                                                                    | P3        |
 | panel paging                                                             | shipped     | (ours measures too; footer differs, see §3)                                           | P3        |
 | legend six items                                                         | different   | ours: Running, Pending, Completed pills                                               | P4        |
-| crumbs                                                                   | different   | ours `sohan-cluster / <node> / pod/<slug>` at all levels                              | P4        |
+| crumbs                                                                   | shipped     | inside a pod the concept's crumbs (P9a); phones get a Leave button                    | P4, P9a   |
 | filter text                                                              | different   | ours `-l skill=<x>`                                                                   | P4        |
 | floating label                                                           | different   | ours adds `on <node>`                                                                 | P4        |
 | health pill                                                              | different   | ours `Ready` only                                                                     | P4, P12   |
-| Esc                                                                      | missing     | no scene Esc                                                                          | P4        |
+| Esc                                                                      | shipped     | clears the filter, else home; inside a pod it runs `exit` (P9a)                       | P4, P9a   |
 | node labels                                                              | different   | ours: two-line `SchedulingDisabled`; cert labels absent from chrome check             | P4        |
 | packets route                                                            | different   | ours (#135) leave the object; concept leaves kubectl and adds a kubelet hop           | P5        |
 | hop timing                                                               | different   | ours 180 to 400 ms by length; concept 420 ms per hop                                  | P5        |
@@ -131,11 +131,11 @@ Same families (Inter, JetBrains Mono); ours are self-hosted variable fonts (exce
 | glide                                                                    | different   | ours ease in-out 900 ms, focus 0.8x/0.6x of home; concept ease-out, fixed distances   | P5        |
 | hover lift, selected lift, crash shake                                   | different   | ours scale on selection                                                               | P5, P12   |
 | click on nothing                                                         | different   | ours runs `cluster-info` and homes                                                    | P5        |
-| double click enters a pod                                                | missing     |                                                                                       | P9        |
+| double click enters a pod                                                | missing     | the 3D room PR (#191)                                                                 | P9c       |
 | Space pages the terminal                                                 | shipped     | (P2: anywhere but a control, so Space still presses buttons)                          | P2        |
 | Up/Down history                                                          | shipped     | (plus Tab completion, an extra)                                                       |           |
 | boot                                                                     | shipped     | (P7: once per session; phones rise with no lines)                                     | P7        |
-| pod interior scene                                                       | missing     |                                                                                       | P9        |
+| pod interior scene                                                       | missing     | the 2D room (#190), the 3D room (#191)                                                | P9b, P9c  |
 | unscheduled pods float and bob                                           | different   | ours: a still row by the scheduler                                                    | P5        |
 | keyboard object list                                                     | extra, kept | the concept has no keyboard path into the scene (AA)                                  |           |
 | `personal` node                                                          | extra, kept | exception 1                                                                           |           |

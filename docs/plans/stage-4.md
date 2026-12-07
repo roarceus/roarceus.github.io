@@ -694,11 +694,14 @@ Design approved 2026-12-06: the concept's room and panel views. Three PRs; #107 
 P9a (#107 and #189, this branch):
 
 - [ ] **#189:** a failing test (the screen changes while the scene loads), then the fix; checked at 320,
-      375, 768, 1280 and a rotation.
-- [ ] **Effects:** in-pod results set the panel to the interior views (TDD).
-- [ ] **Panel views:** container, ConfigMap, Secret, decoded, Service, Events (`panel.ts`, TDD;
+      375, 768, 1280 and a rotation. Not reproduced locally (about 50 headless runs: resizes during
+      load, rapid flips, slow chunk and data; the in-app browser both ways round). It showed on a
+      deployed preview, so I retry there with this PR's preview.
+- [x] **Effects:** in-pod results set the panel to the interior views, built in the lazy chunk and
+      carried on the result (island +745 bytes, 27024 of 28907); `exit` shows the pod it left (TDD).
+- [x] **Panel views:** container, ConfigMap, Secret, decoded, Service, Events (`panel.ts`, TDD;
       `DetailPanel.tsx`, component tests).
-- [ ] **Ways in and out:** the pod panel's Step inside, crumbs, Esc, the phone's Leave button; e2e.
+- [x] **Ways in and out:** the pod panel's Step inside, crumbs, Esc, the phone's Leave button; e2e.
 - [ ] **Verify:** `pnpm check`, e2e, widths, budgets, README, gap audit.
 
 P9b (#190): the 2D room. P9c (#191): the 3D room, the scene's Step inside, double click.
