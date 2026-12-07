@@ -14,11 +14,12 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md) (what each PR s
   [gap audit](plans/concept-gap-audit.md).
 - **Done:** 4a, 4b, 4c, 4c+ (P1 to P7), and 4d's P8: the interior commands (#106) and the award markers'
   spot (#187), in #188.
-- **In progress:** 4d's P9, the pod interior room (#107), with the fix for #189 folded in.
+- **In progress:** 4d's P9. P9a (#107: panel views, Step inside, crumbs, Esc, Leave) is PR #192; then
+  P9b, the 2D room (#190), and P9c, the 3D room (#191).
 
 ## Next steps
 
-1. #107 (with #189), then #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
+1. #192 (P9a), then #190, #191, #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
 2. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
 ## Open questions
@@ -60,5 +61,6 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 - Software-WebGL phones keep the 2D map, and CI has no GPU: 3D speed on a real phone is unmeasured.
 - Eight chips make two rows at 1280 and 1024, as the concept's ten do.
 - Mumbai's two award markers sit on its node's back edge; on the 2D maps their triangles cross the outline.
-- #189: on phones the 2D map can stay over the 3D scene when the screen changes during load (fixed in P9).
+- #189: on phones the 2D map once stayed over the 3D scene after a screen change during load. Not reproduced
+  locally or on #192's preview; open, with what to capture next time on the issue.
 - PR previews serve only the root `404.html`. Scorecard: 8 expected findings. README screenshot: Stage 3.
