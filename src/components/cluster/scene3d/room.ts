@@ -25,7 +25,8 @@ import { linkAt, ROOM, roomParts } from '@/lib/scene/room';
 import type { Palette } from './palette';
 import type { BufferGeometry as Geometry, Object3D } from 'three';
 
-// The room's keyboard list and labels come with it, so the scene chunk stays as it was.
+// The room's keyboard list and labels, for the scene to take with the room. (Their module is shared with
+// camera.ts, so its code sits in the scene chunk either way.)
 export { roomLabels, roomObjects } from '@/lib/scene/room';
 
 /**

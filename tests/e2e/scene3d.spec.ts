@@ -956,6 +956,12 @@ test.describe('3D scene loader @dashboard', () => {
         await expect(echo(page, command)).toHaveCount(before + 1);
         expect(await roomOf(page)).toBe('asktrace');
       }
+      // A box too narrow for the floor backs the room's view out along the same line.
+      const wide = (await cameraOf(page)).distance;
+      await page.setViewportSize({ width: 1024, height: 1366 });
+      await expect.poll(async () => (await cameraOf(page)).distance).toBeGreaterThan(wide + 2);
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(wide, 1);
       await page.keyboard.press('Escape');
       await expect.poll(() => roomOf(page)).toBeUndefined();
       await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
@@ -1031,6 +1037,10 @@ test.describe('3D scene loader @dashboard', () => {
       expect(hit).toBeGreaterThanOrEqual(MIN_TARGET);
       await step.press('Enter');
       await expect.poll(() => roomOf(page)).toBe('asktrace');
+      // From the keyboard, focus goes on to the room's object list as the button goes.
+      await expect(
+        page.getByRole('toolbar', { name: 'Scene objects' }).getByRole('button').first(),
+      ).toBeFocused();
       await details(page).getByRole('button', { name: 'Close' }).click();
       await expect(details(page)).toBeHidden();
       await expect(labels(page)).toHaveText(['container: main', 'ConfigMap', 'Secret', 'Service', 'Events'], {

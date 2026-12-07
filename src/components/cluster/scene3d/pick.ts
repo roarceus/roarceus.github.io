@@ -63,6 +63,10 @@ export function startPicking(
   const active = new Set<number>();
   let down: { id: number; x: number; y: number } | undefined;
   let hovered: string | undefined;
+  let cached: { keys: ReadonlyMap<Object3D, string> | undefined; roots: Object3D[] } = {
+    keys: undefined,
+    roots: [],
+  };
 
   const keyAt = ({ clientX, clientY }: PointerLike): string | undefined => {
     const box = surface.getBoundingClientRect();
@@ -71,9 +75,9 @@ export function startPicking(
     raycaster.setFromCamera(ndc, camera);
     // Meshes only: edges and lines have a wide hit threshold and would steal picks from what's behind.
     const keys = targets();
-    const hit = raycaster
-      .intersectObjects([...keys.keys()], true)
-      .find(({ object }) => object instanceof Mesh);
+    // Built again only when the set changes (into or out of a room), not on every move.
+    if (keys !== cached.keys) cached = { keys, roots: [...keys.keys()] };
+    const hit = raycaster.intersectObjects(cached.roots, true).find(({ object }) => object instanceof Mesh);
     for (let object: Object3D | null = hit?.object ?? null; object; object = object.parent) {
       const key = keys.get(object);
       if (key !== undefined) return key;

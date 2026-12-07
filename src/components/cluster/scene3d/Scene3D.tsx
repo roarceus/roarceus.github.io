@@ -118,6 +118,8 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
   const invalidateRef = useRef<() => void>(undefined);
   const labelsRef = useRef<LabelsHandle>(null);
   const topRef = useRef<HTMLDivElement>(null);
+  /** Step inside pressed from the keyboard: once the room's list is in, focus goes to it. */
+  const focusRoomRef = useRef(false);
   const boot = useStore($boot);
   const selection = useStore($selection);
   const insidePod = useStore($insidePod);
@@ -129,6 +131,13 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
   const clusterLabels = useMemo(() => (scene ? labelItems(scene.layout, scene) : []), [scene]);
   const labels = roomLabels ?? clusterLabels;
   const onLabelsLayout = useCallback(() => invalidateRef.current?.(), []);
+
+  // The button goes as the room comes in; from the keyboard, focus moves on to the room's object list.
+  useEffect(() => {
+    if (!focusRoomRef.current || !objects[0]?.key.startsWith('room:')) return;
+    focusRoomRef.current = false;
+    topRef.current?.querySelector<HTMLElement>('[role="toolbar"] button')?.focus();
+  }, [objects]);
 
   // The labels stay off the object list, so a frame follows when it opens into a strip.
   const hasOverlays = objects.length > 0;
@@ -323,6 +332,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       controls.addEventListener('change', moved);
       const dragStart = () => {
         dragging = true;
+        roomAtView = false;
         const to = heading;
         if (to) {
           const home = atHome;
@@ -472,8 +482,12 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       let inside: string | undefined;
       let room: Room | undefined;
       let cancelStep: (() => void) | undefined;
+      /** Whether the camera shows (or glides to) the room's own view, which a resize refits. */
+      let roomAtView = false;
       const canEnter = (slug: string) => isEnabled('podInterior') && pods.get(slug)?.node !== undefined;
       const open = (module: RoomModule, slug: string, views: ReturnType<typeof roomViews>, cut: boolean) => {
+        cancelStep = undefined;
+        roomAtView = true;
         room = module.buildRoom(slug, pods.get(slug)?.phase ?? 'Running', palette, shadows);
         objects.cluster.visible = false;
         objects.scene.add(room.group);
@@ -598,11 +612,20 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
           camera.position.copy(view.position);
           controls.target.copy(view.target);
         }
+        if (room && roomAtView) {
+          // The room's own view, refitted to the new box, until the visitor turns the camera.
+          stopGlide();
+          const { to } = roomViews(camera.position, controls.target, controls.target, aspect);
+          camera.position.copy(to.position);
+          controls.target.copy(to.target);
+        }
         if (objects.scene.fog && 'near' in objects.scene.fog) {
           objects.scene.fog.near = (FOG.near * view.distance) / HOME_DISTANCE;
           objects.scene.fog.far = (FOG.far * view.distance) / HOME_DISTANCE;
         }
         Object.assign(controls, cameraLimits(view.distance));
+        // Mid-step the camera goes in closer than the orbit allows.
+        if (inside !== undefined && !room) controls.minDistance = 0;
         controls.update();
         if (compiled) loop.resume();
         loop.invalidate();
@@ -808,7 +831,11 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
             <button
               type="button"
               data-step-inside
-              onClick={() => void runCommand(`kubectl exec -it ${stepInto} -- sh`, 'link')}
+              onClick={(event) => {
+                // A click with no pointer: the keyboard's.
+                focusRoomRef.current = event.detail === 0;
+                void runCommand(`kubectl exec -it ${stepInto} -- sh`, 'link');
+              }}
               className={`pointer-events-auto ${STEP_BUTTON}`}
             >
               Step inside {stepInto}
