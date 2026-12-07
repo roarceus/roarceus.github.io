@@ -714,9 +714,11 @@ P9b (#190, this branch): the 2D room.
       tile targets on phones (island +288 bytes, 27312 of 28907).
 - [x] **E2e:** enter by `exec`, click each tile (keyboard too), leave; both maps (`webgl: false`), phones.
 - [x] **minimatch:** refresh the lockfile so only 11.0.10 is left (GHSA-3924-r96c-gp9w); own commit.
-- [ ] **Verify:** `pnpm check`, e2e, widths 320 to 2560, budgets, README, gap audit.
+- [x] **Verify:** `pnpm check`, e2e, widths 320 to 2560, budgets, README, gap audit (shipped in #193).
 
-P9c (#191): the 3D room, the scene's Step inside, double click.
+P9c (#191, this branch): the 3D room, the scene's Step inside, double click.
+
+- [ ] **Design:** states per size, motion, and the budget plan posted for approval.
 
 ### Task 10: Interior commands and parser (#106)
 

@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-06_
+_Last updated: 2026-12-07_
 
 ## Current stage
 
@@ -14,12 +14,12 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md) (what each PR s
   [gap audit](plans/concept-gap-audit.md).
 - **Done:** 4a, 4b, 4c, 4c+ (P1 to P7), and 4d's P8: the interior commands (#106) and the award markers'
   spot (#187), in #188.
-- **In progress:** 4d's P9. P9a (#107: panel views, Step inside, crumbs, Esc, Leave) shipped in #192.
-  Now P9b, the 2D room (#190), with the minimatch lockfile refresh; then P9c, the 3D room (#191).
+- **In progress:** 4d's P9. P9a (#107: panel views, Step inside, crumbs, Esc, Leave) shipped in #192, and
+  P9b (#190: the 2D room, plus the minimatch lockfile refresh) in #193. Now P9c, the 3D room (#191).
 
 ## Next steps
 
-1. #190 (P9b), then #191, #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
+1. #191 (P9c), then #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
 2. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
 ## Open questions
@@ -55,7 +55,7 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 
 - Locally, WebKit's process rarely dies in no-JS tests (#176). Real iOS Safari is untested.
 - Dependabot alert 2 (critical, dev only): cross-spawn; Renovate's #138 fixes it.
-- The container view says "Click them in the scene": true on the 2D map (#190), and in 3D once #191 lands.
+- The container view says "Click them in the scene": true on the 2D map, and in 3D once #191 lands.
 - Pods under 24px on the 2D map at 1024x700 and on phones (WCAG 2.5.8 exception). 3D ground greyer (#109).
 - Software-WebGL phones keep the 2D map, and CI has no GPU: 3D speed on a real phone is unmeasured.
 - Mumbai's two award markers sit on its node's back edge; on the 2D maps their triangles cross the outline.
