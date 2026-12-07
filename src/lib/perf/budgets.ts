@@ -8,6 +8,8 @@ export interface Measured {
   startupBytes: number;
   /** The lazy 3D scene chunk and what it imports beyond startup (stage-4 Task 6). */
   sceneBytes: number;
+  /** The pod room's chunk (#191), which the scene loads on a step inside, beyond the scene's own code. */
+  roomBytes: number;
   /** Startup scripts per production page, keyed by its path in `dist/`. */
   pages: Record<string, number>;
 }
@@ -94,6 +96,11 @@ export function checkBudgets(measured: Measured, budgets: Budgets): string[] {
   else if (measured.sceneBytes > budgets.sceneBytes)
     problems.push(
       `3D scene chunk is ${String(measured.sceneBytes)} bytes gzipped, over the ${String(budgets.sceneBytes)} budget`,
+    );
+  if (measured.roomBytes === 0) problems.push('the 3D room chunk was not found in the dashboard build');
+  else if (measured.roomBytes > budgets.roomBytes)
+    problems.push(
+      `3D room chunk is ${String(measured.roomBytes)} bytes gzipped, over the ${String(budgets.roomBytes)} budget`,
     );
   for (const [page, bytes] of Object.entries(measured.pages)) {
     const limit = budgets.pages[page];

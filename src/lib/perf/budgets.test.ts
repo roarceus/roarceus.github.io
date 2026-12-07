@@ -129,6 +129,7 @@ describe('checkBudgets', () => {
     islandBytes: 61440,
     startupBytes: 80000,
     sceneBytes: 158720,
+    roomBytes: 1160,
     pages: { 'index.html': 1000, 'plain/index.html': 500 },
   };
 
@@ -137,6 +138,7 @@ describe('checkBudgets', () => {
       islandBytes: 61440,
       startupBytes: 79999,
       sceneBytes: 158720,
+      roomBytes: 1160,
       pages: { 'index.html': 1000, 'plain/index.html': 0 },
     };
     expect(checkBudgets(measured, budgets)).toEqual([]);
@@ -147,12 +149,14 @@ describe('checkBudgets', () => {
       islandBytes: 61441,
       startupBytes: 80001,
       sceneBytes: 158721,
+      roomBytes: 1161,
       pages: { 'index.html': 1200, 'plain/index.html': 500 },
     };
     expect(checkBudgets(measured, budgets)).toEqual([
       'island code is 61441 bytes gzipped, over the 61440 budget',
       'dashboard startup is 80001 bytes gzipped, over the 80000 budget',
       '3D scene chunk is 158721 bytes gzipped, over the 158720 budget',
+      '3D room chunk is 1161 bytes gzipped, over the 1160 budget',
       'index.html scripts are 1200 bytes gzipped, over the 1000 budget',
     ]);
   });
@@ -162,10 +166,12 @@ describe('checkBudgets', () => {
       islandBytes: 0,
       startupBytes: 0,
       sceneBytes: 0,
+      roomBytes: 0,
       pages: { 'index.html': 0, 'plain/index.html': 0 },
     };
     expect(checkBudgets(measured, budgets)).toEqual([
       'the 3D scene chunk was not found in the dashboard build',
+      'the 3D room chunk was not found in the dashboard build',
     ]);
   });
 
@@ -174,6 +180,7 @@ describe('checkBudgets', () => {
       islandBytes: 0,
       startupBytes: 0,
       sceneBytes: 1,
+      roomBytes: 1,
       pages: { 'index.html': 0, 'plain/index.html': 0, 'new.html': 5 },
     };
     expect(checkBudgets(measured, budgets)).toEqual(['new.html has no budget in .github/budgets.json']);
