@@ -5,6 +5,7 @@ import { DESK_QUERY } from '@/components/ui/useDesk';
 import { $panel, $panelOpen } from '@/lib/state/panel';
 import { $sceneFilter } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
+import { $terminal } from '@/lib/state/terminal';
 
 import { startSceneKeys } from './scene-keys';
 
@@ -75,6 +76,20 @@ describe('startSceneKeys', () => {
     // The button hides itself, so focus moves on.
     expect(document.activeElement).toBe(heading);
     expect($panel.get()).toBeDefined();
+  });
+
+  it('leaves the pod with its button on phones (#107), then focuses the heading', async () => {
+    const button = document.createElement('button');
+    button.dataset.leavePod = '';
+    const heading = document.createElement('h1');
+    heading.id = 'cluster-heading';
+    heading.tabIndex = -1;
+    document.body.append(button, heading);
+    $terminal.set({ entries: [], history: [], announcement: '' });
+    button.click();
+    expect(document.activeElement).toBe(heading);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect($terminal.get().entries.at(-1)?.input).toBe('exit');
   });
 
   it('leaves Esc alone in a form, so a drafted message survives', () => {

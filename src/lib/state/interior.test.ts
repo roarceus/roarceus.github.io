@@ -5,7 +5,7 @@ import { routeOf } from '@/lib/scene/packets';
 
 import { readRunParam } from './deep-link';
 import { $panel } from './panel';
-import { $lastRun, runCommand, setRunContext } from './run';
+import { $lastRun, escapeScene, runCommand, setRunContext } from './run';
 import { $insidePod } from './scene';
 import { $selection } from './selection';
 import { $snapshot } from './snapshot-loader';
@@ -52,6 +52,16 @@ describe('the terminal inside a pod (#106)', () => {
       await runCommand(line, 'input');
       expect($insidePod.get()).toBeUndefined();
     }
+  });
+
+  it('leaves with Esc as exit does, showing the pod (#107)', async () => {
+    $insidePod.set('asktrace');
+    escapeScene();
+    await vi.waitFor(() => {
+      expect(last()?.input).toBe('exit');
+    });
+    expect($insidePod.get()).toBeUndefined();
+    expect($panel.get()?.target).toEqual({ kind: 'pod', name: 'asktrace' });
   });
 
   it('echoes decode as the pipeline it stands for, and keeps what was typed in history', async () => {

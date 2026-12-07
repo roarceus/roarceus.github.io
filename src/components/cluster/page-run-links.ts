@@ -10,7 +10,8 @@ export function startPageRunLinks(): () => void {
   const onClick = (event: MouseEvent) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (!(event.target instanceof Element)) return;
-    const link = event.target.closest<HTMLAnchorElement>('a[data-run]');
+    // Buttons too: the crumbs inside a pod (#107).
+    const link = event.target.closest<HTMLElement>('a[data-run], button[data-run]');
     const run = link?.dataset.run;
     if (run === undefined) return;
     event.preventDefault();

@@ -1,6 +1,7 @@
 import { useStore } from '@nanostores/react';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
+import { startCrumbs } from '@/components/cluster/crumbs';
 import { startDeepLinks } from '@/components/cluster/deep-link';
 import { startMapSync } from '@/components/cluster/map-sync';
 import { startPageRunLinks } from '@/components/cluster/page-run-links';
@@ -119,6 +120,10 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
   // The top bar's Contact button runs `apply -f contact.yaml` in place (ADR 0005).
   useEffect(() => startPageRunLinks(), []);
   useEffect(() => startSceneKeys(), []);
+  useEffect(() => {
+    const stage = document.querySelector('[data-renderer]');
+    return stage ? startCrumbs(stage) : undefined;
+  }, []);
   useEffect(() => {
     const stops = [...document.querySelectorAll('[data-cluster-map]')].map(startMapSync);
     return () => {

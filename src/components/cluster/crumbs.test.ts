@@ -1,0 +1,103 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { SNAPSHOT } from '@/lib/commands/fixtures';
+import { $insidePod } from '@/lib/state/scene';
+import { $snapshot } from '@/lib/state/snapshot-loader';
+
+import { startCrumbs } from './crumbs';
+
+// The stage's corner (#107): the cluster line, or inside a pod the concept's crumbs (on phones a Leave button).
+/** An element with data attributes and children (text or elements). */
+function el(tag: string, data: Record<string, string>, ...children: (Node | string)[]): HTMLElement {
+  const element = document.createElement(tag);
+  Object.assign(element.dataset, data);
+  element.append(...children);
+  return element;
+}
+
+function stage(): HTMLElement {
+  const section = el(
+    'section',
+    {},
+    el('h2', { crumbsCluster: '' }, 'sohan-cluster namespace: career'),
+    el(
+      'nav',
+      { crumbsPod: '' },
+      el('button', { run: 'kubectl cluster-info' }, 'sohan-cluster'),
+      ' / ',
+      el('span', { crumbNode: '' }, el('button', { run: '' }, 'node'), ' /'),
+      ' ',
+      el('b', {}, 'pod/', el('span', { crumbPod: '' })),
+    ),
+    el('button', { leavePod: '' }, 'Leave pod/', el('span', { crumbPod: '' })),
+  );
+  for (const hidden of section.querySelectorAll<HTMLElement>('[data-crumbs-pod], [data-leave-pod]')) {
+    hidden.hidden = true;
+  }
+  document.body.append(section);
+  return section;
+}
+
+const get = (root: Element, selector: string) => {
+  const found = root.querySelector<HTMLElement>(selector);
+  if (!found) throw new Error(`no ${selector}`);
+  return found;
+};
+
+let stop: () => void = () => undefined;
+
+beforeEach(() => {
+  document.body.replaceChildren();
+  $insidePod.set(undefined);
+  $snapshot.set({ status: 'ready', data: SNAPSHOT });
+});
+
+afterEach(() => {
+  stop();
+});
+
+describe('startCrumbs', () => {
+  it('shows the cluster line outside a pod', () => {
+    const root = stage();
+    stop = startCrumbs(root);
+    expect(get(root, '[data-crumbs-cluster]').hidden).toBe(false);
+    expect(get(root, '[data-crumbs-pod]').hidden).toBe(true);
+    expect(get(root, '[data-leave-pod]').hidden).toBe(true);
+  });
+
+  it("shows the pod's crumbs inside it, the node's running its describe", () => {
+    const root = stage();
+    stop = startCrumbs(root);
+    $insidePod.set('asktrace');
+    expect(get(root, '[data-crumbs-cluster]').hidden).toBe(true);
+    const crumbs = get(root, '[data-crumbs-pod]');
+    expect(crumbs.hidden).toBe(false);
+    expect(crumbs.textContent.replace(/\s+/g, ' ').trim()).toBe(
+      'sohan-cluster / northeastern / pod/asktrace',
+    );
+    const node = get(root, '[data-crumb-node] button');
+    expect(node.textContent).toBe('northeastern');
+    expect(node.dataset.run).toBe('kubectl describe node northeastern');
+    const leave = get(root, '[data-leave-pod]');
+    expect(leave.hidden).toBe(false);
+    expect(leave.textContent).toBe('Leave pod/asktrace');
+  });
+
+  it('goes back to the cluster line on the way out', () => {
+    const root = stage();
+    stop = startCrumbs(root);
+    $insidePod.set('asktrace');
+    $insidePod.set(undefined);
+    expect(get(root, '[data-crumbs-cluster]').hidden).toBe(false);
+    expect(get(root, '[data-crumbs-pod]').hidden).toBe(true);
+    expect(get(root, '[data-leave-pod]').hidden).toBe(true);
+  });
+
+  it('stops following the pod when stopped', () => {
+    const root = stage();
+    startCrumbs(root)();
+    $insidePod.set('asktrace');
+    expect(get(root, '[data-crumbs-pod]').hidden).toBe(true);
+  });
+});
