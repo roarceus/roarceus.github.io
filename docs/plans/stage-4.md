@@ -733,7 +733,7 @@ P9c (#191, this branch): the 3D room, the scene's Step inside, double click.
 - [x] **Budget:** the budget script follows the scene's dynamic imports; a "3D room chunk" line.
 - [x] **E2e:** 3D (swiftshader, phones): button, double click, each object, Esc, `exit`, crumbs, reduced
       motion, widths.
-- [ ] **Verify:** `pnpm check`, e2e, widths 320 to 2560, budgets, README, gap audit.
+- [x] **Verify:** `pnpm check`, e2e, widths 320 to 2560, budgets, README, gap audit.
 
 ### Task 10: Interior commands and parser (#106)
 
