@@ -681,6 +681,12 @@ Starts with a short proposal (interior layout and panel views) and waits for my 
       `exit`; the suggestion list gains `exec -it asktrace -- sh` (TDD).
 - [x] **Verify:** `pnpm check`, e2e, budgets, README, gap audit.
 
+#### P9 tasks (#107, behind `podInterior`)
+
+- #189 (the 2D map staying over 3D on phones when the screen changes during load) is folded into P9's
+  first PR: a failing test first, then the fix.
+- The tasks and the PR split follow the P9 design once approved.
+
 ### Task 10: Interior commands and parser (#106)
 
 - Files (as shipped): `src/lib/commands/interior.ts` (a lazy chunk: exec, exit, decode, the pipeline
