@@ -432,6 +432,43 @@ test.describe('terminal @dashboard', () => {
     await expectNoHorizontalOverflow(page);
   });
 
+  test('shows the pod room on the 2D map, whose tiles run the panel commands (#190)', async ({ page }) => {
+    const { input } = await open(page);
+    const details = page.getByRole('region', { name: 'Details' });
+    const map = page.locator('[data-cluster-map]:visible');
+    const room = map.getByRole('group', { name: 'Inside pod/asktrace' });
+    const tile = (name: string) => room.getByRole('link', { name, exact: true });
+    await expect(room).toBeHidden();
+    await input.fill('kubectl exec -it asktrace -- sh');
+    await input.press('Enter');
+    await expect(room).toBeVisible();
+    await expect(map.locator('[data-object="pod:asktrace"]')).toBeHidden();
+
+    for (const [name, shown] of [
+      ['ConfigMap asktrace-config', 'get configmap asktrace-config -o yaml'],
+      ['Secret asktrace-story', 'get secret asktrace-story -o yaml'],
+      ['Service asktrace', 'describe svc asktrace'],
+      ['Events for pod/asktrace', 'get events --for pod/asktrace'],
+    ] as const) {
+      // The tile's target is the area round its shape (the label sits above it).
+      const target = tile(name).locator('.hit');
+      const box = await target.boundingBox();
+      expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(MIN_TARGET);
+      await target.click();
+      await expect(details.getByText(shown, { exact: true })).toBeVisible();
+    }
+    // By keyboard too, with the tile's focus showing.
+    await tile('container main').focus();
+    await page.keyboard.press('Enter');
+    await expect(details.getByText(/^describe pod\/asktrace\s+container main$/)).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+
+    await input.fill('exit');
+    await input.press('Enter');
+    await expect(room).toBeHidden();
+    await expect(map.locator('[data-object="pod:asktrace"]')).toBeVisible();
+  });
+
   test('runs typed commands and prints real kubectl output', async ({ page }) => {
     const { input, terminal } = await open(page);
     await input.fill('kubectl get nodes');

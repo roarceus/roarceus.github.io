@@ -163,12 +163,25 @@ test.describe('phone pod interior @dashboard', () => {
     await details(page).getByRole('link', { name: 'Events', exact: true }).press('Enter');
     await expect(details(page).getByRole('heading', { level: 2, name: 'Events' })).toBeVisible();
     await details(page).getByRole('button', { name: 'Close' }).click();
+    // The map shows the pod's room (#190), whose tiles open the same views.
+    const room = stage(page).getByRole('group', { name: 'Inside pod/asktrace' });
+    const secret = room.getByRole('link', { name: 'Secret asktrace-story', exact: true });
+    await expect(room).toBeVisible();
+    await expect(object(page, 'pod:asktrace')).toHaveCount(0);
+    for (const target of await room.locator('.hit').all()) {
+      const tile = await boxOf(target);
+      expect(Math.min(tile.width, tile.height)).toBeGreaterThanOrEqual(MIN_TARGET);
+    }
+    await secret.press('Enter');
+    await expect(details(page).getByRole('heading', { level: 2, name: 'Secret: the story' })).toBeVisible();
+    await details(page).getByRole('button', { name: 'Close' }).click();
     const leave = stage(page).getByRole('button', { name: 'Leave pod/asktrace' });
     await expect(leave).toBeVisible();
     expect((await boxOf(leave)).height).toBeGreaterThanOrEqual(MIN_TARGET);
     await expectOneScreen(page);
     await leave.click();
     await expect(leave).toBeHidden();
+    await expect(room).toBeHidden();
     await expect(details(page).getByText('describe pod/asktrace', { exact: true })).toBeVisible();
   });
 });
