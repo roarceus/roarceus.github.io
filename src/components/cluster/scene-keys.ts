@@ -11,7 +11,7 @@ import { $sceneFilter } from '@/lib/state/scene';
  */
 export function startSceneKeys(): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.repeat) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     if (event.target instanceof Element && event.target.closest('form')) return;
     if ($panelOpen.get() && !window.matchMedia(DESK_QUERY).matches) closePanel();

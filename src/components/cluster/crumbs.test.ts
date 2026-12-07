@@ -20,7 +20,7 @@ function stage(): HTMLElement {
   const section = el(
     'section',
     {},
-    el('h2', { crumbsCluster: '' }, 'sohan-cluster namespace: career'),
+    Object.assign(el('h2', { crumbsCluster: '' }, 'sohan-cluster namespace: career'), { tabIndex: -1 }),
     el(
       'nav',
       { crumbsPod: '' },
@@ -92,6 +92,15 @@ describe('startCrumbs', () => {
     expect(get(root, '[data-crumbs-cluster]').hidden).toBe(false);
     expect(get(root, '[data-crumbs-pod]').hidden).toBe(true);
     expect(get(root, '[data-leave-pod]').hidden).toBe(true);
+  });
+
+  it('keeps focus when a crumb leaves the pod, on the cluster line', () => {
+    const root = stage();
+    stop = startCrumbs(root);
+    $insidePod.set('asktrace');
+    get(root, '[data-crumbs-pod] button').focus();
+    $insidePod.set(undefined);
+    expect(document.activeElement).toBe(get(root, '[data-crumbs-cluster]'));
   });
 
   it('stops following the pod when stopped', () => {

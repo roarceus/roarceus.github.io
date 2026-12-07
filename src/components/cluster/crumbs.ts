@@ -10,8 +10,12 @@ import { $snapshot } from '@/lib/state/snapshot-loader';
 export function startCrumbs(root: Element): () => void {
   const all = (selector: string) => [...root.querySelectorAll<HTMLElement>(selector)];
   return $insidePod.subscribe((pod) => {
+    // A crumb that leaves the pod hides with its crumbs: focus stays in the corner, on the cluster line.
+    const active = root.ownerDocument.activeElement;
+    const focused = pod === undefined && all('[data-crumbs-pod]').some((crumbs) => crumbs.contains(active));
     for (const line of all('[data-crumbs-cluster]')) line.hidden = pod !== undefined;
     for (const crumbs of all('[data-crumbs-pod], [data-leave-pod]')) crumbs.hidden = pod === undefined;
+    if (focused) all('[data-crumbs-cluster]')[0]?.focus();
     if (pod === undefined) return;
     for (const name of all('[data-crumb-pod]')) name.textContent = pod;
     const node = $snapshot.get().data?.projects.find((project) => project.slug === pod)?.node;

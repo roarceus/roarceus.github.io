@@ -54,7 +54,7 @@ const chunks = <T>(items: T[], size: number): T[][] =>
 
 function containerView(project: Project): InteriorView {
   const { slug, phase, end, start } = project;
-  const tag = phase === 'Running' ? 'latest' : (end ?? start ?? '').slice(0, 4);
+  const tag = (phase === 'Running' ? undefined : (end ?? start)?.slice(0, 4)) ?? 'latest';
   return view('container', project, `describe pod/${slug}  container main`, project.name, [
     {
       kind: 'kv',

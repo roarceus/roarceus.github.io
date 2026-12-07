@@ -64,6 +64,17 @@ describe('the terminal inside a pod (#106)', () => {
     expect($panel.get()?.target).toEqual({ kind: 'pod', name: 'asktrace' });
   });
 
+  it('leaves once for a second Esc while exit is still queued', async () => {
+    $insidePod.set('asktrace');
+    escapeScene();
+    escapeScene();
+    await vi.waitFor(() => {
+      expect(last()?.input).toBe('exit');
+    });
+    await runCommand('help', 'input');
+    expect($terminal.get().entries.filter((entry) => entry.input === 'exit')).toHaveLength(1);
+  });
+
   it('echoes decode as the pipeline it stands for, and keeps what was typed in history', async () => {
     $insidePod.set('asktrace');
     await runCommand('decode asktrace', 'input');

@@ -134,7 +134,8 @@ function interiorBlock(block: InteriorBlock, index: number, base: string) {
       );
     case 'runs':
       return (
-        <div key={index} className="flex flex-wrap gap-1.5">
+        // 10px between wrapped rows: each concept button's hit area reaches 5px past it.
+        <div key={index} className="flex flex-wrap gap-x-1.5 gap-y-2.5">
           {block.items.map((item) => (
             <RunLink
               key={item.run}
