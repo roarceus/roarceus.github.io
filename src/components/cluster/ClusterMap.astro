@@ -10,6 +10,7 @@ import { plainHref } from '@/lib/commands/fallback';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { sceneLayout, type Arrangement, type Vec3 } from '@/lib/scene/layout';
 import { sceneObjects } from '@/lib/scene/objects';
+import { roomParts } from '@/lib/scene/room';
 import { url } from '@/lib/utils/url';
 
 interface Props {
@@ -82,25 +83,21 @@ const roomFloor = Array.from({ length: 6 }, (_, i) => {
   return `${String(x)},${String(y)}`;
 }).join(' ');
 const room = roomAt(0, 0);
-const tiles = [
-  {
-    kind: 'ConfigMap',
-    name: '%-config',
-    run: 'get configmap %-config -o yaml',
-    spot: [-4.6, -1.6],
-    top: 0.45,
-  },
-  { kind: 'Secret', name: '%-story', run: 'get secret %-story -o yaml', spot: [4.4, -1.8], top: 1 },
-  { kind: 'Service', name: '%', run: 'describe svc %', spot: [3.4, 3.6], top: 1.1 * RT + 0.5 },
-  { kind: 'Events', name: undefined, run: 'get events --for pod/%', spot: [-3.6, 3.6], top: 1 },
-].map((tile) => ({ ...tile, ...roomAt(tile.spot[0] ?? 0, tile.spot[1] ?? 0), s: 0.8 }));
+// The spots, commands, and names are the 3D room's (`lib/scene/room.ts`); the tops are this map's.
+const [container, ...resources] = roomParts('%');
+const TOPS: Record<string, number> = { configmap: 0.45, secret: 1, service: 1.1 * RT + 0.5, events: 1 };
+const tiles = resources.map(({ part, at, command, label, title }) => {
+  const [kind = '', name] = label.split(' ');
+  const spot = [at[0], at[2]];
+  return { kind, name, run: command, title, spot, top: TOPS[part] ?? 1, ...roomAt(at[0], at[2]), s: 0.8 };
+});
 /**
  * Half a tile's target, in tile sizes, and how far it leans away from the container (up for the back
  * tiles, whose labels sit there, down for the front ones). Phones get 44px targets (SPEC §4); the
  * squashed wide room leans them apart so the back and front ones don't overlap.
  */
 const HIT = arrangement === 'upright' ? { w: 2.1, h: 2.1, lean: 0 } : { w: 1.6, h: 1.6, lean: 0.4 };
-const fills = (run: string, label: string) => `data-run:kubectl ${run}|aria-label:${label}`;
+const fills = (run: string, label: string) => `data-run:${run}|aria-label:${label}`;
 ---
 
 <svg
@@ -247,7 +244,7 @@ const fills = (run: string, label: string) => `data-run:kubectl ${run}|aria-labe
         <line class="wire" x1={room.x} y1={room.y} x2={tile.x} y2={tile.y} />
       ))}
     </g>
-    <a href={base} data-t={fills('describe pod %', 'container main')} class="tile container">
+    <a href={base} data-t={fills(container?.command ?? '', container?.title ?? '')} class="tile container">
       <rect
         class="hit"
         x={r2(room.x - 0.8 * Math.max(HIT.w, 1.7))}
@@ -267,12 +264,8 @@ const fills = (run: string, label: string) => `data-run:kubectl ${run}|aria-labe
         container: main
       </text>
     </a>
-    {tiles.map(({ kind, name, run, spot, top, x, y, s: size }) => (
-      <a
-        href={base}
-        data-t={fills(run, `${kind} ${name ?? 'for pod/%'}`)}
-        class:list={['tile', kind.toLowerCase()]}
-      >
+    {tiles.map(({ kind, name, run, title, spot, top, x, y, s: size }) => (
+      <a href={base} data-t={fills(run, title)} class:list={['tile', kind.toLowerCase()]}>
         <rect
           class="hit"
           x={r2(x - size * HIT.w)}

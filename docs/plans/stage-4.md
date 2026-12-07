@@ -718,7 +718,22 @@ P9b (#190, this branch): the 2D room.
 
 P9c (#191, this branch): the 3D room, the scene's Step inside, double click.
 
-- [ ] **Design:** states per size, motion, and the budget plan posted for approval.
+- [x] **Design:** states per size, motion, and the budget plan approved (2026-12-07). Step inside sits at the
+      scene's top right (44px on phones); leaving puts the camera above the pod and lets the selection glide
+      (`exit` selects the pod: out to 19); the room is a lazy chunk with its own budget line.
+- [ ] **Room data (TDD):** `lib/scene/room.ts`: spots, sizes, labels, commands, link curves, and the views;
+      `ClusterMap.astro` reads its tile spots from it.
+- [ ] **Room build (TDD):** `scene3d/interior.ts`, lazy: floor, walls, container in its phase color,
+      ConfigMap, Secret (padlock, turning), Service (spinning), Events, dashed links and flowing dots; disposes
+      all it owns. `build.ts` puts the cluster in one group so it can hide.
+- [ ] **Wiring:** `$insidePod` enters (700 ms to distance 3.2, then (0,3,4) to (0,10,15) over 1100 ms;
+      phones fitted) and leaves; picking swaps to the room; 350 ms double click; labels and the keyboard list
+      swap; no heartbeats or packets inside; reduced motion cuts and stops spin and dots.
+- [ ] **Step inside:** the scene's button, cluster level, a selected pod with a node.
+- [ ] **Budget:** the budget script follows the scene's dynamic imports; a "3D room chunk" line.
+- [ ] **E2e:** 3D (swiftshader, phones): button, double click, each object, Esc, `exit`, crumbs, reduced
+      motion, widths.
+- [ ] **Verify:** `pnpm check`, e2e, widths 320 to 2560, budgets, README, gap audit.
 
 ### Task 10: Interior commands and parser (#106)
 

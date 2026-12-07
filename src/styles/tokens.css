@@ -138,6 +138,12 @@
   /* Label edges: control plane components and certificates. */
   --scene-tag-component: #22365c;
   --scene-tag-gold: #5b4c22;
+  /* The pod interior's room (#191): its tags, floor, walls, and Events. */
+  --scene-tag-cfg: #1d5a45;
+  --scene-tag-sec: #3f3a7a;
+  --scene-room-floor: #121a27;
+  --scene-room-wall: #2b3c58;
+  --scene-events: #8fa1bb;
   --scene-glow-running: rgb(63 185 80 / 35%);
   --scene-glow-pending: rgb(227 161 47 / 35%);
   --scene-glow-failed: rgb(242 85 75 / 45%);
