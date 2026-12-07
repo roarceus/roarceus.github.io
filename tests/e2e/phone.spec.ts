@@ -147,6 +147,32 @@ test.describe('phone details window @dashboard', () => {
   });
 });
 
+test.describe('phone pod interior @dashboard', () => {
+  test.beforeEach(({ page }) => {
+    test.skip((page.viewportSize()?.width ?? 1280) >= 900, 'phone page only');
+  });
+
+  test('steps inside from the details, and leaves with the Leave button (#107)', async ({ page }) => {
+    await page.goto('./');
+    await expectHydrated(page);
+    await object(page, 'pod:asktrace').click();
+    await expect(details(page).getByText('describe pod/asktrace', { exact: true })).toBeVisible();
+    // By keyboard: the details page to a focused control, where clicks past page 1 are unreliable.
+    await details(page).getByRole('link', { name: 'Step inside' }).press('Enter');
+    await expect(details(page).getByText(/^describe pod\/asktrace\s+container main$/)).toBeVisible();
+    await details(page).getByRole('link', { name: 'Events', exact: true }).press('Enter');
+    await expect(details(page).getByRole('heading', { level: 2, name: 'Events' })).toBeVisible();
+    await details(page).getByRole('button', { name: 'Close' }).click();
+    const leave = stage(page).getByRole('button', { name: 'Leave pod/asktrace' });
+    await expect(leave).toBeVisible();
+    expect((await boxOf(leave)).height).toBeGreaterThanOrEqual(MIN_TARGET);
+    await expectOneScreen(page);
+    await leave.click();
+    await expect(leave).toBeHidden();
+    await expect(details(page).getByText('describe pod/asktrace', { exact: true })).toBeVisible();
+  });
+});
+
 test.describe('phone page without JavaScript @dashboard', () => {
   test.use({ javaScriptEnabled: false });
 
