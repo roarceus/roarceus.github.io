@@ -11,8 +11,10 @@
   locators need `:visible`.
 - Motion tests call `emulateMedia`, wait for `__scene3d.gliding()` to be false, and freeze time with
   `page.clock`. Phone 3D needs `window.__software3d = true` (`addInitScript`).
-- Clock tests pause with `pauseSoon(page, ms)` in `scene3d.spec.ts` (a plain `pauseAt` can land in the
-  past). React renders in a real-time MessageChannel task: flush one before reading the DOM on a paused
+- An installed clock keeps running, page load included. Tests that time something from the start
+  (the boot's watch, the 3D hold) use `drawnOnPausedClock(page)` or `install({ time: 0 })` with
+  `pauseAt(1000)` before `goto`. Pausing later uses `pauseSoon(page, ms)` (a plain `pauseAt` can land in
+  the past). React renders in a real-time MessageChannel task: flush one before reading the DOM on a paused
   clock.
 - Panel rows past page 1 (Step inside, pod chips on phones and at 1024x700) click unreliably in WebKit:
   press Enter on them instead.
