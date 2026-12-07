@@ -56,6 +56,16 @@ describe('startPageRunLinks', () => {
     },
   );
 
+  it('runs a data-run button too (the crumbs inside a pod, #107)', async () => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.run = 'kubectl cluster-info';
+    document.body.append(button);
+    click(button);
+    await settle();
+    expect($terminal.get().entries.at(-1)?.input).toBe('kubectl cluster-info');
+  });
+
   it('ignores links without data-run, and stops when asked', () => {
     const plain = document.createElement('a');
     plain.href = '/plain/';

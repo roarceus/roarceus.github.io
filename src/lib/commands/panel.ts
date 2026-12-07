@@ -1,3 +1,4 @@
+import { isEnabled } from '@/config/features';
 import type { PodPhase } from '@/lib/content/cluster';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { formatYearMonth } from '@/lib/utils/dates';
@@ -7,7 +8,7 @@ import { findComponent, KUBE_SYSTEM } from './kube-system';
 import { nodeRoles } from './roles';
 import { selectorRun } from './top';
 
-import type { PanelTarget } from './types';
+import type { InteriorView, PanelTarget } from './types';
 
 /**
  * What the detail panel shows for a selection (inventory §3), built from the snapshot. The server
@@ -78,8 +79,17 @@ export type PanelView =
       awards: { id: string; title: string; date: string }[];
       pods: PanelPod[];
     })
-  | (ObjectBase & { kind: 'pod'; name: string; prose: string; skills: { label: string; run: string }[] })
-  | (ObjectBase & { kind: 'component' | 'certificate' | 'achievement'; name: string; prose: string });
+  | (ObjectBase & {
+      kind: 'pod';
+      name: string;
+      prose: string;
+      skills: { label: string; run: string }[];
+      /** Step inside (#107): `exec` into a pod with a node, behind `podInterior`. */
+      step: string | undefined;
+    })
+  | (ObjectBase & { kind: 'component' | 'certificate' | 'achievement'; name: string; prose: string })
+  /** Inside a pod (#107): the interior chunk built it; the panel only renders it. */
+  | (InteriorView & { kind: 'interior' });
 
 export function panelView(
   snapshot: ClusterSnapshot,
@@ -88,6 +98,7 @@ export function panelView(
   // Nothing selected is the about view (#143); the contact form has its own.
   if (selection === undefined) return aboutView(snapshot);
   if (selection.kind === 'skill') return skillView(snapshot, selection.name);
+  if (selection.kind === 'interior') return { ...selection.view, kind: 'interior' };
   const list = listView(snapshot, selection.kind);
   if (list) return list;
   switch (selection.kind) {
@@ -217,6 +228,8 @@ function podView(snapshot: ClusterSnapshot, slug: string): PanelView | undefined
       ...linksRow(links),
     ],
     skills: project.tech.map((tech) => ({ label: `skill=${tech.toLowerCase()}`, run: selectorRun(tech) })),
+    step:
+      project.node !== undefined && isEnabled('podInterior') ? `kubectl exec -it ${slug} -- sh` : undefined,
   };
 }
 

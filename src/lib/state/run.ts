@@ -51,11 +51,28 @@ const askHome = () => {
   $homeView.set($homeView.get() + 1);
 };
 
+let leaving: Promise<void> | undefined;
+
 /**
- * Esc (inventory §4): clears the skill filter, else shows the about panel and the home view. Nothing
- * runs or prints.
+ * Leaves the pod the terminal is in, as `exit` does (Esc, the phone's Leave button; #107). Once: a second
+ * press while that `exit` waits in the queue would find no pod and print an error.
+ */
+export function leavePod(): Promise<void> {
+  leaving ??= runCommand('exit', 'input').finally(() => {
+    leaving = undefined;
+  });
+  return leaving;
+}
+
+/**
+ * Esc (inventory §4): inside a pod it leaves, as `exit`; else it clears the skill filter, else shows the
+ * about panel and the home view. Only `exit` runs and prints.
  */
 export function escapeScene(): void {
+  if ($insidePod.get() !== undefined) {
+    void leavePod();
+    return;
+  }
   if ($sceneFilter.get() !== undefined) {
     $sceneFilter.set(undefined);
     return;

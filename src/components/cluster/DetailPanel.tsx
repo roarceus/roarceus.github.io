@@ -3,10 +3,11 @@ import { lazy, Suspense, useRef } from 'react';
 
 import { ResultView } from '@/components/terminal/ResultView';
 import { RunLink } from '@/components/terminal/RunLink';
-import { focusRing } from '@/components/ui/recipes';
+import { button, focusRing } from '@/components/ui/recipes';
 import { useDesk, useHydrated } from '@/components/ui/useDesk';
 import { usePager } from '@/components/ui/usePager';
 import { panelView, type PanelKv, type PanelPod, type PanelView } from '@/lib/commands/panel';
+import type { InteriorBlock } from '@/lib/commands/types';
 import type { PodPhase } from '@/lib/content/cluster';
 import { echoOf } from '@/lib/parser/parse';
 import { $panel, $panelOpen, closePanel } from '@/lib/state/panel';
@@ -94,6 +95,89 @@ const listHead = (run: string, title: string) => [
     <h2 className={listTitle}>{title}</h2>
   </div>,
 ];
+
+/** The concept's `.yaml`: each line's key in the accent, its value plain. A manifest's lines are unique. */
+function Yaml({ text }: { text: string }) {
+  return (
+    <pre className="m-0 font-mono text-panel leading-[1.65] whitespace-pre-wrap text-text">
+      {text.split('\n').map((line) => {
+        const [, key = line, value = ''] = /^(\s*[^:]+:)(.*)$/.exec(line) ?? [];
+        return (
+          <span key={line} className="block">
+            <span className="text-accent-soft">{key}</span>
+            {value}
+          </span>
+        );
+      })}
+    </pre>
+  );
+}
+
+/** A block of an interior view (inventory §5). */
+function interiorBlock(block: InteriorBlock, index: number, base: string) {
+  switch (block.kind) {
+    case 'kv':
+      return <Kv key={index} rows={block.rows} />;
+    case 'prose':
+      return (
+        <p key={index} className={block.rule ? `${prose} border-l-2 border-sec pl-2.5` : prose}>
+          {block.text}
+        </p>
+      );
+    case 'yaml':
+      return <Yaml key={index} text={block.text} />;
+    case 'eyebrow':
+      return (
+        <p key={index} className={listEyebrow}>
+          {block.text}
+        </p>
+      );
+    case 'runs':
+      return (
+        // 10px between wrapped rows: each concept button's hit area reaches 5px past it.
+        <div key={index} className="flex flex-wrap gap-x-1.5 gap-y-2.5">
+          {block.items.map((item) => (
+            <RunLink
+              key={item.run}
+              run={item.run}
+              base={base}
+              source="link"
+              className={block.chips ? chipLink : button(block.primary ? 'primary' : 'secondary', 'concept')}
+            >
+              {block.chips ? <span className={chipFace}>{item.label}</span> : item.label}
+            </RunLink>
+          ))}
+        </div>
+      );
+    case 'port':
+      return (
+        <div key={index}>
+          <div className={rowClass}>
+            <span>{block.name} 443/TCP</span>
+            <a
+              href={block.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={button('secondary', 'concept')}
+            >
+              port-forward
+            </a>
+          </div>
+          <p className={`${listEyebrow} break-all`}>{block.href}</p>
+        </div>
+      );
+    case 'event':
+      return (
+        <div key={index} className="font-mono text-panel">
+          <span className="text-text-muted">{block.when}</span>{' '}
+          <span className="text-status-running">{block.type}</span> {block.reason}
+          <p className={prose}>{block.message}</p>
+        </div>
+      );
+    default:
+      return null;
+  }
+}
 
 function podRow(pod: PanelPod, base: string) {
   return (
@@ -320,6 +404,20 @@ function viewBlocks(view: PanelView, base: string) {
             </RunLink>
           ))}
         </div>,
+        ...(view.step === undefined
+          ? []
+          : [
+              <div key="step" className="flex flex-wrap gap-1.5">
+                <RunLink run={view.step} base={base} source="link" className={button('primary', 'concept')}>
+                  Step inside
+                </RunLink>
+              </div>,
+            ]),
+      ];
+    case 'interior':
+      return [
+        ...listHead(view.run, view.title),
+        ...view.blocks.map((block, index) => interiorBlock(block, index, base)),
       ];
     case 'component':
     case 'certificate':

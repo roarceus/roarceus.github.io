@@ -16,6 +16,8 @@ interface Props {
 }
 
 const { snapshot, person, class: className } = Astro.props;
+// The concept's crumb buttons: underlined links in the soft accent, 24px tall on the desk, 44px below.
+const crumb = `inline-flex min-h-11 cursor-pointer items-center text-accent-soft underline underline-offset-3 desk:min-h-6 ${focusRing}`;
 const LEGEND = [
   ['Completed', 'bg-status-completed'],
   ['Running', 'bg-status-running'],
@@ -45,9 +47,29 @@ const LEGEND = [
       {person.name}
     </h1>
     <p class="font-sans text-panel desk:hidden">{person.title}</p>
-    <h2 class="text-panel font-normal phone:hidden">
+    <h2 data-crumbs-cluster tabindex="-1" class="text-panel font-normal phone:hidden">
       <span class="font-medium text-text">sohan-cluster</span> namespace: career
     </h2>
+    <!-- Inside a pod (#107): the concept's crumbs; crumbs.ts fills them, their buttons run as links do. -->
+    <nav
+      data-crumbs-pod
+      hidden
+      aria-label="Where you are"
+      class="pointer-events-auto flex flex-wrap items-center gap-x-1.5 phone:hidden"
+    >
+      <button type="button" data-run="kubectl cluster-info" class={crumb}>
+        sohan-cluster
+      </button>
+      <span aria-hidden="true">/</span>
+      <span data-crumb-node class="contents">
+        <button type="button" data-run="" class={crumb}></button>
+        <span aria-hidden="true">/</span>
+      </span>
+      <b class="font-medium text-text">
+        pod/<span data-crumb-pod></span>
+      </b>
+      <span>(exec, Esc to leave)</span>
+    </nav>
     <p data-map-filter hidden class="mt-2 text-cfg phone:hidden">
       label selector: skill=<span data-map-filter-skill></span> (Esc to clear)
     </p>
@@ -60,6 +82,17 @@ const LEGEND = [
     >
       <span>
         Clear skill=<span data-map-filter-skill></span>
+      </span>
+    </button>
+    <!-- Phones have no crumbs and no Esc: this leaves the pod (#107). -->
+    <button
+      type="button"
+      data-leave-pod
+      hidden
+      class:list={[button('secondary'), 'pointer-events-auto mt-2 bg-surface-1 font-mono desk:hidden']}
+    >
+      <span>
+        Leave pod/<span data-crumb-pod></span>
       </span>
     </button>
   </div>

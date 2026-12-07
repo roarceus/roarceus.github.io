@@ -15,6 +15,18 @@ import type { Locator, Page } from '@playwright/test';
 // WebGL is off and the map stays the view at every size.
 test.use({ webgl: false });
 
+/** Turns the details to their last page: a view's buttons close it (WebKit adds a page late, so re-read). */
+async function toLastPage(details: Locator) {
+  const count = details.getByText(/^\d+ \/ \d+$/);
+  // The view may still be swapping in: re-read the count, which a view that fits has none of, each try.
+  await expect(async () => {
+    if ((await count.count()) === 0) return;
+    const [at, pages] = (await count.innerText({ timeout: 500 })).split(' / ');
+    if (at !== pages) await details.getByRole('button', { name: 'Next', exact: true }).click();
+    expect(at).toBe(pages);
+  }).toPass({ intervals: [50] });
+}
+
 const width = (page: Page): number => page.viewportSize()?.width ?? 1280;
 /** The phone page, which has no terminal and has its own spec (phone.spec.ts). */
 const isMobile = (page: Page): boolean => width(page) < 900;
@@ -376,6 +388,48 @@ test.describe('terminal @dashboard', () => {
     // Back at the cluster level, exit is an unknown command again.
     await type('exit');
     await expect(shown('error: unknown command "exit"')).toBeVisible();
+  });
+
+  test('steps inside from the pod panel, reads each view, and leaves by Esc and the crumbs (#107)', async ({
+    page,
+  }) => {
+    const { input } = await open(page);
+    const details = page.getByRole('region', { name: 'Details' });
+    const crumbs = page.getByRole('navigation', { name: 'Where you are' });
+    const title = (name: string) => details.getByRole('heading', { level: 2, name, exact: true });
+    await input.fill('kubectl describe pod asktrace');
+    await input.press('Enter');
+    await expect(details.getByText('describe pod/asktrace', { exact: true })).toBeVisible();
+    await toLastPage(details);
+    await details.getByRole('link', { name: 'Step inside' }).click();
+    await expect(details.getByText(/^describe pod\/asktrace\s+container main$/)).toBeVisible();
+    await expect(crumbs).toBeVisible();
+    await expect(crumbs).toContainText('pod/asktrace');
+
+    await details.getByRole('link', { name: 'Secret', exact: true }).click();
+    await expect(title('Secret: the story')).toBeVisible();
+    await details.getByRole('link', { name: 'Decode (base64 -d)' }).click();
+    await expect(details.getByText('get secret asktrace-story | base64 -d', { exact: true })).toBeVisible();
+    await expect(title('askTRACE')).toBeVisible();
+
+    // Esc leaves, showing the pod.
+    await page.locator('body').click({ position: { x: 1, y: 1 } });
+    await page.keyboard.press('Escape');
+    await expect(crumbs).toBeHidden();
+    await expect(details.getByText('describe pod/asktrace', { exact: true })).toBeVisible();
+
+    await toLastPage(details);
+    await details.getByRole('link', { name: 'Step inside' }).click();
+    await details.getByRole('link', { name: 'Service', exact: true }).click();
+    const forward = details.getByRole('link', { name: 'port-forward' }).first();
+    await expect(forward).toHaveAttribute('target', '_blank');
+    await expect(forward).toHaveAttribute('rel', 'noopener noreferrer');
+
+    // The node's crumb leaves for its node.
+    await crumbs.getByRole('button', { name: 'northeastern' }).click();
+    await expect(crumbs).toBeHidden();
+    await expect(details.getByText('describe node/northeastern', { exact: true })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
   });
 
   test('runs typed commands and prints real kubectl output', async ({ page }) => {
@@ -1110,7 +1164,8 @@ test.describe('detail panel @dashboard', () => {
     await run(page, 'kubectl describe pod asktrace');
     const chip = details.getByRole('link', { name: /^skill=/ }).first();
     const label = await chip.innerText();
-    await chip.click();
+    // By keyboard: with Step inside (#107) the chips can sit past page 1, where clicks are unreliable.
+    await chip.press('Enter');
     await expect(details.getByText(`get pods -l ${label}`, { exact: true })).toBeVisible();
     await expectNoSeriousA11yViolations(page);
   });

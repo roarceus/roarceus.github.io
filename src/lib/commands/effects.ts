@@ -68,8 +68,16 @@ export function panelEffect(
   result: CommandResult,
   snapshot: ClusterSnapshot | undefined,
 ): PanelEffect | undefined {
-  // Inside a pod the panel waits for the interior views (#107).
-  if (result.pod !== undefined) return undefined;
+  // Inside a pod (#107): the view the interior chunk built, with the pod selected; errors and `help`
+  // keep the panel. `exit` shows the pod it left, as the concept does.
+  if (result.pod !== undefined) {
+    const { view } = result;
+    return view && show({ kind: 'interior', view }, { kind: 'pod', name: view.pod });
+  }
+  if (result.left !== undefined) {
+    const pod: Selection = { kind: 'pod', name: result.left };
+    return show(pod, pod);
+  }
   if (result.kind === 'detail') {
     const { target } = result;
     if (target.kind !== 'achievement') return show(target, target);

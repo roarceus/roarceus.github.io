@@ -61,8 +61,9 @@ Planned per stage ([SPEC §11](docs/SPEC.md)):
 - **Inside a pod** (behind `podInterior`, on in previews): `exec -it <pod> -- sh` steps in, and there
   `get configmap`, `get secret`, `describe svc`, `get events`, and `decode <pod>` (or the one pipeline
   `get secret <pod>-story -o jsonpath='{.data.story}' | base64 -d`) read the pod's stack, story, and
-  links; `exit` or any other command leaves. `get events --for pod/<name>` works anywhere. The room
-  itself comes next (#107).
+  links, each in its own panel view; `exit`, Esc, the crumbs (`sohan-cluster / <node> / pod/<name>`), or
+  any other command leaves. The pod panel's Step inside button steps in too, and phones get a Leave
+  button. `get events --for pod/<name>` works anywhere. The room itself comes next (#190, #191).
 - **Chips:** seven two-line chips (label and command) run the main views. `Step inside a pod`,
   `Break something`, and `Self-heal` wait behind flags until their commands exist.
 - **Typing:** Tab completes commands, flags, and names; Up and Down walk the history; Ctrl+C and Ctrl+L work.
