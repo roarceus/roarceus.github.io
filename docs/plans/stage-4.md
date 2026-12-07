@@ -683,9 +683,25 @@ Starts with a short proposal (interior layout and panel views) and waits for my 
 
 #### P9 tasks (#107, behind `podInterior`)
 
-- #189 (the 2D map staying over 3D on phones when the screen changes during load) is folded into P9's
-  first PR: a failing test first, then the fix.
-- The tasks and the PR split follow the P9 design once approved.
+Design approved 2026-12-06: the concept's room and panel views. Three PRs; #107 now covers the first.
+
+- **Ways in:** `exec`, the pod panel's Step inside, the scene's `Step inside <slug>` (pods only, not
+  clones), a 350 ms double click. **Out:** Esc, `exit`, the crumbs, any non-interior command; the pod
+  stays selected. Phones (no crumbs, no Esc) get a "Leave pod/<slug>" button where "Clear skill" sits.
+- **Packets:** unchanged. Only `exec` sends one, as in the concept.
+- **2D room:** one template filled by map-sync, not a room per pod. Reduced motion: no glides or spin.
+
+P9a (#107 and #189, this branch):
+
+- [ ] **#189:** a failing test (the screen changes while the scene loads), then the fix; checked at 320,
+      375, 768, 1280 and a rotation.
+- [ ] **Effects:** in-pod results set the panel to the interior views (TDD).
+- [ ] **Panel views:** container, ConfigMap, Secret, decoded, Service, Events (`panel.ts`, TDD;
+      `DetailPanel.tsx`, component tests).
+- [ ] **Ways in and out:** the pod panel's Step inside, crumbs, Esc, the phone's Leave button; e2e.
+- [ ] **Verify:** `pnpm check`, e2e, widths, budgets, README, gap audit.
+
+P9b (#190): the 2D room. P9c (#191): the 3D room, the scene's Step inside, double click.
 
 ### Task 10: Interior commands and parser (#106)
 

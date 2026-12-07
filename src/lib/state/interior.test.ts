@@ -7,6 +7,7 @@ import { readRunParam } from './deep-link';
 import { $panel } from './panel';
 import { $lastRun, runCommand, setRunContext } from './run';
 import { $insidePod } from './scene';
+import { $selection } from './selection';
 import { $snapshot } from './snapshot-loader';
 import { $terminal } from './terminal';
 
@@ -27,10 +28,14 @@ beforeEach(() => {
 const last = () => $terminal.get().entries.at(-1);
 
 describe('the terminal inside a pod (#106)', () => {
-  it('goes in with exec and keeps the panel as it was', async () => {
+  it('goes in with exec, showing the container with the pod selected (#107)', async () => {
     await runCommand('kubectl exec -it asktrace -- sh', 'input');
     expect($insidePod.get()).toBe('asktrace');
-    expect($panel.get()).toBeUndefined();
+    expect($panel.get()?.target).toMatchObject({
+      kind: 'interior',
+      view: { part: 'container', pod: 'asktrace' },
+    });
+    expect($selection.get()).toEqual({ kind: 'pod', name: 'asktrace' });
   });
 
   it('stays for the interior commands, help, a mistake there, and clear', async () => {
@@ -56,10 +61,17 @@ describe('the terminal inside a pod (#106)', () => {
     expect($terminal.get().history.at(-1)).toBe('decode asktrace');
   });
 
-  it('opens no panel for in-pod answers, even get events', async () => {
+  it("opens each answer's view inside, keeps it for help and mistakes, and shows the pod on exit", async () => {
     $insidePod.set('asktrace');
     await runCommand('get events', 'input');
-    expect($panel.get()).toBeUndefined();
+    expect($panel.get()?.target).toMatchObject({ kind: 'interior', view: { part: 'events' } });
+    for (const line of ['help', 'decode nope']) {
+      await runCommand(line, 'input');
+      expect($panel.get()?.target).toMatchObject({ view: { part: 'events' } });
+    }
+    await runCommand('exit', 'input');
+    expect($panel.get()?.target).toEqual({ kind: 'pod', name: 'asktrace' });
+    expect($selection.get()).toEqual({ kind: 'pod', name: 'asktrace' });
   });
 
   it('sends packets for exec only, not for what runs inside', async () => {

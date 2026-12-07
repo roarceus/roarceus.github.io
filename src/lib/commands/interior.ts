@@ -1,10 +1,12 @@
 import { parse, type ParsedCommand } from '@/lib/parser/parse';
+import { formatYearMonth } from '@/lib/utils/dates';
 import { kubectlAgeClamped, toKubeName } from '@/lib/utils/kubectl';
 
 import { error, notFound, splitTypeName } from './format';
+import { selectorRun } from './top';
 import { toYaml } from './yaml';
 
-import type { CommandResult, DataContext, Line } from './types';
+import type { CommandResult, DataContext, InteriorBlock, InteriorView, Line } from './types';
 
 /**
  * Inside a pod (inventory §5, #106): `exec`, `exit`, `decode`, and the pod's ConfigMap, Secret, Service,
@@ -24,10 +26,140 @@ const stay = (result: CommandResult, ctx: DataContext): CommandResult =>
 
 const lines = (pod: string, ...items: Line[]): CommandResult => ({ kind: 'lines', lines: items, pod });
 
+/** `lines` that open an interior view. */
+const withView = (shown: InteriorView, pod: string, ...items: Line[]): CommandResult => ({
+  ...lines(pod, ...items),
+  view: shown,
+});
+
 const unknown = (cmd: ParsedCommand): CommandResult =>
   error(`error: unknown command "${[cmd.verb, ...cmd.args].join(' ')}"`, 'kubectl help');
 
 const execLine = (slug: string) => `kubectl exec -it ${slug} -- sh`;
+
+/* The panel views inside a pod (#107, inventory §5): the island renders them as they come. */
+
+const view = (
+  part: InteriorView['part'],
+  { slug }: Project,
+  run: string,
+  title: string,
+  blocks: InteriorBlock[],
+): InteriorView => ({ part, pod: slug, run: `kubectl ${run}`, title, blocks });
+
+const chunks = <T>(items: T[], size: number): T[][] =>
+  Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
+    items.slice(index * size, (index + 1) * size),
+  );
+
+function containerView(project: Project): InteriorView {
+  const { slug, phase, end, start } = project;
+  const tag = phase === 'Running' ? 'latest' : (end ?? start ?? '').slice(0, 4);
+  return view('container', project, `describe pod/${slug}  container main`, project.name, [
+    {
+      kind: 'kv',
+      rows: [
+        { key: 'Image', value: `${slug}:${tag}` },
+        { key: 'State', value: phase },
+        { key: 'Purpose', value: project.summary },
+      ],
+    },
+    {
+      kind: 'prose',
+      text: 'Attached to this pod: a ConfigMap (the stack), a Secret (the story behind it), a Service (where to see it) and its Events. Click them in the scene.',
+    },
+    {
+      kind: 'runs',
+      items: [
+        { label: 'ConfigMap', run: `kubectl get configmap ${slug}-config -o yaml` },
+        { label: 'Secret', run: `kubectl get secret ${slug}-story -o yaml` },
+        { label: 'Service', run: `kubectl describe svc ${slug}` },
+        { label: 'Events', run: `kubectl get events --for pod/${slug}` },
+      ],
+    },
+  ]);
+}
+
+const configmapView = (project: Project): InteriorView =>
+  view('configmap', project, `get configmap ${project.slug}-config -o yaml`, 'ConfigMap: the stack', [
+    {
+      kind: 'yaml',
+      text: `apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: ${project.slug}-config\ndata:`,
+    },
+    ...chunks(project.tech, 6).map((group): InteriorBlock => ({
+      kind: 'yaml',
+      text: group.map((tech) => `  ${toKubeName(tech)}: "true"`).join('\n'),
+    })),
+    { kind: 'eyebrow', text: 'click a key to find it across the cluster' },
+    {
+      kind: 'runs',
+      chips: true,
+      items: project.tech.map((tech) => ({ label: `skill=${tech.toLowerCase()}`, run: selectorRun(tech) })),
+    },
+  ]);
+
+const secretView = (project: Project): InteriorView =>
+  view('secret', project, `get secret ${project.slug}-story -o yaml`, 'Secret: the story', [
+    {
+      kind: 'yaml',
+      text: `apiVersion: v1\nkind: Secret\ntype: Opaque\ndata:\n  story: ${base64(project.story.join('\n')).slice(0, 96)}...`,
+    },
+    {
+      kind: 'runs',
+      primary: true,
+      items: [{ label: 'Decode (base64 -d)', run: `kubectl decode ${project.slug}` }],
+    },
+  ]);
+
+const decodedView = (project: Project): InteriorView =>
+  view(
+    'decoded',
+    project,
+    `get secret ${project.slug}-story | base64 -d`,
+    project.name,
+    project.story.map((text) => ({ kind: 'prose', text, rule: true })),
+  );
+
+function serviceView(project: Project): InteriorView {
+  const ports = (['repo', 'demo'] as const).flatMap((name) => {
+    const href = project[name];
+    return href === undefined ? [] : [{ kind: 'port' as const, name, href }];
+  });
+  return view('service', project, `describe svc ${project.slug}`, 'Service: endpoints', [
+    {
+      kind: 'kv',
+      rows: [
+        { key: 'Type', value: ports.length > 0 ? 'LoadBalancer' : 'ClusterIP' },
+        { key: 'Selector', value: `app=${project.slug}` },
+      ],
+    },
+    ...(ports.length > 0
+      ? ports
+      : [{ kind: 'prose' as const, text: 'ClusterIP only: no public endpoints for this one.' }]),
+  ]);
+}
+
+function eventsView(project: Project, ctx: DataContext): InteriorView {
+  const { slug, start, end, node, phase } = project;
+  const event = (when: string, reason: string, message: string): InteriorBlock => ({
+    kind: 'event',
+    when,
+    type: 'Normal',
+    reason,
+    message,
+  });
+  const month = (date: string | undefined) =>
+    date === undefined ? 'now' : formatYearMonth(date.slice(0, 7));
+  return view('events', project, `get events --for pod/${slug}`, 'Events', [
+    event(month(start), 'Scheduled', `assigned to ${node ?? 'no node'}`),
+    ...ctx.snapshot.updates
+      .filter((update) => update.project === slug)
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map((update) => event(update.date.slice(0, 7), 'Update', update.title)),
+    ...(phase === 'Running' ? [event('now', 'Started', 'still running')] : []),
+    ...(phase === 'Completed' ? [event(month(end ?? start), 'Completed', 'project finished')] : []),
+  ]);
+}
 
 /** `exec -it <pod> -- sh`: the pod comes from `-it` (the parser gives it the next word) or the words. */
 export function exec(cmd: ParsedCommand, ctx: DataContext): CommandResult {
@@ -60,7 +192,8 @@ export function exec(cmd: ParsedCommand, ctx: DataContext): CommandResult {
     );
   }
   if (project.node === undefined) return stay(error('error: pod does not have a host assigned'), ctx);
-  return lines(
+  return withView(
+    containerView(project),
     name,
     { text: `Defaulted container "main" in pod "${name}"`, tone: 'muted' },
     {
@@ -72,7 +205,7 @@ export function exec(cmd: ParsedCommand, ctx: DataContext): CommandResult {
 
 /** `exit`: leaves the pod; outside one it is an unknown command, as in the concept. */
 export const exit = (cmd: ParsedCommand, ctx: DataContext): CommandResult =>
-  ctx.pod === undefined ? unknown(cmd) : { kind: 'lines', lines: [{ text: 'exit' }] };
+  ctx.pod === undefined ? unknown(cmd) : { kind: 'lines', lines: [{ text: 'exit' }], left: ctx.pod };
 
 /** The story as base64, the way a Secret holds it (UTF-8 bytes first). */
 const base64 = (text: string): string =>
@@ -92,7 +225,8 @@ export function decode(cmd: ParsedCommand, ctx: DataContext): CommandResult {
     return stay(error(`Error from server (NotFound): secrets "${secret}" not found`), ctx);
   }
   return {
-    ...lines(
+    ...withView(
+      decodedView(project),
       project.slug,
       { text: 'note: base64 is an encoding, not encryption. Anyone can decode it.', tone: 'warn' },
       ...project.story.map((text) => ({ text })),
@@ -208,7 +342,7 @@ function events(target: string, cmd: ParsedCommand, ctx: DataContext): CommandRe
     ...(phase === 'Running' ? [row(start, 'Normal', 'Started', 'Started container main')] : []),
     ...(phase === 'Completed' ? [row(end ?? start, 'Normal', 'Completed', 'Container main completed')] : []),
   ];
-  return stay(
+  const table: CommandResult = stay(
     {
       kind: 'table',
       caption: cmd.raw,
@@ -223,6 +357,7 @@ function events(target: string, cmd: ParsedCommand, ctx: DataContext): CommandRe
     },
     ctx,
   );
+  return slug === ctx.pod ? { ...table, view: eventsView(project, ctx) } : table;
 }
 
 /**
@@ -245,18 +380,29 @@ function inside(cmd: ParsedCommand, ctx: DataContext): CommandResult | undefined
       : stay(error(`Error from server (NotFound): ${resource} "${name}" not found`), ctx);
 
   if (cmd.verb === 'describe' && KIND.pod.test(type) && name === slug) {
-    return lines(slug, { text: `Name: ${slug}   Containers: main   Volumes: ${slug}-config, ${slug}-story` });
+    return withView(containerView(project), slug, {
+      text: `Name: ${slug}   Containers: main   Volumes: ${slug}-config, ${slug}-story`,
+    });
   }
   const yaml = cmd.flags.o === 'yaml' && cmd.verb === 'get';
   if (KIND.configmap.test(type)) {
     const data = Object.fromEntries(project.tech.map((tech) => [toKubeName(tech), 'true']));
     if (yaml) {
       const manifest = { apiVersion: 'v1', kind: 'ConfigMap', metadata: { name: `${slug}-config` }, data };
-      return own('configmaps', `${slug}-config`) ?? { kind: 'yaml', text: toYaml(manifest), pod: slug };
+      return (
+        own('configmaps', `${slug}-config`) ?? {
+          kind: 'yaml',
+          text: toYaml(manifest),
+          pod: slug,
+          view: configmapView(project),
+        }
+      );
     }
     return (
       own('configmaps', `${slug}-config`) ??
-      lines(slug, { text: `configmap/${slug}-config  ${String(project.tech.length)} keys` })
+      withView(configmapView(project), slug, {
+        text: `configmap/${slug}-config  ${String(project.tech.length)} keys`,
+      })
     );
   }
   if (KIND.secret.test(type)) {
@@ -268,11 +414,19 @@ function inside(cmd: ParsedCommand, ctx: DataContext): CommandResult | undefined
         metadata: { name: `${slug}-story` },
         data: { story: base64(project.story.join('\n')) },
       };
-      return own('secrets', `${slug}-story`) ?? { kind: 'yaml', text: toYaml(manifest), pod: slug };
+      return (
+        own('secrets', `${slug}-story`) ?? {
+          kind: 'yaml',
+          text: toYaml(manifest),
+          pod: slug,
+          view: secretView(project),
+        }
+      );
     }
     return (
       own('secrets', `${slug}-story`) ??
-      lines(
+      withView(
+        secretView(project),
         slug,
         { text: `secret/${slug}-story  Opaque  1 key` },
         { text: 'hint: press Decode to base64 -d it', tone: 'warn' },
@@ -281,9 +435,14 @@ function inside(cmd: ParsedCommand, ctx: DataContext): CommandResult | undefined
   }
   if (KIND.service.test(type)) {
     const ports = [project.repo, project.demo].filter((link) => link !== undefined).length;
-    return own('services', slug) ?? lines(slug, { text: `service/${slug}  ${String(ports)} ports` });
+    return (
+      own('services', slug) ??
+      withView(serviceView(project), slug, { text: `service/${slug}  ${String(ports)} ports` })
+    );
   }
-  if (KIND.events.test(type)) return lines(slug, { text: 'events listed in the panel' });
+  if (KIND.events.test(type)) {
+    return withView(eventsView(project, ctx), slug, { text: 'events listed in the panel' });
+  }
   return undefined;
 }
 

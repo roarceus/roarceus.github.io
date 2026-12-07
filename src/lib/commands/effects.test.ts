@@ -7,6 +7,8 @@ import { panelEffect, type PanelEffect } from './effects';
 import { ctx, SNAPSHOT } from './fixtures';
 import { execute } from './run';
 
+import type { CommandResult, InteriorView } from './types';
+
 /** Runs a line, as the terminal does, and returns its panel effect. */
 async function effectOf(input: string, snapshot: ClusterSnapshot = SNAPSHOT) {
   const parsed = parse(input);
@@ -139,5 +141,45 @@ describe('panelEffect', () => {
     ]) {
       expect(await effectOf(input), input).toBeUndefined();
     }
+  });
+});
+
+describe('panelEffect inside a pod (#107)', () => {
+  const command = (input: string) => {
+    const parsed = parse(input);
+    if (!parsed.ok) throw new Error(parsed.error);
+    return parsed.command;
+  };
+  const view: InteriorView = {
+    part: 'secret',
+    pod: 'asktrace',
+    run: 'kubectl get secret asktrace-story -o yaml',
+    title: 'Secret: the story',
+    blocks: [],
+  };
+
+  it('shows the view a result carries, with its pod selected', () => {
+    const result: CommandResult = { kind: 'yaml', text: '', pod: 'asktrace', view };
+    expect(panelEffect(command('get secret -o yaml'), result, SNAPSHOT)).toEqual({
+      selection: { kind: 'pod', name: 'asktrace' },
+      panel: { kind: 'interior', view },
+      filter: 'clear',
+    });
+  });
+
+  it('changes nothing for a result inside a pod with no view (an error, help)', () => {
+    const result: CommandResult = { kind: 'error', message: 'nope', pod: 'asktrace' };
+    expect(panelEffect(command('get secret nope'), result, SNAPSHOT)).toBeUndefined();
+    const help: CommandResult = { kind: 'lines', lines: [], pod: 'asktrace' };
+    expect(panelEffect(command('help'), help, SNAPSHOT)).toBeUndefined();
+  });
+
+  it('shows the pod it left after exit, with the pod selected', () => {
+    const result: CommandResult = { kind: 'lines', lines: [{ text: 'exit' }], left: 'asktrace' };
+    expect(panelEffect(command('exit'), result, SNAPSHOT)).toEqual({
+      selection: { kind: 'pod', name: 'asktrace' },
+      panel: { kind: 'pod', name: 'asktrace' },
+      filter: 'clear',
+    });
   });
 });

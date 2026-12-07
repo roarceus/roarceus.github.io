@@ -39,7 +39,11 @@ export type ListPanel = 'experience' | 'projects' | 'skills' | 'certificates' | 
  * What the detail panel shows, apart from what the scene selects: `get certificates` shows the list
  * while the first certificate is selected. `skill` is `get pods -l skill=<name>`'s view.
  */
-export type PanelTarget = Selection | { kind: ListPanel } | { kind: 'skill'; name: string };
+export type PanelTarget =
+  | Selection
+  | { kind: ListPanel }
+  | { kind: 'skill'; name: string }
+  | { kind: 'interior'; view: InteriorView };
 
 export interface Column {
   key: string;
@@ -47,12 +51,41 @@ export interface Column {
 }
 
 /**
+ * A piece of an interior panel view (inventory §5), in the order it shows: `kv` rows, prose (`rule`: the
+ * decoded story's left rule), a YAML block, an eyebrow line, buttons that run commands (`chips`: the
+ * small skill style), an endpoint with its outside link, and an event line.
+ */
+export type InteriorBlock =
+  | { kind: 'kv'; rows: { key: string; value: string }[] }
+  | { kind: 'prose'; text: string; rule?: true }
+  | { kind: 'yaml'; text: string }
+  | { kind: 'eyebrow'; text: string }
+  | { kind: 'runs'; items: { label: string; run: string }[]; primary?: true; chips?: true }
+  | { kind: 'port'; name: string; href: string }
+  | { kind: 'event'; when: string; type: string; reason: string; message: string };
+
+/**
+ * The panel view inside a pod (#107): built by the lazy interior chunk and carried on its results, so the
+ * island only renders it. `run` is the eyebrow.
+ */
+export interface InteriorView {
+  part: 'container' | 'configmap' | 'secret' | 'decoded' | 'service' | 'events';
+  pod: string;
+  run: string;
+  title: string;
+  blocks: InteriorBlock[];
+}
+
+/**
  * What every result may add (#106): `pod` is the pod the terminal is inside after it (the interior
- * commands set it; anything else leaves), and `echo` replaces the line echoed after `$ ` (`decode`).
+ * commands set it; anything else leaves), `echo` replaces the line echoed after `$ ` (`decode`), and
+ * `view` is the interior panel view it opens (#107). `left` is the pod `exit` leaves, which it shows.
  */
 interface ResultBase {
   pod?: string | undefined;
   echo?: string;
+  view?: InteriorView;
+  left?: string;
 }
 
 export type CommandResult = ResultBase &
