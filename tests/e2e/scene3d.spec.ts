@@ -334,6 +334,16 @@ test.describe('3D scene loader @dashboard', () => {
   });
 
   /** Opens the dashboard at `viewport` and waits for the scene; skips where WebGL2 isn't available. */
+  /**
+   * Pauses the installed clock just ahead of the page's time. A slow runner can pass that time before the
+   * pause lands ("Cannot fast-forward to the past"), so each try reads the time again.
+   */
+  async function pauseSoon(page: Page, ms: number) {
+    await expect(async () => {
+      await page.clock.pauseAt(await page.evaluate((ahead) => Date.now() + ahead, ms));
+    }).toPass({ intervals: [0] });
+  }
+
   async function drawn(page: Page, viewport = { width: 1280, height: 800 }, path = './') {
     await page.setViewportSize(viewport);
     await page.goto(path);
@@ -700,7 +710,7 @@ test.describe('3D scene loader @dashboard', () => {
     await page.clock.install();
     await drawn(page);
     // Both packets fly together for only about a second, so time stops: they can't land by themselves.
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    await pauseSoon(page, 1000);
     await run(page, 'kubectl describe pod asktrace');
     await run(page, 'kubectl describe node mastercontrol');
     await expect.poll(async () => (await packetsOf(page)).flying).toBe(2);
@@ -940,13 +950,25 @@ test.describe('3D scene loader @dashboard', () => {
       await page.clock.install();
       await drawn(page);
       await expect(echo(page, 'kubectl get nodes --watch')).toBeVisible();
-      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+      await pauseSoon(page, 100);
       // Time moves in 10ms steps, and each new line's arrival is noted (the terminal draws on the clock
       // too, a little after each tick).
       const arrivals: { at: number; names: string[] }[] = [];
       let shown = await watched(page);
       for (let at = 0; at <= 2000; at += 10) {
         await page.clock.runFor(10);
+        // React renders in a real-time task (a MessageChannel the fake clock leaves alone): let the one it
+        // queued run first, or a loaded runner reads the log before the new line and notes it a step late.
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) => {
+              const channel = new MessageChannel();
+              channel.port1.onmessage = () => {
+                resolve();
+              };
+              channel.port2.postMessage(undefined);
+            }),
+        );
         const names = await watched(page);
         if (names.join() !== shown.join()) arrivals.push({ at, names });
         shown = names;
@@ -985,8 +1007,12 @@ test.describe('3D scene loader @dashboard', () => {
     });
 
     test('skips with a mouse click on Skip boot, leaving the object list closed', async ({ page }) => {
+      // Time stands still for the click: on a slow runner the boot could end mid-click and take the button.
+      await page.clock.install();
       await drawn(page);
+      await pauseSoon(page, 100);
       await skip(page).click();
+      await page.clock.resume();
       await expect(closing(page)).toBeVisible();
       const list = page.getByRole('toolbar', { name: 'Scene objects' });
       expect(await list.evaluate((el) => el.contains(document.activeElement))).toBe(false);
