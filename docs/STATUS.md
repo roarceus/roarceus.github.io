@@ -63,5 +63,7 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 - Mumbai's two award markers sit on its node's back edge; on the 2D maps their triangles cross the outline.
 - #189: on phones the 2D map once stayed over the 3D scene after a screen change during load. Not reproduced
   locally or on #192's preview; open, with what to capture next time on the issue.
+- Flaky e2e: the pod room test once kept the narrow view after widening (WebKit CI; on failure it prints
+  `__scene3d.fits`). #196: object view paging at 1024x700 can loop until it times out.
 - PR previews serve only the root `404.html`. Scorecard: 8 expected findings. README screenshot: Stage 3.
   Eight chips make two rows at 1280 and 1024, as the concept's ten do.

@@ -268,6 +268,7 @@ export function startScene3dWithHook(stage: HTMLElement, given: StartOptions = {
       stop();
     },
     memory: [],
+    fits: [],
   };
   return () => {
     stop();

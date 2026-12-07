@@ -49,7 +49,7 @@ import { sceneScreen, watchScreen } from './screen';
 
 import type * as Interior from './room';
 import type { Room } from './room';
-import type { SceneProps } from './types';
+import type { SceneFit, SceneProps } from './types';
 
 /** The concept's fog at its home distance: the far ground fades out. */
 const FOG = { near: 48, far: 90 };
@@ -57,6 +57,8 @@ const FOG = { near: 48, far: 90 };
 const DAMPING = 0.08;
 /** Sharper than this costs GPU time nobody sees (design doc §10); phones have less of it. */
 const MAX_PIXEL_RATIO = { desk: 2, phone: 1.5 };
+/** The resizes and refits the test hook keeps, newest last. */
+const FITS_KEPT = 20;
 /** A selected pod's floating label sits this far above it. */
 const FLOAT = 0.7;
 
@@ -170,7 +172,21 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
     let contextLost = false;
     let stop: ((freed: boolean) => void) | undefined;
     let fit: (() => void) | undefined;
-    const observer = new ResizeObserver(() => fit?.());
+    /** Test-only: notes a resize or refit for e2e to print when a refit test fails (#191's WebKit flake). */
+    const noteFit = (note: SceneFit) => {
+      if (!hook) return;
+      hook.fits.push(note);
+      if (hook.fits.length > FITS_KEPT) hook.fits.shift();
+    };
+    const observer = new ResizeObserver(() => {
+      if (!fit)
+        noteFit({
+          at: Math.round(performance.now()),
+          width: canvas.clientWidth,
+          height: canvas.clientHeight,
+        });
+      fit?.();
+    });
     observer.observe(canvas);
     // Beside the scene on the one-screen layout; on phones a window over it.
     const details = document.querySelector('[data-details]');
@@ -614,6 +630,14 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
           camera.position.copy(view.position);
           controls.target.copy(view.target);
         }
+        noteFit({
+          at: Math.round(performance.now()),
+          width,
+          height,
+          room: room !== undefined,
+          roomAtView,
+          dragging,
+        });
         if (room && roomAtView) {
           // The room's own view, refitted to the new box, until the visitor turns the camera.
           stopGlide();

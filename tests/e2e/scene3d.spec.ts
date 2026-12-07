@@ -986,7 +986,16 @@ test.describe('3D scene loader @dashboard', () => {
       await page.setViewportSize({ width: 1024, height: 1366 });
       await expect.poll(async () => (await cameraOf(page)).distance).toBeGreaterThan(wide + 2);
       await page.setViewportSize({ width: 1280, height: 800 });
-      await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(wide, 1);
+      // On CI, WebKit has once kept the narrow box's view here; the scene's resizes and refits say why.
+      await expect
+        .poll(async () => (await cameraOf(page)).distance)
+        .toBeCloseTo(wide, 1)
+        .catch(async (error: unknown) => {
+          const fits = await page.evaluate(() => window.__scene3d?.fits);
+          throw new Error(`The room's view kept its place; resizes and refits: ${JSON.stringify(fits)}`, {
+            cause: error,
+          });
+        });
       await page.keyboard.press('Escape');
       await expect.poll(() => roomOf(page)).toBeUndefined();
       await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
