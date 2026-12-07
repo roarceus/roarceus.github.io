@@ -171,23 +171,33 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
     // While the context is lost nothing starts: a draw would report ready over a dead canvas.
     let contextLost = false;
     let stop: ((freed: boolean) => void) | undefined;
-    let fit: (() => void) | undefined;
+    let fit: ((by: SceneFit['by']) => void) | undefined;
     /** Test-only: notes a resize or refit for e2e to print when a refit test fails (#191's WebKit flake). */
     const noteFit = (note: SceneFit) => {
       if (!hook) return;
       hook.fits.push(note);
       if (hook.fits.length > FITS_KEPT) hook.fits.shift();
     };
-    const observer = new ResizeObserver(() => {
+    const resized = (by: 'canvas' | 'window') => {
       if (!fit)
         noteFit({
           at: Math.round(performance.now()),
+          by,
           width: canvas.clientWidth,
           height: canvas.clientHeight,
         });
-      fit?.();
+      fit?.(by);
+    };
+    const observer = new ResizeObserver(() => {
+      resized('canvas');
     });
     observer.observe(canvas);
+    // The window's resize as well: on CI, WebKit has let a canvas resize go by without telling the observer
+    // (#191), and the view kept the old box. A second refit at the same size changes nothing.
+    const onWindowResize = () => {
+      resized('window');
+    };
+    window.addEventListener('resize', onWindowResize);
     // Beside the scene on the one-screen layout; on phones a window over it.
     const details = document.querySelector('[data-details]');
     let aim: (() => void) | undefined;
@@ -615,8 +625,17 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       // The home view is fitted to the box. A resize (the window, or the terminal collapsing) refits it
       // only while the camera is home; a view the visitor or a glide chose keeps its place and just
       // takes the new shape.
-      fit = () => {
+      fit = (by) => {
         const { clientWidth: width, clientHeight: height } = canvas;
+        noteFit({
+          at: Math.round(performance.now()),
+          by,
+          width,
+          height,
+          room: room !== undefined,
+          roomAtView,
+          dragging,
+        });
         if (width === 0 || height === 0) return;
         // This clears the canvas, so not before something can be drawn.
         if (compiled) renderer.setSize(width, height, false);
@@ -630,14 +649,6 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
           camera.position.copy(view.position);
           controls.target.copy(view.target);
         }
-        noteFit({
-          at: Math.round(performance.now()),
-          width,
-          height,
-          room: room !== undefined,
-          roomAtView,
-          dragging,
-        });
         if (room && roomAtView) {
           // The room's own view, refitted to the new box, until the visitor turns the camera.
           stopGlide();
@@ -656,13 +667,13 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         if (compiled) loop.resume();
         loop.invalidate();
       };
-      fit();
+      fit('start');
       const draw = () => {
         if (!live) return;
         compiled = true;
         const sharpest = phone ? MAX_PIXEL_RATIO.phone : MAX_PIXEL_RATIO.desk;
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, sharpest));
-        fit?.();
+        fit?.('draw');
       };
       // Off the main thread where the browser can. A failure shows up (or not) when the scene draws.
       renderer.compileAsync(objects.scene, camera).then(draw, draw);
@@ -808,6 +819,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       canvas.removeEventListener('webglcontextrestored', restored);
       canvas.removeEventListener('pointerdown', skipOnPress);
       observer.disconnect();
+      window.removeEventListener('resize', onWindowResize);
       detailsObserver.disconnect();
       stop?.(true);
       renderer.dispose();
