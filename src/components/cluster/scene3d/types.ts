@@ -31,8 +31,8 @@ interface SceneMemory {
 /** A resize the scene saw (test hook): its canvas size and, when the scene refit, what it knew then. */
 export interface SceneFit {
   at: number;
-  /** What asked: the canvas's observer, the window's resize, the scene's start, or its first draw. */
-  by: 'canvas' | 'window' | 'start' | 'draw';
+  /** What asked: the canvas's observer, the scene's start, or its first draw. */
+  by: 'canvas' | 'start' | 'draw';
   width: number;
   height: number;
   /** Absent when no scene was running to refit. */

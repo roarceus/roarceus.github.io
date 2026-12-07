@@ -178,26 +178,17 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       hook.fits.push(note);
       if (hook.fits.length > FITS_KEPT) hook.fits.shift();
     };
-    const resized = (by: 'canvas' | 'window') => {
+    const observer = new ResizeObserver(() => {
       if (!fit)
         noteFit({
           at: Math.round(performance.now()),
-          by,
+          by: 'canvas',
           width: canvas.clientWidth,
           height: canvas.clientHeight,
         });
-      fit?.(by);
-    };
-    const observer = new ResizeObserver(() => {
-      resized('canvas');
+      fit?.('canvas');
     });
     observer.observe(canvas);
-    // The window's resize as well: on CI, WebKit has let a canvas resize go by without telling the observer
-    // (#191), and the view kept the old box. A second refit at the same size changes nothing.
-    const onWindowResize = () => {
-      resized('window');
-    };
-    window.addEventListener('resize', onWindowResize);
     // Beside the scene on the one-screen layout; on phones a window over it.
     const details = document.querySelector('[data-details]');
     let aim: (() => void) | undefined;
@@ -819,7 +810,6 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       canvas.removeEventListener('webglcontextrestored', restored);
       canvas.removeEventListener('pointerdown', skipOnPress);
       observer.disconnect();
-      window.removeEventListener('resize', onWindowResize);
       detailsObserver.disconnect();
       stop?.(true);
       renderer.dispose();

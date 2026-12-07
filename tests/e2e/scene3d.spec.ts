@@ -985,8 +985,9 @@ test.describe('3D scene loader @dashboard', () => {
       const wide = (await cameraOf(page)).distance;
       await page.setViewportSize({ width: 1024, height: 1366 });
       await expect.poll(async () => (await cameraOf(page)).distance).toBeGreaterThan(wide + 2);
-      await page.setViewportSize({ width: 1280, height: 800 });
-      // On CI, WebKit has once kept the narrow box's view here; the scene's resizes and refits say why.
+      // Wide again, but not the project's own 1280x800: on CI, WebKit took a return to that size (the page's
+      // innerWidth said 1280) without laying the page out again, so neither the window nor the canvas resized.
+      await page.setViewportSize({ width: 1440, height: 900 });
       await expect
         .poll(async () => (await cameraOf(page)).distance)
         .toBeCloseTo(wide, 1)
@@ -1005,8 +1006,11 @@ test.describe('3D scene loader @dashboard', () => {
                 }, 1000),
               ),
             ]);
+            const canvas = document.querySelector('[data-scene3d] canvas');
             return {
               inner: [innerWidth, innerHeight],
+              layout: [document.documentElement.clientWidth, document.documentElement.clientHeight],
+              canvas: [canvas?.clientWidth, canvas?.clientHeight],
               visibility: document.visibilityState,
               frame,
               fits: window.__scene3d?.fits,
