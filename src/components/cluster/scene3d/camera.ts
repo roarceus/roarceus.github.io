@@ -1,10 +1,10 @@
-import { Vector3 } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
 
 import type { Rect } from '@/lib/scene/declutter';
 import type { Arrangement, Vec3 } from '@/lib/scene/layout';
+import { ROOM, ROOM_VIEW } from '@/lib/scene/room';
 
 import type { View } from './motion';
-import type { PerspectiveCamera } from 'three';
 
 /**
  * The concept's camera (inventory §4): its home view, limits, and how close a selection brings it. Two
@@ -129,8 +129,46 @@ export function focusView(
   arrangement: Arrangement = 'wide',
 ): View {
   const distance = arrangement === 'upright' ? FOCUS_UPRIGHT : (FOCUS[kind] ?? FOCUS_OBJECT);
+  return lookFrom(position, target, object, distance);
+}
+
+/** Looking at `object` from `distance` away, along the camera's current angle, and never from too low. */
+function lookFrom(position: Vector3, target: Vector3, object: Vector3, distance: number): View {
   const direction = position.clone().sub(target).normalize();
   const end = object.clone().addScaledVector(direction, distance);
   end.y = Math.max(end.y, object.y + distance * LEAST_RISE);
   return { position: end, target: object.clone() };
+}
+
+/**
+ * A step inside a pod (#191, the concept's dive): in close to the pod, then, in the room, back from just
+ * over the container to the concept's view. In a box too narrow for that view it backs out further along
+ * the same line, until the whole floor fits across.
+ */
+export function roomViews(
+  position: Vector3,
+  target: Vector3,
+  pod: Vector3,
+  aspect: number,
+): { approach: View; from: View; to: View } {
+  const look = new Vector3(...ROOM_VIEW.target);
+  const to = new Vector3(...ROOM_VIEW.to);
+  const lens = new PerspectiveCamera();
+  setLens(lens, aspect, HOME_DISTANCE);
+  const fits = () => {
+    lens.position.copy(to);
+    lens.lookAt(look);
+    lens.updateMatrixWorld();
+    return Array.from({ length: 6 }, (_, i) => (i * Math.PI) / 3).every((angle) => {
+      const corner = new Vector3(ROOM.radius * Math.sin(angle), 0, ROOM.radius * Math.cos(angle));
+      return Math.abs(corner.project(lens).x) <= MARGIN;
+    });
+  };
+  const step = to.clone().sub(look).normalize().multiplyScalar(0.5);
+  for (let tries = 0; tries < 200 && !fits(); tries++) to.add(step);
+  return {
+    approach: lookFrom(position, target, pod, ROOM_VIEW.approach.distance),
+    from: { position: new Vector3(...ROOM_VIEW.from), target: look.clone() },
+    to: { position: to, target: look },
+  };
 }

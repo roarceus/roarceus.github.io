@@ -1,7 +1,9 @@
 import {
   BoxGeometry,
   BufferGeometry,
+  CircleGeometry,
   CylinderGeometry,
+  DoubleSide,
   EdgesGeometry,
   Group,
   Line,
@@ -11,17 +13,20 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
-  QuadraticBezierCurve3,
   SphereGeometry,
   TorusGeometry,
   Vector3,
 } from 'three';
 
 import type { PodPhase } from '@/lib/content/cluster';
-import { linkCurve, ROOM, roomParts } from '@/lib/scene/room';
+import type { Vec3 } from '@/lib/scene/layout';
+import { linkAt, ROOM, roomParts } from '@/lib/scene/room';
 
 import type { Palette } from './palette';
 import type { BufferGeometry as Geometry, Object3D } from 'three';
+
+// The room's keyboard list and labels come with it, so the scene chunk stays as it was.
+export { roomLabels, roomObjects } from '@/lib/scene/room';
 
 /**
  * The pod interior's room in 3D (#191, concept L395): a hex floor and walls, the container in the pod's
@@ -94,7 +99,7 @@ export function buildRoom(slug: string, phase: PodPhase, palette: RoomPalette, s
   };
   const link = own(new LineDashedMaterial({ color: palette.link, dashSize: 0.3, gapSize: 0.25 }));
   const dotShape = own(new SphereGeometry(0.12, 8, 8));
-  const flows: { curve: QuadraticBezierCurve3; dot: Mesh; t: number }[] = [];
+  const flows: { at: Vec3; dot: Mesh; t: number }[] = [];
   const spinning: Record<string, Mesh> = {};
 
   roomParts(slug).forEach(({ part, at }, i) => {
@@ -106,20 +111,29 @@ export function buildRoom(slug: string, phase: PodPhase, palette: RoomPalette, s
     keys.set(mesh, `room:${part}`);
     spinning[part] = mesh;
     if (part === 'container') return;
-    if (part === 'service') mesh.rotation.x = Math.PI / 2;
+    if (part === 'service') {
+      mesh.rotation.x = Math.PI / 2;
+      // Never drawn, only picked: a click in the ring's middle is a click on the Service.
+      const middle = new Mesh(
+        own(new CircleGeometry(1.12, 12)),
+        own(new MeshBasicMaterial({ side: DoubleSide })),
+      );
+      middle.visible = false;
+      mesh.add(middle);
+    }
     if (part === 'secret') {
       const lock = new Mesh(own(new TorusGeometry(0.4, 0.09, 8, 16, Math.PI)), solid(palette.lock, 0.6));
       lock.position.y = 0.8;
       mesh.add(lock);
     }
-    const curve = new QuadraticBezierCurve3(...linkCurve(at).map((point) => new Vector3(...point)));
-    const line = new Line(own(new BufferGeometry().setFromPoints(curve.getPoints(24))), link);
+    const points = Array.from({ length: 25 }, (_, n) => new Vector3(...linkAt(at, n / 24)));
+    const line = new Line(own(new BufferGeometry().setFromPoints(points)), link);
     line.computeLineDistances();
     // Spread out, so the dots don't move in step.
     const dot = new Mesh(dotShape, own(new MeshBasicMaterial({ color })));
-    dot.position.copy(curve.getPoint(i / 4));
+    dot.position.set(...linkAt(at, i / 4));
     group.add(line, dot);
-    flows.push({ curve, dot, t: i / 4 });
+    flows.push({ at, dot, t: i / 4 });
   });
 
   return {
@@ -133,7 +147,7 @@ export function buildRoom(slug: string, phase: PodPhase, palette: RoomPalette, s
       if (spinning.service) spinning.service.rotation.z += dt * SPEED.service;
       for (const flow of flows) {
         flow.t = (flow.t + dt * SPEED.dot) % 1;
-        flow.curve.getPoint(flow.t, flow.dot.position);
+        flow.dot.position.set(...linkAt(flow.at, flow.t));
       }
       return true;
     },

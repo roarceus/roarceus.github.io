@@ -37,8 +37,9 @@ export const ROOM_VIEW = {
   ms: 1100,
 };
 
-/** Labels sit this far over their objects. */
+/** Labels sit this far over their objects, or this far in front of them. */
 const OVER = 1.5;
+const IN_FRONT = 1.4;
 
 export function roomParts(slug: string): RoomPart[] {
   return [
@@ -102,13 +103,19 @@ export function roomObjects(slug: string): SceneObject[] {
   }));
 }
 
-/** The room's labels (all always shown) and where each goes. */
-export function roomLabels(slug: string): { items: LabelItem[]; spots: Map<string, Vec3[]> } {
+/**
+ * The room's labels (all always shown) and where each goes. A phone has no room for the pod's name in
+ * each tag; the details window shows it.
+ */
+export function roomLabels(
+  slug: string,
+  { phone = false } = {},
+): { items: LabelItem[]; spots: Map<string, Vec3[]> } {
   const parts = roomParts(slug);
   return {
     items: parts.map(({ part, label, tone }) => ({
       key: `room:${part}`,
-      text: label,
+      text: phone && part !== 'container' ? (label.split(' ')[0] ?? label) : label,
       tone,
       rank: 1,
       phase: undefined,
@@ -116,8 +123,15 @@ export function roomLabels(slug: string): { items: LabelItem[]; spots: Map<strin
     spots: new Map(
       parts.map(({ part, at: [x, y, z] }) => [
         `room:${part}`,
-        // The container's tag sits just over its top; the others over their middles.
-        [part === 'container' ? [x, ROOM.container + 0.7, z] : [x, y + OVER, z]],
+        // The container's tag sits just over its top; the others over their middles, or when that's
+        // crowded, on the floor in front, or (past a narrow screen's edge) half way to the container.
+        part === 'container'
+          ? [[x, ROOM.container + 0.7, z]]
+          : [
+              [x, y + OVER, z],
+              [x, 0, Math.round((z + IN_FRONT) * 100) / 100],
+              [x / 2, y + OVER, z / 2],
+            ],
       ]),
     ),
   };
@@ -130,4 +144,13 @@ export function linkCurve([x, y, z]: Vec3): [Vec3, Vec3, Vec3] {
     [x / 2, 2.6, z / 2],
     [0, ROOM.container / 2, 0],
   ];
+}
+
+/** The point `t` (0 to 1) along a resource's link: a quadratic Bezier, as the concept's curve. */
+export function linkAt(at: Vec3, t: number): Vec3 {
+  const [[x0, y0, z0], [x1, y1, z1], [x2, y2, z2]] = linkCurve(at);
+  const a = (1 - t) ** 2;
+  const b = 2 * (1 - t) * t;
+  const c = t ** 2;
+  return [a * x0 + b * x1 + c * x2, a * y0 + b * y1 + c * y2, a * z0 + b * z1 + c * z2];
 }

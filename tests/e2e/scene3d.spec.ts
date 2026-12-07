@@ -904,6 +904,157 @@ test.describe('3D scene loader @dashboard', () => {
     await expect(stage.locator('[data-scene-labels]')).toHaveCount(0);
   });
 
+  test.describe('the pod room (#191)', () => {
+    const roomOf = (page: Page) => page.evaluate(() => window.__scene3d?.room?.());
+    const labels = (page: Page) => page.locator('[data-scene-labels] [data-label]:not([data-hidden])');
+    const ROOM = {
+      'room:container': 'kubectl describe pod asktrace',
+      'room:configmap': 'kubectl get configmap asktrace-config -o yaml',
+      'room:secret': 'kubectl get secret asktrace-story -o yaml',
+      'room:service': 'kubectl describe svc asktrace',
+      'room:events': 'kubectl get events --for pod/asktrace',
+    };
+
+    test("steps inside from the scene's button, runs what each object runs, and leaves to the pod", async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      const stage = await drawn(page);
+      await expect(stage.getByRole('button', { name: /^Step inside/ })).toHaveCount(0);
+      await run(page, 'kubectl describe pod asktrace');
+      await stage.getByRole('button', { name: 'Step inside asktrace' }).click();
+      await expect(echo(page, 'kubectl exec -it asktrace -- sh')).toHaveCount(1);
+      await expect.poll(() => roomOf(page)).toBe('asktrace');
+      await arrived(page);
+      const camera = await cameraOf(page);
+      expect(camera.position.map((n) => Math.round(n * 10) / 10)).toEqual([0, 10, 15]);
+      expect(camera.target.map((n) => Math.round(n * 10) / 10)).toEqual([0, 1.3, 0]);
+      // No button inside, every object labelled, and the keyboard list is the room's.
+      await expect(stage.getByRole('button', { name: /^Step inside/ })).toHaveCount(0);
+      await expect(labels(page)).toHaveText(
+        [
+          'container: main',
+          'ConfigMap asktrace-config',
+          'Secret asktrace-story',
+          'Service asktrace',
+          'Events',
+        ],
+        { useInnerText: true },
+      );
+      await expect(stage.getByRole('toolbar', { name: 'Scene objects' }).getByRole('button')).toHaveText([
+        'container/main',
+        'configmap/asktrace-config',
+        'secret/asktrace-story',
+        'svc/asktrace',
+        'events',
+      ]);
+      for (const [key, command] of Object.entries(ROOM)) {
+        // The container's describe ran once already, to select the pod.
+        const before = await echo(page, command).count();
+        const at = await screenOf(page, key);
+        await page.mouse.click(at.x, at.y);
+        await expect(echo(page, command)).toHaveCount(before + 1);
+        expect(await roomOf(page)).toBe('asktrace');
+      }
+      await page.keyboard.press('Escape');
+      await expect.poll(() => roomOf(page)).toBeUndefined();
+      await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
+      await arrived(page);
+      expect((await cameraOf(page)).distance).toBeCloseTo(19, 1);
+      await expect(labels(page).filter({ hasText: 'northeastern' })).toHaveCount(1);
+    });
+
+    test('steps inside on a double click on a pod, not on a control plane component', async ({ page }) => {
+      await drawn(page);
+      const pod = await screenOf(page, 'pod:huskyhub');
+      await page.mouse.dblclick(pod.x, pod.y);
+      await expect(echo(page, 'kubectl exec -it huskyhub -- sh')).toHaveCount(1);
+      await expect.poll(() => roomOf(page)).toBe('huskyhub');
+      await run(page, 'exit');
+      await expect.poll(() => roomOf(page)).toBeUndefined();
+      // A control plane component is no project pod: two clicks describe it twice.
+      await page.keyboard.press('Escape');
+      await arrived(page);
+      const etcd = await screenOf(page, 'component:etcd-control-plane');
+      await page.mouse.dblclick(etcd.x, etcd.y);
+      await expect(echo(page, 'kubectl describe pod etcd-control-plane -n kube-system')).toHaveCount(2);
+      expect(await roomOf(page)).toBeUndefined();
+    });
+
+    test('cuts in and out under reduced motion, with nothing turning or flowing', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await drawn(page);
+      await countMotion(page);
+      await run(page, 'kubectl exec -it asktrace -- sh');
+      await expect.poll(() => roomOf(page)).toBe('asktrace');
+      expect((await cameraOf(page)).position.map((n) => Math.round(n * 10) / 10)).toEqual([0, 10, 15]);
+      await run(page, 'kubectl get configmap asktrace-config -o yaml');
+      await expect(echo(page, 'kubectl get configmap asktrace-config -o yaml')).toHaveCount(1);
+      await run(page, 'exit');
+      await expect.poll(() => roomOf(page)).toBeUndefined();
+      await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(19, 1);
+      expect(await movingFrames(page)).toBe(0);
+    });
+
+    test('leaves by a crumb or any other command, for what that command shows', async ({ page }) => {
+      await drawn(page);
+      await run(page, 'kubectl exec -it asktrace -- sh');
+      await expect.poll(() => roomOf(page)).toBe('asktrace');
+      await page
+        .getByRole('navigation', { name: 'Where you are' })
+        .getByRole('button', { name: 'northeastern' })
+        .click();
+      await expect.poll(() => roomOf(page)).toBeUndefined();
+      await expect.poll(async () => (await sceneState(page))?.selected).toBe('node:northeastern');
+      await run(page, 'kubectl exec -it safehaven -- sh');
+      await expect.poll(() => roomOf(page)).toBe('safehaven');
+      await run(page, 'kubectl get nodes');
+      await expect.poll(() => roomOf(page)).toBeUndefined();
+      // The cluster is back, and its objects take clicks again.
+      const pod = await screenOf(page, 'pod:asktrace');
+      await page.mouse.click(pod.x, pod.y);
+      await expect(echo(page, 'kubectl describe pod asktrace')).toHaveCount(1);
+    });
+
+    test('fills a phone with the room; a tap opens its details, and Leave goes back', async ({ page }) => {
+      await drawn(page, { width: 375, height: 667 });
+      const pod = await screenOf(page, 'pod:asktrace');
+      await page.mouse.click(pod.x, pod.y);
+      const step = page.getByRole('button', { name: 'Step inside asktrace', exact: true });
+      const box = await step.boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(36);
+      // The button's hit area reaches 44px, as the skip button's does.
+      const hit = await step.evaluate((button) => {
+        const after = getComputedStyle(button, '::after');
+        return button.getBoundingClientRect().height - 2 * parseFloat(after.top);
+      });
+      expect(hit).toBeGreaterThanOrEqual(MIN_TARGET);
+      await step.press('Enter');
+      await expect.poll(() => roomOf(page)).toBe('asktrace');
+      await details(page).getByRole('button', { name: 'Close' }).click();
+      await expect(details(page)).toBeHidden();
+      await expect(labels(page)).toHaveText(['container: main', 'ConfigMap', 'Secret', 'Service', 'Events'], {
+        useInnerText: true,
+      });
+      // The floor fits across.
+      const canvas = await page.locator('[data-scene3d] canvas').boundingBox();
+      const left = await screenOf(page, 'room:configmap');
+      const right = await screenOf(page, 'room:secret');
+      if (!canvas) throw new Error('no canvas');
+      expect(left.x).toBeGreaterThan(canvas.x);
+      expect(right.x).toBeLessThan(canvas.x + canvas.width);
+      const secret = await screenOf(page, 'room:secret');
+      await page.mouse.click(secret.x, secret.y);
+      await expect(details(page)).toBeVisible();
+      await expect(details(page).getByRole('heading', { name: 'Secret: the story' })).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+      await details(page).getByRole('button', { name: 'Close' }).click();
+      await page.getByRole('button', { name: 'Leave pod/asktrace' }).click();
+      await expect.poll(() => roomOf(page)).toBeUndefined();
+      await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
+    });
+  });
+
   test.describe('the boot', () => {
     const log = (page: Page) => page.getByRole('log', { name: 'Terminal output' });
     const skip = (page: Page) => page.getByRole('button', { name: 'Skip boot' });

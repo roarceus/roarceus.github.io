@@ -50,4 +50,12 @@ describe('glideCamera', () => {
     clock.step(900);
     expect(seen).toEqual([[0, 0, 0]]);
   });
+
+  it("takes as long as it's told: the room's 700 ms step in", () => {
+    const clock = createClock({ reduced: () => false });
+    glideCamera(clock, view([0, 10, 10], [0, 0, 0]), view([4, 10, 6], [4, 0, -4]), () => undefined, 700);
+    clock.step(0);
+    expect(clock.step(699)).toBe(true);
+    expect(clock.step(700)).toBe(false);
+  });
 });

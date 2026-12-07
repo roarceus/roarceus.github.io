@@ -45,6 +45,8 @@ declare global {
         lit: string[];
       };
       /** Where an object's center is on the page, in client pixels (Task 8a). */
+      /** Inside a pod (#191): its slug once the room shows. */
+      room?: () => string | undefined;
       screen?: (key: string) => { x: number; y: number } | undefined;
       /** The camera against its target (Task 8a): distance, polar angle from straight up, and limits. */
       camera?: () => {

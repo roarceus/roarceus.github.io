@@ -18,9 +18,14 @@ export interface PickSurface extends EventTarget {
   style: { cursor: string };
 }
 
+interface Point {
+  x: number;
+  y: number;
+}
+
 interface Handlers {
-  /** A click: the object's key, or undefined for empty ground. */
-  onPick: (key: string | undefined) => void;
+  /** A click: the object's key, or undefined for empty ground, and where it was in the page. */
+  onPick: (key: string | undefined, at: Point) => void;
   /** The object under the pointer changed. */
   onHover: (key: string | undefined) => void;
 }
@@ -48,11 +53,10 @@ interface PointerLike {
 export function startPicking(
   surface: PickSurface,
   camera: Camera,
-  objects: Pickable,
+  /** The pickable roots that show now, with their keys: the cluster's, or inside a pod the room's. */
+  targets: () => ReadonlyMap<Object3D, string>,
   { onPick, onHover }: Handlers,
 ): () => void {
-  const keys = pickable(objects);
-  const targets = [...keys.keys()];
   const raycaster = new Raycaster();
   const ndc = new Vector2();
   /** The pointers down now, by id: more than one is a gesture. */
@@ -66,7 +70,10 @@ export function startPicking(
     ndc.set(((clientX - box.left) / box.width) * 2 - 1, -((clientY - box.top) / box.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
     // Meshes only: edges and lines have a wide hit threshold and would steal picks from what's behind.
-    const hit = raycaster.intersectObjects(targets, true).find(({ object }) => object instanceof Mesh);
+    const keys = targets();
+    const hit = raycaster
+      .intersectObjects([...keys.keys()], true)
+      .find(({ object }) => object instanceof Mesh);
     for (let object: Object3D | null = hit?.object ?? null; object; object = object.parent) {
       const key = keys.get(object);
       if (key !== undefined) return key;
@@ -96,7 +103,7 @@ export function startPicking(
     down = undefined;
     if (pointer.button !== 0) return;
     if (Math.hypot(pointer.clientX - start.x, pointer.clientY - start.y) > CLICK_SLOP) return;
-    onPick(keyAt(pointer));
+    onPick(keyAt(pointer), { x: pointer.clientX, y: pointer.clientY });
   };
   const onMove = (event: Event) => {
     hover(keyAt(event as unknown as PointerLike));
@@ -122,5 +129,25 @@ export function startPicking(
     surface.removeEventListener('pointermove', onMove);
     surface.removeEventListener('pointerleave', onLeave);
     surface.style.cursor = '';
+  };
+}
+
+/** The concept's double click: a second click this soon after the first, and about where it was. */
+const DOUBLE_MS = 350;
+
+/**
+ * Says which object each click double-clicks, if any: the first click's, so a camera that glided after it
+ * (the first click selects) still steps into what was clicked. A third click starts over.
+ */
+export function doubleClicks(): (key: string | undefined, now: number, at: Point) => string | undefined {
+  let last: { key: string | undefined; now: number; at: Point } | undefined;
+  return (key, now, at) => {
+    const first = last;
+    const double =
+      first?.key !== undefined &&
+      now - first.now < DOUBLE_MS &&
+      Math.hypot(at.x - first.at.x, at.y - first.at.y) <= CLICK_SLOP;
+    last = double ? undefined : { key, now, at };
+    return double ? first.key : undefined;
   };
 }

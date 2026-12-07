@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { linkCurve, roomLabels, roomObjects, roomParts, ROOM_VIEW } from './room';
+import { linkAt, linkCurve, roomLabels, roomObjects, roomParts, ROOM_VIEW } from './room';
 
 describe('roomParts', () => {
   it("puts the container in the middle and the four resources at the concept's spots", () => {
@@ -77,7 +77,7 @@ describe('roomObjects', () => {
 });
 
 describe('roomLabels', () => {
-  it('always shows every label, 1.5 above its object (the container just over its top)', () => {
+  it('shows every label 1.5 above its object (the container just over its top), else in front', () => {
     const { items, spots } = roomLabels('asktrace');
     expect(items.map(({ key, rank }) => [key, rank])).toEqual([
       ['room:container', 1],
@@ -87,7 +87,25 @@ describe('roomLabels', () => {
       ['room:events', 1],
     ]);
     expect(spots.get('room:container')).toEqual([[0, 3.3, 0]]);
-    expect(spots.get('room:configmap')).toEqual([[-4.6, 1.9, -1.6]]);
+    // A crowded resource's tag goes in front of it instead, on the floor, or (past a phone's edge) half
+    // way to the container.
+    expect(spots.get('room:configmap')).toEqual([
+      [-4.6, 1.9, -1.6],
+      [-4.6, 0, -0.2],
+      [-2.3, 1.9, -0.8],
+    ]);
+  });
+});
+
+describe('roomLabels on phones', () => {
+  it("drops the pod's name from the resource tags, which the details window still shows", () => {
+    expect(roomLabels('asktrace', { phone: true }).items.map(({ text }) => text)).toEqual([
+      'container: main',
+      'ConfigMap',
+      'Secret',
+      'Service',
+      'Events',
+    ]);
   });
 });
 
@@ -98,6 +116,17 @@ describe('linkCurve', () => {
       [-2.3, 2.6, -0.8],
       [0, 1.3, 0],
     ]);
+  });
+});
+
+describe('linkAt', () => {
+  it('follows the curve: the resource at 0, the container at 1, and over the middle half way', () => {
+    expect(linkAt([-4.6, 0.4, -1.6], 0)).toEqual([-4.6, 0.7, -1.6]);
+    expect(linkAt([-4.6, 0.4, -1.6], 1)).toEqual([0, 1.3, 0]);
+    const [x, y, z] = linkAt([-4, 0.4, -2], 0.5);
+    expect(x).toBeCloseTo(-2);
+    expect(y).toBeCloseTo(0.25 * 0.7 + 0.5 * 2.6 + 0.25 * 1.3);
+    expect(z).toBeCloseTo(-1);
   });
 });
 

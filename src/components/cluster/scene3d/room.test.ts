@@ -1,7 +1,7 @@
-import { BufferGeometry, LineSegments, Material, Mesh, Vector3 } from 'three';
+import { BufferGeometry, LineSegments, Material, Mesh, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { buildRoom, type RoomPalette } from './interior';
+import { buildRoom, type RoomPalette } from './room';
 
 import type { MeshStandardMaterial, Object3D } from 'three';
 
@@ -58,6 +58,18 @@ describe('buildRoom', () => {
     const lock = secret?.children.find((child) => child instanceof Mesh);
     expect(lock).toBeDefined();
     expect(colorOf(lock)).toBe(palette.lock);
+  });
+
+  it("takes a click in the Service ring's middle, which a finger or the pointer aims at", () => {
+    const room = buildRoom('asktrace', 'Running', palette, false);
+    room.group.updateMatrixWorld(true);
+    const service = byKey(room.keys).get('room:service');
+    // Straight down through the hole, as the camera's ray comes from above.
+    const ray = new Raycaster(new Vector3(3.4, 20, 3.6), new Vector3(0, -1, 0));
+    const hit = ray.intersectObjects([...room.keys.keys()], true)[0]?.object;
+    let root = hit;
+    while (root && !room.keys.has(root)) root = root.parent ?? undefined;
+    expect(root).toBe(service);
   });
 
   it('casts shadows only when the scene has them', () => {
