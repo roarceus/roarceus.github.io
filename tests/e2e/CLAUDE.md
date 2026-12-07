@@ -1,0 +1,22 @@
+# E2e conventions
+
+- Local runs: `--workers=2` in the background, Chromium and WebKit (Firefox runs in CI). Read CI
+  annotations for retries before calling a PR green.
+- `@dashboard` needs a build with
+  `PUBLIC_ENABLED_FLAGS=clusterDashboard,cluster3d,bootSequence,podInterior,fixtures` (`pnpm check`
+  rebuilds without flags). Only one `astro preview` at a time (`pnpm exec astro preview stop`).
+- Scope terminal text to `getByRole('log', { name: 'Terminal output' })`: the sr-only live region
+  matches too. Playwright's `getByRole` matches substrings, so pass `exact: true`.
+- Call `finishLoading(page)` before leaving the dashboard. There are two 2D maps (wide and upright), so
+  locators need `:visible`.
+- Motion tests call `emulateMedia`, wait for `__scene3d.gliding()` to be false, and freeze time with
+  `page.clock`. Phone 3D needs `window.__software3d = true` (`addInitScript`).
+- Clock tests pause with `pauseSoon(page, ms)` in `scene3d.spec.ts` (a plain `pauseAt` can land in the
+  past). React renders in a real-time MessageChannel task: flush one before reading the DOM on a paused
+  clock.
+- Panel rows past page 1 (Step inside, pod chips on phones and at 1024x700) click unreliably in WebKit:
+  press Enter on them instead.
+- The pod room's tile targets are their `.hit` rects: click and measure those, not the link's box.
+- Motion-on `@dashboard` tests boot on first load.
+- Screenshots: 1280x800 and 1024x700, scripts under `test-results/` (an e2e run wipes it); `addStyleTag`
+  needs `bypassCSP: true`; software WebGL needs `--use-angle=swiftshader`.

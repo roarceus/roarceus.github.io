@@ -707,11 +707,13 @@ P9a (#107 and #189, this branch):
 
 P9b (#190, this branch): the 2D room.
 
-- [ ] **Design:** phone, tablet, and desktop states posted and approved.
-- [ ] **Room:** one room template per 2D map in `ClusterMap.astro`; map-sync fills names, runs, and the
+- [x] **Design:** phone, tablet, and desktop states posted and approved (2026-12-06).
+- [x] **Room:** one room template per 2D map in `ClusterMap.astro`; map-sync fills names, runs, and the
       container's phase from `$insidePod`, and swaps the room and the cluster (TDD in `map-sync.test.ts`).
-- [ ] **E2e:** enter by `exec`, click each tile (keyboard too), leave; both maps (`webgl: false`), phones.
-- [ ] **minimatch:** refresh the lockfile so only 11.0.10 is left (GHSA-3924-r96c-gp9w); own commit.
+      The room has its own viewBox, which map-sync swaps in, so it fills the box at every size; 44px
+      tile targets on phones (island +288 bytes, 27312 of 28907).
+- [x] **E2e:** enter by `exec`, click each tile (keyboard too), leave; both maps (`webgl: false`), phones.
+- [x] **minimatch:** refresh the lockfile so only 11.0.10 is left (GHSA-3924-r96c-gp9w); own commit.
 - [ ] **Verify:** `pnpm check`, e2e, widths 320 to 2560, budgets, README, gap audit.
 
 P9c (#191): the 3D room, the scene's Step inside, double click.
