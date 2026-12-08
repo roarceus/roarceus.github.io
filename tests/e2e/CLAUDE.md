@@ -24,6 +24,9 @@
 - Panel rows past page 1 (Step inside, pod chips on phones and at 1024x700) click unreliably in WebKit:
   press Enter on them instead.
 - The pod room's tile targets are their `.hit` rects: click and measure those, not the link's box.
-- Motion-on `@dashboard` tests boot on first load.
+- Motion-on `@dashboard` tests boot on first load. The config reduces motion for every test
+  (`contextOptions`), so a test that needs motion calls `emulateMedia({ reducedMotion: 'no-preference' })`.
+- The low-fps check is off in the `fixtures` build unless an init script sets `window.__fpsWatch`
+  (`{ below, forMs }`); `{ below: 1000, forMs: 200 }` makes any motion after the boot fall back.
 - Screenshots: 1280x800 and 1024x700, scripts under `test-results/` (an e2e run wipes it); `addStyleTag`
   needs `bypassCSP: true`; software WebGL needs `--use-angle=swiftshader`.

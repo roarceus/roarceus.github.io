@@ -9,6 +9,8 @@ export interface SceneProps {
   onLost: () => void;
   /** The scene couldn't start (no context, a renderer error): fall back to the 2D map. */
   onError: () => void;
+  /** The frame rate stayed low (design doc §10): fall back to the 2D map until "Try 3D again". */
+  onSlow: () => void;
 }
 
 /** The lazy chunk's shape: `import('./Scene3D')`. */
@@ -45,6 +47,8 @@ declare global {
   interface Window {
     /** Test-only, in the `fixtures` build: set before the page loads, phones draw 3D in software too. */
     __software3d?: boolean;
+    /** Test-only, in the `fixtures` build: the low-fps check runs only when a test sets its limits. */
+    __fpsWatch?: { below: number; forMs: number };
     /** Test-only, in the `fixtures` build: e2e restarts the scene and reads its memory (Task 7). */
     __scene3d?: {
       start: () => void;

@@ -264,7 +264,10 @@ Everything here ports from the concept; numbers below are the concept's and may 
   shadow. DPR is capped at 2 on every tier.
 - **Render on demand** when idle; **pause** while the tab is hidden.
 - **Low frame rate:** if the frame rate stays below about 30 fps for a few seconds after the boot, switch
-  to the 2D map with a short notice. The exact window and threshold are tuned in 4e.
+  to the 2D map with a short notice. As tuned in 4e (#108): under 25 fps averaged over the last 3 s of
+  motion (not 30: Energy Saver and Low Power Mode hold healthy screens at 30). Only frames that follow
+  a moving frame count, so idle render-on-demand frames don't, and heartbeat bursts add up across
+  their gaps; reduced motion and a hidden tab never count, and one stall counts as at most 100 ms.
 - **Switching back (my call):** after a low-fps or context-loss fallback the page stays 2D, and the notice
   offers "Try 3D again" (one button, no permanent toggle). Window size is checked live with a debounce:
   shrinking below 1024x700 switches to 2D, growing back returns to 3D unless a fallback happened. The
