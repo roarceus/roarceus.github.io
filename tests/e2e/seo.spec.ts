@@ -1,4 +1,9 @@
-import { expectNoHorizontalOverflow, expectNoSeriousA11yViolations, expectTappable } from '../support/checks';
+import {
+  expectNoHorizontalOverflow,
+  expectNoSeriousA11yViolations,
+  expectTappable,
+  finishLoading,
+} from '../support/checks';
 import { expect, test } from '../support/fixtures';
 
 import type { Page } from '@playwright/test';
@@ -20,6 +25,8 @@ test.describe('page metadata', () => {
     const descriptions = new Set<string>();
     for (const path of PAGES) {
       await page.goto(`./${path}`);
+      // `/` is the dashboard: let its data file load before the next page (#202).
+      if (path === '') await finishLoading(page);
       const title = await page.title();
       const description = await meta(page, 'meta[name="description"]');
       titles.add(title);
