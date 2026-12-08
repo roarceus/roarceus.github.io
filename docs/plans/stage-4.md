@@ -777,7 +777,12 @@ Shipped in #198.
 
 ### Task 13: Accessibility audit and concept side-by-side (#109)
 
-- axe on 3D and 2D at 1024x700, 1280x800, 1920x1080, 2560x1440; 200% zoom falls back to the scrolling
-  page; side-by-side with the concept, listing each deliberate difference (AA fixes) in the PR.
-- STATUS sign-off and retrospective; README; release PR for v0.5.0 is mine to merge.
-- Commit `docs(docs): wrap up stage 4`.
+- [x] axe on 3D and 2D at 1024x700, 1280x800, 1920x1080, 2560x1440 (`tests/e2e/a11y.spec.ts`); it found
+      the 2D map's link names missing their visible hints (2.5.3), fixed in `ClusterMap.astro`.
+- [x] 200% zoom (640x400) is the phone page, per SPEC §5 (not a scrolling page): one screen, axe clean,
+      on 3D (`a11y.spec.ts`) and 2D (`phone.spec.ts`).
+- [x] Side-by-side with the concept at 1280x800 and 1024x700; each deliberate difference in gap audit
+      §9 and the PR.
+- [x] STATUS sign-off and retrospective; README status and screenshot. Release PR #112 (v0.5.0) is mine
+      to merge.
+- Commits: `fix(a11y): name the 2d map's hints in its links`, then the docs.

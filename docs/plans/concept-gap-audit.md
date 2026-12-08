@@ -238,3 +238,32 @@ when the reply lands, the object the command names (if any) pulses.
 | heartbeats                                                                                                         | every kubelet (control plane included; cordoned fainter) to the apiserver, slow and staggered                                                                                                                                               | Lease renewals.                                                                                                                                |
 | `help`, `clear`, `config use-context`, Tab completion, unknown verbs, parse errors                                 | none                                                                                                                                                                                                                                        | Local to kubectl.                                                                                                                              |
 | `port-forward github/linkedin`                                                                                     | none                                                                                                                                                                                                                                        | No pod behind those links; it opens a tab.                                                                                                     |
+
+## 9. Side-by-side at the end of Stage 4 (#109, 2026-12-08)
+
+The concept and `main` plus this PR's fix, both at 1280x800 and 1024x700, reduced motion, after the boot.
+The layout, palette, type, scene, legend, crumbs, panel, terminal, and chips match. What still differs:
+
+**Deliberate, for AA (ADR 0007 rule 2; measured in §6):**
+
+| Difference                                                                                            | Why                                       |
+| ----------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Primary buttons filled `#3870e8`, not `#3d7bff`                                                       | white text at 4.52:1, not 3.84:1 (1.4.3)  |
+| The prompt's border `#606c80`, not `#33435c`; it stands 44px tall                                     | 3:1 for an input's edge (1.4.11); 2.5.8   |
+| 44px hit areas on buttons, chips, the pager, rows, and crumbs (drawn sizes unchanged)                 | 2.5.8 and SPEC's 44px touch rule          |
+| The prompt is 16px on a coarse pointer                                                                | iOS zooms into inputs under 16px          |
+| A keyboard object list beside the scene                                                               | the concept has no keyboard path (2.1.1)  |
+| Visible focus rings (`--accent-soft`, 7.84:1 or more)                                                 | 2.4.7                                     |
+| Reduced motion skips the boot, glides, packets, and idle motion                                       | 2.3.3                                     |
+| Notices (2D fallback, lost context, slow scene) go to the live region                                 | 4.1.3                                     |
+| 2D map links name their hint: `pod asktrace, Go, Python, ...`, `node mumbai, SchedulingDisabled, ...` | the visible words are in the name (2.5.3) |
+
+**Decided earlier (ADR 0007 exceptions, §5, §8):** the `personal` node (so `4 Ready`), Resume and the
+view switch's symbol in the top bar, eight chips (Break something and Self-heal wait for Stage 6's
+`chaosMode`), no `concept, not final UI` tag, and the extra commands.
+
+**Content, not design:** the about panel adds GitHub and LinkedIn rows, and `cluster-info` prints the
+site's address and my one-line summary. No project is pending, so there's no `unscheduled` group. The
+scene's label priorities show `apiserver`, `controller-manager`, and `CKA issued` where the concept's
+fixed camera showed `etcd`, `scheduler`, and `CKAD in-progress`. The ground's tone matches by eye at both
+sizes (not measured).
