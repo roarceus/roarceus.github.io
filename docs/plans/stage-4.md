@@ -777,6 +777,8 @@ Shipped in #198.
 
 ### Task 13: Accessibility audit and concept side-by-side (#109)
 
+Shipped in #199.
+
 - [x] axe on 3D and 2D at 1024x700, 1280x800, 1920x1080, 2560x1440 (`tests/e2e/a11y.spec.ts`); it found
       the 2D map's link names missing their visible hints (2.5.3), fixed in `ClusterMap.astro`.
 - [x] 200% zoom (640x400) is the phone page, per SPEC §5 (not a scrolling page): one screen, axe clean,
@@ -786,3 +788,17 @@ Shipped in #198.
 - [x] STATUS sign-off and retrospective; README status and screenshot. Release PR #112 (v0.5.0) is mine
       to merge.
 - Commits: `fix(a11y): name the 2d map's hints in its links`, then the docs.
+
+### Task 14: The cluster in production, and the README (#200)
+
+Decided 2026-12-08, so v0.5.0 ships the cluster on the live site. Release PR #112 waits for it.
+
+- [ ] **Flags:** `clusterDashboard`, `cluster3d`, `bootSequence`, `podInterior` default to `true` in
+      `src/config/features.ts` (ADR 0009); `fixtures` and `chaosMode` stay off.
+- [ ] **Tests:** production e2e on `/` (dashboard, data file, 3D chunk, no fixtures pages); no test
+      asserts the flags off in production.
+- [ ] **CI and release:** the data file check flips, one Lighthouse run on `/`, smoke checks out the
+      deployed tag and always expects the dashboard, `pages["index.html"]` budget set.
+- [ ] **README:** rewritten for v0.5.0 (cluster live, screenshots, features, diagram, flags, CI/CD).
+- [ ] **Verify:** `pnpm check`, e2e, budgets, Lighthouse, widths, smoke on the preview, self-review.
+- Commit `feat(cluster): turn the cluster on in production`.

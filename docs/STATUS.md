@@ -4,10 +4,11 @@ _Last updated: 2026-12-08_
 
 ## Current stage
 
-**Stage 4 (3D cluster): done, signed off in #109's PR.** v0.4.0 is live; release PR #112 (0.5.0) is mine to
-merge. Plan: [`plans/stage-4.md`](plans/stage-4.md) (what each PR shipped);
+**Stage 4 (3D cluster): done, signed off in #199 (Task 13, #109).** v0.4.0 is live. Last Stage 4 PR:
+#200 turns the cluster on in production (ADR 0009), then release PR #112 (0.5.0) is mine to merge.
+Plan: [`plans/stage-4.md`](plans/stage-4.md) (what each PR shipped);
 [milestone](https://github.com/roarceus/roarceus.github.io/milestone/5). Flags: `clusterDashboard`,
-`cluster3d`, `bootSequence`, `podInterior` (on in previews, off in production until I approve them).
+`cluster3d`, `bootSequence`, `podInterior` default on from #200; `fixtures` and `chaosMode` stay off.
 
 - **Shipped (about 40 PRs, #110 to #198):** the content model and 2D map (4a), the lazy 3D scene,
   picking, labels, packets, and glides (4b, 4c), the concept as the design (ADR 0007: P1 to P7, the
@@ -23,7 +24,8 @@ merge. Plan: [`plans/stage-4.md`](plans/stage-4.md) (what each PR shipped);
 
 ## Next steps
 
-1. Merge release PR #112 (0.5.0). Then Stage 5 (SPEC §11): transitions, states, OG images.
+1. #200 (cluster in production, README), then merge release PR #112 (0.5.0). Then Stage 5
+   (SPEC §11): transitions, states, OG images.
 2. Stage 6: #152 to #155, behind `chaosMode`. Open from Stage 4: #189, #196, #197 (Known issues).
 3. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
