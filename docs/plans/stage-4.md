@@ -756,6 +756,8 @@ P9c (#191, this branch): the 3D room, the scene's Step inside, double click.
 
 ### Task 12: Tiers, low-fps and context-loss fallback (#108)
 
+Shipped in #198.
+
 - [x] Gap check: the low tier, context loss and restore, and Try 3D again already shipped (4b); only
       the low-fps watcher was missing.
 - [x] **fps.ts (TDD):** rolling window over counted frames, fires once.

@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-07_
+_Last updated: 2026-12-08_
 
 ## Current stage
 
@@ -12,13 +12,13 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md) (what each PR s
 - **Direction ([ADR 0007](adr/0007-concept-is-the-design.md)):** match `docs/concepts/cluster-3d-concept.html`
   exactly, with a few exceptions: [inventory](plans/concept-behavior-inventory.md),
   [gap audit](plans/concept-gap-audit.md).
-- **Done:** 4a, 4b, 4c, 4c+ (P1 to P7), and 4d: P8 (#106, #187) in #188, P9a (#107) in #192, P9b (#190)
-  in #193, and P9c, the 3D room (#191), in #195.
-- **In progress:** 4e's Task 12 (#108): the low-fps fallback, in review on `feat/stage-4-low-fps-fallback`.
+- **Done:** 4a, 4b, 4c, 4c+ (P1 to P7), 4d: P8 (#106, #187) in #188, P9a (#107) in #192, P9b (#190)
+  in #193, and P9c, the 3D room (#191), in #195; 4e's Task 12 (#108), the low-fps fallback, in #198.
+- **In progress:** 4e's Task 13 (#109): the accessibility audit, concept side-by-side, and wrap-up.
 
 ## Next steps
 
-1. #108, then #109. Stage 6: #152 to #155, behind `chaosMode`.
+1. #109, then the release PR #112 (0.5.0, mine to merge). Stage 6: #152 to #155, behind `chaosMode`.
 2. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
 ## Open questions
