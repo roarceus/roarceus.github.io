@@ -7,7 +7,7 @@ import { as, exec, texts } from './test-utils';
 
 import type { CommandResult } from './types';
 
-// The interior is behind `podInterior` (off in unit tests); these tests turn it on.
+// The interior is behind `podInterior` (on by default, ADR 0009); these tests pin it on.
 vi.mock(import('@/config/features'), async (original) => ({
   ...(await original()),
   isEnabled: () => true,

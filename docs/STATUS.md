@@ -4,10 +4,11 @@ _Last updated: 2026-12-08_
 
 ## Current stage
 
-**Stage 4 (3D cluster): done, signed off in #109's PR.** v0.4.0 is live; release PR #112 (0.5.0) is mine to
-merge. Plan: [`plans/stage-4.md`](plans/stage-4.md) (what each PR shipped);
+**Stage 4 (3D cluster): done, signed off in #199 (Task 13, #109).** #200 turns the cluster on in
+production (ADR 0009), so v0.5.0 puts it on the live site: release PR #112 (0.5.0) is mine to merge after
+#200. Plan: [`plans/stage-4.md`](plans/stage-4.md) (what each PR shipped);
 [milestone](https://github.com/roarceus/roarceus.github.io/milestone/5). Flags: `clusterDashboard`,
-`cluster3d`, `bootSequence`, `podInterior` (on in previews, off in production until I approve them).
+`cluster3d`, `bootSequence`, `podInterior` default on; `fixtures` and `chaosMode` stay off.
 
 - **Shipped (about 40 PRs, #110 to #198):** the content model and 2D map (4a), the lazy 3D scene,
   picking, labels, packets, and glides (4b, 4c), the concept as the design (ADR 0007: P1 to P7, the
@@ -23,7 +24,8 @@ merge. Plan: [`plans/stage-4.md`](plans/stage-4.md) (what each PR shipped);
 
 ## Next steps
 
-1. Merge release PR #112 (0.5.0). Then Stage 5 (SPEC §11): transitions, states, OG images.
+1. Merge #200, then release PR #112 (0.5.0), which ships the cluster live. Then Stage 5
+   (SPEC §11): transitions, states, OG images.
 2. Stage 6: #152 to #155, behind `chaosMode`. Open from Stage 4: #189, #196, #197 (Known issues).
 3. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
@@ -36,8 +38,9 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 - **Tools:** pnpm may be missing from PATH: `eval "$(fnm env --shell bash)"` (same call as `git commit -F`).
   Source `~/.ssh/agent.env` before git network commands; `MSYS2_ENV_CONV_EXCL=BASE_PATH` in Git Bash. Body
   lines max 100; a rejected commit sweeps into the next one (check `git log` after). Python writes CRLF.
-- **Builds:** `pnpm check` rebuilds dist without flags (see `tests/e2e/CLAUDE.md` for the flagged build);
-  delete any extra dist folder before `pnpm check` (Prettier scans it).
+- **Builds:** `dist` is production, dashboard included; `@dashboard` e2e needs `PUBLIC_ENABLED_FLAGS=fixtures`
+  (`tests/e2e/CLAUDE.md`). Release smoke checks out the deployed tag (ADR 0009). Delete any extra dist
+  folder before `pnpm check` (Prettier scans it).
 - **E2e:** conventions and flaky-test fixes live in `tests/e2e/CLAUDE.md`. Force 2D with the `webgl: false`
   fixture; deleting `WebGL2RenderingContext` alone still loads the scene.
 - **Budget:** island 28907 (measured 27617); 3D scene 158720 (measured 158215, 505 bytes left); 3D room

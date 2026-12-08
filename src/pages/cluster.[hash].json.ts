@@ -1,5 +1,5 @@
 // The terminal's content snapshot (stage-3 design §5.1), served as `cluster.<hash>.json` so new HTML
-// never pairs with stale data. Built only with the `clusterDashboard` flag on: production ships no JSON.
+// never pairs with stale data. Built only with the `clusterDashboard` flag on (on by default, ADR 0009).
 
 import { buildInfo } from '@/config/build-info';
 import { isEnabled } from '@/config/features';

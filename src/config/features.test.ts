@@ -3,24 +3,23 @@ import { describe, expect, it } from 'vitest';
 import { defaultFeatures, isEnabled } from './features';
 
 describe('features', () => {
-  it('ships every flag off by default (SPEC §10b: unfinished features stay off in production)', () => {
-    expect(Object.values(defaultFeatures)).not.toContain(true);
+  it('ships the approved cluster flags on in production (ADR 0009)', () => {
+    for (const flag of ['clusterDashboard', 'cluster3d', 'bootSequence', 'podInterior'] as const) {
+      expect(defaultFeatures).toHaveProperty(flag, true);
+    }
   });
 
-  it('has the Stage 2 dashboard flag', () => {
-    expect(defaultFeatures).toHaveProperty('clusterDashboard', false);
-  });
-
-  it('has the Stage 4 3D scene flag', () => {
-    expect(defaultFeatures).toHaveProperty('cluster3d', false);
+  it('keeps test-only and unfinished features off in production (SPEC §10b)', () => {
+    expect(defaultFeatures).toHaveProperty('fixtures', false);
+    expect(defaultFeatures).toHaveProperty('chaosMode', false);
   });
 
   it('reads a flag from the build set (no PUBLIC_ENABLED_FLAGS in unit tests)', () => {
     expect(isEnabled('chaosMode')).toBe(false);
-    expect(isEnabled('clusterDashboard')).toBe(false);
+    expect(isEnabled('clusterDashboard')).toBe(true);
   });
 
   it('reads a flag from an explicit set', () => {
-    expect(isEnabled('clusterDashboard', { ...defaultFeatures, clusterDashboard: true })).toBe(true);
+    expect(isEnabled('clusterDashboard', { ...defaultFeatures, clusterDashboard: false })).toBe(false);
   });
 });

@@ -37,31 +37,20 @@ test('home page renders', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Sohan Patil' })).toBeVisible();
 });
 
-// SMOKE_EXPECT_DASHBOARD: 'false' for releases (the flag must stay off in production), 'true' for
-// PR previews (built with the flag). Unset: not checked.
-const expectDashboard = process.env.SMOKE_EXPECT_DASHBOARD;
-test('ships the cluster dashboard only where its flag is on', async ({ page }) => {
-  test.skip(expectDashboard === undefined, 'SMOKE_EXPECT_DASHBOARD not set');
+// The cluster dashboard ships on `/` in releases and previews alike (ADR 0009). Whether it was built,
+// not whether it is on screen: phones keep it hidden until cluster mode.
+test('ships the cluster dashboard', async ({ page }) => {
   await page.goto('./');
-  // Whether it was built, not whether it is on screen: phones keep it hidden until cluster mode.
-  await expect(page.getByRole('region', { name: 'Cluster map', includeHidden: true })).toHaveCount(
-    expectDashboard === 'true' ? 1 : 0,
-  );
+  await expect(page.getByRole('region', { name: 'Cluster map', includeHidden: true })).toHaveCount(1);
 });
 
-// ?run= deep links (stage-3 plan, Task 7b): a preview opens the pod (which also proves the cluster
-// data loads under the preview base path); production, with the dashboard off, ignores it.
-test('opens a ?run= deep link only where the dashboard is on', async ({ page }) => {
-  test.skip(expectDashboard === undefined, 'SMOKE_EXPECT_DASHBOARD not set');
+// ?run= deep links (stage-3 plan, Task 7b): opening the pod also proves the cluster data loads under
+// the base path.
+test('opens a ?run= deep link', async ({ page }) => {
   await page.goto('./?run=kubectl+describe+pod+asktrace');
-  if (expectDashboard === 'true') {
-    await expect(
-      page.getByRole('region', { name: 'Details' }).getByText('describe pod/asktrace'),
-    ).toBeVisible();
-    return;
-  }
-  await expect(page.getByRole('heading', { level: 1, name: 'Sohan Patil' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Cluster map', includeHidden: true })).toHaveCount(0);
+  await expect(
+    page.getByRole('region', { name: 'Details' }).getByText('describe pod/asktrace'),
+  ).toBeVisible();
 });
 
 test('every asset resolves under the base path', async ({ page, request, baseURL }) => {

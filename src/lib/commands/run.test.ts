@@ -72,8 +72,8 @@ describe('execute', () => {
     });
   });
 
-  it('never suggests exec before it exists (#106)', async () => {
-    expect(await exec('ex')).toMatchObject({ suggestion: 'kubectl help' });
+  it('suggests exec into a pod for a near miss (#106)', async () => {
+    expect(await exec('ex')).toMatchObject({ suggestion: 'kubectl exec -it asktrace -- sh' });
   });
 
   it('runs clear and help with or without kubectl in front', async () => {
@@ -101,6 +101,7 @@ describe('registry', () => {
     expect(readOnly.sort()).toEqual([
       'about',
       'cluster-info',
+      'decode',
       'describe',
       'get',
       'help',
@@ -126,7 +127,7 @@ describe('completions', () => {
     ['cl', ['clear', 'cluster-info']],
     ['get no', ['get nodes']],
     ['top s', ['top skills']],
-    ['kubectl de', ['kubectl describe']],
+    ['kubectl de', ['kubectl describe', 'kubectl decode']],
     ['k get no', ['k get nodes']],
     ['kubectl describe pod as', ['kubectl describe pod asktrace']],
     ['kubectl describe node m', ['kubectl describe node mastercontrol']],
