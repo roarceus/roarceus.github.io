@@ -1221,7 +1221,8 @@ test.describe('3D scene loader @dashboard', () => {
       await page.keyboard.press('Enter');
       await expect(skip(page)).toHaveCount(0);
       await expect(closing(page)).toBeVisible();
-      expect(await bootTime(page)).toBe(4);
+      // The scene finishes rising on its next frame, which on a slow runner comes after the closing lines.
+      await expect.poll(() => bootTime(page)).toBe(4);
       await expect(
         page.getByRole('toolbar', { name: 'Scene objects' }).getByRole('button').first(),
       ).toBeFocused();

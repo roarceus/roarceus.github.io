@@ -64,7 +64,7 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 - #189: on phones the 2D map once stayed over the 3D scene after a screen change during load. Not reproduced
   locally or on #192's preview; open, with what to capture next time on the issue.
 - CI's WebKit can take a second `setViewportSize` in one page without laying it out (no resize event, no
-  ResizeObserver), so e2e tests resize once per page (tests/e2e/CLAUDE.md). The room's refit tests print
+  ResizeObserver), so e2e tests resize once per page, and poll scene state that changes in a frame (tests/e2e/CLAUDE.md). The room's refit tests print
   `__scene3d.fits` on failure. Flaky e2e: #196 (paging at 1024x700), #197 (contact form).
 - PR previews serve only the root `404.html`. Scorecard: 8 expected findings. README screenshot: Stage 3.
   Eight chips make two rows at 1280 and 1024, as the concept's ten do.

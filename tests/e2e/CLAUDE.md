@@ -16,6 +16,8 @@
   `pauseAt(1000)` before `goto`. Pausing later uses `pauseSoon(page, ms)` (a plain `pauseAt` can land in
   the past). React renders in a real-time MessageChannel task: flush one before reading the DOM on a paused
   clock.
+- Scene state that changes in a frame (`boot()`, the camera mid-glide, packets in flight) is polled, never
+  read once after a DOM wait: on CI's software WebGL, the DOM can update a frame or more before the scene.
 - One `setViewportSize` per page after it loads. On CI, WebKit has taken a second one (back from a tall
   box) without laying the page out: `innerWidth` changed, but no resize event or ResizeObserver fired. To
   test both directions, use two tests, each starting at its own size (`drawn(page, viewport)`).
