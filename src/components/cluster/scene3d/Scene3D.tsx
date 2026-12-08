@@ -38,6 +38,7 @@ import {
   shiftView,
   type Shift,
 } from './camera';
+import { countsFrame, watchFps } from './fps';
 import { Labels, type LabelsHandle } from './Labels';
 import { startLoop } from './loop';
 import { GLIDE_MS, glideCamera, type View } from './motion';
@@ -108,7 +109,7 @@ type RoomModule = typeof Interior;
 /** The open object list and Step inside: the labels stay off them, as they do off the crumbs and legend. */
 const OVERLAYS = '[role="toolbar"], [data-step-inside]';
 
-export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
+export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   /** The drawn scene's objects for the keyboard list; empty while nothing is drawn. */
   const [objects, setObjects] = useState<readonly SceneObject[]>([]);
@@ -296,7 +297,16 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
         roomFrame = now;
         return room.step(dt, $reducedMotion.get());
       };
+      // The low-fps check (design doc §10) counts only motion after the boot, never reduced motion.
+      // The test build leaves it off unless a test sets its limits: CI draws in software.
+      const limits = hook ? window.__fpsWatch : {};
+      const fps = limits && watchFps(onSlow, limits);
+      let wasMoving = false;
       const loop = startLoop((now) => {
+        fps?.frame(
+          now,
+          countsFrame({ moved: wasMoving, booted: bootTime >= BOOT_DONE, reduced: $reducedMotion.get() }),
+        );
         const gliding = clock.step(now);
         const turning = roomMoves(now);
         const bobbing = link.step(now, $reducedMotion.get());
@@ -311,7 +321,8 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
           onReady();
         }
         if (!turning) roomFrame = undefined;
-        return gliding || bobbing || settling || growing || turning;
+        wasMoving = gliding || bobbing || settling || growing || turning;
+        return wasMoving;
       });
       loop.pause();
       const link = connectScene(objects, {
@@ -816,7 +827,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       renderer.dispose();
       renderer.forceContextLoss();
     };
-  }, [onReady, onLost, onError]);
+  }, [onReady, onLost, onError, onSlow]);
 
   return (
     <>

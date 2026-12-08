@@ -99,8 +99,9 @@ pod/<name>` works anywhere. Inside, the map shows the pod's room: the container 
   as the map, then the map fades out. The selection and the skill filter light the same objects as on the
   map. On phones it loads after the page settles, with lighter graphics and the phone's own node
   arrangement, and keeps the selected object clear of the details window. A lost
-  WebGL context or a scene that can't start shows the map with a notice and a "Try 3D again" button; a
-  restored context brings the scene back. Clicking an object runs its `describe` (dragging orbits the
+  WebGL context, a scene that can't start, or one that moves at under 25 fps for 3 s of motion after
+  the boot shows the map with a notice and a "Try 3D again" button; a restored context brings the
+  scene back. Clicking an object runs its `describe` (dragging orbits the
   camera, which stays above the ground and near the cluster; Esc or the About chip resets it), and a keyboard list of
   every object appears when it takes focus. Node, component, and certificate labels show
   where there's room; pod and achievement names show on hover or focus, and a declutter pass keeps labels

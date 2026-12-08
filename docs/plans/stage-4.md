@@ -756,8 +756,19 @@ P9c (#191, this branch): the 3D room, the scene's Step inside, double click.
 
 ### Task 12: Tiers, low-fps and context-loss fallback (#108)
 
-- Files: `scene3d/tier.ts` (`pickTier(probe): 'high' | 'low'`), `scene3d/fps.ts`
-  (`watchFps(onLow: () => void, { below: 30, forMs })`), `src/lib/state/scene.ts` (`$sceneMode`).
+- [x] Gap check: the low tier, context loss and restore, and Try 3D again already shipped (4b); only
+      the low-fps watcher was missing.
+- [x] **fps.ts (TDD):** rolling window over counted frames, fires once.
+- [x] **Wiring:** after the boot, motion only, never reduced motion; a slow scene unmounts.
+- [x] **E2e:** forced low fps (`__fpsWatch`) falls back and Try 3D again returns; reduced motion never does.
+- [x] **Verify:** `pnpm check`, e2e, budgets, widths, README, self-review.
+
+- Files (as shipped): `scene3d/fps.ts` (`watchFps(onLow, { below: 25, forMs: 3000 })`, `countsFrame`), wired in
+  `Scene3D.tsx`'s loop; `load.ts` (`onSlow`: unmount, the notice, 2D until Try 3D again);
+  `src/lib/state/scene.ts` (`$sceneMode` reason `slow`). `pickTier` stays in `build.ts` (caps only, as
+  4b shipped it): no `tier.ts` and no frame-time probe, since the watcher catches a slow GPU and the scene
+  chunk had about 1 KB left. The `fixtures` build runs the watcher only when a test sets
+  `window.__fpsWatch` (CI draws in software).
 - Tests: low tier has no shadows; sustained low fps switches to 2D with the notice in the live region;
   `webglcontextlost` switches to 2D and `webglcontextrestored` offers to return; "Try 3D again" works.
 - Commit `feat(cluster): add performance tiers and automatic 2d fallback`.

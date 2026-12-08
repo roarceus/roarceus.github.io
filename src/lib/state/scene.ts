@@ -20,9 +20,10 @@ export const $insidePod = atom<string | undefined>(undefined);
 
 /**
  * Which renderer the stage shows (design doc stage-4 §6, §10). `2d` with no reason: 3D hasn't loaded (yet).
- * The reasons: `lost` (the GPU dropped the context; a restore brings the scene back), or `error` (it
- * couldn't start); then the stage stays 2D until "Try 3D again". Never stored across visits.
+ * The reasons: `lost` (the GPU dropped the context; a restore brings the scene back), `error` (it
+ * couldn't start), or `slow` (the frame rate stayed low); then the stage stays 2D until "Try 3D again".
+ * Never stored across visits.
  */
-export type SceneMode = { mode: '3d' } | { mode: '2d'; reason?: 'lost' | 'error' };
+export type SceneMode = { mode: '3d' } | { mode: '2d'; reason?: 'lost' | 'error' | 'slow' };
 
 export const $sceneMode = atom<SceneMode>({ mode: '2d' });

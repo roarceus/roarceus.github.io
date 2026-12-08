@@ -385,6 +385,32 @@ describe('startScene3d switching and fallback', () => {
     expect($sceneMode.get()).toEqual({ mode: '2d' });
   });
 
+  it('drops a slow scene for the map and stays there until Try 3D again', async () => {
+    const { root, notice, scenes } = stage();
+    const { load, last } = controllable();
+    const stop = startScene3d(root, { load, win: fakeWindow().win });
+    await vi.waitFor(() => {
+      expect(root.dataset.renderer).toBe('webgl');
+    });
+    last().onSlow();
+    await vi.waitFor(() => {
+      expect(scenes()).toBe(0);
+    });
+    expect(root.dataset.renderer).toBe('svg');
+    expect($sceneMode.get()).toEqual({ mode: '2d', reason: 'slow' });
+    expect(notice.hidden).toBe(false);
+    expect(notice.textContent).toContain(NOTICE.slow);
+    expect($terminal.get().announcement).toBe(NOTICE.slow);
+    expect(load).toHaveBeenCalledOnce();
+    notice.querySelector('button')?.click();
+    await vi.waitFor(() => {
+      expect(root.dataset.renderer).toBe('webgl');
+    });
+    expect(notice.hidden).toBe(true);
+    expect(load).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
   describe('the hold on the 2D map (#185)', () => {
     const hold = () => {
       document.documentElement.setAttribute('data-hold3d', '');

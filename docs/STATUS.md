@@ -14,7 +14,7 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md) (what each PR s
   [gap audit](plans/concept-gap-audit.md).
 - **Done:** 4a, 4b, 4c, 4c+ (P1 to P7), and 4d: P8 (#106, #187) in #188, P9a (#107) in #192, P9b (#190)
   in #193, and P9c, the 3D room (#191), in #195.
-- **In progress:** 4e's Task 12 (#108): the low-fps fallback, on `feat/stage-4-low-fps-fallback`.
+- **In progress:** 4e's Task 12 (#108): the low-fps fallback, in review on `feat/stage-4-low-fps-fallback`.
 
 ## Next steps
 
@@ -33,7 +33,7 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 - **Builds:** `pnpm check` rebuilds dist without flags (see `tests/e2e/CLAUDE.md` for the flagged build);
   delete any extra dist folder before `pnpm check` (Prettier scans it).
 - **E2e:** conventions and flaky-test fixes live in `tests/e2e/CLAUDE.md`.
-- **Budget:** island 28907 (measured 27566); 3D scene 158720 (measured 157752, about 1 KB left); 3D room
+- **Budget:** island 28907 (measured 27617); 3D scene 158720 (measured 158215, 505 bytes left); 3D room
   1180 (measured 1073). Three.js classes the room uses count in the scene chunk, so it avoids new ones.
   One interior loader only (`registry.ts` `interior`): Vite adds preload bytes per call site. Scene-only
   code stays out of `run.ts` and `terminal.ts`.

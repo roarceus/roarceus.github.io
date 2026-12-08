@@ -24,6 +24,7 @@ const SETTLE_MS = 200;
 export const NOTICE = {
   lost: 'Showing the 2D map. The 3D view lost its graphics context.',
   error: "Showing the 2D map. The 3D view couldn't start.",
+  slow: 'Showing the 2D map. The 3D view was running too slowly.',
   restored: '3D view restored.',
 } as const;
 
@@ -84,6 +85,7 @@ interface SceneEvents {
   onReady: () => void;
   onLost: () => void;
   onError: () => void;
+  onSlow: () => void;
 }
 
 /**
@@ -148,6 +150,14 @@ export async function mountScene(
           events.onError?.();
         });
       },
+      // Unmounted too, so a slow scene stops drawing and frees the GPU.
+      onSlow: () => {
+        queueMicrotask(() => {
+          if (!mounted) return;
+          unmount();
+          events.onSlow?.();
+        });
+      },
     }),
   );
   return unmount;
@@ -208,6 +218,13 @@ export function startScene3d(
       return;
     }
     const id = ++generation;
+    // A scene that couldn't start, or ran too slowly: unmounted, and 2D until Try 3D again.
+    const fail = (reason: 'error' | 'slow') => {
+      if (id === generation) unmount = undefined;
+      set({ mode: '2d', reason });
+      release();
+      announce(NOTICE[reason]);
+    };
     void mountScene(stage, load, () => stopped || id !== generation, {
       onReady: () => {
         const restored = fallback() === 'lost';
@@ -221,10 +238,10 @@ export function startScene3d(
         announce(NOTICE.lost);
       },
       onError: () => {
-        if (id === generation) unmount = undefined;
-        set({ mode: '2d', reason: 'error' });
-        release();
-        announce(NOTICE.error);
+        fail('error');
+      },
+      onSlow: () => {
+        fail('slow');
       },
     }).then((done) => {
       if (id !== generation) return;

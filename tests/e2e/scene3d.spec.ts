@@ -141,6 +141,55 @@ test.describe('3D scene loader @dashboard', () => {
     await expect(stage.locator('canvas')).toHaveCount(1);
   });
 
+  /** Loads the dashboard at 1280x800 with the low-fps check set so any frame rate is low. */
+  async function slowScene(page: Page, reducedMotion: 'reduce' | 'no-preference') {
+    // The config reduces motion for every test; the check needs motion to measure.
+    await page.emulateMedia({ reducedMotion });
+    // Under 1000 fps for 200 ms of motion: every machine, as soon as something moves after the boot.
+    await page.addInitScript(() => {
+      window.__fpsWatch = { below: 1000, forMs: 200 };
+    });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('./');
+    const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
+    test.skip(!webgl2, 'this browser has no WebGL2 here');
+    const stage = page.getByRole('region', { name: 'Cluster map' });
+    await expect(stage).toHaveAttribute('data-scene3d', 'ready');
+    return stage;
+  }
+
+  test('falls back to the map with a notice when the frame rate stays low, until Try 3D again', async ({
+    page,
+  }) => {
+    const stage = await slowScene(page, 'no-preference');
+    // Focus in the terminal skips the boot, and the describe glides the camera: motion to measure.
+    await run(page, 'kubectl describe pod asktrace');
+    await expect(stage).toHaveAttribute('data-renderer', 'svg');
+    await expect(stage.locator('[data-cluster-map="wide"]')).toBeVisible();
+    const notice = stage.locator('[data-scene-notice]');
+    await expect(notice).toContainText('The 3D view was running too slowly.');
+    await expect(page.getByRole('status').filter({ hasText: 'running too slowly' })).toHaveCount(1);
+    // Unmounted: a slow scene stops drawing.
+    await expect(stage.locator('canvas')).toHaveCount(0);
+    // A fresh scene reads the limits again: turn the check off so the next motion doesn't fall back.
+    await page.evaluate(() => Reflect.deleteProperty(window, '__fpsWatch'));
+    await notice.getByRole('button', { name: 'Try 3D again' }).click();
+    await expect(stage).toHaveAttribute('data-renderer', 'webgl');
+    await expect(notice).toBeHidden();
+    await expect(stage.locator('canvas')).toHaveCount(1);
+  });
+
+  test('never counts reduced motion as a low frame rate', async ({ page }) => {
+    const stage = await slowScene(page, 'reduce');
+    await run(page, 'kubectl describe pod asktrace');
+    await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
+    // Under reduced motion the describe cuts instead of gliding, so nothing moves and nothing is judged
+    // (countsFrame's unit tests cover the rule itself). Give it time to be wrong.
+    await page.waitForTimeout(1500);
+    await expect(stage).toHaveAttribute('data-renderer', 'webgl');
+    await expect(stage.locator('[data-scene-notice]')).toBeHidden();
+  });
+
   test('lights the same objects as the 2D map', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('./');
