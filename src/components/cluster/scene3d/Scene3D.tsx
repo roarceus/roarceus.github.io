@@ -751,6 +751,7 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
           delete hook.camera;
           delete hook.moving;
           delete hook.boot;
+          delete hook.gliding;
           delete hook.packets;
         }
         if (freed) hook?.memory.push({ baseline, drawn, freed: { ...renderer.info.memory } });
