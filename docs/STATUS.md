@@ -4,7 +4,7 @@ _Last updated: 2026-12-07_
 
 ## Current stage
 
-**Stage 4 (3D cluster): in progress, sub-stage 4d.** v0.4.0 is live; release PR #112 (0.5.0) stays open
+**Stage 4 (3D cluster): in progress, sub-stage 4e.** v0.4.0 is live; release PR #112 (0.5.0) stays open
 until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md) (what each PR shipped);
 [milestone](https://github.com/roarceus/roarceus.github.io/milestone/5). Flags: `clusterDashboard`,
 `cluster3d`, `bootSequence`, `podInterior` (all on in previews).
@@ -12,15 +12,13 @@ until Stage 4 ends. Plan: [`plans/stage-4.md`](plans/stage-4.md) (what each PR s
 - **Direction ([ADR 0007](adr/0007-concept-is-the-design.md)):** match `docs/concepts/cluster-3d-concept.html`
   exactly, with a few exceptions: [inventory](plans/concept-behavior-inventory.md),
   [gap audit](plans/concept-gap-audit.md).
-- **Done:** 4a, 4b, 4c, 4c+ (P1 to P7), and 4d's P8: the interior commands (#106) and the award markers'
-  spot (#187), in #188.
-- **In progress:** 4d's P9. P9a (#107: panel views, Step inside, crumbs, Esc, Leave) shipped in #192, and
-  P9b (#190: the 2D room, plus the minimatch lockfile refresh) in #193. P9c, the 3D room (#191), is in
-  review on `feat/stage-4-pod-interior-3d-room`.
+- **Done:** 4a, 4b, 4c, 4c+ (P1 to P7), and 4d: P8 (#106, #187) in #188, P9a (#107) in #192, P9b (#190)
+  in #193, and P9c, the 3D room (#191), in #195.
+- **In progress:** 4e's Task 12 (#108): the low-fps fallback, on `feat/stage-4-low-fps-fallback`.
 
 ## Next steps
 
-1. #191 (P9c), then #108, #109. Stage 6: #152 to #155, behind `chaosMode`.
+1. #108, then #109. Stage 6: #152 to #155, behind `chaosMode`.
 2. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
 ## Open questions
@@ -63,8 +61,9 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 - Mumbai's two award markers sit on its node's back edge; on the 2D maps their triangles cross the outline.
 - #189: on phones the 2D map once stayed over the 3D scene after a screen change during load. Not reproduced
   locally or on #192's preview; open, with what to capture next time on the issue.
-- CI's WebKit can take a second `setViewportSize` in one page without laying it out (no resize event, no
-  ResizeObserver), so e2e tests resize once per page, and poll scene state that changes in a frame (tests/e2e/CLAUDE.md). The room's refit tests print
-  `__scene3d.fits` on failure. Flaky e2e: #196 (paging at 1024x700), #197 (contact form).
+- CI's WebKit can take a second `setViewportSize` in one page without laying it out (no resize
+  event, no ResizeObserver), so e2e tests resize once per page, and poll scene state that changes in
+  a frame (tests/e2e/CLAUDE.md). The room's refit tests print `__scene3d.fits` on failure. Flaky
+  e2e: #196 (paging at 1024x700), #197 (contact form).
 - PR previews serve only the root `404.html`. Scorecard: 8 expected findings. README screenshot: Stage 3.
   Eight chips make two rows at 1280 and 1024, as the concept's ten do.
