@@ -33,6 +33,9 @@ test.describe('3D scene in production', () => {
     await page.waitForLoadState('networkidle');
     expect(requested).toEqual([]);
     await page.goto('./');
+    // Without WebGL2 the 2D map stays and the chunk never loads (CI's headless Firefox has none).
+    const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
+    test.skip(!webgl2, 'this browser has no WebGL2 here');
     await expect.poll(() => requested.length).toBeGreaterThan(0);
     await finishLoading(page);
   });
