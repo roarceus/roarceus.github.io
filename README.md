@@ -11,26 +11,25 @@ switch to a plain, recruiter-friendly view.
 
 ![The plain view: the top bar, name, title, location, open-to-work status, links, and an on-this-page sidebar](docs/assets/screenshot.png)
 
-Coming next, already in PR previews behind a flag: the cluster dashboard on `/`.
+Coming next, already in PR previews behind flags: the 3D cluster dashboard on `/`.
 
-![The cluster dashboard: three career nodes with their project pods, the details of a described pod, and the terminal paging kubectl get pods output](docs/assets/screenshot-dashboard.png)
+![The 3D cluster dashboard: hexagonal node platforms with their project pods around the control plane, the about panel on the right, and the terminal with command chips below](docs/assets/screenshot-dashboard.png)
 
 ## Status
 
-**v0.4.0 is live: Stage 3 (terminal engine) is done.** Stage 3 made the
-dashboard's terminal real: `kubectl`-style commands with real-looking output, Tab completion, history, and
-clickable names and chips that run in place. In windows at least 900 pixels wide the dashboard fits one
-screen as one edge-to-edge grid split by thin lines, and nothing scrolls: long output and long details
-page like `less`
-([ADR 0005](docs/adr/0005-3d-cluster-one-screen.md)). The dashboard stays behind the `clusterDashboard`
-flag, on in PR previews and off in production, until the 3D cluster (Stage 4) makes it whole. Direction:
-[ADR 0002](docs/adr/0002-design-direction-tool-and-game.md), the UI is the tool, the cluster is the game
-([design](docs/plans/stage-3-design.md), [plan](docs/plans/stage-3.md)). Next, Stage 4: a 3D cluster
-built from our concept, with a 2D map for everyone else ([design](docs/plans/stage-4-design.md),
-[plan](docs/plans/stage-4.md)). From [ADR 0007](docs/adr/0007-concept-is-the-design.md) the concept
-(`docs/concepts/cluster-3d-concept.html`) is the design, exactly: the rest of Stage 4 brings the colors,
-layout, terminal, panel, chips, and commands in line with it
-([inventory](docs/plans/concept-behavior-inventory.md), [gap audit](docs/plans/concept-gap-audit.md)). Progress:
+**v0.4.0 is live. Stage 4 (3D cluster) is done in previews; v0.5.0 releases it behind flags.** The
+dashboard on `/` is a 3D Kubernetes cluster built from our concept
+(`docs/concepts/cluster-3d-concept.html`, the design from
+[ADR 0007](docs/adr/0007-concept-is-the-design.md)): node platforms, the control plane, project pods,
+certificate and award markers, packets along real Kubernetes routes, a boot sequence, and a room inside
+each pod. Browsers without WebGL2, software-only phones, and slow scenes get a 2D map from the same
+layout. In windows at least 900 pixels wide it fits one screen and nothing scrolls
+([ADR 0005](docs/adr/0005-3d-cluster-one-screen.md)); smaller screens get the scene full screen with a row
+of buttons ([ADR 0008](docs/adr/0008-3d-at-every-size.md)). axe finds nothing serious on the 3D scene or
+the 2D map at 1024x700 to 2560x1440 and at 200% zoom. The flags (`clusterDashboard`, `cluster3d`,
+`bootSequence`, `podInterior`) are on in PR previews and off in production until I approve them
+([design](docs/plans/stage-4-design.md), [plan](docs/plans/stage-4.md),
+[gap audit](docs/plans/concept-gap-audit.md)). Next, Stage 5. Progress:
 [`docs/STATUS.md`](docs/STATUS.md) · [project board](https://github.com/users/roarceus/projects/1) ·
 [changelog](CHANGELOG.md) (from v0.1.0).
 

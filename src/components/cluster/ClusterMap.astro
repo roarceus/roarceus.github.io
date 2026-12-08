@@ -61,10 +61,15 @@ const projects = new Map(snapshot.projects.map((project) => [project.slug, proje
 const objects = new Map(sceneObjects(layout).map((object) => [object.key, object]));
 const labelOf = (id: string) => layout.labels.find((label) => label.id === id);
 /** A link's attributes from the shared object list, so the 3D scene runs and reads the same. */
-const link = (key: string) => {
+/**
+ * A link's name holds the words it shows (WCAG 2.5.3): a tip's hint (a pod's tech, a cordoned node's
+ * SchedulingDisabled) follows the object's name, as it does on screen.
+ */
+const link = (key: string, hint = '') => {
   const object = objects.get(key);
   const run = object?.command ?? '';
-  return { href: plainHref(run, base), 'data-run': run, 'data-object': key, 'aria-label': object?.label };
+  const label = hint === '' ? object?.label : object?.label.replace(', ', `, ${hint}, `);
+  return { href: plainHref(run, base), 'data-run': run, 'data-object': key, 'aria-label': label };
 };
 const podY = (size: number) => size * 0.75;
 const short = (name: string) => name.replace(/-control-plane$/, '');
@@ -124,12 +129,16 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
     const label = labelOf(`node/${node.name}`);
     const anchor = at(label?.anchor ?? node.position);
     return (
-      <a {...link(`node:${node.name}`)} class:list={['node', { cordoned: node.cordoned }]}>
+      <a
+        {...link(`node:${node.name}`, node.cordoned ? 'SchedulingDisabled' : '')}
+        class:list={['node', { cordoned: node.cordoned }]}
+      >
         <polygon class="platform" points={hex(node.position, node.radius)} />
         <polygon class="kubelet" points={hex(node.kubelet, 0.35)} />
         <text class="name" x={anchor.x} y={anchor.y} text-anchor="middle">
           {node.name}
         </text>
+        {node.cordoned && ' '}
         {node.cordoned && (
           <text class="hint tip" x={anchor.x} y={r2(anchor.y + 0.9)} text-anchor="middle">
             SchedulingDisabled
@@ -202,7 +211,7 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
     const tech = project?.tech.slice(0, 2).join(', ') ?? '';
     return (
       <a
-        {...link(`pod:${pod.slug}`)}
+        {...link(`pod:${pod.slug}`, tech)}
         class:list={['pod', pod.phase.toLowerCase(), { faded: pod.faded }]}
         data-phase={pod.phase.toLowerCase()}
         data-skills={project?.tech.map((skill) => skill.toLowerCase()).join('|')}
@@ -220,6 +229,7 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
           <text x={x} y={r2(y - h / 2 - 1.1)} text-anchor="middle">
             {pod.slug}
           </text>
+          {tech !== '' && ' '}
           {tech !== '' && (
             <text class="hint" x={x} y={r2(y - h / 2 - 0.35)} text-anchor="middle">
               {tech}
@@ -335,6 +345,7 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
               {kind}
             </tspan>
           )}
+          {name !== undefined && ' '}
           <tspan x={x} dy={name === undefined ? '-0.6em' : '1.25em'} data-t={name && `text:${name}`}>
             {name ?? kind}
           </tspan>
