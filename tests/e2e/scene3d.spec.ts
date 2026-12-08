@@ -981,51 +981,55 @@ test.describe('3D scene loader @dashboard', () => {
         await expect(echo(page, command)).toHaveCount(before + 1);
         expect(await roomOf(page)).toBe('asktrace');
       }
-      // A box too narrow for the floor backs the room's view out along the same line.
-      const wide = (await cameraOf(page)).distance;
-      await page.setViewportSize({ width: 1024, height: 1366 });
-      await expect.poll(async () => (await cameraOf(page)).distance).toBeGreaterThan(wide + 2);
-      // Wide again, but not the project's own 1280x800: on CI, WebKit took a return to that size (the page's
-      // innerWidth said 1280) without laying the page out again, so neither the window nor the canvas resized.
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await expect
-        .poll(async () => (await cameraOf(page)).distance)
-        .toBeCloseTo(wide, 1)
-        .catch(async (error: unknown) => {
-          // The page's own view of the box, and whether it still draws frames (the resize steps run with them).
-          const seen = await page.evaluate(async () => {
-            const frame = await Promise.race([
-              new Promise<string>((resolve) =>
-                requestAnimationFrame(() => {
-                  resolve('frame');
-                }),
-              ),
-              new Promise<string>((resolve) =>
-                setTimeout(() => {
-                  resolve('no frame in 1s');
-                }, 1000),
-              ),
-            ]);
-            const canvas = document.querySelector('[data-scene3d] canvas');
-            return {
-              inner: [innerWidth, innerHeight],
-              layout: [document.documentElement.clientWidth, document.documentElement.clientHeight],
-              canvas: [canvas?.clientWidth, canvas?.clientHeight],
-              visibility: document.visibilityState,
-              frame,
-              fits: window.__scene3d?.fits,
-            };
-          });
-          throw new Error(`The room's view kept its place; the page saw: ${JSON.stringify(seen)}`, {
-            cause: error,
-          });
-        });
       await page.keyboard.press('Escape');
       await expect.poll(() => roomOf(page)).toBeUndefined();
       await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
       await arrived(page);
       expect((await cameraOf(page)).distance).toBeCloseTo(19, 1);
       await expect(labels(page).filter({ hasText: 'northeastern' })).toHaveCount(1);
+    });
+
+    // The room's view refits to the box, one resize per page: on CI, WebKit has taken a second resize (back
+    // from a tall box) without laying the page out again, so no resize reached the page (tests/e2e/CLAUDE.md).
+    /** The room's view at 1280x800 (its position and target, as the test above checks). */
+    const WIDE_ROOM = Math.hypot(10 - 1.3, 15);
+    /** Polls the camera's distance; a failure says which resizes and refits the page saw. */
+    const roomDistance = (page: Page) => {
+      const poll = expect.poll(async () => (await cameraOf(page)).distance);
+      const explain = async (error: unknown) => {
+        const fits = await page.evaluate(() => window.__scene3d?.fits);
+        throw new Error(`The room's view did not refit; the page saw: ${JSON.stringify(fits)}`, {
+          cause: error,
+        });
+      };
+      return {
+        above: (least: number) => poll.toBeGreaterThan(least).catch(explain),
+        near: (distance: number) => poll.toBeCloseTo(distance, 1).catch(explain),
+      };
+    };
+    const enterRoom = async (page: Page) => {
+      await run(page, 'kubectl exec -it asktrace -- sh');
+      await expect.poll(() => roomOf(page)).toBe('asktrace');
+      await arrived(page);
+    };
+
+    test("backs the room's view out along the same line when the box is too narrow for the floor", async ({
+      page,
+    }) => {
+      await drawn(page);
+      await enterRoom(page);
+      const wide = (await cameraOf(page)).distance;
+      expect(wide).toBeCloseTo(WIDE_ROOM, 1);
+      await page.setViewportSize({ width: 1024, height: 1366 });
+      await roomDistance(page).above(wide + 2);
+    });
+
+    test("brings the room's view back in when the box widens", async ({ page }) => {
+      await drawn(page, { width: 1024, height: 1366 });
+      await enterRoom(page);
+      expect((await cameraOf(page)).distance).toBeGreaterThan(WIDE_ROOM + 2);
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await roomDistance(page).near(WIDE_ROOM);
     });
 
     test('steps inside on a double click on a pod, not on a control plane component', async ({ page }) => {

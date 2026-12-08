@@ -63,8 +63,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 - Mumbai's two award markers sit on its node's back edge; on the 2D maps their triangles cross the outline.
 - #189: on phones the 2D map once stayed over the 3D scene after a screen change during load. Not reproduced
   locally or on #192's preview; open, with what to capture next time on the issue.
-- CI's WebKit: a return to the project's 1280x800 viewport gets no layout, and its ResizeObserver can miss a
-  canvas resize, so the 3D scene also refits on window resize and when a frame finds a new size. The room
-  test prints `__scene3d.fits` on failure. Flaky e2e: #196 (paging at 1024x700), #197 (contact form).
+- CI's WebKit can take a second `setViewportSize` in one page without laying it out (no resize event, no
+  ResizeObserver), so e2e tests resize once per page (tests/e2e/CLAUDE.md). The room's refit tests print
+  `__scene3d.fits` on failure. Flaky e2e: #196 (paging at 1024x700), #197 (contact form).
 - PR previews serve only the root `404.html`. Scorecard: 8 expected findings. README screenshot: Stage 3.
   Eight chips make two rows at 1280 and 1024, as the concept's ten do.
