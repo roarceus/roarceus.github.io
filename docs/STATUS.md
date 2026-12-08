@@ -9,7 +9,8 @@ cluster on in production (ADR 0009) and release PR #112 shipped it. Plan:
 [`plans/stage-4.md`](plans/stage-4.md) (what each PR shipped);
 [milestone](https://github.com/roarceus/roarceus.github.io/milestone/5). Flags: `clusterDashboard`,
 `cluster3d`, `bootSequence`, `podInterior` default on; `fixtures` and `chaosMode` stay off.
-**Stage 5 (Polish, v0.6.0) is next and not planned yet;** #202 (WebKit SEO flake) goes first.
+#202 (WebKit SEO flake) was fixed by #203. **Stage 5 (Polish, v0.6.0) is being planned** in
+[`plans/stage-5.md`](plans/stage-5.md) (#212).
 
 - **Shipped (about 40 PRs, #110 to #201):** the content model and 2D map (4a), the lazy 3D scene,
   picking, labels, packets, and glides (4b, 4c), the concept as the design (ADR 0007: P1 to P7, the
@@ -25,8 +26,8 @@ cluster on in production (ADR 0009) and release PR #112 shipped it. Plan:
 
 ## Next steps
 
-1. #202 (this PR), then plan Stage 5 (SPEC §11): transitions, states, OG images, and removing the four
-   cluster flags and `HomeHero` (ADR 0009 follow-up). Milestone holds #189, #196, #197, #202.
+1. Stage 5 plan (#212, this PR) for my approval: flags and `HomeHero` out (#204), #196, #197, #189,
+   states (#205, #206), transitions (#207, #208), share cards (#209, #210), sign-off (#211).
 2. Stage 6: #152 to #155, behind `chaosMode`. Open from Stage 4: #189, #196, #197 (Known issues).
 3. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
@@ -70,7 +71,6 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 - #189: on phones the 2D map once stayed over the 3D scene after a screen change during load. Not reproduced
   locally or on #192's preview; open, with what to capture next time on the issue.
 - CI's WebKit can skip laying out a second `setViewportSize`, so e2e resizes once per page and polls
-  frame state (tests/e2e/CLAUDE.md). Flaky e2e: #196 (paging at 1024x700), #197 (contact form), #202
-  (WebKit iPad SEO test left `/` before the data file loaded; fixed in this PR).
+  frame state (tests/e2e/CLAUDE.md). Flaky e2e: #196 (paging at 1024x700), #197 (contact form).
 - PR previews serve only the root `404.html`. Scorecard: 8 expected findings. Eight chips make two rows
   at 1280 and 1024, as the concept's ten do. Firefox doesn't launch locally (`spawn UNKNOWN`); CI runs it.
