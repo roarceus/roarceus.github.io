@@ -10,6 +10,7 @@ import {
   HOME_DISTANCE,
   homeView,
   phoneHome,
+  roomViews,
   setLens,
   shiftView,
 } from './camera';
@@ -187,4 +188,45 @@ describe('focusView', () => {
     const view = focusView(new Vector3(0, 2, 30), new Vector3(), new Vector3(4, 0, 0), 'node');
     expect(view.position.y).toBeCloseTo(24 * 0.45);
   });
+});
+
+describe('roomViews', () => {
+  it("steps in to the pod at 3.2, keeping the angle (the concept's dive)", () => {
+    const { approach } = roomViews(
+      new Vector3(-2, 27, 33),
+      new Vector3(-2, 0, -2),
+      new Vector3(6, 1, -4),
+      1.6,
+    );
+    expect(approach.target.toArray()).toEqual([6, 1, -4]);
+    expect(approach.position.distanceTo(approach.target)).toBeCloseTo(3.2);
+  });
+
+  it('then backs out from (0, 3, 4) to (0, 10, 15), looking at the container', () => {
+    const { from, to } = roomViews(new Vector3(), new Vector3(0, 0, -1), new Vector3(), 1.6);
+    expect(from.position.toArray()).toEqual([0, 3, 4]);
+    expect(to.position.toArray()).toEqual([0, 10, 15]);
+    expect(from.target.toArray()).toEqual([0, 1.3, 0]);
+    expect(to.target.toArray()).toEqual([0, 1.3, 0]);
+  });
+
+  it.each([0.5, 0.75])(
+    'backs out further in a narrow box (%s), until the whole floor fits across',
+    (aspect) => {
+      const { to } = roomViews(new Vector3(), new Vector3(0, 0, -1), new Vector3(), aspect);
+      const camera = new PerspectiveCamera();
+      setLens(camera, aspect, HOME_DISTANCE);
+      camera.position.copy(to.position);
+      camera.lookAt(to.target);
+      camera.updateMatrixWorld();
+      const corners = Array.from({ length: 6 }, (_, i) => {
+        const angle = (i * Math.PI) / 3;
+        return new Vector3(8 * Math.sin(angle), 0, 8 * Math.cos(angle)).project(camera);
+      });
+      expect(Math.max(...corners.map((corner) => Math.abs(corner.x)))).toBeLessThanOrEqual(0.95);
+      // Along the same line as the concept's view.
+      const direction = to.position.clone().sub(to.target).normalize();
+      expect(direction.distanceTo(new Vector3(0, 8.7, 15).normalize())).toBeCloseTo(0);
+    },
+  );
 });

@@ -354,6 +354,31 @@ test.describe('3D scene loader @dashboard', () => {
     return stage;
   }
 
+  /**
+   * `drawn` on a clock that stands still from the first script on: only this steps it, a frame at a
+   * time, until the scene has drawn. Whatever runs on the clock (the boot's watch) has then barely
+   * started, however long a slow runner took to draw, and no pause has to race a busy page.
+   */
+  async function drawnOnPausedClock(page: Page) {
+    await page.clock.install({ time: 0 });
+    await page.clock.pauseAt(1000);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('./');
+    const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
+    test.skip(!webgl2, 'this browser has no WebGL2 here');
+    const stage = page.getByRole('region', { name: 'Cluster map' });
+    await expect
+      .poll(
+        async () => {
+          await page.clock.runFor(16);
+          return stage.getAttribute('data-scene3d');
+        },
+        { intervals: [0] },
+      )
+      .toBe('ready');
+    return stage;
+  }
+
   const screenOf = async (page: Page, key: string) => {
     const point = await page.evaluate((k) => window.__scene3d?.screen?.(k), key);
     if (!point) throw new Error(`${key} is not in the scene`);
@@ -904,6 +929,204 @@ test.describe('3D scene loader @dashboard', () => {
     await expect(stage.locator('[data-scene-labels]')).toHaveCount(0);
   });
 
+  test.describe('the pod room (#191)', () => {
+    const roomOf = (page: Page) => page.evaluate(() => window.__scene3d?.room?.());
+    const labels = (page: Page) => page.locator('[data-scene-labels] [data-label]:not([data-hidden])');
+    const ROOM = {
+      'room:container': 'kubectl describe pod asktrace',
+      'room:configmap': 'kubectl get configmap asktrace-config -o yaml',
+      'room:secret': 'kubectl get secret asktrace-story -o yaml',
+      'room:service': 'kubectl describe svc asktrace',
+      'room:events': 'kubectl get events --for pod/asktrace',
+    };
+
+    test("steps inside from the scene's button, runs what each object runs, and leaves to the pod", async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      const stage = await drawn(page);
+      await expect(stage.getByRole('button', { name: /^Step inside/ })).toHaveCount(0);
+      await run(page, 'kubectl describe pod asktrace');
+      await stage.getByRole('button', { name: 'Step inside asktrace' }).click();
+      await expect(echo(page, 'kubectl exec -it asktrace -- sh')).toHaveCount(1);
+      await expect.poll(() => roomOf(page)).toBe('asktrace');
+      await arrived(page);
+      const camera = await cameraOf(page);
+      expect(camera.position.map((n) => Math.round(n * 10) / 10)).toEqual([0, 10, 15]);
+      expect(camera.target.map((n) => Math.round(n * 10) / 10)).toEqual([0, 1.3, 0]);
+      // No button inside, every object labelled, and the keyboard list is the room's.
+      await expect(stage.getByRole('button', { name: /^Step inside/ })).toHaveCount(0);
+      await expect(labels(page)).toHaveText(
+        [
+          'container: main',
+          'ConfigMap asktrace-config',
+          'Secret asktrace-story',
+          'Service asktrace',
+          'Events',
+        ],
+        { useInnerText: true },
+      );
+      await expect(stage.getByRole('toolbar', { name: 'Scene objects' }).getByRole('button')).toHaveText([
+        'container/main',
+        'configmap/asktrace-config',
+        'secret/asktrace-story',
+        'svc/asktrace',
+        'events',
+      ]);
+      for (const [key, command] of Object.entries(ROOM)) {
+        // The container's describe ran once already, to select the pod.
+        const before = await echo(page, command).count();
+        const at = await screenOf(page, key);
+        await page.mouse.click(at.x, at.y);
+        await expect(echo(page, command)).toHaveCount(before + 1);
+        expect(await roomOf(page)).toBe('asktrace');
+      }
+      await page.keyboard.press('Escape');
+      await expect.poll(() => roomOf(page)).toBeUndefined();
+      await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
+      await arrived(page);
+      expect((await cameraOf(page)).distance).toBeCloseTo(19, 1);
+      await expect(labels(page).filter({ hasText: 'northeastern' })).toHaveCount(1);
+    });
+
+    // The room's view refits to the box, one resize per page: on CI, WebKit has taken a second resize (back
+    // from a tall box) without laying the page out again, so no resize reached the page (tests/e2e/CLAUDE.md).
+    /** The room's view at 1280x800 (its position and target, as the test above checks). */
+    const WIDE_ROOM = Math.hypot(10 - 1.3, 15);
+    /** Polls the camera's distance; a failure says which resizes and refits the page saw. */
+    const roomDistance = (page: Page) => {
+      const poll = expect.poll(async () => (await cameraOf(page)).distance);
+      const explain = async (error: unknown) => {
+        const fits = await page.evaluate(() => window.__scene3d?.fits);
+        throw new Error(`The room's view did not refit; the page saw: ${JSON.stringify(fits)}`, {
+          cause: error,
+        });
+      };
+      return {
+        above: (least: number) => poll.toBeGreaterThan(least).catch(explain),
+        near: (distance: number) => poll.toBeCloseTo(distance, 1).catch(explain),
+      };
+    };
+    const enterRoom = async (page: Page) => {
+      await run(page, 'kubectl exec -it asktrace -- sh');
+      await expect.poll(() => roomOf(page)).toBe('asktrace');
+      await arrived(page);
+    };
+
+    test("backs the room's view out along the same line when the box is too narrow for the floor", async ({
+      page,
+    }) => {
+      await drawn(page);
+      await enterRoom(page);
+      const wide = (await cameraOf(page)).distance;
+      expect(wide).toBeCloseTo(WIDE_ROOM, 1);
+      await page.setViewportSize({ width: 1024, height: 1366 });
+      await roomDistance(page).above(wide + 2);
+    });
+
+    test("brings the room's view back in when the box widens", async ({ page }) => {
+      await drawn(page, { width: 1024, height: 1366 });
+      await enterRoom(page);
+      expect((await cameraOf(page)).distance).toBeGreaterThan(WIDE_ROOM + 2);
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await roomDistance(page).near(WIDE_ROOM);
+    });
+
+    test('steps inside on a double click on a pod, not on a control plane component', async ({ page }) => {
+      await drawn(page);
+      const pod = await screenOf(page, 'pod:huskyhub');
+      await page.mouse.dblclick(pod.x, pod.y);
+      await expect(echo(page, 'kubectl exec -it huskyhub -- sh')).toHaveCount(1);
+      await expect.poll(() => roomOf(page)).toBe('huskyhub');
+      await run(page, 'exit');
+      await expect.poll(() => roomOf(page)).toBeUndefined();
+      // A control plane component is no project pod: two clicks describe it twice.
+      await page.keyboard.press('Escape');
+      await arrived(page);
+      const etcd = await screenOf(page, 'component:etcd-control-plane');
+      await page.mouse.dblclick(etcd.x, etcd.y);
+      await expect(echo(page, 'kubectl describe pod etcd-control-plane -n kube-system')).toHaveCount(2);
+      expect(await roomOf(page)).toBeUndefined();
+    });
+
+    test('cuts in and out under reduced motion, with nothing turning or flowing', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await drawn(page);
+      await countMotion(page);
+      await run(page, 'kubectl exec -it asktrace -- sh');
+      await expect.poll(() => roomOf(page)).toBe('asktrace');
+      expect((await cameraOf(page)).position.map((n) => Math.round(n * 10) / 10)).toEqual([0, 10, 15]);
+      await run(page, 'kubectl get configmap asktrace-config -o yaml');
+      await expect(echo(page, 'kubectl get configmap asktrace-config -o yaml')).toHaveCount(1);
+      await run(page, 'exit');
+      await expect.poll(() => roomOf(page)).toBeUndefined();
+      await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(19, 1);
+      expect(await movingFrames(page)).toBe(0);
+    });
+
+    test('leaves by a crumb or any other command, for what that command shows', async ({ page }) => {
+      await drawn(page);
+      await run(page, 'kubectl exec -it asktrace -- sh');
+      await expect.poll(() => roomOf(page)).toBe('asktrace');
+      await page
+        .getByRole('navigation', { name: 'Where you are' })
+        .getByRole('button', { name: 'northeastern' })
+        .click();
+      await expect.poll(() => roomOf(page)).toBeUndefined();
+      await expect.poll(async () => (await sceneState(page))?.selected).toBe('node:northeastern');
+      await run(page, 'kubectl exec -it safehaven -- sh');
+      await expect.poll(() => roomOf(page)).toBe('safehaven');
+      await run(page, 'kubectl get nodes');
+      await expect.poll(() => roomOf(page)).toBeUndefined();
+      // The cluster is back, and its objects take clicks again.
+      const pod = await screenOf(page, 'pod:asktrace');
+      await page.mouse.click(pod.x, pod.y);
+      await expect(echo(page, 'kubectl describe pod asktrace')).toHaveCount(1);
+    });
+
+    test('fills a phone with the room; a tap opens its details, and Leave goes back', async ({ page }) => {
+      await drawn(page, { width: 375, height: 667 });
+      const pod = await screenOf(page, 'pod:asktrace');
+      await page.mouse.click(pod.x, pod.y);
+      const step = page.getByRole('button', { name: 'Step inside asktrace', exact: true });
+      const box = await step.boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(36);
+      // The button's hit area reaches 44px, as the skip button's does.
+      const hit = await step.evaluate((button) => {
+        const after = getComputedStyle(button, '::after');
+        return button.getBoundingClientRect().height - 2 * parseFloat(after.top);
+      });
+      expect(hit).toBeGreaterThanOrEqual(MIN_TARGET);
+      await step.press('Enter');
+      await expect.poll(() => roomOf(page)).toBe('asktrace');
+      // From the keyboard, focus goes on to the room's object list as the button goes.
+      await expect(
+        page.getByRole('toolbar', { name: 'Scene objects' }).getByRole('button').first(),
+      ).toBeFocused();
+      await details(page).getByRole('button', { name: 'Close' }).click();
+      await expect(details(page)).toBeHidden();
+      await expect(labels(page)).toHaveText(['container: main', 'ConfigMap', 'Secret', 'Service', 'Events'], {
+        useInnerText: true,
+      });
+      // The floor fits across.
+      const canvas = await page.locator('[data-scene3d] canvas').boundingBox();
+      const left = await screenOf(page, 'room:configmap');
+      const right = await screenOf(page, 'room:secret');
+      if (!canvas) throw new Error('no canvas');
+      expect(left.x).toBeGreaterThan(canvas.x);
+      expect(right.x).toBeLessThan(canvas.x + canvas.width);
+      const secret = await screenOf(page, 'room:secret');
+      await page.mouse.click(secret.x, secret.y);
+      await expect(details(page)).toBeVisible();
+      await expect(details(page).getByRole('heading', { name: 'Secret: the story' })).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+      await details(page).getByRole('button', { name: 'Close' }).click();
+      await page.getByRole('button', { name: 'Leave pod/asktrace' }).click();
+      await expect.poll(() => roomOf(page)).toBeUndefined();
+      await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
+    });
+  });
+
   test.describe('the boot', () => {
     const log = (page: Page) => page.getByRole('log', { name: 'Terminal output' });
     const skip = (page: Page) => page.getByRole('button', { name: 'Skip boot' });
@@ -947,16 +1170,15 @@ test.describe('3D scene loader @dashboard', () => {
     });
 
     test('adds one watch line every 400ms, keeping the last five', async ({ page }) => {
-      await page.clock.install();
-      await drawn(page);
+      await drawnOnPausedClock(page);
       await expect(echo(page, 'kubectl get nodes --watch')).toBeVisible();
-      await pauseSoon(page, 100);
-      // Time moves in 10ms steps, and each new line's arrival is noted (the terminal draws on the clock
-      // too, a little after each tick).
+      // Time moves in 50ms steps, and each new line's arrival is noted (the terminal draws on the clock
+      // too, a little after each tick). Only these steps move time, so the scene's frames (drawn in
+      // software on CI) stay few enough for the test's time limit.
       const arrivals: { at: number; names: string[] }[] = [];
       let shown = await watched(page);
-      for (let at = 0; at <= 2000; at += 10) {
-        await page.clock.runFor(10);
+      for (let at = 0; at <= 2000; at += 50) {
+        await page.clock.runFor(50);
         // React renders in a real-time task (a MessageChannel the fake clock leaves alone): let the one it
         // queued run first, or a loaded runner reads the log before the new line and notes it a step late.
         await page.evaluate(
@@ -999,7 +1221,8 @@ test.describe('3D scene loader @dashboard', () => {
       await page.keyboard.press('Enter');
       await expect(skip(page)).toHaveCount(0);
       await expect(closing(page)).toBeVisible();
-      expect(await bootTime(page)).toBe(4);
+      // The scene finishes rising on its next frame, which on a slow runner comes after the closing lines.
+      await expect.poll(() => bootTime(page)).toBe(4);
       await expect(
         page.getByRole('toolbar', { name: 'Scene objects' }).getByRole('button').first(),
       ).toBeFocused();
@@ -1008,9 +1231,7 @@ test.describe('3D scene loader @dashboard', () => {
 
     test('skips with a mouse click on Skip boot, leaving the object list closed', async ({ page }) => {
       // Time stands still for the click: on a slow runner the boot could end mid-click and take the button.
-      await page.clock.install();
-      await drawn(page);
-      await pauseSoon(page, 100);
+      await drawnOnPausedClock(page);
       await skip(page).click();
       await page.clock.resume();
       await expect(closing(page)).toBeVisible();
@@ -1155,7 +1376,9 @@ test.describe('3D scene loader @dashboard', () => {
     });
 
     test('shows the map after 6 seconds if 3D never arrives', async ({ page }) => {
-      await page.clock.install();
+      // Paused from the start, so only runFor moves time: a running clock also counts the page's load.
+      await page.clock.install({ time: 0 });
+      await page.clock.pauseAt(1000);
       // The chunk is asked for and never answered.
       await page.route(SCENE_CHUNK, () => undefined);
       await page.setViewportSize({ width: 1280, height: 800 });

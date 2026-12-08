@@ -34,6 +34,10 @@ const TONES: Record<LabelItem['tone'], string> = {
   component: 'border-(--scene-tag-component) text-label text-accent-soft',
   certificate: 'border-(--scene-tag-gold) text-tag text-gold',
   achievement: 'border-(--scene-tag-gold) text-tag text-gold',
+  cfg: 'border-(--scene-tag-cfg) text-label text-cfg',
+  sec: 'border-(--scene-tag-sec) text-label text-sec',
+  svc: 'border-border-strong text-label text-accent-soft',
+  evt: 'border-border-strong text-label text-text-muted',
   pod: 'border-border-strong text-label text-text data-[look=selected]:rounded-md data-[look=selected]:border-accent data-[look=selected]:bg-surface-2 data-[look=selected]:px-2.5 data-[look=selected]:py-1.5 data-[look=selected]:text-panel data-[look=selected]:font-normal data-[look=selected]:text-accent-soft',
 };
 

@@ -31,6 +31,13 @@ const TOKENS = {
   edgeSelected: 'scene-edge-selected',
   componentSelected: 'scene-component-selected',
   accent: 'accent-soft',
+  /** Inside a pod (#191): the ConfigMap, the Secret and its padlock, the Events, the floor and walls. */
+  cfg: 'cfg',
+  sec: 'sec',
+  lock: 'scene-lock',
+  events: 'scene-events',
+  roomFloor: 'scene-room-floor',
+  roomWall: 'scene-room-wall',
 } as const;
 
 /** CSS color strings, one per scene part. */

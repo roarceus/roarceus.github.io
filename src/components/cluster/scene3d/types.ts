@@ -28,6 +28,19 @@ interface SceneMemory {
   freed: Memory;
 }
 
+/** A resize the scene saw (test hook): its canvas size and, when the scene refit, what it knew then. */
+export interface SceneFit {
+  at: number;
+  /** What asked: the canvas's observer, the scene's start, or its first draw. */
+  by: 'canvas' | 'start' | 'draw';
+  width: number;
+  height: number;
+  /** Absent when no scene was running to refit. */
+  room?: boolean;
+  roomAtView?: boolean;
+  dragging?: boolean;
+}
+
 declare global {
   interface Window {
     /** Test-only, in the `fixtures` build: set before the page loads, phones draw 3D in software too. */
@@ -37,6 +50,8 @@ declare global {
       start: () => void;
       stop: () => void;
       memory: SceneMemory[];
+      /** The last resizes and refits, oldest first, for a failing refit test to print (#191). */
+      fits: SceneFit[];
       /** What the adapter shows (Task 7b), set while a scene is drawn. */
       state?: () => {
         selected: string | undefined;
@@ -45,6 +60,8 @@ declare global {
         lit: string[];
       };
       /** Where an object's center is on the page, in client pixels (Task 8a). */
+      /** Inside a pod (#191): its slug once the room shows. */
+      room?: () => string | undefined;
       screen?: (key: string) => { x: number; y: number } | undefined;
       /** The camera against its target (Task 8a): distance, polar angle from straight up, and limits. */
       camera?: () => {

@@ -38,13 +38,17 @@ const home = readFileSync(join(dashboard, 'index.html'), 'utf8');
 const island = collectGraph(islandEntries(home), reader(dashboard)).filter(
   (url) => !/\/react-runtime\./.test(url),
 );
+const atStartup = startupGraph(dashboard, 'index.html');
+// The lazy 3D scene (stage-4 Task 6): three.js and our scene code, beyond what startup loads.
+const scene = lazyGraph(atStartup, /\/Scene3D\./, reader(dashboard));
 const measured = {
   islandBytes: sum(dashboard, island),
   startupBytes: startup(dashboard, 'index.html'),
-  // The lazy 3D scene (stage-4 Task 6): three.js and our scene code, beyond what startup loads.
-  sceneBytes: sum(
+  sceneBytes: sum(dashboard, scene),
+  // The pod room (#191), which the scene loads on a step inside, beyond the scene and startup.
+  roomBytes: sum(
     dashboard,
-    lazyGraph(startupGraph(dashboard, 'index.html'), /\/Scene3D\./, reader(dashboard)),
+    lazyGraph(scene, /\/room\./, reader(dashboard)).filter((url) => !atStartup.includes(url)),
   ),
   pages: Object.fromEntries(['index.html', 'plain/index.html'].map((page) => [page, startup(prod, page)])),
 };
@@ -59,6 +63,7 @@ const rows = [
   ['Dashboard island code (no React runtime)', measured.islandBytes, budgets.islandBytes],
   ['Dashboard startup, all scripts', measured.startupBytes, budgets.startupBytes],
   ['3D scene chunk (lazy)', measured.sceneBytes, budgets.sceneBytes],
+  ['3D room chunk (lazy)', measured.roomBytes, budgets.roomBytes],
   ...Object.entries(measured.pages).map(([page, bytes]) => [
     `Production ${page}`,
     bytes,

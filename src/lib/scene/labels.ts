@@ -10,7 +10,18 @@ export interface LabelItem {
   /** The object key (`pod:asktrace`), or the layout label's id for labels with no object. */
   key: string;
   text: string;
-  tone: 'node' | 'cordoned' | 'component' | 'certificate' | 'pod' | 'achievement';
+  tone:
+    | 'node'
+    | 'cordoned'
+    | 'component'
+    | 'certificate'
+    | 'pod'
+    | 'achievement'
+    // Inside a pod (#191): the ConfigMap, Secret, Service, and Events.
+    | 'cfg'
+    | 'sec'
+    | 'svc'
+    | 'evt';
   /** Which label keeps its place when two would overlap, lowest first; undefined: not always shown. */
   rank: number | undefined;
   /** A pod's phase, for the floating label while it's selected. */

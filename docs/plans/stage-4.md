@@ -714,9 +714,26 @@ P9b (#190, this branch): the 2D room.
       tile targets on phones (island +288 bytes, 27312 of 28907).
 - [x] **E2e:** enter by `exec`, click each tile (keyboard too), leave; both maps (`webgl: false`), phones.
 - [x] **minimatch:** refresh the lockfile so only 11.0.10 is left (GHSA-3924-r96c-gp9w); own commit.
-- [ ] **Verify:** `pnpm check`, e2e, widths 320 to 2560, budgets, README, gap audit.
+- [x] **Verify:** `pnpm check`, e2e, widths 320 to 2560, budgets, README, gap audit (shipped in #193).
 
-P9c (#191): the 3D room, the scene's Step inside, double click.
+P9c (#191, this branch): the 3D room, the scene's Step inside, double click.
+
+- [x] **Design:** states per size, motion, and the budget plan approved (2026-12-07). Step inside sits at the
+      scene's top right (44px on phones); leaving puts the camera above the pod and lets the selection glide
+      (`exit` selects the pod: out to 19); the room is a lazy chunk with its own budget line.
+- [x] **Room data (TDD):** `lib/scene/room.ts`: spots, sizes, labels, commands, link curves, and the views;
+      `ClusterMap.astro` reads its tile spots from it.
+- [x] **Room build (TDD):** `scene3d/room.ts`, lazy: floor, walls, container in its phase color,
+      ConfigMap, Secret (padlock, turning), Service (spinning), Events, dashed links and flowing dots; disposes
+      all it owns. `build.ts` puts the cluster in one group so it can hide.
+- [x] **Wiring:** `$insidePod` enters (700 ms to distance 3.2, then (0,3,4) to (0,10,15) over 1100 ms;
+      phones fitted) and leaves; picking swaps to the room; 350 ms double click; labels and the keyboard list
+      swap; no heartbeats or packets inside; reduced motion cuts and stops spin and dots.
+- [x] **Step inside:** the scene's button, cluster level, a selected pod with a node.
+- [x] **Budget:** the budget script follows the scene's dynamic imports; a "3D room chunk" line.
+- [x] **E2e:** 3D (swiftshader, phones): button, double click, each object, Esc, `exit`, crumbs, reduced
+      motion, widths.
+- [x] **Verify:** `pnpm check`, e2e, widths 320 to 2560, budgets, README, gap audit.
 
 ### Task 10: Interior commands and parser (#106)
 

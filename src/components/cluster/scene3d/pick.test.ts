@@ -9,7 +9,7 @@ import {
 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
-import { startPicking, type PickSurface } from './pick';
+import { doubleClicks, pickable, startPicking, type PickSurface } from './pick';
 
 import type { SceneObjects } from './build';
 
@@ -39,10 +39,11 @@ function setup() {
     getBoundingClientRect: () => ({ left: 10, top: 20, width: 100, height: 100 }),
     style: { cursor: '' },
   }) satisfies PickSurface;
-  const onPick = vi.fn<(key: string | undefined) => void>();
+  const onPick = vi.fn<(key: string | undefined, at: { x: number; y: number }) => void>();
   const onHover = vi.fn<(key: string | undefined) => void>();
-  const stop = startPicking(surface, camera, objects, { onPick, onHover });
-  return { surface, onPick, onHover, stop };
+  const targets = { keys: pickable(objects) };
+  const stop = startPicking(surface, camera, () => targets.keys, { onPick, onHover });
+  return { surface, onPick, onHover, stop, targets, pod };
 }
 
 const pointer = (type: string, clientX: number, clientY: number, button = 0, pointerId = 1) =>
@@ -54,16 +55,32 @@ function click(surface: EventTarget, from: [number, number], to = from) {
 }
 
 describe('startPicking', () => {
+  it('picks from the objects that show now: inside a pod, only the room', () => {
+    const { surface, onPick, targets, pod } = setup();
+    const container = new Mesh(box, material);
+    container.updateMatrixWorld();
+    targets.keys = new Map([[container, 'room:container']]);
+    click(surface, [60, 70]);
+    expect(onPick).toHaveBeenCalledExactlyOnceWith('room:container', expect.anything());
+    expect(pod.parent).toBeNull();
+  });
+
+  it('says where the click was, in the page', () => {
+    const { surface, onPick } = setup();
+    click(surface, [60, 70]);
+    expect(onPick).toHaveBeenCalledExactlyOnceWith('pod:asktrace', { x: 60, y: 70 });
+  });
+
   it('picks the object under a click', () => {
     const { surface, onPick } = setup();
     click(surface, [60, 70]);
-    expect(onPick).toHaveBeenCalledExactlyOnceWith('pod:asktrace');
+    expect(onPick).toHaveBeenCalledExactlyOnceWith('pod:asktrace', expect.anything());
   });
 
   it('counts a small wobble as a click', () => {
     const { surface, onPick } = setup();
     click(surface, [60, 70], [63, 73]);
-    expect(onPick).toHaveBeenCalledExactlyOnceWith('pod:asktrace');
+    expect(onPick).toHaveBeenCalledExactlyOnceWith('pod:asktrace', expect.anything());
   });
 
   it('ignores a drag', () => {
@@ -75,14 +92,14 @@ describe('startPicking', () => {
   it('reports a click on empty ground as no object', () => {
     const { surface, onPick } = setup();
     click(surface, [15, 25]);
-    expect(onPick).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(undefined, expect.anything());
   });
 
   it('finds the node from its platform mesh', () => {
     const { surface, onPick } = setup();
     // x = 3 at 10 units away with a 38 degree fov sits about 87% of the way to the right edge.
     click(surface, [10 + 50 + 0.87 * 50 * 0.99, 70]);
-    expect(onPick).toHaveBeenCalledExactlyOnceWith('node:mastercontrol');
+    expect(onPick).toHaveBeenCalledExactlyOnceWith('node:mastercontrol', expect.anything());
   });
 
   it('ignores other buttons and a pointer up without a pointer down', () => {
@@ -120,7 +137,7 @@ describe('startPicking', () => {
     expect(onPick).not.toHaveBeenCalled();
     // The next single tap picks again.
     click(surface, [60, 70]);
-    expect(onPick).toHaveBeenCalledExactlyOnceWith('pod:asktrace');
+    expect(onPick).toHaveBeenCalledExactlyOnceWith('pod:asktrace', expect.anything());
   });
 
   it('picks only on the pointer up of the pointer that went down', () => {
@@ -143,5 +160,33 @@ describe('startPicking', () => {
     stop();
     click(surface, [60, 70]);
     expect(onPick).not.toHaveBeenCalled();
+  });
+});
+
+describe('doubleClicks', () => {
+  const at = (x: number, y: number) => ({ x, y });
+
+  it('is a double click on the first object when the same spot is clicked again within 350 ms', () => {
+    const isDouble = doubleClicks();
+    expect(isDouble('pod:asktrace', 1000, at(50, 50))).toBeUndefined();
+    expect(isDouble('pod:asktrace', 1349, at(52, 49))).toBe('pod:asktrace');
+  });
+
+  it('keeps the first object when the camera moved it from under the second click', () => {
+    const isDouble = doubleClicks();
+    isDouble('pod:asktrace', 0, at(50, 50));
+    expect(isDouble('node:northeastern', 120, at(50, 50))).toBe('pod:asktrace');
+  });
+
+  it('is not one after 350 ms, somewhere else, on nothing, or for a third click', () => {
+    const isDouble = doubleClicks();
+    isDouble('pod:asktrace', 0, at(50, 50));
+    expect(isDouble('pod:asktrace', 350, at(50, 50))).toBeUndefined();
+    expect(isDouble('pod:asktrace', 400, at(80, 50))).toBeUndefined();
+    isDouble(undefined, 1000, at(10, 10));
+    expect(isDouble(undefined, 1010, at(10, 10))).toBeUndefined();
+    isDouble('pod:asktrace', 2000, at(50, 50));
+    expect(isDouble('pod:asktrace', 2100, at(50, 50))).toBe('pod:asktrace');
+    expect(isDouble('pod:asktrace', 2200, at(50, 50))).toBeUndefined();
   });
 });

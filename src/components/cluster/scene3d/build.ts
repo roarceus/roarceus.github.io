@@ -43,6 +43,8 @@ export function pickTier(caps: { maxSamples: number; maxTextureSize: number }, p
 
 export interface SceneObjects {
   scene: Scene;
+  /** Everything but the ground and the lights, which a pod's room keeps (#191). */
+  cluster: Group;
   /** The control plane's platform and kubelet; its components are in `components`. */
   controlPlane: Group;
   nodes: Map<string, Group>;
@@ -143,7 +145,7 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     for (const [x, z] of corners(radius)) {
       extent.push([at[0] + x, -PLATFORM_HEIGHT / 2, at[2] + z], [at[0] + x, PLATFORM_HEIGHT / 2, at[2] + z]);
     }
-    scene.add(group);
+    cluster.add(group);
     return group;
   }
 
@@ -165,6 +167,9 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30 });
   }
   scene.add(sun);
+  // Everything but the ground and the lights: a pod's room (#191) hides it.
+  const cluster = new Group();
+  scene.add(cluster);
 
   const kubeletShape = own(new CylinderGeometry(0.35, 0.35, 0.5, 6));
   /** `at` is relative to its platform. */
@@ -186,7 +191,7 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
       const points = [new Vector3(0, 0.45, 0), new Vector3(node.kubelet[0], 0.45, node.kubelet[2])];
       const link = new Line(own(new BufferGeometry().setFromPoints(points)), material.link);
       link.computeLineDistances();
-      scene.add(link);
+      cluster.add(link);
       links.push(link);
     }
   }
@@ -211,7 +216,7 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     mesh.position.set(...component.position);
     if (component.shape === 'torus') mesh.rotation.x = Math.PI / 2;
     mesh.castShadow = shadows;
-    scene.add(mesh);
+    cluster.add(mesh);
     components.set(component.name, mesh);
     extent.push([component.position[0], component.position[1] + 1.2, component.position[2]]);
   }
@@ -225,7 +230,7 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     mesh.scale.setScalar(pod.size);
     mesh.castShadow = shadows && !pod.faded;
     mesh.add(new LineSegments(podEdges, material.podEdge));
-    scene.add(mesh);
+    cluster.add(mesh);
     pods.set(pod.slug, mesh);
     extent.push([pod.position[0], pod.position[1] + pod.size / 2, pod.position[2]]);
   }
@@ -238,16 +243,17 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     mesh.position.set(...marker.position);
     if (marker.kind === 'certificate') mesh.rotation.x = Math.PI / 2;
     mesh.castShadow = shadows;
-    scene.add(mesh);
+    cluster.add(mesh);
     markers.set(`${marker.kind}:${marker.id}`, mesh);
   }
 
-  scene.add(grid(extent, own(new LineBasicMaterial({ color: palette.grid })), own));
+  cluster.add(grid(extent, own(new LineBasicMaterial({ color: palette.grid })), own));
   // Fog fades the ground's far edge; Scene3D sets its range from the camera distance.
   scene.fog = new Fog(palette.bg, 48, 90);
 
   return {
     scene,
+    cluster,
     controlPlane: controlPlaneGroup,
     nodes,
     components,
