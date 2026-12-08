@@ -78,9 +78,11 @@ test.describe('cluster dashboard @dashboard', () => {
 
   test('draws every kind of object on the map, cordoned eras included', async ({ page }) => {
     const stage = page.getByRole('region', { name: 'Cluster map' });
-    await expect(stage.getByRole('link', { name: 'node mumbai, cordoned, 6 pods' })).toBeVisible();
     await expect(
-      stage.getByRole('link', { name: /^pod asktrace, Completed, on northeastern$/ }),
+      stage.getByRole('link', { name: 'node mumbai, SchedulingDisabled, cordoned, 6 pods' }),
+    ).toBeVisible();
+    await expect(
+      stage.getByRole('link', { name: /^pod asktrace, Go, Python, Completed, on northeastern$/ }),
     ).toBeVisible();
     for (const name of ['kube-apiserver', 'etcd', 'kube-scheduler', 'kube-controller-manager']) {
       await expect(stage.getByRole('link', { name: `control plane component ${name}` })).toBeVisible();
