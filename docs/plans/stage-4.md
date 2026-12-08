@@ -800,5 +800,5 @@ Decided 2026-12-08, so v0.5.0 ships the cluster on the live site. Release PR #11
 - [x] **CI and release:** the data file check flips, one Lighthouse run on `/`, smoke checks out the
       deployed tag and always expects the dashboard, `pages["index.html"]` budget set.
 - [x] **README:** rewritten for v0.5.0 (cluster live, screenshots, features, diagram, flags, CI/CD).
-- [ ] **Verify:** `pnpm check`, e2e, budgets, Lighthouse, widths, smoke on the preview, self-review.
+- [x] **Verify:** `pnpm check`, e2e, budgets, Lighthouse, widths, smoke on the preview, self-review.
 - Commit `feat(cluster): turn the cluster on in production`.
