@@ -8,7 +8,8 @@ First response to a bad release (SPEC §10b Incidents): **roll back, then fix fo
 2. Actions → **Release** → **Run workflow** → branch **`main`** → `tag`: e.g. `v0.1.0` → Run.
    (CLI: `gh workflow run release.yml -R roarceus/roarceus.github.io -f tag=v0.1.0`.)
 3. The run validates the tag (`vX.Y.Z`, must exist), checks out that tag, rebuilds it with its own version
-   and commit, deploys it to `gh-pages` (keeping PR previews), and runs smoke tests against production.
+   and commit, deploys it to `gh-pages` (keeping PR previews), and runs that tag's own smoke tests against production
+   (so a tag from before v0.5.0 doesn't expect the cluster dashboard).
 4. Confirm the site shows the old version. The `smoke` job only passes once the live page reports it.
 
 The run must start from `main`: the `github-pages` environment only allows `main` and `gh-pages`.

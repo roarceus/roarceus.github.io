@@ -2,9 +2,9 @@
 
 - Local runs: `--workers=2` in the background, Chromium and WebKit (Firefox runs in CI). Read CI
   annotations for retries before calling a PR green.
-- `@dashboard` needs a build with
-  `PUBLIC_ENABLED_FLAGS=clusterDashboard,cluster3d,bootSequence,podInterior,fixtures` (`pnpm check`
-  rebuilds without flags). Only one `astro preview` at a time (`pnpm exec astro preview stop`).
+- `@dashboard` needs the fixtures build, `PUBLIC_ENABLED_FLAGS=fixtures` (the cluster flags are on by
+  default, ADR 0009; `pnpm check` rebuilds without `fixtures`). Untagged specs run on the production
+  build, which has the dashboard on `/` too. Only one `astro preview` at a time (`pnpm exec astro preview stop`).
 - Scope terminal text to `getByRole('log', { name: 'Terminal output' })`: the sr-only live region
   matches too. Playwright's `getByRole` matches substrings, so pass `exact: true`.
 - Call `finishLoading(page)` before leaving the dashboard. There are two 2D maps (wide and upright), so

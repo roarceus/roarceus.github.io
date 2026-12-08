@@ -5,7 +5,7 @@ import type { Locator, Page } from '@playwright/test';
 
 // `kubectl apply -f contact.yaml` on the dashboard (ADR 0005): the contact form opens in place, in the
 // details panel. Web3Forms is always mocked: tests must never send real messages (SPEC §10 Tests).
-// Needs PUBLIC_ENABLED_FLAGS=clusterDashboard (CI's dashboard job).
+// Runs on the fixtures build (`@dashboard`, CI's dashboard job).
 const ENDPOINT = 'https://api.web3forms.com/submit';
 const isMobile = (page: Page): boolean => (page.viewportSize()?.width ?? 1280) < 900;
 

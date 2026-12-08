@@ -58,10 +58,13 @@ describe('describe node', () => {
 });
 
 describe('describe pod', () => {
-  it('selects the pod and prints the concept one-liner, with no exec hint yet', async () => {
+  it('selects the pod and prints the concept one-liner, with the hint to step inside', async () => {
     const result = as(await exec('kubectl describe pod asktrace'), 'detail');
     expect(result.target).toEqual({ kind: 'pod', name: 'asktrace' });
-    expect(result.lines).toEqual([{ text: 'Name: asktrace   Node: northeastern   Status: Completed' }]);
+    expect(result.lines).toEqual([
+      { text: 'Name: asktrace   Node: northeastern   Status: Completed' },
+      { text: 'hint: kubectl exec -it asktrace -- sh to step inside', tone: 'warn' },
+    ]);
   });
 
   it('prints <none> for an unscheduled pod', async () => {

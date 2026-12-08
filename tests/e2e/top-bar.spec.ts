@@ -12,7 +12,7 @@ import type { Page } from '@playwright/test';
 // SPEC §4: the simple controls never hide behind interaction. Design doc §4.5.
 const PAGES = [
   { path: './', view: 'Plain view', viewHref: /\/plain\/$/ },
-  { path: 'plain/', view: 'Home', viewHref: /\/$/ },
+  { path: 'plain/', view: 'Cluster view', viewHref: /\/$/ },
   { path: 'projects/asktrace/', view: 'Plain view', viewHref: /\/plain\/$/ },
   { path: 'updates/', view: 'Plain view', viewHref: /\/plain\/$/ },
 ];

@@ -20,15 +20,21 @@ function sceneRequests(page: Page): string[] {
   return urls;
 }
 
+// The production build (ADR 0009): the 3D chunk loads on `/` and never on the plain view.
 test.describe('3D scene in production', () => {
-  test('never loads the 3D chunk', async ({ page }) => {
+  test('loads the 3D chunk on / only', async ({ page }) => {
     test.skip(!test.info().project.name.endsWith('-1280'), 'runs in the 1280px project');
+    // CI has no GPU.
+    await page.addInitScript(() => {
+      window.__software3d = true;
+    });
     const requested = sceneRequests(page);
-    for (const path of ['./', 'plain/']) {
-      await page.goto(path);
-      await page.waitForLoadState('networkidle');
-    }
+    await page.goto('plain/');
+    await page.waitForLoadState('networkidle');
     expect(requested).toEqual([]);
+    await page.goto('./');
+    await expect.poll(() => requested.length).toBeGreaterThan(0);
+    await finishLoading(page);
   });
 });
 

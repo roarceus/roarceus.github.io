@@ -1,36 +1,37 @@
-import { expectNoHorizontalOverflow, expectNoSeriousA11yViolations, expectTappable } from '../support/checks';
+import {
+  expectNoHorizontalOverflow,
+  expectNoSeriousA11yViolations,
+  expectTappable,
+  finishLoading,
+} from '../support/checks';
 import { expect, test } from '../support/fixtures';
 
-const SECTION_IDS = [
-  'experience',
-  'projects',
-  'skills',
-  'education',
-  'certifications',
-  'awards',
-  'updates',
-  'contact',
-];
-
+// `/` in the production build: the cluster dashboard, on by default from v0.5.0 (ADR 0009). The
+// dashboard's behavior is covered in dashboard.spec.ts on CI's `fixtures` build; these checks prove the
+// build that ships has it, and none of the test-only pages.
 test.describe('home', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('./');
   });
 
-  test('shows the hero, the build version, and the main actions', async ({ page }) => {
-    await expect(page).toHaveTitle(/Sohan Patil/);
-    const main = page.getByRole('main');
-    await expect(main.getByRole('heading', { level: 1, name: 'Sohan Patil' })).toBeVisible();
-    await expect(main.getByText('I build backend services')).toBeVisible();
-    await expect(page.getByTestId('build-version')).toHaveText(/^v\d+\.\d+\.\d+ \(\w+\)$/);
-    const actions = page.getByRole('group', { name: 'Main actions' });
-    await expectTappable(actions, 'View portfolio');
-    await expectTappable(actions, 'Resume');
-    await expectTappable(actions, 'Contact');
+  test.afterEach(async ({ page }) => {
+    await finishLoading(page);
   });
 
-  test('opens the plain view from View portfolio', async ({ page }) => {
-    await page.getByRole('main').getByRole('link', { name: 'View portfolio' }).click();
+  test('shows my name, the cluster map, and the plain view link', async ({ page }) => {
+    await expect(page).toHaveTitle(/Sohan Patil/);
+    // One h1 is displayed: in the top bar from 900px, over the map on phones.
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Sohan Patil' }).filter({ visible: true }),
+    ).toHaveCount(1);
+    // Whether it was built, not whether it is on screen: phones keep it hidden until cluster mode.
+    await expect(page.getByRole('region', { name: 'Cluster map', includeHidden: true })).toHaveCount(1);
+    const nav = page.getByRole('banner').getByRole('navigation', { name: 'Site' });
+    await expectTappable(nav, 'Plain view');
+  });
+
+  test('opens the plain view from the top bar', async ({ page }) => {
+    await page.getByRole('navigation', { name: 'Site' }).getByRole('link', { name: 'Plain view' }).click();
     await expect(page).toHaveURL(/\/plain\/$/);
     await expect(page.getByRole('heading', { level: 2, name: 'Experience', exact: true })).toBeVisible();
   });
@@ -43,13 +44,16 @@ test.describe('home', () => {
     expect(loaded).toEqual(expect.arrayContaining(['Inter Variable', 'JetBrains Mono Variable']));
   });
 
-  test('keeps the cluster dashboard off in production builds (flag off)', async ({ page }) => {
-    await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Launch cluster' })).toHaveCount(0);
+  test('preloads the terminal data file, which the build ships', async ({ page, request }) => {
+    const preload = page.locator('link[rel="preload"][as="fetch"]');
+    await expect(preload).toHaveCount(1);
+    const href = await preload.getAttribute('href');
+    expect(href).toMatch(/\/cluster\.\w+\.json$/);
+    expect((await request.get(href ?? '')).ok()).toBe(true);
   });
 
-  test('ships no terminal data file in production builds (flag off)', async ({ page }) => {
-    await expect(page.locator('link[rel="preload"][as="fetch"]')).toHaveCount(0);
+  test('ships none of the test-only fixture pages', async ({ request }) => {
+    expect((await request.get('fixtures/code-block/')).status()).toBe(404);
   });
 
   test('has no horizontal overflow', async ({ page }) => {
@@ -70,11 +74,15 @@ test.describe('home', () => {
 test.describe('home without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
-  test('still links to every plain view section', async ({ page }) => {
+  test('links the map and the top bar to the plain view', async ({ page }) => {
     await page.goto('./');
-    const sections = page.getByRole('navigation', { name: 'Portfolio sections' });
-    for (const id of SECTION_IDS) {
-      await expect(sections.locator(`a[href$="plain/#${id}"]`)).toHaveCount(1);
-    }
+    const stage = page.getByRole('region', { name: 'Cluster map' });
+    const href = (object: string) => stage.locator(`[data-object="${object}"]:visible`).getAttribute('href');
+    expect(await href('pod:asktrace')).toMatch(/\/projects\/asktrace\/$/);
+    expect(await href('node:mastercontrol')).toMatch(/\/plain\/#experience$/);
+    const nav = page.getByRole('navigation', { name: 'Site' });
+    expect(await nav.getByRole('link', { name: 'Plain view', exact: true }).getAttribute('href')).toMatch(
+      /\/plain\/$/,
+    );
   });
 });

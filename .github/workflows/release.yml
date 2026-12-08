@@ -125,8 +125,11 @@ jobs:
     permissions:
       contents: read
     steps:
+      # The smoke checks of the deployed tag, so a rollback to an older release checks what that release
+      # shipped (ADR 0009: the dashboard is on from v0.5.0).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.deploy.outputs.tag }}
           persist-credentials: false
       - uses: ./.github/actions/setup
       - name: Install Chromium
@@ -136,7 +139,6 @@ jobs:
           SMOKE_BASE_URL: https://roarceus.github.io/
           SMOKE_EXPECT_VERSION: ${{ needs.deploy.outputs.tag }}
           SMOKE_EXPECT_COMMIT: ${{ needs.deploy.outputs.commit }}
-          SMOKE_EXPECT_DASHBOARD: 'false'
         run: pnpm test:smoke
       - name: Upload report
         if: failure()

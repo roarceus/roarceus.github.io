@@ -1,6 +1,6 @@
 ---
-// `/` (SPEC §4, design doc §4.6). Production shows the pre-rendered hero until the cluster dashboard
-// is ready (flag `clusterDashboard`, off in production). With the flag on:
+// `/` (SPEC §4, design doc §4.6): the cluster dashboard (flag `clusterDashboard`, on by default from
+// v0.5.0, ADR 0009). With the flag off, the pre-rendered hero (`HomeHero`) instead. With it on:
 // - From 900px wide (the `desk` variant, ADR 0008): one screen, no page scroll, the concept's grid
 //   (inventory §8): the scene beside a 360px panel, the terminal full width underneath; the footer becomes a status
 //   line under the panel. The panes form one full-bleed grid split by 1px lines (#141): no gaps, no

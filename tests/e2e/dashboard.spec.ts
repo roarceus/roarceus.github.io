@@ -9,8 +9,8 @@ import { expect, test } from '../support/fixtures';
 
 import type { Locator, Page } from '@playwright/test';
 
-// The cluster dashboard shell on `/` (design doc §4.6). Runs only against a build with
-// PUBLIC_ENABLED_FLAGS=clusterDashboard (CI's dashboard job); the default e2e run skips @dashboard.
+// The cluster dashboard shell on `/` (design doc §4.6). Runs on the fixtures build
+// (PUBLIC_ENABLED_FLAGS=fixtures, CI's dashboard job); the default e2e run skips @dashboard.
 // These specs check the shell and the 2D map; the 3D scene has its own spec (scene3d.spec.ts), so here
 // WebGL is off and the map stays the view at every size.
 test.use({ webgl: false });

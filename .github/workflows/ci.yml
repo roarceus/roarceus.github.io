@@ -75,11 +75,11 @@ jobs:
       - name: Build
         run: pnpm build
 
-      - name: Build with the dashboard flag (design doc §4.8; never set for releases)
+      - name: Build with the test-only fixtures (ADR 0004; never set for releases)
         env:
-          # fixtures: test-only pages for the e2e CSP checks (ADR 0004). cluster3d: the lazy 3D scene
-          # (ADR 0006).
-          PUBLIC_ENABLED_FLAGS: clusterDashboard,cluster3d,bootSequence,podInterior,fixtures
+          # The production build plus `fixtures`: test pages for the e2e CSP checks and test hooks
+          # (ADR 0004). The cluster flags are on by default (ADR 0009).
+          PUBLIC_ENABLED_FLAGS: fixtures
         run: pnpm exec astro build --outDir dist-dashboard
 
       - name: Check the CSP of every built page (ADR 0004)
@@ -90,18 +90,18 @@ jobs:
 
       - name: Check the terminal data file size (stage-3 design §5.1, under 30 KB gzipped)
         run: |
-          file=$(ls dist-dashboard/cluster.*.json)
+          # The production build ships it from v0.5.0 (ADR 0009); `ls` fails the step if it's missing.
+          file=$(ls dist/cluster.*.json)
           size=$(gzip -9 -c "$file" | wc -c)
           echo "Terminal data file: $(basename "$file"), ${size} bytes gzipped (limit 30720)" | tee -a "$GITHUB_STEP_SUMMARY"
           if [ "$size" -gt 30720 ]; then echo "::error::$file is over the 30 KB gzipped budget"; exit 1; fi
-          if ls dist/cluster.*.json >/dev/null 2>&1; then echo "::error::the production build must not ship cluster.*.json"; exit 1; fi
 
       - name: Build under a preview base path and check every reference and the CSP
         env:
           BASE_PATH: /pr-preview/pr-0/
         run: |
-          # Once as production ships, once with the dashboard flag as previews ship.
-          for flags in "" clusterDashboard,cluster3d,bootSequence,podInterior,fixtures; do
+          # Once as production and previews ship, once with the test-only fixtures.
+          for flags in "" fixtures; do
             PUBLIC_ENABLED_FLAGS="$flags" pnpm exec astro build --outDir dist-base-check
             node .github/scripts/check-csp.mjs dist-base-check
             bad=$(grep -rhoE '(href|src|action)="/[^"]*"|url\(/[^)]*\)' dist-base-check --include='*.html' --include='*.css' \
@@ -150,7 +150,8 @@ jobs:
       - name: Install ${{ matrix.engine }}
         run: pnpm exec playwright install --with-deps ${{ matrix.engine }}
       - name: Playwright + axe
-        # The production build; the dashboard specs run in e2e-dashboard.
+        # The production build (the dashboard is on, ADR 0009); specs that need the fixtures build run
+        # in e2e-dashboard.
         run: pnpm exec playwright test tests/e2e --project="${{ matrix.engine }}-*" --grep-invert @dashboard
 
       - name: Upload report
@@ -163,7 +164,7 @@ jobs:
             test-results/
           retention-days: 14
 
-  # The cluster dashboard shell, built with its flag on (design doc §4.8).
+  # The dashboard specs, on the production build plus the test-only fixtures (ADR 0004, ADR 0009).
   e2e-dashboard:
     name: e2e dashboard (${{ matrix.engine }})
     needs: build
@@ -217,14 +218,9 @@ jobs:
           name: dist
           path: dist/
 
+      # The production build, the dashboard on / included (ADR 0009).
       - name: Lighthouse CI (mobile budgets)
         run: pnpm lhci
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: dist-dashboard
-          path: dist-dashboard/
-      - name: Lighthouse CI on the dashboard build (/)
-        run: pnpm exec lhci autorun --collect.staticDistDir=./dist-dashboard --collect.url=http://localhost/index.html
       - name: Upload Lighthouse reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

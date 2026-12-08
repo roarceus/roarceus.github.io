@@ -118,6 +118,7 @@ describe('panelView objects (inventory §3)', () => {
         { label: 'skill=go', run: 'kubectl get pods -l skill=go' },
         { label: 'skill=kafka', run: 'kubectl get pods -l skill=kafka' },
       ],
+      step: 'kubectl exec -it asktrace -- sh',
     });
   });
 

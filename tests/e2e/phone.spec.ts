@@ -8,8 +8,8 @@ import { expect, test } from '../support/fixtures';
 
 import type { Locator, Page } from '@playwright/test';
 
-// The phone page (ADR 0008): the map full screen with a row of buttons, and details in a window. Needs
-// PUBLIC_ENABLED_FLAGS=clusterDashboard (CI's dashboard job).
+// The phone page (ADR 0008): the map full screen with a row of buttons, and details in a window. Runs on
+// the fixtures build (`@dashboard`, CI's dashboard job).
 test.use({ webgl: false });
 
 const stage = (page: Page) => page.getByRole('region', { name: 'Cluster map' });
