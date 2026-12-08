@@ -793,12 +793,12 @@ Shipped in #199.
 
 Decided 2026-12-08, so v0.5.0 ships the cluster on the live site. Release PR #112 waits for it.
 
-- [ ] **Flags:** `clusterDashboard`, `cluster3d`, `bootSequence`, `podInterior` default to `true` in
+- [x] **Flags:** `clusterDashboard`, `cluster3d`, `bootSequence`, `podInterior` default to `true` in
       `src/config/features.ts` (ADR 0009); `fixtures` and `chaosMode` stay off.
-- [ ] **Tests:** production e2e on `/` (dashboard, data file, 3D chunk, no fixtures pages); no test
+- [x] **Tests:** production e2e on `/` (dashboard, data file, 3D chunk, no fixtures pages); no test
       asserts the flags off in production.
-- [ ] **CI and release:** the data file check flips, one Lighthouse run on `/`, smoke checks out the
+- [x] **CI and release:** the data file check flips, one Lighthouse run on `/`, smoke checks out the
       deployed tag and always expects the dashboard, `pages["index.html"]` budget set.
-- [ ] **README:** rewritten for v0.5.0 (cluster live, screenshots, features, diagram, flags, CI/CD).
+- [x] **README:** rewritten for v0.5.0 (cluster live, screenshots, features, diagram, flags, CI/CD).
 - [ ] **Verify:** `pnpm check`, e2e, budgets, Lighthouse, widths, smoke on the preview, self-review.
 - Commit `feat(cluster): turn the cluster on in production`.
