@@ -172,13 +172,6 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
     let contextLost = false;
     let stop: ((freed: boolean) => void) | undefined;
     let fit: ((by: SceneFit['by']) => void) | undefined;
-    /** The canvas size the scene last fitted to. */
-    let fitted = { width: 0, height: 0 };
-    /** Whether the canvas has another size than the scene was fitted to: a resize nothing reported. */
-    const unfitted = () => {
-      const { clientWidth: width, clientHeight: height } = canvas;
-      return width > 0 && height > 0 && (width !== fitted.width || height !== fitted.height);
-    };
     /** Test-only: notes a resize or refit for e2e to print when a refit test fails (#191's WebKit flake). */
     const noteFit = (note: SceneFit) => {
       if (!hook) return;
@@ -196,12 +189,6 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       fit?.('canvas');
     });
     observer.observe(canvas);
-    // On CI, WebKit's observer has missed a real resize of the canvas (#191: it stayed on the narrow box's
-    // size while the canvas was wide again), so the window's resize and each drawn frame check it too.
-    const onWindowResize = () => {
-      if (unfitted()) fit?.('window');
-    };
-    window.addEventListener('resize', onWindowResize);
     // Beside the scene on the one-screen layout; on phones a window over it.
     const details = document.querySelector('[data-details]');
     let aim: (() => void) | undefined;
@@ -323,9 +310,6 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
           drawn = { ...renderer.info.memory };
           onReady();
         }
-        // Last, so the size is read from the layout this frame paints with, not a second one; a refit asks for
-        // the next frame.
-        if (unfitted()) fit?.('frame');
         if (!turning) roomFrame = undefined;
         return gliding || bobbing || settling || growing || turning;
       });
@@ -644,7 +628,6 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
           dragging,
         });
         if (width === 0 || height === 0) return;
-        fitted = { width, height };
         // This clears the canvas, so not before something can be drawn.
         if (compiled) renderer.setSize(width, height, false);
         const aspect = width / height;
@@ -827,7 +810,6 @@ export default function Scene3D({ onReady, onLost, onError }: SceneProps) {
       canvas.removeEventListener('webglcontextrestored', restored);
       canvas.removeEventListener('pointerdown', skipOnPress);
       observer.disconnect();
-      window.removeEventListener('resize', onWindowResize);
       detailsObserver.disconnect();
       stop?.(true);
       renderer.dispose();
