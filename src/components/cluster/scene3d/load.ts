@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 
 import { $sceneMode } from '@/lib/state/scene';
 import type { SceneMode } from '@/lib/state/scene';
+import { $snapshot } from '@/lib/state/snapshot-loader';
 import { announce } from '@/lib/state/terminal';
 
 import { releaseHold } from './hold';
@@ -14,8 +15,8 @@ import type { SceneModule } from './types';
  * The lazy 3D scene loader (stage-4 Tasks 6 and 7b, ADR 0006). The 3D chunk (three.js and our scene
  * code) loads only with WebGL2 (three.js r187 needs it), at every window size (ADR 0008), except
  * phones whose browser would draw it in software (no GPU, or one it won't use), where it would hold up
- * the page. Everyone else keeps the server-rendered 2D map. A lost context or a failed start falls back
- * to the map with a notice. This file never imports three.js itself.
+ * the page. Everyone else keeps the server-rendered 2D map. A lost context, a chunk that fails to load,
+ * or a failed start falls back to the map with a notice. This file never imports three.js itself.
  */
 
 /** Where the browser has no idle callbacks (Safari), phones wait this long after the page has loaded. */
@@ -24,6 +25,7 @@ const SETTLE_MS = 200;
 export const NOTICE = {
   lost: 'Showing the 2D map. The 3D view lost its graphics context.',
   error: "Showing the 2D map. The 3D view couldn't start.",
+  failed: 'Showing the 2D map. The 3D view failed to load.',
   slow: 'Showing the 2D map. The 3D view was running too slowly.',
   restored: '3D view restored.',
 } as const;
@@ -85,12 +87,14 @@ interface SceneEvents {
   onReady: () => void;
   onLost: () => void;
   onError: () => void;
+  /** The chunk itself didn't load (offline, or a deploy replaced it). */
+  onFailed: () => void;
   onSlow: () => void;
 }
 
 /**
  * Mounts the scene into the stage's `[data-scene-slot]`, under the map. Resolves to an unmount
- * function, or `undefined` when there's no slot, the chunk fails to load (`onError`), or `stopped()`
+ * function, or `undefined` when there's no slot, the chunk fails to load (`onFailed`), or `stopped()`
  * turned true while it loaded. While the scene is drawn, the stage has `data-scene3d="ready"` and
  * `data-renderer="webgl"`, and its CSS hides the 2D map; a lost context hands the stage back to the
  * map but keeps the scene mounted, so a restore can bring it back.
@@ -107,7 +111,7 @@ export async function mountScene(
   try {
     module = await load();
   } catch {
-    if (!stopped()) events.onError?.();
+    if (!stopped()) events.onFailed?.();
     return undefined;
   }
   if (stopped()) return undefined;
@@ -218,8 +222,8 @@ export function startScene3d(
       return;
     }
     const id = ++generation;
-    // A scene that couldn't start, or ran too slowly: unmounted, and 2D until Try 3D again.
-    const fail = (reason: 'error' | 'slow') => {
+    // A scene that didn't load, couldn't start, or ran too slowly: unmounted, and 2D until Try 3D again.
+    const fail = (reason: 'failed' | 'error' | 'slow') => {
       if (id === generation) unmount = undefined;
       set({ mode: '2d', reason });
       release();
@@ -240,6 +244,9 @@ export function startScene3d(
       onError: () => {
         fail('error');
       },
+      onFailed: () => {
+        fail('failed');
+      },
       onSlow: () => {
         fail('slow');
       },
@@ -257,10 +264,15 @@ export function startScene3d(
 
   retry?.addEventListener('click', onRetry);
   const cancel = whenSettled(win, mount);
+  // 3D can't draw without the data file, so a failed one lets the map show now, not when the hold ends.
+  const unwatch = $snapshot.subscribe(({ status }) => {
+    if (status === 'error') release();
+  });
 
   return () => {
     stopped = true;
     cancel();
+    unwatch();
     release();
     retry?.removeEventListener('click', onRetry);
     drop();

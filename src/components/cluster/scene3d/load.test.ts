@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DESK_QUERY } from '@/components/ui/useDesk';
 import { $sceneMode } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
+import { $snapshot } from '@/lib/state/snapshot-loader';
 import { $terminal } from '@/lib/state/terminal';
 
 import { canUse3d, mountScene, NOTICE, startScene3d, startScene3dWithHook } from './load';
@@ -138,14 +139,17 @@ describe('mountScene', () => {
     expect(root.dataset.renderer).toBe('svg');
   });
 
-  it('keeps the 2D map when the chunk fails to load', async () => {
+  it('keeps the 2D map when the chunk fails to load, and says it failed rather than failed to start', async () => {
     const { root, slot } = stage();
     const onError = vi.fn();
+    const onFailed = vi.fn();
     const unmount = await mountScene(root, () => Promise.reject(new Error('offline')), undefined, {
       onError,
+      onFailed,
     });
     expect(unmount).toBeUndefined();
-    expect(onError).toHaveBeenCalledOnce();
+    expect(onFailed).toHaveBeenCalledOnce();
+    expect(onError).not.toHaveBeenCalled();
     expect(slot.querySelector('[data-scene3d]')).toBeNull();
     expect(root.dataset.scene3d).toBeUndefined();
     expect(root.dataset.renderer).toBe('svg');
@@ -423,6 +427,28 @@ describe('startScene3d switching and fallback', () => {
     expect($sceneMode.get()).toEqual({ mode: '2d' });
   });
 
+  it('stays on the map with its own line when the chunk fails to load, until Try 3D again', async () => {
+    const { root, notice } = stage();
+    const { load: works } = controllable();
+    const load = vi.fn<() => Promise<SceneModule>>(() => Promise.reject(new Error('offline')));
+    const stop = startScene3d(root, { load, win: fakeWindow().win });
+    await vi.waitFor(() => {
+      expect($sceneMode.get()).toEqual({ mode: '2d', reason: 'failed' });
+    });
+    expect(NOTICE.failed).toBe('Showing the 2D map. The 3D view failed to load.');
+    expect(root.dataset.renderer).toBe('svg');
+    expect(notice.hidden).toBe(false);
+    expect(notice.textContent).toContain(NOTICE.failed);
+    expect($terminal.get().announcement).toBe(NOTICE.failed);
+    load.mockImplementation(works);
+    notice.querySelector('button')?.click();
+    await vi.waitFor(() => {
+      expect(root.dataset.renderer).toBe('webgl');
+    });
+    expect(notice.hidden).toBe(true);
+    stop();
+  });
+
   it('drops a slow scene for the map and stays there until Try 3D again', async () => {
     const { root, notice, scenes } = stage();
     const { load, last } = controllable();
@@ -456,6 +482,7 @@ describe('startScene3d switching and fallback', () => {
     const held = () => document.documentElement.hasAttribute('data-hold3d');
     afterEach(() => {
       document.documentElement.removeAttribute('data-hold3d');
+      $snapshot.set({ status: 'idle' });
     });
 
     it('lets the map show once the scene is ready', async () => {
@@ -498,6 +525,30 @@ describe('startScene3d switching and fallback', () => {
       await vi.waitFor(() => {
         expect(held()).toBe(false);
       });
+      stop();
+    });
+
+    it('lets the map show when the data file fails, since 3D cannot draw without it', () => {
+      hold();
+      const { root } = stage();
+      const load = vi.fn(() => new Promise<SceneModule>(() => undefined));
+      const stop = startScene3d(root, { load, win: fakeWindow().win });
+      $snapshot.set({ status: 'loading' });
+      expect(held()).toBe(true);
+      $snapshot.set({ status: 'error' });
+      expect(held()).toBe(false);
+      stop();
+    });
+
+    it('lets the map show when the data file had already failed', () => {
+      hold();
+      $snapshot.set({ status: 'error' });
+      const { root } = stage();
+      const stop = startScene3d(root, {
+        load: () => new Promise<SceneModule>(() => undefined),
+        win: fakeWindow().win,
+      });
+      expect(held()).toBe(false);
       stop();
     });
 

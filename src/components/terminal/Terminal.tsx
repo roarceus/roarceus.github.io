@@ -102,6 +102,11 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
   const frameRef = useRef<HTMLDivElement>(null);
   const outputRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+  // Retry: the row stays while the data loads again, so it doesn't flicker to the buttons and back.
+  const [retrying, setRetrying] = useState(false);
+  const refocusRef = useRef(false);
+  const failed = status === 'error' || retrying;
   // Nothing scrolls (ADR 0005): the output shows only the latest result and pages it like `less`, as
   // the concept does. Earlier commands come back with Up/Down in the input. Phones hide the output, and
   // `desk` is false until hydration, so the pager waits for it.
@@ -114,6 +119,13 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
   useEffect(() => {
     if ($snapshot.get().status === 'idle') void loadSnapshot(snapshotHref);
   }, [snapshotHref]);
+
+  // Retry had focus and the row is gone: the prompt on the desk, the first button (where Retry was) on phones.
+  useEffect(() => {
+    if (failed || !refocusRef.current) return;
+    refocusRef.current = false;
+    sectionRef.current?.querySelector<HTMLElement>(desk ? 'input' : 'nav a')?.focus();
+  }, [failed, desk]);
 
   // ?run= deep links (design doc stage-3 §5.6). Here, after setRunContext, so runs use the page's base.
   useEffect(() => startDeepLinks(), []);
@@ -171,6 +183,7 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
 
   return (
     <section
+      ref={sectionRef}
       aria-label="Terminal"
       className="flex flex-col gap-2 border-t border-border bg-surface-1 px-4 pt-2.5 pb-3 phone:px-2 phone:py-2"
     >
@@ -231,23 +244,35 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
           </button>
         )}
       </div>
-      {status === 'error' && (
-        <div className="flex flex-wrap items-center gap-3 font-mono text-sm">
-          <p className="text-status-failed">Unable to connect to the server: failed to load cluster data</p>
-          <button
-            type="button"
-            onClick={() => {
-              void loadSnapshot(snapshotHref);
-            }}
-            className={button('secondary')}
-          >
-            Retry
-          </button>
-        </div>
-      )}
+      {/* Always in the page, so screen readers announce the error when it comes in (stage-5 design §3).
+          `contents`: no box, so an empty one adds no gap. On phones it takes the buttons' place. */}
+      <div role="status" data-load-error className="contents">
+        {failed && (
+          <div className="flex items-center gap-3 font-mono text-sm">
+            <p className="min-w-0 flex-1 text-status-failed desk:flex-none">
+              Unable to connect to the server: failed to load cluster data
+            </p>
+            <button
+              type="button"
+              aria-disabled={retrying || undefined}
+              onClick={(event) => {
+                if (retrying) return;
+                refocusRef.current = document.activeElement === event.currentTarget;
+                setRetrying(true);
+                void loadSnapshot(snapshotHref).finally(() => {
+                  setRetrying(false);
+                });
+              }}
+              className={`${button('secondary')} shrink-0 aria-disabled:cursor-progress aria-disabled:opacity-70`}
+            >
+              Retry
+            </button>
+          </div>
+        )}
+      </div>
       {/* The concept's prompt row: `$` and a full-width input, nothing else. */}
       <div className="min-h-11 phone:hidden">{hydrated && <TerminalInput build={build} base={base} />}</div>
-      <nav aria-label="Commands">
+      <nav aria-label="Commands" className={failed ? 'phone:hidden' : undefined}>
         <ul
           role="list"
           className="flex [scrollbar-width:none] gap-1.5 overflow-x-auto desk:flex-wrap desk:overflow-visible"

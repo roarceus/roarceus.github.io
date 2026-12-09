@@ -189,6 +189,89 @@ describe('Terminal', () => {
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   });
 
+  const LOAD_ERROR = 'Unable to connect to the server: failed to load cluster data';
+  /** The polite region the load error is announced in (the terminal's own live region is another). */
+  const errorRegion = () => {
+    const region = screen.getByText(LOAD_ERROR).closest('[role="status"]');
+    if (!(region instanceof HTMLElement)) throw new Error('the load error is not in a status region');
+    return region;
+  };
+
+  it('keeps an empty status region for the load error, so the error is announced when it comes', () => {
+    setup();
+    expect(screen.queryByText(LOAD_ERROR)).toBeNull();
+    const regions = screen.getAllByRole('status');
+    expect(
+      regions.some((region) => region.hasAttribute('data-load-error') && region.textContent === ''),
+    ).toBe(true);
+  });
+
+  it("on phones, puts the load error and Retry in the button row's place", () => {
+    $snapshot.set({ status: 'error' });
+    setup();
+    const region = errorRegion();
+    expect(within(region).getByText(LOAD_ERROR).className).toContain('text-status-failed');
+    expect(within(region).getByRole('button', { name: 'Retry' })).toBeTruthy();
+    // Phones show the row instead of the buttons, which would only print the same error.
+    expect(screen.getByRole('navigation', { name: 'Commands' }).className).toContain('phone:hidden');
+  });
+
+  it('gives the buttons back on phones once the data loads', () => {
+    setup();
+    expect(screen.getByRole('navigation', { name: 'Commands' }).className).not.toContain('phone:hidden');
+  });
+
+  it('keeps the error row while it retries, with Retry held, and moves focus on once it loads', async () => {
+    $snapshot.set({ status: 'error' });
+    let respond: (response: Response) => void = () => undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((done) => {
+            respond = done;
+          }),
+      ),
+    );
+    setup();
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    retry.focus();
+    await actAsync(() => {
+      fireEvent.click(retry);
+    });
+    expect($snapshot.get().status).toBe('loading');
+    expect(screen.getByText(LOAD_ERROR)).toBeTruthy();
+    expect(retry.getAttribute('aria-disabled')).toBe('true');
+    // A second press while it retries starts nothing new.
+    fireEvent.click(retry);
+    expect(fetch).toHaveBeenCalledOnce();
+    await actAsync(() => {
+      respond(new Response(JSON.stringify(SNAPSHOT)));
+    });
+    await actAsync(() => undefined);
+    expect(screen.queryByText(LOAD_ERROR)).toBeNull();
+    // Phones: the first button, where Retry was.
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: /Projects/ }));
+  });
+
+  it('shows Retry again, still focused, when the retry fails too', async () => {
+    $snapshot.set({ status: 'error' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response('', { status: 500 }))),
+    );
+    setup();
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    retry.focus();
+    await actAsync(() => {
+      fireEvent.click(retry);
+    });
+    await actAsync(() => undefined);
+    expect($snapshot.get().status).toBe('error');
+    expect(retry.getAttribute('aria-disabled')).toBeNull();
+    expect(document.activeElement).toBe(retry);
+  });
+
   it('runs a ?run= deep link on mount, under the page base path', async () => {
     history.replaceState(null, '', `${BASE}?run=kubectl+describe+pod+asktrace`);
     setup();
@@ -263,6 +346,23 @@ describe('Terminal', () => {
         addEventListener: () => undefined,
         removeEventListener: () => undefined,
       }));
+    });
+
+    it('moves focus from Retry to the prompt once the data loads', async () => {
+      $snapshot.set({ status: 'error' });
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => Promise.resolve(new Response(JSON.stringify(SNAPSHOT)))),
+      );
+      const input = setup();
+      const retry = screen.getByRole('button', { name: 'Retry' });
+      retry.focus();
+      await actAsync(() => {
+        fireEvent.click(retry);
+      });
+      await actAsync(() => undefined);
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+      expect(document.activeElement).toBe(input);
     });
 
     // The `desk:` classes do the hiding, so the server render and the hydrated page match; the e2e

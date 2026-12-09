@@ -95,9 +95,13 @@ container with its ConfigMap, Secret, Service, and Events): in 3D the camera div
 - **The same layout in SVG:** the map is drawn on the server from the same layout as the 3D scene, so
   every object works without JavaScript too, as a link into the plain view.
 - **Fallbacks:** browsers without WebGL2, and phones that would draw the scene in software, keep the 2D
-  map. A lost WebGL context, a scene that can't start, or one that stays under 25 fps for 3 seconds of
-  motion after the boot switches to the map with a notice and a "Try 3D again" button. While 3D loads,
-  a tiny script in the head holds the map back, so the stage shows only its ground.
+  map. A lost WebGL context, a 3D chunk that fails to load, a scene that can't start, or one that stays
+  under 25 fps for 3 seconds of motion after the boot switches to the map with a notice and a "Try 3D
+  again" button. While 3D loads, a tiny script in the head holds the map back, so the stage shows only
+  its ground; if the data file fails, the map shows at once.
+- **A failed data file:** the terminal prints kubectl's `Unable to connect to the server` line with a
+  Retry button, announced to screen readers. On phones it takes the button row's place until Retry
+  loads the data.
 
 ### Phones and layout
 
