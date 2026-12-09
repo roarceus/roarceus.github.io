@@ -4,6 +4,7 @@ import '@/styles/global.css';
 import SeoHead from '@/components/layout/SeoHead.astro';
 import SiteFooter from '@/components/layout/SiteFooter.astro';
 import TopBar from '@/components/layout/TopBar.astro';
+import { VIEW_TRANSITION_STYLE } from '@/components/layout/view-transition';
 import { site } from '@/config/site';
 import { url } from '@/lib/utils/url';
 
@@ -41,6 +42,8 @@ const {
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content={site.themeColor} />
+    <!-- The page transition opt-in, inline so Chromium sees it in time (ADR 0010, allowed by hash). -->
+    <style is:inline set:html={VIEW_TRANSITION_STYLE} />
     <SeoHead title={title} description={description} type={type} person={person} noindex={noindex} />
     <link rel="icon" href={url('favicon.svg')} type="image/svg+xml" />
     <slot name="head" />

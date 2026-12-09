@@ -5,7 +5,8 @@
 // has a symbol, which the concept lacks (ADR 0007, exception 8). Buttons are the
 // concept's 36px with a 44px hit area. Not sticky, so it never eats vertical space; hidden in print.
 // A page can put its own title in the `who` slot after the version (the dashboard's name and role on
-// the one-screen layout, as in the concept, #141).
+// the one-screen layout, as in the concept, #141). The full-width header is named for page
+// transitions (#207): its box is the same on every page, so it holds still while the page crossfades.
 import LayoutList from '@lucide/astro/icons/layout-list';
 import Network from '@lucide/astro/icons/network';
 
@@ -39,7 +40,7 @@ const viewLink =
 const compact = 'max-sm:gap-1.5 max-sm:px-2.5';
 ---
 
-<header class="border-b border-border print:hidden">
+<header class="border-b border-border [view-transition-name:top-bar] print:hidden">
   <div
     class:list={[
       'mx-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2.5 sm:px-8',

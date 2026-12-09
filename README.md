@@ -119,7 +119,8 @@ feed, and every page has share metadata. The top bar's view switch moves between
 ### Accessibility
 
 Everything is reachable without typing (clickable map, command chips, plain view), works from 320px to
-2560px, and respects reduced motion: the camera cuts and nothing flies. The terminal output is an
+2560px, and respects reduced motion: the camera cuts, nothing flies, and pages load without the 200ms
+crossfade they get otherwise ([ADR 0010](docs/adr/0010-inline-view-transition-opt-in.md)). The terminal output is an
 `aria-live` region. axe finds nothing serious on the 3D scene or the 2D map from 1024x700 to 2560x1440
 and at 200% zoom, and the design tokens are checked for WCAG AA contrast.
 
@@ -253,7 +254,8 @@ src/
                 shared class recipes in recipes.ts)
   config/       site metadata, build info (version + commit), feature flags, command chips
   content/      portfolio content (YAML + Markdown); schemas registered in content.config.ts
-  layouts/      page layouts (BaseLayout sets meta tags; Astro writes the hashed CSP, ADR 0004)
+  layouts/      page layouts (BaseLayout sets meta tags and the page transition opt-in; Astro writes the
+                hashed CSP, ADR 0004 and 0010)
   lib/commands/ terminal commands (registry, get/describe/top/logs/apply/exec and friends, Tab completion,
                 a small YAML writer); each returns plain data the terminal renders, never HTML
   lib/contact/  contact form validation and submission (Web3Forms)

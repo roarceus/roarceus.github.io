@@ -13,9 +13,10 @@ cluster on in production (ADR 0009) and release PR #112 shipped it. Plan:
 [`plans/stage-5.md`](plans/stage-5.md) merged in #213 (approved 2026-12-08, native execution). 5a is
 done: #214 removed the four cluster flags and `HomeHero` (a refactor, so no release). 5b is done:
 #215 fixed the paging flake (#196), #217 the contact form flake (#197), and #218 closed #189 as not a bug
-(a hidden tab runs no frames, Known issues) with tests for a screen change during load. 5c is in
-progress: Task 5 (#205) is done (#219 added the loading and error states); Task 6 (#206) adds the
-empty states. Release PR #216 is now 0.6.0 and stays open on purpose: it ships Stage 5 at #211.
+(a hidden tab runs no frames, Known issues) with tests for a screen change during load. 5c is done:
+#219 added the loading and error states (#205) and #220 the kubectl-style empty states (#206). 5d is
+in progress: Task 7 (#207) adds page-to-page view transitions. Release PR #216 is now 0.6.0 and stays
+open on purpose: it ships Stage 5 at #211.
 
 - **Shipped (about 40 PRs, #110 to #201):** the content model and 2D map (4a), the lazy 3D scene,
   picking, labels, packets, and glides (4b, 4c), the concept as the design (ADR 0007: P1 to P7, the
@@ -31,9 +32,9 @@ empty states. Release PR #216 is now 0.6.0 and stays open on purpose: it ships S
 
 ## Next steps
 
-1. Task 6 (#206): kubectl-style empty states (`<none>` node fields, `No resources found` rows and
-   updates lists, no empty links row). Then transitions #207, #208 (5d), share cards #209, #210 (5e),
-   sign-off #211 (5f).
+1. Task 7 (#207): page-to-page view transitions (`@view-transition` inside the reduced-motion query,
+   a still top bar, a 200ms crossfade). Then in-page transitions #208 (5d), share cards #209, #210
+   (5e), sign-off #211 (5f).
 2. Stage 6: #152 to #155, behind `chaosMode`.
 3. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
@@ -50,12 +51,16 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   The browser pane runs no animation frames while hidden: show it before judging 3D there (#189).
   WebKit doesn't focus a button on a mouse click: test focus moves with the keyboard (#205).
   CI's headless Firefox has no WebGL2: a 3D e2e test skips when `getContext('webgl2')` is null (#219).
+  Page tests: a `.test.ts` under `src/pages` needs a `_` prefix (else it's a route); the layout reads
+  `getProfile`, so stub it (#220). Type-aware lint sees `.astro` imports as error types: cast to unknown.
+  Chromium skips a page transition whose opt-in is only in an external stylesheet (into `/plain/`), so
+  the opt-in is a hashed inline style (ADR 0010). `__scene3d` exists only in the fixtures build (#207).
 - **Builds:** `dist` is production, dashboard included; `@dashboard` e2e needs `PUBLIC_ENABLED_FLAGS=fixtures`
   (`tests/e2e/CLAUDE.md`). Release smoke checks out the deployed tag (ADR 0009). Delete any extra dist
   folder before `pnpm check` (Prettier scans it).
 - **E2e:** conventions and flaky-test fixes live in `tests/e2e/CLAUDE.md`. Force 2D with the `webgl: false`
   fixture; deleting `WebGL2RenderingContext` alone still loads the scene.
-- **Budget:** island 28907 (measured 27897 after #205); 3D scene 158720 (measured 158215, 505 bytes left); 3D room
+- **Budget:** island 28907 (measured 28042 after #220); 3D scene 158720 (measured 158215, 505 bytes left); 3D room
   1180 (measured 1073). Three.js classes the room uses count in the scene chunk, so it avoids new ones.
   One interior loader only (`registry.ts` `interior`): Vite adds preload bytes per call site. Scene-only
   code stays out of `run.ts` and `terminal.ts`.
