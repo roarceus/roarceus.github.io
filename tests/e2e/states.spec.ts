@@ -91,6 +91,9 @@ test.describe('when the 3D view fails to load', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.route('**/Scene3D.*.js', (route) => route.abort());
     await page.goto('./');
+    // Without WebGL2 the chunk never loads, so it can't fail (CI's headless Firefox has none).
+    const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
+    test.skip(!webgl2, 'this browser has no WebGL2 here');
     const notice = page.locator('[data-scene-notice]');
     await expect(notice).toContainText('Showing the 2D map. The 3D view failed to load.');
     await expect(notice.getByRole('button', { name: 'Try 3D again' })).toBeVisible();
