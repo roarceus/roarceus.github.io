@@ -63,6 +63,19 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
   });
 }
 
+test('comes back to / from the plain view with a transition', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await watchReveals(page);
+  await page.goto('./plain/');
+  await page.getByRole('link', { name: /Cluster( view)?/ }).click();
+  await expect.poll(() => new URL(page.url()).pathname).not.toMatch(/\/plain\/$/);
+  await expect(page.getByRole('region', { name: 'Cluster map' })).toBeVisible();
+  const transition = await revealed(page);
+  if (transition !== null) expect(transition).toBe(true);
+  // WebKit reports the terminal's data file, cut off mid-load, as a page error (checks.ts).
+  await finishLoading(page);
+});
+
 // The scene's test hook (`__scene3d`) exists only in the fixtures build.
 test.describe('leaving / while the 3D scene moves @dashboard', () => {
   test.beforeEach(async ({ page }, testInfo) => {
