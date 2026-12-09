@@ -73,7 +73,7 @@ Vitest 5, Playwright 1.65 + axe.
       branch and `HomeHero.astro`. Tests that only covered an off branch go with it.
 - [x] **Step 4: Run** `pnpm check`, then the e2e suite on the production build and `@dashboard` on the
       fixtures build. The no-JS home test passes unchanged; knip reports nothing.
-- [ ] **Step 5: Commit** `refactor(config): remove the cluster flags and the pre-dashboard hero`. Not
+- [x] **Step 5: Commit** `refactor(config): remove the cluster flags and the pre-dashboard hero`. Not
       breaking: no workflow sets the four names (`ci.yml` uses `""` and `fixtures`, previews none), and
       the site's URLs and content don't change.
 
