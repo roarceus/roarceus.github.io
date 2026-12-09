@@ -12,8 +12,8 @@ cluster on in production (ADR 0009) and release PR #112 shipped it. Plan:
 #202 (WebKit SEO flake) was fixed by #203. **Stage 5 (Polish, v0.6.0) is in progress:** the plan
 [`plans/stage-5.md`](plans/stage-5.md) merged in #213 (approved 2026-12-08, native execution). 5a is
 done: #214 removed the four cluster flags and `HomeHero` (a refactor, so no release). 5b: #215 fixed the
-paging flake (#196, closed); #217 fixed the contact form flake (#197, closed). Now: Task 4 (#189), the
-last of 5b. Release PR #216 (0.5.1) stays
+paging flake (#196, closed); #217 fixed the contact form flake (#197, closed). Task 4 (#189, this PR)
+found no bug: a hidden tab runs no frames (Known issues), so it adds tests only. 5b is then done. Release PR #216 (0.5.1) stays
 open on purpose: the first feat turns it into 0.6.0, which ships Stage 5 at #211.
 
 - **Shipped (about 40 PRs, #110 to #201):** the content model and 2D map (4a), the lazy 3D scene,
@@ -30,10 +30,9 @@ open on purpose: the first feat turns it into 0.6.0, which ships Stage 5 at #211
 
 ## Next steps
 
-1. Task 4 (#189): a failing test for a screen change during load, then the fix; preview at 320, 375,
-   768, 1280 and a rotation. Then states #205, #206 (5c), transitions #207, #208 (5d), share cards
-   #209, #210 (5e), sign-off #211 (5f).
-2. Stage 6: #152 to #155, behind `chaosMode`. Open from Stage 4: #189 (Known issues).
+1. Task 4 (#189, this PR): tests for a screen change during load; closes #189 as not a bug. Then
+   states #205, #206 (5c), transitions #207, #208 (5d), share cards #209, #210 (5e), sign-off #211 (5f).
+2. Stage 6: #152 to #155, behind `chaosMode`.
 3. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
 ## Open questions
@@ -46,6 +45,7 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   Source `~/.ssh/agent.env` before git network commands; `MSYS2_ENV_CONV_EXCL=BASE_PATH` in Git Bash. Body
   lines max 100; a body line like `milestone: #204` reads as a footer to commitlint (warning), so reword it.
   A rejected commit sweeps into the next one (check `git log` after). Python writes CRLF.
+  The browser pane runs no animation frames while hidden: show it before judging 3D there (#189).
 - **Builds:** `dist` is production, dashboard included; `@dashboard` e2e needs `PUBLIC_ENABLED_FLAGS=fixtures`
   (`tests/e2e/CLAUDE.md`). Release smoke checks out the deployed tag (ADR 0009). Delete any extra dist
   folder before `pnpm check` (Prettier scans it).
@@ -78,8 +78,9 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   the concept by eye at 1280x800 and 1024x700 (not measured).
 - Software-WebGL phones keep the 2D map, and CI has no GPU: 3D speed on a real phone is unmeasured.
 - Mumbai's two award markers sit on its node's back edge; on the 2D maps their triangles cross the outline.
-- #189: on phones the 2D map once stayed over the 3D scene after a screen change during load. Not reproduced
-  locally or on #192's preview; open, with what to capture next time on the issue.
+- A tab that runs no animation frames (hidden or in the background) never draws 3D, so the map shows
+  when the 6 s hold ends; 3D takes over once the tab is shown. This was #189 (not a bug). A background
+  tab can flash the map for a moment when shown; a loading-state idea for 5c if wanted.
 - CI's WebKit can skip laying out a second `setViewportSize`, so e2e resizes once per page and polls
   frame state (tests/e2e/CLAUDE.md).
 - PR previews serve only the root `404.html`. Scorecard: 8 expected findings. Eight chips make two rows

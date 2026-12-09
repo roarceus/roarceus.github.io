@@ -324,6 +324,44 @@ describe('startScene3d switching and fallback', () => {
     stop();
   });
 
+  it('restarting before onReady still ends on webgl (#189)', async () => {
+    const { root, scenes } = stage();
+    // Scenes that report ready only when the test says, as a slow first draw would.
+    const mounts: SceneProps[] = [];
+    const module: SceneModule = {
+      default: (props) => {
+        useEffect(() => {
+          mounts.push(props);
+        }, [props]);
+        return createElement('canvas');
+      },
+    };
+    const cleanup = startScene3dWithHook(root, {
+      load: () => Promise.resolve(module),
+      win: fakeWindow().win,
+    });
+    await vi.waitFor(() => {
+      expect(mounts).toHaveLength(1);
+    });
+    const first = mounts[0];
+    // The screen changes while the first scene is still drawing: a new start replaces it.
+    window.__scene3d?.start();
+    first?.onReady();
+    await vi.waitFor(() => {
+      expect(mounts).toHaveLength(2);
+    });
+    mounts[1]?.onReady();
+    // The superseded start's late callbacks can't take the stage back to the map.
+    first?.onReady();
+    first?.onLost();
+    await settle();
+    expect(root.dataset.renderer).toBe('webgl');
+    expect(root.dataset.scene3d).toBe('ready');
+    expect($sceneMode.get()).toEqual({ mode: '3d' });
+    expect(scenes()).toBe(1);
+    cleanup();
+  });
+
   it('never loads when stopped while it waits for the page', () => {
     const { root } = stage();
     const { load } = controllable();
