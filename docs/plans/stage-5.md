@@ -150,15 +150,21 @@ design §3 (corrected table), e2e `tests/e2e/states.spec.ts`.
 - Consumes: `$snapshot` (`status: 'error'`), `loadSnapshot(href)` (calling again is the retry).
 - Produces: fallback reason `'failed'` with copy `Showing the 2D map. The 3D view failed to load.`
 
-- [ ] **Step 1: Check** each "Exists" row of design §3 against the code; fix the table first.
-- [ ] **Step 2: Failing tests:** component test: with `$snapshot` `error`, the phone row shows the exact
+- [x] **Step 1: Check** each "Exists" row of design §3 against the code; fix the table first.
+- [x] **Step 2: Failing tests:** component test: with `$snapshot` `error`, the phone row shows the exact
       line and a `Retry` button that calls `loadSnapshot`; unit: a rejected chunk import sets reason
       `'failed'`. E2e: route `cluster.*.json` to 500 at 375x812 and 1280x800, expect the error; unroute,
       click Retry, expect a command to work.
-- [ ] **Step 3: Run** and see them fail.
-- [ ] **Step 4: Implement**; the error line uses `text-status-failed`, the region is `role="status"`.
-- [ ] **Step 5:** Tests pass; budgets hold; preview at 320, 375, 768, 1280. Commit
+- [x] **Step 3: Run** and see them fail.
+- [x] **Step 4: Implement**; the error line uses `text-status-failed`, the region is `role="status"`.
+- [x] **Step 5:** Tests pass; budgets hold; preview at 320, 375, 768, 1280. Commit
       `feat(ui): show the data file error on phones and a failed 3d load`.
+- Found: the phone already showed the error over the buttons, unannounced; nothing announced it at any
+  size; the hold left the desk stage blank for 6 s when the data failed; a failed chunk said `couldn't
+start`. Design §3 now records this. The row sits in an always-present `role="status"` (`contents`, so
+  no gap), takes the buttons' place on phones, stays with Retry `aria-disabled` while it retries, and
+  hands focus to the input (desk) or the first button (phone). A data error releases the hold. Island
+  27897 of 28907; scene untouched. Approved design 2026-12-09.
 
 ### Task 6: Empty states (#206)
 

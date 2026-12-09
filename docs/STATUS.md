@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-08_
+_Last updated: 2026-12-09_
 
 ## Current stage
 
@@ -11,9 +11,10 @@ cluster on in production (ADR 0009) and release PR #112 shipped it. Plan:
 `chaosMode`, both off; the dashboard has no flag (#214).
 #202 (WebKit SEO flake) was fixed by #203. **Stage 5 (Polish, v0.6.0) is in progress:** the plan
 [`plans/stage-5.md`](plans/stage-5.md) merged in #213 (approved 2026-12-08, native execution). 5a is
-done: #214 removed the four cluster flags and `HomeHero` (a refactor, so no release). 5b: #215 fixed the
-paging flake (#196, closed); #217 fixed the contact form flake (#197, closed). Task 4 (#189, this PR)
-found no bug: a hidden tab runs no frames (Known issues), so it adds tests only. 5b is then done. Release PR #216 (0.5.1) stays
+done: #214 removed the four cluster flags and `HomeHero` (a refactor, so no release). 5b is done:
+#215 fixed the paging flake (#196), #217 the contact form flake (#197), and #218 closed #189 as not a bug
+(a hidden tab runs no frames, Known issues) with tests for a screen change during load. 5c is in
+progress: Task 5 (#205, this PR) adds the loading and error states. Release PR #216 (0.5.1) stays
 open on purpose: the first feat turns it into 0.6.0, which ships Stage 5 at #211.
 
 - **Shipped (about 40 PRs, #110 to #201):** the content model and 2D map (4a), the lazy 3D scene,
@@ -30,8 +31,9 @@ open on purpose: the first feat turns it into 0.6.0, which ships Stage 5 at #211
 
 ## Next steps
 
-1. Task 4 (#189, this PR): tests for a screen change during load; closes #189 as not a bug. Then
-   states #205, #206 (5c), transitions #207, #208 (5d), share cards #209, #210 (5e), sign-off #211 (5f).
+1. Task 5 (#205, this PR): the data error takes the button row's place on phones, is announced, and
+   releases the 3D hold; a failed chunk has its own notice. Then empty states #206 (5c), transitions
+   #207, #208 (5d), share cards #209, #210 (5e), sign-off #211 (5f).
 2. Stage 6: #152 to #155, behind `chaosMode`.
 3. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
@@ -46,12 +48,13 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   lines max 100; a body line like `milestone: #204` reads as a footer to commitlint (warning), so reword it.
   A rejected commit sweeps into the next one (check `git log` after). Python writes CRLF.
   The browser pane runs no animation frames while hidden: show it before judging 3D there (#189).
+  WebKit doesn't focus a button on a mouse click: test focus moves with the keyboard (#205).
 - **Builds:** `dist` is production, dashboard included; `@dashboard` e2e needs `PUBLIC_ENABLED_FLAGS=fixtures`
   (`tests/e2e/CLAUDE.md`). Release smoke checks out the deployed tag (ADR 0009). Delete any extra dist
   folder before `pnpm check` (Prettier scans it).
 - **E2e:** conventions and flaky-test fixes live in `tests/e2e/CLAUDE.md`. Force 2D with the `webgl: false`
   fixture; deleting `WebGL2RenderingContext` alone still loads the scene.
-- **Budget:** island 28907 (measured 27617); 3D scene 158720 (measured 158215, 505 bytes left); 3D room
+- **Budget:** island 28907 (measured 27897 after #205); 3D scene 158720 (measured 158215, 505 bytes left); 3D room
   1180 (measured 1073). Three.js classes the room uses count in the scene chunk, so it avoids new ones.
   One interior loader only (`registry.ts` `interior`): Vite adds preload bytes per call site. Scene-only
   code stays out of `run.ts` and `terminal.ts`.
