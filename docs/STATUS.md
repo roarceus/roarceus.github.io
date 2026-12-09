@@ -7,11 +7,12 @@ _Last updated: 2026-12-08_
 **Stage 4 (3D cluster): done and released. v0.5.0 is live** with the dashboard on `/`: #201 turned the
 cluster on in production (ADR 0009) and release PR #112 shipped it. Plan:
 [`plans/stage-4.md`](plans/stage-4.md) (what each PR shipped);
-[milestone](https://github.com/roarceus/roarceus.github.io/milestone/5). Flags: only `fixtures` and
-`chaosMode` remain, both off (this PR removes the four cluster flags).
+[milestone](https://github.com/roarceus/roarceus.github.io/milestone/5). Flags: `fixtures` and
+`chaosMode`, both off; the dashboard has no flag (#214).
 #202 (WebKit SEO flake) was fixed by #203. **Stage 5 (Polish, v0.6.0) is in progress:** the plan
-[`plans/stage-5.md`](plans/stage-5.md) merged in #213 (approved 2026-12-08, native execution). Now: 5a,
-Task 1 (#204), removing the four cluster flags and `HomeHero`.
+[`plans/stage-5.md`](plans/stage-5.md) merged in #213 (approved 2026-12-08, native execution). 5a is
+done: #214 removed the four cluster flags and `HomeHero` (a refactor, so no release). Now: 5b, Task 2
+(#196), the paging flake at 1024x700.
 
 - **Shipped (about 40 PRs, #110 to #201):** the content model and 2D map (4a), the lazy 3D scene,
   picking, labels, packets, and glides (4b, 4c), the concept as the design (ADR 0007: P1 to P7, the
@@ -27,11 +28,10 @@ Task 1 (#204), removing the four cluster flags and `HomeHero`.
 
 ## Next steps
 
-1. Task 1 (#204, this PR): `defaultFeatures` becomes `{ fixtures, chaosMode }`; the off branches and
-   `HomeHero.astro` go; SPEC §4 and §10b, ADR 0009, `tests/e2e/CLAUDE.md`, and README stop naming the flags.
-   Then #196, #197, #189 (5b), states #205, #206 (5c), transitions #207, #208 (5d), share cards #209,
-   #210 (5e), sign-off #211 (5f).
-2. Stage 6: #152 to #155, behind `chaosMode`. Open from Stage 4: #189, #196, #197 (Known issues).
+1. Task 2 (#196, this PR): bound the paging loop with a message naming its state, reproduce the cause
+   with a failing test, fix it, 20 of 20 locally. Then #197 and #189 (5b), states #205, #206 (5c),
+   transitions #207, #208 (5d), share cards #209, #210 (5e), sign-off #211 (5f).
+2. Stage 6: #152 to #155, behind `chaosMode`. Open from Stage 4: #189, #197 (Known issues).
 3. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
 ## Open questions
@@ -53,6 +53,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   1180 (measured 1073). Three.js classes the room uses count in the scene chunk, so it avoids new ones.
   One interior loader only (`registry.ts` `interior`): Vite adds preload bytes per call site. Scene-only
   code stays out of `run.ts` and `terminal.ts`.
+- **Pager:** a view opened from the terminal is a store update, so passive effects run after paint;
+  anything that sets what the first paint shows (`usePager`'s measure) is a layout effect (#196).
 - **Interior:** `InteriorView`s are built in the lazy chunk, not the island; 768 wide is the phone layout.
 - **Deps:** the minimatch override only matches `<11.0.1`, so Renovate's security PRs don't move copies
   locked at 11.x. Budgets locally: build with the flags into `--outDir dist-dashboard`, then
@@ -75,6 +77,6 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 - #189: on phones the 2D map once stayed over the 3D scene after a screen change during load. Not reproduced
   locally or on #192's preview; open, with what to capture next time on the issue.
 - CI's WebKit can skip laying out a second `setViewportSize`, so e2e resizes once per page and polls
-  frame state (tests/e2e/CLAUDE.md). Flaky e2e: #196 (paging at 1024x700), #197 (contact form).
+  frame state (tests/e2e/CLAUDE.md). Flaky e2e: #197 (contact form); #196 fixed in this PR.
 - PR previews serve only the root `404.html`. Scorecard: 8 expected findings. Eight chips make two rows
   at 1280 and 1024, as the concept's ten do. Firefox doesn't launch locally (`spawn UNKNOWN`); CI runs it.

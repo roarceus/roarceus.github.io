@@ -1191,12 +1191,16 @@ test.describe('detail panel @dashboard', () => {
       ).toBe(false);
       const count = details.getByText(/^\d+ \/ \d+$/);
       if ((await count.count()) > 0) {
-        // WebKit adds a page a moment after the view opens, so each step reads the count again.
+        // Each step reads the count again, in case a later layout (a ResizeObserver) changes it.
+        const next = details.getByRole('button', { name: 'Next', exact: true });
+        // #196: bounded, and each try says where it stood, so a stuck pager fails with its state.
         await expect(async () => {
-          const [at, pages] = (await count.innerText()).split(' / ');
-          if (at !== pages) await details.getByRole('button', { name: 'Next', exact: true }).click();
-          expect(at, line).toBe(pages);
-        }).toPass({ intervals: [50] });
+          const text = await count.innerText({ timeout: 2000 });
+          const [at, pages] = text.split(' / ');
+          const state = `${line}: count "${text}", Next disabled ${String(await next.isDisabled())}`;
+          if (at !== pages) await next.click({ timeout: 2000 });
+          expect(at, state).toBe(pages);
+        }).toPass({ intervals: [50], timeout: 10_000 });
       }
     }
     // A pod's skill chip runs its selector.

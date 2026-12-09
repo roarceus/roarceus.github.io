@@ -73,7 +73,7 @@ Vitest 5, Playwright 1.65 + axe.
       branch and `HomeHero.astro`. Tests that only covered an off branch go with it.
 - [x] **Step 4: Run** `pnpm check`, then the e2e suite on the production build and `@dashboard` on the
       fixtures build. The no-JS home test passes unchanged; knip reports nothing.
-- [ ] **Step 5: Commit** `refactor(config): remove the cluster flags and the pre-dashboard hero`. Not
+- [x] **Step 5: Commit** `refactor(config): remove the cluster flags and the pre-dashboard hero`. Not
       breaking: no workflow sets the four names (`ci.yml` uses `""` and `fixtures`, previews none), and
       the site's URLs and content don't change.
 
@@ -86,14 +86,18 @@ Each follows its issue's acceptance criteria and the reproduce-first rule.
 **Files:** `tests/e2e/dashboard.spec.ts`; the pager in `src/components/cluster/DetailPanel.tsx` if the cause
 is there.
 
-- [ ] **Step 1:** Give the paging `toPass` a 10 s timeout and a message with the view, the count text,
+- [x] **Step 1:** Give the paging `toPass` a 10 s timeout and a message with the view, the count text,
       and Next's `disabled` state.
-- [ ] **Step 2:** Run it 20 times locally (`--repeat-each=20 --workers=4`, Chromium and WebKit) and
+- [x] **Step 2:** Run it 20 times locally (`--repeat-each=20 --workers=4`, Chromium and WebKit) and
       in CI; record which case fails in the issue.
-- [ ] **Step 3:** Write a test that reproduces that case (unit for the pager's page count if it changes
+- [x] **Step 3:** Write a test that reproduces that case (unit for the pager's page count if it changes
       after layout, e2e otherwise), see it fail, fix the cause.
 - [ ] **Step 4:** 20 of 20 locally on both engines, no CI retry annotations. Commit
       `fix(ui): ...` or `test(ui): ...` naming the cause.
+- Found: 40 of 40 passed locally, so a MutationObserver logged the count per view. A view opened
+  from the terminal painted with the last view's count for 40 to 200 ms (`usePager` measured in a
+  passive effect); a stale count that then unmounted left `innerText` waiting. Fixed with a layout
+  effect; `usePager.render.test.tsx` reproduces it.
 
 ### Task 3: The contact form sometimes doesn't open (#197)
 

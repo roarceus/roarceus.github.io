@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type FocusEvent,
@@ -124,7 +125,8 @@ export function usePager(
     show(current.current);
   }, [box, content, active, show, pageOf]);
 
-  useEffect(() => {
+  // Before paint (#196): a new view must never show with the last view's count and scroll position.
+  useLayoutEffect(() => {
     // Only a paged box is moved; below the one-screen layout the box scrolls and follows on its own.
     current.current = 0;
     followed.current = undefined;
