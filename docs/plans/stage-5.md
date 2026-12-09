@@ -92,7 +92,7 @@ is there.
       in CI; record which case fails in the issue.
 - [x] **Step 3:** Write a test that reproduces that case (unit for the pager's page count if it changes
       after layout, e2e otherwise), see it fail, fix the cause.
-- [ ] **Step 4:** 20 of 20 locally on both engines, no CI retry annotations. Commit
+- [x] **Step 4:** 20 of 20 locally on both engines, no CI retry annotations. Commit
       `fix(ui): ...` or `test(ui): ...` naming the cause.
 - Found: 40 of 40 passed locally, so a MutationObserver logged the count per view. A view opened
   from the terminal painted with the last view's count for 40 to 200 ms (`usePager` measured in a
@@ -103,11 +103,16 @@ is there.
 
 **Files:** `tests/e2e/contact-manifest.spec.ts`; the cause's file.
 
-- [ ] **Step 1:** In `open()`, on failure print the terminal's last entries, `$panel`'s target, the boot
+- [x] **Step 1:** In `open()`, on failure print the terminal's last entries, `$panel`'s target, the boot
       state, and `astro-island[ssr]` count.
-- [ ] **Step 2:** 20 runs locally (WebKit first) and CI; record what the page showed.
-- [ ] **Step 3:** A test that reproduces it, see it fail, fix the cause (app or test).
+- [x] **Step 2:** 20 runs locally (WebKit first) and CI; record what the page showed.
+- [x] **Step 3:** A test that reproduces it, see it fail, fix the cause (app or test).
 - [ ] **Step 4:** 20 of 20 locally on both engines, no CI retries. Commit naming the cause.
+- Found: 240 of 240 passed locally, so a trace logged mutations, requests, timers, and React commits.
+  The form was `React.lazy` in `Suspense`: after its chunk loaded, React showed it on a timer (the
+  fallback throttle, about 300 ms). A steady 20 ms timer in WebKit held that timer back 2.5 s, so a
+  busy page (CI's software WebGL) can miss the 5 s. The form now renders from a store once its chunk
+  loads; `DetailPanel.contact.render.test.tsx` reproduces it.
 
 ### Task 4: 2D map stays over 3D on phones (#189)
 

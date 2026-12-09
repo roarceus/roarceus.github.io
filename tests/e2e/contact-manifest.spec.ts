@@ -9,6 +9,24 @@ import type { Locator, Page } from '@playwright/test';
 const ENDPOINT = 'https://api.web3forms.com/submit';
 const isMobile = (page: Page): boolean => (page.viewportSize()?.width ?? 1280) < 900;
 
+/**
+ * What the page showed instead of the form (#197): the terminal's last lines, the details panel, what
+ * the prompt held, the boot, and islands not yet hydrated, so a CI-only failure reads from the log.
+ */
+const shownInstead = (page: Page): Promise<string> =>
+  page.evaluate(() => {
+    const text = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const log = document.querySelector('[role="log"][aria-label="Terminal output"]');
+    const input = document.querySelector<HTMLInputElement>('input[aria-describedby]');
+    return [
+      `terminal: "${text(log).slice(-240)}"`,
+      `details: "${text(document.querySelector('[aria-label="Details"]')).slice(0, 160)}"`,
+      `prompt: "${input?.value ?? 'none'}"`,
+      `boot: ${String(window.__scene3d?.boot?.() ?? 'none')}`,
+      `unhydrated islands: ${String(document.querySelectorAll('astro-island[ssr]').length)}`,
+    ].join('; ');
+  });
+
 async function open(page: Page) {
   await page.goto('./');
   await expectHydrated(page);
@@ -20,7 +38,11 @@ async function open(page: Page) {
     await input.press('Enter');
   }
   const manifest = page.getByRole('form', { name: 'Contact manifest' });
-  await expect(manifest).toBeVisible();
+  try {
+    await expect(manifest).toBeVisible();
+  } catch (error) {
+    throw new Error(`The contact form didn't show. ${await shownInstead(page)}`, { cause: error });
+  }
   return manifest;
 }
 

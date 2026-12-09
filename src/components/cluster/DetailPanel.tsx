@@ -1,5 +1,6 @@
 import { useStore } from '@nanostores/react';
-import { lazy, Suspense, useRef } from 'react';
+import { atom } from 'nanostores';
+import { useEffect, useRef } from 'react';
 
 import { ResultView } from '@/components/terminal/ResultView';
 import { RunLink } from '@/components/terminal/RunLink';
@@ -16,10 +17,30 @@ import { $terminal } from '@/lib/state/terminal';
 
 import { useWindowFocus } from './useWindowFocus';
 
-// Its own chunk: only `kubectl apply -f contact.yaml` loads it (ADR 0005, design doc §5.5).
-const ContactManifest = lazy(() =>
-  import('./ContactManifest').then((module) => ({ default: module.ContactManifest })),
-);
+import type { ContactManifest as ContactManifestForm } from './ContactManifest';
+
+// Its own chunk: only `kubectl apply -f contact.yaml` loads it (ADR 0005, design doc §5.5). Not
+// `React.lazy`: Suspense shows a loaded component on a timer (its fallback throttle), and WebKit fired
+// that timer seconds late on a busy page (#197). A store update renders the form as soon as it loads.
+let ContactManifest: typeof ContactManifestForm | undefined;
+const $contactForm = atom<'loading' | 'loaded' | 'failed'>('loading');
+let loadingForm: Promise<void> | undefined;
+
+/** Loads the form once. A failed load (offline, or a deploy since) tries again on the next open. */
+function loadContactForm(): void {
+  if (loadingForm) return;
+  if ($contactForm.get() === 'failed') $contactForm.set('loading');
+  loadingForm = import('./ContactManifest').then(
+    (module) => {
+      ContactManifest = module.ContactManifest;
+      $contactForm.set('loaded');
+    },
+    () => {
+      loadingForm = undefined;
+      $contactForm.set('failed');
+    },
+  );
+}
 
 /**
  * The detail panel island (design doc stage-3 §5.5). The server renders `initial` (the about view,
@@ -448,6 +469,10 @@ export function DetailPanel({ initial, base }: Props) {
   const hydrated = useHydrated();
   const target = panel?.target;
   const contact = hydrated && target?.kind === 'contact';
+  const contactForm = useStore($contactForm);
+  useEffect(() => {
+    if (contact) loadContactForm();
+  }, [contact, panel?.id]);
   const live = hydrated && target && data ? panelView(data, target) : undefined;
   const selected = live ?? initial;
   // Phones: the window is where output goes, so once a command runs (not the entry shown with the
@@ -533,11 +558,15 @@ export function DetailPanel({ initial, base }: Props) {
             ) : contact ? (
               <>
                 {listHead('kubectl apply -f contact.yaml', 'Send a message')}
-                <Suspense
-                  fallback={<p className="font-mono text-panel text-text-muted">Loading contact.yaml...</p>}
-                >
+                {contactForm === 'loaded' && ContactManifest ? (
                   <ContactManifest email={data?.profile.links.email} />
-                </Suspense>
+                ) : (
+                  <p className="font-mono text-panel text-text-muted">
+                    {contactForm === 'failed'
+                      ? 'Unable to connect to the server. Run kubectl apply -f contact.yaml again.'
+                      : 'Loading contact.yaml...'}
+                  </p>
+                )}
               </>
             ) : (
               viewBlocks(selected, base)
