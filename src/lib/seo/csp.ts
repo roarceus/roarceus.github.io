@@ -12,10 +12,10 @@ type Directive =
 
 /** Every directive but `script-src` and `style-src`. The only off-site endpoint is the contact form's. */
 /**
- * The hash of an inline script we write ourselves (`is:inline`), which Astro doesn't hash: the config
- * passes it to `security.csp.scriptDirective.hashes`.
+ * The hash of an inline script or style we write ourselves (`is:inline`), which Astro doesn't hash: the
+ * config passes it to `security.csp.scriptDirective.hashes` or `styleDirective.hashes`.
  */
-export function scriptHash(source: string): `sha256-${string}` {
+export function inlineHash(source: string): `sha256-${string}` {
   return `sha256-${createHash('sha256').update(source).digest('base64')}`;
 }
 

@@ -307,6 +307,21 @@
   }
 }
 
+/*
+ * Page-to-page transitions (Stage 5 design §4, #207): with motion on, same-origin page loads crossfade
+ * instead of cutting, and the top bar (`view-transition-name: top-bar` on its full-width header) holds
+ * its place. The opt-in itself is inline in the head (`components/layout/view-transition.ts`, ADR
+ * 0010); these are the timings. Reduced motion gets none at all. Browsers without cross-document view
+ * transitions navigate normally, and `?run=` history steps stay in the same document.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: var(--duration-ui);
+  }
+}
+
 /* Printing the plain view gives a clean, light, one-column resume-like page (SPEC §4). */
 @media print {
   html,

@@ -185,14 +185,19 @@ start`. Design §3 now records this. The row sits in an always-present `role="st
 **Files:** `src/styles/global.css`, `src/components/layout/TopBar.astro`, `tests/static/motion.test.ts`
 (new or existing static CSS test), `tests/e2e/transitions.spec.ts`.
 
-- [ ] **Step 1: Failing tests:** static: `@view-transition` appears only inside
+- [x] **Step 1: Failing tests:** static: `@view-transition` appears only inside
       `prefers-reduced-motion: no-preference`. E2e (motion on): from `/` mid-boot, click Plain view;
       `/plain/` has focus reachable via the skip link and no console errors. `?run=` Back and Forward
       still swap in place (`performance.getEntriesByType('navigation').length` stays 1).
-- [ ] **Step 2: Run** and see the static test fail.
-- [ ] **Step 3: Implement** design §4 "Between pages".
-- [ ] **Step 4:** Pass on Chromium and WebKit; Firefox in CI. Commit
+- [x] **Step 2: Run** and see the static test fail.
+- [x] **Step 3: Implement** design §4 "Between pages".
+- [x] **Step 4:** Pass on Chromium and WebKit; Firefox in CI. Commit
       `feat(design): add page-to-page view transitions`.
+- Found: with the opt-in only in `global.css`, Chromium skipped every transition into `/plain/`
+  ("ViewTransition opt-in disabled") while WebKit ran it. The same rule inline in the head works, so
+  it ships as a hashed inline style (ADR 0010, approved 2026-12-09); the timings stay in `global.css`.
+  The scene hook exists only in the fixtures build, so mid-boot and mid-glide are `@dashboard` tests;
+  `?run=` counts page loads in session storage, as navigation timing entries came back empty.
 
 ### Task 8: Panel, phone window, and terminal transitions (#208)
 

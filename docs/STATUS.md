@@ -53,6 +53,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   CI's headless Firefox has no WebGL2: a 3D e2e test skips when `getContext('webgl2')` is null (#219).
   Page tests: a `.test.ts` under `src/pages` needs a `_` prefix (else it's a route); the layout reads
   `getProfile`, so stub it (#220). Type-aware lint sees `.astro` imports as error types: cast to unknown.
+  Chromium skips a page transition whose opt-in is only in an external stylesheet (into `/plain/`), so
+  the opt-in is a hashed inline style (ADR 0010). `__scene3d` exists only in the fixtures build (#207).
 - **Builds:** `dist` is production, dashboard included; `@dashboard` e2e needs `PUBLIC_ENABLED_FLAGS=fixtures`
   (`tests/e2e/CLAUDE.md`). Release smoke checks out the deployed tag (ADR 0009). Delete any extra dist
   folder before `pnpm check` (Prettier scans it).
