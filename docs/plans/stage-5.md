@@ -11,7 +11,8 @@ cards, released as v0.6.0.
 fallback reasons) and kubectl-style lines; transitions are CSS only, inside the reduced-motion query;
 share cards are PNGs rendered once by a Playwright script from a fixtures-only template page and committed.
 
-**Execution:** TODO(sohan): native or subagent-driven (asked with this plan).
+**Execution:** native (chosen 2026-12-08): implemented in-session task by task, then one fresh reviewer
+checks each PR's branch before it is marked ready. Plan approved 2026-12-08.
 
 **Tech Stack:** Astro 7, React 19 islands, nanostores, TypeScript 6, Tailwind 4 tokens, three `0.187.0`,
 Vitest 5, Playwright 1.65 + axe.

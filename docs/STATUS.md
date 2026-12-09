@@ -26,7 +26,7 @@ cluster on in production (ADR 0009) and release PR #112 shipped it. Plan:
 
 ## Next steps
 
-1. Stage 5 plan (#212, this PR) for my approval: flags and `HomeHero` out (#204), #196, #197, #189,
+1. Stage 5 plan (#212, this PR), approved 2026-12-08, native execution: flags and `HomeHero` out (#204), #196, #197, #189,
    states (#205, #206), transitions (#207, #208), share cards (#209, #210), sign-off (#211).
 2. Stage 6: #152 to #155, behind `chaosMode`. Open from Stage 4: #189, #196, #197 (Known issues).
 3. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).

@@ -1,6 +1,6 @@
 # Stage 5: Polish design
 
-- **Status:** proposed, 2026-12-08
+- **Status:** approved, 2026-12-08
 - **Plan:** [`stage-5.md`](stage-5.md). [Milestone: Stage 5: Polish](https://github.com/roarceus/roarceus.github.io/milestone/6)
 - **Spec:** SPEC §11 Stage 5 (transitions, empty, loading, and error states, OG images), §10b (flags), §5
   (tokens, motion), §4 (No-JS, responsive); ADR 0009 (flag removal follow-up).
