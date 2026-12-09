@@ -54,6 +54,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   1180 (measured 1073). Three.js classes the room uses count in the scene chunk, so it avoids new ones.
   One interior loader only (`registry.ts` `interior`): Vite adds preload bytes per call site. Scene-only
   code stays out of `run.ts` and `terminal.ts`.
+- **Lazy UI:** no `React.lazy` for what a test or visitor waits on: Suspense shows a loaded chunk on a
+  timer that WebKit delays on a busy page (#197). Load into a store, as `DetailPanel`'s contact form does.
 - **Pager:** a view opened from the terminal is a store update, so passive effects run after paint;
   anything that sets what the first paint shows (`usePager`'s measure) is a layout effect (#196).
 - **Interior:** `InteriorView`s are built in the lazy chunk, not the island; 768 wide is the phone layout.

@@ -103,11 +103,16 @@ is there.
 
 **Files:** `tests/e2e/contact-manifest.spec.ts`; the cause's file.
 
-- [ ] **Step 1:** In `open()`, on failure print the terminal's last entries, `$panel`'s target, the boot
+- [x] **Step 1:** In `open()`, on failure print the terminal's last entries, `$panel`'s target, the boot
       state, and `astro-island[ssr]` count.
-- [ ] **Step 2:** 20 runs locally (WebKit first) and CI; record what the page showed.
-- [ ] **Step 3:** A test that reproduces it, see it fail, fix the cause (app or test).
+- [x] **Step 2:** 20 runs locally (WebKit first) and CI; record what the page showed.
+- [x] **Step 3:** A test that reproduces it, see it fail, fix the cause (app or test).
 - [ ] **Step 4:** 20 of 20 locally on both engines, no CI retries. Commit naming the cause.
+- Found: 240 of 240 passed locally, so a trace logged mutations, requests, timers, and React commits.
+  The form was `React.lazy` in `Suspense`: after its chunk loaded, React showed it on a timer (the
+  fallback throttle, about 300 ms). A steady 20 ms timer in WebKit held that timer back 2.5 s, so a
+  busy page (CI's software WebGL) can miss the 5 s. The form now renders from a store once its chunk
+  loads; `DetailPanel.contact.render.test.tsx` reproduces it.
 
 ### Task 4: 2D map stays over 3D on phones (#189)
 
