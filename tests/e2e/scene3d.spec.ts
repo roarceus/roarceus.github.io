@@ -331,6 +331,29 @@ test.describe('3D scene loader @dashboard', () => {
     await expect(stage.locator('canvas')).toHaveCount(1);
   });
 
+  // #189: a desk load that turns into a phone before 3D has drawn ends on 3D alone.
+  for (const at of [0, 300, 800]) {
+    test(`keeps 3D when the window becomes a phone ${String(at)} ms into the load`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto('./', { waitUntil: 'commit' });
+      await page.waitForTimeout(at);
+      await page.setViewportSize({ width: 375, height: 812 });
+      const webgl2 = await page.evaluate(
+        () => document.createElement('canvas').getContext('webgl2') !== null,
+      );
+      test.skip(!webgl2, 'this browser has no WebGL2 here');
+      const stage = page.getByRole('region', { name: 'Cluster map' });
+      await expect(stage).toHaveAttribute('data-scene3d', 'ready');
+      // Past the screen watch's 250 ms debounce and a rebuilt scene's first draw.
+      await page.waitForTimeout(1500);
+      await expect(stage).toHaveAttribute('data-renderer', 'webgl');
+      await expect(stage).toHaveAttribute('data-scene3d', 'ready');
+      await expect(stage.locator('[data-scene3d] canvas')).toHaveCount(1);
+      await expect(page.locator('[data-cluster-map]:visible')).toHaveCount(0);
+      await expect(stage.locator('[data-scene-notice]')).toBeHidden();
+    });
+  }
+
   test('keeps the picture where it is when Skills opens over a chosen pod', async ({ page }) => {
     await drawn(page, { width: 390, height: 844 });
     const pod = await screenOf(page, 'pod:asktrace');

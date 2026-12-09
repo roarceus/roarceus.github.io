@@ -107,7 +107,7 @@ is there.
       state, and `astro-island[ssr]` count.
 - [x] **Step 2:** 20 runs locally (WebKit first) and CI; record what the page showed.
 - [x] **Step 3:** A test that reproduces it, see it fail, fix the cause (app or test).
-- [ ] **Step 4:** 20 of 20 locally on both engines, no CI retries. Commit naming the cause.
+- [x] **Step 4:** 20 of 20 locally on both engines, no CI retries. Commit naming the cause.
 - Found: 240 of 240 passed locally, so a trace logged mutations, requests, timers, and React commits.
   The form was `React.lazy` in `Suspense`: after its chunk loaded, React showed it on a timer (the
   fallback throttle, about 300 ms). A steady 20 ms timer in WebKit held that timer back 2.5 s, so a
@@ -119,16 +119,23 @@ is there.
 **Files:** `src/components/cluster/scene3d/load.ts`, `Scene3D.tsx`, `load.test.ts`,
 `tests/e2e/scene3d.spec.ts`.
 
-- [ ] **Step 1: Failing test:** `load.test.ts` `'restarting before onReady still ends on webgl'`: start,
+- [x] **Step 1: Failing test:** `load.test.ts` `'restarting before onReady still ends on webgl'`: start,
       restart (screen change) before the first `onReady`, then `onReady` from the second start; expect
       `data-renderer="webgl"`. Plus e2e: load at 1280x800, resize once to 375x812 during load (software
       3D init script), expect `webgl` and a hidden map.
-- [ ] **Step 2: Run** both and see at least one fail. If neither does, add the arrangement switch or a
+- [x] **Step 2: Run** both and see at least one fail. If neither does, add the arrangement switch or a
       DPR change to the test before touching the code.
-- [ ] **Step 3: Fix** the stale `ready`/`toMap` ordering in `mountScene` so a superseded start can't set
-      `svg` after a newer one set `webgl`.
-- [ ] **Step 4:** Both pass; preview checked at 320, 375, 768, 1280 and a portrait-to-landscape rotation;
-      phone screenshot shows only 3D. Commit `fix(cluster): keep 3d when the screen changes during load`.
+- [x] **Step 3 (dropped, see Found): Fix** the stale `ready`/`toMap` ordering in `mountScene` so a
+      superseded start can't set `svg` after a newer one set `webgl`.
+- [x] **Step 4:** Both pass; preview checked at 320, 375, 768, 1280 and a portrait-to-landscape rotation;
+      phone screenshot shows only 3D. Commit `test(cluster): ...` (no code change, see Found).
+- Found: neither test failed: 30 of 30 e2e runs (switch at 0, 300, 800 ms, Chromium and WebKit), and
+  20 Chromium runs that also switched to a phone pixel ratio of 3 with touch at 0 to 1500 ms. It came
+  back only in a hidden browser pane: that tab ran no animation frames, so the scene never drew its
+  first frame, the 6 s hold ended, and the map showed on `svg`. With the pane showing, the same load
+  was `webgl` at 782 ms, and a hidden one turns `webgl` as soon as frames run. A background tab acts
+  the same way and recovers when shown. So `mountScene`'s ordering is fine and stays; the tests guard
+  it. Closed as not a bug, approved 2026-12-09.
 
 ## Sub-stage 5c: states
 
