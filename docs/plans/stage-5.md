@@ -92,7 +92,7 @@ is there.
       in CI; record which case fails in the issue.
 - [x] **Step 3:** Write a test that reproduces that case (unit for the pager's page count if it changes
       after layout, e2e otherwise), see it fail, fix the cause.
-- [ ] **Step 4:** 20 of 20 locally on both engines, no CI retry annotations. Commit
+- [x] **Step 4:** 20 of 20 locally on both engines, no CI retry annotations. Commit
       `fix(ui): ...` or `test(ui): ...` naming the cause.
 - Found: 40 of 40 passed locally, so a MutationObserver logged the count per view. A view opened
   from the terminal painted with the last view's count for 40 to 200 ms (`usePager` measured in a
