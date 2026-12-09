@@ -42,4 +42,6 @@ flag once its feature is stable; that's a Stage 5 task, together with the pre-da
   is still redeploying the previous tag (SPEC §10b, `release.yml`).
 - The release smoke test checks out the deployed tag, so a rollback to a tag from before this change runs
   the smoke checks that match its build.
-- Follow-up in Stage 5: remove the four flags and `HomeHero` once the cluster is stable.
+- Follow-up done in Stage 5 (#204): the four flags and `HomeHero` are gone, so the dashboard always
+  builds and turning it off now takes a code change, not a default. A quick rollback is still
+  redeploying the previous tag.

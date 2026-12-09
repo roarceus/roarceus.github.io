@@ -74,8 +74,6 @@ export function advanceBoot(t: number, dt: number, watching: boolean): number {
 }
 
 export interface BootContext {
-  /** The `bootSequence` flag. */
-  flag: boolean;
   /** The 3D scene draws (no boot on the 2D map). */
   scene3d: boolean;
   reduced: boolean;
@@ -85,6 +83,6 @@ export interface BootContext {
   seen: boolean;
 }
 
-export function shouldBoot({ flag, scene3d, reduced, run, seen }: BootContext): boolean {
-  return flag && scene3d && !reduced && !run && !seen;
+export function shouldBoot({ scene3d, reduced, run, seen }: BootContext): boolean {
+  return scene3d && !reduced && !run && !seen;
 }

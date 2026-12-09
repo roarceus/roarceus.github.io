@@ -7,8 +7,8 @@ _Last updated: 2026-12-08_
 **Stage 4 (3D cluster): done and released. v0.5.0 is live** with the dashboard on `/`: #201 turned the
 cluster on in production (ADR 0009) and release PR #112 shipped it. Plan:
 [`plans/stage-4.md`](plans/stage-4.md) (what each PR shipped);
-[milestone](https://github.com/roarceus/roarceus.github.io/milestone/5). Flags: `clusterDashboard`,
-`cluster3d`, `bootSequence`, `podInterior` default on; `fixtures` and `chaosMode` stay off.
+[milestone](https://github.com/roarceus/roarceus.github.io/milestone/5). Flags: only `fixtures` and
+`chaosMode` remain, both off (this PR removes the four cluster flags).
 #202 (WebKit SEO flake) was fixed by #203. **Stage 5 (Polish, v0.6.0) is in progress:** the plan
 [`plans/stage-5.md`](plans/stage-5.md) merged in #213 (approved 2026-12-08, native execution). Now: 5a,
 Task 1 (#204), removing the four cluster flags and `HomeHero`.

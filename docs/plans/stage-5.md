@@ -66,12 +66,12 @@ Vitest 5, Playwright 1.65 + axe.
 - Produces: `defaultFeatures = { fixtures: false, chaosMode: false }`; `FeatureFlag = 'fixtures' |
 'chaosMode'`. Code that read the four flags now takes the on branch unconditionally.
 
-- [ ] **Step 1: Failing test:** `features.test.ts` expects `Object.keys(defaultFeatures)` to equal
+- [x] **Step 1: Failing test:** `features.test.ts` expects `Object.keys(defaultFeatures)` to equal
       `['fixtures', 'chaosMode']`.
-- [ ] **Step 2: Run** `pnpm exec vitest run src/config` and see it fail.
-- [ ] **Step 3: Delete** the four keys; follow every type error, keep the on branch, delete the off
+- [x] **Step 2: Run** `pnpm exec vitest run src/config` and see it fail.
+- [x] **Step 3: Delete** the four keys; follow every type error, keep the on branch, delete the off
       branch and `HomeHero.astro`. Tests that only covered an off branch go with it.
-- [ ] **Step 4: Run** `pnpm check`, then the e2e suite on the production build and `@dashboard` on the
+- [x] **Step 4: Run** `pnpm check`, then the e2e suite on the production build and `@dashboard` on the
       fixtures build. The no-JS home test passes unchanged; knip reports nothing.
 - [ ] **Step 5: Commit** `refactor(config): remove the cluster flags and the pre-dashboard hero`. Not
       breaking: no workflow sets the four names (`ci.yml` uses `""` and `fixtures`, previews none), and

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { resolveFlags } from './flags';
 
-const DEFAULTS = { clusterDashboard: false, bootSequence: false } as const;
+const DEFAULTS = { fixtures: false, chaosMode: false } as const;
 
 describe('resolveFlags', () => {
   it.each([undefined, '', '  ', ','])('keeps the defaults for %j', (enabled) => {
@@ -10,23 +10,23 @@ describe('resolveFlags', () => {
   });
 
   it('turns on the listed flags, ignoring spaces and empty entries', () => {
-    expect(resolveFlags(DEFAULTS, ' clusterDashboard , ')).toEqual({
-      clusterDashboard: true,
-      bootSequence: false,
+    expect(resolveFlags(DEFAULTS, ' fixtures , ')).toEqual({
+      fixtures: true,
+      chaosMode: false,
     });
-    expect(resolveFlags(DEFAULTS, 'bootSequence,clusterDashboard')).toEqual({
-      clusterDashboard: true,
-      bootSequence: true,
+    expect(resolveFlags(DEFAULTS, 'chaosMode,fixtures')).toEqual({
+      fixtures: true,
+      chaosMode: true,
     });
   });
 
   it('fails loudly on a mistyped flag, naming it', () => {
-    expect(() => resolveFlags(DEFAULTS, 'clusterDashbord')).toThrow('Unknown feature flag "clusterDashbord"');
+    expect(() => resolveFlags(DEFAULTS, 'fixturs')).toThrow('Unknown feature flag "fixturs"');
   });
 
   it('does not change the defaults object', () => {
-    const defaults = { clusterDashboard: false };
-    resolveFlags(defaults, 'clusterDashboard');
-    expect(defaults.clusterDashboard).toBe(false);
+    const defaults = { fixtures: false };
+    resolveFlags(defaults, 'fixtures');
+    expect(defaults.fixtures).toBe(false);
   });
 });

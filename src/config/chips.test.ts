@@ -20,8 +20,7 @@ describe('commandChips', () => {
 
   it('hides the unbuilt ones behind their flags', () => {
     const labels = (on: string[]) => commandChips((flag) => on.includes(flag)).map(({ label }) => label);
-    expect(labels([])).toHaveLength(7);
-    expect(labels(['podInterior']).slice(7)).toEqual(['Step inside a pod']);
-    expect(labels(['chaosMode']).slice(7)).toEqual(['Break something', 'Self-heal']);
+    expect(labels([])).toHaveLength(8);
+    expect(labels(['chaosMode']).slice(8)).toEqual(['Break something', 'Self-heal']);
   });
 });

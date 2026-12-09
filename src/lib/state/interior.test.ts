@@ -11,12 +11,6 @@ import { $selection } from './selection';
 import { $snapshot } from './snapshot-loader';
 import { $terminal } from './terminal';
 
-// The interior is behind `podInterior` (on by default, ADR 0009); these tests pin it on.
-vi.mock(import('@/config/features'), async (original) => ({
-  ...(await original()),
-  isEnabled: () => true,
-}));
-
 beforeEach(() => {
   setRunContext({ build: { version: '0.4.0', commit: 'abc1234' }, base: '/' });
   $terminal.set({ entries: [], history: [], announcement: '' });

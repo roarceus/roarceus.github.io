@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 
@@ -8,11 +8,6 @@ import { exec } from './test-utils';
 import type { CommandResult, InteriorView } from './types';
 
 // The interior panel views (#107, inventory §5), built by the interior chunk and carried on its results.
-vi.mock(import('@/config/features'), async (original) => ({
-  ...(await original()),
-  isEnabled: () => true,
-}));
-
 /** asktrace with a story, a demo, eight technologies, and an update about it. */
 const RICH: ClusterSnapshot = {
   ...SNAPSHOT,

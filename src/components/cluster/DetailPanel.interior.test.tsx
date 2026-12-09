@@ -14,12 +14,6 @@ import { $terminal } from '@/lib/state/terminal';
 
 import { DetailPanel } from './DetailPanel';
 
-// The pod interior's panel views (#107, inventory §5), behind `podInterior`.
-vi.mock(import('@/config/features'), async (original) => ({
-  ...(await original()),
-  isEnabled: () => true,
-}));
-
 const BASE = '/';
 const STORY: ClusterSnapshot = {
   ...SNAPSHOT,

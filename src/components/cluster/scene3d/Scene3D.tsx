@@ -4,7 +4,6 @@ import { Box3, PCFShadowMap, PerspectiveCamera, Vector3, WebGLRenderer, type Obj
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 import { focusRing } from '@/components/ui/recipes';
-import { isEnabled } from '@/config/features';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { advanceBoot, BOOT_DONE, shouldBoot, watchLines } from '@/lib/scene/boot';
 import type { LabelItem } from '@/lib/scene/labels';
@@ -128,7 +127,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
   const insidePod = useStore($insidePod);
   // Pods with a node, as the panel's Step inside; never from inside one.
   const stepInto =
-    scene && insidePod === undefined && selection?.kind === 'pod' && isEnabled('podInterior')
+    scene && insidePod === undefined && selection?.kind === 'pod'
       ? scene.layout.pods.find((pod) => pod.slug === selection.name && pod.node !== undefined)?.slug
       : undefined;
   const clusterLabels = useMemo(() => (scene ? labelItems(scene.layout, scene) : []), [scene]);
@@ -209,7 +208,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         $boot.get() === 'watching' ||
         ($boot.get() === 'off' &&
           shouldBoot({
-            flag: isEnabled('bootSequence'),
             scene3d: true,
             reduced: $reducedMotion.get(),
             run: readRunParam(window.location.search) !== undefined,
@@ -514,7 +512,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       let cancelStep: (() => void) | undefined;
       /** Whether the camera shows (or glides to) the room's own view, which a resize refits. */
       let roomAtView = false;
-      const canEnter = (slug: string) => isEnabled('podInterior') && pods.get(slug)?.node !== undefined;
+      const canEnter = (slug: string) => pods.get(slug)?.node !== undefined;
       const open = (module: RoomModule, slug: string, views: ReturnType<typeof roomViews>, cut: boolean) => {
         cancelStep = undefined;
         roomAtView = true;
