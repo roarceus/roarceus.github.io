@@ -1,5 +1,6 @@
 ---
 import { getUpdates } from '@/lib/content/queries';
+import { noResources } from '@/lib/utils/kubectl';
 import { url } from '@/lib/utils/url';
 
 import Section from './Section.astro';
@@ -11,17 +12,21 @@ const updates = (await getUpdates()).slice(0, LATEST);
 ---
 
 <Section id="updates" title="Updates">
-  <ol role="list" class="flex flex-col gap-5">
-    {updates.map(({ id, data }) => (
-      <li class="flex flex-col gap-1">
-        <UpdateDate date={data.date} />
-        <a href={url(`updates/${id}/`)} class="link self-start font-semibold">
-          {data.title}
-        </a>
-        <p class="text-text-muted">{data.summary}</p>
-      </li>
-    ))}
-  </ol>
+  {updates.length === 0 ? (
+    <p class="font-mono text-sm text-text-muted">{noResources('default')}</p>
+  ) : (
+    <ol role="list" class="flex flex-col gap-5">
+      {updates.map(({ id, data }) => (
+        <li class="flex flex-col gap-1">
+          <UpdateDate date={data.date} />
+          <a href={url(`updates/${id}/`)} class="link self-start font-semibold">
+            {data.title}
+          </a>
+          <p class="text-text-muted">{data.summary}</p>
+        </li>
+      ))}
+    </ol>
+  )}
   <p class="mt-4 font-mono text-sm">
     <a href={url('updates/')} class="link inline-flex min-h-11 items-center">
       All updates

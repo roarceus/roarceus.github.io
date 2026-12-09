@@ -65,3 +65,8 @@ export const updateLine = (update: Update, base: string): Line => ({
   text: `${update.date}  ${update.title}`,
   href: joinBase(base, `updates/${update.slug}/`),
 });
+
+/** A count for a `describe` field: `<none>` for zero, as kubectl prints an empty field. */
+export function countOrNone(count: number): string {
+  return count === 0 ? '<none>' : String(count);
+}

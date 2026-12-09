@@ -156,6 +156,22 @@ describe('DetailPanel', () => {
     expect(lastInput()).toBe('kubectl describe achievement hackathon-win');
   });
 
+  it('prints <none> for a node with no pods and leaves out its pods heading', () => {
+    const nodes = SNAPSHOT.nodes.map((n) => (n.name === 'mastercontrol' ? { ...n, pods: [] } : n));
+    act(() => {
+      $snapshot.set({ status: 'ready', data: { ...SNAPSHOT, nodes } });
+    });
+    setup();
+    select('node', 'mastercontrol');
+    expect(kv()).toEqual([
+      ['Labels', 'role=work'],
+      ['Pods', '<none>'],
+      ['Awards', '<none>'],
+    ]);
+    expect(screen.queryByText('pods')).toBeNull();
+    expect(screen.queryByText('awards')).toBeNull();
+  });
+
   it('runs a pod of the selected node in place', async () => {
     setup();
     select('node', 'mastercontrol');
@@ -357,6 +373,22 @@ describe('DetailPanel', () => {
       expect(screen.getByRole('heading', { name: 'Updates' })).toBeTruthy();
       const dates = screen.getAllByText(/^\d{4}-\d{2}-\d{2}$/).map((node) => node.textContent);
       expect(dates).toEqual(['2026-11-20', '2026-10-01']);
+    });
+
+    it('prints a muted No resources found line under an empty list', () => {
+      act(() => {
+        $snapshot.set({ status: 'ready', data: { ...SNAPSHOT, projects: [], updates: [] } });
+      });
+      setup();
+      show({ kind: 'projects' });
+      expect(screen.getByRole('heading', { name: 'Projects' })).toBeTruthy();
+      expect(screen.getByText('No resources found in projects namespace.').className).toContain(
+        'text-text-muted',
+      );
+      show({ kind: 'updates' });
+      expect(screen.getByText('No resources found in default namespace.').className).toContain(
+        'text-text-muted',
+      );
     });
   });
 

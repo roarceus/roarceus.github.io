@@ -3,6 +3,7 @@ import UpdateDate from '@/components/plain/UpdateDate.astro';
 import { site } from '@/config/site';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { getUpdates } from '@/lib/content/queries';
+import { noResources } from '@/lib/utils/kubectl';
 import { url } from '@/lib/utils/url';
 
 const updates = await getUpdates();
@@ -18,19 +19,23 @@ const updates = await getUpdates();
         RSS feed
       </a>
     </p>
-    <ol role="list" aria-label="All updates" class="flex flex-col divide-y divide-border">
-      {updates.map(({ id, data }) => (
-        <li class="flex flex-col gap-1 py-4">
-          <UpdateDate date={data.date} />
-          <a
-            href={url(`updates/${id}/`)}
-            class="link inline-flex min-h-11 items-center self-start font-semibold"
-          >
-            {data.title}
-          </a>
-          <p class="text-text-muted">{data.summary}</p>
-        </li>
-      ))}
-    </ol>
+    {updates.length === 0 ? (
+      <p class="font-mono text-sm text-text-muted">{noResources('default')}</p>
+    ) : (
+      <ol role="list" aria-label="All updates" class="flex flex-col divide-y divide-border">
+        {updates.map(({ id, data }) => (
+          <li class="flex flex-col gap-1 py-4">
+            <UpdateDate date={data.date} />
+            <a
+              href={url(`updates/${id}/`)}
+              class="link inline-flex min-h-11 items-center self-start font-semibold"
+            >
+              {data.title}
+            </a>
+            <p class="text-text-muted">{data.summary}</p>
+          </li>
+        ))}
+      </ol>
+    )}
   </main>
 </BaseLayout>

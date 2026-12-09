@@ -34,7 +34,7 @@ describe('describe node', () => {
     };
     const { lines } = as(await exec('kubectl describe node mumbai', { snapshot }), 'detail');
     expect(lines).toEqual([
-      { text: 'Name: mumbai   Labels: role=education   Pods: 0   Taints: SchedulingDisabled' },
+      { text: 'Name: mumbai   Labels: role=education   Pods: <none>   Taints: SchedulingDisabled' },
     ]);
   });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { SNAPSHOT } from './fixtures';
-import { panelView } from './panel';
+import { emptyListText, panelView } from './panel';
 
 describe('panelView objects (inventory §3)', () => {
   it('shows the home view (cluster-info) with nothing selected', () => {
@@ -79,10 +79,23 @@ describe('panelView objects (inventory §3)', () => {
         { key: 'Labels', value: 'role=work' },
         { key: 'Taints', value: 'SchedulingDisabled (past era)' },
         { key: 'Pods', value: '1' },
-        { key: 'Awards', value: '0' },
+        { key: 'Awards', value: '<none>' },
       ],
       entries: [{ range: 'Jun 2025 - now' }],
       awards: [],
+    });
+  });
+
+  it('prints <none> for a node with no pods or awards, as kubectl describe does', () => {
+    const nodes = SNAPSHOT.nodes.map((n) => (n.name === 'mastercontrol' ? { ...n, pods: [] } : n));
+    expect(panelView({ ...SNAPSHOT, nodes }, { kind: 'node', name: 'mastercontrol' })).toMatchObject({
+      kv: [
+        { key: 'Labels', value: 'role=work' },
+        { key: 'Pods', value: '<none>' },
+        { key: 'Awards', value: '<none>' },
+      ],
+      awards: [],
+      pods: [],
     });
   });
 
@@ -405,5 +418,42 @@ describe('panelView lists (inventory §3)', () => {
         { date: '2026-10-01', title: 'Dashboard' },
       ],
     });
+  });
+});
+
+describe('emptyListText (design §3)', () => {
+  const empty = {
+    ...SNAPSHOT,
+    nodes: [],
+    experience: [],
+    education: [],
+    projects: [],
+    skills: [],
+    certifications: [],
+    achievements: [],
+    updates: [],
+  };
+  const text = (target: Parameters<typeof panelView>[1]) => {
+    const view = panelView(empty, target);
+    if (!view) throw new Error('no view');
+    return emptyListText(view);
+  };
+
+  it('prints what get prints for each empty list', () => {
+    expect(text({ kind: 'experience' })).toBe('No resources found');
+    expect(text({ kind: 'projects' })).toBe('No resources found in projects namespace.');
+    expect(text({ kind: 'skills' })).toBe('No resources found');
+    expect(text({ kind: 'skill', name: 'kafka' })).toBe('No resources found in projects namespace.');
+    expect(text({ kind: 'certificates' })).toBe('No resources found');
+    expect(text({ kind: 'achievements' })).toBe('No resources found');
+    expect(text({ kind: 'updates' })).toBe('No resources found in default namespace.');
+  });
+
+  it('has nothing to say for a list with rows or an object view', () => {
+    const projects = panelView(SNAPSHOT, { kind: 'projects' });
+    const node = panelView(SNAPSHOT, { kind: 'node', name: 'mastercontrol' });
+    if (!projects || !node) throw new Error('no view');
+    expect(emptyListText(projects)).toBeUndefined();
+    expect(emptyListText(node)).toBeUndefined();
   });
 });

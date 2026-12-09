@@ -1,6 +1,6 @@
 import { formatYearMonth } from '@/lib/utils/dates';
 
-import { error, exampleNode, notFound, splitTypeName, unknownType } from './format';
+import { countOrNone, error, exampleNode, notFound, splitTypeName, unknownType } from './format';
 import { COMPONENTS, findComponent, KUBE_SYSTEM } from './kube-system';
 import { nodeRoles } from './roles';
 
@@ -53,7 +53,7 @@ function node(name: string, { snapshot }: DataContext): CommandResult {
   return oneLine({ kind: 'node', name }, [
     ['Name', name],
     ['Labels', `role=${nodeRoles(snapshot, found)}`],
-    ['Pods', String(found.pods.length)],
+    ['Pods', countOrNone(found.pods.length)],
     ...(found.cordoned ? [['Taints', 'SchedulingDisabled'] as const] : []),
   ]);
 }
