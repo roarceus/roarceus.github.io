@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-08_
+_Last updated: 2026-12-09_
 
 ## Current stage
 
@@ -11,9 +11,10 @@ cluster on in production (ADR 0009) and release PR #112 shipped it. Plan:
 `chaosMode`, both off; the dashboard has no flag (#214).
 #202 (WebKit SEO flake) was fixed by #203. **Stage 5 (Polish, v0.6.0) is in progress:** the plan
 [`plans/stage-5.md`](plans/stage-5.md) merged in #213 (approved 2026-12-08, native execution). 5a is
-done: #214 removed the four cluster flags and `HomeHero` (a refactor, so no release). 5b: #215 fixed the
-paging flake (#196, closed); #217 fixed the contact form flake (#197, closed). Task 4 (#189, this PR)
-found no bug: a hidden tab runs no frames (Known issues), so it adds tests only. 5b is then done. Release PR #216 (0.5.1) stays
+done: #214 removed the four cluster flags and `HomeHero` (a refactor, so no release). 5b is done:
+#215 fixed the paging flake (#196), #217 the contact form flake (#197), and #218 closed #189 as not a bug
+(a hidden tab runs no frames, Known issues) with tests for a screen change during load. 5c is in
+progress: Task 5 (#205), loading and error states. Release PR #216 (0.5.1) stays
 open on purpose: the first feat turns it into 0.6.0, which ships Stage 5 at #211.
 
 - **Shipped (about 40 PRs, #110 to #201):** the content model and 2D map (4a), the lazy 3D scene,
@@ -30,8 +31,9 @@ open on purpose: the first feat turns it into 0.6.0, which ships Stage 5 at #211
 
 ## Next steps
 
-1. Task 4 (#189, this PR): tests for a screen change during load; closes #189 as not a bug. Then
-   states #205, #206 (5c), transitions #207, #208 (5d), share cards #209, #210 (5e), sign-off #211 (5f).
+1. Task 5 (#205): the data file error takes the button row's place on phones, is announced
+   (`role="status"`), and releases the 3D hold; a failed 3D chunk gets its own notice. Then empty
+   states #206 (5c), transitions #207, #208 (5d), share cards #209, #210 (5e), sign-off #211 (5f).
 2. Stage 6: #152 to #155, behind `chaosMode`.
 3. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
