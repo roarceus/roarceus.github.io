@@ -31,7 +31,7 @@ done: #214 removed the four cluster flags and `HomeHero` (a refactor, so no rele
 1. Task 2 (#196, this PR): bound the paging loop with a message naming its state, reproduce the cause
    with a failing test, fix it, 20 of 20 locally. Then #197 and #189 (5b), states #205, #206 (5c),
    transitions #207, #208 (5d), share cards #209, #210 (5e), sign-off #211 (5f).
-2. Stage 6: #152 to #155, behind `chaosMode`. Open from Stage 4: #189, #196, #197 (Known issues).
+2. Stage 6: #152 to #155, behind `chaosMode`. Open from Stage 4: #189, #197 (Known issues).
 3. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
 ## Open questions
@@ -53,6 +53,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   1180 (measured 1073). Three.js classes the room uses count in the scene chunk, so it avoids new ones.
   One interior loader only (`registry.ts` `interior`): Vite adds preload bytes per call site. Scene-only
   code stays out of `run.ts` and `terminal.ts`.
+- **Pager:** a view opened from the terminal is a store update, so passive effects run after paint;
+  anything that sets what the first paint shows (`usePager`'s measure) is a layout effect (#196).
 - **Interior:** `InteriorView`s are built in the lazy chunk, not the island; 768 wide is the phone layout.
 - **Deps:** the minimatch override only matches `<11.0.1`, so Renovate's security PRs don't move copies
   locked at 11.x. Budgets locally: build with the flags into `--outDir dist-dashboard`, then
@@ -75,6 +77,6 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 - #189: on phones the 2D map once stayed over the 3D scene after a screen change during load. Not reproduced
   locally or on #192's preview; open, with what to capture next time on the issue.
 - CI's WebKit can skip laying out a second `setViewportSize`, so e2e resizes once per page and polls
-  frame state (tests/e2e/CLAUDE.md). Flaky e2e: #196 (paging at 1024x700), #197 (contact form).
+  frame state (tests/e2e/CLAUDE.md). Flaky e2e: #197 (contact form); #196 fixed in this PR.
 - PR previews serve only the root `404.html`. Scorecard: 8 expected findings. Eight chips make two rows
   at 1280 and 1024, as the concept's ten do. Firefox doesn't launch locally (`spawn UNKNOWN`); CI runs it.
