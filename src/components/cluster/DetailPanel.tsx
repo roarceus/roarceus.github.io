@@ -7,7 +7,7 @@ import { RunLink } from '@/components/terminal/RunLink';
 import { button, focusRing } from '@/components/ui/recipes';
 import { useDesk, useHydrated } from '@/components/ui/useDesk';
 import { usePager } from '@/components/ui/usePager';
-import { panelView, type PanelKv, type PanelPod, type PanelView } from '@/lib/commands/panel';
+import { emptyListText, panelView, type PanelKv, type PanelPod, type PanelView } from '@/lib/commands/panel';
 import type { InteriorBlock } from '@/lib/commands/types';
 import type { PodPhase } from '@/lib/content/cluster';
 import { echoOf } from '@/lib/parser/parse';
@@ -211,8 +211,21 @@ function podRow(pod: PanelPod, base: string) {
   );
 }
 
-/** The list views (inventory §3), one block per row so the pager breaks between rows. */
+/** The list views (inventory §3), with what kubectl prints under an empty one (design §3). */
 function listBlocks(view: PanelView, base: string) {
+  const rows = listRows(view, base);
+  const empty = emptyListText(view);
+  if (!rows || empty === undefined) return rows;
+  return [
+    ...rows,
+    <p key="empty" className={listEyebrow}>
+      {empty}
+    </p>,
+  ];
+}
+
+/** The list views' heads and rows, one block per row so the pager breaks between rows. */
+function listRows(view: PanelView, base: string) {
   switch (view.kind) {
     case 'experience':
       return [
@@ -403,10 +416,15 @@ function viewBlocks(view: PanelView, base: string) {
               )),
             ]
           : []),
-        <p key="pods" className={listEyebrow}>
-          pods
-        </p>,
-        ...view.pods.map((pod) => podRow(pod, base)),
+        // `<none>` in the kv says there are no pods, so an empty list has no heading (as awards).
+        ...(view.pods.length > 0
+          ? [
+              <p key="pods" className={listEyebrow}>
+                pods
+              </p>,
+              ...view.pods.map((pod) => podRow(pod, base)),
+            ]
+          : []),
       ];
     case 'pod':
       return [

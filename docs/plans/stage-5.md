@@ -171,12 +171,12 @@ start`. Design §3 now records this. The row sits in an always-present `role="st
 **Files:** `src/pages/updates/index.astro`, `src/components/plain/UpdatesSection.astro`, panel views in
 `src/lib/commands/panel.ts` (`<none>` fields), project links row, tests beside each.
 
-- [ ] **Step 1: Failing tests:** panel view for a node with no pods has field value `<none>`; the updates
+- [x] **Step 1: Failing tests:** panel view for a node with no pods has field value `<none>`; the updates
       section with an empty list renders `No resources found in default namespace.`; a project with no
       repo or demo renders no links row.
-- [ ] **Step 2: Run** and see them fail.
-- [ ] **Step 3: Implement** with existing muted text classes; no hardcoded content.
-- [ ] **Step 4:** Tests pass. Commit `feat(ui): add kubectl-style empty states`.
+- [x] **Step 2: Run** and see them fail.
+- [x] **Step 3: Implement** with existing muted text classes; no hardcoded content.
+- [x] **Step 4:** Tests pass. Commit `feat(ui): add kubectl-style empty states`.
 
 ## Sub-stage 5d: transitions
 

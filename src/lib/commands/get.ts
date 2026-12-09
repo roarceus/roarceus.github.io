@@ -1,5 +1,6 @@
 import { experienceRows } from '@/lib/content/cluster';
 import type { ParsedCommand } from '@/lib/parser/parse';
+import { noResources } from '@/lib/utils/kubectl';
 import { joinBase } from '@/lib/utils/url';
 
 import { error, newestFirst, notFound, unknownType, updateLine } from './format';
@@ -330,16 +331,16 @@ async function run(cmd: ParsedCommand, ctx: DataContext): Promise<CommandResult>
   }
   // A namespaced resource defaults to its first namespace (plain `get pods` lists the projects).
   const ns = resource.namespaces === undefined ? undefined : (namespace ?? resource.namespaces[0]);
-  const noResources: CommandResult = {
+  const nothingFound: CommandResult = {
     kind: 'lines',
     lines: [
       {
-        text: ns === undefined ? 'No resources found' : `No resources found in ${ns} namespace.`,
+        text: noResources(ns),
         tone: 'warn',
       },
     ],
   };
-  if (ns !== undefined && !resource.namespaces?.includes(ns)) return noResources;
+  if (ns !== undefined && !resource.namespaces?.includes(ns)) return nothingFound;
 
   let items = resource.items(ctx, ns);
   if (name !== undefined) {
@@ -366,7 +367,7 @@ async function run(cmd: ParsedCommand, ctx: DataContext): Promise<CommandResult>
     const key = eq === -1 ? selector : selector.slice(0, eq);
     const skill = eq === -1 ? '' : selector.slice(eq + 1).toLowerCase();
     items = key === 'skill' ? items.filter((item) => item.skills?.includes(skill)) : [];
-    if (items.length === 0) return noResources;
+    if (items.length === 0) return nothingFound;
     filter = { skill };
   }
 

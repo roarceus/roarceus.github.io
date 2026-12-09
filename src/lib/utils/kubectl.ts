@@ -50,3 +50,11 @@ export function kubeRole(title: string): string {
   const head = title.split(/[,(]/, 1)[0] ?? '';
   return toKubeName(head) || toKubeName(title);
 }
+
+/**
+ * What kubectl prints for an empty list (design §3): `No resources found in <ns> namespace.`, or
+ * `No resources found` for a kind with no namespace.
+ */
+export function noResources(namespace?: string): string {
+  return namespace === undefined ? 'No resources found' : `No resources found in ${namespace} namespace.`;
+}

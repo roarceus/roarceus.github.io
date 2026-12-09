@@ -1,8 +1,9 @@
 import type { PodPhase } from '@/lib/content/cluster';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { formatYearMonth } from '@/lib/utils/dates';
+import { noResources } from '@/lib/utils/kubectl';
 
-import { newestFirst } from './format';
+import { countOrNone, newestFirst } from './format';
 import { findComponent, KUBE_SYSTEM } from './kube-system';
 import { nodeRoles } from './roles';
 import { selectorRun } from './top';
@@ -181,8 +182,8 @@ function nodeView(snapshot: ClusterSnapshot, name: string): PanelView | undefine
     kv: [
       { key: 'Labels', value: `role=${nodeRoles(snapshot, node)}` },
       ...(node.cordoned ? [{ key: 'Taints', value: 'SchedulingDisabled (past era)' }] : []),
-      { key: 'Pods', value: String(node.pods.length) },
-      { key: 'Awards', value: String(awards.length) },
+      { key: 'Pods', value: countOrNone(node.pods.length) },
+      { key: 'Awards', value: countOrNone(awards.length) },
     ],
     entries: entries.map(({ title, start, end, summary, highlights }) => ({
       title,
@@ -283,6 +284,29 @@ function achievementView(snapshot: ClusterSnapshot, id: string): PanelView | und
     ],
     prose: found.summary,
   };
+}
+
+/**
+ * The line an empty list view prints (design §3): what `get` prints for the same kind. The updates are
+ * `get events`, which kubectl reads from the default namespace. Nothing for a list with rows.
+ */
+export function emptyListText(view: PanelView): string | undefined {
+  switch (view.kind) {
+    case 'experience':
+      return view.entries.length === 0 ? noResources() : undefined;
+    case 'projects':
+    case 'skill':
+      return view.pods.length === 0 ? noResources('projects') : undefined;
+    case 'skills':
+      return view.groups.length === 0 ? noResources() : undefined;
+    case 'certificates':
+    case 'achievements':
+      return view.items.length === 0 ? noResources() : undefined;
+    case 'updates':
+      return view.items.length === 0 ? noResources('default') : undefined;
+    default:
+      return undefined;
+  }
 }
 
 const pods = (projects: ClusterSnapshot['projects']): PanelPod[] =>

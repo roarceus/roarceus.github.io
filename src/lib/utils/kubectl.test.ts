@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { kubeRole, kubectlAge, kubectlAgeClamped, toKubeName } from './kubectl';
+import { kubeRole, kubectlAge, kubectlAgeClamped, noResources, toKubeName } from './kubectl';
 
 const NOW = new Date('2026-11-25T00:00:00Z');
 
@@ -72,5 +72,15 @@ describe('kubeRole', () => {
     ['(Odd) title', 'odd-title'],
   ])('shortens %j to %j', (input, expected) => {
     expect(kubeRole(input)).toBe(expected);
+  });
+});
+
+describe('noResources', () => {
+  it('names the namespace the way kubectl does', () => {
+    expect(noResources('default')).toBe('No resources found in default namespace.');
+  });
+
+  it('leaves the namespace out for a kind that has none', () => {
+    expect(noResources()).toBe('No resources found');
   });
 });
