@@ -107,7 +107,7 @@ is there.
       state, and `astro-island[ssr]` count.
 - [x] **Step 2:** 20 runs locally (WebKit first) and CI; record what the page showed.
 - [x] **Step 3:** A test that reproduces it, see it fail, fix the cause (app or test).
-- [ ] **Step 4:** 20 of 20 locally on both engines, no CI retries. Commit naming the cause.
+- [x] **Step 4:** 20 of 20 locally on both engines, no CI retries. Commit naming the cause.
 - Found: 240 of 240 passed locally, so a trace logged mutations, requests, timers, and React commits.
   The form was `React.lazy` in `Suspense`: after its chunk loaded, React showed it on a timer (the
   fallback throttle, about 300 ms). A steady 20 ms timer in WebKit held that timer back 2.5 s, so a
