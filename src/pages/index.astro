@@ -1,6 +1,5 @@
 ---
-// `/` (SPEC §4, design doc §4.6): the cluster dashboard (flag `clusterDashboard`, on by default from
-// v0.5.0, ADR 0009). With the flag off, the pre-rendered hero (`HomeHero`) instead. With it on:
+// `/` (SPEC §4, design doc §4.6): the cluster dashboard (live from v0.5.0, ADR 0009).
 // - From 900px wide (the `desk` variant, ADR 0008): one screen, no page scroll, the concept's grid
 //   (inventory §8): the scene beside a 360px panel, the terminal full width underneath; the footer becomes a status
 //   line under the panel. The panes form one full-bleed grid split by 1px lines (#141): no gaps, no
@@ -10,71 +9,56 @@
 import ClusterStage from '@/components/cluster/ClusterStage.astro';
 import DetailPanel from '@/components/cluster/DetailPanel.astro';
 import { HOLD_SCRIPT } from '@/components/cluster/scene3d/hold';
-import HomeHero from '@/components/plain/HomeHero.astro';
 import TerminalDock from '@/components/terminal/TerminalDock.astro';
 import { buildInfo } from '@/config/build-info';
-import { isEnabled } from '@/config/features';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { panelView } from '@/lib/commands/panel';
 import { getProfile, getSnapshot } from '@/lib/content/queries';
 import { url } from '@/lib/utils/url';
 
-const dashboard = isEnabled('clusterDashboard');
 const { data: profile } = await getProfile();
 // The terminal's data file, content-hashed (stage-3 design §5.1); preloaded so the first command
 // doesn't wait on it.
-const terminal = dashboard
-  ? await getSnapshot({ version: buildInfo.version, commit: buildInfo.shortCommit })
-  : undefined;
-const snapshotHref = terminal && url(`cluster.${terminal.hash}.json`);
+const terminal = await getSnapshot({ version: buildInfo.version, commit: buildInfo.shortCommit });
+const snapshotHref = url(`cluster.${terminal.hash}.json`);
 // The detail panel opens on the about view (`cluster-info`, #143) with nothing selected, built from the
 // snapshot it reads after hydration.
-const panel = terminal && panelView(terminal.snapshot, undefined);
+const panel = panelView(terminal.snapshot, undefined);
 ---
 
-<BaseLayout person view="cluster" wide={dashboard} fill={dashboard}>
-  {snapshotHref && <link slot="head" rel="preload" as="fetch" crossorigin="anonymous" href={snapshotHref} />}
+<BaseLayout person view="cluster" wide fill>
+  <link slot="head" rel="preload" as="fetch" crossorigin="anonymous" href={snapshotHref} />
   <!-- Before the first paint: holds the 2D map back while the 3D scene loads (#185, scene3d/hold.ts). -->
-  {terminal && isEnabled('cluster3d') && <script slot="head" is:inline set:html={HOLD_SCRIPT} />}
+  <script slot="head" is:inline set:html={HOLD_SCRIPT} />
   <!-- The one-screen layout's title, in the top bar (#141). Only one h1 is ever displayed: this one on
        desk, or the one over the map (ClusterStage) on phones. The role truncates to fit. -->
-  {terminal && (
-    <div slot="top-bar" class="hidden min-w-0 items-center gap-3 desk:flex">
-      <h1 class="shrink-0 text-base font-semibold text-text">{profile.name}</h1>
-      <p data-top-role title={profile.title} class="min-w-0 truncate text-sm text-text-muted">
-        {profile.title}
-      </p>
-    </div>
-  )}
-  {terminal === undefined ? (
-    <main id="main">
-      <HomeHero />
-    </main>
-  ) : (
-    <main id="main" class="flex flex-col">
-      <div class="grid min-h-0 flex-1 grid-cols-1 desk:grid-cols-[minmax(0,1fr)_22.5rem] desk:grid-rows-[minmax(0,1fr)_auto] phone:grid-rows-[minmax(0,1fr)_auto]">
-        <ClusterStage
-          snapshot={terminal.snapshot}
-          person={profile}
-          class="desk:col-start-1 desk:row-start-1 phone:col-start-1 phone:row-start-1"
-        />
-        <!-- On desk the panel sits beside the scene, above the full-width terminal (the concept's grid). On
-             phones it is a window in the map's own cell. -->
-        <div
-          data-panel-column
-          class:list={[
-            'desk:col-start-2 desk:row-start-1 desk:flex desk:min-h-0 desk:flex-col desk:border-l desk:border-border phone:contents',
-            !panel && 'hidden',
-          ]}
-        >
-          {panel && <DetailPanel view={panel} />}
-        </div>
-        {terminal && snapshotHref && (
-          <div class="min-w-0 desk:col-span-2 desk:col-start-1 desk:row-start-2">
-            <TerminalDock snapshot={terminal.snapshot} snapshotHref={snapshotHref} />
-          </div>
-        )}
+  <div slot="top-bar" class="hidden min-w-0 items-center gap-3 desk:flex">
+    <h1 class="shrink-0 text-base font-semibold text-text">{profile.name}</h1>
+    <p data-top-role title={profile.title} class="min-w-0 truncate text-sm text-text-muted">
+      {profile.title}
+    </p>
+  </div>
+  <main id="main" class="flex flex-col">
+    <div class="grid min-h-0 flex-1 grid-cols-1 desk:grid-cols-[minmax(0,1fr)_22.5rem] desk:grid-rows-[minmax(0,1fr)_auto] phone:grid-rows-[minmax(0,1fr)_auto]">
+      <ClusterStage
+        snapshot={terminal.snapshot}
+        person={profile}
+        class="desk:col-start-1 desk:row-start-1 phone:col-start-1 phone:row-start-1"
+      />
+      <!-- On desk the panel sits beside the scene, above the full-width terminal (the concept's grid). On
+           phones it is a window in the map's own cell. -->
+      <div
+        data-panel-column
+        class:list={[
+          'desk:col-start-2 desk:row-start-1 desk:flex desk:min-h-0 desk:flex-col desk:border-l desk:border-border phone:contents',
+          !panel && 'hidden',
+        ]}
+      >
+        {panel && <DetailPanel view={panel} />}
       </div>
-    </main>
-  )}
+      <div class="min-w-0 desk:col-span-2 desk:col-start-1 desk:row-start-2">
+        <TerminalDock snapshot={terminal.snapshot} snapshotHref={snapshotHref} />
+      </div>
+    </div>
+  </main>
 </BaseLayout>

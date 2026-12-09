@@ -136,7 +136,7 @@ Production-grade layout. New top-level folders or changes to this structure need
 
 | Route | Purpose |
 |---|---|
-| `/` | Cluster dashboard (default). Pre-rendered hero + content fallback, islands hydrate on top |
+| `/` | Cluster dashboard (default). Pre-rendered 2D map, name, and links; islands hydrate on top |
 | `/plain/` | Full plain portfolio: one scrollable, print-friendly page with all sections |
 | `/projects/<slug>/` | Static project detail page (shareable, SEO) |
 | `/updates/` | Updates list; `/updates/<slug>/` per entry; `/rss.xml` feed |
@@ -151,7 +151,7 @@ Production-grade layout. New top-level folders or changes to this structure need
 a row of buttons along the bottom covers the rest, so typing is never needed. The plain view stays one tap away
 in the top bar.
 
-**No-JS:** `/` must show the hero and links to all sections without JavaScript.
+**No-JS:** `/` must show the 2D map, my name, and links to all sections without JavaScript.
 
 **One playground** ([ADR 0005](adr/0005-3d-cluster-one-screen.md)): with JavaScript on, the cluster view never
 sends visitors to another page. Command chips, table names, nodes, pods, and control plane components run
@@ -161,8 +161,7 @@ On desktop the whole portfolio lives on one fixed screen: no page scroll, and no
 `/?run=kubectl+describe+pod+asktrace`) through the History API, so Back and Forward step through what was
 viewed and links can be shared. A query string, so it never clashes with in-page anchors.
 `?run=` accepts only read-only commands (`get`, `describe`, `top`, `logs` without `-f`, `version`, `help`,
-`cluster-info`) up to 200 characters; anything else is ignored and the page loads normally. While
-`clusterDashboard` is off, `?run=` is ignored. Only the `Plain view` toggle and
+`cluster-info`) up to 200 characters; anything else is ignored and the page loads normally. Only the `Plain view` toggle and
 `kubectl config use-context plain` go to `/plain/`, plus real outbound links (`port-forward`, project repos
 and demos, Resume), which open in a new tab. Contact runs `kubectl apply -f contact.yaml` and opens the form
 in the panel, from the chip, the terminal, and the top bar. Chips and names stay real links underneath, so
@@ -560,7 +559,7 @@ The project follows a full company-style lifecycle. Every phase below has an own
   states, mobile/tablet/desktop behavior, and a quick static mockup or screenshots in the PR or issue) and get
   approval before full implementation.
 - **Feature flags:** unfinished or experimental features ship behind build-time flags in `src/config/features.ts`
-  (e.g. `chaosMode`, `bootSequence`), default off in production until approved. Flags are removed once a feature is stable.
+  (e.g. `chaosMode`), default off in production until approved. Flags are removed once a feature is stable.
 
 ### Build
 - Branching, commits, and PRs: `CLAUDE.md` rules. Small PRs, drafts while in progress.

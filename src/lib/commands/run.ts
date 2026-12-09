@@ -1,4 +1,3 @@
-import { isEnabled } from '@/config/features';
 import { wordsOf, type ParsedCommand } from '@/lib/parser/parse';
 
 import { CONTACT_FILE } from './apply';
@@ -24,7 +23,7 @@ const SUGGESTIONS = [
   'get nodes',
   'get pods',
   'top skills',
-  ...(isEnabled('podInterior') ? ['exec -it asktrace -- sh'] : []),
+  'exec -it asktrace -- sh',
   'logs updates',
   'help',
 ];
@@ -39,7 +38,6 @@ export async function execute(cmd: ParsedCommand, ctx: CommandContext): Promise<
   // Pipes, `get events --for`, and anything inside a pod ask the interior chunk first (#106); the cast
   // follows the snapshot check.
   const piped =
-    isEnabled('podInterior') &&
     ctx.snapshot &&
     (ctx.pod ?? cmd.flags.for ?? cmd.raw.includes('|')) &&
     (await interior()).first(cmd, ctx as DataContext);

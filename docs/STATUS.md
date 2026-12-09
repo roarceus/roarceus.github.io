@@ -7,10 +7,11 @@ _Last updated: 2026-12-08_
 **Stage 4 (3D cluster): done and released. v0.5.0 is live** with the dashboard on `/`: #201 turned the
 cluster on in production (ADR 0009) and release PR #112 shipped it. Plan:
 [`plans/stage-4.md`](plans/stage-4.md) (what each PR shipped);
-[milestone](https://github.com/roarceus/roarceus.github.io/milestone/5). Flags: `clusterDashboard`,
-`cluster3d`, `bootSequence`, `podInterior` default on; `fixtures` and `chaosMode` stay off.
-#202 (WebKit SEO flake) was fixed by #203. **Stage 5 (Polish, v0.6.0) is being planned** in
-[`plans/stage-5.md`](plans/stage-5.md) (#212).
+[milestone](https://github.com/roarceus/roarceus.github.io/milestone/5). Flags: only `fixtures` and
+`chaosMode` remain, both off (this PR removes the four cluster flags).
+#202 (WebKit SEO flake) was fixed by #203. **Stage 5 (Polish, v0.6.0) is in progress:** the plan
+[`plans/stage-5.md`](plans/stage-5.md) merged in #213 (approved 2026-12-08, native execution). Now: 5a,
+Task 1 (#204), removing the four cluster flags and `HomeHero`.
 
 - **Shipped (about 40 PRs, #110 to #201):** the content model and 2D map (4a), the lazy 3D scene,
   picking, labels, packets, and glides (4b, 4c), the concept as the design (ADR 0007: P1 to P7, the
@@ -26,8 +27,10 @@ cluster on in production (ADR 0009) and release PR #112 shipped it. Plan:
 
 ## Next steps
 
-1. Stage 5 plan (#212, this PR), approved 2026-12-08, native execution: flags and `HomeHero` out (#204), #196, #197, #189,
-   states (#205, #206), transitions (#207, #208), share cards (#209, #210), sign-off (#211).
+1. Task 1 (#204, this PR): `defaultFeatures` becomes `{ fixtures, chaosMode }`; the off branches and
+   `HomeHero.astro` go; SPEC §4 and §10b, ADR 0009, `tests/e2e/CLAUDE.md`, and README stop naming the flags.
+   Then #196, #197, #189 (5b), states #205, #206 (5c), transitions #207, #208 (5d), share cards #209,
+   #210 (5e), sign-off #211 (5f).
 2. Stage 6: #152 to #155, behind `chaosMode`. Open from Stage 4: #189, #196, #197 (Known issues).
 3. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
@@ -39,7 +42,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 
 - **Tools:** pnpm may be missing from PATH: `eval "$(fnm env --shell bash)"` (same call as `git commit -F`).
   Source `~/.ssh/agent.env` before git network commands; `MSYS2_ENV_CONV_EXCL=BASE_PATH` in Git Bash. Body
-  lines max 100; a rejected commit sweeps into the next one (check `git log` after). Python writes CRLF.
+  lines max 100; a body line like `milestone: #204` reads as a footer to commitlint (warning), so reword it.
+  A rejected commit sweeps into the next one (check `git log` after). Python writes CRLF.
 - **Builds:** `dist` is production, dashboard included; `@dashboard` e2e needs `PUBLIC_ENABLED_FLAGS=fixtures`
   (`tests/e2e/CLAUDE.md`). Release smoke checks out the deployed tag (ADR 0009). Delete any extra dist
   folder before `pnpm check` (Prettier scans it).

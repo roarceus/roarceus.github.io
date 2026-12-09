@@ -1,4 +1,3 @@
-import { isEnabled } from '@/config/features';
 import type { PodPhase } from '@/lib/content/cluster';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { formatYearMonth } from '@/lib/utils/dates';
@@ -84,7 +83,7 @@ export type PanelView =
       name: string;
       prose: string;
       skills: { label: string; run: string }[];
-      /** Step inside (#107): `exec` into a pod with a node, behind `podInterior`. */
+      /** Step inside (#107): `exec` into a pod with a node. */
       step: string | undefined;
     })
   | (ObjectBase & { kind: 'component' | 'certificate' | 'achievement'; name: string; prose: string })
@@ -228,8 +227,7 @@ function podView(snapshot: ClusterSnapshot, slug: string): PanelView | undefined
       ...linksRow(links),
     ],
     skills: project.tech.map((tech) => ({ label: `skill=${tech.toLowerCase()}`, run: selectorRun(tech) })),
-    step:
-      project.node !== undefined && isEnabled('podInterior') ? `kubectl exec -it ${slug} -- sh` : undefined,
+    step: project.node === undefined ? undefined : `kubectl exec -it ${slug} -- sh`,
   };
 }
 

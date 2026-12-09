@@ -120,14 +120,13 @@ describe('advanceBoot', () => {
 });
 
 describe('shouldBoot', () => {
-  const on = { flag: true, scene3d: true, reduced: false, run: false, seen: false };
+  const on = { scene3d: true, reduced: false, run: false, seen: false };
 
   it('boots the 3D scene on a first visit', () => {
     expect(shouldBoot(on)).toBe(true);
   });
 
   it.each([
-    ['the flag is off', { flag: false }],
     ['the 2D map shows', { scene3d: false }],
     ['motion is reduced', { reduced: true }],
     ['a ?run= link runs a command', { run: true }],

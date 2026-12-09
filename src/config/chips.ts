@@ -15,7 +15,7 @@ const CHIPS: readonly (CommandChip & { flag?: FeatureFlag })[] = [
   { label: 'Certifications', command: 'get certificates' },
   { label: 'Achievements', command: 'get achievements' },
   { label: 'Updates', command: 'logs updates' },
-  { label: 'Step inside a pod', command: 'exec -it asktrace -- sh', flag: 'podInterior' },
+  { label: 'Step inside a pod', command: 'exec -it asktrace -- sh' },
   { label: 'Break something', command: 'chaos start', flag: 'chaosMode' },
   { label: 'Self-heal', command: 'delete pod safehaven', flag: 'chaosMode' },
 ];

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 
@@ -6,12 +6,6 @@ import { SNAPSHOT } from './fixtures';
 import { as, exec, texts } from './test-utils';
 
 import type { CommandResult } from './types';
-
-// The interior is behind `podInterior` (on by default, ADR 0009); these tests pin it on.
-vi.mock(import('@/config/features'), async (original) => ({
-  ...(await original()),
-  isEnabled: () => true,
-}));
 
 /** asktrace with a story, two links, and an update about it. */
 const RICH: ClusterSnapshot = {

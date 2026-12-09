@@ -31,6 +31,8 @@ test.describe('home', () => {
   });
 
   test('opens the plain view from the top bar', async ({ page }) => {
+    // Leaving `/` while the data file loads makes WebKit report a cancelled fetch as a page error.
+    await finishLoading(page);
     await page.getByRole('navigation', { name: 'Site' }).getByRole('link', { name: 'Plain view' }).click();
     await expect(page).toHaveURL(/\/plain\/$/);
     await expect(page.getByRole('heading', { level: 2, name: 'Experience', exact: true })).toBeVisible();

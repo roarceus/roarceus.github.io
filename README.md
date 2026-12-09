@@ -209,10 +209,10 @@ Build the way a PR preview does: `BASE_PATH=/pr-preview/pr-0/ pnpm build` (Git B
 
 ### Feature flags
 
-Build-time flags live in `src/config/features.ts`, and production builds use their defaults. The
-cluster flags (`clusterDashboard`, `cluster3d`, `bootSequence`, `podInterior`) are on
-([ADR 0009](docs/adr/0009-cluster-on-by-default.md)). Two stay off: `chaosMode` (the Stage 6 game) and
-`fixtures` (test-only pages, on only in CI's second build). Turn one on for a local build with
+Build-time flags live in `src/config/features.ts`, and production builds use their defaults. There
+are two, both off: `chaosMode` (the Stage 6 game) and `fixtures` (test-only pages, on only in CI's second
+build). The Stage 4 cluster flags were removed in Stage 5 once the dashboard shipped
+([ADR 0009](docs/adr/0009-cluster-on-by-default.md)). Turn one on for a local build with
 `PUBLIC_ENABLED_FLAGS=fixtures pnpm build` (PowerShell: `$env:PUBLIC_ENABLED_FLAGS='fixtures'`). The
 variable can only turn flags on, and an unknown flag name fails the build.
 

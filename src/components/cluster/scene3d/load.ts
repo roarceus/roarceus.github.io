@@ -12,9 +12,9 @@ import type { SceneModule } from './types';
 
 /**
  * The lazy 3D scene loader (stage-4 Tasks 6 and 7b, ADR 0006). The 3D chunk (three.js and our scene
- * code) loads only with the `cluster3d` flag and WebGL2 (three.js r187 needs it), at every window size
- * (ADR 0008), except phones whose browser would draw it in software (no GPU, or one it won't use), where
- * it would hold up the page. Everyone else keeps the server-rendered 2D map. A lost context or a failed start falls back
+ * code) loads only with WebGL2 (three.js r187 needs it), at every window size (ADR 0008), except
+ * phones whose browser would draw it in software (no GPU, or one it won't use), where it would hold up
+ * the page. Everyone else keeps the server-rendered 2D map. A lost context or a failed start falls back
  * to the map with a notice. This file never imports three.js itself.
  */
 
@@ -171,9 +171,9 @@ interface StartOptions {
 }
 
 /**
- * Runs the stage's renderer for the page's life (with the `cluster3d` flag on) and returns a stop
- * function, safe to call before the chunk has loaded (a StrictMode double mount stops the first
- * start at once). Writes `$sceneMode` and shows the fallback notice from it.
+ * Runs the stage's renderer for the page's life and returns a stop function, safe to call before the
+ * chunk has loaded (a StrictMode double mount stops the first start at once). Writes `$sceneMode` and
+ * shows the fallback notice from it.
  */
 export function startScene3d(
   stage: HTMLElement,

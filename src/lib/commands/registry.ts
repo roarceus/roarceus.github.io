@@ -1,5 +1,3 @@
-import { isEnabled } from '@/config/features';
-
 import { apply } from './apply';
 import { describe } from './describe';
 import { get } from './get';
@@ -14,7 +12,7 @@ import type { Command } from './types';
 export const interior = () => import('./interior');
 
 /**
- * `exec`, `exit`, and `decode` (#106), behind `podInterior`: they load the interior chunk when they run.
+ * `exec`, `exit`, and `decode` (#106): they load the interior chunk when they run.
  * `exec` and `exit` move the terminal, so `?run=` refuses them.
  */
 const podCommands = (['exec', 'exit', 'decode'] as const).map((verb): Command => ({
@@ -41,6 +39,6 @@ export const registry: ReadonlyMap<string, Command> = new Map(
     portForward,
     help,
     clear,
-    ...(isEnabled('podInterior') ? podCommands : []),
+    ...podCommands,
   ].map((command) => [command.verb, command]),
 );

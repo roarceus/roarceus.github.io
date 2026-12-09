@@ -8,8 +8,8 @@ import { expect, test } from '../support/fixtures';
 
 import type { Page } from '@playwright/test';
 
-// The lazy 3D scene (stage-4 Task 6, ADR 0006): its chunk loads only with the `cluster3d` flag and
-// WebGL2, at every window size (ADR 0008). Everyone else keeps the 2D map and never downloads it.
+// The lazy 3D scene (stage-4 Task 6, ADR 0006): its chunk loads only with WebGL2, at every window
+// size (ADR 0008). Everyone else keeps the 2D map and never downloads it.
 const SCENE_CHUNK = /\/Scene3D\.[^/]*\.js$/;
 
 function sceneRequests(page: Page): string[] {
