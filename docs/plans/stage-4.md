@@ -693,7 +693,7 @@ Design approved 2026-12-06: the concept's room and panel views. Three PRs; #107 
 
 P9a (#107 and #189, this branch):
 
-- [ ] **#189:** a failing test (the screen changes while the scene loads), then the fix; checked at 320,
+- [ ] **#189 (moved to [Stage 5](stage-5.md) Task 4):** a failing test (the screen changes while the scene loads), then the fix; checked at 320,
       375, 768, 1280 and a rotation. Not reproduced locally (about 50 headless runs: resizes during
       load, rapid flips, slow chunk and data; the in-app browser both ways round). It showed on a
       deployed preview, but not on #192's preview either (320, 375, 768, a switch, a reload, a turn).
