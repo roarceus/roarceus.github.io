@@ -1,7 +1,8 @@
 /**
  * Share card helpers (Stage 5 design §5). `pnpm og` renders the cards and writes a manifest of source
  * hashes; a static test hashes the sources the same way to catch a missing or stale card.
- * Build and Node only (node:crypto): never import this from an island.
+ * Build and Node only (node:crypto): never import this from an island. Cards also show site.ts (name,
+ * host) and SiteMark: bump TEMPLATE_VERSION when those or the template change.
  */
 import { createHash } from 'node:crypto';
 
@@ -35,4 +36,10 @@ export function ogSourceHash(source: string): string {
   return createHash('sha256')
     .update(`${text}${String(TEMPLATE_VERSION)}`)
     .digest('hex');
+}
+
+/** True when a Markdown source's frontmatter says `draft: true`: drafts have no page, so no card. */
+export function isDraftSource(source: string): boolean {
+  const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(source)?.[1] ?? '';
+  return /^draft:\s*true\s*$/m.test(frontmatter);
 }

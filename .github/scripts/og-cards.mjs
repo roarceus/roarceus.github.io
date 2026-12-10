@@ -4,23 +4,35 @@
 // tests/static/og-cards.test.ts fails when a card is missing or stale. Node strips the TypeScript
 // types on import.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 
 import { chromium } from '@playwright/test';
 
-import { ogCardPath, ogManifestKey, ogSourceHash } from '../../src/lib/seo/og.ts';
+import { isDraftSource, ogCardPath, ogManifestKey, ogSourceHash } from '../../src/lib/seo/og.ts';
 
 const ROOT = process.cwd();
 const OUT = join(ROOT, 'dist-og');
 const PUBLIC_OG = join(ROOT, 'public/og');
+// Cards render here first and replace public/og only when every card succeeds.
+const STAGED = join(OUT, '_cards');
 const MAX_BYTES = 204_800;
 
 const sources = (kind) =>
   readdirSync(join(ROOT, 'src/content', kind))
     .filter((name) => name.endsWith('.md'))
-    .map((name) => ({ kind, slug: name.slice(0, -3), source: `src/content/${kind}/${name}` }));
+    .map((name) => ({ kind, slug: name.slice(0, -3), source: `src/content/${kind}/${name}` }))
+    .filter(({ source }) => !isDraftSource(readFileSync(join(ROOT, source), 'utf8')));
 const cards = [
   { kind: 'home', slug: undefined, source: 'src/content/profile/profile.md' },
   ...sources('projects'),
@@ -72,7 +84,6 @@ function build() {
 async function main() {
   rmSync(OUT, { recursive: true, force: true });
   build();
-  rmSync(PUBLIC_OG, { recursive: true, force: true });
   const server = await serve(OUT);
   const { port } = server.address();
   const browser = await chromium.launch();
@@ -85,7 +96,7 @@ async function main() {
       if (response?.status() !== 200) throw new Error(`no card page for ${key}`);
       // Every card waits for its fonts before the screenshot (design §7).
       await page.evaluate(() => globalThis.document.fonts.ready);
-      const file = join(PUBLIC_OG, ogCardPath(kind, slug).replace(/^og\//, ''));
+      const file = join(STAGED, ogCardPath(kind, slug).replace(/^og\//, ''));
       mkdirSync(dirname(file), { recursive: true });
       await page.getByTestId('og-card').screenshot({ path: file, animations: 'disabled' });
       const bytes = statSync(file).size;
@@ -93,12 +104,14 @@ async function main() {
       manifest[key] = ogSourceHash(readFileSync(join(ROOT, source), 'utf8'));
       console.log(`og: ${key} (${String(bytes)} bytes)`);
     }
+    writeFileSync(join(STAGED, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+    rmSync(PUBLIC_OG, { recursive: true, force: true });
+    renameSync(STAGED, PUBLIC_OG);
   } finally {
     await browser.close();
     server.close();
     rmSync(OUT, { recursive: true, force: true });
   }
-  writeFileSync(join(PUBLIC_OG, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   console.log(`og: wrote ${String(cards.length)} cards and public/og/manifest.json`);
 }
 

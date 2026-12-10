@@ -3,10 +3,11 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { type OgKind, ogCardPath, ogManifestKey, ogSourceHash } from '@/lib/seo/og';
+import { type OgKind, isDraftSource, ogCardPath, ogManifestKey, ogSourceHash } from '@/lib/seo/og';
 
 // Stage 5 design §5: share cards are committed, so a release build needs no browser. Every project
-// and update (and home, from the profile) has a card whose manifest hash matches its source today.
+// and published update (and home, from the profile) has a card whose manifest hash matches its
+// source today.
 const ROOT = process.cwd();
 const RUN = 'run pnpm og to regenerate the share cards';
 const MAX_BYTES = 204_800;
@@ -20,7 +21,9 @@ interface Card {
 const listed = (kind: 'projects' | 'updates'): Card[] =>
   readdirSync(join(ROOT, 'src/content', kind))
     .filter((name) => name.endsWith('.md'))
-    .map((name) => ({ kind, slug: name.slice(0, -3), source: `src/content/${kind}/${name}` }));
+    .map((name) => ({ kind, slug: name.slice(0, -3), source: `src/content/${kind}/${name}` }))
+    // Drafts have no page (getUpdates drops them), so they get no card.
+    .filter(({ source }) => !isDraftSource(readFileSync(join(ROOT, source), 'utf8')));
 
 const cards: Card[] = [
   { kind: 'home', source: 'src/content/profile/profile.md' },

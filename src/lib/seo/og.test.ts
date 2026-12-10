@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
-import { TEMPLATE_VERSION, ogCardPath, ogManifestKey, ogSourceHash } from './og';
+import { TEMPLATE_VERSION, isDraftSource, ogCardPath, ogManifestKey, ogSourceHash } from './og';
 
 describe('ogCardPath', () => {
   it('puts the home card at og/home.png', () => {
@@ -57,5 +57,15 @@ describe('ogSourceHash', () => {
 
   it('starts at template version 1', () => {
     expect(TEMPLATE_VERSION).toBe(1);
+  });
+});
+
+describe('isDraftSource', () => {
+  it('finds draft: true in the frontmatter only', () => {
+    expect(isDraftSource('---\ntitle: a\ndraft: true\n---\nbody\n')).toBe(true);
+    expect(isDraftSource('---\r\ndraft: true\r\n---\r\n')).toBe(true);
+    expect(isDraftSource('---\ntitle: a\ndraft: false\n---\n')).toBe(false);
+    expect(isDraftSource('---\ntitle: a\n---\ndraft: true\n')).toBe(false);
+    expect(isDraftSource('no frontmatter\n')).toBe(false);
   });
 });

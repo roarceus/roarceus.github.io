@@ -3,20 +3,26 @@ import { join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
+import { isDraftSource } from '../../src/lib/seo/og';
+
 // Share card template (Stage 5 design §5), fixtures build only. `pnpm og` screenshots these pages with
 // Chromium, so the overflow checks run there. Every real card is checked, the longest titles included:
 // text wraps and clamps inside its box and never spills out of the 1200x630 card.
 const ROOT = process.cwd();
 
-/** One frontmatter field from a content file, quotes removed. */
+/** One plain-scalar or quoted frontmatter field from a content file, unquoted. */
 function field(path: string, name: string): string {
   const match = new RegExp(`^${name}:\\s*(.+)$`, 'm').exec(readFileSync(path, 'utf8'));
-  return (match?.[1] ?? '').trim().replace(/^'(.*)'$/, '$1');
+  const raw = (match?.[1] ?? '').trim();
+  if (raw.startsWith("'")) return raw.slice(1, -1).replaceAll("''", "'");
+  if (raw.startsWith('"')) return JSON.parse(raw) as string;
+  return raw;
 }
 
 const listed = (kind: 'projects' | 'updates', titleField: string) =>
   readdirSync(join(ROOT, 'src/content', kind))
     .filter((name) => name.endsWith('.md'))
+    .filter((name) => !isDraftSource(readFileSync(join(ROOT, 'src/content', kind, name), 'utf8')))
     .map((name) => ({
       route: `${kind}/${name.slice(0, -3)}`,
       title: field(join(ROOT, 'src/content', kind, name), titleField),
@@ -31,6 +37,7 @@ const longest = (prefix: string) =>
   cards
     .filter((card) => card.route.startsWith(prefix))
     .reduce((a, b) => (b.title.length > a.title.length ? b : a));
+const longestOverall = longest('');
 
 test.describe('share card template @dashboard', () => {
   test.use({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
@@ -39,18 +46,21 @@ test.describe('share card template @dashboard', () => {
     'cards render in Chromium',
   );
 
-  test('the longest project and update titles wrap onto more than one line', async ({ page }) => {
-    for (const card of [longest('projects/'), longest('updates/')]) {
+  test('the longest titles fit in three lines, and the longest of all wraps', async ({ page }) => {
+    const lines = new Map<string, number>();
+    for (const card of new Set([longest('projects/'), longest('updates/'), longestOverall])) {
       await page.goto(`./fixtures/og/${card.route}/`);
       const title = page.getByTestId('og-title');
       await expect(title).toHaveText(card.title);
-      const lines = await title.evaluate((el) => {
+      const count = await title.evaluate((el) => {
         const lineHeight = Number.parseFloat(getComputedStyle(el).lineHeight);
         return Math.round(el.getBoundingClientRect().height / lineHeight);
       });
-      expect(lines, card.route).toBeGreaterThan(1);
-      expect(lines, card.route).toBeLessThanOrEqual(3);
+      lines.set(card.route, count);
     }
+    for (const [route, count] of lines) expect(count, route).toBeLessThanOrEqual(3);
+    // The longest title of all is the one the clamp exists for: it must wrap, not shrink or spill.
+    expect(lines.get(longestOverall.route)).toBeGreaterThan(1);
   });
 
   test('every card keeps its text inside its boxes and the card', async ({ page }) => {
