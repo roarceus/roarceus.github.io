@@ -16,9 +16,9 @@ done: #214 removed the four cluster flags and `HomeHero` (a refactor, so no rele
 (a hidden tab runs no frames, Known issues) with tests for a screen change during load. 5c is done:
 #219 added the loading and error states (#205) and #220 the kubectl-style empty states (#206). 5d is
 done: #221 added page-to-page view transitions (#207, ADR 0010) and #222 the panel, phone window, and
-terminal fades (#208). 5e is in progress: #223 added the share cards (#209, Task 9); Task 10 (#210,
-per-page share metadata) is on a draft PR. Release PR #216 is now 0.6.0 and stays open on purpose: it
-ships Stage 5 at #211.
+terminal fades (#208). 5e is done: #223 added the share cards (#209, Task 9) and #224 pointed each
+page's share metadata at its own card (#210, Task 10). 5f (Task 11, sign-off #211) is next. Release PR
+#216 is now 0.6.0 and stays open on purpose: it ships Stage 5 at #211.
 
 - **Shipped (about 40 PRs, #110 to #201):** the content model and 2D map (4a), the lazy 3D scene,
   picking, labels, packets, and glides (4b, 4c), the concept as the design (ADR 0007: P1 to P7, the
@@ -34,8 +34,8 @@ ships Stage 5 at #211.
 
 ## Next steps
 
-1. Task 10 (#210) is on a draft PR: each project and update page shares its own card, every other
-   page `og/home.png`, and `public/og-image.png` is gone. Then sign-off #211 (5f).
+1. Sign-off #211 (5f): axe on every page at six widths, 200% zoom, motion on and off; README and
+   this file's retrospective; then I merge release PR #216 and production smoke must pass.
 2. Stage 6: #152 to #155, behind `chaosMode`.
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
