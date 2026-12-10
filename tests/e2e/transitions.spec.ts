@@ -230,3 +230,23 @@ test.describe('in-page transitions', () => {
     });
   }
 });
+
+// #208 flake: on CI's WebKit, a fade running on `/` while a page transition captured it stalled the
+// page, and here it ran WebKit out of GPU memory. The fades are for what changes after load, so the
+// server-rendered result and view never animate: their selectors need the islands' hydrated mark.
+test.describe('the first paint of /', () => {
+  test.use({ javaScriptEnabled: false, webgl: false });
+
+  test('has no fade on the server-rendered result and view', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'phones hide the terminal and the panel until a command runs');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('./');
+    const durations = await page.evaluate(() =>
+      ["[role='log'] > div > div", "[data-testid='panel-pages'] > div"].map((selector) => {
+        const element = document.querySelector(selector);
+        return element && getComputedStyle(element).transitionDuration;
+      }),
+    );
+    expect(durations).toEqual(['0s', '0s']);
+  });
+});

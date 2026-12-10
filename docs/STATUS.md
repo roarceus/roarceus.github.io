@@ -60,6 +60,9 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   Reading `pagereveal`'s `viewTransition` makes its promises observable: catch `ready` and `finished`.
   The app's browser pane logs "Page already revealed" on page changes; real Chrome and Playwright don't.
   Check WebGL2 before resizing a loading page (CI Firefox hung in `setViewportSize`, #221).
+  An opacity fade running on `/` as a page transition captures it stalled CI's WebKit (#208): in-page
+  fades need the islands' `data-motion` (set on hydration), so the first paint never animates. A flake
+  that CI shows rarely reproduces here with `--repeat-each=40 --workers=8 --retries=0`.
 - **Builds:** `dist` is production, dashboard included; `@dashboard` e2e needs `PUBLIC_ENABLED_FLAGS=fixtures`
   (`tests/e2e/CLAUDE.md`). Release smoke checks out the deployed tag (ADR 0009). Delete any extra dist
   folder before `pnpm check` (Prettier scans it).

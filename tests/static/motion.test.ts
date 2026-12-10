@@ -103,8 +103,8 @@ describe('in-page transitions (#208)', () => {
   });
 
   it.each([
-    ['a new terminal result', "[role='log'] > div > div", 'opacity var(--duration-fast)'],
-    ['the panel view', "[data-testid='panel-pages'] > div", 'opacity var(--duration-fast)'],
+    ['a new terminal result', "[role='log'][data-motion] > div > div", 'opacity var(--duration-fast)'],
+    ['the panel view', "[data-testid='panel-pages'][data-motion] > div", 'opacity var(--duration-fast)'],
     ['the phone window', '[data-details]', 'opacity var(--duration-ui)'],
   ])('fades in %s from a starting style', (_, selector, timing) => {
     const rule = global.find(({ prelude }) => prelude.split(/\s*,\s*/).includes(selector));

@@ -214,6 +214,8 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
           role="log"
           aria-live="off"
           aria-label="Terminal output"
+          // Results added from here on fade in (global.css); the server-rendered one stays still (#208).
+          data-motion={hydrated || undefined}
           // Takes keyboard focus so Page Up and Down page it (WCAG 2.1.1). Space is the document's: it
           // pages from anywhere but a control.
           // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex
