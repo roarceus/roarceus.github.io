@@ -91,6 +91,9 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 
 - Locally, WebKit's process rarely dies in no-JS tests (#176). Real iOS Safari is untested.
 - Dependabot alert 2 (critical, dev only): cross-spawn; Renovate's #138 fixes it.
+- CI's WebKit rarely reveals a page without its transition ("comes back" at 320 and "mid-boot" at
+  1280 retried once on #222). Locally under load: 2 of 360 here, 0 of 330 on main, same reveal timing;
+  none of #222's fades run then. Left as is (2026-12-09); relaxing the WebKit check is the fallback.
 - In one earlier check, a `?run=describe node` deep link on a preview didn't open the view (typing
   worked). Not investigated yet.
 - Pods under 24px on the 2D map at 1024x700 and on phones (WCAG 2.5.8 exception). The 3D ground matches
