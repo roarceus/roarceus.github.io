@@ -1,12 +1,16 @@
 # Status
 
-_Last updated: 2026-12-09_
+_Last updated: 2026-12-10_
 
 ## Current stage
 
-**Stage 5 (Polish, v0.6.0): done, signed off in #211 (5f).** It ships when I merge release PR #216
-(0.6.0, kept open on purpose until sign-off); the release workflow then deploys and runs the
-production smoke. Plan: [`plans/stage-5.md`](plans/stage-5.md) (merged in #213, native execution);
+**Stage 6 (Game layer, v0.7.0): plan approved 2026-12-10 (native execution).** The plan PR (`docs/stage-6-plan`) adds
+[`plans/stage-6-design.md`](plans/stage-6-design.md) and [`plans/stage-6.md`](plans/stage-6.md); Task 1 (#227)
+starts after it merges. Everything ships behind `chaosMode` (off) until the sign-off.
+
+**Stage 5 (Polish, v0.6.0): done and in production.** #225 (sign-off, closed #211) merged, then
+release PR #216 released v0.6.0 on 2026-12-10; release, deploy, and production smoke all passed.
+Plan: [`plans/stage-5.md`](plans/stage-5.md);
 [milestone](https://github.com/roarceus/roarceus.github.io/milestone/6). Stage 4 (3D cluster) is live
 as v0.5.0 (#201, ADR 0009, release PR #112). Flags: `fixtures` and `chaosMode`, both off.
 
@@ -19,8 +23,8 @@ as v0.5.0 (#201, ADR 0009, release PR #112). Flags: `fixtures` and `chaosMode`, 
   and on, plus every project and update page (102 tests passed locally in Chromium and WebKit; Firefox
   in CI), and this README and status pass.
 - **Sign-off:** links: [milestone](https://github.com/roarceus/roarceus.github.io/milestone/6), release
-  PR #216, the sign-off PR (screenshots from its preview at 375, 768, and 1280). Not verified: real iOS
-  Safari, a slow GPU, 3D speed on a real phone. Manual checks before merging #216 are on #216.
+  PR #216, the sign-off PR #225 (screenshots from its preview at 375, 768, and 1280). Not verified: real iOS
+  Safari, a slow GPU, 3D speed on a real phone.
 - **Retrospective:** writing the plan first (design doc, then one issue per task) kept every PR small
   and on scope, and no task grew past one PR. The flakes cost the most: two PRs fixed flakes, a third
   ruled one out, and the WebKit transition reveal is still open. Reproducing with `--repeat-each=40`
@@ -32,8 +36,8 @@ as v0.5.0 (#201, ADR 0009, release PR #112). Flags: `fixtures` and `chaosMode`, 
 
 ## Next steps
 
-1. I approve and merge release PR #216; production smoke must pass. Then tick Task 11 Step 3.
-2. Stage 6: #152 to #155, behind `chaosMode`.
+1. I approve the Stage 6 plan (#226); then 6a starts with Task 1 (#227). Issues: #227 to #231 and #152 to #155.
+2. Manual: close the "Stage 5: Polish" milestone; rename the Stage 6 milestone to "Stage 6: Game layer".
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
 ## Open questions
@@ -100,8 +104,10 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 ## Known issues
 
 - Locally, WebKit's process rarely dies in no-JS tests (#176). Real iOS Safari is untested.
-- Dependabot reports 4 alerts on main (2026-12-09). Alert 2 (critical, dev only) is cross-spawn;
-  Renovate's #138 fixes it. The other 3 are not triaged yet.
+- Dependabot reports 7 alerts on main (2026-12-10), not triaged yet. Alert 2 (critical, dev only) is
+  cross-spawn; Renovate's #138 fixes it.
+- Transitions "mid-glide" failed all 3 tries once on CI webkit-1920 (#225; passed on rerun, never on
+  main).
 - CI's WebKit rarely reveals a page without its transition ("comes back" at 320 and "mid-boot" at
   1280 retried once on #222). Locally under load: 2 of 360 here, 0 of 330 on main, same reveal timing;
   none of #222's fades run then. Left as is (2026-12-09); relaxing the WebKit check is the fallback.
