@@ -154,14 +154,16 @@ jobs:
         # The production build (the dashboard is on, ADR 0009); specs that need the fixtures build run
         # in e2e-dashboard.
         run: pnpm exec playwright test tests/e2e --project="${{ matrix.engine }}-*" --grep-invert @dashboard
-      # TEMPORARY (#233): repeats the WebKit home test at 2560 to catch the settle() stall on CI.
-      # Removed before this PR is marked ready.
-      - name: Repeat home at 2560 (temporary, #233)
+      # TEMPORARY (#233): samples the pending transitions on `/` at 2560, with 3D and with the 2D
+      # map. Removed before this PR is marked ready.
+      - name: Probe home at 2560 (temporary, #233)
         if: ${{ !cancelled() && matrix.engine == 'webkit' }}
         continue-on-error: true
+        env:
+          PROBE_233: '1'
         run: >-
-          pnpm exec playwright test tests/e2e/a11y.spec.ts --project=webkit-1280
-          --grep "home at 2560x1440" --repeat-each=30 --retries=0
+          pnpm exec playwright test tests/e2e/probe-233.spec.ts --project=webkit-1280
+          --repeat-each=8 --retries=0 --reporter=line
 
       - name: Upload report
         if: failure()
