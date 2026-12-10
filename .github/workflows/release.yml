@@ -132,6 +132,25 @@ jobs:
           ref: ${{ needs.deploy.outputs.tag }}
           persist-credentials: false
       - uses: ./.github/actions/setup
+      # Some runners on image ubuntu26/20261207.23 start with an empty ubuntu.sources, so apt finds no
+      # Ubuntu packages (actions/runner-images#15501, #236). Only then, this writes the image's usual
+      # source back. Inline, since release smoke checks out older tags. Remove from every workflow once
+      # upstream is fixed.
+      - name: Restore Ubuntu apt sources if empty
+        run: |
+          sources=/etc/apt/sources.list.d/ubuntu.sources
+          if [ -s "$sources" ]; then exit 0; fi
+          mirror=mirror+file:/etc/apt/apt-mirrors.txt
+          [ -s /etc/apt/apt-mirrors.txt ] || mirror=http://archive.ubuntu.com/ubuntu/
+          . /etc/os-release
+          echo "::warning::$sources was empty (actions/runner-images#15501); restoring it"
+          printf '%s\n' "Types: deb" "URIs: $mirror" \
+            "Suites: $VERSION_CODENAME $VERSION_CODENAME-updates $VERSION_CODENAME-backports" \
+            "Components: main restricted universe multiverse" \
+            "Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg" "" \
+            "Types: deb" "URIs: http://security.ubuntu.com/ubuntu/" "Suites: $VERSION_CODENAME-security" \
+            "Components: main restricted universe multiverse" \
+            "Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg" | sudo tee "$sources" > /dev/null
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
       - name: Smoke test production
