@@ -266,8 +266,8 @@ delete `public/og-image.png`.
 
 ### Task 11: Stage 5 sign-off and v0.6.0 (#211)
 
-- [ ] **Step 1:** axe on every page at 320, 375, 768, 1024, 1280, 2560 and 200% zoom, motion on and off.
-- [ ] **Step 2:** README (features, architecture diagram, status), STATUS retrospective, this plan ticked.
+- [x] **Step 1:** axe on every page at 320, 375, 768, 1024, 1280, 2560 and 200% zoom, motion on and off.
+- [x] **Step 2:** README (features, architecture diagram, status), STATUS retrospective, this plan ticked.
 - [ ] **Step 3:** Merge release-please's PR when I approve; production smoke passes.
 
 ## PR order

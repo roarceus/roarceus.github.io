@@ -4,38 +4,35 @@ _Last updated: 2026-12-09_
 
 ## Current stage
 
-**Stage 4 (3D cluster): done and released. v0.5.0 is live** with the dashboard on `/`: #201 turned the
-cluster on in production (ADR 0009) and release PR #112 shipped it. Plan:
-[`plans/stage-4.md`](plans/stage-4.md) (what each PR shipped);
-[milestone](https://github.com/roarceus/roarceus.github.io/milestone/5). Flags: `fixtures` and
-`chaosMode`, both off; the dashboard has no flag (#214).
-#202 (WebKit SEO flake) was fixed by #203. **Stage 5 (Polish, v0.6.0) is in progress:** the plan
-[`plans/stage-5.md`](plans/stage-5.md) merged in #213 (approved 2026-12-08, native execution). 5a is
-done: #214 removed the four cluster flags and `HomeHero` (a refactor, so no release). 5b is done:
-#215 fixed the paging flake (#196), #217 the contact form flake (#197), and #218 closed #189 as not a bug
-(a hidden tab runs no frames, Known issues) with tests for a screen change during load. 5c is done:
-#219 added the loading and error states (#205) and #220 the kubectl-style empty states (#206). 5d is
-done: #221 added page-to-page view transitions (#207, ADR 0010) and #222 the panel, phone window, and
-terminal fades (#208). 5e is done: #223 added the share cards (#209, Task 9) and #224 pointed each
-page's share metadata at its own card (#210, Task 10). 5f (Task 11, sign-off #211) is next. Release PR
-#216 is now 0.6.0 and stays open on purpose: it ships Stage 5 at #211.
+**Stage 5 (Polish, v0.6.0): done, signed off in #211 (5f).** It ships when I merge release PR #216
+(0.6.0, kept open on purpose until sign-off); the release workflow then deploys and runs the
+production smoke. Plan: [`plans/stage-5.md`](plans/stage-5.md) (merged in #213, native execution);
+[milestone](https://github.com/roarceus/roarceus.github.io/milestone/6). Stage 4 (3D cluster) is live
+as v0.5.0 (#201, ADR 0009, release PR #112). Flags: `fixtures` and `chaosMode`, both off.
 
-- **Shipped (about 40 PRs, #110 to #201):** the content model and 2D map (4a), the lazy 3D scene,
-  picking, labels, packets, and glides (4b, 4c), the concept as the design (ADR 0007: P1 to P7, the
-  phone scene from ADR 0008, the boot), the pod interior in the terminal, panel, 2D map, and 3D (4d),
-  and the low-fps fallback (4e). Last: axe on 3D and 2D at four desk sizes and 200% zoom, which found and
-  fixed the 2D map's link names (2.5.3), and the side-by-side in [gap audit §9](plans/concept-gap-audit.md).
-- **Retrospective:** the concept came after 4a and 4b, so ADR 0007 redid colors, layout, and output in
-  P1 to P7; next stage, settle the visual reference before building. The scene budget ended with 505
-  bytes, so small fixes went outside the chunk. CI's software WebGL and WebKit's resize quirk cost the
-  most e2e time; polling frame state and one resize per page fixed most of it. A forced fallback needs
-  proof that it took the fallback path: the 2D axe test first ran on 3D. Small PRs with previews kept
-  reviews quick.
+- **Shipped (12 PRs, #213 to #224 and the sign-off):** 5a: #214 removed the four cluster flags and
+  `HomeHero`. 5b: #215 (paging flake, #196), #217 (contact form flake, #197), #218 (#189, not a bug,
+  with tests for a screen change during load). 5c: #219 loading and error states (#205), #220
+  kubectl-style empty states (#206). 5d: #221 page-to-page view transitions (#207, ADR 0010), #222
+  panel, phone window, and terminal fades (#208). 5e: #223 share cards (#209), #224 per-page share
+  metadata (#210). 5f: axe on every page at 320, 375, 768, 1024, 1280, 2560 and 200% zoom, motion off
+  and on, plus every project and update page (102 tests passed locally in Chromium and WebKit; Firefox
+  in CI), and this README and status pass.
+- **Sign-off:** links: [milestone](https://github.com/roarceus/roarceus.github.io/milestone/6), release
+  PR #216, the sign-off PR (screenshots from its preview at 375, 768, and 1280). Not verified: real iOS
+  Safari, a slow GPU, 3D speed on a real phone. Manual checks before merging #216 are on #216.
+- **Retrospective:** writing the plan first (design doc, then one issue per task) kept every PR small
+  and on scope, and no task grew past one PR. The flakes cost the most: two PRs fixed flakes, a third
+  ruled one out, and the WebKit transition reveal is still open. Reproducing with `--repeat-each=40`
+  against main before blaming a change saved time. View transitions held surprises (Chromium ignoring
+  an external opt-in, a fade on `/` stalling WebKit), so next time prototype browser features on a
+  preview before writing the tests. axe had only ever run with reduced motion until 5f; new UI work
+  should test motion on from the start. Stage 4's retrospective moved to
+  [`plans/stage-4.md`](plans/stage-4.md).
 
 ## Next steps
 
-1. Sign-off #211 (5f): axe on every page at six widths, 200% zoom, motion on and off; README and
-   this file's retrospective; then I merge release PR #216 and production smoke must pass.
+1. I approve and merge release PR #216; production smoke must pass. Then tick Task 11 Step 3.
 2. Stage 6: #152 to #155, behind `chaosMode`.
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
@@ -72,6 +69,9 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   glyphs overshoot a 1.1 line height by about 3px, so the e2e allows under half a line of slack.
   Pages pass their card to `BaseLayout` as `card={ogCardPath(kind, slug)}` (#210); `og:image:alt` is
   the page title, plus the site name when the title lacks it.
+  The page axe matrix (#211, `a11y.spec.ts`) runs only in the `*-1280` projects and sets its own
+  viewports; its motion-on pass waits for every animation that ends (endless ones excluded) before
+  axe, so contrast is never read mid-fade. It reads project and update slugs from `dist/`.
 - **Builds:** `dist` is production, dashboard included; `@dashboard` e2e needs `PUBLIC_ENABLED_FLAGS=fixtures`
   (`tests/e2e/CLAUDE.md`). Release smoke checks out the deployed tag (ADR 0009). Delete any extra dist
   folder before `pnpm check` (Prettier scans it).

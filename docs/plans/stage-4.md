@@ -802,3 +802,12 @@ Decided 2026-12-08, so v0.5.0 ships the cluster on the live site. Release PR #11
 - [x] **README:** rewritten for v0.5.0 (cluster live, screenshots, features, diagram, flags, CI/CD).
 - [x] **Verify:** `pnpm check`, e2e, budgets, Lighthouse, widths, smoke on the preview, self-review.
 - Commit `feat(cluster): turn the cluster on in production`.
+
+## Retrospective
+
+Moved from `docs/STATUS.md` at the Stage 5 sign-off. The concept came after 4a and 4b, so ADR 0007
+redid colors, layout, and output in P1 to P7; next stage, settle the visual reference before building.
+The scene budget ended with 505 bytes, so small fixes went outside the chunk. CI's software WebGL and
+WebKit's resize quirk cost the most e2e time; polling frame state and one resize per page fixed most of
+it. A forced fallback needs proof that it took the fallback path: the 2D axe test first ran on 3D. Small
+PRs with previews kept reviews quick.
