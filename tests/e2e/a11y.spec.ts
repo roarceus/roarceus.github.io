@@ -1,4 +1,11 @@
-import { expectNoHorizontalOverflow, expectNoSeriousA11yViolations } from '../support/checks';
+import { readdirSync } from 'node:fs';
+
+import {
+  expectHydrated,
+  expectNoHorizontalOverflow,
+  expectNoSeriousA11yViolations,
+  finishLoading,
+} from '../support/checks';
 import { expect, test } from '../support/fixtures';
 
 import type { Page } from '@playwright/test';
@@ -132,6 +139,106 @@ test.describe('accessibility of the 2D map at desk sizes @dashboard', () => {
       await podAndRoom(page, () =>
         page.evaluate(() => document.querySelector('[data-cluster-map][data-inside]') !== null),
       );
+    });
+  }
+});
+
+// Stage 5 sign-off (#211): axe on every page at 320, 375, 768, 1024, 1280, 2560 and 200% zoom, with
+// motion off and on. The config reduces motion for every test, so each test checks the page as it
+// loads, then turns motion on, reloads, and checks it again once the fades have ended. On `/` this
+// checks whichever renderer the browser gets; 3D and 2D at each size run above and in phone.spec.ts.
+const PAGE_SIZES = [
+  { width: 320, height: 568 },
+  { width: 375, height: 667 },
+  { width: 768, height: 1024 },
+  { width: 1024, height: 700 },
+  { width: 1280, height: 800 },
+  { width: 2560, height: 1440 },
+  // 1280x800 at 200% zoom.
+  { width: 640, height: 400 },
+];
+
+const NOT_FOUND = /^Failed to load resource: the server responded with a status of 404/;
+
+const PAGES = [
+  { name: 'home', path: '' },
+  { name: 'plain view', path: 'plain/' },
+  { name: 'updates', path: 'updates/' },
+  { name: 'a project', path: 'projects/deployment-gating-bot/' },
+  { name: 'an update', path: 'updates/launched-asktrace/' },
+  { name: 'contact thanks', path: 'contact/thanks/' },
+  { name: 'not found', path: 'no/such/page/' },
+];
+
+/** Waits out every animation that ends (fades, reveals); endless ones (a cursor blink) don't count. */
+async function settle(page: Page) {
+  await page.evaluate(async () => {
+    const ending = document
+      .getAnimations()
+      .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity);
+    await Promise.all(ending.map((animation) => animation.finished.catch(() => undefined)));
+  });
+}
+
+async function load(page: Page, path: string, motion: boolean) {
+  // Proof that the pass ran with the motion setting it names.
+  expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: no-preference)').matches)).toBe(
+    motion,
+  );
+  if (path === '') await expectHydrated(page);
+  await finishLoading(page);
+  await settle(page);
+}
+
+test.describe('accessibility of every page', () => {
+  test.beforeEach(() => {
+    test.skip(
+      !test.info().project.name.endsWith('-1280'),
+      'sets its own viewports; runs in the 1280px project',
+    );
+  });
+
+  for (const { name, path } of PAGES) {
+    test.describe(name, () => {
+      if (path.startsWith('no/')) test.use({ expectedConsoleError: NOT_FOUND });
+
+      for (const viewport of PAGE_SIZES) {
+        const size = `${String(viewport.width)}x${String(viewport.height)}`;
+
+        test(`${name} at ${size}, motion off and on`, async ({ page }) => {
+          await page.setViewportSize(viewport);
+          await page.goto(`./${path}`);
+          await load(page, path, false);
+          await expectNoHorizontalOverflow(page);
+          await expectNoSeriousA11yViolations(page);
+
+          await page.emulateMedia({ reducedMotion: 'no-preference' });
+          await page.reload();
+          await load(page, path, true);
+          await expectNoHorizontalOverflow(page);
+          await expectNoSeriousA11yViolations(page);
+        });
+      }
+    });
+  }
+
+  // Every project and update page the build has, read from the build so a new one is never missed.
+  for (const kind of ['projects', 'updates'] as const) {
+    test(`every ${kind.slice(0, -1)} page at 1280x800, motion on`, async ({ page }) => {
+      const slugs = readdirSync(`dist/${kind}`, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name);
+      expect(slugs.length).toBeGreaterThan(0);
+      test.setTimeout(slugs.length * 15_000);
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      for (const slug of slugs) {
+        await test.step(slug, async () => {
+          await page.goto(`./${kind}/${slug}/`);
+          await load(page, slug, true);
+          await expectNoHorizontalOverflow(page);
+          await expectNoSeriousA11yViolations(page);
+        });
+      }
     });
   }
 });
