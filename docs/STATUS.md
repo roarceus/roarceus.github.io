@@ -4,9 +4,11 @@ _Last updated: 2026-12-10_
 
 ## Current stage
 
-**Stage 6 (Game layer, v0.7.0): plan approved 2026-12-10 (native execution).** The plan PR (`docs/stage-6-plan`) adds
-[`plans/stage-6-design.md`](plans/stage-6-design.md) and [`plans/stage-6.md`](plans/stage-6.md); Task 1 (#227)
-starts after it merges. Everything ships behind `chaosMode` (off) until the sign-off.
+**Stage 6 (Game layer, v0.7.0): plan approved 2026-12-10 (native execution), before 6a.** #232 merged
+the design ([`plans/stage-6-design.md`](plans/stage-6-design.md)) and the plan
+([`plans/stage-6.md`](plans/stage-6.md)) and closed #226. First the WebKit settle flake (#233, a test
+PR outside the plan's tasks), then Task 1 (#227). Everything ships behind `chaosMode` (off) until the
+sign-off.
 
 **Stage 5 (Polish, v0.6.0): done and in production.** #225 (sign-off, closed #211) merged, then
 release PR #216 released v0.6.0 on 2026-12-10; release, deploy, and production smoke all passed.
@@ -36,7 +38,8 @@ as v0.5.0 (#201, ADR 0009, release PR #112). Flags: `fixtures` and `chaosMode`, 
 
 ## Next steps
 
-1. I approve the Stage 6 plan (#226); then 6a starts with Task 1 (#227). Issues: #227 to #231 and #152 to #155.
+1. Fix #233 (in progress: diagnostics on CI first, since 141 local runs never stalled), then 6a starts
+   with Task 1 (#227). Issues: #227 to #231 and #152 to #155.
 2. Manual: close the "Stage 5: Polish" milestone; rename the Stage 6 milestone to "Stage 6: Game layer".
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
@@ -77,6 +80,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   viewports. A reload runs no page transition, so its motion-on pass checks pages as they load; on
   `/` it skips the boot and runs a command so the fades run, then waits for every animation that ends
   (endless ones excluded) before axe, so contrast is never read mid-fade. It reads project and update slugs from `dist/`.
+- **Prettier:** it loops on a markdown list item whose inline code span breaks across two lines (each
+  `--write` changes the indent back). Keep code spans on one line.
 - **Builds:** `dist` is production, dashboard included; `@dashboard` e2e needs `PUBLIC_ENABLED_FLAGS=fixtures`
   (`tests/e2e/CLAUDE.md`). Release smoke checks out the deployed tag (ADR 0009). Delete any extra dist
   folder before `pnpm check` (Prettier scans it).
@@ -102,6 +107,9 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   lhci software graphics: `--settings.chromeFlags="--use-angle=swiftshader --enable-unsafe-swiftshader"`.
 
 ## Known issues
+
+- #233: on CI's WebKit at 2560, home's motion-on `settle()` has twice timed out with the terminal and
+  panel fades still at time 0 (no frame drawn in 5 s). Never reproduced locally (141 runs).
 
 - Locally, WebKit's process rarely dies in no-JS tests (#176). Real iOS Safari is untested.
 - Dependabot reports 7 alerts on main (2026-12-10), not triaged yet. Alert 2 (critical, dev only) is
