@@ -112,13 +112,17 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many
   seconds (#233's cause, seen on CI's WebKit at 2560). The low-fps fallback counts a slow frame as at
-  most 100 ms, so at 1 frame a second it takes about 30 s to fire. Not fixed yet.
+  most 100 ms, so at 1 frame a second it takes about 30 s to fire, and below 1 fps never (#235).
 
 - Locally, WebKit's process rarely dies in no-JS tests (#176). Real iOS Safari is untested.
 - Dependabot reports 7 alerts on main (2026-12-10), not triaged yet. Alert 2 (critical, dev only) is
   cross-spawn; Renovate's #138 fixes it.
 - Transitions "mid-glide" failed all 3 tries once on CI webkit-1920 (#225; passed on rerun, never on
-  main).
+  main). On #234's run, dashboard WebKit had 4 flaky (passed on retry): "mid-boot" at 1280 and 1920,
+  "mid-glide" at 1920, and scene3d's "adds one watch line every 400ms" at 1280. They may share #233's
+  cause (software 3D holding WebKit up); not investigated.
+- Some runners on image ubuntu26/20261207.23 have an empty `ubuntu.sources`, so browser installs fail
+  (actions/runner-images#15501, #236). #237 restores it in every workflow until upstream is fixed.
 - CI's WebKit rarely reveals a page without its transition ("comes back" at 320 and "mid-boot" at
   1280 retried once on #222). Locally under load: 2 of 360 here, 0 of 330 on main, same reveal timing;
   none of #222's fades run then. Left as is (2026-12-09); relaxing the WebKit check is the fallback.
