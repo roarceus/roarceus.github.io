@@ -174,19 +174,25 @@ const PAGES = [
 
 /** Waits out every animation that ends (fades, reveals); endless ones (a cursor blink) don't count. */
 async function settle(page: Page) {
-  const settled = await page.evaluate(async () => {
+  // Names what still runs after 5 s, so a CI-only failure can be diagnosed from the log alone.
+  const running = await page.evaluate(async () => {
     const ending = document
       .getAnimations()
       .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity);
     const done = Promise.all(ending.map((animation) => animation.finished.catch(() => undefined)));
-    const late = new Promise<false>((resolve) =>
-      setTimeout(() => {
-        resolve(false);
-      }, 5000),
-    );
-    return Promise.race([done.then(() => true), late]);
+    const late = new Promise<void>((resolve) => {
+      setTimeout(resolve, 5000);
+    });
+    await Promise.race([done, late]);
+    return ending
+      .filter((animation) => animation.playState !== 'finished' && animation.playState !== 'idle')
+      .map((animation) => {
+        const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null;
+        const name = animation instanceof CSSAnimation ? animation.animationName : animation.constructor.name;
+        return `${name} on <${target?.tagName.toLowerCase() ?? '?'} class="${(target?.getAttribute('class') ?? '').slice(0, 60)}"> ${animation.playState} at ${String(animation.currentTime)}`;
+      });
   });
-  expect(settled, 'every animation that ends has ended within 5 s').toBe(true);
+  expect(running, 'animations still running 5 s after settle() began').toEqual([]);
 }
 
 /**
@@ -209,7 +215,9 @@ async function load(page: Page, path: string, motion: boolean) {
   );
   if (path === '') await expectHydrated(page);
   await finishLoading(page);
-  await settle(page);
+  // With motion on, `/` settles after motionOnHome() ends the boot: the boot's own animations can
+  // outlast 5 s on CI's software rendering (WebKit at 2560).
+  if (!(motion && path === '')) await settle(page);
 }
 
 test.describe('accessibility of every page', () => {
