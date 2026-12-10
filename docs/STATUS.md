@@ -15,8 +15,8 @@ done: #214 removed the four cluster flags and `HomeHero` (a refactor, so no rele
 #215 fixed the paging flake (#196), #217 the contact form flake (#197), and #218 closed #189 as not a bug
 (a hidden tab runs no frames, Known issues) with tests for a screen change during load. 5c is done:
 #219 added the loading and error states (#205) and #220 the kubectl-style empty states (#206). 5d is
-in progress: Task 7 (#207) adds page-to-page view transitions. Release PR #216 is now 0.6.0 and stays
-open on purpose: it ships Stage 5 at #211.
+in progress: #221 added page-to-page view transitions (#207, ADR 0010); Task 8 (#208) is next. Release
+PR #216 is now 0.6.0 and stays open on purpose: it ships Stage 5 at #211.
 
 - **Shipped (about 40 PRs, #110 to #201):** the content model and 2D map (4a), the lazy 3D scene,
   picking, labels, packets, and glides (4b, 4c), the concept as the design (ADR 0007: P1 to P7, the
@@ -32,9 +32,9 @@ open on purpose: it ships Stage 5 at #211.
 
 ## Next steps
 
-1. Task 7 (#207): page-to-page view transitions (`@view-transition` inside the reduced-motion query,
-   a still top bar, a 200ms crossfade). Then in-page transitions #208 (5d), share cards #209, #210
-   (5e), sign-off #211 (5f).
+1. Task 8 (#208): fade the panel view (150ms), slide up the phone window (16px, 200ms, instant close),
+   and fade the terminal result (150ms), all inside the reduced-motion query. Then share cards #209,
+   #210 (5e), sign-off #211 (5f).
 2. Stage 6: #152 to #155, behind `chaosMode`.
 3. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
@@ -54,7 +54,12 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   Page tests: a `.test.ts` under `src/pages` needs a `_` prefix (else it's a route); the layout reads
   `getProfile`, so stub it (#220). Type-aware lint sees `.astro` imports as error types: cast to unknown.
   Chromium skips a page transition whose opt-in is only in an external stylesheet (into `/plain/`), so
-  the opt-in is a hashed inline style (ADR 0010). `__scene3d` exists only in the fixtures build (#207).
+  the opt-in is a hashed inline style (ADR 0010). `__scene3d` exists only in the fixtures build (#207):
+  scene checks are `@dashboard` tests. `describe node` doesn't move the camera; `describe pod asktrace`
+  glides it. Navigation timing entries came back empty under our fixtures: count loads in sessionStorage.
+  Reading `pagereveal`'s `viewTransition` makes its promises observable: catch `ready` and `finished`.
+  The app's browser pane logs "Page already revealed" on page changes; real Chrome and Playwright don't.
+  Check WebGL2 before resizing a loading page (CI Firefox hung in `setViewportSize`, #221).
 - **Builds:** `dist` is production, dashboard included; `@dashboard` e2e needs `PUBLIC_ENABLED_FLAGS=fixtures`
   (`tests/e2e/CLAUDE.md`). Release smoke checks out the deployed tag (ADR 0009). Delete any extra dist
   folder before `pnpm check` (Prettier scans it).
@@ -83,6 +88,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 
 - Locally, WebKit's process rarely dies in no-JS tests (#176). Real iOS Safari is untested.
 - Dependabot alert 2 (critical, dev only): cross-spawn; Renovate's #138 fixes it.
+- In one earlier check, a `?run=describe node` deep link on a preview didn't open the view (typing
+  worked). Not investigated yet.
 - Pods under 24px on the 2D map at 1024x700 and on phones (WCAG 2.5.8 exception). The 3D ground matches
   the concept by eye at 1280x800 and 1024x700 (not measured).
 - Software-WebGL phones keep the 2D map, and CI has no GPU: 3D speed on a real phone is unmeasured.
