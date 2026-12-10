@@ -204,13 +204,16 @@ start`. Design §3 now records this. The row sits in an always-present `role="st
 **Files:** `src/styles/global.css` (or the components' existing style blocks), the static motion test,
 `tests/e2e/transitions.spec.ts`.
 
-- [ ] **Step 1: Failing tests:** static: each new `transition` or `@starting-style` rule is inside the
+- [x] **Step 1: Failing tests:** static: each new `transition` or `@starting-style` rule is inside the
       reduced-motion query. E2e: with reduced motion, the window's computed `transition-duration` is `0s`;
       with motion on, the window reaches `opacity: 1` and focus moves into it at once.
-- [ ] **Step 2: Run** and see them fail.
-- [ ] **Step 3: Implement** design §4's three in-page transitions with CSS only.
-- [ ] **Step 4:** Pass; island and scene budgets unchanged. Commit
+- [x] **Step 2: Run** and see them fail.
+- [x] **Step 3: Implement** design §4's three in-page transitions with CSS only.
+- [x] **Step 4:** Pass; island and scene budgets unchanged. Commit
       `feat(design): fade the panel, window, and terminal changes`.
+- Found: nothing in the panel changed per view, so its paged content box is keyed per view (approved
+  2026-12-09; island +2 bytes) and `usePager` watches the new box. The global reduced-motion rule
+  clamps transitions to 0.01ms, so the e2e reads "none" as under 1ms, not `0s`.
 
 ## Sub-stage 5e: share cards
 
