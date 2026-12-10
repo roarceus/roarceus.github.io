@@ -4,6 +4,7 @@ import TagList from '@/components/ui/TagList.astro';
 import { site } from '@/config/site';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { getUpdates, renderEntry } from '@/lib/content/queries';
+import { ogCardPath } from '@/lib/seo/og';
 import { url } from '@/lib/utils/url';
 
 import type { GetStaticPaths } from 'astro';
@@ -18,7 +19,12 @@ const { data } = update;
 const { Content } = await renderEntry(update);
 ---
 
-<BaseLayout title={`${data.title} | ${site.name}`} description={data.summary} type="article">
+<BaseLayout
+  title={`${data.title} | ${site.name}`}
+  description={data.summary}
+  type="article"
+  card={ogCardPath('updates', update.id)}
+>
   <main id="main" class="mx-auto flex max-w-3xl flex-col gap-5 px-4 py-10 sm:px-8">
     <a href={url('updates/')} class="link inline-flex min-h-11 items-center self-start font-mono text-sm">
       All updates

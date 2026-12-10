@@ -15,6 +15,8 @@ interface Props {
   /** Adds the schema.org Person JSON-LD. */
   person?: boolean;
   noindex?: boolean;
+  /** This page's share card, from `ogCardPath` (SeoHead defaults to home's). */
+  card?: string;
   /** Which view this page is, for the top bar's view switch. */
   view?: 'cluster' | 'plain' | 'page';
   /** Lets the top bar and footer grow with a full-width page (the cluster dashboard). */
@@ -29,6 +31,7 @@ const {
   type = 'website',
   person = false,
   noindex = false,
+  card,
   view = 'page',
   wide = false,
   fill = false,
@@ -44,7 +47,14 @@ const {
     <meta name="theme-color" content={site.themeColor} />
     <!-- The page transition opt-in, inline so Chromium sees it in time (ADR 0010, allowed by hash). -->
     <style is:inline set:html={VIEW_TRANSITION_STYLE} />
-    <SeoHead title={title} description={description} type={type} person={person} noindex={noindex} />
+    <SeoHead
+      title={title}
+      description={description}
+      type={type}
+      person={person}
+      noindex={noindex}
+      card={card}
+    />
     <link rel="icon" href={url('favicon.svg')} type="image/svg+xml" />
     <slot name="head" />
     <link rel="alternate" type="application/rss+xml" title={`${site.name}: updates`} href={url('rss.xml')} />

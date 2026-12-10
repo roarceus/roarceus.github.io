@@ -254,11 +254,12 @@ delete `public/og-image.png`.
 
 **Interfaces:** Consumes `ogCardPath` (Task 9). `SeoHead` gains `card?: string` (default `og/home.png`).
 
-- [ ] **Step 1: Failing test:** `seo.spec.ts` expects a project page's `og:image` to end in
+- [x] **Step 1: Failing test:** `seo.spec.ts` expects a project page's `og:image` to end in
       `og/projects/<slug>.png` and return 200 on the built site, same for an update and `og/home.png` on `/`.
-- [ ] **Step 2: Run** and see it fail.
-- [ ] **Step 3: Implement**; `og:image:alt` is the page title plus the site name.
-- [ ] **Step 4:** Pass; `grep` finds no `og-image.png`. Commit
+- [x] **Step 2: Run** and see it fail.
+- [x] **Step 3: Implement**; `og:image:alt` is the page title plus the site name.
+- [x] **Step 4:** Pass; `grep` finds no `og-image.png` outside old plans and the e2e check that it
+      is gone (it returns 404). Commit
       `feat(seo): point each page's share metadata at its own card`.
 
 ## Sub-stage 5f: sign-off

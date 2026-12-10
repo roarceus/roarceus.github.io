@@ -1,33 +1,24 @@
-# Share image and search metadata
+# Share cards and search metadata
 
 ## What it is
 
-`public/og-image.png` (1200x630) is the picture LinkedIn, Slack, X and others show when someone shares a
-link to the site. Every page uses it through `src/components/layout/SeoHead.astro`. The source is
-`docs/assets/og-image.html`.
+Each page's share card is the 1200x630 picture LinkedIn, Slack, X and others show when someone shares a
+link to it. Project and update pages use their own card (`public/og/projects/<slug>.png`,
+`public/og/updates/<slug>.png`); every other page uses `public/og/home.png`. The page passes its card's
+path (from `ogCardPath` in `src/lib/seo/og.ts`) to `src/components/layout/SeoHead.astro`. The template is
+`src/pages/fixtures/og/[...card].astro`, built only with the `fixtures` flag.
 
-## Regenerating the image
+## Regenerating the cards
 
-Do this when the name, title, or tagline changes, or when the design tokens change.
+Do this after adding or editing a project, an update, or the profile, or after changing the template.
 
-1. Edit `docs/assets/og-image.html` (copy must follow `docs/content-guide.md`).
-2. Save this as `render-og.mjs` in the repo root (don't commit it):
-
-   ```js
-   import { chromium } from '@playwright/test';
-   import { resolve } from 'node:path';
-   import { pathToFileURL } from 'node:url';
-
-   const browser = await chromium.launch();
-   const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
-   await page.goto(pathToFileURL(resolve('docs/assets/og-image.html')).href);
-   await page.evaluate(() => document.fonts.ready);
-   await page.screenshot({ path: 'public/og-image.png' });
-   await browser.close();
-   ```
-
-3. Run `node render-og.mjs`, delete the script, and look at the PNG before committing.
-4. After the release, check a preview with a link debugger (for example LinkedIn's Post Inspector).
+1. If the template, `src/config/site.ts`, or the site mark changed, bump `TEMPLATE_VERSION` in
+   `src/lib/seo/og.ts` so every card counts as stale.
+2. Run `pnpm og` (`.github/scripts/og-cards.mjs`). It builds the template into `dist-og`, screenshots
+   each card, writes `public/og/` and `public/og/manifest.json`, and deletes `dist-og`. Drafts get no card.
+3. Look at the changed PNGs before committing. `tests/static/og-cards.test.ts` fails, naming `pnpm og`,
+   when a card is missing or stale.
+4. After the release, check a page with a link debugger (for example LinkedIn's Post Inspector).
    Sites cache previews, so an old image can stick around for a few days.
 
 ## Metadata rules

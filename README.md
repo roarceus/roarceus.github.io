@@ -248,7 +248,7 @@ variable can only turn flags on, and an unknown flag name fails the build.
 .github/        workflows, composite setup action, issue/PR templates, labels, budgets, commit convention
 .husky/         pre-commit (lint-staged) and commit-msg (commitlint) hooks
 docs/           SPEC, STATUS, plans, ADRs, runbooks, postmortems, content guide, concepts (design prototypes)
-public/         served as-is: favicon, resume, share image (og-image.png), share cards (og/, from pnpm og), .nojekyll
+public/         served as-is: favicon, resume, share cards (og/, from pnpm og; each page links its own), .nojekyll
 src/
   components/   cluster/ (the dashboard stage, 2D map, detail panel island and its views, contact manifest),
                 cluster/scene3d/ (the lazy three.js scene: loader, adapter, picking, labels, packets, boot,

@@ -6,6 +6,7 @@
 import { site } from '@/config/site';
 import { getProfile } from '@/lib/content/queries';
 import { isPreviewBase, jsonLdScript, personJsonLd } from '@/lib/seo/meta';
+import { ogCardPath } from '@/lib/seo/og';
 import { productionUrl } from '@/lib/utils/url';
 
 interface Props {
@@ -16,15 +17,18 @@ interface Props {
   /** Adds the schema.org Person (home and the plain view). */
   person: boolean;
   noindex: boolean;
+  /** The share card under public/, from `ogCardPath` (default: home's card). */
+  card?: string | undefined;
 }
 
-const { title, description, type, person, noindex } = Astro.props;
+const { title, description, type, person, noindex, card = ogCardPath('home') } = Astro.props;
 const base = import.meta.env.BASE_URL;
 // The page path without the preview base, so a preview page names its production URL.
 const path = Astro.url.pathname.startsWith(base) ? Astro.url.pathname.slice(base.length) : '';
 const canonical = productionUrl(site.url, path);
-const image = productionUrl(site.url, 'og-image.png');
-const imageAlt = `${site.name}, ${site.title}`;
+const image = productionUrl(site.url, card);
+// The card shows the page title and my name; most titles already include the site name.
+const imageAlt = title.includes(site.name) ? title : `${title} | ${site.name}`;
 
 let jsonLd: string | undefined;
 if (person) {

@@ -5,6 +5,7 @@ import TagList from '@/components/ui/TagList.astro';
 import { site } from '@/config/site';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { getNodeLabel, getProjects, renderEntry } from '@/lib/content/queries';
+import { ogCardPath } from '@/lib/seo/og';
 import { formatRange } from '@/lib/utils/dates';
 import { url } from '@/lib/utils/url';
 
@@ -22,7 +23,12 @@ const builtAt = data.node ? await getNodeLabel(data.node) : undefined;
 const linkClass = 'inline-flex min-h-11 items-center';
 ---
 
-<BaseLayout title={`${data.name} | ${site.name}`} description={data.tagline} type="article">
+<BaseLayout
+  title={`${data.name} | ${site.name}`}
+  description={data.tagline}
+  type="article"
+  card={ogCardPath('projects', project.id)}
+>
   <main id="main" class="mx-auto flex max-w-3xl flex-col gap-5 px-4 py-10 sm:px-8">
     <a
       href={url('plain/#projects')}

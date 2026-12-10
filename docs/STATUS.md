@@ -34,9 +34,8 @@ ships Stage 5 at #211.
 
 ## Next steps
 
-1. Task 10 (#210): `SeoHead` takes a `card` path; project and update pages point `og:image` at their own
-   card (`ogCardPath`), every other page at `og/home.png`; `og:image:alt` is the page title plus the site
-   name; `public/og-image.png` goes away. Then sign-off #211 (5f).
+1. Task 10 (#210) is on a draft PR: each project and update page shares its own card, every other
+   page `og/home.png`, and `public/og-image.png` is gone. Then sign-off #211 (5f).
 2. Stage 6: #152 to #155, behind `chaosMode`.
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
@@ -71,6 +70,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   byte-stable, so a rerun with no source change leaves no diff. Rerun it after editing a project, an
   update, or the profile; bump `TEMPLATE_VERSION` in `lib/seo/og.ts` when the template changes. Inter's
   glyphs overshoot a 1.1 line height by about 3px, so the e2e allows under half a line of slack.
+  Pages pass their card to `BaseLayout` as `card={ogCardPath(kind, slug)}` (#210); `og:image:alt` is
+  the page title, plus the site name when the title lacks it.
 - **Builds:** `dist` is production, dashboard included; `@dashboard` e2e needs `PUBLIC_ENABLED_FLAGS=fixtures`
   (`tests/e2e/CLAUDE.md`). Release smoke checks out the deployed tag (ADR 0009). Delete any extra dist
   folder before `pnpm check` (Prettier scans it).
