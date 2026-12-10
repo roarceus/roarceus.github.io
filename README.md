@@ -15,23 +15,24 @@ commands in the terminal, or switch to a plain, recruiter-friendly view.
 
 ## Status
 
-**Stage 4 (the 3D cluster) is done, and v0.5.0 puts it on the live site.** The home page is the cluster
-dashboard, built from our concept (`docs/concepts/cluster-3d-concept.html`, the design from
+**Stage 5 (polish) is done and ships as v0.6.0:** loading, error, and empty states, page and panel
+transitions, and a share card for every page. The home page is the 3D cluster dashboard from Stage 4,
+built from our concept (`docs/concepts/cluster-3d-concept.html`, the design from
 [ADR 0007](docs/adr/0007-concept-is-the-design.md)); [ADR 0009](docs/adr/0009-cluster-on-by-default.md)
-turned it on in production. Stage 5 (polish) is in progress. Progress: [`docs/STATUS.md`](docs/STATUS.md), the
+turned it on in production. Stage 6 (the game layer) is next. Progress: [`docs/STATUS.md`](docs/STATUS.md), the
 [project board](https://github.com/users/roarceus/projects/1), and the [changelog](CHANGELOG.md) (from
 v0.1.0).
 
-| Stage | Name                     | Version | Status      | What ships                                                                                                 |
-| ----- | ------------------------ | ------- | ----------- | ---------------------------------------------------------------------------------------------------------- |
-| 0     | Foundation               | 0.1.0   | Done        | Scaffold, quality gates, CI, PR previews, releases, placeholder page                                       |
-| 1     | Content and plain view   | 0.2.0   | Done        | Schema-validated content, plain portfolio, project pages, updates and RSS, contact form, SEO, sitemap, 404 |
-| 2     | Design system and layout | 0.3.0   | Done        | Tokens, components, top bar, shorter plain view, dashboard shell, mobile cluster mode                      |
-| 3     | Terminal engine          | 0.4.0   | Done        | `kubectl`-style commands, autocomplete, history, clickable output                                          |
-| 4     | 3D cluster               | 0.5.0   | Done        | 3D scene and 2D map of nodes and pods, boot sequence, pod interior, synced with the terminal               |
-| 5     | Polish                   | 0.6.0   | In progress | Transitions, states, OG images                                                                             |
-| 6     | Game layer               | 0.7.0   | Planned     | The concept's delete, scale, chaos, and rollout; badges, easter eggs                                       |
-| 7     | Hardening                | 1.0.0   | Planned     | Accessibility and performance passes, cross-browser checks, launch                                         |
+| Stage | Name                     | Version | Status  | What ships                                                                                                 |
+| ----- | ------------------------ | ------- | ------- | ---------------------------------------------------------------------------------------------------------- |
+| 0     | Foundation               | 0.1.0   | Done    | Scaffold, quality gates, CI, PR previews, releases, placeholder page                                       |
+| 1     | Content and plain view   | 0.2.0   | Done    | Schema-validated content, plain portfolio, project pages, updates and RSS, contact form, SEO, sitemap, 404 |
+| 2     | Design system and layout | 0.3.0   | Done    | Tokens, components, top bar, shorter plain view, dashboard shell, mobile cluster mode                      |
+| 3     | Terminal engine          | 0.4.0   | Done    | `kubectl`-style commands, autocomplete, history, clickable output                                          |
+| 4     | 3D cluster               | 0.5.0   | Done    | 3D scene and 2D map of nodes and pods, boot sequence, pod interior, synced with the terminal               |
+| 5     | Polish                   | 0.6.0   | Done    | Transitions, loading, error, and empty states, a share card per page                                       |
+| 6     | Game layer               | 0.7.0   | Planned | The concept's delete, scale, chaos, and rollout; badges, easter eggs                                       |
+| 7     | Hardening                | 1.0.0   | Planned | Accessibility and performance passes, cross-browser checks, launch                                         |
 
 Stages and their scope: [SPEC §11](docs/SPEC.md).
 
@@ -102,6 +103,8 @@ container with its ConfigMap, Secret, Service, and Events): in 3D the camera div
 - **A failed data file:** the terminal prints kubectl's `Unable to connect to the server` line with a
   Retry button, announced to screen readers. On phones it takes the button row's place until Retry
   loads the data.
+- **Empty lists:** a list with nothing in it prints kubectl's `No resources found` line (with
+  `in <namespace> namespace.` for namespaced kinds), and a field with no value reads `<none>`.
 
 ### Phones and layout
 
@@ -114,7 +117,9 @@ container with its ConfigMap, Secret, Service, and Events): in 3D the camera div
 
 A plain portfolio (`/plain/`) for a quick read: experience, projects, skills, education,
 certifications, awards, updates, and the contact form. Each project has its own page, updates have an RSS
-feed, and every page has share metadata. The top bar's view switch moves between the two views.
+feed, and every page has share metadata with its own 1200x630 share card: each project and update
+gets a card with its title, and every other page the home card. The top bar's view switch moves between
+the two views.
 
 ### Accessibility
 
@@ -123,8 +128,10 @@ Everything is reachable without typing (clickable map, command chips, plain view
 crossfade they get otherwise ([ADR 0010](docs/adr/0010-inline-view-transition-opt-in.md)). With motion on, a new
 terminal result and the panel's view fade in (150ms) and the phone's details window slides up (200ms);
 it closes at once, so focus goes straight back. The terminal output is an
-`aria-live` region. axe finds nothing serious on the 3D scene or the 2D map from 1024x700 to 2560x1440
-and at 200% zoom, and the design tokens are checked for WCAG AA contrast.
+`aria-live` region. axe finds nothing serious on each kind of page at 320, 375, 768, 1024, 1280, and
+2560 wide and at 200% zoom, as it loads with motion off and with motion on (on `/`, after a command's
+fades), on every project and update page at 1280, and on the 3D scene and the 2D map in each of their
+states; the design tokens are checked for WCAG AA contrast.
 
 ## Tech stack
 
@@ -161,6 +168,8 @@ flowchart LR
   end
   content[("content/<br/>YAML + Markdown")] -.->|astro:content, read only via lib/content| lib
   src -->|astro build| dist["dist/<br/>static HTML, CSS, JS chunks, fonts"]
+  src -->|pnpm og: fixtures-only card pages,<br/>screenshot with Playwright| og["public/og/<br/>share cards, committed"]
+  og -->|copied as-is| dist
 ```
 
 How `/` loads: the page is static HTML with the 2D map already drawn, and the heavy parts are separate
