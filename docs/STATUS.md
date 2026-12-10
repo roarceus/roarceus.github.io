@@ -10,7 +10,7 @@ production smoke. Plan: [`plans/stage-5.md`](plans/stage-5.md) (merged in #213, 
 [milestone](https://github.com/roarceus/roarceus.github.io/milestone/6). Stage 4 (3D cluster) is live
 as v0.5.0 (#201, ADR 0009, release PR #112). Flags: `fixtures` and `chaosMode`, both off.
 
-- **Shipped (12 PRs, #213 to #224 and the sign-off):** 5a: #214 removed the four cluster flags and
+- **Shipped (11 merged PRs, #213 to #224 except release PR #216, and the sign-off):** 5a: #214 removed the four cluster flags and
   `HomeHero`. 5b: #215 (paging flake, #196), #217 (contact form flake, #197), #218 (#189, not a bug,
   with tests for a screen change during load). 5c: #219 loading and error states (#205), #220
   kubectl-style empty states (#206). 5d: #221 page-to-page view transitions (#207, ADR 0010), #222
@@ -70,8 +70,9 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   Pages pass their card to `BaseLayout` as `card={ogCardPath(kind, slug)}` (#210); `og:image:alt` is
   the page title, plus the site name when the title lacks it.
   The page axe matrix (#211, `a11y.spec.ts`) runs only in the `*-1280` projects and sets its own
-  viewports; its motion-on pass waits for every animation that ends (endless ones excluded) before
-  axe, so contrast is never read mid-fade. It reads project and update slugs from `dist/`.
+  viewports. A reload runs no page transition, so its motion-on pass checks pages as they load; on
+  `/` it skips the boot and runs a command so the fades run, then waits for every animation that ends
+  (endless ones excluded) before axe, so contrast is never read mid-fade. It reads project and update slugs from `dist/`.
 - **Builds:** `dist` is production, dashboard included; `@dashboard` e2e needs `PUBLIC_ENABLED_FLAGS=fixtures`
   (`tests/e2e/CLAUDE.md`). Release smoke checks out the deployed tag (ADR 0009). Delete any extra dist
   folder before `pnpm check` (Prettier scans it).

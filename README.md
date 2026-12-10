@@ -103,8 +103,8 @@ container with its ConfigMap, Secret, Service, and Events): in 3D the camera div
 - **A failed data file:** the terminal prints kubectl's `Unable to connect to the server` line with a
   Retry button, announced to screen readers. On phones it takes the button row's place until Retry
   loads the data.
-- **Empty lists:** a list with nothing in it prints kubectl's `No resources found in <namespace>
-namespace.` line, and a field with no value reads `<none>`.
+- **Empty lists:** a list with nothing in it prints kubectl's `No resources found` line (with
+  `in <namespace> namespace.` for namespaced kinds), and a field with no value reads `<none>`.
 
 ### Phones and layout
 
@@ -128,9 +128,10 @@ Everything is reachable without typing (clickable map, command chips, plain view
 crossfade they get otherwise ([ADR 0010](docs/adr/0010-inline-view-transition-opt-in.md)). With motion on, a new
 terminal result and the panel's view fade in (150ms) and the phone's details window slides up (200ms);
 it closes at once, so focus goes straight back. The terminal output is an
-`aria-live` region. axe finds nothing serious on any page at 320, 375, 768, 1024, 1280, and 2560 wide
-and at 200% zoom, with motion off and on, nor on the 3D scene or the 2D map in each of their states, and
-the design tokens are checked for WCAG AA contrast.
+`aria-live` region. axe finds nothing serious on each kind of page at 320, 375, 768, 1024, 1280, and
+2560 wide and at 200% zoom, as it loads with motion off and with motion on (on `/`, after a command's
+fades), on every project and update page at 1280, and on the 3D scene and the 2D map in each of their
+states; the design tokens are checked for WCAG AA contrast.
 
 ## Tech stack
 

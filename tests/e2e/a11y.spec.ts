@@ -145,8 +145,10 @@ test.describe('accessibility of the 2D map at desk sizes @dashboard', () => {
 
 // Stage 5 sign-off (#211): axe on every page at 320, 375, 768, 1024, 1280, 2560 and 200% zoom, with
 // motion off and on. The config reduces motion for every test, so each test checks the page as it
-// loads, then turns motion on, reloads, and checks it again once the fades have ended. On `/` this
-// checks whichever renderer the browser gets; 3D and 2D at each size run above and in phone.spec.ts.
+// loads, then turns motion on and reloads. A reload runs no page transition, so on `/` the motion-on
+// pass ends the boot and, where the prompt shows, runs a command so the terminal and panel fade, then
+// checks once the fades have ended. On `/` this checks whichever renderer the browser gets; 3D and 2D
+// at each size run above and in phone.spec.ts.
 const PAGE_SIZES = [
   { width: 320, height: 568 },
   { width: 375, height: 667 },
@@ -172,12 +174,32 @@ const PAGES = [
 
 /** Waits out every animation that ends (fades, reveals); endless ones (a cursor blink) don't count. */
 async function settle(page: Page) {
-  await page.evaluate(async () => {
+  const settled = await page.evaluate(async () => {
     const ending = document
       .getAnimations()
       .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity);
-    await Promise.all(ending.map((animation) => animation.finished.catch(() => undefined)));
+    const done = Promise.all(ending.map((animation) => animation.finished.catch(() => undefined)));
+    const late = new Promise<false>((resolve) =>
+      setTimeout(() => {
+        resolve(false);
+      }, 5000),
+    );
+    return Promise.race([done.then(() => true), late]);
   });
+  expect(settled, 'every animation that ends has ended within 5 s').toBe(true);
+}
+
+/**
+ * Motion on `/`: the boot is frame-driven, so axe would see a different moment each run. A press on
+ * Skip boot ends it; then a command (where the prompt shows) makes the terminal result and the panel
+ * view fade in.
+ */
+async function motionOnHome(page: Page) {
+  const skip = page.getByRole('button', { name: 'Skip boot' });
+  if (await skip.isVisible()) await skip.click();
+  await expect(skip).toBeHidden({ timeout: 15_000 });
+  const input = page.getByRole('textbox', { name: 'Command' });
+  if (await input.isVisible()) await run(page, 'kubectl get nodes');
 }
 
 async function load(page: Page, path: string, motion: boolean) {
@@ -215,6 +237,10 @@ test.describe('accessibility of every page', () => {
           await page.emulateMedia({ reducedMotion: 'no-preference' });
           await page.reload();
           await load(page, path, true);
+          if (path === '') {
+            await motionOnHome(page);
+            await settle(page);
+          }
           await expectNoHorizontalOverflow(page);
           await expectNoSeriousA11yViolations(page);
         });
@@ -234,7 +260,7 @@ test.describe('accessibility of every page', () => {
       for (const slug of slugs) {
         await test.step(slug, async () => {
           await page.goto(`./${kind}/${slug}/`);
-          await load(page, slug, true);
+          await load(page, `${kind}/${slug}/`, true);
           await expectNoHorizontalOverflow(page);
           await expectNoSeriousA11yViolations(page);
         });
