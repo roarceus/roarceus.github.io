@@ -10,6 +10,14 @@ import type { Page } from '@playwright/test';
 
 const ORIGIN = 'https://roarceus.github.io';
 const PAGES = ['', 'plain/', 'updates/', 'projects/asktrace/', 'contact/thanks/'];
+// Each page's share card (Task 10, #210): projects and updates have their own, the rest use home's.
+const CARDS: Record<string, string> = {
+  '': 'og/home.png',
+  'plain/': 'og/home.png',
+  'updates/': 'og/home.png',
+  'projects/asktrace/': 'og/projects/asktrace.png',
+  'updates/completed-safehaven/': 'og/updates/completed-safehaven.png',
+};
 // Only reached after sending a message, so it stays out of search (noindex, no canonical).
 const NOINDEX = new Set(['contact/thanks/']);
 
@@ -45,8 +53,12 @@ test.describe('page metadata', () => {
       expect(await meta(page, 'meta[property="og:title"]')).toBe(title);
       expect(await meta(page, 'meta[property="og:description"]')).toBe(description);
       expect(await meta(page, 'meta[property="og:site_name"]')).toBe('Sohan Patil');
-      expect(await meta(page, 'meta[property="og:image"]')).toBe(`${ORIGIN}/og-image.png`);
-      expect(await meta(page, 'meta[property="og:image:alt"]')).toBeTruthy();
+      expect(await meta(page, 'meta[property="og:image"]')).toBe(`${ORIGIN}/${CARDS[path] ?? 'og/home.png'}`);
+      // Every page title already includes the site name, so the alt is the title.
+      expect(await meta(page, 'meta[property="og:image:alt"]')).toBe(title);
+      expect(await meta(page, 'meta[name="twitter:image"]')).toBe(
+        await meta(page, 'meta[property="og:image"]'),
+      );
       expect(await meta(page, 'meta[name="twitter:card"]')).toBe('summary_large_image');
     }
     expect(titles.size).toBe(PAGES.length);
@@ -60,10 +72,22 @@ test.describe('page metadata', () => {
     expect(await meta(page, 'meta[property="og:type"]')).toBe('website');
   });
 
-  test('the share image is served', async ({ request }) => {
-    const response = await request.get('./og-image.png');
-    expect(response.status()).toBe(200);
-    expect(response.headers()['content-type']).toContain('image/png');
+  for (const [path, card] of Object.entries(CARDS)) {
+    test(`/${path} shares its own card, and the card is served`, async ({ page, request }) => {
+      await page.goto(`./${path}`);
+      if (path === '') await finishLoading(page);
+      const image = await meta(page, 'meta[property="og:image"]');
+      expect(image).toBe(`${ORIGIN}/${card}`);
+      expect(await meta(page, 'meta[property="og:image:alt"]')).toBe(await page.title());
+      // The tag names production; the same path is served on this build (a preview included).
+      const response = await request.get(`./${card}`);
+      expect(response.status()).toBe(200);
+      expect(response.headers()['content-type']).toContain('image/png');
+    });
+  }
+
+  test('the old shared image is gone', async ({ request }) => {
+    expect((await request.get('./og-image.png')).status()).toBe(404);
   });
 
   for (const path of ['', 'plain/']) {

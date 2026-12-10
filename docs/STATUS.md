@@ -16,8 +16,9 @@ done: #214 removed the four cluster flags and `HomeHero` (a refactor, so no rele
 (a hidden tab runs no frames, Known issues) with tests for a screen change during load. 5c is done:
 #219 added the loading and error states (#205) and #220 the kubectl-style empty states (#206). 5d is
 done: #221 added page-to-page view transitions (#207, ADR 0010) and #222 the panel, phone window, and
-terminal fades (#208). 5e is in progress: Task 9's share cards (#209) are on a draft PR. Release PR #216 is now 0.6.0 and
-stays open on purpose: it ships Stage 5 at #211.
+terminal fades (#208). 5e is in progress: #223 added the share cards (#209, Task 9); Task 10 (#210,
+per-page share metadata) is on a draft PR. Release PR #216 is now 0.6.0 and stays open on purpose: it
+ships Stage 5 at #211.
 
 - **Shipped (about 40 PRs, #110 to #201):** the content model and 2D map (4a), the lazy 3D scene,
   picking, labels, packets, and glides (4b, 4c), the concept as the design (ADR 0007: P1 to P7, the
@@ -33,12 +34,10 @@ stays open on purpose: it ships Stage 5 at #211.
 
 ## Next steps
 
-1. Task 9 (#209): `pnpm og` renders a 1200x630 card for home, each project, and each update from the
-   fixtures-only template; cards and `public/og/manifest.json` are committed and a static test fails
-   naming `pnpm og` when one is missing or stale. Then Task 10 (#210, per-page `og:image`), sign-off
-   #211 (5f).
+1. Task 10 (#210) is on a draft PR: each project and update page shares its own card, every other
+   page `og/home.png`, and `public/og-image.png` is gone. Then sign-off #211 (5f).
 2. Stage 6: #152 to #155, behind `chaosMode`.
-3. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
+3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
 ## Open questions
 
@@ -71,6 +70,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   byte-stable, so a rerun with no source change leaves no diff. Rerun it after editing a project, an
   update, or the profile; bump `TEMPLATE_VERSION` in `lib/seo/og.ts` when the template changes. Inter's
   glyphs overshoot a 1.1 line height by about 3px, so the e2e allows under half a line of slack.
+  Pages pass their card to `BaseLayout` as `card={ogCardPath(kind, slug)}` (#210); `og:image:alt` is
+  the page title, plus the site name when the title lacks it.
 - **Builds:** `dist` is production, dashboard included; `@dashboard` e2e needs `PUBLIC_ENABLED_FLAGS=fixtures`
   (`tests/e2e/CLAUDE.md`). Release smoke checks out the deployed tag (ADR 0009). Delete any extra dist
   folder before `pnpm check` (Prettier scans it).
