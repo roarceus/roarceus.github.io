@@ -3,9 +3,11 @@ import { atom } from 'nanostores';
 import { panelEffect } from '@/lib/commands/effects';
 import { commandFor, execute } from '@/lib/commands/run';
 import type { CommandContext, CommandResult, Line } from '@/lib/commands/types';
+import { GAME_VERBS } from '@/lib/game/steps';
 import { parse, type ParsedCommand } from '@/lib/parser/parse';
 import type { SceneRequest } from '@/lib/scene/packets';
 
+import { $liveSnapshot, sequenceDone } from './game';
 import { $panel, $panelOpen, closePanel } from './panel';
 import { $homeView, $insidePod, $sceneFilter } from './scene';
 import { $selection } from './selection';
@@ -92,10 +94,12 @@ async function resultFor(input: string): Promise<{ result: CommandResult; comman
   const parsed = parse(input);
   if (!parsed.ok) return { result: { kind: 'error', message: parsed.error } };
   if ($snapshot.get().status === 'loading') await snapshotSettled();
+  // A game command waits for the sequence that plays, so two never fight over one pod (design §3).
+  if (GAME_VERBS.has(parsed.command.verb ?? '')) await sequenceDone();
   // A lazy chunk (YAML, the interior) can fail to load, offline or after a deploy: say so, as kubectl would.
   const result = await execute(parsed.command, {
     ...context,
-    snapshot: $snapshot.get().data,
+    snapshot: $liveSnapshot.get(),
     now: new Date(),
     pod: $insidePod.get(),
   }).catch((): CommandResult => ({ kind: 'error', message: 'Unable to connect to the server' }));
@@ -153,7 +157,7 @@ async function run(input: string, source: RunSource): Promise<void> {
   }
   $insidePod.set(result.pod);
   const entry: Entry = { id: newEntryId(), input: result.echo ?? trimmed, source, result };
-  const effect = command && panelEffect(command, result, $snapshot.get().data);
+  const effect = command && panelEffect(command, result, $liveSnapshot.get());
   if (effect) {
     // The panel first: the scene reads it when the selection clears (`top skills` keeps the camera).
     $panel.set(effect.panel && { target: effect.panel, id: entry.id });

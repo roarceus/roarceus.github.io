@@ -9,6 +9,7 @@ import { DESK_QUERY } from '@/components/ui/useDesk';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import { panelView, type PanelView } from '@/lib/commands/panel';
 import type { PanelTarget } from '@/lib/commands/types';
+import { play, resetGame } from '@/lib/state/game';
 import { $panel, $panelOpen } from '@/lib/state/panel';
 import { printToTerminal, runCommand, seedTerminal, setRunContext } from '@/lib/state/run';
 import { $snapshot } from '@/lib/state/snapshot-loader';
@@ -49,6 +50,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  resetGame();
   vi.unstubAllGlobals();
 });
 
@@ -207,6 +209,24 @@ describe('DetailPanel', () => {
       fireEvent.click(screen.getByRole('link', { name: 'skill=kafka' }));
     });
     expect(lastInput()).toBe('kubectl get pods -l skill=kafka');
+  });
+
+  it("shows a pod's game phase in its status", async () => {
+    setup();
+    select('pod', 'asktrace');
+    await actAsync(() => {
+      void play([{ kind: 'phase', slug: 'asktrace', phase: 'CrashLoopBackOff' }]);
+    });
+    expect(kv()).toContainEqual(['Status', 'CrashLoopBackOff']);
+  });
+
+  it("lists a node's pod in its game phase, in the failed tone", async () => {
+    setup();
+    select('node', 'northeastern');
+    await actAsync(() => {
+      void play([{ kind: 'phase', slug: 'asktrace', phase: 'CrashLoopBackOff' }]);
+    });
+    expect(screen.getByText('CrashLoopBackOff').className).toContain('text-status-failed');
   });
 
   it('describes a control plane component with its kv and sentence', () => {

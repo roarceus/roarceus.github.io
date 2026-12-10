@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import type { CommandResult } from '@/lib/commands/types';
 
+import { play, resetGame } from './game';
 import { $panel, $panelOpen } from './panel';
 import {
   $lastRun,
@@ -403,5 +404,40 @@ describe('printToTerminal', () => {
     vi.runAllTimers();
     expect($terminal.get().announcement).toBe('contactmessage.v1/sohan created');
     vi.useRealTimers();
+  });
+});
+
+describe('runs during a game sequence', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    resetGame();
+    vi.useRealTimers();
+  });
+
+  it('runs other commands at once', async () => {
+    void play([{ kind: 'wait', ms: 900 }]);
+    await runCommand('get nodes', 'input');
+    expect(entries()).toHaveLength(1);
+  });
+
+  it('holds a game verb, and what comes after it, until the sequence ends', async () => {
+    void play([{ kind: 'wait', ms: 900 }]);
+    const deleting = runCommand('delete pod asktrace', 'input');
+    const after = runCommand('get nodes', 'input');
+    await vi.advanceTimersByTimeAsync(899);
+    expect(entries()).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    await Promise.all([deleting, after]);
+    expect(entries().map((entry) => entry.input)).toEqual(['delete pod asktrace', 'get nodes']);
+  });
+
+  it('gives commands the cluster with the game on it', async () => {
+    await play([{ kind: 'phase', slug: 'asktrace', phase: 'CrashLoopBackOff' }]);
+    await runCommand('get pods', 'input');
+    const [entry] = entries();
+    expect(entry?.result).toMatchObject({ rows: [{ ready: '0/1', status: 'CrashLoopBackOff' }, {}, {}] });
   });
 });

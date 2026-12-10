@@ -1,4 +1,4 @@
-import { experienceRows } from '@/lib/content/cluster';
+import { experienceRows, type PodPhase } from '@/lib/content/cluster';
 import type { ParsedCommand } from '@/lib/parser/parse';
 import { noResources } from '@/lib/utils/kubectl';
 import { joinBase } from '@/lib/utils/url';
@@ -106,11 +106,17 @@ const experience: Resource = {
 
 const PROJECT_COLUMNS = cols('NAME', 'READY', 'STATUS', 'NODE');
 const SELECTED_COLUMNS = cols('NAME', 'NODE', 'STATUS');
-// READY is 1/1 in every phase we have: the concept prints 0/1 only in CrashLoopBackOff (chaos, Stage 6).
+// READY is 0/1 while the game holds a pod down (ADR 0011), as the concept prints in CrashLoopBackOff.
+const NOT_READY = new Set<PodPhase>(['ContainerCreating', 'Terminating', 'CrashLoopBackOff']);
 const projectItems = ({ snapshot }: DataContext): Item[] =>
   snapshot.projects.map(({ slug, phase, node, tech, ...spec }) => ({
     name: slug,
-    row: { name: describeLink('pod', slug), ready: '1/1', status: phase, node: node ?? '<none>' },
+    row: {
+      name: describeLink('pod', slug),
+      ready: NOT_READY.has(phase) ? '0/1' : '1/1',
+      status: phase,
+      node: node ?? '<none>',
+    },
     selected: { name: describeLink('pod', slug), node: node ?? '<none>', status: phase },
     skills: tech.map((skill) => skill.toLowerCase()),
     wide: { tech: tech.join(',') },

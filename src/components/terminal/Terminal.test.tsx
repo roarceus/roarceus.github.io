@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DESK_QUERY } from '@/components/ui/useDesk';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import type { CommandResult } from '@/lib/commands/types';
+import { emptyGame } from '@/lib/game/overlay';
+import { $game, play, resetGame } from '@/lib/state/game';
 import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 import { $terminal } from '@/lib/state/terminal';
@@ -36,6 +38,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  resetGame();
   vi.unstubAllGlobals();
 });
 
@@ -86,6 +89,31 @@ describe('Terminal', () => {
     expect(screen.getAllByText('$ kubectl get nodes').length).toBeGreaterThan(0);
   });
 
+  it("prints a game sequence's final lines with no echo line", async () => {
+    setup();
+    await actAsync(() => {
+      void play([{ kind: 'print', lines: [{ text: 'pod/asktrace created', tone: 'ok' }] }]);
+    });
+    const log = screen.getByRole('log', { name: 'Terminal output' });
+    expect(within(log).getAllByText('pod/asktrace created').length).toBeGreaterThan(0);
+    // An empty input would echo as `$ kubectl`.
+    expect(within(log).queryAllByText('$ kubectl')).toEqual([]);
+  });
+
+  it('resets the game when the page swaps out, and when it unmounts', async () => {
+    setup();
+    await actAsync(() => {
+      void play([{ kind: 'phase', slug: 'asktrace', phase: 'CrashLoopBackOff' }]);
+    });
+    document.dispatchEvent(new Event('astro:before-swap'));
+    expect($game.get()).toEqual(emptyGame());
+    await actAsync(() => {
+      void play([{ kind: 'phase', slug: 'asktrace', phase: 'CrashLoopBackOff' }]);
+    });
+    cleanup();
+    expect($game.get()).toEqual(emptyGame());
+  });
+
   it('runs a command on Enter and empties the line', async () => {
     const input = setup();
     await type(input, 'kubectl get nodes');
@@ -129,6 +157,15 @@ describe('Terminal', () => {
     expect(passed).toBe(false);
     expect(screen.queryByText('pods projects')).toBeNull();
     expect(fireEvent.keyDown(input, { key: 'Escape' })).toBe(true);
+  });
+
+  it("completes a game replica's name", async () => {
+    const input = setup();
+    await actAsync(() => {
+      void play([{ kind: 'replicas', slug: 'asktrace', count: 2 }]);
+    });
+    await type(input, 'exec asktrace-', 'Tab');
+    expect(input.value).toBe('exec asktrace-r2 ');
   });
 
   it('leaves Tab alone on an empty line or with nothing to complete, so focus can move on', () => {

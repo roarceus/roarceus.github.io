@@ -1,5 +1,5 @@
+import { $liveSnapshot } from '@/lib/state/game';
 import { $insidePod } from '@/lib/state/scene';
-import { $snapshot } from '@/lib/state/snapshot-loader';
 
 /**
  * The stage's corner (#107, inventory §5): `sohan-cluster namespace: career`, or inside a pod the
@@ -18,7 +18,7 @@ export function startCrumbs(root: Element): () => void {
     if (focused) all('[data-crumbs-cluster]')[0]?.focus();
     if (pod === undefined) return;
     for (const name of all('[data-crumb-pod]')) name.textContent = pod;
-    const node = $snapshot.get().data?.projects.find((project) => project.slug === pod)?.node;
+    const node = $liveSnapshot.get()?.projects.find((project) => project.slug === pod)?.node;
     for (const crumb of all('[data-crumb-node]')) {
       crumb.hidden = node === undefined;
       const button = crumb.querySelector('button');

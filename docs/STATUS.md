@@ -4,11 +4,13 @@ _Last updated: 2026-12-10_
 
 ## Current stage
 
-**Stage 6 (Game layer, v0.7.0): plan approved 2026-12-10 (native execution), before 6a.** #232 merged
+**Stage 6 (Game layer, v0.7.0): 6a in progress, Task 1 (#227).** #232 merged
 the design ([`plans/stage-6-design.md`](plans/stage-6-design.md)) and the plan
 ([`plans/stage-6.md`](plans/stage-6.md)) and closed #226. First the WebKit settle flake (#233, a test
-PR outside the plan's tasks), then Task 1 (#227). Everything ships behind `chaosMode` (off) until the
-sign-off.
+PR outside the plan's tasks) merged as #234, and #237 worked around an empty `ubuntu.sources` on some
+runners (#236). Task 1 is two PRs: #227 (overlay, sequencer, ADR 0011) is in review, then #238
+(scene, 2D map, health pill, `__game`, `game.spec.ts`). Everything ships behind `chaosMode` (off) until
+the sign-off.
 
 **Stage 5 (Polish, v0.6.0): done and in production.** #225 (sign-off, closed #211) merged, then
 release PR #216 released v0.6.0 on 2026-12-10; release, deploy, and production smoke all passed.
@@ -38,7 +40,8 @@ as v0.5.0 (#201, ADR 0009, release PR #112). Flags: `fixtures` and `chaosMode`, 
 
 ## Next steps
 
-1. #233's fix is in #234 (draft); then 6a starts with Task 1 (#227). Issues: #227 to #231 and #152 to #155.
+1. Task 1: #227 (overlay and sequencer) in review, then #238 (rendering and pill); then Task 2 (#152),
+   which adds `GameAction`, the `game` field on results, and its `play` call in `run.ts`. Issues: #227 to #231 and #152 to #155.
 2. Manual: close the "Stage 5: Polish" milestone; rename the Stage 6 milestone to "Stage 6: Game layer".
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
@@ -82,6 +85,9 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   viewports. A reload runs no page transition, so its motion-on pass checks pages as they load; on
   `/` it skips the boot and runs a command so the fades run, then waits for every animation that ends
   (endless ones excluded) before axe, so contrast is never read mid-fade. It reads project and update slugs from `dist/`.
+- **Game (ADR 0011):** read pods through `$liveSnapshot` (snapshot plus game overlay), never `$snapshot`.
+  `PodPhase` has three game phases; content produces `ContentPhase` only. Sequencer tests stub `matchMedia`
+  for reduced motion, and `actAsync` takes a void function, so wrap `play` as `void play(...)`.
 - **Prettier:** it loops on a markdown list item whose inline code span breaks across two lines (each
   `--write` changes the indent back). Keep code spans on one line.
 - **Builds:** `dist` is production, dashboard included; `@dashboard` e2e needs `PUBLIC_ENABLED_FLAGS=fixtures`
@@ -89,7 +95,7 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   folder before `pnpm check` (Prettier scans it).
 - **E2e:** conventions and flaky-test fixes live in `tests/e2e/CLAUDE.md`. Force 2D with the `webgl: false`
   fixture; deleting `WebGL2RenderingContext` alone still loads the scene.
-- **Budget:** island 28907 (measured 28042 after #220); 3D scene 158720 (measured 158215, 505 bytes left); 3D room
+- **Budget:** island 31953 (measured 29048 after #227); 3D scene 158720 (measured 157786 after #227, 934 bytes left); 3D room
   1180 (measured 1073). Three.js classes the room uses count in the scene chunk, so it avoids new ones.
   One interior loader only (`registry.ts` `interior`): Vite adds preload bytes per call site. Scene-only
   code stays out of `run.ts` and `terminal.ts`.

@@ -65,6 +65,8 @@ interface SnapshotProject {
   name: string;
   summary: string;
   phase: PodPhase;
+  /** A replica the game added (ADR 0011); the snapshot itself has none. */
+  cloneOf?: string;
   node: string | undefined;
   tech: string[];
   start: string | undefined;

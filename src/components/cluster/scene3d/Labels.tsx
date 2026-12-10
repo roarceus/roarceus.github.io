@@ -45,6 +45,9 @@ const PHASES: Record<NonNullable<LabelItem['phase']>, string> = {
   Running: 'text-status-running',
   Completed: 'text-status-completed',
   Pending: 'text-status-pending',
+  ContainerCreating: 'text-status-pending',
+  Terminating: 'text-status-failed',
+  CrashLoopBackOff: 'text-status-failed',
 };
 
 /** Room between the floating label and its pod, for the pointer. */

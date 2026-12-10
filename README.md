@@ -19,8 +19,9 @@ commands in the terminal, or switch to a plain, recruiter-friendly view.
 transitions, and a share card for every page. The home page is the 3D cluster dashboard from Stage 4,
 built from our concept (`docs/concepts/cluster-3d-concept.html`, the design from
 [ADR 0007](docs/adr/0007-concept-is-the-design.md)); [ADR 0009](docs/adr/0009-cluster-on-by-default.md)
-turned it on in production. Stage 6 (the game layer) is next: its
-[design](docs/plans/stage-6-design.md) and [plan](docs/plans/stage-6.md) are approved. Progress:
+turned it on in production. Stage 6 (the game layer) is in progress behind the `chaosMode` flag: its
+[design](docs/plans/stage-6-design.md) and [plan](docs/plans/stage-6.md) are approved, and game state is
+a runtime overlay on the snapshot ([ADR 0011](docs/adr/0011-game-state-overlay.md)). Progress:
 [`docs/STATUS.md`](docs/STATUS.md), the [project board](https://github.com/users/roarceus/projects/1), and the [changelog](CHANGELOG.md) (from
 v0.1.0).
 
@@ -160,7 +161,7 @@ flowchart LR
     layouts --> components
     components --> scene3d["components/cluster/scene3d/<br/>three.js scene (lazy)"]
     components --> recipes["components/ui/recipes.ts<br/>shared class recipes"]
-    components --> lib["lib/<br/>framework-free TS<br/>(content, commands, parser, state)"]
+    components --> lib["lib/<br/>framework-free TS<br/>(content, commands, parser, state, game)"]
     scene3d --> scene["lib/scene/<br/>layout, labels, packets,<br/>motion, room"]
     components --> scene
     scene --> lib
@@ -200,7 +201,9 @@ flowchart LR
   clicks["map and scene clicks<br/>top bar Contact"] --> run
   run --> parser["parser<br/>lib/parser"]
   parser --> registry["registry + commands<br/>lib/commands"]
-  snapshot[("cluster.&lt;hash&gt;.json<br/>content snapshot")] -.->|loaded once| registry
+  snapshot[("cluster.&lt;hash&gt;.json<br/>content snapshot")] -.->|loaded once| live["$liveSnapshot<br/>snapshot + game overlay"]
+  game["game sequencer<br/>lib/state/game.ts"] -->|phases, replicas| live
+  live --> registry
   registry -->|plain data, never HTML| stores["nanostores<br/>$terminal, $selection"]
   stores --> terminal["Terminal island<br/>output, paging"]
   stores --> panel["DetailPanel island<br/>details, contact form"]
@@ -278,6 +281,7 @@ src/
   lib/contact/  contact form validation and submission (Web3Forms)
   lib/content/  Zod schemas, query helpers, integrity check, cluster data, and the terminal's content
                 snapshot (served as cluster.<hash>.json)
+  lib/game/     the game layer, pure: the snapshot overlay (withGame), step types, seeded random numbers
   lib/markdown/ Markdown helpers: code highlighting, external links, plain text
   lib/parser/   terminal command parser (pure: tokens, flags, kubectl-style errors)
   lib/perf/     JavaScript budget math (script graphs from built HTML, limit checks) for check-budgets.mjs
@@ -285,7 +289,7 @@ src/
                 and declutter, packets, motion, boot, the pod room
   lib/seo/      share metadata, share card paths and hashes, JSON-LD, and CSP helpers
   lib/state/    shared state (nanostores): output, history, selection, scene mode, the snapshot loader,
-                the one run path, and ?run= deep links
+                the one run path, ?run= deep links, and the game store and its sequencer
   lib/utils/    framework-free helpers: url() for the base path, dates, contrast ratios, kubectl ages and
                 names, flags, did-you-mean suggestions
   pages/        routes (plus rss.xml, robots.txt, the 404 page, and the snapshot)

@@ -1,0 +1,212 @@
+import { cleanStores } from 'nanostores';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { SNAPSHOT } from '@/lib/commands/fixtures';
+import { emptyGame } from '@/lib/game/overlay';
+import type { Step } from '@/lib/game/steps';
+
+import { $game, $gameRoute, $liveSnapshot, play, resetGame, sequenceDone } from './game';
+import { $reducedMotion } from './motion';
+import { $selection } from './selection';
+import { $snapshot } from './snapshot-loader';
+import { $terminal } from './terminal';
+
+/** A `matchMedia` whose reduced-motion answer we flip, telling its listeners like a browser. */
+function stubMedia(matches: boolean) {
+  const listeners = new Set<() => void>();
+  const query = {
+    matches,
+    addEventListener: (_: string, fn: () => void) => listeners.add(fn),
+    removeEventListener: (_: string, fn: () => void) => listeners.delete(fn),
+  };
+  vi.stubGlobal('matchMedia', () => query);
+  return (value: boolean) => {
+    query.matches = value;
+    listeners.forEach((fn) => {
+      fn();
+    });
+  };
+}
+
+const phaseOf = (slug: string) => $game.get().pods[slug]?.phase;
+const flush = () => vi.advanceTimersByTimeAsync(0);
+
+const crash: Step[] = [
+  { kind: 'phase', slug: 'asktrace', phase: 'Terminating' },
+  { kind: 'wait', ms: 900 },
+  { kind: 'phase', slug: 'asktrace', phase: 'Running' },
+];
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  $terminal.set({ entries: [], history: [], announcement: '' });
+  $selection.set(undefined);
+  $snapshot.set({ status: 'ready', data: SNAPSHOT });
+});
+
+afterEach(() => {
+  resetGame();
+  cleanStores($reducedMotion);
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe('play', () => {
+  it('sets the next phase only once the wait is over', async () => {
+    const done = play(crash);
+    expect(phaseOf('asktrace')).toBe('Terminating');
+    await vi.advanceTimersByTimeAsync(899);
+    expect(phaseOf('asktrace')).toBe('Terminating');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(phaseOf('asktrace')).toBe('Running');
+    await done;
+  });
+
+  it('keeps a pod size and its phase apart', async () => {
+    await play([
+      { kind: 'size', slug: 'asktrace', size: 0.05 },
+      { kind: 'phase', slug: 'asktrace', phase: 'Terminating' },
+    ]);
+    expect($game.get().pods.asktrace).toEqual({ phase: 'Terminating', size: 0.05 });
+  });
+
+  it('starts a pod with no size step at full size and its own phase', async () => {
+    await play([{ kind: 'size', slug: 'asktrace', size: 0.05 }]);
+    expect($game.get().pods.asktrace).toEqual({ phase: 'Completed', size: 0.05 });
+  });
+
+  it('sets replicas', async () => {
+    await play([{ kind: 'replicas', slug: 'asktrace', count: 3 }]);
+    expect($game.get().replicas).toEqual({ asktrace: 3 });
+  });
+
+  it('sends routes to the scene', async () => {
+    const route = { dots: [], pulses: [{ key: 'pod:asktrace', after: 0 }] };
+    await play([{ kind: 'route', route }]);
+    expect($gameRoute.get()?.route).toBe(route);
+  });
+
+  it('prints its lines as a new entry with no echo, announced once', async () => {
+    await play([{ kind: 'print', lines: [{ text: 'pod/asktrace created', tone: 'ok' }] }]);
+    const [entry] = $terminal.get().entries;
+    expect(entry).toMatchObject({
+      input: '',
+      source: 'game',
+      result: { kind: 'lines', lines: [{ text: 'pod/asktrace created', tone: 'ok' }] },
+    });
+    expect($terminal.get().announcement).toBe('pod/asktrace created');
+  });
+
+  it('selects when the selection is still the one it started with', async () => {
+    $selection.set({ kind: 'pod', name: 'asktrace' });
+    const done = play([
+      { kind: 'wait', ms: 100 },
+      { kind: 'select', selection: { kind: 'node', name: 'northeastern' } },
+    ]);
+    await vi.advanceTimersByTimeAsync(100);
+    await done;
+    expect($selection.get()).toEqual({ kind: 'node', name: 'northeastern' });
+  });
+
+  it("keeps applying select steps after the sequence's own select", async () => {
+    const done = play([
+      { kind: 'select', selection: { kind: 'pod', name: 'asktrace' } },
+      { kind: 'wait', ms: 100 },
+      { kind: 'select', selection: { kind: 'node', name: 'northeastern' } },
+    ]);
+    expect($selection.get()).toEqual({ kind: 'pod', name: 'asktrace' });
+    await vi.advanceTimersByTimeAsync(100);
+    await done;
+    expect($selection.get()).toEqual({ kind: 'node', name: 'northeastern' });
+  });
+
+  it('skips a select step once the visitor opened something else', async () => {
+    $selection.set({ kind: 'pod', name: 'asktrace' });
+    const done = play([
+      { kind: 'wait', ms: 100 },
+      { kind: 'select', selection: { kind: 'node', name: 'northeastern' } },
+    ]);
+    $selection.set({ kind: 'certificate', name: 'cka' });
+    await vi.advanceTimersByTimeAsync(100);
+    await done;
+    expect($selection.get()).toEqual({ kind: 'certificate', name: 'cka' });
+  });
+});
+
+describe('play with reduced motion', () => {
+  it('lands every step at once and sends no route', async () => {
+    stubMedia(true);
+    const route = { dots: [], pulses: [{ key: 'pod:asktrace', after: 0 }] };
+    const done = play([...crash, { kind: 'route', route }]);
+    await flush();
+    expect(phaseOf('asktrace')).toBe('Running');
+    expect($gameRoute.get()).toBeUndefined();
+    await done;
+  });
+
+  it('finishes at once when reduced motion turns on mid-play', async () => {
+    const flip = stubMedia(false);
+    const done = play(crash);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(phaseOf('asktrace')).toBe('Terminating');
+    flip(true);
+    await flush();
+    expect(phaseOf('asktrace')).toBe('Running');
+    await done;
+  });
+});
+
+describe('resetGame', () => {
+  it('empties the game mid-play and fires nothing later', async () => {
+    const done = play(crash);
+    resetGame();
+    expect($game.get()).toEqual(emptyGame());
+    await vi.advanceTimersByTimeAsync(2000);
+    expect($game.get()).toEqual(emptyGame());
+    await done;
+    await sequenceDone();
+  });
+
+  it('cancels an announcement still waiting to repeat', async () => {
+    const lines = [{ text: 'pod/asktrace created' }];
+    await play([{ kind: 'print', lines }]);
+    await play([{ kind: 'print', lines }]);
+    expect($terminal.get().announcement).toBe('');
+    resetGame();
+    await vi.advanceTimersByTimeAsync(200);
+    expect($terminal.get().announcement).toBe('');
+  });
+});
+
+describe('sequenceDone', () => {
+  it('resolves at once when nothing plays', async () => {
+    await expect(sequenceDone()).resolves.toBeUndefined();
+  });
+
+  it('resolves only once the sequence is over', async () => {
+    void play(crash);
+    let over = false;
+    void sequenceDone().then(() => {
+      over = true;
+    });
+    await vi.advanceTimersByTimeAsync(899);
+    expect(over).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(over).toBe(true);
+  });
+});
+
+describe('$liveSnapshot', () => {
+  it('is the snapshot with the game on it', async () => {
+    const stop = $liveSnapshot.listen(() => undefined);
+    expect($liveSnapshot.get()).toBe(SNAPSHOT);
+    await play([{ kind: 'phase', slug: 'asktrace', phase: 'CrashLoopBackOff' }]);
+    expect($liveSnapshot.get()?.projects[0]?.phase).toBe('CrashLoopBackOff');
+    stop();
+  });
+
+  it('is undefined before the snapshot loads', () => {
+    $snapshot.set({ status: 'loading' });
+    expect($liveSnapshot.get()).toBeUndefined();
+  });
+});

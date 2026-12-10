@@ -3,8 +3,8 @@ import { useId, useState, type KeyboardEvent } from 'react';
 import { focusRing, inputBorder } from '@/components/ui/recipes';
 import { completions } from '@/lib/commands/run';
 import type { CommandContext } from '@/lib/commands/types';
+import { $liveSnapshot } from '@/lib/state/game';
 import { clearTerminal, echoCancel, runCommand } from '@/lib/state/run';
-import { $snapshot } from '@/lib/state/snapshot-loader';
 import { $terminal } from '@/lib/state/terminal';
 
 /**
@@ -46,7 +46,7 @@ export function TerminalInput({ build, base }: Props) {
 
   function complete(event: KeyboardEvent<HTMLInputElement>) {
     if (value.trim() === '' || tabs >= 2) return;
-    const ctx: CommandContext = { snapshot: $snapshot.get().data, build, base, now: new Date() };
+    const ctx: CommandContext = { snapshot: $liveSnapshot.get(), build, base, now: new Date() };
     const matches = completions(value, ctx);
     if (matches.length === 0) return;
     event.preventDefault();

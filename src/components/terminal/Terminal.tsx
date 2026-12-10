@@ -14,6 +14,7 @@ import type { CommandChip } from '@/config/chips';
 import { isEnabled } from '@/config/features';
 import type { CommandContext, CommandResult } from '@/lib/commands/types';
 import { echoOf } from '@/lib/parser/parse';
+import { resetGame } from '@/lib/state/game';
 import { seedTerminal, setRunContext } from '@/lib/state/run';
 import { $snapshot, loadSnapshot } from '@/lib/state/snapshot-loader';
 import { $terminal, pageRows } from '@/lib/state/terminal';
@@ -132,6 +133,14 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
   // The top bar's Contact button runs `apply -f contact.yaml` in place (ADR 0005).
   useEffect(() => startPageRunLinks(), []);
   useEffect(() => startSceneKeys(), []);
+  // The game resets on leaving `/` (design §2.8): no sequence step fires on the next page.
+  useEffect(() => {
+    document.addEventListener('astro:before-swap', resetGame);
+    return () => {
+      document.removeEventListener('astro:before-swap', resetGame);
+      resetGame();
+    };
+  }, []);
   useEffect(() => {
     const stage = document.querySelector('[data-renderer]');
     return stage ? startCrumbs(stage) : undefined;
@@ -228,7 +237,10 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
           <div ref={contentRef} className="flex flex-col">
             {entries.map((entry) => (
               <div key={entry.id} className={`flex flex-col ${entry === last ? '' : 'desk:hidden'}`}>
-                <p className="font-mono text-sm whitespace-pre text-text-muted">{`$ ${echoOf(entry.input)}`}</p>
+                {/* A game sequence's final lines are a new entry with no echo (design §3). */}
+                {entry.source !== 'game' && (
+                  <p className="font-mono text-sm whitespace-pre text-text-muted">{`$ ${echoOf(entry.input)}`}</p>
+                )}
                 <ResultView result={entry.result} base={base} />
               </div>
             ))}

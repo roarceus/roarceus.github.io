@@ -11,8 +11,8 @@ import { emptyListText, panelView, type PanelKv, type PanelPod, type PanelView }
 import type { InteriorBlock } from '@/lib/commands/types';
 import type { PodPhase } from '@/lib/content/cluster';
 import { echoOf } from '@/lib/parser/parse';
+import { $liveSnapshot } from '@/lib/state/game';
 import { $panel, $panelOpen, closePanel } from '@/lib/state/panel';
-import { $snapshot } from '@/lib/state/snapshot-loader';
 import { $terminal } from '@/lib/state/terminal';
 
 import { useWindowFocus } from './useWindowFocus';
@@ -72,6 +72,9 @@ const PHASE_TONE: Record<PodPhase, string> = {
   Running: 'text-status-running',
   Pending: 'text-status-pending',
   Completed: 'text-status-completed',
+  ContainerCreating: 'text-status-pending',
+  Terminating: 'text-status-failed',
+  CrashLoopBackOff: 'text-status-failed',
 };
 
 // A skill chip (the concept's `.chip`): drawn 11px, inside a 44px hit area that drops to 24px on the desk.
@@ -475,7 +478,7 @@ function viewBlocks(view: PanelView, base: string) {
 
 export function DetailPanel({ initial, base }: Props) {
   const panel = useStore($panel);
-  const { data } = useStore($snapshot, { keys: ['data'] });
+  const data = useStore($liveSnapshot);
   const { entries } = useStore($terminal, { keys: ['entries'] });
   const desk = useDesk();
   const open = useStore($panelOpen);
