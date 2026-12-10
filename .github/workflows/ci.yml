@@ -130,7 +130,8 @@ jobs:
     name: e2e (${{ matrix.engine }})
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # TEMPORARY (#233): 20 plus room for the repeat step below.
+    timeout-minutes: 50
     permissions:
       contents: read
     strategy:
@@ -153,6 +154,14 @@ jobs:
         # The production build (the dashboard is on, ADR 0009); specs that need the fixtures build run
         # in e2e-dashboard.
         run: pnpm exec playwright test tests/e2e --project="${{ matrix.engine }}-*" --grep-invert @dashboard
+      # TEMPORARY (#233): repeats the WebKit home test at 2560 to catch the settle() stall on CI.
+      # Removed before this PR is marked ready.
+      - name: Repeat home at 2560 (temporary, #233)
+        if: ${{ !cancelled() && matrix.engine == 'webkit' }}
+        continue-on-error: true
+        run: >-
+          pnpm exec playwright test tests/e2e/a11y.spec.ts --project=webkit-1280
+          --grep "home at 2560x1440" --repeat-each=30 --retries=0
 
       - name: Upload report
         if: failure()
