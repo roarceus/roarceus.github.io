@@ -174,8 +174,9 @@ const PAGES = [
 
 /** Waits out every animation that ends (fades, reveals); endless ones (a cursor blink) don't count. */
 async function settle(page: Page) {
-  // Names what still runs after 5 s, so a CI-only failure can be diagnosed from the log alone.
-  const running = await page.evaluate(async () => {
+  // Names what still runs after 5 s, and how many frames the page drew meanwhile, so a CI-only
+  // failure can be diagnosed from the log alone (#233).
+  const { running, drawn } = await page.evaluate(async () => {
     const ending = document
       .getAnimations()
       .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity);
@@ -183,16 +184,28 @@ async function settle(page: Page) {
     const late = new Promise<void>((resolve) => {
       setTimeout(resolve, 5000);
     });
+    let frames = 0;
+    const count = () => {
+      frames += 1;
+      requestAnimationFrame(count);
+    };
+    requestAnimationFrame(count);
+    const from = document.timeline.currentTime;
     await Promise.race([done, late]);
-    return ending
-      .filter((animation) => animation.playState !== 'finished' && animation.playState !== 'idle')
-      .map((animation) => {
-        const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null;
-        const name = animation instanceof CSSAnimation ? animation.animationName : animation.constructor.name;
-        return `${name} on <${target?.tagName.toLowerCase() ?? '?'} class="${(target?.getAttribute('class') ?? '').slice(0, 60)}"> ${animation.playState} at ${String(animation.currentTime)}`;
-      });
+    const renderer = document.querySelector('[data-renderer]')?.getAttribute('data-renderer');
+    return {
+      running: ending
+        .filter((animation) => animation.playState !== 'finished' && animation.playState !== 'idle')
+        .map((animation) => {
+          const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null;
+          const name =
+            animation instanceof CSSAnimation ? animation.animationName : animation.constructor.name;
+          return `${name} on <${target?.tagName.toLowerCase() ?? '?'} class="${(target?.getAttribute('class') ?? '').slice(0, 60)}"> ${animation.playState} at ${String(animation.currentTime)}, start ${String(animation.startTime)}, pending ${String(animation.pending)}`;
+        }),
+      drawn: `${String(ending.length)} animations, ${String(frames)} frames, timeline ${String(from)} to ${String(document.timeline.currentTime)}, hidden ${String(document.hidden)}, renderer ${String(renderer)}`,
+    };
   });
-  expect(running, 'animations still running 5 s after settle() began').toEqual([]);
+  expect(running, `animations still running 5 s after settle() began (${drawn})`).toEqual([]);
 }
 
 /**
