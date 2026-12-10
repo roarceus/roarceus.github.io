@@ -16,7 +16,7 @@ done: #214 removed the four cluster flags and `HomeHero` (a refactor, so no rele
 (a hidden tab runs no frames, Known issues) with tests for a screen change during load. 5c is done:
 #219 added the loading and error states (#205) and #220 the kubectl-style empty states (#206). 5d is
 done: #221 added page-to-page view transitions (#207, ADR 0010) and #222 the panel, phone window, and
-terminal fades (#208). 5e is in progress: Task 9, share cards (#209). Release PR #216 is now 0.6.0 and
+terminal fades (#208). 5e is in progress: Task 9's share cards (#209) are on a draft PR. Release PR #216 is now 0.6.0 and
 stays open on purpose: it ships Stage 5 at #211.
 
 - **Shipped (about 40 PRs, #110 to #201):** the content model and 2D map (4a), the lazy 3D scene,
@@ -67,6 +67,10 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   that CI shows rarely reproduces here with `--repeat-each=40 --workers=8 --retries=0`: compare main the
   same way before blaming a change. The global reduced-motion rule clamps durations to 0.01ms, so tests
   read "none" as under 1ms. Before calling CI green, read the "flaky" lines in every e2e job log.
+  Share cards (#209): `pnpm og` builds `dist-og`, screenshots each card, and deletes it; output is
+  byte-stable, so a rerun with no source change leaves no diff. Rerun it after editing a project, an
+  update, or the profile; bump `TEMPLATE_VERSION` in `lib/seo/og.ts` when the template changes. Inter's
+  glyphs overshoot a 1.1 line height by about 3px, so the e2e allows under half a line of slack.
 - **Builds:** `dist` is production, dashboard included; `@dashboard` e2e needs `PUBLIC_ENABLED_FLAGS=fixtures`
   (`tests/e2e/CLAUDE.md`). Release smoke checks out the deployed tag (ADR 0009). Delete any extra dist
   folder before `pnpm check` (Prettier scans it).
