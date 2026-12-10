@@ -1,0 +1,261 @@
+# Stage 6: Game layer Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
+> superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for
+> tracking.
+
+**Goal:** The concept's four game commands, badges with "cluster explored: N%", six easter eggs, and
+GoatCounter events, behind `chaosMode` until the sign-off releases v0.7.0.
+
+**Architecture:** A runtime game overlay (`lib/game/`, pure) on the static snapshot, read everywhere
+through `withGame`; game commands return their first lines plus a `GameAction`, and a sequencer in
+`lib/state/game.ts` plays the action's pure step list (phase, size, route, wait, select, print). The
+commands live in one lazy chunk; badges and the explored list persist in `localStorage`.
+
+**Execution:** chosen when I approve this plan.
+
+**Tech Stack:** Astro 7, React 19 islands, nanostores, TypeScript 6, Tailwind 4 tokens, three `0.187.0`,
+Vitest 5, Playwright 1.65 + axe.
+
+**Spec:** [`stage-6-design.md`](stage-6-design.md); SPEC §5, §7, §8, §10b, §11; inventory §1 and §6;
+gap audit P10 to P13. [Milestone: Stage 6](https://github.com/roarceus/roarceus.github.io/milestone/7):
+one issue per task (below); this plan is #226.
+
+## Global Constraints
+
+- No new runtime or dev dependencies.
+- Budgets (design §3): `gameBytes` new, measured plus 10%; `sceneBytes` grows to measured plus 1 KB per
+  PR, about 3 KB in total; `islandBytes`, `startupBytes`, `pages["index.html"]` re-baselined to measured
+  plus 10% only in the PR that crosses them, reason in `budgets.json`'s `$comment`.
+- Game output strings exactly as design §4 (inventory §1 and §6); tones ok, warn, bad, cmd.
+- Timings: delete Running 900 ms after ContainerCreating; restart 800 ms; scale 700 ms; shrink target
+  0.05; packets use `HOP_MS` 420. Replicas 1..4; at most 12 pods per node.
+- Reduced motion: every wait 0, no packets, no shrink, grow, or shake; same lines, same final state.
+- Everything behind `chaosMode` (default `false`); GoatCounter behind `analytics` (default `false`).
+  CI's dashboard build sets `PUBLIC_ENABLED_FLAGS=fixtures,chaosMode`.
+- `localStorage` only through `lib/state/progress.ts`, every access in try/catch.
+- No glow or gradients in the chrome; tokens only; `--scene-*` only in the scene.
+- CSP: unchanged until Task 8, which adds only the GoatCounter origin to `img-src` and `connect-src`.
+- Copy: no em or en dashes, no middle dots, no curly quotes; first person in docs.
+- Every internal URL through `url()`; scene-only code stays out of `run.ts` and `terminal.ts`.
+- E2e conventions in `tests/e2e/CLAUDE.md`; game e2e tests are `@dashboard`.
+
+## Review Focus
+
+- **Leaving `/` mid-sequence** (a page transition while a pod is Terminating): no timer fires after,
+  no error in the console, and coming back starts with a clean overlay (Task 1 e2e).
+- **Typing during a sequence:** `get pods` mid-delete runs at once and shows `Terminating` `0/1`; the
+  final lines still print and are announced once (Task 2 e2e).
+- **Turning reduced motion on mid-sequence:** the sequence finishes at once with the same final state
+  and lines (Task 1 unit with a motion switch between steps).
+- **Storage that throws or holds junk** (private mode, `{"badges": 5}`): the game works, nothing is
+  stored, no console error (Task 6 unit and e2e).
+- **Every pod already failing:** `chaos start` prints `chaos: every pod is already failing` and changes
+  nothing (Task 3 unit).
+
+---
+
+## Sub-stage 6a: game state and delete pod
+
+### Task 1: Game overlay, sequencer, and the health pill (#227)
+
+**Files:**
+
+- Create: `src/lib/game/overlay.ts` (+ test), `src/lib/game/random.ts` (+ test),
+  `src/lib/game/steps.ts` (+ test), `src/lib/state/game.ts` (+ test), `docs/adr/0011-game-state-overlay.md`
+- Modify: `src/lib/commands/types.ts` (`game?: GameAction` on results), `src/lib/state/run.ts` (start a
+  sequence after a result with `game`), `src/lib/commands/get.ts` and `describe.ts` and `panel.ts`
+  (read through `withGame`), `src/components/cluster/scene3d/{adapter,build}.ts` (phase materials,
+  size easing, shake), `src/components/cluster/map-sync.ts` (2D `data-phase`, scale, clone circles),
+  `src/lib/scene/layout.ts` (slots for `max(12, count)`), `src/components/layout/TopBar.astro`
+  (pill script), `src/components/terminal/Terminal.tsx` (`__game` hook in fixtures),
+  `.github/budgets.json`, `.github/workflows/ci.yml` (dashboard flags), `tests/e2e/CLAUDE.md`
+
+**Interfaces:**
+
+- Produces: `type GamePhase = PodPhase | 'ContainerCreating' | 'Terminating' | 'CrashLoopBackOff'`;
+  `interface GameState { pods: Record<string, { phase: GamePhase; size: number }>; replicas:
+Record<string, number> }`; `emptyGame(): GameState`; `withGame(s: ClusterSnapshot, g: GameState):
+ClusterSnapshot` (clones as pods `<slug>-r<i>` with `cloneOf`); `failing(g, s): number`.
+- Produces: `type GameAction = { kind: 'delete' | 'restart' | 'chaos'; slug: string } | { kind:
+'scale'; slug: string; replicas: number }`; `type Step = { kind: 'phase'; slug; phase } | { kind:
+'size'; slug; size } | { kind: 'route'; route: Route } | { kind: 'wait'; ms } | { kind: 'select';
+selection } | { kind: 'replicas'; slug; count } | { kind: 'print'; lines: Line[] }`;
+  `createRandom(seed: number): () => number`.
+- Produces: `$game: ReadableAtom<GameState>`; `play(steps: Step[]): Promise<void>`; `resetGame():
+void` (cancels timers); `sequenceDone(): Promise<void>` (resolves when none plays).
+
+- [ ] **Step 1: Failing tests:** `overlay.test.ts`: `withGame` with an empty game deep-equals the
+      snapshot; a CrashLoopBackOff override shows in the pod and `failing` is 1; `replicas: { asktrace: 3 }` adds `asktrace-r2`, `asktrace-r3` after `asktrace` on its node. `random.test.ts`: seed 1
+      gives the same first five numbers twice, all in [0, 1). `steps.test.ts` is filled by Tasks 2 to 5.
+      `game.test.ts` (fake timers): `play([phase, wait 900, phase])` sets the second phase only after
+      900 ms; with reduced motion it sets both at once and drops `route` steps; `resetGame()` mid-play
+      leaves `emptyGame()` and fires nothing later; a `select` step is skipped when `$selection`
+      changed since the play started; switching reduced motion on mid-play finishes at once.
+- [ ] **Step 2: Run** `pnpm exec vitest run src/lib/game src/lib/state/game` and see them fail.
+- [ ] **Step 3: Implement** the overlay, generator (mulberry32), store, and sequencer; `run.ts` calls
+      `play` for a result's `game` without awaiting it, and awaits `sequenceDone()` before running a
+      command whose verb is a game verb; `resetGame()` runs on `astro:before-swap` and unmount.
+- [ ] **Step 4: Render:** `get pods` READY `0/1` for CrashLoopBackOff, Terminating, ContainerCreating
+      (unit in `get.test.ts`); the scene's phase materials and size easing, the shake only with motion;
+      `map-sync` sets `data-phase` and scale; the pill shows `All pods healthy` or `<n> pod(s) failing`
+      with `data-health="ok|bad"` and a fixed width. ADR 0011 records the overlay.
+- [ ] **Step 5: E2e** (`@dashboard`, a new `game.spec.ts`): through `__game.set(...)`, a failing pod
+      turns the pill to `1 pod failing` at 1280 and the 2D map's `data-phase` at 320; leaving `/` and
+      coming back shows `All pods healthy`. Production build: `__game` is undefined.
+- [ ] **Step 6: Run** `pnpm check` and both e2e builds; record the scene, island, and startup sizes
+      in the PR. Commit `feat(game): add the game overlay, sequencer, and live health pill`.
+
+### Task 2: delete pod and self-healing (#152)
+
+**Files:** Create `src/lib/commands/game/delete.ts` (+ test), `src/lib/commands/game/index.ts` (the lazy
+chunk's entry); modify `src/lib/commands/registry.ts` (one `game` loader beside `interior`),
+`src/lib/game/steps.ts`, `src/lib/commands/panel.ts` and `DetailPanel.tsx` (the `delete pod` button),
+`.github/budgets.json` (`gameBytes`), `tests/e2e/game.spec.ts`.
+
+**Interfaces:** Consumes Task 1. Produces `deleteSteps(s: ClusterSnapshot, slug: string): Step[]` and
+the loader `loadGame(): Promise<GameCommands>`, which Tasks 3 to 7 add to.
+
+- [ ] **Step 1: Failing tests:** `delete.test.ts`: the first two lines and tones exactly (design §4); a
+      cordoned or unscheduled slug gives `error: only pods on Ready nodes can be recreated here` (bad).
+      `steps.test.ts`: `deleteSteps` is select, Terminating, size 0.05, three routes in the order
+      controller-manager, scheduler, `kubelet/<node>`, size 1 with ContainerCreating, wait 900, Running
+      (also for a Completed pod), print the three final lines.
+- [ ] **Step 2: Run** and see them fail; **Step 3: implement**; **Step 4: run** and pass.
+- [ ] **Step 5: E2e:** the Self-heal chip at 1280x800 and 1024x700 prints both groups in order and
+      ends Running; at 320 the window shows the final lines; with reduced motion both groups print at
+      once; `get pods` typed mid-delete shows `Terminating`; the pod panel's `delete pod` button is a
+      44px target and keyboard reachable; axe clean mid-sequence and after.
+- [ ] **Step 6: Commit** `feat(game): add delete pod with self-healing`; concept screenshots at 1280x800
+      and 1024x700 in the PR.
+
+## Sub-stage 6b: chaos
+
+### Task 3: chaos start (#154)
+
+**Files:** Create `src/lib/commands/game/chaos.ts` (+ test); modify `src/lib/game/random.ts`
+(`pickChaosTarget`), `steps.ts`, `game.spec.ts`.
+
+**Interfaces:** Produces `pickChaosTarget(s: ClusterSnapshot, g: GameState, rng: () => number): string
+| undefined` (candidates: pods on Ready nodes, clones included, not CrashLoopBackOff, sorted by slug).
+
+- [ ] **Step 1: Failing tests:** a fixed `rng` returning 0 picks the first slug by sort; no candidates
+      gives `chaos: every pod is already failing` and no action; the two lines and tones exactly; a
+      clone's hint names its original (`hint: kubectl rollout restart deploy/asktrace`); `chaos`,
+      `chaos start`, `chaos anything` all run it.
+- [ ] **Step 2: Run, implement, run.**
+- [ ] **Step 3: E2e:** with `__game.seed(1)`, Break something picks the known pod, the pill reads
+      `1 pod failing`, `get pods` shows `0/1 CrashLoopBackOff`; at 320 the window shows the lines; with
+      reduced motion no shake (the adapter's x offset stays 0 via `__scene3d.state()`).
+- [ ] **Step 4: Commit** `feat(game): add chaos start`; screenshots in the PR.
+
+### Task 4: rollout restart (#155)
+
+**Files:** Create `src/lib/commands/game/rollout.ts` (+ test); modify `steps.ts`, `game.spec.ts`.
+
+**Interfaces:** Produces `restartSteps(s: ClusterSnapshot, g: GameState, slug: string): Step[]` (the
+original and all its clones).
+
+- [ ] **Step 1: Failing tests:** `rollout restart deploy/<slug>` and bare `<slug>` both work; a clone
+      slug, an unknown slug, or an unscheduled one gives `Error from server (NotFound): deployments.apps "<slug>" not found` (bad); final lines include `badge unlocked: survived chaos`
+      (warn) on every restart; `restartSteps` has one route apiserver, controller-manager, apiserver,
+      scheduler, apiserver, kubelet and `wait 800` before Running.
+- [ ] **Step 2: Run, implement, run.**
+- [ ] **Step 3: E2e:** chaos then the hint's command returns the pill to `All pods healthy`; restarting
+      while another pod fails keeps `1 pod failing`.
+- [ ] **Step 4: Commit** `feat(game): add rollout restart`; screenshots in the PR.
+
+## Sub-stage 6c: scale
+
+### Task 5: scale deployments (#153)
+
+**Files:** Create `src/lib/commands/game/scale.ts` (+ test); modify `steps.ts`, `interior.ts` (clone
+refusal), `panel.ts` and `DetailPanel.tsx` (`scale to 3`; no game buttons or Step inside on clones),
+`map-sync.ts`, `game.spec.ts`, `src/lib/scene/layout.test.ts`.
+
+**Interfaces:** Produces `scaleSteps(s: ClusterSnapshot, g: GameState, slug: string, n: number):
+Step[]`.
+
+- [ ] **Step 1: Failing tests:** `--replicas=0`, `5`, `x`, a clone, or a cordoned pod give `error: try scale deploy/<pod on a Ready node> --replicas=1..4` (bad); up adds clones in order, each a route
+      apiserver, scheduler, apiserver, kubelet, then ContainerCreating, wait 700, Running; down removes
+      the newest first; a node already at 12 pods adds none and still prints `scaled to <n>`; adding
+      clones never moves an existing pod (layout test); `exec -it asktrace-r2 -- sh` gives `error: replicas share the same insides, step into the original pod` (bad).
+- [ ] **Step 2: Run, implement, run.**
+- [ ] **Step 3: E2e:** `scale to 3` adds two pods in 3D and on the 2D map at 1280 and 320, selects the
+      node; `get pods` lists the clones after the original; a clone's panel has no buttons.
+- [ ] **Step 4: Commit** `feat(game): add scale with replica pods`; screenshots in the PR.
+
+## Sub-stage 6d: badges
+
+### Task 6: Badges and cluster explored (#228)
+
+**Files:** Create `src/lib/game/badges.ts` (+ test), `src/lib/state/progress.ts` (+ test),
+`src/lib/commands/game/badges.ts` (+ test); modify `src/lib/state/run.ts` (unlock and seen hooks),
+`panel.ts` and `DetailPanel.tsx` (badges list view, the about view's explored line), `game.spec.ts`.
+
+**Interfaces:** Produces `BADGES: readonly { name: BadgeName; line?: string; hint: string }[]`;
+`explored(seen: ReadonlySet<string>, s: ClusterSnapshot): number` (floor of percent); `parseProgress(raw:
+string | null, s: ClusterSnapshot): Progress`; `$progress`; `markSeen(key: string): void`; `unlock(name:
+BadgeName): string | undefined` (the line, only on a new unlock).
+
+- [ ] **Step 1: Failing tests:** each unlock rule in design §6.1; the line prints once and never for
+      `survived-chaos` (its line is the restart's); `explored` keys per §6.2, lists mark nothing;
+      `parseProgress` drops bad JSON, unknown badges, and stale keys; a storage whose `getItem` and
+      `setItem` throw leaves the game working and writes nothing; `get badges` table and footer exactly
+      as §6.1.
+- [ ] **Step 2: Run, implement, run.**
+- [ ] **Step 3: E2e:** a first chip click prints `badge unlocked: first command`; a reload keeps it and
+      `get badges` shows `Unlocked`; the about view's line links to `get badges` at 320 and 1280; with
+      `localStorage` throwing (an init script) nothing errors.
+- [ ] **Step 4: Commit** `feat(game): add badges and cluster explored`.
+
+## Sub-stage 6e: easter eggs
+
+### Task 7: Easter eggs (#229)
+
+Starts only after I approve design §7's lines.
+
+**Files:** Create `src/lib/commands/game/eggs.ts` (+ test); modify `src/lib/commands/run.ts` (the egg
+verbs go to the game chunk before the unknown-command path), `game.spec.ts`.
+
+- [ ] **Step 1: Failing tests:** each input in design §7 gives its exact lines and tones and unlocks
+      `easter-egg`; `get secrets` inside a pod still runs the interior's command; none appears in
+      `help` or Tab completion; with `chaosMode` off each is `error: unknown command`.
+- [ ] **Step 2: Run, implement, run.**
+- [ ] **Step 3: Commit** `feat(game): add easter eggs`.
+
+## Sub-stage 6f: analytics
+
+### Task 8: GoatCounter page views and command events (#230)
+
+Blocked until I create the GoatCounter account and give the site code; if it isn't ready when 6e
+merges, this task moves to Stage 7.
+
+**Files:** Create `src/lib/analytics/goatcounter.ts` (+ test); modify `src/config/features.ts`
+(`analytics: false`), `src/config/site.ts` (site code), `src/lib/state/run.ts` (the "Stage 6 analytics
+hook"), `src/layouts/BaseLayout.astro` (page view), `astro.config.mjs` (CSP), README (manual setup).
+
+**Interfaces:** Produces `eventPath(cmd: ParsedCommand, known: boolean): string` (`cmd/get-pods`,
+`cmd/unknown`); `count(path: string, opts: { event: boolean }): void`.
+
+- [ ] **Step 1: Failing tests:** `eventPath` never contains a name, flag, or argument beyond verb and
+      resource; `count` builds `https://<code>.goatcounter.com/count?p=...&e=true` and does nothing
+      with the flag off, in fixtures, or on a preview base path.
+- [ ] **Step 2: Run, implement, run;** a static test checks the CSP gains only the GoatCounter origin.
+- [ ] **Step 3: Commit** `feat(config): send goatcounter page views and command events`.
+
+## Sub-stage 6g: sign-off
+
+### Task 9: Stage 6 sign-off and v0.7.0 (#231)
+
+- [ ] **Step 1:** Remove `chaosMode` (and `analytics` if Task 8 shipped) from `features.ts`, keep the on
+      branches, update `chips.test.ts`, `features.test.ts`, `ci.yml`, and the production e2e gate test.
+- [ ] **Step 2:** axe on `/` mid-sequence and after, motion on and off, at 320, 768, 1280; README
+      (features, commands, architecture diagram, status), STATUS retrospective, this plan ticked.
+- [ ] **Step 3:** Merge release-please's PR when I approve; production smoke passes.
+
+## PR order
+
+6a (Task 1, then Task 2), 6b (Task 3, then Task 4), 6c (Task 5), 6d (Task 6), 6e (Task 7, after the
+copy approval), 6f (Task 8, when the site code exists), 6g (Task 9). One PR per task; Task 1 splits into
+two PRs (overlay and sequencer; rendering and pill) if it passes about 500 lines.
