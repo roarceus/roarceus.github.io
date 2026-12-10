@@ -172,17 +172,24 @@ const PAGES = [
   { name: 'not found', path: 'no/such/page/' },
 ];
 
+/**
+ * How long `settle()` waits. On CI's WebKit, the 3D scene drawn in software at 2560 holds the page so
+ * long that new transitions wait 17 to 30 s to start (#233; at once with the 2D map). They do end, so
+ * the wait covers that twice over instead of checking contrast mid-fade.
+ */
+const SETTLE_MS = 60_000;
+
 /** Waits out every animation that ends (fades, reveals); endless ones (a cursor blink) don't count. */
 async function settle(page: Page) {
-  // Names what still runs after 5 s, and how many frames the page drew meanwhile, so a CI-only
-  // failure can be diagnosed from the log alone (#233).
-  const { running, drawn } = await page.evaluate(async () => {
+  // Names what still runs when the wait ends, and how many frames the page drew meanwhile, so a
+  // CI-only failure can be diagnosed from the log alone (#233).
+  const { running, drawn } = await page.evaluate(async (wait) => {
     const ending = document
       .getAnimations()
       .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity);
     const done = Promise.all(ending.map((animation) => animation.finished.catch(() => undefined)));
     const late = new Promise<void>((resolve) => {
-      setTimeout(resolve, 5000);
+      setTimeout(resolve, wait);
     });
     let frames = 0;
     const count = () => {
@@ -204,8 +211,8 @@ async function settle(page: Page) {
         }),
       drawn: `${String(ending.length)} animations, ${String(frames)} frames, timeline ${String(from)} to ${String(document.timeline.currentTime)}, hidden ${String(document.hidden)}, renderer ${String(renderer)}`,
     };
-  });
-  expect(running, `animations still running 5 s after settle() began (${drawn})`).toEqual([]);
+  }, SETTLE_MS);
+  expect(running, `animations still running when settle() gave up (${drawn})`).toEqual([]);
 }
 
 /**
@@ -230,8 +237,8 @@ async function load(page: Page, path: string, motion: boolean) {
   );
   if (path === '') await expectHydrated(page);
   await finishLoading(page);
-  // With motion on, `/` settles after motionOnHome() ends the boot: the boot's own animations can
-  // outlast 5 s on CI's software rendering (WebKit at 2560).
+  // With motion on, `/` settles after motionOnHome() ends the boot: the boot's own animations run
+  // long on CI's software rendering (WebKit at 2560).
   if (!(motion && path === '')) await settle(page);
 }
 
@@ -251,8 +258,9 @@ test.describe('accessibility of every page', () => {
         const size = `${String(viewport.width)}x${String(viewport.height)}`;
 
         test(`${name} at ${size}, motion off and on`, async ({ page }) => {
-          // CI's WebKit draws `/` slowly in software at the larger sizes (the boot, then a command).
-          if (path === '') test.slow();
+          // CI's WebKit draws `/` slowly in software at the larger sizes (the boot, then a command),
+          // and the motion-on pass may wait out SETTLE_MS (#233).
+          if (path === '') test.setTimeout(240_000);
           await page.setViewportSize(viewport);
           await page.goto(`./${path}`);
           await load(page, path, false);
