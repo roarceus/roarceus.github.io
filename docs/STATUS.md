@@ -4,9 +4,9 @@ _Last updated: 2026-12-10_
 
 ## Current stage
 
-**Stage 6 (Game layer, v0.7.0): planning.** The plan PR (`docs/stage-6-plan`) adds
-[`plans/stage-6-design.md`](plans/stage-6-design.md) and [`plans/stage-6.md`](plans/stage-6.md); no
-feature code until I approve it. Everything ships behind `chaosMode` (off) until the sign-off.
+**Stage 6 (Game layer, v0.7.0): plan approved 2026-12-10 (native execution).** The plan PR (`docs/stage-6-plan`) adds
+[`plans/stage-6-design.md`](plans/stage-6-design.md) and [`plans/stage-6.md`](plans/stage-6.md); Task 1 (#227)
+starts after it merges. Everything ships behind `chaosMode` (off) until the sign-off.
 
 **Stage 5 (Polish, v0.6.0): done and in production.** #225 (sign-off, closed #211) merged, then
 release PR #216 released v0.6.0 on 2026-12-10; release, deploy, and production smoke all passed.

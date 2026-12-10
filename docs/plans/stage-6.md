@@ -12,7 +12,8 @@ through `withGame`; game commands return their first lines plus a `GameAction`, 
 `lib/state/game.ts` plays the action's pure step list (phase, size, route, wait, select, print). The
 commands live in one lazy chunk; badges and the explored list persist in `localStorage`.
 
-**Execution:** chosen when I approve this plan.
+**Execution:** native (chosen 2026-12-10): implemented in-session task by task, then one fresh
+reviewer checks each PR's branch before it is marked ready. Plan approved 2026-12-10.
 
 **Tech Stack:** Astro 7, React 19 islands, nanostores, TypeScript 6, Tailwind 4 tokens, three `0.187.0`,
 Vitest 5, Playwright 1.65 + axe.
