@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.6.0](https://github.com/roarceus/roarceus.github.io/compare/v0.5.0...v0.6.0) (2026-12-10)
+
+
+### Features
+
+* **design:** add page-to-page view transitions ([#221](https://github.com/roarceus/roarceus.github.io/issues/221)) ([b58e7d9](https://github.com/roarceus/roarceus.github.io/commit/b58e7d95d72b46ecde741df7982759c30f85dce7))
+* **design:** fade the panel, window, and terminal changes ([#222](https://github.com/roarceus/roarceus.github.io/issues/222)) ([6f76700](https://github.com/roarceus/roarceus.github.io/commit/6f767007d37c86e5f6bc0002523fd78f21241be5))
+* **seo:** generate a share card for each project and update ([#223](https://github.com/roarceus/roarceus.github.io/issues/223)) ([7d9cd77](https://github.com/roarceus/roarceus.github.io/commit/7d9cd77c41389efa646eaaf49429d2aa6eb9c488))
+* **seo:** point each page's share metadata at its own card ([#224](https://github.com/roarceus/roarceus.github.io/issues/224)) ([96c2c44](https://github.com/roarceus/roarceus.github.io/commit/96c2c44ff4bbd2e2730310f25dcf5eddee3b67cb))
+* **ui:** add kubectl-style empty states ([#220](https://github.com/roarceus/roarceus.github.io/issues/220)) ([a4ae883](https://github.com/roarceus/roarceus.github.io/commit/a4ae883372f2a19ce5bb7a957df243fc760a5808))
+* **ui:** show the data file error on phones and a failed 3d load ([#219](https://github.com/roarceus/roarceus.github.io/issues/219)) ([0e875a1](https://github.com/roarceus/roarceus.github.io/commit/0e875a19c7089b400dcdf076fb836dc14ad788fc))
+
+
+### Bug Fixes
+
+* **ui:** measure the pager before paint to drop the stale page count ([#215](https://github.com/roarceus/roarceus.github.io/issues/215)) ([0c83c4b](https://github.com/roarceus/roarceus.github.io/commit/0c83c4bc7276fc58113a19714f01fc85aa0b353c))
+* **ui:** show the contact form without waiting on a suspense timer ([#217](https://github.com/roarceus/roarceus.github.io/issues/217)) ([c3aa4e9](https://github.com/roarceus/roarceus.github.io/commit/c3aa4e9aaeebb157503212c79215f8d0a012325f))
+
 ## [0.5.0](https://github.com/roarceus/roarceus.github.io/compare/v0.4.0...v0.5.0) (2026-12-08)
 
 
