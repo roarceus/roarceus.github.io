@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { SNAPSHOT } from '@/lib/commands/fixtures';
+import { play, resetGame } from '@/lib/state/game';
 import { $insidePod } from '@/lib/state/scene';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 
@@ -55,6 +56,7 @@ beforeEach(() => {
 
 afterEach(() => {
   stop();
+  resetGame();
 });
 
 describe('startCrumbs', () => {
@@ -82,6 +84,14 @@ describe('startCrumbs', () => {
     const leave = get(root, '[data-leave-pod]');
     expect(leave.hidden).toBe(false);
     expect(leave.textContent).toBe('Leave pod/asktrace');
+  });
+
+  it("gives a game replica its pod's node", async () => {
+    const root = stage();
+    stop = startCrumbs(root);
+    await play([{ kind: 'replicas', slug: 'asktrace', count: 2 }]);
+    $insidePod.set('asktrace-r2');
+    expect(get(root, '[data-crumb-node] button').textContent).toBe('northeastern');
   });
 
   it('goes back to the cluster line on the way out', () => {

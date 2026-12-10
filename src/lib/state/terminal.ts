@@ -8,7 +8,7 @@ import type { CommandResult } from '@/lib/commands/types';
  * Where a run came from, for Stage 6 analytics; `'page'` is the entry shown with the page. Stage 4 adds `'map'`.
  * `'form'` is what the contact form printed: no command ran.
  */
-export type RunSource = 'page' | 'input' | 'chip' | 'link' | 'deep-link' | 'form';
+export type RunSource = 'page' | 'input' | 'chip' | 'link' | 'deep-link' | 'form' | 'game';
 
 export interface Entry {
   id: number;
@@ -44,15 +44,24 @@ export function appendEntry(entry: Entry): void {
  * Says `text` through the live region, for news that isn't a command result (the 2D fallback). The
  * same text twice is no change to the region, so it clears first and says it again a moment later.
  */
+let repeat: ReturnType<typeof setTimeout> | undefined;
+
 export function announce(text: string): void {
+  cancelAnnounce();
   if ($terminal.get().announcement !== text) {
     $terminal.setKey('announcement', text);
     return;
   }
   $terminal.setKey('announcement', '');
-  setTimeout(() => {
+  repeat = setTimeout(() => {
     $terminal.setKey('announcement', text);
   }, 100);
+}
+
+/** Drops an announcement still waiting to repeat (the game resets on leaving `/`). */
+export function cancelAnnounce(): void {
+  clearTimeout(repeat);
+  repeat = undefined;
 }
 
 const plural = (count: number, word: string) => `${String(count)} ${word}${count === 1 ? '' : 's'}`;

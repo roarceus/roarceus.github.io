@@ -60,6 +60,12 @@ one issue per task (below); this plan is #226.
 
 ### Task 1: Game overlay, sequencer, and the health pill (#227)
 
+Split in two PRs (2026-12-10): #227 is the overlay, the generator, the sequencer, `run.ts`, and the
+terminal and panel reading `$liveSnapshot` (`withGame` over the snapshot), with ADR 0011 (Steps 1 to 3,
+plus Step 4's `get pods` READY). #238 is the rest of Step 4 (scene, 2D map, pill) and Steps 5 and 6.
+`GameAction`, the `game` field on results, and its `play` call in `run.ts` land with Task 2, the first command that
+returns an action: until then nothing would build its steps.
+
 **Files:**
 
 - Create: `src/lib/game/overlay.ts` (+ test), `src/lib/game/random.ts` (+ test),
@@ -86,15 +92,15 @@ selection } | { kind: 'replicas'; slug; count } | { kind: 'print'; lines: Line[]
 - Produces: `$game: ReadableAtom<GameState>`; `play(steps: Step[]): Promise<void>`; `resetGame():
 void` (cancels timers); `sequenceDone(): Promise<void>` (resolves when none plays).
 
-- [ ] **Step 1: Failing tests:** `overlay.test.ts`: `withGame` with an empty game deep-equals the
+- [x] **Step 1: Failing tests:** `overlay.test.ts`: `withGame` with an empty game deep-equals the
       snapshot; a CrashLoopBackOff override shows in the pod and `failing` is 1; `replicas: { asktrace: 3 }` adds `asktrace-r2`, `asktrace-r3` after `asktrace` on its node. `random.test.ts`: seed 1
       gives the same first five numbers twice, all in [0, 1). `steps.test.ts` is filled by Tasks 2 to 5.
       `game.test.ts` (fake timers): `play([phase, wait 900, phase])` sets the second phase only after
       900 ms; with reduced motion it sets both at once and drops `route` steps; `resetGame()` mid-play
       leaves `emptyGame()` and fires nothing later; a `select` step is skipped when `$selection`
       changed since the play started; switching reduced motion on mid-play finishes at once.
-- [ ] **Step 2: Run** `pnpm exec vitest run src/lib/game src/lib/state/game` and see them fail.
-- [ ] **Step 3: Implement** the overlay, generator (mulberry32), store, and sequencer; `run.ts` calls
+- [x] **Step 2: Run** `pnpm exec vitest run src/lib/game src/lib/state/game` and see them fail.
+- [x] **Step 3: Implement** the overlay, generator (mulberry32), store, and sequencer; `run.ts` calls
       `play` for a result's `game` without awaiting it, and awaits `sequenceDone()` before running a
       command whose verb is a game verb; `resetGame()` runs on `astro:before-swap` and unmount.
 - [ ] **Step 4: Render:** `get pods` READY `0/1` for CrashLoopBackOff, Terminating, ContainerCreating

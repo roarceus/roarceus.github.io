@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { experienceRows } from '@/lib/content/cluster';
+import { withGame } from '@/lib/game/overlay';
 
 import { NOW, SNAPSHOT } from './fixtures';
 import { as, exec, texts } from './test-utils';
@@ -140,7 +141,7 @@ describe('get experience', () => {
 });
 
 describe('get pods', () => {
-  it('lists projects with their node, READY 1/1 whatever the phase', async () => {
+  it('lists projects with their node, READY 1/1 in every content phase', async () => {
     const result = await exec('kubectl get pods');
     const table = as(result, 'table');
     expect(table.caption).toBe('kubectl get pods');
@@ -166,6 +167,26 @@ describe('get pods', () => {
       },
     ]);
   });
+
+  it.each(['CrashLoopBackOff', 'Terminating', 'ContainerCreating'] as const)(
+    'shows a pod in %s as READY 0/1, its clones after it',
+    async (phase) => {
+      const snapshot = withGame(SNAPSHOT, {
+        pods: { 'asktrace-r2': { phase, size: 1 } },
+        replicas: { asktrace: 2 },
+      });
+      const rows = as(await exec('kubectl get pods', { snapshot }), 'table').rows;
+      expect(rows.slice(0, 2)).toEqual([
+        expect.objectContaining({ ready: '1/1', status: 'Completed' }),
+        {
+          name: { text: 'asktrace-r2', run: 'kubectl describe pod asktrace-r2' },
+          ready: '0/1',
+          status: phase,
+          node: 'northeastern',
+        },
+      ]);
+    },
+  );
 
   it('treats get projects and -n projects as the same table', async () => {
     const rows = as(await exec('kubectl get pods'), 'table').rows;

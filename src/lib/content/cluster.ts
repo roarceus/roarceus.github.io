@@ -36,12 +36,18 @@ export interface ClusterProject {
   order: number;
 }
 
-export type PodPhase = 'Running' | 'Pending' | 'Completed';
+/** A project's phase, from its content status. */
+export type ContentPhase = 'Running' | 'Pending' | 'Completed';
+
+/** A pod's phase: its content phase, or one a game command set (Stage 6, ADR 0011). */
+export type PodPhase = ContentPhase | 'ContainerCreating' | 'Terminating' | 'CrashLoopBackOff';
 
 export interface Pod {
   slug: string;
   name: string;
   phase: PodPhase;
+  /** A replica the game added (`scale`), named `<slug>-r<i>` after the pod it copies. */
+  cloneOf?: string;
 }
 
 export interface ClusterNode {
@@ -65,14 +71,14 @@ export interface ExperienceRow {
   age: string;
 }
 
-const PHASES: Record<ClusterProject['status'], PodPhase> = {
+const PHASES: Record<ClusterProject['status'], ContentPhase> = {
   running: 'Running',
   pending: 'Pending',
   completed: 'Completed',
 };
 
 /** Project status as a Kubernetes pod phase. */
-export function podPhase(status: ClusterProject['status']): PodPhase {
+export function podPhase(status: ClusterProject['status']): ContentPhase {
   return PHASES[status];
 }
 

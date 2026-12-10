@@ -88,9 +88,9 @@ export function buildRoom(slug: string, phase: PodPhase, palette: RoomPalette, s
   walls.position.y = ROOM.wall / 2;
   group.add(floor, walls);
 
-  const container = { Running: palette.running, Pending: palette.pending, Completed: palette.completed }[
-    phase
-  ];
+  // A game phase (ADR 0011) shows as pending inside: the room is the pod's content, not its health.
+  const container =
+    phase === 'Running' ? palette.running : phase === 'Completed' ? palette.completed : palette.pending;
   const shapes: Record<string, [() => Geometry, string]> = {
     container: [() => new BoxGeometry(ROOM.container, ROOM.container, ROOM.container), container],
     configmap: [() => new BoxGeometry(1.8, 0.25, 2.3), palette.cfg],
