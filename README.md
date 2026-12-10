@@ -15,12 +15,13 @@ commands in the terminal, or switch to a plain, recruiter-friendly view.
 
 ## Status
 
-**Stage 5 (polish) is done and ships as v0.6.0:** loading, error, and empty states, page and panel
+**Stage 5 (polish) is done and live as v0.6.0:** loading, error, and empty states, page and panel
 transitions, and a share card for every page. The home page is the 3D cluster dashboard from Stage 4,
 built from our concept (`docs/concepts/cluster-3d-concept.html`, the design from
 [ADR 0007](docs/adr/0007-concept-is-the-design.md)); [ADR 0009](docs/adr/0009-cluster-on-by-default.md)
-turned it on in production. Stage 6 (the game layer) is next. Progress: [`docs/STATUS.md`](docs/STATUS.md), the
-[project board](https://github.com/users/roarceus/projects/1), and the [changelog](CHANGELOG.md) (from
+turned it on in production. Stage 6 (the game layer) is next: its
+[design](docs/plans/stage-6-design.md) and [plan](docs/plans/stage-6.md) are approved. Progress:
+[`docs/STATUS.md`](docs/STATUS.md), the [project board](https://github.com/users/roarceus/projects/1), and the [changelog](CHANGELOG.md) (from
 v0.1.0).
 
 | Stage | Name                     | Version | Status  | What ships                                                                                                 |
@@ -31,10 +32,14 @@ v0.1.0).
 | 3     | Terminal engine          | 0.4.0   | Done    | `kubectl`-style commands, autocomplete, history, clickable output                                          |
 | 4     | 3D cluster               | 0.5.0   | Done    | 3D scene and 2D map of nodes and pods, boot sequence, pod interior, synced with the terminal               |
 | 5     | Polish                   | 0.6.0   | Done    | Transitions, loading, error, and empty states, a share card per page                                       |
-| 6     | Game layer               | 0.7.0   | Planned | The concept's delete, scale, chaos, and rollout; badges, easter eggs                                       |
+| 6     | Game layer               | 0.7.0   | Next    | The concept's delete, scale, chaos, and rollout; badges, cluster explored, easter eggs, GoatCounter events |
 | 7     | Hardening                | 1.0.0   | Planned | Accessibility and performance passes, cross-browser checks, launch                                         |
+| 8     | 3D cluster view          | n/a     | Moved   | Folded into Stages 4 to 6 by [ADR 0005](docs/adr/0005-3d-cluster-one-screen.md); no release of its own     |
+| 9     | Missions                 | 1.1.0   | Planned | A guided 60-second tour, visitor rank (Intern to Cluster Admin), XP                                        |
+| 10    | Incidents                | 1.2.0   | Planned | A timed incident mini-game, a hidden namespace, optional sound effects (off by default)                    |
 
-Stages and their scope: [SPEC §11](docs/SPEC.md).
+Stages and their scope: [SPEC §11](docs/SPEC.md). Stages 9 and 10 come after 1.0, each behind a feature
+flag until approved ([ADR 0002](docs/adr/0002-design-direction-tool-and-game.md)).
 
 ## Features
 
