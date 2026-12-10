@@ -4,13 +4,13 @@ _Last updated: 2026-12-10_
 
 ## Current stage
 
-**Stage 6 (Game layer, v0.7.0): 6a in progress, Task 1 (#227).** #232 merged
+**Stage 6 (Game layer, v0.7.0): 6a in progress, Task 1 part 2 (#238).** #232 merged
 the design ([`plans/stage-6-design.md`](plans/stage-6-design.md)) and the plan
 ([`plans/stage-6.md`](plans/stage-6.md)) and closed #226. First the WebKit settle flake (#233, a test
 PR outside the plan's tasks) merged as #234, and #237 worked around an empty `ubuntu.sources` on some
-runners (#236). Task 1 is two PRs: #227 (overlay, sequencer, ADR 0011) is in review, then #238
-(scene, 2D map, health pill, `__game`, `game.spec.ts`). Everything ships behind `chaosMode` (off) until
-the sign-off.
+runners (#236). Task 1 is two PRs: #239 (overlay, sequencer, ADR 0011) merged and closed #227; #238
+(scene, 2D map, health pill, `__game`, `game.spec.ts`) is in progress. Release-please opened #240
+(0.7.0): it stays unmerged until the 6g sign-off. Everything ships behind `chaosMode` (off) until then.
 
 **Stage 5 (Polish, v0.6.0): done and in production.** #225 (sign-off, closed #211) merged, then
 release PR #216 released v0.6.0 on 2026-12-10; release, deploy, and production smoke all passed.
@@ -40,9 +40,10 @@ as v0.5.0 (#201, ADR 0009, release PR #112). Flags: `fixtures` and `chaosMode`, 
 
 ## Next steps
 
-1. Task 1: #227 (overlay and sequencer) in review, then #238 (rendering and pill); then Task 2 (#152),
+1. Task 1: #238 (rendering and pill) in progress; then Task 2 (#152),
    which adds `GameAction`, the `game` field on results, and its `play` call in `run.ts`. Issues: #227 to #231 and #152 to #155.
 2. Manual: close the "Stage 5: Polish" milestone; rename the Stage 6 milestone to "Stage 6: Game layer".
+   Hold release PR #240 (0.7.0) until 6g.
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
 ## Open questions
