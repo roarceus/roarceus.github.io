@@ -4,10 +4,11 @@ _Last updated: 2026-12-10_
 
 ## Current stage
 
-**Stage 6 (Game layer, v0.7.0): plan approved 2026-12-10 (native execution), before 6a.** #232 merged
+**Stage 6 (Game layer, v0.7.0): 6a in progress, Task 1 (#227).** #232 merged
 the design ([`plans/stage-6-design.md`](plans/stage-6-design.md)) and the plan
 ([`plans/stage-6.md`](plans/stage-6.md)) and closed #226. First the WebKit settle flake (#233, a test
-PR outside the plan's tasks), then Task 1 (#227). Everything ships behind `chaosMode` (off) until the
+PR outside the plan's tasks) merged as #234, and #237 worked around an empty `ubuntu.sources` on some
+runners (#236). Task 1 is two PRs: the overlay and sequencer first, then rendering and the pill. Everything ships behind `chaosMode` (off) until the
 sign-off.
 
 **Stage 5 (Polish, v0.6.0): done and in production.** #225 (sign-off, closed #211) merged, then
@@ -38,7 +39,7 @@ as v0.5.0 (#201, ADR 0009, release PR #112). Flags: `fixtures` and `chaosMode`, 
 
 ## Next steps
 
-1. #233's fix is in #234 (draft); then 6a starts with Task 1 (#227). Issues: #227 to #231 and #152 to #155.
+1. Task 1 (#227): overlay and sequencer PR, then rendering and pill PR; then Task 2 (#152). Issues: #227 to #231 and #152 to #155.
 2. Manual: close the "Stage 5: Polish" milestone; rename the Stage 6 milestone to "Stage 6: Game layer".
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
