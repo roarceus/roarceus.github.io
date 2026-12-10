@@ -38,8 +38,7 @@ as v0.5.0 (#201, ADR 0009, release PR #112). Flags: `fixtures` and `chaosMode`, 
 
 ## Next steps
 
-1. Fix #233 (in progress: diagnostics on CI first, since 141 local runs never stalled), then 6a starts
-   with Task 1 (#227). Issues: #227 to #231 and #152 to #155.
+1. #233's fix is in #234 (draft); then 6a starts with Task 1 (#227). Issues: #227 to #231 and #152 to #155.
 2. Manual: close the "Stage 5: Polish" milestone; rename the Stage 6 milestone to "Stage 6: Game layer".
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
@@ -70,6 +69,9 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   that CI shows rarely reproduces here with `--repeat-each=40 --workers=8 --retries=0`: compare main the
   same way before blaming a change. The global reduced-motion rule clamps durations to 0.01ms, so tests
   read "none" as under 1ms. Before calling CI green, read the "flaky" lines in every e2e job log.
+  On CI's WebKit, software 3D at 2560 holds the page so long that new CSS transitions stay pending
+  for 17 to 30 s (2D map: under 500 ms), so `settle()` waits up to 60 s (#233). A CI-only flake can
+  be caught with a temporary CI step that repeats the test with `--retries=0` (#234).
   Share cards (#209): `pnpm og` builds `dist-og`, screenshots each card, and deletes it; output is
   byte-stable, so a rerun with no source change leaves no diff. Rerun it after editing a project, an
   update, or the profile; bump `TEMPLATE_VERSION` in `lib/seo/og.ts` when the template changes. Inter's
@@ -108,8 +110,9 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 
 ## Known issues
 
-- #233: on CI's WebKit at 2560, home's motion-on `settle()` has twice timed out with the terminal and
-  panel fades still at time 0 (no frame drawn in 5 s). Never reproduced locally (141 runs).
+- A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many
+  seconds (#233's cause, seen on CI's WebKit at 2560). The low-fps fallback counts a slow frame as at
+  most 100 ms, so at 1 frame a second it takes about 30 s to fire. Not fixed yet.
 
 - Locally, WebKit's process rarely dies in no-JS tests (#176). Real iOS Safari is untested.
 - Dependabot reports 7 alerts on main (2026-12-10), not triaged yet. Alert 2 (critical, dev only) is
