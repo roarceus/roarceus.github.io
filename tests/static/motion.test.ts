@@ -12,28 +12,44 @@ const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
 
 const NO_PREFERENCE = /^@media\s*\(\s*prefers-reduced-motion\s*:\s*no-preference\s*\)$/;
 
+interface Rule {
+  prelude: string;
+  parents: string[];
+  /** The declarations directly in the rule's block, such as `transition: opacity 150ms`. */
+  declarations: string[];
+}
+
 /** Each rule's prelude (`@view-transition`, `::view-transition-old(root)`, ...) with its enclosing preludes. */
-function rules(css: string): { prelude: string; parents: string[] }[] {
+function rules(css: string): Rule[] {
   const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
-  const found: { prelude: string; parents: string[] }[] = [];
-  const stack: string[] = [];
+  const found: Rule[] = [];
+  const stack: Rule[] = [];
   let start = 0;
+  const declare = (end: number) => {
+    const declaration = text.slice(start, end).trim().replace(/\s+/g, ' ');
+    if (declaration !== '') stack.at(-1)?.declarations.push(declaration);
+  };
   for (let i = 0; i < text.length; i++) {
     const char = text[i];
     if (char === '{') {
       const prelude = text.slice(start, i).trim().replace(/\s+/g, ' ');
-      found.push({ prelude, parents: [...stack] });
-      stack.push(prelude);
+      const rule = { prelude, parents: stack.map((parent) => parent.prelude), declarations: [] };
+      found.push(rule);
+      stack.push(rule);
       start = i + 1;
     } else if (char === '}') {
+      declare(i);
       stack.pop();
       start = i + 1;
     } else if (char === ';') {
+      declare(i);
       start = i + 1;
     }
   }
   return found;
 }
+
+const inMotionQuery = ({ parents }: Rule) => parents.some((parent) => NO_PREFERENCE.test(parent));
 
 describe('page transitions (#207)', () => {
   const sources = {
@@ -59,7 +75,7 @@ describe('page transitions (#207)', () => {
     (_, css) => {
       const outside = rules(css)
         .filter(({ prelude }) => prelude.includes('view-transition'))
-        .filter(({ parents }) => !parents.some((parent) => NO_PREFERENCE.test(parent)))
+        .filter((rule) => !inMotionQuery(rule))
         .map(({ prelude }) => prelude);
       expect(outside).toEqual([]);
     },
@@ -67,5 +83,35 @@ describe('page transitions (#207)', () => {
 
   it('names the top bar so it holds its place between pages', () => {
     expect(read('src/components/layout/TopBar.astro')).toMatch(/<header[^>]*view-transition-name:top-bar/);
+  });
+});
+
+// Stage 5 design §4, #208: the panel's view, the phone's details window, and a new terminal result
+// fade in with `@starting-style`, and nothing of it reaches reduced motion.
+describe('in-page transitions (#208)', () => {
+  const global = rules(read('src/styles/global.css'));
+  /** Transitions a rule starts, not the `duration-*` utilities or the reduced-motion override. */
+  const starts = (rule: Rule) =>
+    rule.prelude === '@starting-style' ||
+    rule.declarations.some((declaration) => /^transition(-property)?\s*:/.test(declaration));
+
+  it('keeps every transition and starting style in global.css inside the no-preference motion query', () => {
+    const outside = global
+      .filter((rule) => starts(rule) && !inMotionQuery(rule))
+      .map(({ prelude }) => prelude);
+    expect(outside).toEqual([]);
+  });
+
+  it.each([
+    ['a new terminal result', "[role='log'][data-motion] > div > div", 'opacity var(--duration-fast)'],
+    ['the panel view', "[data-testid='panel-pages'][data-motion] > div", 'opacity var(--duration-fast)'],
+    ['the phone window', '[data-details]', 'opacity var(--duration-ui)'],
+  ])('fades in %s from a starting style', (_, selector, timing) => {
+    const rule = global.find(({ prelude }) => prelude.split(/\s*,\s*/).includes(selector));
+    expect(rule?.declarations.join('; ') ?? '', selector).toContain(timing);
+    const start = global.find(
+      ({ prelude, parents }) => prelude === '@starting-style' && parents.includes(rule?.prelude ?? ''),
+    );
+    expect(start?.declarations, selector).toContain('opacity: 0');
   });
 });

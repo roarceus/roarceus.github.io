@@ -133,6 +133,7 @@ export function usePager(
     measure();
   }, [measure, resetKey]);
 
+  // `resetKey` too: content keyed per view (the panel's fade, #208) is a new element, so watch that one.
   useEffect(() => {
     const el = content.current;
     if (!active || !el || !box.current || typeof ResizeObserver === 'undefined') return;
@@ -142,7 +143,7 @@ export function usePager(
     return () => {
       observer.disconnect();
     };
-  }, [box, content, active, measure]);
+  }, [box, content, active, measure, resetKey]);
 
   const go = (next: number) => {
     followed.current = undefined;

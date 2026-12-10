@@ -120,7 +120,9 @@ feed, and every page has share metadata. The top bar's view switch moves between
 
 Everything is reachable without typing (clickable map, command chips, plain view), works from 320px to
 2560px, and respects reduced motion: the camera cuts, nothing flies, and pages load without the 200ms
-crossfade they get otherwise ([ADR 0010](docs/adr/0010-inline-view-transition-opt-in.md)). The terminal output is an
+crossfade they get otherwise ([ADR 0010](docs/adr/0010-inline-view-transition-opt-in.md)). With motion on, a new
+terminal result and the panel's view fade in (150ms) and the phone's details window slides up (200ms);
+it closes at once, so focus goes straight back. The terminal output is an
 `aria-live` region. axe finds nothing serious on the 3D scene or the 2D map from 1024x700 to 2560x1440
 and at 200% zoom, and the design tokens are checked for WCAG AA contrast.
 

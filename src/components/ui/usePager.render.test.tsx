@@ -1,14 +1,14 @@
 // @vitest-environment happy-dom
 import { act, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { usePager } from './usePager';
 
 /** happy-dom does no layout: the box is 100px tall and the content as tall as `contentHeight`. */
 let contentHeight = 0;
 
-function Paged({ view }: { view: string }) {
+function Paged({ view, keyed = false }: { view: string; keyed?: boolean }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const pager = usePager(boxRef, contentRef, true, view);
@@ -22,7 +22,7 @@ function Paged({ view }: { view: string }) {
           Object.defineProperty(el, 'scrollHeight', { configurable: true, get: () => contentHeight });
         }}
       >
-        <div ref={contentRef}>
+        <div key={keyed ? view : undefined} ref={contentRef}>
           <h2>{view}</h2>
         </div>
       </div>
@@ -36,6 +36,7 @@ const actEnv = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean | undefined };
 afterEach(() => {
   actEnv.IS_REACT_ACT_ENVIRONMENT = undefined;
   document.body.replaceChildren();
+  vi.unstubAllGlobals();
 });
 
 describe('usePager on a new view', () => {
@@ -67,6 +68,39 @@ describe('usePager on a new view', () => {
     });
     root.render(<Paged view="pod" />);
     expect(await atCommit).toBe('1 / 1');
+    root.unmount();
+  });
+
+  // #208: the panel keys its content per view so the new view fades in. The pager must then watch the
+  // new content box, or content that grows after it renders (streamed lines, fonts) never re-pages.
+  it('watches the new content box when the content remounts for a new view', async () => {
+    const observed = new Set<Element>();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(el: Element) {
+          observed.add(el);
+        }
+        disconnect() {
+          observed.clear();
+        }
+      },
+    );
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    actEnv.IS_REACT_ACT_ENVIRONMENT = true;
+    contentHeight = 90;
+    await act(async () => {
+      root.render(<Paged view="node" keyed />);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      root.render(<Paged view="pod" keyed />);
+      await Promise.resolve();
+    });
+    const content = container.querySelector('h2')?.parentElement;
+    expect(content && observed.has(content)).toBe(true);
     root.unmount();
   });
 });

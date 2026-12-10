@@ -555,9 +555,12 @@ export function DetailPanel({ initial, base }: Props) {
         <div
           ref={boxRef}
           data-testid="panel-pages"
+          // Views shown from here on fade in (global.css); the server-rendered one stays still (#208).
+          data-motion={hydrated || undefined}
           className="min-h-0 flex-1 overflow-hidden print:overflow-visible"
         >
-          <div ref={contentRef} className="flex flex-col gap-2.5">
+          {/* Keyed so each view is a new element that fades in (global.css, #208). */}
+          <div key={key} ref={contentRef} className="flex flex-col gap-2.5">
             {result ? (
               <>
                 <p className="font-mono text-sm break-all text-text">{`$ ${echoOf(result.input)}`}</p>

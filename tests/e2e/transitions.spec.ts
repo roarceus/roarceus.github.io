@@ -1,7 +1,7 @@
-import { finishLoading } from '../support/checks';
+import { expectHydrated, finishLoading } from '../support/checks';
 import { expect, test } from '../support/fixtures';
 
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 // Stage 5 Task 7 (#207): page-to-page view transitions, CSS only, with motion on. Leaving `/` while it
 // still moves must land on a working page, and same-document `?run=` history steps must never start
@@ -157,4 +157,96 @@ test('steps through ?run= history in place, never as a page load', async ({ page
     samePage: (window as { __samePage?: boolean }).__samePage,
   }));
   expect(after).toEqual({ loads: 1, samePage: true });
+});
+
+// Stage 5 Task 8 (#208): the panel's view, the phone's details window, and a new terminal result fade in
+// (CSS `@starting-style`). Reduced motion lands each at once: the global reduced-motion rule clamps every
+// transition to 0.01ms, so "no transition" reads as a duration under 1ms, not `0s`.
+test.describe('in-page transitions', () => {
+  test.use({ webgl: false });
+
+  const details = (page: Page) => page.getByRole('region', { name: 'Details' });
+  const command = (page: Page, label: string) =>
+    page
+      .getByRole('navigation', { name: 'Commands' })
+      .getByRole('link', { name: new RegExp(`^${label}( |$)`) });
+
+  /** The longest transition duration on an element, in ms, and its opacity. */
+  const motionOf = (locator: Locator) =>
+    locator.evaluate((element) => {
+      const style = getComputedStyle(element);
+      const longest = Math.max(
+        ...style.transitionDuration.split(',').map((value) => parseFloat(value) * 1000),
+      );
+      return { longest, opacity: style.opacity };
+    });
+
+  async function open(page: Page, reducedMotion: 'no-preference' | 'reduce') {
+    await page.emulateMedia({ reducedMotion });
+    await page.goto('./');
+    await expectHydrated(page);
+  }
+
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    test(`opens the phone's details window (motion: ${reducedMotion})`, async ({ page, isMobile }) => {
+      test.skip(!isMobile, 'the details window is the phone layout');
+      await open(page, reducedMotion);
+      await command(page, 'Experience').press('Enter');
+      // Focus moves in as it opens, before the slide ends.
+      await expect(details(page)).toBeFocused({ timeout: 100 });
+      const motion = await motionOf(details(page));
+      if (reducedMotion === 'reduce') {
+        expect(motion.longest).toBeLessThan(1);
+        expect(motion.opacity).toBe('1');
+      } else expect(motion.longest).toBe(200);
+      await expect.poll(async () => (await motionOf(details(page))).opacity).toBe('1');
+
+      // Closing is instant, so focus is back on the button at once.
+      await details(page).getByRole('button', { name: 'Close' }).press('Enter');
+      // Hidden, it leaves the accessibility tree, so read it by its attribute.
+      const display = await page
+        .locator('[data-details]')
+        .evaluate((element) => getComputedStyle(element).display);
+      expect(display).toBe('none');
+      await expect(command(page, 'Experience')).toBeFocused({ timeout: 100 });
+    });
+
+    test(`fades in the panel view and the terminal result (motion: ${reducedMotion})`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile, 'phones show results in the details window');
+      await open(page, reducedMotion);
+      await command(page, 'Experience').click();
+      await expect(details(page).getByRole('heading', { name: 'Experience and education' })).toBeVisible();
+      const view = page.getByTestId('panel-pages').locator(':scope > div');
+      const result = page.getByRole('log', { name: 'Terminal output' }).locator(':scope > div > div').last();
+      for (const element of [view, result]) {
+        const motion = await motionOf(element);
+        if (reducedMotion === 'reduce') expect(motion.longest).toBeLessThan(1);
+        else expect(motion.longest).toBe(150);
+        await expect.poll(async () => (await motionOf(element)).opacity).toBe('1');
+      }
+    });
+  }
+});
+
+// #208 flake: on CI's WebKit, a fade running on `/` while a page transition captured it stalled the
+// page, and here it ran WebKit out of GPU memory. The fades are for what changes after load, so the
+// server-rendered result and view never animate: their selectors need the islands' hydrated mark.
+test.describe('the first paint of /', () => {
+  test.use({ javaScriptEnabled: false, webgl: false });
+
+  test('has no fade on the server-rendered result and view', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'phones hide the terminal and the panel until a command runs');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('./');
+    const durations = await page.evaluate(() =>
+      ["[role='log'] > div > div", "[data-testid='panel-pages'] > div"].map((selector) => {
+        const element = document.querySelector(selector);
+        return element && getComputedStyle(element).transitionDuration;
+      }),
+    );
+    expect(durations).toEqual(['0s', '0s']);
+  });
 });
