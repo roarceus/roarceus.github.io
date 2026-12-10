@@ -202,7 +202,9 @@ async function settle(page: Page) {
  */
 async function motionOnHome(page: Page) {
   const skip = page.getByRole('button', { name: 'Skip boot' });
-  if (await skip.isVisible()) await skip.click();
+  // The boot can end, and the button go, between the check and the click: a short click that may
+  // miss is enough, since the next line waits for the button to go either way.
+  if (await skip.isVisible()) await skip.click({ timeout: 5000 }).catch(() => undefined);
   await expect(skip).toBeHidden({ timeout: 15_000 });
   const input = page.getByRole('textbox', { name: 'Command' });
   if (await input.isVisible()) await run(page, 'kubectl get nodes');
@@ -236,6 +238,8 @@ test.describe('accessibility of every page', () => {
         const size = `${String(viewport.width)}x${String(viewport.height)}`;
 
         test(`${name} at ${size}, motion off and on`, async ({ page }) => {
+          // CI's WebKit draws `/` slowly in software at the larger sizes (the boot, then a command).
+          if (path === '') test.slow();
           await page.setViewportSize(viewport);
           await page.goto(`./${path}`);
           await load(page, path, false);
