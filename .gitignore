@@ -2,6 +2,7 @@
 dist/
 dist-dashboard/
 dist-base-check/
+dist-og/
 
 # generated types
 .astro/

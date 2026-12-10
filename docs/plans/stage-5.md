@@ -235,16 +235,16 @@ start`. Design §3 now records this. The row sits in an always-present `role="st
   `og/home.png` or `og/<kind>/<slug>.png`; `ogSourceHash(source: string): string` (sha256 hex of the
   source file text plus `TEMPLATE_VERSION`); `TEMPLATE_VERSION = 1`.
 
-- [ ] **Step 1: Failing tests:** `og.test.ts` for both paths and a stable hash; static test: every file in
+- [x] **Step 1: Failing tests:** `og.test.ts` for both paths and a stable hash; static test: every file in
       `src/content/projects` and `src/content/updates` has a PNG at `ogCardPath` and a matching manifest
       hash, else fails with `run pnpm og`; each PNG under 204800 bytes and 1200x630 (PNG header).
       E2e: the template for the longest project and update title has a title box whose `scrollHeight`
       fits its `clientHeight`.
-- [ ] **Step 2: Run** and see them fail.
-- [ ] **Step 3: Implement** the template (design §5 layout), the helpers, and the script (build into
+- [x] **Step 2: Run** and see them fail.
+- [x] **Step 3: Implement** the template (design §5 layout), the helpers, and the script (build into
       `dist-og`, serve, wait for `document.fonts.ready`, screenshot, write the manifest, delete `dist-og`).
-- [ ] **Step 4: Run** `pnpm og`, then the tests; they pass. Attach three cards to the PR.
-- [ ] **Step 5: Commit** `feat(seo): generate a share card for each project and update`.
+- [x] **Step 4: Run** `pnpm og`, then the tests; they pass. Attach three cards to the PR.
+- [x] **Step 5: Commit** `feat(seo): generate a share card for each project and update`.
 
 ### Task 10: Per-page share metadata (#210)
 

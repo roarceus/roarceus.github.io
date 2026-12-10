@@ -23,6 +23,7 @@ export default defineConfig(
       'dist/',
       'dist-dashboard/',
       'dist-base-check/',
+      'dist-og/',
       '.astro/',
       'coverage/',
       'playwright-report/',

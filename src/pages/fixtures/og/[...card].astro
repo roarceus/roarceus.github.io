@@ -1,0 +1,138 @@
+---
+// Share card template (Stage 5 design §5): one 1200x630 card per page, which `pnpm og` screenshots
+// with Chromium. Fixtures build only (ADR 0004), so it never ships in previews or releases. No script:
+// the generator waits for `document.fonts.ready` itself.
+import '@/styles/global.css';
+
+import SiteMark from '@/components/layout/SiteMark.astro';
+import type { Status } from '@/components/ui/recipes';
+import StatusPill from '@/components/ui/StatusPill.astro';
+import { isEnabled } from '@/config/features';
+import { site } from '@/config/site';
+import { getProfile, getProjects, getUpdates } from '@/lib/content/queries';
+
+import type { GetStaticPaths } from 'astro';
+
+type Card = {
+  kind: 'home' | 'projects' | 'updates';
+  eyebrow: string;
+  status?: Status;
+  title: string;
+  summary: string;
+};
+
+export const getStaticPaths = (async () => {
+  if (!isEnabled('fixtures')) return [];
+  const profile = await getProfile();
+  const home: Card = {
+    kind: 'home',
+    eyebrow: 'cluster-info',
+    title: profile.data.title,
+    summary: profile.data.tagline,
+  };
+  const projects = (await getProjects()).map((entry) => ({
+    params: { card: `projects/${entry.id}` },
+    props: {
+      kind: 'projects',
+      eyebrow: `pod/${entry.id}`,
+      status: entry.data.status,
+      title: entry.data.name,
+      summary: entry.data.tagline,
+    } satisfies Card,
+  }));
+  const updates = (await getUpdates()).map((entry) => ({
+    params: { card: `updates/${entry.id}` },
+    props: {
+      kind: 'updates',
+      eyebrow: entry.data.date.toISOString().slice(0, 10),
+      title: entry.data.title,
+      summary: entry.data.summary,
+    } satisfies Card,
+  }));
+  return [{ params: { card: 'home' }, props: home }, ...projects, ...updates];
+}) satisfies GetStaticPaths;
+
+const { kind, eyebrow, status, title, summary } = Astro.props;
+const host = new URL(site.url).host;
+
+// The hex strip: two offset columns of pointy-top hexes like the 2D map's, bleeding off the right
+// edge. Gaps keep it airy; one hex stands for this page (a pod for projects, gold otherwise).
+const R = 54;
+const W = Math.sqrt(3) * R;
+const hexPoints = (cx: number, cy: number, r: number) =>
+  Array.from({ length: 6 }, (_, i) => {
+    const angle = (Math.PI / 3) * i - Math.PI / 2;
+    return `${(cx + r * Math.cos(angle)).toFixed(1)},${(cy + r * Math.sin(angle)).toFixed(1)}`;
+  }).join(' ');
+const hexes = Array.from({ length: 9 }, (_, row) => row).flatMap((row) =>
+  [0, 1]
+    .filter((col) => (row + col * 2) % 3 !== 0)
+    .map((col) => ({
+      key: `${String(row)}-${String(col)}`,
+      points: hexPoints(120 + col * W + (row % 2) * (W / 2), -24 + row * 1.5 * R, R - 5),
+      lit: row === 4 && col === 0,
+    })),
+);
+---
+
+<!doctype html>
+<html lang={site.locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=1200" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="robots" content="noindex" />
+    <title>{`Share card: ${title}`}</title>
+  </head>
+  <body class="m-0 overflow-hidden bg-bg">
+    <main
+      data-testid="og-card"
+      data-kind={kind}
+      class="relative h-[630px] w-[1200px] overflow-hidden bg-bg font-sans text-text"
+    >
+      <div aria-hidden="true" class="absolute inset-4 border border-surface-2"></div>
+      <svg aria-hidden="true" viewBox="0 0 300 630" class="absolute top-0 right-0 h-[630px] w-[300px]">
+        {hexes.map((hex) => (
+          <polygon
+            points={hex.points}
+            stroke-width="3"
+            stroke-linejoin="round"
+            class:list={
+              !hex.lit
+                ? 'fill-(--scene-platform) stroke-(--scene-platform-edge)'
+                : kind === 'projects'
+                  ? 'fill-(--scene-component) stroke-(--scene-edge-selected)'
+                  : 'fill-(--scene-gold) stroke-(--scene-cordoned-edge)'
+            }
+          />
+        ))}
+      </svg>
+      <div class="absolute top-16 bottom-16 left-16 flex w-[760px] flex-col justify-between">
+        <div class="flex items-center gap-4">
+          <SiteMark class="size-14" />
+          <span class="font-mono text-[24px] font-semibold">{site.name}</span>
+        </div>
+        <div class="flex flex-col gap-6">
+          <div class="flex items-center gap-4 font-mono text-[24px] text-text-muted">
+            <span>{eyebrow}</span>
+            {status !== undefined && (
+              <span class="[zoom:1.75]">
+                <StatusPill status={status} />
+              </span>
+            )}
+          </div>
+          <h1
+            data-testid="og-title"
+            class="m-0 line-clamp-3 text-[64px] leading-[1.1] font-semibold tracking-tight text-balance"
+          >
+            {title}
+          </h1>
+          <p data-testid="og-summary" class="m-0 line-clamp-2 text-[28px] leading-[1.35] text-text-muted">
+            {summary}
+          </p>
+        </div>
+        <span class="font-mono text-[20px] text-text-muted">{host}</span>
+      </div>
+    </main>
+  </body>
+</html>

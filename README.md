@@ -18,20 +18,20 @@ commands in the terminal, or switch to a plain, recruiter-friendly view.
 **Stage 4 (the 3D cluster) is done, and v0.5.0 puts it on the live site.** The home page is the cluster
 dashboard, built from our concept (`docs/concepts/cluster-3d-concept.html`, the design from
 [ADR 0007](docs/adr/0007-concept-is-the-design.md)); [ADR 0009](docs/adr/0009-cluster-on-by-default.md)
-turned it on in production. Next is Stage 5 (polish). Progress: [`docs/STATUS.md`](docs/STATUS.md), the
+turned it on in production. Stage 5 (polish) is in progress. Progress: [`docs/STATUS.md`](docs/STATUS.md), the
 [project board](https://github.com/users/roarceus/projects/1), and the [changelog](CHANGELOG.md) (from
 v0.1.0).
 
-| Stage | Name                     | Version | Status  | What ships                                                                                                 |
-| ----- | ------------------------ | ------- | ------- | ---------------------------------------------------------------------------------------------------------- |
-| 0     | Foundation               | 0.1.0   | Done    | Scaffold, quality gates, CI, PR previews, releases, placeholder page                                       |
-| 1     | Content and plain view   | 0.2.0   | Done    | Schema-validated content, plain portfolio, project pages, updates and RSS, contact form, SEO, sitemap, 404 |
-| 2     | Design system and layout | 0.3.0   | Done    | Tokens, components, top bar, shorter plain view, dashboard shell, mobile cluster mode                      |
-| 3     | Terminal engine          | 0.4.0   | Done    | `kubectl`-style commands, autocomplete, history, clickable output                                          |
-| 4     | 3D cluster               | 0.5.0   | Done    | 3D scene and 2D map of nodes and pods, boot sequence, pod interior, synced with the terminal               |
-| 5     | Polish                   | 0.6.0   | Next    | Transitions, states, OG images                                                                             |
-| 6     | Game layer               | 0.7.0   | Planned | The concept's delete, scale, chaos, and rollout; badges, easter eggs                                       |
-| 7     | Hardening                | 1.0.0   | Planned | Accessibility and performance passes, cross-browser checks, launch                                         |
+| Stage | Name                     | Version | Status      | What ships                                                                                                 |
+| ----- | ------------------------ | ------- | ----------- | ---------------------------------------------------------------------------------------------------------- |
+| 0     | Foundation               | 0.1.0   | Done        | Scaffold, quality gates, CI, PR previews, releases, placeholder page                                       |
+| 1     | Content and plain view   | 0.2.0   | Done        | Schema-validated content, plain portfolio, project pages, updates and RSS, contact form, SEO, sitemap, 404 |
+| 2     | Design system and layout | 0.3.0   | Done        | Tokens, components, top bar, shorter plain view, dashboard shell, mobile cluster mode                      |
+| 3     | Terminal engine          | 0.4.0   | Done        | `kubectl`-style commands, autocomplete, history, clickable output                                          |
+| 4     | 3D cluster               | 0.5.0   | Done        | 3D scene and 2D map of nodes and pods, boot sequence, pod interior, synced with the terminal               |
+| 5     | Polish                   | 0.6.0   | In progress | Transitions, states, OG images                                                                             |
+| 6     | Game layer               | 0.7.0   | Planned     | The concept's delete, scale, chaos, and rollout; badges, easter eggs                                       |
+| 7     | Hardening                | 1.0.0   | Planned     | Accessibility and performance passes, cross-browser checks, launch                                         |
 
 Stages and their scope: [SPEC §11](docs/SPEC.md).
 
@@ -225,21 +225,22 @@ variable can only turn flags on, and an unknown flag name fails the build.
 
 ## Scripts
 
-| Script                                     | What it does                                                                                                                                 |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev` / `pnpm build` / `pnpm preview` | Dev server / static build into `dist/` / serve `dist/`                                                                                       |
-| `pnpm typecheck`                           | `astro check` (TypeScript + Astro files)                                                                                                     |
-| `pnpm lint` / `pnpm lint:fix`              | ESLint: type-aware TypeScript, Astro, React, a11y, import order and cycles                                                                   |
-| `pnpm format` / `pnpm format:check`        | Prettier (with Astro and Tailwind class sorting)                                                                                             |
-| `pnpm knip`                                | Unused files, exports, and dependencies                                                                                                      |
-| `pnpm depcruise`                           | Dependency direction (`lib/` free of UI code, React, Astro) and no cycles                                                                    |
-| `pnpm test` / `pnpm test:watch`            | Unit tests (Vitest), including the hardcoded root path check                                                                                 |
-| `pnpm test:coverage`                       | Unit tests with coverage thresholds (`src/lib` at least 90%, overall at least 80%)                                                           |
-| `pnpm test:e2e`                            | Playwright + axe on the built site; one engine: `--project="chromium-*"`; `@dashboard` specs need a `fixtures` build and `--grep @dashboard` |
-| `pnpm test:visual`                         | Visual regression (baselines revisited in Stage 7)                                                                                           |
-| `pnpm test:smoke`                          | Smoke tests against a deployed URL: `SMOKE_BASE_URL=https://roarceus.github.io/ pnpm test:smoke`                                             |
-| `pnpm lhci`                                | Lighthouse CI against `dist/` (the dashboard home, plain view, a project, updates, 404) with the mobile budgets                              |
-| `pnpm check`                               | Format check, lint, typecheck, knip, depcruise, tests with coverage, build                                                                   |
+| Script                                     | What it does                                                                                                                                                                                                                                                                   |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pnpm dev` / `pnpm build` / `pnpm preview` | Dev server / static build into `dist/` / serve `dist/`                                                                                                                                                                                                                         |
+| `pnpm typecheck`                           | `astro check` (TypeScript + Astro files)                                                                                                                                                                                                                                       |
+| `pnpm lint` / `pnpm lint:fix`              | ESLint: type-aware TypeScript, Astro, React, a11y, import order and cycles                                                                                                                                                                                                     |
+| `pnpm format` / `pnpm format:check`        | Prettier (with Astro and Tailwind class sorting)                                                                                                                                                                                                                               |
+| `pnpm knip`                                | Unused files, exports, and dependencies                                                                                                                                                                                                                                        |
+| `pnpm depcruise`                           | Dependency direction (`lib/` free of UI code, React, Astro) and no cycles                                                                                                                                                                                                      |
+| `pnpm test` / `pnpm test:watch`            | Unit tests (Vitest), including the hardcoded root path check                                                                                                                                                                                                                   |
+| `pnpm test:coverage`                       | Unit tests with coverage thresholds (`src/lib` at least 90%, overall at least 80%)                                                                                                                                                                                             |
+| `pnpm test:e2e`                            | Playwright + axe on the built site; one engine: `--project="chromium-*"`; `@dashboard` specs need a `fixtures` build and `--grep @dashboard`                                                                                                                                   |
+| `pnpm test:visual`                         | Visual regression (baselines revisited in Stage 7)                                                                                                                                                                                                                             |
+| `pnpm test:smoke`                          | Smoke tests against a deployed URL: `SMOKE_BASE_URL=https://roarceus.github.io/ pnpm test:smoke`                                                                                                                                                                               |
+| `pnpm lhci`                                | Lighthouse CI against `dist/` (the dashboard home, plain view, a project, updates, 404) with the mobile budgets                                                                                                                                                                |
+| `pnpm og`                                  | Renders the 1200x630 share cards (home, each project, each update) into `public/og/` with Playwright's Chromium and writes `public/og/manifest.json`; run it after changing a project, an update, the profile, or the card template (a static test fails when a card is stale) |
+| `pnpm check`                               | Format check, lint, typecheck, knip, depcruise, tests with coverage, build                                                                                                                                                                                                     |
 
 ## Project structure
 
@@ -247,7 +248,7 @@ variable can only turn flags on, and an unknown flag name fails the build.
 .github/        workflows, composite setup action, issue/PR templates, labels, budgets, commit convention
 .husky/         pre-commit (lint-staged) and commit-msg (commitlint) hooks
 docs/           SPEC, STATUS, plans, ADRs, runbooks, postmortems, content guide, concepts (design prototypes)
-public/         served as-is: favicon, resume, share image (og-image.png), .nojekyll
+public/         served as-is: favicon, resume, share image (og-image.png), share cards (og/, from pnpm og), .nojekyll
 src/
   components/   cluster/ (the dashboard stage, 2D map, detail panel island and its views, contact manifest),
                 cluster/scene3d/ (the lazy three.js scene: loader, adapter, picking, labels, packets, boot,
@@ -268,7 +269,7 @@ src/
   lib/perf/     JavaScript budget math (script graphs from built HTML, limit checks) for check-budgets.mjs
   lib/scene/    the cluster's layout and behavior for both maps, with no three.js: layout, objects, labels
                 and declutter, packets, motion, boot, the pod room
-  lib/seo/      share metadata, JSON-LD, and CSP helpers
+  lib/seo/      share metadata, share card paths and hashes, JSON-LD, and CSP helpers
   lib/state/    shared state (nanostores): output, history, selection, scene mode, the snapshot loader,
                 the one run path, and ?run= deep links
   lib/utils/    framework-free helpers: url() for the base path, dates, contrast ratios, kubectl ages and

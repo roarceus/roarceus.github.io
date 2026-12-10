@@ -7,7 +7,13 @@ import { describe, expect, it } from 'vitest';
 // cluster scene only, so the chrome keeps the crisp SPEC §5 look.
 const ROOT = process.cwd();
 const SRC = join(ROOT, 'src');
-const ALLOWED = ['src/components/cluster/', 'src/components/game/', 'src/styles/tokens.css'];
+// The share card template's hex strip uses the scene's palette (Stage 5 design §5).
+const ALLOWED = [
+  'src/components/cluster/',
+  'src/components/game/',
+  'src/pages/fixtures/og/',
+  'src/styles/tokens.css',
+];
 
 const RULES: [RegExp, string][] = [
   [/--scene-/, 'scene token'],
@@ -67,6 +73,7 @@ describe('scene scope (ADR 0002)', () => {
     expect(findSceneLeaks('src/styles/global.css', 'box-shadow: none !important;')).toEqual([]);
     expect(findSceneLeaks('src/components/cluster/Pod.tsx', 'var(--scene-glow-running)')).toEqual([]);
     expect(findSceneLeaks('src/components/game/Chaos.tsx', 'text-shadow: 0 0 4px red;')).toEqual([]);
+    expect(findSceneLeaks('src/pages/fixtures/og/[...card].astro', 'fill-(--scene-gold)')).toEqual([]);
   });
 
   it('finds no flair effects in the chrome', () => {

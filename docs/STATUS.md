@@ -15,8 +15,9 @@ done: #214 removed the four cluster flags and `HomeHero` (a refactor, so no rele
 #215 fixed the paging flake (#196), #217 the contact form flake (#197), and #218 closed #189 as not a bug
 (a hidden tab runs no frames, Known issues) with tests for a screen change during load. 5c is done:
 #219 added the loading and error states (#205) and #220 the kubectl-style empty states (#206). 5d is
-in progress: #221 added page-to-page view transitions (#207, ADR 0010); Task 8 (#208) is next. Release
-PR #216 is now 0.6.0 and stays open on purpose: it ships Stage 5 at #211.
+done: #221 added page-to-page view transitions (#207, ADR 0010) and #222 the panel, phone window, and
+terminal fades (#208). 5e is in progress: Task 9's share cards (#209) are on a draft PR. Release PR #216 is now 0.6.0 and
+stays open on purpose: it ships Stage 5 at #211.
 
 - **Shipped (about 40 PRs, #110 to #201):** the content model and 2D map (4a), the lazy 3D scene,
   picking, labels, packets, and glides (4b, 4c), the concept as the design (ADR 0007: P1 to P7, the
@@ -32,9 +33,10 @@ PR #216 is now 0.6.0 and stays open on purpose: it ships Stage 5 at #211.
 
 ## Next steps
 
-1. Task 8 (#208): fade the panel view (150ms), slide up the phone window (16px, 200ms, instant close),
-   and fade the terminal result (150ms), all inside the reduced-motion query. Then share cards #209,
-   #210 (5e), sign-off #211 (5f).
+1. Task 9 (#209): `pnpm og` renders a 1200x630 card for home, each project, and each update from the
+   fixtures-only template; cards and `public/og/manifest.json` are committed and a static test fails
+   naming `pnpm og` when one is missing or stale. Then Task 10 (#210, per-page `og:image`), sign-off
+   #211 (5f).
 2. Stage 6: #152 to #155, behind `chaosMode`.
 3. Carried over: sitemap, share card, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
@@ -62,7 +64,13 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   Check WebGL2 before resizing a loading page (CI Firefox hung in `setViewportSize`, #221).
   An opacity fade running on `/` as a page transition captures it stalled CI's WebKit (#208): in-page
   fades need the islands' `data-motion` (set on hydration), so the first paint never animates. A flake
-  that CI shows rarely reproduces here with `--repeat-each=40 --workers=8 --retries=0`.
+  that CI shows rarely reproduces here with `--repeat-each=40 --workers=8 --retries=0`: compare main the
+  same way before blaming a change. The global reduced-motion rule clamps durations to 0.01ms, so tests
+  read "none" as under 1ms. Before calling CI green, read the "flaky" lines in every e2e job log.
+  Share cards (#209): `pnpm og` builds `dist-og`, screenshots each card, and deletes it; output is
+  byte-stable, so a rerun with no source change leaves no diff. Rerun it after editing a project, an
+  update, or the profile; bump `TEMPLATE_VERSION` in `lib/seo/og.ts` when the template changes. Inter's
+  glyphs overshoot a 1.1 line height by about 3px, so the e2e allows under half a line of slack.
 - **Builds:** `dist` is production, dashboard included; `@dashboard` e2e needs `PUBLIC_ENABLED_FLAGS=fixtures`
   (`tests/e2e/CLAUDE.md`). Release smoke checks out the deployed tag (ADR 0009). Delete any extra dist
   folder before `pnpm check` (Prettier scans it).
@@ -90,7 +98,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 ## Known issues
 
 - Locally, WebKit's process rarely dies in no-JS tests (#176). Real iOS Safari is untested.
-- Dependabot alert 2 (critical, dev only): cross-spawn; Renovate's #138 fixes it.
+- Dependabot reports 4 alerts on main (2026-12-09). Alert 2 (critical, dev only) is cross-spawn;
+  Renovate's #138 fixes it. The other 3 are not triaged yet.
 - CI's WebKit rarely reveals a page without its transition ("comes back" at 320 and "mid-boot" at
   1280 retried once on #222). Locally under load: 2 of 360 here, 0 of 330 on main, same reveal timing;
   none of #222's fades run then. Left as is (2026-12-09); relaxing the WebKit check is the fallback.
