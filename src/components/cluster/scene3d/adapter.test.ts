@@ -98,6 +98,7 @@ function setup({ pending = true } = {}) {
   });
   const link = connectScene(objects, {
     stores: { selection, filter, game },
+    podSizes: new Map(),
     podMaterial,
     palette: {
       selected: SELECTED,
@@ -262,6 +263,7 @@ describe('connectScene step', () => {
         ['web', 'acme'],
       ]),
       podSkills: new Map([['api', ['go']]]),
+      podSizes: new Map(),
       podMaterial: () => materials.running,
       invalidate: vi.fn(),
     });
@@ -416,6 +418,40 @@ describe('connectScene game state (#238)', () => {
     game.set(crash('api', 1));
     link.step(8050, true);
     expect(api.scale.x).toBe(1);
+  });
+
+  it('keeps every pod at its own size when it connects mid-boot, while the pods are still flat', () => {
+    // The boot (boot.ts) grows each pod from 0 to its size; the scene connects before it does.
+    const { objects } = fakeScene();
+    for (const mesh of objects.pods.values()) mesh.scale.setScalar(0);
+    const link = connectScene(objects, {
+      stores: { selection: atom(), filter: atom(), game: atom(emptyGame()) },
+      palette: {
+        selected: SELECTED,
+        accent: ACCENT,
+        edgeSelected: EDGE_SELECTED,
+        componentSelected: ACCENT,
+        lit: LIT,
+      },
+      podNodes: new Map([['api', 'acme']]),
+      podSkills: new Map(),
+      podSizes: new Map([
+        ['api', 1],
+        ['web', 0.8],
+      ]),
+      podMaterial: () => new MeshStandardMaterial(),
+      invalidate: vi.fn(),
+    });
+    // The boot ends: every pod has its size again. A click wakes the loop, and nothing may shrink.
+    const api = objects.pods.get('api');
+    const web = objects.pods.get('web');
+    api?.scale.setScalar(1);
+    web?.scale.setScalar(0.8);
+    link.step(0, false);
+    link.step(16, false);
+    expect([api?.scale.x, web?.scale.x]).toEqual([1, 0.8]);
+    link.stop();
+    expect([api?.scale.x, web?.scale.x]).toEqual([1, 0.8]);
   });
 
   it('starts a fresh time step when the loop wakes from sleep', () => {

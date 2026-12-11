@@ -63,6 +63,11 @@ interface Options {
   podNodes: ReadonlyMap<string, string | undefined>;
   /** Lowercased skills per pod slug, as the map's `data-skills`. */
   podSkills: ReadonlyMap<string, readonly string[]>;
+  /**
+   * Each pod's own size (the layout's). Not read from the meshes: the boot connects the scene while it
+   * holds every pod flat, so their scale then is 0.
+   */
+  podSizes: ReadonlyMap<string, number>;
   /** The scene's shared material for a pod in a game phase (`buildScene`'s `podMaterial`). */
   podMaterial: (slug: string, phase: PodPhase) => Material;
   invalidate: () => void;
@@ -81,7 +86,10 @@ export interface SceneLink {
 const edgeOf = (parent: Group | Mesh) =>
   parent.children.find((child): child is LineSegments => child instanceof LineSegments);
 
-function targets(objects: Pick<SceneObjects, 'nodes' | 'components' | 'pods' | 'markers'>) {
+function targets(
+  objects: Pick<SceneObjects, 'nodes' | 'components' | 'pods' | 'markers'>,
+  podSizes: ReadonlyMap<string, number>,
+) {
   const found = new Map<string, Target>();
   const add = (key: string, kind: Kind, body: Mesh | undefined, edge: LineSegments | undefined) => {
     if (!body) return;
@@ -94,7 +102,7 @@ function targets(objects: Pick<SceneObjects, 'nodes' | 'components' | 'pods' | '
         edge: edge?.material as Material,
         castShadow: body.castShadow,
         y: body.position.y,
-        scale: body.scale.x,
+        scale: (kind === 'pod' ? podSizes.get(key.slice('pod:'.length)) : undefined) ?? body.scale.x,
       },
       home: body.material as Material,
       size: 1,
@@ -121,11 +129,12 @@ export function connectScene(
     palette,
     podNodes,
     podSkills,
+    podSizes,
     podMaterial,
     invalidate,
   }: Options,
 ): SceneLink {
-  const all = targets(objects);
+  const all = targets(objects, podSizes);
   const made = new Map<string, Material>();
   let selected: string | undefined;
   let focused: string | undefined;

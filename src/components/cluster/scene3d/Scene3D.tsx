@@ -328,6 +328,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const link = connectScene(objects, {
         palette,
         podNodes: new Map(layout.pods.map((pod) => [pod.slug, pod.node])),
+        podSizes: new Map(layout.pods.map((pod) => [pod.slug, pod.size])),
         podMaterial: (slug, phase) =>
           objects.podMaterial(phase, layout.pods.find((pod) => pod.slug === slug)?.faded ?? false),
         podSkills: new Map(

@@ -92,6 +92,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   Startup code must not import `lib/scene/layout.ts` (the scene and the build's): one import put it in
   a shared startup chunk, +3.3 KB on the island (#238). Clone slots live in `lib/scene/clones.ts`.
   3D clones come with Task 5 (#153); `__game.seed` with Task 3 (#154).
+  The boot shrinks every object to 0 before the adapter connects, so the adapter takes pod sizes from
+  the layout (`podSizes`), never from the meshes (#242: pods vanished on a click after the boot).
   `PodPhase` has three game phases; content produces `ContentPhase` only. Sequencer tests stub `matchMedia`
   for reduced motion, and `actAsync` takes a void function, so wrap `play` as `void play(...)`.
 - **Prettier:** it loops on a markdown list item whose inline code span breaks across two lines (each
@@ -101,7 +103,7 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   folder before `pnpm check` (Prettier scans it).
 - **E2e:** conventions and flaky-test fixes live in `tests/e2e/CLAUDE.md`. Force 2D with the `webgl: false`
   fixture; deleting `WebGL2RenderingContext` alone still loads the scene.
-- **Budget:** island 31953 (measured 29960 after #238); 3D scene 158720 (measured 158273 after #238, 447 bytes left); 3D room
+- **Budget:** island 31953 (measured 29962 after #238); 3D scene 158720 (measured 158302 after #238, 418 bytes left); 3D room
   1180 (measured 1073). Three.js classes the room uses count in the scene chunk, so it avoids new ones.
   One interior loader only (`registry.ts` `interior`): Vite adds preload bytes per call site. Scene-only
   code stays out of `run.ts` and `terminal.ts`.
