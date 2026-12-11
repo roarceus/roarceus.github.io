@@ -1,10 +1,13 @@
 import { useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
 
 import { chip } from '@/components/ui/recipes';
+import type { PodPhase } from '@/lib/content/cluster';
 import type { SceneObject } from '@/lib/scene/objects';
 
 interface Props {
   objects: readonly SceneObject[];
+  /** The game's phase by pod slug (#238): a pod's details start with its phase, which this replaces. */
+  phases?: Readonly<Record<string, PodPhase>>;
   /** The object whose button has focus, or undefined once focus leaves the list. */
   onFocus: (key: string | undefined) => void;
   onRun: (command: string) => void;
@@ -16,7 +19,11 @@ interface Props {
  * the top of the scene. One Tab stop (a toolbar with a roving tabindex), so tabbing past the scene costs
  * one press; the arrow keys, Home, and End move inside it. Enter runs the object's command.
  */
-export function ObjectList({ objects, onFocus, onRun }: Props) {
+export function ObjectList({ objects, phases = {}, onFocus, onRun }: Props) {
+  const detail = ({ key, detail }: SceneObject) => {
+    const phase = key.startsWith('pod:') ? phases[key.slice('pod:'.length)] : undefined;
+    return phase === undefined ? detail : detail?.replace(/^\w+/, phase);
+  };
   const [current, setCurrent] = useState(0);
   const buttonsRef = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -54,7 +61,7 @@ export function ObjectList({ objects, onFocus, onRun }: Props) {
           tabIndex={index === current ? 0 : -1}
           data-object={object.key}
           // Starts with the visible text, so speech input can say what it sees (WCAG 2.5.3).
-          aria-label={object.detail === undefined ? undefined : `${object.name}, ${object.detail}`}
+          aria-label={object.detail === undefined ? undefined : `${object.name}, ${String(detail(object))}`}
           className={`${chip()} shrink-0`}
           onFocus={(event) => {
             setCurrent(index);

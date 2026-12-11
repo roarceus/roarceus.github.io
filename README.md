@@ -21,7 +21,8 @@ built from our concept (`docs/concepts/cluster-3d-concept.html`, the design from
 [ADR 0007](docs/adr/0007-concept-is-the-design.md)); [ADR 0009](docs/adr/0009-cluster-on-by-default.md)
 turned it on in production. Stage 6 (the game layer) is in progress behind the `chaosMode` flag: its
 [design](docs/plans/stage-6-design.md) and [plan](docs/plans/stage-6.md) are approved, and game state is
-a runtime overlay on the snapshot ([ADR 0011](docs/adr/0011-game-state-overlay.md)). Progress:
+a runtime overlay on the snapshot ([ADR 0011](docs/adr/0011-game-state-overlay.md)) that the
+terminal, the panel, both maps, and the 3D scene all show. Progress:
 [`docs/STATUS.md`](docs/STATUS.md), the [project board](https://github.com/users/roarceus/projects/1), and the [changelog](CHANGELOG.md) (from
 v0.1.0).
 
@@ -208,6 +209,8 @@ flowchart LR
   stores --> terminal["Terminal island<br/>output, paging"]
   stores --> panel["DetailPanel island<br/>details, contact form"]
   stores --> adapter["scene3d/adapter.ts<br/>the only bridge to three.js"]
+  live --> adapter
+  live --> maps["2D maps<br/>map-sync.ts"]
 ```
 
 `lib/` never imports React, Astro, three.js, or UI code (enforced by ESLint and dependency-cruiser), so

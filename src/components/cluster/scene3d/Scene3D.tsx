@@ -15,6 +15,7 @@ import { HEARTBEAT, heartbeats, packetPlan, routeOf } from '@/lib/scene/packets'
 import { ROOM_VIEW } from '@/lib/scene/room';
 import { $boot, bootSeen, skipBoot, startBoot } from '@/lib/state/boot';
 import { readRunParam } from '@/lib/state/deep-link';
+import { $game } from '@/lib/state/game';
 import { $reducedMotion } from '@/lib/state/motion';
 import { $panel, keepsCamera } from '@/lib/state/panel';
 import { $lastRun, runCommand } from '@/lib/state/run';
@@ -125,6 +126,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
   const boot = useStore($boot);
   const selection = useStore($selection);
   const insidePod = useStore($insidePod);
+  const game = useStore($game);
   // Pods with a node, as the panel's Step inside; never from inside one.
   const stepInto =
     scene && insidePod === undefined && selection?.kind === 'pod'
@@ -326,6 +328,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const link = connectScene(objects, {
         palette,
         podNodes: new Map(layout.pods.map((pod) => [pod.slug, pod.node])),
+        podMaterial: (slug, phase) =>
+          objects.podMaterial(phase, layout.pods.find((pod) => pod.slug === slug)?.faded ?? false),
         podSkills: new Map(
           data.projects.map((project) => [project.slug, project.tech.map((skill) => skill.toLowerCase())]),
         ),
@@ -862,6 +866,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         >
           <ObjectList
             objects={objects}
+            phases={Object.fromEntries(Object.entries(game.pods).map(([slug, pod]) => [slug, pod.phase]))}
             onFocus={(key) => focusRef.current?.(key)}
             onRun={(command) => void runCommand(command, 'link')}
           />

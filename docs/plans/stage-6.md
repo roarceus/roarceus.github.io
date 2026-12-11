@@ -63,6 +63,9 @@ one issue per task (below); this plan is #226.
 Split in two PRs (2026-12-10): #227 is the overlay, the generator, the sequencer, `run.ts`, and the
 terminal and panel reading `$liveSnapshot` (`withGame` over the snapshot), with ADR 0011 (Steps 1 to 3,
 plus Step 4's `get pods` READY). #238 is the rest of Step 4 (scene, 2D map, pill) and Steps 5 and 6.
+#238 is in two PRs too (2026-12-10, over 500 lines): the first renders game state in the scene and on
+the 2D map (Step 4 but the pill); the second adds the pill, `__game`, CI's `fixtures,chaosMode` build,
+and `game.spec.ts` (Step 4's pill, Steps 5 and 6).
 `GameAction`, the `game` field on results, and its `play` call in `run.ts` land with Task 2, the first command that
 returns an action: until then nothing would build its steps.
 
@@ -141,7 +144,8 @@ the loader `loadGame(): Promise<GameCommands>`, which Tasks 3 to 7 add to.
 ### Task 3: chaos start (#154)
 
 **Files:** Create `src/lib/commands/game/chaos.ts` (+ test); modify `src/lib/game/random.ts`
-(`pickChaosTarget`), `steps.ts`, `game.spec.ts`.
+(`pickChaosTarget`), `steps.ts`, `game.spec.ts`, and `src/components/terminal/game-hook.ts`
+(`__game.seed(n)`, moved here from #238: nothing read the generator before `chaos start`).
 
 **Interfaces:** Produces `pickChaosTarget(s: ClusterSnapshot, g: GameState, rng: () => number): string
 | undefined` (candidates: pods on Ready nodes, clones included, not CrashLoopBackOff, sorted by slug).
@@ -178,7 +182,10 @@ original and all its clones).
 
 **Files:** Create `src/lib/commands/game/scale.ts` (+ test); modify `steps.ts`, `interior.ts` (clone
 refusal), `panel.ts` and `DetailPanel.tsx` (`scale to 3`; no game buttons or Step inside on clones),
-`map-sync.ts`, `game.spec.ts`, `src/lib/scene/layout.test.ts`.
+`map-sync.ts`, `game.spec.ts`, `src/lib/scene/layout.test.ts`, and the 3D clones in
+`scene3d/adapter.ts` (moved here from #238: `scale` is the first thing that makes clones; place them on
+`cloneSlots` from `lib/scene/clones.ts` and the node `slots` from `layout.ts`, as the 2D map does). Clones only go on Ready nodes: a cordoned
+era's 12 slots reach past its platform.
 
 **Interfaces:** Produces `scaleSteps(s: ClusterSnapshot, g: GameState, slug: string, n: number):
 Step[]`.

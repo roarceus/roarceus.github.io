@@ -394,3 +394,37 @@ describe('sceneLayout edge cases', () => {
     expect(sceneLayout(snapshot([])).nodes).toEqual([]);
   });
 });
+
+describe('free slots for clones (stage-6 #238)', () => {
+  it('gives each node slots for max(12, count) pods, its own pods on the first ones', () => {
+    const layout = sceneLayout(snapshot([...TODAY, node('huge', 20)]));
+    for (const each of layout.nodes) {
+      const own = layout.pods.filter((pod) => pod.node === each.name);
+      expect(each.slots).toHaveLength(Math.max(12, own.length));
+      own.forEach((pod, i) => {
+        expect(each.slots[i]).toEqual(pod.position);
+      });
+    }
+  });
+
+  it('keeps every slot of a live node on its platform, so a full node fits without growing', () => {
+    for (const count of [0, 1, 5, 12]) {
+      const layout = sceneLayout(snapshot([node('live', count)]));
+      const [live] = layout.nodes;
+      if (!live) throw new Error('live');
+      expect(live.radius).toBe(4.2);
+      for (const slot of live.slots) {
+        const reach = Math.hypot(slot[0] - live.position[0], slot[2] - live.position[2]) + 0.75;
+        expect(reach).toBeLessThan(live.radius * Math.cos(Math.PI / 6));
+      }
+    }
+  });
+
+  it('gives a past era 12 slots too, at its own pod size (its radius is pinned above)', () => {
+    const past = sceneLayout(snapshot()).nodes.find((each) => each.cordoned);
+    const [first, second] = past?.slots ?? [];
+    expect(past?.slots).toHaveLength(12);
+    if (!first || !second) throw new Error('slots');
+    expect(Math.hypot(first[0] - second[0], first[2] - second[2])).toBeCloseTo(1.4 * 0.8);
+  });
+});

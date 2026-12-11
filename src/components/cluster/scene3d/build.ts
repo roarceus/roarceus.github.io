@@ -23,6 +23,7 @@ import {
   Vector3,
 } from 'three';
 
+import type { PodPhase } from '@/lib/content/cluster';
 import type { SceneLayout, Vec3 } from '@/lib/scene/layout';
 
 import type { Palette } from './palette';
@@ -52,6 +53,8 @@ export interface SceneObjects {
   pods: Map<string, Mesh>;
   /** Keyed `certificate:<id>` and `achievement:<id>`, like the map's `data-object`. */
   markers: Map<string, Mesh>;
+  /** The shared material for a pod in a phase, faded on a cordoned node (the game's phases too). */
+  podMaterial: (phase: PodPhase, faded: boolean) => MeshStandardMaterial;
   links: Line[];
   /** Points the camera must keep in view (platform corners, tops of things). */
   extent: Vec3[];
@@ -107,12 +110,20 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     podEdge: own(new LineBasicMaterial({ color: palette.podEdge, transparent: true, opacity: 0.6 })),
   };
   const podMaterials = new Map<string, MeshStandardMaterial>();
-  const podMaterial = (phase: string, faded: boolean) => {
-    const key = `${phase}/${String(faded)}`;
+  // The concept's status colors; the game's phases share them (stage-6 design §5).
+  const phaseColor: Record<PodPhase, string> = {
+    Running: palette.running,
+    Pending: palette.pending,
+    ContainerCreating: palette.pending,
+    Completed: palette.completed,
+    Terminating: palette.failed,
+    CrashLoopBackOff: palette.failed,
+  };
+  const podMaterial = (phase: PodPhase, faded: boolean) => {
+    const color = phaseColor[phase];
+    const key = `${color}/${String(faded)}`;
     let found = podMaterials.get(key);
     if (!found) {
-      const color =
-        phase === 'Running' ? palette.running : phase === 'Pending' ? palette.pending : palette.completed;
       found = standard(color, { roughness: 0.55, ...(faded ? { opacity: FADED } : {}) });
       podMaterials.set(key, found);
     }
@@ -259,6 +270,7 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     components,
     pods,
     markers,
+    podMaterial,
     links,
     extent,
     dispose: () => {

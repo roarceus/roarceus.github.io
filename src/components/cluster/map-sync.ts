@@ -1,10 +1,15 @@
+import type { PodPhase } from '@/lib/content/cluster';
+import type { ClusterSnapshot } from '@/lib/content/snapshot';
+import { cloneSlots, type ClonePlaces } from '@/lib/scene/clones';
+import { $game, $liveSnapshot } from '@/lib/state/game';
 import { $insidePod, $sceneFilter } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
 
 /**
  * Keeps the 2D map in step with the stores (design doc stage-4 §5): marks the selected object, dims
  * the pods a skill filter leaves out, and swaps the cluster for the pod's room while the terminal is
- * inside one. Clicks need no code here; every object is an `a[data-run]` that
+ * inside one, and shows the game (#238): each pod's phase and size, and clones on their node's free slots.
+ * Clicks need no code here; every object is an `a[data-run]` that
  * the page's delegated listener runs. Returns a function that stops it.
  */
 
@@ -69,6 +74,112 @@ function room(root: Element, slug: string | undefined, left: string | undefined)
   }
 }
 
+const PHASES: readonly PodPhase[] = [
+  'Running',
+  'Pending',
+  'Completed',
+  'ContainerCreating',
+  'Terminating',
+  'CrashLoopBackOff',
+];
+const podsOf = (root: Element) => [...root.querySelectorAll<HTMLElement>('[data-object^="pod:"]')];
+const point = (value: string | undefined) => value?.split(',').map(Number) ?? [];
+
+/** The pod's phase in its `data-phase` and in its link's name (the color is never the only sign). */
+function phase(el: HTMLElement, next: PodPhase): void {
+  const was = PHASES.find((name) => name.toLowerCase() === el.dataset.phase);
+  el.dataset.phase = next.toLowerCase();
+  const label = el.getAttribute('aria-label');
+  if (was && was !== next && label) {
+    el.setAttribute('aria-label', label.replace(new RegExp(`, ${was}(?=,|$)`), `, ${next}`));
+  }
+}
+
+/**
+ * A clone is a copy of its pod's link under its own name, moved onto its node's free slot (the node's
+ * `data-slots`, in the map's units). It goes after its pod and the clones before it, so tab order
+ * follows the cluster's list.
+ */
+function addClone(
+  root: Element,
+  slug: string,
+  cloneOf: string,
+  node: string,
+  slot: number,
+): HTMLElement | undefined {
+  const pod = root.querySelector<HTMLElement>(`[data-object="pod:${cloneOf}"]`);
+  const to = point(
+    root.querySelector<HTMLElement>(`[data-object="node:${node}"]`)?.dataset.slots?.split(' ')[slot],
+  );
+  const [fx = 0, fy = 0] = point(pod?.dataset.at);
+  const [tx, ty] = to;
+  if (!pod || tx === undefined || ty === undefined) return undefined;
+  const clone = pod.cloneNode(true) as HTMLElement;
+  // Only the pod's own name changes, never a tech or node name that holds the same letters. The href
+  // stays: a clone has no plain-view entry, so without JavaScript it links to its pod's.
+  clone.dataset.object = `pod:${slug}`;
+  const run = clone.dataset.run;
+  if (run?.endsWith(` ${cloneOf}`)) clone.dataset.run = `${run.slice(0, -cloneOf.length)}${slug}`;
+  const label = clone.getAttribute('aria-label');
+  if (label) clone.setAttribute('aria-label', label.replace(`pod ${cloneOf}`, `pod ${slug}`));
+  const walker = document.createTreeWalker(clone, NodeFilter.SHOW_TEXT);
+  for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+    if (text.textContent === cloneOf) text.textContent = slug;
+  }
+  clone.removeAttribute('data-selected');
+  clone.removeAttribute('aria-current');
+  clone.dataset.clone = '';
+  clone.setAttribute('transform', `translate(${String(tx - fx)} ${String(ty - fy)})`);
+  const mine = (key = '') => key === `pod:${cloneOf}` || /^-r\d+$/.test(key.slice(`pod:${cloneOf}`.length));
+  const after =
+    podsOf(root)
+      .filter((el) => el.dataset.object?.startsWith(`pod:${cloneOf}`) && mine(el.dataset.object))
+      .at(-1) ?? pod;
+  after.after(clone);
+  return clone;
+}
+
+/**
+ * Phases, sizes, and clones as the game has them, with the clones' slots from the last time (`places`,
+ * updated here) so a clone never moves; returns whether the clones changed.
+ */
+function play(root: Element, live: ClusterSnapshot, places: ClonePlaces): boolean {
+  const slots = cloneSlots(live, places);
+  let changed = false;
+  for (const el of podsOf(root)) {
+    const slug = el.dataset.object?.slice('pod:'.length) ?? '';
+    if (el.hasAttribute('data-clone') && !slots.has(slug)) {
+      el.remove();
+      changed = true;
+    }
+  }
+  for (const [slug, { node, slot, cloneOf }] of slots) {
+    if (root.querySelector(`[data-object="pod:${slug}"]`)) continue;
+    changed = addClone(root, slug, cloneOf, node, slot) !== undefined || changed;
+  }
+  const phases = new Map(live.projects.map((project) => [project.slug, project.phase]));
+  const sizes = $game.get().pods;
+  for (const el of podsOf(root)) {
+    const slug = el.dataset.object?.slice('pod:'.length) ?? '';
+    const next = phases.get(slug);
+    if (next) phase(el, next);
+    const size = sizes[slug]?.size;
+    if (size === undefined || size === 1) el.style.removeProperty('--size');
+    else el.style.setProperty('--size', String(size));
+  }
+  // Only the clones drawn keep their slot: one that had nowhere to go gets a free one next time.
+  places.clear();
+  for (const [slug, place] of slots) {
+    if (root.querySelector(`[data-object="pod:${slug}"]`)) places.set(slug, place);
+  }
+  // Inside a pod, the room takes the pod's color (#190), so it follows the game too.
+  const box = root.querySelector<HTMLElement>('[data-room]');
+  const inside = $insidePod.get();
+  const shown = inside && root.querySelector<HTMLElement>(`[data-object="pod:${inside}"]`)?.dataset.phase;
+  if (box && shown) box.dataset.phase = shown;
+  return changed;
+}
+
 /**
  * Labels keep one on-screen size however large the map draws: `--u` is scene units per CSS pixel, and
  * the label styles multiply their pixel sizes by it. Runs on each resize and each change of view.
@@ -81,11 +192,23 @@ const labelSizer = (root: Element) => () => {
 };
 
 export function startMapSync(root: Element): () => void {
-  const stopSelection = $selection.subscribe((selection) => {
-    select(root, selection && `${selection.kind}:${selection.name}`);
+  const selected = () => {
+    const selection = $selection.get();
+    return selection && `${selection.kind}:${selection.name}`;
+  };
+  const stopSelection = $selection.subscribe(() => {
+    select(root, selected());
   });
   const stopFilter = $sceneFilter.subscribe((value) => {
     filter(root, value?.skill);
+  });
+  // New clones take the marks the other pods have.
+  const places: ClonePlaces = new Map();
+  const stopGame = $liveSnapshot.subscribe((live) => {
+    if (live && play(root, live, places)) {
+      select(root, selected());
+      filter(root, $sceneFilter.get()?.skill);
+    }
   });
   const size = labelSizer(root);
   let last: string | undefined;
@@ -99,6 +222,7 @@ export function startMapSync(root: Element): () => void {
   return () => {
     stopSelection();
     stopFilter();
+    stopGame();
     stopRoom();
     observer?.disconnect();
   };

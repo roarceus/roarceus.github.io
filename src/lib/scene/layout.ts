@@ -12,7 +12,15 @@ export type Vec3 = readonly [number, number, number];
 type Shape = 'prism' | 'cylinder' | 'octahedron' | 'torus';
 
 export interface SceneLayout {
-  nodes: { name: string; position: Vec3; radius: number; cordoned: boolean; kubelet: Vec3 }[];
+  nodes: {
+    name: string;
+    position: Vec3;
+    radius: number;
+    cordoned: boolean;
+    kubelet: Vec3;
+    /** Pod centers for `max(12, count)` pods: its own pods on the first ones, clones on the rest. */
+    slots: Vec3[];
+  }[];
   controlPlane: {
     position: Vec3;
     radius: number;
@@ -180,11 +188,17 @@ function markerSpot(
   return vec(best?.x ?? center.x, 0.8, best?.z ?? center.z);
 }
 
-/** The platform radius that fits `count` pods inside its inscribed circle. */
+/** A node holds at most this many pods with the game's clones (stage-6 plan), so slots go this far. */
+const SLOTS = 12;
+
+/**
+ * The platform radius that fits `count` pods inside its inscribed circle, and slots for at least
+ * `SLOTS` pods: the radius follows the pods, so free slots never grow a platform.
+ */
 function platform(count: number, cordoned: boolean) {
   const size = cordoned ? POD_SIZE.cordoned : POD_SIZE.live;
-  const slots = hexSlots(count, SPACING * size);
-  const reach = Math.max(0, ...slots.map(([x, z]) => Math.hypot(x, z))) + size * 0.75;
+  const slots = hexSlots(Math.max(SLOTS, count), SPACING * size);
+  const reach = Math.max(0, ...slots.slice(0, count).map(([x, z]) => Math.hypot(x, z))) + size * 0.75;
   const radius = Math.max(
     cordoned ? MIN_RADIUS.cordoned : MIN_RADIUS.live,
     reach / Math.cos(Math.PI / 6) + 0.4,
@@ -314,6 +328,7 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement 
       radius,
       cordoned: node.cordoned,
       kubelet: vec(x - (x / reach) * inward, 0.6, z - (z / reach) * inward),
+      slots: slots.map(([dx, dz]) => vec(x + dx, PLATFORM_TOP + size / 2, z + dz)),
     });
     layout.labels.push({
       id: `node/${node.name}`,
