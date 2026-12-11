@@ -512,7 +512,8 @@ export function DetailPanel({ initial, base }: Props) {
   const live = hydrated && target && data ? panelView(data, target) : undefined;
   const selected = live ?? initial;
   // Phones: the window is where output goes, so once a command runs (not the entry shown with the
-  // page) it shows that result; a describe or a list (`get nodes`) shows its view instead.
+  // page) it shows that result; a describe or a list (`get nodes`) shows its view instead. A game command
+  // shows its lines though it opened its pod's panel (stage-6 design §5): `chaos start` prints no others.
   const last = entries.at(-1);
   // What the contact form prints shows under its button, so it never swaps the form away. It's output like
   // any other once the window shows something else (the visitor moved on while it was sending).
@@ -523,7 +524,7 @@ export function DetailPanel({ initial, base }: Props) {
     last.source !== 'page' &&
     !underForm &&
     last.result.kind !== 'detail' &&
-    last.id !== panel?.id &&
+    (last.id !== panel?.id || last.result.game !== undefined) &&
     // `cluster-info` shows the about view itself, not its lines.
     !(last.result.kind === 'lines' && last.result.about);
   const result = hydrated && !desk && shown ? last : undefined;

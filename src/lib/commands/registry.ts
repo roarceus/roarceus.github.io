@@ -47,6 +47,13 @@ const gameCommands: Command[] = isEnabled('chaosMode')
               ? (ctx.snapshot?.projects.map(({ slug }) => slug) ?? [])
               : [],
       },
+      {
+        verb: 'chaos',
+        readOnly: false,
+        needsData: true,
+        run: async (cmd, ctx) => (await game()).chaos(cmd, ctx),
+        complete: (args) => (args.length === 1 ? ['start'] : []),
+      },
     ]
   : [];
 

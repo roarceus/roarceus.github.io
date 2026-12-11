@@ -55,3 +55,12 @@ export function deleteSteps(snapshot: ClusterSnapshot, slug: string): Step[] {
     },
   ];
 }
+
+/**
+ * `chaos start` (inventory §6): the camera glides to the pod and it goes CrashLoopBackOff (red, shaking
+ * while motion is allowed). Nothing waits: the pill and `get pods` follow the game's state.
+ */
+export const chaosSteps = (slug: string): Step[] => [
+  { kind: 'select', selection: { kind: 'pod', name: slug } },
+  { kind: 'phase', slug, phase: 'CrashLoopBackOff' },
+];

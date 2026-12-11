@@ -133,7 +133,13 @@ describe('connectScene selection', () => {
   it('selects nothing until something is selected (the about panel)', () => {
     const { node, materials, link } = setup();
     expect((node('acme').children[0] as Mesh).material).toBe(materials.platform);
-    expect(link.state()).toEqual({ selected: undefined, focused: undefined, dimmed: [], lit: [] });
+    expect(link.state()).toEqual({
+      selected: undefined,
+      focused: undefined,
+      dimmed: [],
+      lit: [],
+      rocking: [],
+    });
   });
 
   it('selects a node, and clears it again when the selection clears', () => {
@@ -481,8 +487,10 @@ describe('connectScene game state (#238)', () => {
     game.set(crash('api'));
     link.step(400, false);
     expect(api.rotation.z).toBeCloseTo(Math.sin(400 / 90) * 0.12);
+    expect(link.state().rocking).toEqual(['pod:api']);
     link.step(400, true);
     expect(api.rotation.z).toBe(0);
+    expect(link.state().rocking).toEqual([]);
     game.set(emptyGame());
     link.step(800, false);
     expect(api.rotation.z).toBe(0);
