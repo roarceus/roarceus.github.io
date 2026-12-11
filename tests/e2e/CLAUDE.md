@@ -13,6 +13,8 @@
   matches too. Playwright's `getByRole` matches substrings, so pass `exact: true`.
 - Call `finishLoading(page)` before leaving the dashboard. There are two 2D maps (wide and upright), so
   locators need `:visible`.
+- Run axe only after `fadesDone(page)` (`game.spec.ts`) whenever new output just printed: CI's WebKit
+  once read the final lines mid-fade (contrast 1.24, #246). It waits at most 10 s.
 - axe waits on timers, so it hangs on a paused `page.clock`: check axe mid-sequence on a real clock
   (delete pod's Terminating lasts about 3.4 s), and pause only for state checks (#152).
 - WebKit's Tab skips links (on Windows Alt+Tab too): check a link's `tabIndex` there, Tab elsewhere.
