@@ -11,11 +11,11 @@ import { labelItems, labelSpots } from '@/lib/scene/labels';
 import { sceneLayout, type SceneLayout, type Vec3 } from '@/lib/scene/layout';
 import { createClock } from '@/lib/scene/motion';
 import { objectCommand, sceneObjects, type SceneObject } from '@/lib/scene/objects';
-import { HEARTBEAT, heartbeats, packetPlan, routeOf } from '@/lib/scene/packets';
+import { HEARTBEAT, heartbeats, packetPlan, routeOf, type Route } from '@/lib/scene/packets';
 import { ROOM_VIEW } from '@/lib/scene/room';
 import { $boot, bootSeen, skipBoot, startBoot } from '@/lib/state/boot';
 import { readRunParam } from '@/lib/state/deep-link';
-import { $game } from '@/lib/state/game';
+import { $game, $gameRoute } from '@/lib/state/game';
 import { $reducedMotion } from '@/lib/state/motion';
 import { $panel, keepsCamera } from '@/lib/state/panel';
 import { $lastRun, runCommand } from '@/lib/state/run';
@@ -132,7 +132,17 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
     scene && insidePod === undefined && selection?.kind === 'pod'
       ? scene.layout.pods.find((pod) => pod.slug === selection.name && pod.node !== undefined)?.slug
       : undefined;
-  const clusterLabels = useMemo(() => (scene ? labelItems(scene.layout, scene) : []), [scene]);
+  // A pod's label shows its live phase: the game's over the snapshot's (ADR 0011).
+  const clusterLabels = useMemo(
+    () =>
+      scene
+        ? labelItems(scene.layout, scene).map((item) => {
+            const phase = game.pods[item.key.slice(4)]?.phase;
+            return item.phase !== undefined && phase !== undefined ? { ...item, phase } : item;
+          })
+        : [],
+    [scene, game],
+  );
   const labels = roomLabels ?? clusterLabels;
   const onLabelsLayout = useCallback(() => invalidateRef.current?.(), []);
 
@@ -467,10 +477,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       };
       const stopFollow = $selection.listen(follow);
       const packets = createPackets(objects.scene, clock, palette);
-      // The store fires on each new run, never for the current one.
-      const stopRuns = $lastRun.listen((run) => {
+      const fly = (route: Route) => {
         // Inside a pod the cluster hides, and so would its packets.
-        if (!run || $reducedMotion.get() || room) return;
+        if ($reducedMotion.get() || room) return;
         // kubectl is the bottom of the view, toward the terminal; with a glide running, of the view it
         // ends on.
         let view: PerspectiveCamera = camera;
@@ -480,8 +489,15 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           view.lookAt(heading.target);
           view.updateMatrixWorld();
         }
-        packets.send(packetPlan(layout, routeOf(run.request, data), viewBottom(view)));
+        packets.send(packetPlan(layout, route, viewBottom(view)));
         loop.invalidate();
+      };
+      // The stores fire on each new run or game route, never for the current one.
+      const stopRuns = $lastRun.listen((run) => {
+        if (run) fly(routeOf(run.request, data));
+      });
+      const stopGameRoutes = $gameRoute.listen((next) => {
+        if (next) fly(next.route);
       });
       // One kubelet at a time, only while the tab shows and the last one has landed, so none pile up.
       const beats = heartbeats(layout);
@@ -746,6 +762,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         stopHome();
         stopReduced();
         stopRuns();
+        stopGameRoutes();
         clearInterval(beating);
         packets.dispose();
         stopGlide();

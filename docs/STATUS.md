@@ -94,7 +94,9 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 - **Game (ADR 0011):** read pods through `$liveSnapshot` (snapshot plus game overlay), never `$snapshot`.
   Startup code must not import `lib/scene/layout.ts` (the scene and the build's): one import put it in
   a shared startup chunk, +3.3 KB on the island (#238). Clone slots live in `lib/scene/clones.ts`.
-  3D clones come with Task 5 (#153); `__game.seed` with Task 3 (#154).
+  3D clones come with Task 5 (#153); `__game.seed` with Task 3 (#154). The scene's floating pod
+  labels read the game's phase too (#244). Under reduced motion both `delete pod` groups land in one
+  tick, so the live region says only the final lines' summary (they repeat the first line).
   The boot shrinks every object to 0 before the adapter connects, so the adapter takes pod sizes from
   the layout (`podSizes`), never from the meshes (#242: pods vanished on a click after the boot).
   `PodPhase` has three game phases; content produces `ContentPhase` only. Sequencer tests stub `matchMedia`
@@ -106,9 +108,9 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   folder before `pnpm check` (Prettier scans it).
 - **E2e:** conventions and flaky-test fixes live in `tests/e2e/CLAUDE.md`. Force 2D with the `webgl: false`
   fixture; deleting `WebGL2RenderingContext` alone still loads the scene.
-- **Budget:** island 31953 (measured 30706 with PR #245); startup 110628 (measured 100571 with PR #245,
+- **Budget:** island 31953 (measured 30770 with #244); startup 110628 (measured 100635 with #244, startup was
   re-baselined: calling `play` brought in the sequencer; game code still goes in the lazy chunk, nothing in
-  `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 868 (measured 789); 3D scene 158720 (measured 158303, 417 bytes left); 3D room
+  `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 868 (measured 789); 3D scene 158720 (measured 158371 with #244, 349 bytes left); 3D room
   1180 (measured 1073). Three.js classes the room uses count in the scene chunk, so it avoids new ones.
   One interior loader only (`registry.ts` `interior`): Vite adds preload bytes per call site. Scene-only
   code stays out of `run.ts` and `terminal.ts`.
@@ -156,5 +158,7 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   tab can flash the map for a moment when shown; a loading-state idea for 5c if wanted.
 - CI's WebKit can skip laying out a second `setViewportSize`, so e2e resizes once per page and polls
   frame state (tests/e2e/CLAUDE.md).
+- Concept gap (#244): once `delete pod`'s final lines print, the terminal shows them without the
+  `$ kubectl delete pod` line above, which the concept keeps. The pod panel has no `scale to 3` until Task 5.
 - PR previews serve only the root `404.html`. Scorecard: 8 expected findings. Eight chips make two rows
   at 1280 and 1024, as the concept's ten do. Firefox doesn't launch locally (`spawn UNKNOWN`); CI runs it.

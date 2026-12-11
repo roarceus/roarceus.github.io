@@ -2,6 +2,7 @@ import {
   expectHydrated,
   expectNoHorizontalOverflow,
   expectNoSeriousA11yViolations,
+  expectTappable,
   finishLoading,
 } from '../support/checks';
 import { expect, test } from '../support/fixtures';
@@ -103,6 +104,233 @@ test.describe('game state @dashboard', () => {
   });
 });
 
+const log = (page: Page) => page.getByRole('log', { name: 'Terminal output' });
+const selfHeal = (page: Page) =>
+  page.getByRole('navigation', { name: 'Commands' }).getByRole('link', { name: /^Self-heal/ });
+const mapPod = (page: Page, slug: string) =>
+  page.locator(`[data-cluster-map] [data-object="pod:${slug}"]:visible`);
+const phaseOf = (page: Page, slug: string) =>
+  page.evaluate((name) => window.__game?.state().pods[name]?.phase, slug);
+
+const FIRST = ['pod "safehaven" deleted', 'controller-manager: replicaset wants 1, has 0'];
+const FINAL = [
+  'pod "safehaven" deleted',
+  'safehaven   Terminating > ContainerCreating > Running',
+  'the controller recreated it: self-healing',
+];
+
+/** Every line the terminal shows, in order. */
+const lines = async (page: Page) => (await log(page).locator('p').allTextContents()).map((t) => t.trim());
+
+/** Expects `group` as consecutive lines, after the line at `from`; returns where it starts. */
+function indexOfGroup(all: string[], group: string[], from = 0): number {
+  const at = all.findIndex((_, i) => i >= from && group.every((line, j) => all[i + j] === line));
+  expect(at, `${group.join(' | ')} in ${all.join(' | ')}`).toBeGreaterThanOrEqual(0);
+  return at;
+}
+
+/** Waits for every animation that ends (the panel's fade), at most 2 s; endless ones don't count. */
+async function fadesDone(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const ending = document
+      .getAnimations()
+      .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity);
+    await Promise.race([
+      Promise.all(ending.map((animation) => animation.finished.catch(() => undefined))),
+      new Promise((resolve) => setTimeout(resolve, 2000)),
+    ]);
+  });
+}
+
+async function type(page: Page, command: string): Promise<void> {
+  const input = page.getByLabel('Command', { exact: true });
+  await input.fill(command);
+  await input.press('Enter');
+}
+
+/**
+ * Pauses the installed clock just ahead of the page's time. A slow runner can pass that time before the
+ * pause lands ("Cannot fast-forward to the past"), so each try reads the time again.
+ */
+async function pauseSoon(page: Page, ms: number) {
+  await expect(async () => {
+    await page.clock.pauseAt(await page.evaluate((ahead) => Date.now() + ahead, ms));
+  }).toPass({ intervals: [0] });
+}
+
+test.describe('delete pod @dashboard', () => {
+  // The 2D map and the terminal hold the state; the 3D test below reads the scene's packets.
+  test.use({ webgl: false });
+  test.skip(
+    () => !test.info().project.name.endsWith('-1280'),
+    'each test sets its own viewport, so one desktop project per engine runs them',
+  );
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 1024, height: 700 },
+  ]) {
+    test(`Self-heal takes safehaven down and brings it back Running at ${String(viewport.width)}x${String(viewport.height)}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.setViewportSize(viewport);
+      await page.goto('./');
+      await expectHydrated(page);
+      await page.waitForFunction(() => window.__game !== undefined);
+      await selfHeal(page).click();
+
+      await expect(log(page).getByText(FIRST[1] ?? '', { exact: true })).toBeVisible();
+      await expect(mapPod(page, 'safehaven')).toHaveAttribute('data-phase', 'terminating');
+      // The pod's panel opens with it, its status live.
+      const details = page.getByRole('region', { name: 'Details' });
+      await expect(details.getByRole('heading', { name: 'SafeHaven' })).toBeVisible();
+      // Mid-sequence: Terminating lasts its four packets, about 3.4 s. axe waits on timers, so the clock
+      // stays real here (the test below freezes it). The panel's fade ends first, so axe never reads
+      // contrast mid-fade (a11y.spec.ts waits the same way).
+      await fadesDone(page);
+      await expectNoSeriousA11yViolations(page);
+
+      await expect(mapPod(page, 'safehaven')).toHaveAttribute('data-phase', 'running', { timeout: 10_000 });
+      await expect(log(page).getByText(FINAL[1] ?? '', { exact: true })).toBeVisible();
+      const all = await lines(page);
+      indexOfGroup(all, FINAL, indexOfGroup(all, FIRST) + FIRST.length);
+      expect(await phaseOf(page, 'safehaven')).toBe('Running');
+      await expectNoHorizontalOverflow(page);
+      await expectNoSeriousA11yViolations(page);
+    });
+  }
+
+  test('prints both groups at once with reduced motion', async ({ page }) => {
+    await page.goto('./');
+    await expectHydrated(page);
+    await page.waitForFunction(() => window.__game !== undefined);
+    await selfHeal(page).click();
+    await expect(log(page).getByText(FINAL[2] ?? '', { exact: true })).toBeVisible({ timeout: 1000 });
+    const all = await lines(page);
+    indexOfGroup(all, FINAL, indexOfGroup(all, FIRST) + FIRST.length);
+    // Both groups land in one tick, so the live region says the final lines (they repeat the first).
+    await expect(page.locator('.sr-only[aria-live="polite"]')).toHaveText(
+      'pod "safehaven" deleted, and 2 more lines',
+    );
+    await expect(mapPod(page, 'safehaven')).toHaveAttribute('data-phase', 'running');
+    expect(await page.evaluate(() => window.__game?.state().pods.safehaven)).toEqual({
+      phase: 'Running',
+      size: 1,
+    });
+  });
+
+  test('runs get pods at once mid-delete, then prints the final lines once', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.clock.install();
+    await page.goto('./');
+    await expectHydrated(page);
+    await page.waitForFunction(() => window.__game !== undefined);
+    // Time stands still from here, so the sequence waits on its first packet.
+    await pauseSoon(page, 100);
+    await type(page, 'kubectl delete pod safehaven');
+    await expect(log(page).getByText(FIRST[0] ?? '', { exact: true })).toBeVisible();
+    await expect(mapPod(page, 'safehaven')).toHaveAttribute('data-phase', 'terminating');
+
+    await type(page, 'kubectl get pods');
+    const row = log(page)
+      .getByRole('table', { name: 'kubectl get pods' })
+      .getByRole('row', { name: /safehaven/ });
+    await expect(row).toContainText('Terminating');
+    await expect(row).toContainText('0/1');
+
+    await page.clock.runFor(5000);
+    await expect(log(page).getByText(FINAL[2] ?? '', { exact: true })).toHaveCount(1);
+    // The final lines come after the table that was typed mid-delete.
+    const all = await lines(page);
+    expect(all.indexOf(FINAL[2] ?? '')).toBeGreaterThan(all.indexOf('$ kubectl get pods'));
+  });
+
+  test('refuses a pod on a cordoned node', async ({ page }) => {
+    await page.goto('./');
+    await expectHydrated(page);
+    const cordoned = await page.evaluate(async () => {
+      const url = document.querySelector<HTMLLinkElement>('link[rel="preload"][href*="cluster."]')?.href;
+      const data = (await (await fetch(url ?? '')).json()) as {
+        nodes: { name: string; cordoned: boolean }[];
+        projects: { slug: string; node?: string }[];
+      };
+      const nodes = new Set(data.nodes.filter((node) => node.cordoned).map((node) => node.name));
+      return data.projects.find((project) => project.node !== undefined && nodes.has(project.node))?.slug;
+    });
+    test.skip(cordoned === undefined, 'no pod sits on a cordoned node');
+    await type(page, `kubectl delete pod ${String(cordoned)}`);
+    await expect(
+      log(page).getByText('error: only pods on Ready nodes can be recreated here', { exact: true }),
+    ).toBeVisible();
+    expect(await page.evaluate(() => window.__game?.state())).toEqual({ pods: {}, replicas: {} });
+  });
+
+  test("puts delete pod in the pod's panel as a 44px target, keyboard reachable", async ({
+    page,
+    browserName,
+  }) => {
+    await page.goto('./');
+    await expectHydrated(page);
+    await type(page, 'kubectl describe pod safehaven');
+    const details = page.getByRole('region', { name: 'Details' });
+    await expectTappable(details, 'delete pod');
+    const button = details.getByRole('link', { name: 'delete pod', exact: true });
+    if (browserName === 'webkit') {
+      // WebKit's Tab skips links unless the system says otherwise: check it's in the tab order.
+      expect(await button.evaluate((el) => el.tabIndex)).toBe(0);
+      await button.focus();
+    } else {
+      await details.getByRole('link', { name: 'Step inside', exact: true }).focus();
+      await page.keyboard.press('Tab');
+    }
+    await expect(button).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(log(page).getByText(FINAL[2] ?? '', { exact: true })).toBeVisible();
+  });
+
+  test('shows the final lines in the window at 320', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto('./');
+    await expectHydrated(page);
+    await selfHeal(page).click();
+    const details = page.getByRole('region', { name: 'Details' });
+    await expect(details.getByText(FINAL[2] ?? '', { exact: true })).toBeVisible();
+    await expect(details.getByText(FINAL[1] ?? '', { exact: true })).toBeVisible();
+    await expect(mapPod(page, 'safehaven')).toHaveAttribute('data-phase', 'running');
+    await expectNoHorizontalOverflow(page);
+    await expectNoSeriousA11yViolations(page);
+  });
+});
+
+test.describe('delete pod in 3D @dashboard', () => {
+  test.skip(() => !test.info().project.name.endsWith('-1280'), 'one desktop project per engine');
+
+  test('sends a request, then packets to the controller-manager, the scheduler, and the kubelet', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('./');
+    const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
+    test.skip(!webgl2, 'this browser has no WebGL2 here');
+    await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready');
+    await expectHydrated(page);
+    const sent = async () => (await page.evaluate(() => window.__scene3d?.packets?.()))?.sent ?? -1;
+    const before = await sent();
+    await type(page, 'kubectl delete pod safehaven');
+    // The selected pod's floating label shows its live phase, as the concept's does.
+    const label = page.locator('[data-label="pod:safehaven"]');
+    await expect(label).toHaveAttribute('data-look', 'selected');
+    await expect(label).toContainText('Terminating');
+    // They leave one by one (the steps' unit tests time them); a slow runner can read past the first.
+    await expect.poll(sent).toBeGreaterThanOrEqual(before + 1);
+    await expect.poll(sent, { timeout: 10_000 }).toBe(before + 4);
+    await expect(log(page).getByText(FINAL[2] ?? '', { exact: true })).toBeVisible({ timeout: 10_000 });
+    await expect.poll(() => phaseOf(page, 'safehaven')).toBe('Running');
+    await expect(label).toContainText('Running');
+  });
+});
+
 test('has no game hook in production', async ({ page }) => {
   test.skip(!test.info().project.name.endsWith('-1280'), 'one desktop project per engine');
   await page.goto('./');
@@ -111,7 +339,14 @@ test('has no game hook in production', async ({ page }) => {
   expect(await page.evaluate(() => typeof window.__game)).toBe('undefined');
   // Without `chaosMode` the pill is fixed text and the game chips are hidden.
   await expect(pill(page)).toHaveText('All pods healthy');
+  await expect(selfHeal(page)).toHaveCount(0);
+  // Nor is `delete` a command, and the pod panel has no delete pod button.
+  await type(page, 'kubectl describe pod safehaven');
   await expect(
-    page.getByRole('navigation', { name: 'Commands' }).getByRole('link', { name: /^Self-heal/ }),
+    page.getByRole('region', { name: 'Details' }).getByRole('link', { name: 'delete pod', exact: true }),
   ).toHaveCount(0);
+  await type(page, 'kubectl delete pod safehaven');
+  await expect(
+    log(page).getByText('error: unknown command "delete pod safehaven"', { exact: true }),
+  ).toBeVisible();
 });

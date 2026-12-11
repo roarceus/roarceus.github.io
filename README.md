@@ -24,7 +24,8 @@ turned it on in production. Stage 6 (the game layer) is in progress behind the `
 a runtime overlay on the snapshot ([ADR 0011](docs/adr/0011-game-state-overlay.md)) that the
 terminal, the panel, both maps, and the 3D scene all show. The first game command, `delete pod`, is in:
 the pod goes Terminating, the controller-manager and the scheduler recreate it, and it comes back
-Running (self-healing). Progress:
+Running (self-healing). In 3D its packets fly the request and each controller's hop in turn, and the
+pod panel shows a `delete pod` button after Step inside. Progress:
 [`docs/STATUS.md`](docs/STATUS.md), the [project board](https://github.com/users/roarceus/projects/1), and the [changelog](CHANGELOG.md) (from
 v0.1.0).
 

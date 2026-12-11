@@ -147,11 +147,11 @@ effect, the game chunk and its budget, with unit tests. #244 is the scene flying
       controller-manager, scheduler, `kubelet/<node>`, size 1 with ContainerCreating, wait 900, Running
       (also for a Completed pod), print the three final lines.
 - [x] **Step 2: Run** and see them fail; **Step 3: implement**; **Step 4: run** and pass.
-- [ ] **Step 5 (#244): E2e:** the Self-heal chip at 1280x800 and 1024x700 prints both groups in order and
+- [x] **Step 5 (#244): E2e:** the Self-heal chip at 1280x800 and 1024x700 prints both groups in order and
       ends Running; at 320 the window shows the final lines; with reduced motion both groups print at
       once; `get pods` typed mid-delete shows `Terminating`; the pod panel's `delete pod` button is a
       44px target and keyboard reachable; axe clean mid-sequence and after.
-- [ ] **Step 6 (#244): Commit** `feat(game): add delete pod packets, panel button, and e2e`; concept screenshots at 1280x800
+- [x] **Step 6 (#244): Commit** `feat(game): add delete pod packets, panel button, and e2e`; concept screenshots at 1280x800
       and 1024x700 in the PR.
 
 ## Sub-stage 6b: chaos
