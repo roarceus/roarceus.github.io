@@ -62,6 +62,8 @@ declare global {
         focused: string | undefined;
         dimmed: string[];
         lit: string[];
+        /** Pods tilted by the crash shake now (#154): empty while motion is reduced. */
+        rocking: string[];
       };
       /** Where an object's center is on the page, in client pixels (Task 8a). */
       /** Inside a pod (#191): its slug once the room shows. */

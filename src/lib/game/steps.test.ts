@@ -5,7 +5,7 @@ import type { Step } from '@/lib/commands/types';
 import { HOP_MS } from '@/lib/scene/packets';
 
 import { emptyGame, withGame } from './overlay';
-import { deleteSteps } from './steps';
+import { chaosSteps, deleteSteps } from './steps';
 
 const routes = (steps: Step[]) =>
   steps.flatMap((step) => (step.kind === 'route' ? [step.route.dots.map(({ stops }) => stops)] : []));
@@ -71,5 +71,14 @@ describe('deleteSteps', () => {
   it("sends a clone's packets to its original's node", () => {
     const live = withGame(SNAPSHOT, { ...emptyGame(), replicas: { asktrace: 2 } });
     expect(routes(deleteSteps(live, 'asktrace-r2')).at(-1)).toEqual([['apiserver', 'kubelet/northeastern']]);
+  });
+});
+
+describe('chaosSteps', () => {
+  it('selects the pod and puts it in CrashLoopBackOff, with nothing to wait for', () => {
+    expect(chaosSteps('asktrace')).toEqual([
+      { kind: 'select', selection: { kind: 'pod', name: 'asktrace' } },
+      { kind: 'phase', slug: 'asktrace', phase: 'CrashLoopBackOff' },
+    ]);
   });
 });

@@ -75,7 +75,14 @@ interface Options {
 
 export interface SceneLink {
   /** What the scene shows now (`kind:name`), for tests and the `fixtures` hook. */
-  state: () => { selected: string | undefined; focused: string | undefined; dimmed: string[]; lit: string[] };
+  state: () => {
+    selected: string | undefined;
+    focused: string | undefined;
+    dimmed: string[];
+    lit: string[];
+    /** Pods the crash shake tilts now, so e2e can tell it stops with reduced motion (#154). */
+    rocking: string[];
+  };
   /** Outlines an object (the keyboard list's focus, a pointer hover); undefined clears it. */
   focus: (key: string | undefined) => void;
   /** Puts every pod at its height for a frame's time; returns whether one keeps moving. */
@@ -277,7 +284,13 @@ export function connectScene(
   const stopGame = (stores.game ?? $game).subscribe(play);
 
   return {
-    state: () => ({ selected, focused, dimmed: [...dimmed].sort(), lit: [...lit].sort() }),
+    state: () => ({
+      selected,
+      focused,
+      dimmed: [...dimmed].sort(),
+      lit: [...lit].sort(),
+      rocking: [...all].filter(([, t]) => t.kind === 'pod' && t.body.rotation.z !== 0).map(([key]) => key),
+    }),
     focus: (key) => {
       const next = key !== undefined && all.has(key) ? key : undefined;
       if (next === focused) return;

@@ -1,18 +1,18 @@
 # Status
 
-_Last updated: 2026-12-10_
+_Last updated: 2026-12-11_
 
 ## Current stage
 
-**Stage 6 (Game layer, v0.7.0): 6a in progress, Task 2 part two (#244).** #232 merged
+**Stage 6 (Game layer, v0.7.0): 6a done; 6b in progress, Task 3 (#154, chaos start).** #232 merged
 the design ([`plans/stage-6-design.md`](plans/stage-6-design.md)) and the plan
 ([`plans/stage-6.md`](plans/stage-6.md)) and closed #226. First the WebKit settle flake (#233, a test
 PR outside the plan's tasks) merged as #234, and #237 worked around an empty `ubuntu.sources` on some
 runners (#236). Task 1 is done in three PRs: #239 (overlay, sequencer, ADR 0011) closed #227; #242
 (game state in the scene and on the 2D map) closed #238; #243 (health pill, `__game`, CI's
 `fixtures,chaosMode` build, `game.spec.ts`) closed #241. Task 2 (`delete pod` and self-healing)
-is split in two: #245 (the command, its steps, the run path, the game chunk) closed #152; #244 (scene
-packets, the pod panel's button, e2e) is in progress. Release-please opened #240 (0.7.0): it stays unmerged until the 6g sign-off.
+is split in two: #245 (the command, its steps, the run path, the game chunk) closed #152; #246 (scene
+packets, the pod panel's button, e2e) closed #244. Release-please opened #240 (0.7.0): it stays unmerged until the 6g sign-off.
 Everything ships behind `chaosMode` (off) until then.
 
 **Stage 5 (Polish, v0.6.0): done and in production.** #225 (sign-off, closed #211) merged, then
@@ -43,9 +43,8 @@ as v0.5.0 (#201, ADR 0009, release PR #112). Flags: `fixtures` and `chaosMode`, 
 
 ## Next steps
 
-1. Task 2 part two, #244 (scene packets, the pod panel's `delete pod` button, e2e), in progress;
-   its e2e checks what reduced motion announces, since both groups land in one tick. Then 6b, Task 3 (#154, chaos start). Issues: #228 to #231, #152
-   to #155, #244.
+1. 6b: Task 3 (#154, chaos start) in progress, then Task 4 (#155, rollout restart). Open issues:
+   #153 to #155, #228 to #231.
 2. Manual: close the "Stage 5: Polish" milestone; rename the Stage 6 milestone to "Stage 6: Game layer".
    Hold release PR #240 (0.7.0) until 6g.
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
@@ -94,7 +93,9 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 - **Game (ADR 0011):** read pods through `$liveSnapshot` (snapshot plus game overlay), never `$snapshot`.
   Startup code must not import `lib/scene/layout.ts` (the scene and the build's): one import put it in
   a shared startup chunk, +3.3 KB on the island (#238). Clone slots live in `lib/scene/clones.ts`.
-  3D clones come with Task 5 (#153); `__game.seed` with Task 3 (#154). The scene's floating pod
+  3D clones come with Task 5 (#153). `__game.seed(n)` seeds `chaos start`'s pick: seed 1 picks
+  `neu-grade-calculator` in the fixtures build (#154). `__scene3d.state().rocking` lists pods the
+  crash shake tilts. On phones the window shows a game command's lines, not the pod panel it opened. The scene's floating pod
   labels read the game's phase too (#244). Under reduced motion both `delete pod` groups land in one
   tick, so the live region says only the final lines' summary (they repeat the first line).
   The boot shrinks every object to 0 before the adapter connects, so the adapter takes pod sizes from
@@ -108,10 +109,11 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   folder before `pnpm check` (Prettier scans it).
 - **E2e:** conventions and flaky-test fixes live in `tests/e2e/CLAUDE.md`. Force 2D with the `webgl: false`
   fixture; deleting `WebGL2RenderingContext` alone still loads the scene.
-- **Budget:** island 31953 (measured 30770 with #244); startup 110628 (measured 100635 with #244, startup was
-  re-baselined: calling `play` brought in the sequencer; game code still goes in the lazy chunk, nothing in
-  `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 868 (measured 789); 3D scene 158720 (measured 158371 with #244, 349 bytes left); 3D room
-  1180 (measured 1073). Three.js classes the room uses count in the scene chunk, so it avoids new ones.
+- **Budget:** island 31953 (measured 31138 with #154); startup 110628 (measured 101003 with #154,
+  startup was re-baselined: calling `play` brought in the sequencer; game code still goes in the lazy
+  chunk, nothing in `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 1080 (measured
+  982, re-baselined in #154); 3D scene 158720 (measured 158407 with #154, 313 bytes left); 3D room 1180
+  (measured 1075). Three.js classes the room uses count in the scene chunk, so it avoids new ones.
   One interior loader only (`registry.ts` `interior`): Vite adds preload bytes per call site. Scene-only
   code stays out of `run.ts` and `terminal.ts`.
 - **Lazy UI:** no `React.lazy` for what a test or visitor waits on: Suspense shows a loaded chunk on a

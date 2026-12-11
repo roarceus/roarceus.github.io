@@ -333,6 +333,137 @@ test.describe('delete pod in 3D @dashboard', () => {
   });
 });
 
+const breakSomething = (page: Page) =>
+  page.getByRole('navigation', { name: 'Commands' }).getByRole('link', { name: /^Break something/ });
+
+/** `__game.seed(1)` makes `chaos start` pick this pod from today's content; new pods can move it. */
+const SEEDED = 'neu-grade-calculator';
+const CHAOS = [`chaos: ${SEEDED} is in CrashLoopBackOff`, `hint: kubectl rollout restart deploy/${SEEDED}`];
+
+/** Waits for the hook and seeds the game's generator, so the next `chaos start` picks `SEEDED`. */
+async function seed(page: Page): Promise<void> {
+  await page.waitForFunction(() => window.__game !== undefined);
+  await page.evaluate(() => {
+    window.__game?.seed(1);
+  });
+}
+
+test.describe('chaos start @dashboard', () => {
+  test.use({ webgl: false });
+  test.skip(
+    () => !test.info().project.name.endsWith('-1280'),
+    'each test sets its own viewport, so one desktop project per engine runs them',
+  );
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 1024, height: 700 },
+  ]) {
+    test(`Break something crashes the seeded pod at ${String(viewport.width)}x${String(viewport.height)}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.setViewportSize(viewport);
+      await page.goto('./');
+      await expectHydrated(page);
+      await seed(page);
+      await breakSomething(page).click();
+
+      await expect(log(page).getByText(CHAOS[1] ?? '', { exact: true })).toBeVisible();
+      indexOfGroup(await lines(page), CHAOS);
+      await expect(mapPod(page, SEEDED)).toHaveAttribute('data-phase', 'crashloopbackoff');
+      await expect(pill(page)).toHaveText('1 pod failing');
+      await expect(pill(page)).toHaveAttribute('data-health', 'bad');
+      expect(await phaseOf(page, SEEDED)).toBe('CrashLoopBackOff');
+      // The pod's panel opens with it, its status live.
+      const details = page.getByRole('region', { name: 'Details' });
+      await expect(details.getByText('CrashLoopBackOff').first()).toBeVisible();
+
+      await type(page, 'kubectl get pods');
+      const row = log(page)
+        .getByRole('table', { name: 'kubectl get pods' })
+        .getByRole('row', { name: new RegExp(`^${SEEDED}\\b`) });
+      await expect(row).toContainText('0/1');
+      await expect(row).toContainText('CrashLoopBackOff');
+      await expectNoHorizontalOverflow(page);
+      await fadesDone(page);
+      await expectNoSeriousA11yViolations(page);
+    });
+  }
+
+  test('shows the lines in the window at 320', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto('./');
+    await expectHydrated(page);
+    await seed(page);
+    await breakSomething(page).click();
+    const details = page.getByRole('region', { name: 'Details' });
+    await expect(details.getByText(CHAOS[0] ?? '', { exact: true })).toBeVisible();
+    await expect(details.getByText(CHAOS[1] ?? '', { exact: true })).toBeVisible();
+    await expect(mapPod(page, SEEDED)).toHaveAttribute('data-phase', 'crashloopbackoff');
+    await expectNoHorizontalOverflow(page);
+    await fadesDone(page);
+    await expectNoSeriousA11yViolations(page);
+  });
+
+  test('says every pod is already failing and changes nothing', async ({ page }) => {
+    await page.goto('./');
+    await expectHydrated(page);
+    await page.waitForFunction(() => window.__game !== undefined);
+    // Break every pod on a Ready node, one chaos at a time, until none is left.
+    const message = 'chaos: every pod is already failing';
+    await expect(async () => {
+      await type(page, 'kubectl chaos start');
+      await expect(log(page).getByText(message, { exact: true })).toBeVisible({ timeout: 500 });
+    }).toPass({ timeout: 30_000, intervals: [0] });
+    // A slow runner can print the message more than once in the loop, so count from here.
+    const said = await log(page).getByText(message, { exact: true }).count();
+    const before = await page.evaluate(() => window.__game?.state());
+    await type(page, 'kubectl chaos');
+    await expect(log(page).getByText(message, { exact: true })).toHaveCount(said + 1);
+    expect(await page.evaluate(() => window.__game?.state())).toEqual(before);
+  });
+});
+
+test.describe('chaos start in 3D @dashboard', () => {
+  test.skip(() => !test.info().project.name.endsWith('-1280'), 'one desktop project per engine');
+
+  for (const motion of ['no-preference', 'reduce'] as const) {
+    test(`selects the seeded pod and ${motion === 'reduce' ? 'keeps it still with reduced motion' : 'shakes it'}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: motion });
+      await page.goto('./');
+      const webgl2 = await page.evaluate(
+        () => document.createElement('canvas').getContext('webgl2') !== null,
+      );
+      test.skip(!webgl2, 'this browser has no WebGL2 here');
+      await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute(
+        'data-scene3d',
+        'ready',
+      );
+      await expectHydrated(page);
+      await seed(page);
+      await type(page, 'kubectl chaos start');
+
+      const scene = () => page.evaluate(() => window.__scene3d?.state?.());
+      await expect.poll(async () => (await scene())?.selected).toBe(`pod:${SEEDED}`);
+      await expect(page.locator(`[data-label="pod:${SEEDED}"]`)).toContainText('CrashLoopBackOff');
+      if (motion === 'reduce') {
+        // The game change wakes the frame loop, which steps the pod once the cut lands; a step with
+        // reduced motion leaves it straight: no shake. Two frames after the glide check, it's settled.
+        await expect.poll(() => page.evaluate(() => window.__scene3d?.gliding?.() ?? false)).toBe(false);
+        await page.evaluate(
+          () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+        );
+        expect((await scene())?.rocking).toEqual([]);
+      } else {
+        await expect.poll(async () => (await scene())?.rocking).toEqual([`pod:${SEEDED}`]);
+      }
+    });
+  }
+});
+
 test('has no game hook in production', async ({ page }) => {
   test.skip(!test.info().project.name.endsWith('-1280'), 'one desktop project per engine');
   await page.goto('./');
@@ -350,5 +481,10 @@ test('has no game hook in production', async ({ page }) => {
   await type(page, 'kubectl delete pod safehaven');
   await expect(
     log(page).getByText('error: unknown command "delete pod safehaven"', { exact: true }),
-  ).toBeVisible();
+  ).toBeVisible(); // The Break something chip is hidden, and `chaos` is no command either.
+  await expect(
+    page.getByRole('navigation', { name: 'Commands' }).getByRole('link', { name: /^Break something/ }),
+  ).toHaveCount(0);
+  await type(page, 'kubectl chaos start');
+  await expect(log(page).getByText('error: unknown command "chaos start"', { exact: true })).toBeVisible();
 });

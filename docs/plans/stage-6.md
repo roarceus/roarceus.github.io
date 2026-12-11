@@ -165,12 +165,22 @@ effect, the game chunk and its budget, with unit tests. #244 is the scene flying
 **Interfaces:** Produces `pickChaosTarget(s: ClusterSnapshot, g: GameState, rng: () => number): string
 | undefined` (candidates: pods on Ready nodes, clones included, not CrashLoopBackOff, sorted by slug).
 
-- [ ] **Step 1: Failing tests:** a fixed `rng` returning 0 picks the first slug by sort; no candidates
+As built (2026-12-11): `pickChaosTarget(s, rng)` takes the live snapshot (`withGame`), which is what
+a command's context holds, so it reads the game's phases there instead of taking `GameState` too.
+`random.ts` also keeps the game's generator (`gameRandom`, seeded from the clock; `seedRandom` backs
+`__game.seed`). `chaosSteps` is select then CrashLoopBackOff, so the pod's panel opens with the result
+as `delete pod`'s does; on phones the window shows a game command's lines anyway (`DetailPanel`), since
+chaos prints no final lines (design §5). The adapter's `state()` gains `rocking` (pods the shake tilts
+now), so e2e reads the shake: the adapter rocks pods on z, it has no x offset. `gameBytes` re-baselined
+to the measured 982 plus 10%. Review (my call): the pick also skips pods mid-delete (Terminating,
+ContainerCreating), or the delete would bring the pod back Running under the chaos line.
+
+- [x] **Step 1: Failing tests:** a fixed `rng` returning 0 picks the first slug by sort; no candidates
       gives `chaos: every pod is already failing` and no action; the two lines and tones exactly; a
       clone's hint names its original (`hint: kubectl rollout restart deploy/asktrace`); `chaos`,
       `chaos start`, `chaos anything` all run it.
-- [ ] **Step 2: Run, implement, run.**
-- [ ] **Step 3: E2e:** with `__game.seed(1)`, Break something picks the known pod, the pill reads
+- [x] **Step 2: Run, implement, run.**
+- [x] **Step 3: E2e:** with `__game.seed(1)`, Break something picks the known pod, the pill reads
       `1 pod failing`, `get pods` shows `0/1 CrashLoopBackOff`; at 320 the window shows the lines; with
       reduced motion no shake (the adapter's x offset stays 0 via `__scene3d.state()`).
 - [ ] **Step 4: Commit** `feat(game): add chaos start`; screenshots in the PR.

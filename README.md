@@ -25,7 +25,10 @@ a runtime overlay on the snapshot ([ADR 0011](docs/adr/0011-game-state-overlay.m
 terminal, the panel, both maps, and the 3D scene all show. The first game command, `delete pod`, is in:
 the pod goes Terminating, the controller-manager and the scheduler recreate it, and it comes back
 Running (self-healing). In 3D its packets fly the request and each controller's hop in turn, and the
-pod panel shows a `delete pod` button after Step inside. Progress:
+pod panel shows a `delete pod` button after Step inside. `chaos start` (the Break something chip)
+puts a random pod on a Ready node in CrashLoopBackOff: it turns red and shakes, the health pill reads
+`1 pod failing`, and the hint names the `rollout restart` that will fix it. On phones the window shows a game
+command's lines, not the pod panel it opens. Progress:
 [`docs/STATUS.md`](docs/STATUS.md), the [project board](https://github.com/users/roarceus/projects/1), and the [changelog](CHANGELOG.md) (from
 v0.1.0).
 
@@ -80,8 +83,8 @@ flag until approved ([ADR 0002](docs/adr/0002-design-direction-tool-and-game.md)
 - **Typing:** Tab completes commands, flags, and names; Up and Down walk the history; Ctrl+C and Ctrl+L
   work.
 - **Chips:** eight two-line chips (label and command) run the main views, `Step inside a pod` included.
-  `Break something` and `Self-heal` (`delete pod safehaven`) wait behind the `chaosMode` flag until
-  Stage 6.
+  `Break something` (`chaos start`) and `Self-heal` (`delete pod safehaven`) wait behind the
+  `chaosMode` flag until Stage 6 ships.
 - **Detail panel:** opens on the about panel (status, counts, and my GitHub and LinkedIn) and follows
   every `describe` with kubectl-style fields. Lists (`get nodes`, `get pods`, `top skills`,
   `get certificates`, `get achievements`, `logs updates`) open their own views, and each row runs its

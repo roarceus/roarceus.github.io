@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { emptyGame } from '@/lib/game/overlay';
+import { createRandom, gameRandom } from '@/lib/game/random';
 import { $game } from '@/lib/state/game';
 
 import { startGameHook } from './game-hook';
@@ -22,5 +23,17 @@ describe('startGameHook', () => {
   it('is gone once stopped', () => {
     startGameHook()();
     expect(window.__game).toBeUndefined();
+  });
+});
+
+describe('__game.seed', () => {
+  it('seeds the game generator, so chaos picks a known pod', () => {
+    const stop = startGameHook();
+    window.__game?.seed(3);
+    const first = gameRandom();
+    window.__game?.seed(3);
+    expect(gameRandom()).toBe(first);
+    expect(first).toBe(createRandom(3)());
+    stop();
   });
 });

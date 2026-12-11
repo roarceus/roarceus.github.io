@@ -9,6 +9,7 @@ import { DESK_QUERY } from '@/components/ui/useDesk';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import { panelView, type PanelView } from '@/lib/commands/panel';
 import type { PanelTarget } from '@/lib/commands/types';
+import { chaosSteps } from '@/lib/game/steps';
 import { play, resetGame } from '@/lib/state/game';
 import { $panel, $panelOpen } from '@/lib/state/panel';
 import { printToTerminal, runCommand, seedTerminal, setRunContext } from '@/lib/state/run';
@@ -545,6 +546,26 @@ describe('DetailPanel', () => {
       });
       expect(screen.getByRole('heading', { name: 'Sohan Patil' })).toBeTruthy();
       expect(screen.queryByText('$ kubectl cluster-info')).toBeNull();
+    });
+
+    it("shows a game command's lines, though its pod's panel opened with it (design §5)", () => {
+      setup();
+      act(() => {
+        const result = {
+          kind: 'lines' as const,
+          lines: [{ text: 'chaos: asktrace is in CrashLoopBackOff', tone: 'error' as const }],
+          game: chaosSteps('asktrace'),
+        };
+        $terminal.set({
+          entries: [{ id: 7, input: 'kubectl chaos start', source: 'chip', result }],
+          history: [],
+          announcement: '',
+        });
+        $panel.set({ target: { kind: 'pod', name: 'asktrace' }, id: 7 });
+        $panelOpen.set(true);
+      });
+      expect(screen.getByText('chaos: asktrace is in CrashLoopBackOff')).toBeTruthy();
+      expect(screen.queryByRole('heading', { name: 'askTRACE' })).toBeNull();
     });
 
     it('shows a describe result as the usual details', async () => {
