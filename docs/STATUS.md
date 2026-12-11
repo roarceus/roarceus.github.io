@@ -4,13 +4,13 @@ _Last updated: 2026-12-10_
 
 ## Current stage
 
-**Stage 6 (Game layer, v0.7.0): 6a in progress, Task 1 part 2 (#238).** #232 merged
+**Stage 6 (Game layer, v0.7.0): 6a in progress, Task 1 part 3 (#241).** #232 merged
 the design ([`plans/stage-6-design.md`](plans/stage-6-design.md)) and the plan
 ([`plans/stage-6.md`](plans/stage-6.md)) and closed #226. First the WebKit settle flake (#233, a test
 PR outside the plan's tasks) merged as #234, and #237 worked around an empty `ubuntu.sources` on some
-runners (#236). Task 1 is three PRs: #239 (overlay, sequencer, ADR 0011) merged and closed #227; #238
-(game state in the scene and on the 2D map) is in progress; then #241 (health pill, `__game`, CI's
-`fixtures,chaosMode` build, `game.spec.ts`), split off when #238 passed 500 lines. Release-please opened #240
+runners (#236). Task 1 is three PRs: #239 (overlay, sequencer, ADR 0011) merged and closed #227; #242
+(game state in the scene and on the 2D map) merged and closed #238; #241 (health pill, `__game`, CI's
+`fixtures,chaosMode` build, `game.spec.ts`), split off when #238 passed 500 lines, is in progress. Release-please opened #240
 (0.7.0): it stays unmerged until the 6g sign-off. Everything ships behind `chaosMode` (off) until then.
 
 **Stage 5 (Polish, v0.6.0): done and in production.** #225 (sign-off, closed #211) merged, then
@@ -41,8 +41,7 @@ as v0.5.0 (#201, ADR 0009, release PR #112). Flags: `fixtures` and `chaosMode`, 
 
 ## Next steps
 
-1. Task 1: #238 (scene and 2D map) in progress, then #241 (pill, `__game`, e2e; its changes are
-   saved in `.git/pr-b-238.patch` on this machine); then Task 2 (#152),
+1. Task 1: #241 (pill, `__game`, e2e) in progress; then Task 2 (#152),
    which adds `GameAction`, the `game` field on results, and its `play` call in `run.ts`. Issues: #227 to #231 and #152 to #155.
 2. Manual: close the "Stage 5: Polish" milestone; rename the Stage 6 milestone to "Stage 6: Game layer".
    Hold release PR #240 (0.7.0) until 6g.
