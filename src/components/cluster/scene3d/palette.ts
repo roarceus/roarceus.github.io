@@ -16,6 +16,8 @@ const TOKENS = {
   running: 'status-running',
   completed: 'status-completed',
   pending: 'status-pending',
+  /** CrashLoopBackOff and Terminating (#238). */
+  failed: 'status-failed',
   gold: 'scene-gold',
   goldGlow: 'scene-gold-glow',
   cordonedEdge: 'scene-cordoned-edge',

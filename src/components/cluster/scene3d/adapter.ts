@@ -1,7 +1,10 @@
 import { LineBasicMaterial, LineDashedMaterial, LineSegments, Mesh, MeshStandardMaterial } from 'three';
 
 import type { Selection } from '@/lib/commands/types';
+import type { PodPhase } from '@/lib/content/cluster';
+import type { GameState } from '@/lib/game/overlay';
 import { podBobs, podOffset } from '@/lib/scene/motion';
+import { $game } from '@/lib/state/game';
 import { $sceneFilter } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
 
@@ -13,7 +16,8 @@ import type { Group, Material } from 'three';
 /**
  * The one bridge from the stores to the scene (stage-4 design doc §6), with the concept's looks: a
  * selected node (or a selected pod's node) takes the selection blue, a selected pod lifts, and a skill
- * filter lights the pods with that skill and fades the rest. Only the objects whose look changes move
+ * filter lights the pods with that skill and fades the rest. The game (#238) recolors a pod by its phase,
+ * eases it toward its size, and rocks a crashing one, as the concept does. Only the objects whose look changes move
  * off their shared material, onto variants made here and freed by `stop`. Nothing else touches three.js
  * objects.
  */
@@ -22,6 +26,12 @@ import type { Group, Material } from 'three';
 const DIMMED = 0.12;
 /** A focused or hovered component or marker glows at this much of the selection's strength. */
 const FOCUS_GLOW = 0.4;
+/** The concept's easing: a pod covers `dt * 6` of the way to its size each frame (inventory §4). */
+const EASE = 6;
+/** A crashing pod rocks `sin(now / 90) * 0.12` radians on z, as the concept's does. */
+const ROCK = { period: 90, angle: 0.12 };
+/** Close enough to its size to stop easing. */
+const SETTLED = 0.001;
 
 type Kind = 'node' | 'component' | 'pod' | 'marker';
 /** Selected: the full look. Focused (the keyboard list or a hover): the outline only. */
@@ -31,12 +41,18 @@ interface Target {
   kind: Kind;
   body: Mesh;
   edge: LineSegments | undefined;
-  base: { body: Material; edge: Material | undefined; castShadow: boolean; y: number };
+  base: { body: Material; edge: Material | undefined; castShadow: boolean; y: number; scale: number };
+  /** The content's own material: `base.body` swaps to a game phase's and back. */
+  home: Material;
+  /** A pod's size now, eased toward the game's, as a share of its own scale. */
+  size: number;
 }
 
 interface Stores {
   selection: ReadableAtom<Selection | undefined>;
   filter: ReadableAtom<{ skill: string } | undefined>;
+  /** Defaults to `$game`. */
+  game?: ReadableAtom<GameState>;
 }
 
 interface Options {
@@ -47,6 +63,13 @@ interface Options {
   podNodes: ReadonlyMap<string, string | undefined>;
   /** Lowercased skills per pod slug, as the map's `data-skills`. */
   podSkills: ReadonlyMap<string, readonly string[]>;
+  /**
+   * Each pod's own size (the layout's). Not read from the meshes: the boot connects the scene while it
+   * holds every pod flat, so their scale then is 0.
+   */
+  podSizes: ReadonlyMap<string, number>;
+  /** The scene's shared material for a pod in a game phase (`buildScene`'s `podMaterial`). */
+  podMaterial: (slug: string, phase: PodPhase) => Material;
   invalidate: () => void;
 }
 
@@ -63,7 +86,10 @@ export interface SceneLink {
 const edgeOf = (parent: Group | Mesh) =>
   parent.children.find((child): child is LineSegments => child instanceof LineSegments);
 
-function targets(objects: Pick<SceneObjects, 'nodes' | 'components' | 'pods' | 'markers'>) {
+function targets(
+  objects: Pick<SceneObjects, 'nodes' | 'components' | 'pods' | 'markers'>,
+  podSizes: ReadonlyMap<string, number>,
+) {
   const found = new Map<string, Target>();
   const add = (key: string, kind: Kind, body: Mesh | undefined, edge: LineSegments | undefined) => {
     if (!body) return;
@@ -76,7 +102,10 @@ function targets(objects: Pick<SceneObjects, 'nodes' | 'components' | 'pods' | '
         edge: edge?.material as Material,
         castShadow: body.castShadow,
         y: body.position.y,
+        scale: (kind === 'pod' ? podSizes.get(key.slice('pod:'.length)) : undefined) ?? body.scale.x,
       },
+      home: body.material as Material,
+      size: 1,
     });
   };
   for (const [name, group] of objects.nodes) {
@@ -100,15 +129,19 @@ export function connectScene(
     palette,
     podNodes,
     podSkills,
+    podSizes,
+    podMaterial,
     invalidate,
   }: Options,
 ): SceneLink {
-  const all = targets(objects);
+  const all = targets(objects, podSizes);
   const made = new Map<string, Material>();
   let selected: string | undefined;
   let focused: string | undefined;
   let dimmed = new Set<string>();
   let lit = new Set<string>();
+  let pods: GameState['pods'] = {};
+  let last: number | undefined;
 
   /** A copy of `base` with the selected or focused look, dimmed or lit, made once per base and look. */
   function variant(
@@ -222,9 +255,26 @@ export function connectScene(
     if (changed.size > 0) invalidate();
   };
 
-  // Both call back at once with the current value, so a remount shows the kept selection.
+  /** A pod takes its game phase's material, or its own once the game lets it go. */
+  const play = (game: GameState) => {
+    pods = game.pods;
+    for (const [key, target] of all) {
+      if (target.kind !== 'pod') continue;
+      const slug = key.slice('pod:'.length);
+      const phase = pods[slug]?.phase;
+      const body = phase === undefined ? target.home : podMaterial(slug, phase);
+      if (body === target.base.body) continue;
+      target.base.body = body;
+      paint(key);
+    }
+    // Sizes ease in `step`, which the frame loop runs once woken.
+    invalidate();
+  };
+
+  // All call back at once with the current value, so a remount shows the kept selection.
   const stopSelection = stores.selection.subscribe(select);
   const stopFilter = stores.filter.subscribe(filter);
+  const stopGame = (stores.game ?? $game).subscribe(play);
 
   return {
     state: () => ({ selected, focused, dimmed: [...dimmed].sort(), lit: [...lit].sort() }),
@@ -239,9 +289,21 @@ export function connectScene(
     },
     step: (now, reduced) => {
       let moving = false;
-      for (const [key, { kind, body, base }] of all) {
+      const dt = last === undefined ? 0 : Math.min(0.05, (now - last) / 1000);
+      last = now;
+      for (const [key, target] of all) {
+        const { kind, body, base } = target;
         if (kind !== 'pod') continue;
         const slug = key.slice('pod:'.length);
+        const game = pods[slug];
+        const size = game?.size ?? 1;
+        target.size = reduced ? size : target.size + (size - target.size) * Math.min(1, dt * EASE);
+        if (Math.abs(size - target.size) < SETTLED) target.size = size;
+        else moving = true;
+        body.scale.setScalar(base.scale * target.size);
+        const rocks = game?.phase === 'CrashLoopBackOff' && !reduced;
+        body.rotation.z = rocks ? Math.sin(now / ROCK.period) * ROCK.angle : 0;
+        moving ||= rocks;
         const state = {
           selected: key === selected,
           hovered: key === focused,
@@ -251,13 +313,20 @@ export function connectScene(
         body.position.y = base.y + podOffset(state, { now, x: body.position.x, y: base.y, reduced });
         moving ||= !reduced && podBobs(state);
       }
+      // The loop sleeps now, so the frame that wakes it starts a fresh time step.
+      if (!moving) last = undefined;
       return moving;
     },
     stop: () => {
       stopSelection();
       stopFilter();
+      stopGame();
       for (const target of all.values()) {
-        target.body.material = target.base.body;
+        target.base.body = target.home;
+        target.size = 1;
+        target.body.material = target.home;
+        target.body.scale.setScalar(target.base.scale);
+        target.body.rotation.z = 0;
         if (target.edge && target.base.edge) target.edge.material = target.base.edge;
         target.body.castShadow = target.base.castShadow;
         target.body.position.y = target.base.y;

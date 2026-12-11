@@ -1,6 +1,7 @@
 import { BufferGeometry, Color, DirectionalLight, LineDashedMaterial, Material, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
+import type { PodPhase } from '@/lib/content/cluster';
 import type { SceneLayout } from '@/lib/scene/layout';
 
 import { buildScene, pickTier } from './build';
@@ -22,6 +23,7 @@ const palette: Palette = {
   running: '#00000b',
   completed: '#00000c',
   pending: '#000013',
+  failed: '#000018',
   gold: '#00000d',
   goldGlow: '#00000e',
   cordonedEdge: '#00000f',
@@ -45,8 +47,8 @@ const palette: Palette = {
 
 const layout: SceneLayout = {
   nodes: [
-    { name: 'acme', position: [8, 0, 0], radius: 4.2, cordoned: false, kubelet: [4.6, 0.6, 0] },
-    { name: 'oldco', position: [-18, 0, 0], radius: 2.6, cordoned: true, kubelet: [-16, 0.6, 0] },
+    { name: 'acme', position: [8, 0, 0], radius: 4.2, cordoned: false, kubelet: [4.6, 0.6, 0], slots: [] },
+    { name: 'oldco', position: [-18, 0, 0], radius: 2.6, cordoned: true, kubelet: [-16, 0.6, 0], slots: [] },
   ],
   controlPlane: {
     position: [0, 0, 0],
@@ -110,6 +112,17 @@ describe('buildScene', () => {
     expect(thesis.transparent).toBe(true);
     expect(pods.get('thesis')?.scale.x).toBe(0.8);
     expect(standard(pod(pods, 'next')).color.getHex()).toBe(hex(palette.pending));
+  });
+
+  it("gives the game's phases the status colors, shared per phase and fade (#238)", () => {
+    const { podMaterial } = buildScene(layout, 'high', palette);
+    const material = (phase: PodPhase, faded = false) => podMaterial(phase, faded);
+    const color = (phase: PodPhase) => material(phase).color.getHex();
+    expect(color('CrashLoopBackOff')).toBe(hex(palette.failed));
+    expect(color('Terminating')).toBe(hex(palette.failed));
+    expect(color('ContainerCreating')).toBe(hex(palette.pending));
+    expect(podMaterial('Terminating', false)).toBe(podMaterial('CrashLoopBackOff', false));
+    expect(material('Terminating', true).opacity).toBeLessThan(1);
   });
 
   it('fades cordoned nodes and gives them dashed gold edges', () => {

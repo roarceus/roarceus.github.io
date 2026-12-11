@@ -132,6 +132,12 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
       <a
         {...link(`node:${node.name}`, node.cordoned ? 'SchedulingDisabled' : '')}
         class:list={['node', { cordoned: node.cordoned }]}
+        data-slots={node.slots
+          .map((slot) => {
+            const spot = at(slot);
+            return `${String(spot.x)},${String(spot.y)}`;
+          })
+          .join(' ')}
       >
         <polygon class="platform" points={hex(node.position, node.radius)} />
         <polygon class="kubelet" points={hex(node.kubelet, 0.35)} />
@@ -214,6 +220,7 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
         {...link(`pod:${pod.slug}`, tech)}
         class:list={['pod', pod.phase.toLowerCase(), { faded: pod.faded }]}
         data-phase={pod.phase.toLowerCase()}
+        data-at={`${String(x)},${String(y)}`}
         data-skills={project?.tech.map((skill) => skill.toLowerCase()).join('|')}
       >
         <rect
@@ -224,7 +231,8 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
           height={r2(h)}
           rx="0.12"
         />
-        {pod.phase === 'Running' && <circle class="live" cx={x} cy={y} r={r2(pod.size * 0.18)} />}
+        {/* Every pod has the live dot; CSS shows it only while the pod is Running, as the game changes it. */}
+        <circle class="live" cx={x} cy={y} r={r2(pod.size * 0.18)} />
         <g class="tip">
           <text x={x} y={r2(y - h / 2 - 1.1)} text-anchor="middle">
             {pod.slug}
@@ -440,23 +448,59 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
   .marker .shape {
     fill: var(--status-pending);
   }
+  /* Colors follow `data-phase`, which map-sync changes as the game plays (#238); `--size` is the
+     game's size target, eased as the concept eases its pods. */
+  .pod .shape,
+  .pod .live {
+    scale: var(--size, 1);
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: scale 600ms var(--ease-out);
+  }
   .pod .shape {
     stroke: var(--scene-bg);
     stroke-width: 0.06;
   }
-  .pod.running .shape {
+  .pod[data-phase='running'] .shape {
     fill: var(--status-running);
   }
   .pod .live {
     fill: var(--scene-bg);
   }
-  .pod.completed .shape {
+  .pod:not([data-phase='running']) .live {
+    display: none;
+  }
+  .pod[data-phase='completed'] .shape {
     fill: var(--status-completed);
   }
-  .pod.pending .shape {
+  .pod:is([data-phase='pending'], [data-phase='containercreating']) .shape {
     fill: var(--status-pending-soft);
     stroke: var(--status-pending);
     stroke-dasharray: 0.2 0.12;
+  }
+  .pod:is([data-phase='terminating'], [data-phase='crashloopbackoff']) .shape {
+    fill: var(--status-failed);
+  }
+  /* A crashing pod rocks as the concept's does (sin(t / 90 ms) * 0.12 rad), only with motion. */
+  @media (prefers-reduced-motion: no-preference) {
+    .pod[data-phase='crashloopbackoff'] .shape {
+      /* Half of the concept's 565 ms swing each way. */
+      animation: rock 283ms ease-in-out infinite alternate;
+    }
+  }
+  @keyframes rock {
+    from {
+      rotate: -7deg;
+    }
+    to {
+      rotate: 7deg;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pod .shape,
+    .pod .live {
+      transition: none;
+    }
   }
   .pod.faded .shape {
     opacity: 0.45;

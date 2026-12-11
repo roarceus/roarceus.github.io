@@ -12,6 +12,8 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Selection } from '@/lib/commands/types';
+import type { PodPhase } from '@/lib/content/cluster';
+import { emptyGame, type GameState } from '@/lib/game/overlay';
 
 import { connectScene } from './adapter';
 
@@ -73,13 +75,31 @@ const lineOf = (parent: Group | Mesh) => {
 };
 const hex = (color: Color) => `#${color.getHexString()}`;
 
-function setup() {
+const FAILED = '#ff0000';
+const PENDING = '#ffaa00';
+
+/** `pending: false` leaves out cli, the pod waiting for a node (it bobs, which keeps the loop going). */
+function setup({ pending = true } = {}) {
   const { objects, materials } = fakeScene();
+  if (!pending) objects.pods.delete('cli');
   const selection = atom<Selection | undefined>(undefined);
   const filter = atom<{ skill: string } | undefined>(undefined);
+  const game = atom<GameState>(emptyGame());
   const invalidate = vi.fn();
+  // One material per phase, as the scene's shared pod materials.
+  const phases = new Map<PodPhase, MeshStandardMaterial>();
+  const podMaterial = vi.fn((_slug: string, phase: PodPhase) => {
+    let found = phases.get(phase);
+    if (!found) {
+      found = new MeshStandardMaterial({ color: phase === 'CrashLoopBackOff' ? FAILED : PENDING });
+      phases.set(phase, found);
+    }
+    return found;
+  });
   const link = connectScene(objects, {
-    stores: { selection, filter },
+    stores: { selection, filter, game },
+    podSizes: new Map(),
+    podMaterial,
     palette: {
       selected: SELECTED,
       accent: ACCENT,
@@ -106,7 +126,7 @@ function setup() {
   };
   const node = (name: string) => get('nodes', name) as Group;
   const mesh = (kind: 'components' | 'pods' | 'markers', name: string) => get(kind, name) as Mesh;
-  return { objects, materials, selection, filter, invalidate, link, node, mesh };
+  return { objects, materials, selection, filter, game, invalidate, link, node, mesh };
 }
 
 describe('connectScene selection', () => {
@@ -224,7 +244,7 @@ describe('connectScene step', () => {
   });
 
   it('keeps moving only while something bobs, and never under reduced motion', () => {
-    const { objects, filter, selection, link } = setup();
+    const { objects, materials, filter, selection, link } = setup();
     // cli waits for a node, so it bobs.
     expect(link.step(0, false)).toBe(true);
     expect(link.step(0, true)).toBe(false);
@@ -243,6 +263,8 @@ describe('connectScene step', () => {
         ['web', 'acme'],
       ]),
       podSkills: new Map([['api', ['go']]]),
+      podSizes: new Map(),
+      podMaterial: () => materials.running,
       invalidate: vi.fn(),
     });
     selection.set({ kind: 'pod', name: 'api' });
@@ -351,5 +373,142 @@ describe('connectScene cleanup', () => {
     const dispose = vi.spyOn(made, 'dispose');
     link.stop();
     expect(dispose).toHaveBeenCalled();
+  });
+});
+
+describe('connectScene game state (#238)', () => {
+  const crash = (slug: string, size = 1): GameState => ({
+    pods: { [slug]: { phase: 'CrashLoopBackOff', size } },
+    replicas: {},
+  });
+
+  it("paints a pod in its game phase, and back in the content's once the game resets", () => {
+    const { game, mesh, materials, invalidate } = setup();
+    invalidate.mockClear();
+    game.set(crash('api'));
+    expect(hex(bodyOf(mesh('pods', 'api')).color)).toBe(FAILED);
+    expect(mesh('pods', 'web').material).toBe(materials.running);
+    expect(invalidate).toHaveBeenCalled();
+    game.set(emptyGame());
+    expect(mesh('pods', 'api').material).toBe(materials.running);
+  });
+
+  it('keeps a skill filter dimming a pod that changes phase', () => {
+    const { game, filter, mesh } = setup();
+    filter.set({ skill: 'react' });
+    game.set(crash('api'));
+    const body = bodyOf(mesh('pods', 'api'));
+    expect(hex(body.color)).toBe(FAILED);
+    expect(body.opacity).toBeCloseTo(0.12);
+  });
+
+  it("eases a pod toward its size at the concept's rate, and lands it at once under reduced motion", () => {
+    const { game, mesh, link } = setup();
+    const api = mesh('pods', 'api');
+    game.set(crash('api', 0.05));
+    link.step(0, false);
+    expect(api.scale.x).toBe(1);
+    // A 50 ms frame (the concept's longest): 0.05 * 6 of the way there; a long pause counts as one.
+    expect(link.step(50, false)).toBe(true);
+    expect(api.scale.x).toBeCloseTo(1 - 0.95 * 0.3);
+    link.step(5050, false);
+    expect(api.scale.x).toBeCloseTo(0.715 - 0.665 * 0.3);
+    for (let now = 5100; now < 8000; now += 50) link.step(now, false);
+    expect(api.scale.x).toBeCloseTo(0.05);
+    game.set(crash('api', 1));
+    link.step(8050, true);
+    expect(api.scale.x).toBe(1);
+  });
+
+  it('keeps every pod at its own size when it connects mid-boot, while the pods are still flat', () => {
+    // The boot (boot.ts) grows each pod from 0 to its size; the scene connects before it does.
+    const { objects } = fakeScene();
+    for (const mesh of objects.pods.values()) mesh.scale.setScalar(0);
+    const link = connectScene(objects, {
+      stores: { selection: atom(), filter: atom(), game: atom(emptyGame()) },
+      palette: {
+        selected: SELECTED,
+        accent: ACCENT,
+        edgeSelected: EDGE_SELECTED,
+        componentSelected: ACCENT,
+        lit: LIT,
+      },
+      podNodes: new Map([['api', 'acme']]),
+      podSkills: new Map(),
+      podSizes: new Map([
+        ['api', 1],
+        ['web', 0.8],
+      ]),
+      podMaterial: () => new MeshStandardMaterial(),
+      invalidate: vi.fn(),
+    });
+    // The boot ends: every pod has its size again. A click wakes the loop, and nothing may shrink.
+    const api = objects.pods.get('api');
+    const web = objects.pods.get('web');
+    api?.scale.setScalar(1);
+    web?.scale.setScalar(0.8);
+    link.step(0, false);
+    link.step(16, false);
+    expect([api?.scale.x, web?.scale.x]).toEqual([1, 0.8]);
+    link.stop();
+    expect([api?.scale.x, web?.scale.x]).toEqual([1, 0.8]);
+  });
+
+  it('starts a fresh time step when the loop wakes from sleep', () => {
+    const { game, mesh, link } = setup({ pending: false });
+    const api = mesh('pods', 'api');
+    // Terminating doesn't rock, so the loop can sleep once the pod has shrunk.
+    const going = (size: number): GameState => ({
+      pods: { api: { phase: 'Terminating', size } },
+      replicas: {},
+    });
+    game.set(going(0.05));
+    let now = 0;
+    while (link.step(now, false) && now < 10_000) now += 50;
+    expect(now).toBeLessThan(10_000);
+    expect(api.scale.x).toBeCloseTo(0.05);
+    game.set(going(1));
+    // Woken a minute later: the first frame measures no time, so the pod starts growing from here.
+    link.step(60_000, false);
+    expect(api.scale.x).toBeCloseTo(0.05);
+    link.step(60_050, false);
+    expect(api.scale.x).toBeCloseTo(0.05 + 0.95 * 0.3);
+  });
+
+  it('rocks a crashing pod only while motion is allowed, and stops when it heals', () => {
+    const { game, mesh, link } = setup({ pending: false });
+    const api = mesh('pods', 'api');
+    game.set(crash('api'));
+    link.step(400, false);
+    expect(api.rotation.z).toBeCloseTo(Math.sin(400 / 90) * 0.12);
+    link.step(400, true);
+    expect(api.rotation.z).toBe(0);
+    game.set(emptyGame());
+    link.step(800, false);
+    expect(api.rotation.z).toBe(0);
+  });
+
+  it('keeps the frame loop running while a pod shakes or eases, and only then', () => {
+    const { game, link } = setup({ pending: false });
+    expect(link.step(0, false)).toBe(false);
+    game.set(crash('web'));
+    expect(link.step(16, false)).toBe(true);
+    expect(link.step(32, true)).toBe(false);
+    game.set({ pods: { web: { phase: 'Terminating', size: 0.05 } }, replicas: {} });
+    expect(link.step(48, false)).toBe(true);
+    for (let now = 100; now < 3000; now += 50) link.step(now, false);
+    expect(link.step(3000, false)).toBe(false);
+  });
+
+  it('puts the size, the tilt, and the content phase back when stopped', () => {
+    const { game, mesh, link, materials } = setup();
+    const api = mesh('pods', 'api');
+    game.set(crash('api', 0.05));
+    link.step(0, false);
+    link.step(500, false);
+    link.stop();
+    expect([api.scale.x, api.rotation.z]).toEqual([1, 0]);
+    expect(api.material).toBe(materials.running);
+    game.set(emptyGame());
   });
 });

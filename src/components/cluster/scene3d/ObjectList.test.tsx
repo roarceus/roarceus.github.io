@@ -72,6 +72,22 @@ describe('ObjectList', () => {
     }
   });
 
+  it("says a pod's game phase in its name, as the map does (#238)", () => {
+    render(
+      <ObjectList
+        objects={OBJECTS}
+        phases={{ asktrace: 'CrashLoopBackOff', 'etcd-control-plane': 'Terminating' }}
+        onFocus={vi.fn()}
+        onRun={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: 'pod/asktrace, CrashLoopBackOff, on mastercontrol' }),
+    ).toBeDefined();
+    // Only pods have a phase.
+    expect(screen.getByRole('button', { name: 'pod/etcd, control plane component' })).toBeDefined();
+  });
+
   it('takes one Tab stop: only the first button is in the tab order', () => {
     const { items } = setup();
     expect(items().map((b) => b.tabIndex)).toEqual([0, -1, -1]);

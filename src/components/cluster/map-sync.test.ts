@@ -1,8 +1,12 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { SNAPSHOT } from '@/lib/commands/fixtures';
+import { emptyGame, type GameState } from '@/lib/game/overlay';
+import { $game } from '@/lib/state/game';
 import { $insidePod, $sceneFilter } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
+import { $snapshot } from '@/lib/state/snapshot-loader';
 
 import { startMapSync } from './map-sync';
 
@@ -193,5 +197,160 @@ describe('startMapSync', () => {
     startMapSync(root)();
     $insidePod.set('asktrace');
     expect(root.hasAttribute('data-inside')).toBe(false);
+  });
+});
+
+/**
+ * A map as ClusterMap.astro writes it for the game: asktrace (Completed, at 1,2 on northeastern, whose
+ * free slots follow) with its live dot, run, name, slug line, and tech line; then asktrace-tools, a pod
+ * whose slug starts like asktrace's.
+ */
+function gameMap(): Element {
+  const root = map();
+  root.querySelector('[data-object="node:northeastern"]')?.setAttribute('data-slots', '1,2 3,4 5,6');
+  const pod = root.querySelector<HTMLAnchorElement>('[data-object="pod:asktrace"]');
+  if (!pod) throw new Error('asktrace');
+  pod.dataset.phase = 'completed';
+  pod.dataset.at = '1,2';
+  pod.dataset.run = 'kubectl describe pod asktrace';
+  pod.setAttribute('href', '/plain/#asktrace');
+  pod.setAttribute('aria-label', 'pod asktrace, go, asktrace-cli, Completed, on northeastern');
+  for (const [className, text] of [
+    ['slug', 'asktrace'],
+    ['hint', 'go, asktrace-cli'],
+  ] as const) {
+    const line = document.createElement('span');
+    line.className = className;
+    line.textContent = text;
+    pod.append(line);
+  }
+  const other = document.createElement('a');
+  other.dataset.object = 'pod:asktrace-tools';
+  pod.after(other);
+  document.body.append(root);
+  return root;
+}
+
+const game = (change: Partial<GameState>): GameState => ({ ...emptyGame(), ...change });
+const pods = (root: Element) =>
+  [...root.querySelectorAll<HTMLElement>('[data-object^="pod:"]')].map((el) => el.dataset.object);
+const at = (root: Element, slug: string) =>
+  root.querySelector(`[data-object="pod:${slug}"]`)?.getAttribute('transform');
+
+describe('startMapSync game state (#238)', () => {
+  beforeEach(() => {
+    $snapshot.set({ status: 'ready', data: SNAPSHOT });
+  });
+  afterEach(() => {
+    $game.set(emptyGame());
+    $snapshot.set({ status: 'idle' });
+  });
+
+  it("shows a pod's game phase and size, and its own again once the game resets", () => {
+    const root = gameMap();
+    const stop = startMapSync(root);
+    const pod = root.querySelector<HTMLElement>('[data-object="pod:asktrace"]');
+    $game.set(game({ pods: { asktrace: { phase: 'CrashLoopBackOff', size: 0.05 } } }));
+    expect(pod?.dataset.phase).toBe('crashloopbackoff');
+    expect(pod?.style.getPropertyValue('--size')).toBe('0.05');
+    // Color is never the only sign: the link's name says the phase.
+    expect(pod?.getAttribute('aria-label')).toBe(
+      'pod asktrace, go, asktrace-cli, CrashLoopBackOff, on northeastern',
+    );
+    $game.set(emptyGame());
+    expect(pod?.dataset.phase).toBe('completed');
+    expect(pod?.getAttribute('aria-label')).toBe(
+      'pod asktrace, go, asktrace-cli, Completed, on northeastern',
+    );
+    expect(pod?.style.getPropertyValue('--size')).toBe('');
+    stop();
+  });
+
+  it("adds each clone on its node's next free slot, right after its pod, as a pod of its own", () => {
+    const root = gameMap();
+    const stop = startMapSync(root);
+    $selection.set({ kind: 'pod', name: 'asktrace' });
+    $game.set(game({ replicas: { asktrace: 3 } }));
+    expect(pods(root)).toEqual([
+      'pod:asktrace',
+      'pod:asktrace-r2',
+      'pod:asktrace-r3',
+      'pod:asktrace-tools',
+      'pod:deployment-gating-bot',
+    ]);
+    expect([at(root, 'asktrace-r2'), at(root, 'asktrace-r3')]).toEqual(['translate(2 2)', 'translate(4 4)']);
+    const clone = root.querySelector<HTMLElement>('[data-object="pod:asktrace-r2"]');
+    expect(clone?.dataset.run).toBe('kubectl describe pod asktrace-r2');
+    // Only the pod's own name changes, not the tech line that holds the same letters.
+    expect(clone?.getAttribute('aria-label')).toBe(
+      'pod asktrace-r2, go, asktrace-cli, Completed, on northeastern',
+    );
+    expect(clone?.querySelector('.slug')?.textContent).toBe('asktrace-r2');
+    expect(clone?.querySelector('.hint')?.textContent).toBe('go, asktrace-cli');
+    // A clone has no plain-view entry of its own: without JavaScript it links to its pod's.
+    expect(clone?.getAttribute('href')).toBe('/plain/#asktrace');
+    // The selection stays on the pod it was on.
+    expect(flagged(root, 'data-selected')).toEqual(['pod:asktrace']);
+    stop();
+  });
+
+  it('marks and dims clones like any pod, and takes them away as the replicas drop', () => {
+    const root = gameMap();
+    const stop = startMapSync(root);
+    $sceneFilter.set({ skill: 'react' });
+    $game.set(game({ replicas: { asktrace: 3 } }));
+    expect(flagged(root, 'data-dimmed')).toEqual([
+      'pod:asktrace',
+      'pod:asktrace-r2',
+      'pod:asktrace-r3',
+      'pod:deployment-gating-bot',
+    ]);
+    $selection.set({ kind: 'pod', name: 'asktrace-r3' });
+    expect(flagged(root, 'data-selected')).toEqual(['pod:asktrace-r3']);
+    $game.set(game({ replicas: { asktrace: 2 } }));
+    expect(pods(root)).toContain('pod:asktrace-r2');
+    expect(pods(root)).not.toContain('pod:asktrace-r3');
+    $game.set(emptyGame());
+    expect(pods(root)).toEqual(['pod:asktrace', 'pod:asktrace-tools', 'pod:deployment-gating-bot']);
+    stop();
+  });
+
+  it('leaves a clone where it is when another clone comes, and skips one with no slot left', () => {
+    const root = gameMap();
+    const stop = startMapSync(root);
+    $game.set(game({ replicas: { asktrace: 2 } }));
+    expect(at(root, 'asktrace-r2')).toBe('translate(2 2)');
+    // Three clones but two free slots: the third has nowhere to go, and the others stay put.
+    $game.set(game({ replicas: { asktrace: 4 } }));
+    expect([at(root, 'asktrace-r2'), at(root, 'asktrace-r3')]).toEqual(['translate(2 2)', 'translate(4 4)']);
+    expect(pods(root)).not.toContain('pod:asktrace-r4');
+    stop();
+  });
+
+  it('recolors the room when the pod it shows changes phase', () => {
+    const root = mapWithRoom();
+    const pod = root.querySelector<HTMLElement>('[data-object="pod:asktrace"]');
+    if (pod) pod.dataset.at = '1,2';
+    const stop = startMapSync(root);
+    $insidePod.set('asktrace');
+    const box = root.querySelector<HTMLElement>('[data-room]');
+    $game.set(game({ pods: { asktrace: { phase: 'CrashLoopBackOff', size: 1 } } }));
+    expect(box?.dataset.phase).toBe('crashloopbackoff');
+    $game.set(emptyGame());
+    expect(box?.dataset.phase).toBe('completed');
+    stop();
+  });
+
+  it('waits for the snapshot, and stops following the game when stopped', () => {
+    $snapshot.set({ status: 'loading' });
+    const root = gameMap();
+    const stop = startMapSync(root);
+    $game.set(game({ replicas: { asktrace: 2 } }));
+    expect(pods(root)).not.toContain('pod:asktrace-r2');
+    $snapshot.set({ status: 'ready', data: SNAPSHOT });
+    expect(pods(root)).toContain('pod:asktrace-r2');
+    stop();
+    $game.set(emptyGame());
+    expect(pods(root)).toContain('pod:asktrace-r2');
   });
 });

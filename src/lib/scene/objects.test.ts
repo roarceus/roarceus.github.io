@@ -6,8 +6,8 @@ import type { SceneLayout } from './layout';
 
 const layout: SceneLayout = {
   nodes: [
-    { name: 'mastercontrol', position: [0, 0, 0], radius: 4, cordoned: false, kubelet: [0, 0, 0] },
-    { name: 'oldjob', position: [9, 0, 0], radius: 3, cordoned: true, kubelet: [9, 0, 0] },
+    { name: 'mastercontrol', position: [0, 0, 0], radius: 4, cordoned: false, kubelet: [0, 0, 0], slots: [] },
+    { name: 'oldjob', position: [9, 0, 0], radius: 3, cordoned: true, kubelet: [9, 0, 0], slots: [] },
   ],
   controlPlane: {
     position: [0, 0, 0],

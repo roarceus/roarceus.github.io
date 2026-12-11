@@ -19,6 +19,7 @@ const layout: Pick<SceneLayout, 'nodes' | 'pods' | 'labels'> = {
       radius: 2.6,
       cordoned: true,
       kubelet: [0, 0, 0],
+      slots: [],
     },
   ],
   pods: [{ slug: 'asktrace', node: 'x', position: [0, 0, 0], size: 1, phase: 'Running', faded: false }],
@@ -74,8 +75,8 @@ describe('labelSpots', () => {
   const at = (key: string) =>
     labelSpots({
       nodes: [
-        { name: 'live', position: [10, 0, 0], radius: 4, cordoned: false, kubelet: [0, 0, 0] },
-        { name: 'past', position: [-10, 0, 0], radius: 2, cordoned: true, kubelet: [0, 0, 0] },
+        { name: 'live', position: [10, 0, 0], radius: 4, cordoned: false, kubelet: [0, 0, 0], slots: [] },
+        { name: 'past', position: [-10, 0, 0], radius: 2, cordoned: true, kubelet: [0, 0, 0], slots: [] },
       ],
       labels: [
         { ...label('node/live', 'live', 1), anchor: [10, 1.2, 4.4] },
