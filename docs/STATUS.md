@@ -11,7 +11,7 @@ PR outside the plan's tasks) merged as #234, and #237 worked around an empty `ub
 runners (#236). Task 1 is done in three PRs: #239 (overlay, sequencer, ADR 0011) closed #227; #242
 (game state in the scene and on the 2D map) closed #238; #243 (health pill, `__game`, CI's
 `fixtures,chaosMode` build, `game.spec.ts`) closed #241. Task 2 (#152, `delete pod` and self-healing)
-is in progress. Release-please opened #240 (0.7.0): it stays unmerged until the 6g sign-off.
+is in progress, split in two (#152, then #244). Release-please opened #240 (0.7.0): it stays unmerged until the 6g sign-off.
 Everything ships behind `chaosMode` (off) until then.
 
 **Stage 5 (Polish, v0.6.0): done and in production.** #225 (sign-off, closed #211) merged, then
@@ -42,8 +42,10 @@ as v0.5.0 (#201, ADR 0009, release PR #112). Flags: `fixtures` and `chaosMode`, 
 
 ## Next steps
 
-1. Task 2 (#152): `delete pod`, the game chunk, and the pod panel's button; then 6b, Task 3
-   (#154, chaos start). Issues: #228 to #231 and #152 to #155.
+1. Task 2 in two PRs: #152 (`delete pod`, its steps, the run path, the game chunk) in progress, then
+   #244 (scene packets, the pod panel's `delete pod` button, e2e; its patch is saved as
+   `.git/stage-6-152-part2.patch`). Then 6b, Task 3 (#154, chaos start). Issues: #228 to #231, #152
+   to #155, #244.
 2. Manual: close the "Stage 5: Polish" milestone; rename the Stage 6 milestone to "Stage 6: Game layer".
    Hold release PR #240 (0.7.0) until 6g.
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
@@ -104,8 +106,9 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   folder before `pnpm check` (Prettier scans it).
 - **E2e:** conventions and flaky-test fixes live in `tests/e2e/CLAUDE.md`. Force 2D with the `webgl: false`
   fixture; deleting `WebGL2RenderingContext` alone still loads the scene.
-- **Budget:** island 31953 (measured 30178 with #241); startup 100418 (measured 100043 with #241, 375 bytes
-  left: game code goes in the lazy chunk, nothing in `run.ts` or `terminal.ts` beyond the loader and `play`); 3D scene 158720 (measured 158303, 417 bytes left); 3D room
+- **Budget:** island 31953 (measured 30706 with #152); startup 110628 (measured 100571 with #152,
+  re-baselined: calling `play` brought in the sequencer; game code still goes in the lazy chunk, nothing in
+  `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 868 (measured 789); 3D scene 158720 (measured 158303, 417 bytes left); 3D room
   1180 (measured 1073). Three.js classes the room uses count in the scene chunk, so it avoids new ones.
   One interior loader only (`registry.ts` `interior`): Vite adds preload bytes per call site. Scene-only
   code stays out of `run.ts` and `terminal.ts`.

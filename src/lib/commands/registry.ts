@@ -1,3 +1,5 @@
+import { isEnabled } from '@/config/features';
+
 import { apply } from './apply';
 import { describe } from './describe';
 import { get } from './get';
@@ -24,6 +26,30 @@ const podCommands = (['exec', 'exit', 'decode'] as const).map((verb): Command =>
     verb === 'exec' && args.length <= 1 ? (ctx.snapshot?.projects.map(({ slug }) => slug) ?? []) : [],
 }));
 
+/** The game chunk (Stage 6): one loader too. */
+const game = () => import('./game');
+
+/**
+ * The game commands (Stage 6), only with `chaosMode`: without it they are unknown verbs. They change the
+ * cluster, so `?run=` refuses them.
+ */
+const gameCommands: Command[] = isEnabled('chaosMode')
+  ? [
+      {
+        verb: 'delete',
+        readOnly: false,
+        needsData: true,
+        run: async (cmd, ctx) => (await game()).deletePod(cmd, ctx),
+        complete: (args, ctx) =>
+          args.length === 1
+            ? ['pod']
+            : args.length === 2
+              ? (ctx.snapshot?.projects.map(({ slug }) => slug) ?? [])
+              : [],
+      },
+    ]
+  : [];
+
 /** Every command by verb (SPEC §7). */
 export const registry: ReadonlyMap<string, Command> = new Map(
   [
@@ -40,5 +66,6 @@ export const registry: ReadonlyMap<string, Command> = new Map(
     help,
     clear,
     ...podCommands,
+    ...gameCommands,
   ].map((command) => [command.verb, command]),
 );

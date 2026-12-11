@@ -6,6 +6,10 @@ import type { ParsedCommand } from '@/lib/parser/parse';
 
 import { arcAt, type SceneLayout, type Vec3 } from './layout';
 
+import type { Component, Route, Stop } from './route';
+
+export type { Route } from './route';
+
 /**
  * Packets, pulses, and heartbeats (ADR 0007, exceptions 6 and 7): where a command's packets go and when.
  * Pure: no three.js, no DOM, so every route is unit-tested.
@@ -15,19 +19,9 @@ import { arcAt, type SceneLayout, type Vec3 } from './layout';
  * nothing. The table with the reasons is in the concept gap audit, §8.
  */
 
-type Component = 'apiserver' | 'etcd' | 'scheduler' | 'controller-manager';
-type Stop = 'kubectl' | Component | `kubelet/${string}`;
-
 /** What reached the scene: a command that ran, or the contact form's submit. */
 export type SceneRequest =
   { command: ParsedCommand; result: CommandResult } | { apply: 'created' | 'rejected' };
-
-/** Dots and pulses with when each starts, in milliseconds after the command. */
-export interface Route {
-  dots: { stops: Stop[]; after: number }[];
-  /** An object's key (`pod:asktrace`), or `control-plane`. */
-  pulses: { key: string; after: number }[];
-}
 
 export interface Hop {
   from: Vec3;

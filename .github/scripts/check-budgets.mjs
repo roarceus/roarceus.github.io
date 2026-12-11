@@ -50,6 +50,8 @@ const measured = {
     dashboard,
     lazyGraph(scene, /\/room\./, reader(dashboard)).filter((url) => !atStartup.includes(url)),
   ),
+  // The game commands (Stage 6), which the first game verb loads.
+  gameBytes: sum(dashboard, lazyGraph(atStartup, /\/game\./, reader(dashboard))),
   pages: Object.fromEntries(['index.html', 'plain/index.html'].map((page) => [page, startup(prod, page)])),
 };
 
@@ -64,6 +66,7 @@ const rows = [
   ['Dashboard startup, all scripts', measured.startupBytes, budgets.startupBytes],
   ['3D scene chunk (lazy)', measured.sceneBytes, budgets.sceneBytes],
   ['3D room chunk (lazy)', measured.roomBytes, budgets.roomBytes],
+  ['Game chunk (lazy)', measured.gameBytes, budgets.gameBytes],
   ...Object.entries(measured.pages).map(([page, bytes]) => [
     `Production ${page}`,
     bytes,

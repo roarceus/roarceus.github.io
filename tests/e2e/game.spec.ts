@@ -40,6 +40,8 @@ test.describe('game state @dashboard', () => {
     await expectHydrated(page);
     await expect(pill(page)).toHaveText('All pods healthy');
     await expect(pill(page)).toHaveAttribute('data-health', 'ok');
+    // A cold first load can measure the fallback font, about 10px wider (seen once locally).
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
     const before = await pill(page).boundingBox();
 
     await setGame(page, crash('asktrace'));

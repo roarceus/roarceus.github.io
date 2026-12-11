@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+
+import { SNAPSHOT } from '@/lib/commands/fixtures';
+import type { Step } from '@/lib/commands/types';
+import { HOP_MS } from '@/lib/scene/packets';
+
+import { emptyGame, withGame } from './overlay';
+import { deleteSteps } from './steps';
+
+const routes = (steps: Step[]) =>
+  steps.flatMap((step) => (step.kind === 'route' ? [step.route.dots.map(({ stops }) => stops)] : []));
+
+describe('deleteSteps', () => {
+  // The waits use packets.ts's HOP_MS, so the chunk's own copy can't drift from the scene's.
+  it('selects the pod, takes it down, sends the packets, and brings it back Running', () => {
+    expect(deleteSteps(SNAPSHOT, 'asktrace')).toEqual([
+      { kind: 'select', selection: { kind: 'pod', name: 'asktrace' } },
+      { kind: 'phase', slug: 'asktrace', phase: 'Terminating' },
+      { kind: 'size', slug: 'asktrace', size: 0.05 },
+      {
+        kind: 'route',
+        route: { dots: [{ stops: ['kubectl', 'apiserver', 'etcd', 'apiserver'], after: 0 }], pulses: [] },
+      },
+      { kind: 'wait', ms: 3 * HOP_MS },
+      {
+        kind: 'route',
+        route: { dots: [{ stops: ['apiserver', 'controller-manager', 'apiserver'], after: 0 }], pulses: [] },
+      },
+      { kind: 'wait', ms: 2 * HOP_MS },
+      {
+        kind: 'route',
+        route: { dots: [{ stops: ['apiserver', 'scheduler', 'apiserver'], after: 0 }], pulses: [] },
+      },
+      { kind: 'wait', ms: 2 * HOP_MS },
+      {
+        kind: 'route',
+        route: { dots: [{ stops: ['apiserver', 'kubelet/northeastern'], after: 0 }], pulses: [] },
+      },
+      { kind: 'wait', ms: HOP_MS },
+      { kind: 'size', slug: 'asktrace', size: 1 },
+      { kind: 'phase', slug: 'asktrace', phase: 'ContainerCreating' },
+      { kind: 'wait', ms: 900 },
+      { kind: 'phase', slug: 'asktrace', phase: 'Running' },
+      {
+        kind: 'print',
+        lines: [
+          { text: 'pod "asktrace" deleted', tone: 'warn' },
+          { text: 'asktrace   Terminating > ContainerCreating > Running', tone: 'ok' },
+          { text: 'the controller recreated it: self-healing', tone: 'muted' },
+        ],
+      },
+    ]);
+  });
+
+  it("ends Running even for a Completed pod, and reaches the pod's own kubelet", () => {
+    const steps = deleteSteps(SNAPSHOT, 'deployment-gating-bot');
+    expect(SNAPSHOT.projects.find((p) => p.slug === 'deployment-gating-bot')?.phase).toBe('Completed');
+    expect(steps.filter((step) => step.kind === 'phase').at(-1)).toEqual({
+      kind: 'phase',
+      slug: 'deployment-gating-bot',
+      phase: 'Running',
+    });
+    expect(routes(steps).map((dots) => dots[0]?.at(-1))).toEqual([
+      'apiserver',
+      'apiserver',
+      'apiserver',
+      'kubelet/mastercontrol',
+    ]);
+  });
+
+  it("sends a clone's packets to its original's node", () => {
+    const live = withGame(SNAPSHOT, { ...emptyGame(), replicas: { asktrace: 2 } });
+    expect(routes(deleteSteps(live, 'asktrace-r2')).at(-1)).toEqual([['apiserver', 'kubelet/northeastern']]);
+  });
+});

@@ -126,12 +126,26 @@ chunk's entry); modify `src/lib/commands/registry.ts` (one `game` loader beside 
 **Interfaces:** Consumes Task 1. Produces `deleteSteps(s: ClusterSnapshot, slug: string): Step[]` and
 the loader `loadGame(): Promise<GameCommands>`, which Tasks 3 to 7 add to.
 
-- [ ] **Step 1: Failing tests:** `delete.test.ts`: the first two lines and tones exactly (design §4); a
+As built (2026-12-10, startup had 375 bytes left): the lazy chunk builds the steps and a result carries
+them as `game?: Step[]` (no `GameAction` type), so `run.ts` only calls `play`; `GAME_VERBS` moved to
+`lib/state/game.ts`, so `lib/game/steps.ts` loads only with the chunk. The loader is `registry.ts`'s
+`game` (entry `commands/game/index.ts`, chunk `game.*.js`), and `delete` registers only with
+`chaosMode`. The sequence starts with the concept's request (kubectl, apiserver, etcd, apiserver)
+before the three routes, as inventory §6 has it; a result whose steps start with `select` opens that
+panel (`effects.ts`). Startup crossed its budget: calling `play` brings Task 1's sequencer (tree-shaken
+until then, about 410 bytes) into startup, so `startupBytes` and `pages["index.html"]` were re-baselined
+to measured plus 10% (Global Constraints).
+
+Split in two PRs (2026-12-10, over 500 lines): #152 is the command, its steps, the run path, the panel
+effect, the game chunk and its budget, with unit tests. #244 is the scene flying
+`$gameRoute`, the pod panel's `delete pod` button, and the Step 5 e2e (Step 6's screenshots with it).
+
+- [x] **Step 1: Failing tests:** `delete.test.ts`: the first two lines and tones exactly (design §4); a
       cordoned or unscheduled slug gives `error: only pods on Ready nodes can be recreated here` (bad).
       `steps.test.ts`: `deleteSteps` is select, Terminating, size 0.05, three routes in the order
       controller-manager, scheduler, `kubelet/<node>`, size 1 with ContainerCreating, wait 900, Running
       (also for a Completed pod), print the three final lines.
-- [ ] **Step 2: Run** and see them fail; **Step 3: implement**; **Step 4: run** and pass.
+- [x] **Step 2: Run** and see them fail; **Step 3: implement**; **Step 4: run** and pass.
 - [ ] **Step 5: E2e:** the Self-heal chip at 1280x800 and 1024x700 prints both groups in order and
       ends Running; at 320 the window shows the final lines; with reduced motion both groups print at
       once; `get pods` typed mid-delete shows `Terminating`; the pod panel's `delete pod` button is a
