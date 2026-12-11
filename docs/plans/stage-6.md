@@ -139,6 +139,7 @@ to measured plus 10% (Global Constraints).
 Split in two PRs (2026-12-10, over 500 lines): #152 is the command, its steps, the run path, the panel
 effect, the game chunk and its budget, with unit tests. #244 is the scene flying
 `$gameRoute`, the pod panel's `delete pod` button, and the Step 5 e2e (Step 6's screenshots with it).
+#245 merged part one and closed #152 (2026-12-10).
 
 - [x] **Step 1: Failing tests:** `delete.test.ts`: the first two lines and tones exactly (design §4); a
       cordoned or unscheduled slug gives `error: only pods on Ready nodes can be recreated here` (bad).
@@ -146,11 +147,11 @@ effect, the game chunk and its budget, with unit tests. #244 is the scene flying
       controller-manager, scheduler, `kubelet/<node>`, size 1 with ContainerCreating, wait 900, Running
       (also for a Completed pod), print the three final lines.
 - [x] **Step 2: Run** and see them fail; **Step 3: implement**; **Step 4: run** and pass.
-- [ ] **Step 5: E2e:** the Self-heal chip at 1280x800 and 1024x700 prints both groups in order and
+- [ ] **Step 5 (#244): E2e:** the Self-heal chip at 1280x800 and 1024x700 prints both groups in order and
       ends Running; at 320 the window shows the final lines; with reduced motion both groups print at
       once; `get pods` typed mid-delete shows `Terminating`; the pod panel's `delete pod` button is a
       44px target and keyboard reachable; axe clean mid-sequence and after.
-- [ ] **Step 6: Commit** `feat(game): add delete pod with self-healing`; concept screenshots at 1280x800
+- [ ] **Step 6 (#244): Commit** `feat(game): add delete pod packets, panel button, and e2e`; concept screenshots at 1280x800
       and 1024x700 in the PR.
 
 ## Sub-stage 6b: chaos
