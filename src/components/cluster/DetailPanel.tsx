@@ -7,6 +7,7 @@ import { RunLink } from '@/components/terminal/RunLink';
 import { button, focusRing } from '@/components/ui/recipes';
 import { useDesk, useHydrated } from '@/components/ui/useDesk';
 import { usePager } from '@/components/ui/usePager';
+import { isEnabled } from '@/config/features';
 import { emptyListText, panelView, type PanelKv, type PanelPod, type PanelView } from '@/lib/commands/panel';
 import type { InteriorBlock } from '@/lib/commands/types';
 import type { PodPhase } from '@/lib/content/cluster';
@@ -82,6 +83,8 @@ const chipLink = `group inline-flex min-h-11 items-center desk:min-h-6 ${focusRi
 const chipFace =
   'rounded-md border border-border-strong bg-surface-2 px-2 py-0.5 font-mono text-label text-text group-hover:border-cfg group-hover:text-cfg';
 const prose = 'text-prose text-text-muted';
+/** The game (Stage 6): its panel buttons show only with `chaosMode`. */
+const chaos = isEnabled('chaosMode');
 
 /** The concept's `kv` (a `dl`): muted keys; values as text, or outside links in a new tab. */
 function Kv({ rows }: { rows: PanelKv[] }) {
@@ -446,13 +449,25 @@ function viewBlocks(view: PanelView, base: string) {
             </RunLink>
           ))}
         </div>,
+        // The concept's row: Step inside, then the game's `delete pod` with `chaosMode` (Stage 6). A pod
+        // with no node has neither. A wrapped row gets 10px so the 44px hit areas stay apart.
         ...(view.step === undefined
           ? []
           : [
-              <div key="step" className="flex flex-wrap gap-1.5">
+              <div key="step" className="flex flex-wrap gap-x-1.5 gap-y-2.5">
                 <RunLink run={view.step} base={base} source="link" className={button('primary', 'concept')}>
                   Step inside
                 </RunLink>
+                {chaos && (
+                  <RunLink
+                    run={`kubectl delete pod ${view.name}`}
+                    base={base}
+                    source="link"
+                    className={button('secondary', 'concept')}
+                  >
+                    delete pod
+                  </RunLink>
+                )}
               </div>,
             ]),
       ];

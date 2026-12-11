@@ -13,6 +13,9 @@
   matches too. Playwright's `getByRole` matches substrings, so pass `exact: true`.
 - Call `finishLoading(page)` before leaving the dashboard. There are two 2D maps (wide and upright), so
   locators need `:visible`.
+- axe waits on timers, so it hangs on a paused `page.clock`: check axe mid-sequence on a real clock
+  (delete pod's Terminating lasts about 3.4 s), and pause only for state checks (#152).
+- WebKit's Tab skips links (on Windows Alt+Tab too): check a link's `tabIndex` there, Tab elsewhere.
 - Motion tests call `emulateMedia`, wait for `__scene3d.gliding()` to be false, and freeze time with
   `page.clock`. Phone 3D needs `window.__software3d = true` (`addInitScript`).
 - An installed clock keeps running, page load included. Tests that time something from the start
