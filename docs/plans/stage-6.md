@@ -172,7 +172,8 @@ a command's context holds, so it reads the game's phases there instead of taking
 as `delete pod`'s does; on phones the window shows a game command's lines anyway (`DetailPanel`), since
 chaos prints no final lines (design §5). The adapter's `state()` gains `rocking` (pods the shake tilts
 now), so e2e reads the shake: the adapter rocks pods on z, it has no x offset. `gameBytes` re-baselined
-to the measured 982 plus 10%.
+to the measured 982 plus 10%. Review (my call): the pick also skips pods mid-delete (Terminating,
+ContainerCreating), or the delete would bring the pod back Running under the chaos line.
 
 - [x] **Step 1: Failing tests:** a fixed `rng` returning 0 picks the first slug by sort; no candidates
       gives `chaos: every pod is already failing` and no action; the two lines and tones exactly; a

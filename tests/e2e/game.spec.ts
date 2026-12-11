@@ -336,7 +336,7 @@ test.describe('delete pod in 3D @dashboard', () => {
 const breakSomething = (page: Page) =>
   page.getByRole('navigation', { name: 'Commands' }).getByRole('link', { name: /^Break something/ });
 
-/** `__game.seed(1)` makes `chaos start` pick this pod in the fixtures build (`random.test.ts` checks the pick). */
+/** `__game.seed(1)` makes `chaos start` pick this pod from today's content; new pods can move it. */
 const SEEDED = 'neu-grade-calculator';
 const CHAOS = [`chaos: ${SEEDED} is in CrashLoopBackOff`, `hint: kubectl rollout restart deploy/${SEEDED}`];
 
@@ -416,9 +416,11 @@ test.describe('chaos start @dashboard', () => {
       await type(page, 'kubectl chaos start');
       await expect(log(page).getByText(message, { exact: true })).toBeVisible({ timeout: 500 });
     }).toPass({ timeout: 30_000, intervals: [0] });
+    // A slow runner can print the message more than once in the loop, so count from here.
+    const said = await log(page).getByText(message, { exact: true }).count();
     const before = await page.evaluate(() => window.__game?.state());
     await type(page, 'kubectl chaos');
-    await expect(log(page).getByText(message, { exact: true })).toHaveCount(2);
+    await expect(log(page).getByText(message, { exact: true })).toHaveCount(said + 1);
     expect(await page.evaluate(() => window.__game?.state())).toEqual(before);
   });
 });
@@ -448,7 +450,9 @@ test.describe('chaos start in 3D @dashboard', () => {
       await expect.poll(async () => (await scene())?.selected).toBe(`pod:${SEEDED}`);
       await expect(page.locator(`[data-label="pod:${SEEDED}"]`)).toContainText('CrashLoopBackOff');
       if (motion === 'reduce') {
-        // A few frames on, the pod still stands straight: no shake with reduced motion.
+        // The game change wakes the frame loop, which steps the pod once the cut lands; a step with
+        // reduced motion leaves it straight: no shake. Two frames after the glide check, it's settled.
+        await expect.poll(() => page.evaluate(() => window.__scene3d?.gliding?.() ?? false)).toBe(false);
         await page.evaluate(
           () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
         );

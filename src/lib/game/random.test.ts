@@ -39,6 +39,13 @@ describe('pickChaosTarget', () => {
     expect(pickChaosTarget(withGame(SNAPSHOT, failing('asktrace')), () => 0)).toBe('deployment-gating-bot');
   });
 
+  it('skips a pod that a delete is taking down or bringing back', () => {
+    for (const phase of ['Terminating', 'ContainerCreating'] as const) {
+      const game: GameState = { ...emptyGame(), pods: { asktrace: { phase, size: 1 } } };
+      expect(pickChaosTarget(withGame(SNAPSHOT, game), () => 0)).toBe('deployment-gating-bot');
+    }
+  });
+
   it('never picks an unscheduled pod or one on a cordoned node', () => {
     const cordoned = {
       ...SNAPSHOT,

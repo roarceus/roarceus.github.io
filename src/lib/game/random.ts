@@ -15,6 +15,9 @@ export function createRandom(seed: number): () => number {
   };
 }
 
+/** Phases a chaos pick skips: failing already, or a `delete pod` under way. */
+const BUSY: ReadonlySet<string> = new Set(['CrashLoopBackOff', 'Terminating', 'ContainerCreating']);
+
 /** The game's generator: seeded from the clock, and by `__game.seed(n)` in the fixtures build. */
 let current = createRandom(Date.now());
 
@@ -28,14 +31,14 @@ export function seedRandom(seed: number): void {
 
 /**
  * The pod `chaos start` breaks (design §3, §4): of the pods on Ready nodes (clones included) that aren't
- * already failing, sorted by slug, the one at `floor(rng() * n)`. Takes the live snapshot
+ * already failing or mid-delete (my call: a delete would bring it back Running under the chaos line), sorted by slug, the one at `floor(rng() * n)`. Takes the live snapshot
  * (`withGame`), whose phases are the game's; undefined when every pod is already failing.
  */
 export function pickChaosTarget(snapshot: ClusterSnapshot, rng: () => number): string | undefined {
   const candidates = snapshot.nodes
     .filter((node) => !node.cordoned)
     .flatMap((node) => node.pods)
-    .filter((pod) => pod.phase !== 'CrashLoopBackOff')
+    .filter((pod) => !BUSY.has(pod.phase))
     .map((pod) => pod.slug)
     .sort();
   return candidates[Math.floor(rng() * candidates.length)];
