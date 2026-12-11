@@ -106,14 +106,14 @@ void` (cancels timers); `sequenceDone(): Promise<void>` (resolves when none play
 - [x] **Step 3: Implement** the overlay, generator (mulberry32), store, and sequencer; `run.ts` calls
       `play` for a result's `game` without awaiting it, and awaits `sequenceDone()` before running a
       command whose verb is a game verb; `resetGame()` runs on `astro:before-swap` and unmount.
-- [ ] **Step 4: Render:** `get pods` READY `0/1` for CrashLoopBackOff, Terminating, ContainerCreating
+- [x] **Step 4: Render:** `get pods` READY `0/1` for CrashLoopBackOff, Terminating, ContainerCreating
       (unit in `get.test.ts`); the scene's phase materials and size easing, the shake only with motion;
       `map-sync` sets `data-phase` and scale; the pill shows `All pods healthy` or `<n> pod(s) failing`
       with `data-health="ok|bad"` and a fixed width. ADR 0011 records the overlay.
-- [ ] **Step 5: E2e** (`@dashboard`, a new `game.spec.ts`): through `__game.set(...)`, a failing pod
+- [x] **Step 5: E2e** (`@dashboard`, a new `game.spec.ts`): through `__game.set(...)`, a failing pod
       turns the pill to `1 pod failing` at 1280 and the 2D map's `data-phase` at 320; leaving `/` and
       coming back shows `All pods healthy`. Production build: `__game` is undefined.
-- [ ] **Step 6: Run** `pnpm check` and both e2e builds; record the scene, island, and startup sizes
+- [x] **Step 6: Run** `pnpm check` and both e2e builds; record the scene, island, and startup sizes
       in the PR. Commit `feat(game): add the game overlay, sequencer, and live health pill`.
 
 ### Task 2: delete pod and self-healing (#152)

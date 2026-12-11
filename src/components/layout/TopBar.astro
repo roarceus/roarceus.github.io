@@ -64,9 +64,19 @@ const compact = 'max-sm:gap-1.5 max-sm:px-2.5';
         <!-- Below 375px only the mark shows; the link keeps its name for screen readers. -->
         <span class="max-[374px]:sr-only sm:hidden">sohan</span>
       </a>
-      <!-- The concept's health pill. Nothing can fail until `chaos` (Stage 6), so it's fixed text. -->
-      <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-status-running-soft px-2.5 py-0.5 font-mono text-xs font-medium whitespace-nowrap text-status-running-pill before:size-1.75 before:rounded-full before:bg-current before:content-[''] max-md:hidden">
-        All pods healthy
+      <!--
+        The concept's health pill. With `chaosMode` the dashboard's island keeps it live (health-pill.ts):
+        `data-health` turns it bad while a pod is in CrashLoopBackOff, with no animation (chrome). The
+        text box is as wide as its longest text in the mono font (16ch), so the bar never shifts.
+      -->
+      <span
+        data-health-pill
+        data-health="ok"
+        class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-status-running-soft px-2.5 py-0.5 font-mono text-xs font-medium whitespace-nowrap text-status-running-pill before:size-1.75 before:rounded-full before:bg-current before:content-[''] data-[health=bad]:bg-status-failed-soft data-[health=bad]:text-status-failed-pill max-md:hidden"
+      >
+        <span data-health-text class="min-w-[16ch]">
+          All pods healthy
+        </span>
       </span>
       <span class="shrink-0 font-mono text-xs text-text-muted max-md:hidden">v{buildInfo.version}</span>
       <slot name="who" />

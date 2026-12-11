@@ -78,8 +78,9 @@ jobs:
       - name: Build with the test-only fixtures (ADR 0004; never set for releases)
         env:
           # The production build plus `fixtures`: test pages for the e2e CSP checks and test hooks
-          # (ADR 0004). The cluster flags are on by default (ADR 0009).
-          PUBLIC_ENABLED_FLAGS: fixtures
+          # (ADR 0004). The cluster flags are on by default (ADR 0009). `chaosMode` turns the game on
+          # (Stage 6, off in production until its sign-off), so the production e2e proves the gate.
+          PUBLIC_ENABLED_FLAGS: fixtures,chaosMode
         run: pnpm exec astro build --outDir dist-dashboard
 
       - name: Check the CSP of every built page (ADR 0004)
@@ -101,7 +102,7 @@ jobs:
           BASE_PATH: /pr-preview/pr-0/
         run: |
           # Once as production and previews ship, once with the test-only fixtures.
-          for flags in "" fixtures; do
+          for flags in "" fixtures,chaosMode; do
             PUBLIC_ENABLED_FLAGS="$flags" pnpm exec astro build --outDir dist-base-check
             node .github/scripts/check-csp.mjs dist-base-check
             bad=$(grep -rhoE '(href|src|action)="/[^"]*"|url\(/[^)]*\)' dist-base-check --include='*.html' --include='*.css' \
