@@ -7,6 +7,7 @@ import { startMapSync } from '@/components/cluster/map-sync';
 import { startPageRunLinks } from '@/components/cluster/page-run-links';
 import { startSceneKeys } from '@/components/cluster/scene-keys';
 import { startScene3d, startScene3dWithHook } from '@/components/cluster/scene3d/load';
+import { startHealthPill } from '@/components/layout/health-pill';
 import { button, commandChip, focusRing } from '@/components/ui/recipes';
 import { useDesk, useHydrated } from '@/components/ui/useDesk';
 import { usePager } from '@/components/ui/usePager';
@@ -19,6 +20,7 @@ import { seedTerminal, setRunContext } from '@/lib/state/run';
 import { $snapshot, loadSnapshot } from '@/lib/state/snapshot-loader';
 import { $terminal, pageRows } from '@/lib/state/terminal';
 
+import { startGameHook } from './game-hook';
 import { LiveRegion } from './LiveRegion';
 import { ResultView } from './ResultView';
 import { RunLink } from './RunLink';
@@ -151,6 +153,13 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
       for (const stop of stops) stop();
     };
   }, []);
+  // The top bar's health pill follows the game (#241); without `chaosMode` nothing can fail.
+  useEffect(() => {
+    const pill = document.querySelector<HTMLElement>('[data-health-pill]');
+    return pill && isEnabled('chaosMode') ? startHealthPill(pill) : undefined;
+  }, []);
+  // Test-only: e2e sets and reads the game through `window.__game` (the fixtures build only).
+  useEffect(() => (isEnabled('fixtures') ? startGameHook() : undefined), []);
   // The lazy 3D scene (stage-4 Tasks 6 and 7b): it loads only where it can run. Everyone else keeps the map.
   useEffect(() => {
     const stage = document.querySelector<HTMLElement>('[data-renderer]');

@@ -2,9 +2,13 @@
 
 - Local runs: `--workers=2` in the background, Chromium and WebKit (Firefox runs in CI). Read CI
   annotations for retries before calling a PR green.
-- `@dashboard` needs the fixtures build, `PUBLIC_ENABLED_FLAGS=fixtures` (`pnpm check` rebuilds
-  without `fixtures`). Untagged specs run on the production build, which has the dashboard on `/` too.
-  Only one `astro preview` at a time (`pnpm exec astro preview stop`).
+- `@dashboard` needs the fixtures build, `PUBLIC_ENABLED_FLAGS=fixtures,chaosMode` (`pnpm check`
+  rebuilds without them). `chaosMode` turns the game on there, so the dashboard shows the concept's ten
+  chips; production shows eight. Untagged specs run on the production build, which has the dashboard on
+  `/` too. Only one `astro preview` at a time (`pnpm exec astro preview stop`).
+- Game state (#241): `window.__game.set({ pods, replicas })` replaces the game's state (what it leaves
+  out is empty) and `__game.state()` reads it, in the fixtures build only. Wait for the hook first: it
+  comes with the island. Read phases from `data-phase`, the pill's `data-health`, and the terminal.
 - Scope terminal text to `getByRole('log', { name: 'Terminal output' })`: the sr-only live region
   matches too. Playwright's `getByRole` matches substrings, so pass `exact: true`.
 - Call `finishLoading(page)` before leaving the dashboard. There are two 2D maps (wide and upright), so
