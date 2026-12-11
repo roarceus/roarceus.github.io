@@ -44,7 +44,8 @@ as v0.5.0 (#201, ADR 0009, release PR #112). Flags: `fixtures` and `chaosMode`, 
 
 1. Task 2 in two PRs: #152 (`delete pod`, its steps, the run path, the game chunk) in progress, then
    #244 (scene packets, the pod panel's `delete pod` button, e2e; its patch is saved as
-   `.git/stage-6-152-part2.patch`). Then 6b, Task 3 (#154, chaos start). Issues: #228 to #231, #152
+   `.git/stage-6-152-part2.patch`; its e2e should check that reduced motion still announces the final
+   lines, since both groups land in one tick). Then 6b, Task 3 (#154, chaos start). Issues: #228 to #231, #152
    to #155, #244.
 2. Manual: close the "Stage 5: Polish" milestone; rename the Stage 6 milestone to "Stage 6: Game layer".
    Hold release PR #240 (0.7.0) until 6g.

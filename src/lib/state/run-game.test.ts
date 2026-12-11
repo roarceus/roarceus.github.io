@@ -83,4 +83,32 @@ describe('delete pod (#152)', () => {
     });
     expect($game.get().pods).toEqual({});
   });
+
+  it('holds a second delete, and a line typed after it, until the first heals', async () => {
+    await runCommand('delete pod asktrace', 'input');
+    const second = runCommand('delete pod deployment-gating-bot', 'input');
+    const after = runCommand('get nodes', 'input');
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(entries().map((entry) => entry.input)).toEqual(['delete pod asktrace']);
+    await vi.advanceTimersByTimeAsync(1000);
+    await Promise.all([second, after]);
+    expect(entries().map((entry) => entry.input)).toEqual([
+      'delete pod asktrace',
+      '',
+      'delete pod deployment-gating-bot',
+      'get nodes',
+    ]);
+    expect($game.get().pods['deployment-gating-bot']?.phase).toBe('Terminating');
+  });
+
+  it('drops a delete that waited through a reset (leaving /), so the game stays empty', async () => {
+    await runCommand('delete pod asktrace', 'input');
+    const second = runCommand('delete pod deployment-gating-bot', 'input');
+    await vi.advanceTimersByTimeAsync(100);
+    resetGame();
+    await second;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect($game.get()).toEqual({ pods: {}, replicas: {} });
+    expect(entries().map((entry) => entry.input)).toEqual(['delete pod asktrace']);
+  });
 });

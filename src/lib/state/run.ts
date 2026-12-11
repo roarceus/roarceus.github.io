@@ -6,7 +6,7 @@ import type { CommandContext, CommandResult, Line } from '@/lib/commands/types';
 import { parse, type ParsedCommand } from '@/lib/parser/parse';
 import type { SceneRequest } from '@/lib/scene/packets';
 
-import { $liveSnapshot, GAME_VERBS, play, sequenceDone } from './game';
+import { $liveSnapshot, GAME_VERBS, gameGeneration, play, sequenceDone } from './game';
 import { $panel, $panelOpen, closePanel } from './panel';
 import { $homeView, $insidePod, $sceneFilter } from './scene';
 import { $selection } from './selection';
@@ -148,7 +148,10 @@ export const runCommand = (input: string, source: RunSource): Promise<void> =>
 async function run(input: string, source: RunSource): Promise<void> {
   const trimmed = input.trim();
   pushHistory(trimmed);
+  const generation = gameGeneration();
   const { result, command } = await resultFor(trimmed);
+  // The game reset while this waited (the visitor left `/`): a game command from before it is dropped.
+  if (result.game && gameGeneration() !== generation) return;
   // Stage 6 analytics hook: every run passes here once, with its source.
   if (result.kind === 'action' && result.action === 'clear') {
     clearTerminal();

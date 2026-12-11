@@ -123,6 +123,9 @@ export function play(steps: readonly Step[]): Promise<void> {
   return run;
 }
 
+/** Counts resets: a game result from before the last one must not play (`run.ts`). */
+export const gameGeneration = (): number => generation;
+
 /** Resolves once no sequence plays. */
 export async function sequenceDone(): Promise<void> {
   while (playing.size > 0) await Promise.all(playing);
