@@ -2,8 +2,8 @@ import { cleanStores } from 'nanostores';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SNAPSHOT } from '@/lib/commands/fixtures';
+import type { Step } from '@/lib/commands/types';
 import { emptyGame } from '@/lib/game/overlay';
-import type { Step } from '@/lib/game/steps';
 
 import { $game, $gameRoute, $liveSnapshot, play, resetGame, sequenceDone } from './game';
 import { $reducedMotion } from './motion';

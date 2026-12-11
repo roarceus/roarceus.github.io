@@ -85,6 +85,9 @@ export function panelEffect(
     return show(target, node === undefined ? undefined : { kind: 'node', name: node });
   }
   if (result.kind === 'lines' && result.about) return show(undefined);
+  // A game command (Stage 6) opens what its sequence selects first: the pod `delete pod` takes down.
+  const first = result.game?.[0];
+  if (first?.kind === 'select' && first.selection) return show(first.selection, first.selection);
   // `No resources found` is a `lines` result: a selector with no match still opens its view.
   if (result.kind !== 'table' && result.kind !== 'lines') return undefined;
   if (cmd.verb === 'top') return showList('skills');

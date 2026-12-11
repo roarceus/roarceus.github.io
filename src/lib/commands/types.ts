@@ -1,5 +1,7 @@
+import type { PodPhase } from '@/lib/content/cluster';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import type { ParsedCommand } from '@/lib/parser/parse';
+import type { Route } from '@/lib/scene/route';
 
 /**
  * What a command returns (design doc stage-3 §5.2). Plain data, never HTML: the terminal renders it as
@@ -77,15 +79,35 @@ export interface InteriorView {
 }
 
 /**
+ * A game command's sequence as timed steps (design §3): built in the lazy game chunk
+ * (`lib/game/steps.ts`), played by the sequencer in `lib/state/game.ts`.
+ */
+export type Step =
+  | { kind: 'phase'; slug: string; phase: PodPhase }
+  | { kind: 'size'; slug: string; size: number }
+  | { kind: 'replicas'; slug: string; count: number }
+  /** Packets through the scene; dropped under reduced motion. */
+  | { kind: 'route'; route: Route }
+  /** 0 under reduced motion. */
+  | { kind: 'wait'; ms: number }
+  /** Skipped once the visitor's selection is no longer the one the play started with. */
+  | { kind: 'select'; selection: Selection | undefined }
+  /** The final lines, as a new entry with no echo. */
+  | { kind: 'print'; lines: Line[] };
+
+/**
  * What every result may add (#106): `pod` is the pod the terminal is inside after it (the interior
  * commands set it; anything else leaves), `echo` replaces the line echoed after `$ ` (`decode`), and
  * `view` is the interior panel view it opens (#107). `left` is the pod `exit` leaves, which it shows.
+ * `game` is a game command's sequence (Stage 6, design §3), which plays after the result prints; a
+ * first `select` step also opens that object's panel.
  */
 interface ResultBase {
   pod?: string | undefined;
   echo?: string;
   view?: InteriorView;
   left?: string;
+  game?: Step[];
 }
 
 export type CommandResult = ResultBase &

@@ -183,3 +183,17 @@ describe('panelEffect inside a pod (#107)', () => {
     });
   });
 });
+
+describe('panelEffect for a game command (Stage 6)', () => {
+  it('shows and selects what the sequence selects first: the pod delete pod takes down', () => {
+    const parsed = parse('delete pod asktrace');
+    if (!parsed.ok) throw new Error(parsed.error);
+    const pod = { kind: 'pod', name: 'asktrace' } as const;
+    const result: CommandResult = { kind: 'lines', lines: [], game: [{ kind: 'select', selection: pod }] };
+    expect(panelEffect(parsed.command, result, SNAPSHOT)).toEqual({
+      selection: pod,
+      panel: pod,
+      filter: 'clear',
+    });
+  });
+});

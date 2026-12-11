@@ -1,9 +1,8 @@
 import { atom, computed } from 'nanostores';
 
-import type { Selection } from '@/lib/commands/types';
+import type { Selection, Step } from '@/lib/commands/types';
 import { emptyGame, withGame, type GamePod, type GameState } from '@/lib/game/overlay';
-import type { Step } from '@/lib/game/steps';
-import type { Route } from '@/lib/scene/packets';
+import type { Route } from '@/lib/scene/route';
 
 import { $reducedMotion } from './motion';
 import { $selection } from './selection';
@@ -15,6 +14,12 @@ import { announce, appendEntry, cancelAnnounce, newEntryId, summarize, type Entr
  * commands typed during it run at once; `run.ts` holds back the next game command until it ends. The
  * game resets on reload and on leaving `/` (`resetGame`).
  */
+
+/**
+ * The game's verbs (`delete pod`, `rollout restart`, `scale`, `chaos start`): each waits for the
+ * sequence that plays.
+ */
+export const GAME_VERBS: ReadonlySet<string> = new Set(['delete', 'rollout', 'scale', 'chaos']);
 
 export const $game = atom<GameState>(emptyGame());
 
@@ -117,6 +122,9 @@ export function play(steps: readonly Step[]): Promise<void> {
   void run.finally(() => playing.delete(run));
   return run;
 }
+
+/** Counts resets: a game result from before the last one must not play (`run.ts`). */
+export const gameGeneration = (): number => generation;
 
 /** Resolves once no sequence plays. */
 export async function sequenceDone(): Promise<void> {
