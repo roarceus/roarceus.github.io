@@ -129,7 +129,7 @@ function indexOfGroup(all: string[], group: string[], from = 0): number {
   return at;
 }
 
-/** Waits for every animation that ends (the panel's fade), at most 2 s; endless ones don't count. */
+/** Waits for every animation that ends (the panel and terminal fades), at most 10 s; endless ones don't count. */
 async function fadesDone(page: Page): Promise<void> {
   await page.evaluate(async () => {
     const ending = document
@@ -137,7 +137,7 @@ async function fadesDone(page: Page): Promise<void> {
       .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity);
     await Promise.race([
       Promise.all(ending.map((animation) => animation.finished.catch(() => undefined))),
-      new Promise((resolve) => setTimeout(resolve, 2000)),
+      new Promise((resolve) => setTimeout(resolve, 10_000)),
     ]);
   });
 }
@@ -197,6 +197,8 @@ test.describe('delete pod @dashboard', () => {
       indexOfGroup(all, FINAL, indexOfGroup(all, FIRST) + FIRST.length);
       expect(await phaseOf(page, 'safehaven')).toBe('Running');
       await expectNoHorizontalOverflow(page);
+      // The final lines fade in too: axe read them mid-fade once on CI's WebKit.
+      await fadesDone(page);
       await expectNoSeriousA11yViolations(page);
     });
   }
