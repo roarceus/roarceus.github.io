@@ -85,8 +85,11 @@ export interface SceneLink {
   };
   /** Outlines an object (the keyboard list's focus, a pointer hover); undefined clears it. */
   focus: (key: string | undefined) => void;
-  /** Draws a game clone (#249) as its pod's copy: its node, skills, and size; it grows in from nothing. */
-  add: (slug: string, body: Mesh, cloneOf: string) => void;
+  /**
+   * Draws a game clone (#249) as its pod's copy: its node, skills, and size. It grows in from nothing,
+   * unless `grow` is false (a rebuilt scene, where it was already there).
+   */
+  add: (slug: string, body: Mesh, cloneOf: string, grow?: boolean) => void;
   /** Forgets a clone the game removed; the caller takes its mesh out of the scene. */
   remove: (slug: string) => void;
   /** Puts every pod at its height for a frame's time; returns whether one keeps moving. */
@@ -118,7 +121,8 @@ function targets(
 ) {
   const found = new Map<string, Target>();
   const add = (key: string, kind: Kind, body: Mesh | undefined, edge: LineSegments | undefined) => {
-    if (body) found.set(key, target(kind, body, edge, podSizes.get(key.slice('pod:'.length))));
+    const size = kind === 'pod' ? podSizes.get(key.slice('pod:'.length)) : undefined;
+    if (body) found.set(key, target(kind, body, edge, size));
   };
   for (const [name, group] of objects.nodes) {
     add(
@@ -302,10 +306,10 @@ export function connectScene(
       lit: [...lit].sort(),
       rocking: [...all].filter(([, t]) => t.kind === 'pod' && t.body.rotation.z !== 0).map(([key]) => key),
     }),
-    add: (slug, body, cloneOf) => {
+    add: (slug, body, cloneOf, grow = true) => {
       origins.set(slug, cloneOf);
       const grown = target('pod', body, edgeOf(body), podSizes.get(cloneOf));
-      grown.size = 0;
+      if (grow) grown.size = 0;
       all.set(`pod:${slug}`, grown);
       // It takes the selection, filter, and phase the stores already hold.
       select(stores.selection.get());

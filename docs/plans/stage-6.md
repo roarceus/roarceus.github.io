@@ -244,7 +244,7 @@ pod's size and a label; Scene3D adds or removes the mesh (`buildScene`'s `addPod
 the pick target, and the object list row, and the adapter's `add` and `remove` give a clone its pod's
 node, skills, and phase material and grow it in from 0. The pod panel's `scale to 3` runs
 `kubectl scale deploy/<slug> --replicas=3`; a clone's panel has no `step`, so no row. `sceneBytes`
-went to the measured 158972 plus 1 KB.
+went to the measured 159022 plus 1 KB.
 
 - [x] **Step 1: Failing tests:** `--replicas=0`, `5`, `x`, a clone, or a cordoned pod give `error: try scale deploy/<pod on a Ready node> --replicas=1..4` (bad); up adds clones in order, each a route
       apiserver, scheduler, apiserver, kubelet, then ContainerCreating, wait 700, Running; down removes

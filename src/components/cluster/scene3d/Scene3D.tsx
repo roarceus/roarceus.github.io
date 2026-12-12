@@ -529,7 +529,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       // out to see it. Leaving puts the camera just over the pod, and the selection's glide takes it from there.
       const shadows = tier === 'high';
       const pods = new Map(layout.pods.map((pod) => [pod.slug, pod]));
-      const clusterKeys = pickable(objects);
+      let clusterKeys = pickable(objects);
       let pickKeys: ReadonlyMap<Object3D, string> = clusterKeys;
       let roomCommands = new Map<string, string>();
       /** The pod the scene is inside, or stepping into; `room` is drawn once the step lands. */
@@ -703,6 +703,44 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       };
       // Off the main thread where the browser can. A failure shows up (or not) when the scene draws.
       renderer.compileAsync(objects.scene, camera).then(draw, draw);
+      // The game's clones (#249) on their node's free slots, as on the 2D map: each grows in where
+      // `cloneSlots` puts it, with a pick target, a label, and a row in the object list. Ahead of the
+      // first view, so a rebuilt scene (a turned phone) can glide to a selected clone; the clones it
+      // already had come back at their size.
+      let shown = layout;
+      let rebuilding = true;
+      const stopClones = $liveSnapshot.subscribe((snapshot) => {
+        if (!snapshot) return;
+        clonePlaces = cloneSlots(snapshot, clonePlaces);
+        const next = withClones(layout, clonePlaces);
+        const had = new Set(shown.pods.map((pod) => pod.slug));
+        const has = new Set(next.pods.map((pod) => pod.slug));
+        if (had.size === has.size && [...has].every((slug) => had.has(slug))) return;
+        // A new map, never the same one changed: picking keeps its list of targets until the map changes.
+        clusterKeys = new Map(clusterKeys);
+        for (const slug of had) {
+          if (has.has(slug)) continue;
+          const mesh = objects.pods.get(slug);
+          if (mesh) clusterKeys.delete(mesh);
+          roots.delete(`pod:${slug}`);
+          objects.removePod(slug);
+          link.remove(slug);
+        }
+        for (const pod of next.pods) {
+          if (pod.cloneOf === undefined || had.has(pod.slug)) continue;
+          const mesh = objects.addPod(pod);
+          clusterKeys.set(mesh, `pod:${pod.slug}`);
+          roots.set(`pod:${pod.slug}`, mesh);
+          link.add(pod.slug, mesh, pod.cloneOf, !rebuilding);
+        }
+        if (!room) pickKeys = clusterKeys;
+        shown = next;
+        anchors = labelSpots(next);
+        setScene({ layout: next, phone });
+        if (inside === undefined) setObjects(sceneObjects(next));
+        loop.invalidate();
+      });
+      rebuilding = false;
       // The first view is the home view. On phones the window may be open over what's selected (a link to it,
       // or a turned phone), so the camera goes there.
       if (phone && $selection.get()) follow($selection.get());
@@ -717,37 +755,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       invalidateRef.current = () => {
         loop.invalidate();
       };
-      // The game's clones (#249) on their node's free slots, as on the 2D map: each grows in where
-      // `cloneSlots` puts it, with a pick target, a label, and a row in the object list.
-      let shown = layout;
-      const stopClones = $liveSnapshot.subscribe((snapshot) => {
-        if (!snapshot) return;
-        clonePlaces = cloneSlots(snapshot, clonePlaces);
-        const next = withClones(layout, clonePlaces);
-        const had = new Set(shown.pods.map((pod) => pod.slug));
-        const has = new Set(next.pods.map((pod) => pod.slug));
-        if (had.size === has.size && [...has].every((slug) => had.has(slug))) return;
-        for (const slug of had) {
-          if (has.has(slug)) continue;
-          const mesh = objects.pods.get(slug);
-          if (mesh) clusterKeys.delete(mesh);
-          roots.delete(`pod:${slug}`);
-          objects.removePod(slug);
-          link.remove(slug);
-        }
-        for (const pod of next.pods) {
-          if (pod.cloneOf === undefined || had.has(pod.slug)) continue;
-          const mesh = objects.addPod(pod);
-          clusterKeys.set(mesh, `pod:${pod.slug}`);
-          roots.set(`pod:${pod.slug}`, mesh);
-          link.add(pod.slug, mesh, pod.cloneOf);
-        }
-        shown = next;
-        anchors = labelSpots(next);
-        setScene({ layout: next, phone });
-        if (inside === undefined) setObjects(sceneObjects(next));
-        loop.invalidate();
-      });
       setObjects(sceneObjects(shown));
       setScene({ layout: shown, phone });
       if (hook) {

@@ -547,6 +547,14 @@ describe('connectScene clones (#249)', () => {
     expect([grown.scale.x, other.scale.x]).toEqual([1, 1]);
   });
 
+  it('draws a clone at its size at once when the scene is rebuilt, so it never grows in twice', () => {
+    const { link } = setup({ pending: false });
+    const mesh = new Mesh(box, new MeshStandardMaterial());
+    link.add('api-r2', mesh, 'api', false);
+    link.step(0, false);
+    expect(mesh.scale.x).toBe(1);
+  });
+
   it("selects and dims a clone as its pod: its pod's node and skills", () => {
     const { selection, filter, link, node, materials } = setup();
     const grown = clone(link);

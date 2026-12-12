@@ -102,6 +102,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   their meshes (`addPod`, `removePod`), pick targets, labels, and object list rows; the adapter's `add`
   gives a clone its pod's node, skills, and size and grows it from 0. `__scene3d.screen('pod:<clone>')`
   is null until it's drawn. The phone window pages the pod row, so its hit areas are checked at 1280.
+  Picking caches its targets until `targets()` returns a new map: replace `clusterKeys`, never change it
+  in place (a hover before `scale` left clones unclickable). The object list's Tab stop is kept by key.
   ContainerCreating lasts 700 ms after `scale`: poll it
   with `expect.poll` and `intervals: [50]`, not `toHaveAttribute`. Commands read the live snapshot
   (`cloneOf`). Line tones: the design's "bad" is `'error'`, "cmd" is `'muted'`. A sequence's `select` step opens its panel too
@@ -125,9 +127,9 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 - **Budget:** island 31953 (measured 31330 with #153's part one); startup 110628 (measured 101195,
   startup was re-baselined: calling `play` brought in the sequencer; game code still goes in the lazy
   chunk, nothing in `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 1918 (measured
-  1744 with `scale`, re-baselined in PR #250); 3D scene 159996 (measured
-  158972 with the clones, raised in #249 to measured plus 1 KB; design decision 2 allows about 3 KB in
-  all, 1276 bytes of it used); 3D room 1180
+  1744 with `scale`, re-baselined in PR #250); 3D scene 160046 (measured
+  159022 with the clones, raised in #249 to measured plus 1 KB; design decision 2 allows about 3 KB in
+  all, 1326 bytes of it used); 3D room 1180
   (measured 1076). Three.js classes the room uses count in the scene chunk, so it avoids new ones.
   One interior loader only (`registry.ts` `interior`): Vite adds preload bytes per call site. Scene-only
   code stays out of `run.ts` and `terminal.ts`.

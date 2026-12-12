@@ -761,6 +761,13 @@ test.describe('scale in 3D @dashboard', () => {
           await expect(scale).toBeFocused();
         }
       }
+      if (viewport.width >= 1024) {
+        // A pointer over the scene first: picking keeps its targets until they change, so the clones
+        // must still be picked after it (#249's review).
+        const pod = await screenOf(page, 'pod:asktrace');
+        if (!pod) throw new Error('asktrace is not in the scene');
+        await page.mouse.move(pod.x, pod.y);
+      }
       await pressScale(page);
       // Each clone joins the scene as ContainerCreating, then turns Running.
       await expect.poll(() => screenOf(page, 'pod:asktrace-r2'), { timeout: 10_000 }).not.toBeNull();
