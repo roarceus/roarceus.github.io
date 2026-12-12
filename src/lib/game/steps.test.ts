@@ -5,7 +5,7 @@ import type { Step } from '@/lib/commands/types';
 import { HOP_MS } from '@/lib/scene/packets';
 
 import { emptyGame, withGame } from './overlay';
-import { chaosSteps, deleteSteps } from './steps';
+import { chaosSteps, deleteSteps, restartSteps } from './steps';
 
 const routes = (steps: Step[]) =>
   steps.flatMap((step) => (step.kind === 'route' ? [step.route.dots.map(({ stops }) => stops)] : []));
@@ -80,5 +80,73 @@ describe('chaosSteps', () => {
       { kind: 'select', selection: { kind: 'pod', name: 'asktrace' } },
       { kind: 'phase', slug: 'asktrace', phase: 'CrashLoopBackOff' },
     ]);
+  });
+});
+
+describe('restartSteps', () => {
+  it('takes the pod down, sends the request and the one long packet, and brings it back Running', () => {
+    expect(restartSteps(SNAPSHOT, 'asktrace')).toEqual([
+      { kind: 'select', selection: { kind: 'pod', name: 'asktrace' } },
+      { kind: 'phase', slug: 'asktrace', phase: 'Terminating' },
+      { kind: 'size', slug: 'asktrace', size: 0.05 },
+      {
+        kind: 'route',
+        route: { dots: [{ stops: ['kubectl', 'apiserver', 'etcd', 'apiserver'], after: 0 }], pulses: [] },
+      },
+      { kind: 'wait', ms: 3 * HOP_MS },
+      {
+        kind: 'route',
+        route: {
+          dots: [
+            {
+              stops: [
+                'apiserver',
+                'controller-manager',
+                'apiserver',
+                'scheduler',
+                'apiserver',
+                'kubelet/northeastern',
+              ],
+              after: 0,
+            },
+          ],
+          pulses: [],
+        },
+      },
+      { kind: 'wait', ms: 5 * HOP_MS },
+      { kind: 'size', slug: 'asktrace', size: 1 },
+      { kind: 'phase', slug: 'asktrace', phase: 'ContainerCreating' },
+      { kind: 'wait', ms: 800 },
+      { kind: 'phase', slug: 'asktrace', phase: 'Running' },
+      {
+        kind: 'print',
+        lines: [
+          { text: 'deployment.apps/asktrace restarted', tone: 'ok' },
+          { text: 'asktrace   1/1   Running', tone: 'ok' },
+          { text: 'badge unlocked: survived chaos', tone: 'warn' },
+        ],
+      },
+    ]);
+  });
+
+  it('restarts the original and every clone of it together', () => {
+    const live = withGame(SNAPSHOT, {
+      ...emptyGame(),
+      pods: { 'asktrace-r3': { phase: 'CrashLoopBackOff', size: 1 } },
+      replicas: { asktrace: 3, 'deployment-gating-bot': 2 },
+    });
+    const steps = restartSteps(live, 'asktrace');
+    const slugs = (kind: 'phase' | 'size', value: string | number) =>
+      steps.flatMap((step) =>
+        step.kind === kind && (step.kind === 'phase' ? step.phase : step.size) === value ? [step.slug] : [],
+      );
+    const all = ['asktrace', 'asktrace-r2', 'asktrace-r3'];
+    expect(slugs('phase', 'Terminating')).toEqual(all);
+    expect(slugs('size', 0.05)).toEqual(all);
+    expect(slugs('size', 1)).toEqual(all);
+    expect(slugs('phase', 'ContainerCreating')).toEqual(all);
+    expect(slugs('phase', 'Running')).toEqual(all);
+    expect(routes(steps)).toHaveLength(2);
+    expect(steps.filter((step) => step.kind === 'wait').at(-1)).toEqual({ kind: 'wait', ms: 800 });
   });
 });

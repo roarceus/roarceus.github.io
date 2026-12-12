@@ -189,15 +189,27 @@ ContainerCreating), or the delete would bring the pod back Running under the cha
 
 **Files:** Create `src/lib/commands/game/rollout.ts` (+ test); modify `steps.ts`, `game.spec.ts`.
 
-**Interfaces:** Produces `restartSteps(s: ClusterSnapshot, g: GameState, slug: string): Step[]` (the
-original and all its clones).
+**Interfaces:** Produces `restartSteps(s: ClusterSnapshot, slug: string): Step[]` (the original and all
+its clones).
 
-- [ ] **Step 1: Failing tests:** `rollout restart deploy/<slug>` and bare `<slug>` both work; a clone
+As built (2026-12-11): `restartSteps(s, slug)` takes the live snapshot, as `chaos` does, and finds the
+clones there (`cloneOf`). Before the long packet it sends the concept's `request()` (kubectl,
+apiserver, etcd, apiserver), as `delete pod` does; the concept awaits both. `deleteSteps` and
+`restartSteps` share one builder. `deploy/`, `deployment/`, and `deployments/` all name a deployment;
+a pod on a cordoned node restarts (the concept checks only for a node). My wording for two errors the
+concept has no case for: no name gives `error: required resource not specified` (kubectl's), and a
+subcommand other than `restart` is an unknown command. `gameBytes` re-baselined to the measured 1328
+plus 10%.
+Phones have chips but no command input, so they couldn't run the hint's command. My call
+(2026-12-11): `chaos start`'s hint now links its command (the line's `parts`), so a tap runs the restart
+anywhere; the concept's hint is plain text, and the line reads the same.
+
+- [x] **Step 1: Failing tests:** `rollout restart deploy/<slug>` and bare `<slug>` both work; a clone
       slug, an unknown slug, or an unscheduled one gives `Error from server (NotFound): deployments.apps "<slug>" not found` (bad); final lines include `badge unlocked: survived chaos`
       (warn) on every restart; `restartSteps` has one route apiserver, controller-manager, apiserver,
       scheduler, apiserver, kubelet and `wait 800` before Running.
-- [ ] **Step 2: Run, implement, run.**
-- [ ] **Step 3: E2e:** chaos then the hint's command returns the pill to `All pods healthy`; restarting
+- [x] **Step 2: Run, implement, run.**
+- [x] **Step 3: E2e:** chaos then the hint's command returns the pill to `All pods healthy`; restarting
       while another pod fails keeps `1 pod failing`.
 - [ ] **Step 4: Commit** `feat(game): add rollout restart`; screenshots in the PR.
 

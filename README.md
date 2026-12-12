@@ -27,8 +27,10 @@ the pod goes Terminating, the controller-manager and the scheduler recreate it, 
 Running (self-healing). In 3D its packets fly the request and each controller's hop in turn, and the
 pod panel shows a `delete pod` button after Step inside. `chaos start` (the Break something chip)
 puts a random pod on a Ready node in CrashLoopBackOff: it turns red and shakes, the health pill reads
-`1 pod failing`, and the hint names the `rollout restart` that will fix it. On phones the window shows a game
-command's lines, not the pod panel it opens. Progress:
+`1 pod failing`, and the hint links the `rollout restart` that will fix it (a tap runs it, phones included). `rollout restart deploy/<pod>`
+restarts the pod and its replicas, sends one packet through the controller-manager and the scheduler to
+the kubelet, and brings them back Running, which returns the pill to `All pods healthy`. On phones the
+window shows a game command's lines, not the pod panel it opens. Progress:
 [`docs/STATUS.md`](docs/STATUS.md), the [project board](https://github.com/users/roarceus/projects/1), and the [changelog](CHANGELOG.md) (from
 v0.1.0).
 

@@ -96,7 +96,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   a shared startup chunk, +3.3 KB on the island (#238). Clone slots live in `lib/scene/clones.ts`.
   3D clones come with Task 5 (#153). `__game.seed(n)` seeds `chaos start`'s pick: seed 1 picks
   `neu-grade-calculator` in the fixtures build (#154). `__scene3d.state().rocking` lists pods the
-  crash shake tilts. On phones the window shows a game command's lines, not the pod panel it opened. The scene's floating pod
+  crash shake tilts. `rollout restart` takes `deploy/<slug>` or the bare slug, originals only, and
+  restarts the clones too; chaos's hint links it, since phones have no command input (#155). On phones the window shows a game command's lines, not the pod panel it opened. The scene's floating pod
   labels read the game's phase too (#244). Under reduced motion both `delete pod` groups land in one
   tick, so the live region says only the final lines' summary (they repeat the first line).
   The boot shrinks every object to 0 before the adapter connects, so the adapter takes pod sizes from
@@ -110,10 +111,10 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   folder before `pnpm check` (Prettier scans it).
 - **E2e:** conventions and flaky-test fixes live in `tests/e2e/CLAUDE.md`. Force 2D with the `webgl: false`
   fixture; deleting `WebGL2RenderingContext` alone still loads the scene.
-- **Budget:** island 31953 (measured 31138 with #154); startup 110628 (measured 101003 with #154,
+- **Budget:** island 31953 (measured 31211 with #155); startup 110628 (measured 101076 with #155,
   startup was re-baselined: calling `play` brought in the sequencer; game code still goes in the lazy
-  chunk, nothing in `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 1080 (measured
-  982, re-baselined in #154); 3D scene 158720 (measured 158407 with #154, 313 bytes left); 3D room 1180
+  chunk, nothing in `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 1461 (measured
+  1350 with the linked hint, re-baselined in #155 from 1328); 3D scene 158720 (measured 158405, 315 left); 3D room 1180
   (measured 1075). Three.js classes the room uses count in the scene chunk, so it avoids new ones.
   One interior loader only (`registry.ts` `interior`): Vite adds preload bytes per call site. Scene-only
   code stays out of `run.ts` and `terminal.ts`.

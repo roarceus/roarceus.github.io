@@ -54,6 +54,20 @@ const gameCommands: Command[] = isEnabled('chaosMode')
         run: async (cmd, ctx) => (await game()).chaos(cmd, ctx),
         complete: (args) => (args.length === 1 ? ['start'] : []),
       },
+      {
+        verb: 'rollout',
+        readOnly: false,
+        needsData: true,
+        run: async (cmd, ctx) => (await game()).rollout(cmd, ctx),
+        complete: (args, ctx) =>
+          args.length === 1
+            ? ['restart']
+            : args.length === 2
+              ? (ctx.snapshot?.projects
+                  .filter(({ node, cloneOf }) => node !== undefined && cloneOf === undefined)
+                  .map(({ slug }) => `deploy/${slug}`) ?? [])
+              : [],
+      },
     ]
   : [];
 
