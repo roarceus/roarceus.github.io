@@ -1,4 +1,6 @@
 import { isEnabled } from '@/config/features';
+import { BADGE_TYPES } from '@/lib/game/badges';
+import type { ParsedCommand } from '@/lib/parser/parse';
 
 import { apply } from './apply';
 import { describe } from './describe';
@@ -8,7 +10,7 @@ import { about, clear, clusterInfo, config, portForward, version } from './info'
 import { logs } from './logs';
 import { top } from './top';
 
-import type { Command } from './types';
+import type { Command, DataContext } from './types';
 
 /** The interior chunk (#106): one loader, so the island carries one lazy import. */
 export const interior = () => import('./interior');
@@ -87,10 +89,29 @@ const gameCommands: Command[] = isEnabled('chaosMode')
     ]
   : [];
 
+/**
+ * `get`, plus `get badges` with `chaosMode` (design §6.1), which loads the game chunk. Without it,
+ * `badges` is an unknown resource type.
+ */
+const getWithBadges: Command = isEnabled('chaosMode')
+  ? {
+      ...get,
+      needsData: true,
+      run: async (cmd: ParsedCommand, ctx: DataContext) =>
+        BADGE_TYPES.has((cmd.args[0] ?? '').toLowerCase())
+          ? (await game()).getBadges(cmd, ctx)
+          : get.run(cmd, ctx),
+      complete: (args, ctx, namespace) => [
+        ...get.complete(args, ctx, namespace),
+        ...(args.length <= 1 ? ['badges'] : []),
+      ],
+    }
+  : get;
+
 /** Every command by verb (SPEC §7). */
 export const registry: ReadonlyMap<string, Command> = new Map(
   [
-    get,
+    getWithBadges,
     describe,
     top,
     logs,

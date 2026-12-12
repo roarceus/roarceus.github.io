@@ -1,6 +1,6 @@
 import { map } from 'nanostores';
 
-import type { CommandResult } from '@/lib/commands/types';
+import type { CommandResult, Line } from '@/lib/commands/types';
 
 /** Terminal output and history (design doc stage-3 §5.3). History lasts for the session only. */
 
@@ -16,6 +16,11 @@ export interface Entry {
   input: string;
   source: RunSource;
   result: CommandResult;
+  /**
+   * The badge unlock lines this run printed (Stage 6), also in `result.after`: the phone window shows
+   * them above the view the run opened, since it shows the view, not the output.
+   */
+  unlocked?: Line[];
 }
 
 /** Output keeps the last 50 entries, so the DOM stays small. */
@@ -72,8 +77,16 @@ function linesSummary(lines: readonly { text: string }[] = []): string {
   return rest.length === 0 ? first.text : `${first.text}, and ${plural(rest.length, 'more line')}`;
 }
 
-/** The live-region text for an entry: one short sentence, never the whole output. */
-export function summarize({ result }: Entry): string {
+/**
+ * The live-region text for an entry: one short sentence, never the whole output, then any line printed
+ * under it (`get badges`' footer, a badge unlock: stage-6 design §6.1).
+ */
+export function summarize(entry: Entry): string {
+  const after = (entry.result.after ?? []).map((line) => line.text);
+  return [mainSummary(entry), ...after].filter((text) => text !== '').join('. ');
+}
+
+function mainSummary({ result }: Entry): string {
   switch (result.kind) {
     case 'table':
       return `${result.caption}: ${plural(result.rows.length, 'row')}`;

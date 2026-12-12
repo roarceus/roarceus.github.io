@@ -441,3 +441,16 @@ describe('runs during a game sequence', () => {
     expect(entry?.result).toMatchObject({ rows: [{ ready: '0/1', status: 'CrashLoopBackOff' }, {}, {}] });
   });
 });
+
+describe('badges without chaosMode (off in tests, as in production)', () => {
+  it('never reads or writes storage, and adds no lines', async () => {
+    const storage = { getItem: vi.fn(() => null), setItem: vi.fn() };
+    vi.stubGlobal('localStorage', storage);
+    await runCommand('kubectl get nodes', 'chip');
+    await runCommand('kubectl describe node northeastern', 'link');
+    expect(storage.getItem).not.toHaveBeenCalled();
+    expect(storage.setItem).not.toHaveBeenCalled();
+    expect($terminal.get().entries.at(-1)?.result.after).toBeUndefined();
+    vi.unstubAllGlobals();
+  });
+});

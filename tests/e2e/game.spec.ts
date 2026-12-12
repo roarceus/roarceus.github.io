@@ -841,3 +841,108 @@ test('has no game hook in production', async ({ page }) => {
     log(page).getByText(`error: unknown command "rollout restart deploy/${SEEDED}"`, { exact: true }),
   ).toBeVisible();
 });
+
+const UNLOCKED = 'badge unlocked: first command';
+const details = (page: Page) => page.getByRole('region', { name: 'Details' });
+const chip = (page: Page, name: string) =>
+  page.getByRole('navigation', { name: 'Commands' }).getByRole('link', { name: new RegExp(`^${name}`) });
+/** The badges table's STATUS for one badge. */
+const badgeStatus = (page: Page, name: string) =>
+  log(page)
+    .getByRole('table', { name: /get badges/ })
+    .last()
+    .getByRole('row', { name: new RegExp(`^${name} `) })
+    .getByRole('cell')
+    .nth(1);
+
+test.describe('badges @dashboard', () => {
+  test.use({ webgl: false });
+  test.skip(
+    () => !test.info().project.name.endsWith('-1280'),
+    'each test sets its own viewport, so one desktop project per engine runs them',
+  );
+
+  test('a first chip unlocks first command; a reload keeps it and resets pods', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('./');
+    await expectHydrated(page);
+    await chip(page, 'Experience').click();
+    await expect(log(page).getByText(UNLOCKED, { exact: true })).toBeVisible();
+    // Under the command's own output, in its entry.
+    const all = await lines(page);
+    expect(all.at(-1)).toBe(UNLOCKED);
+    await chip(page, 'Projects').click();
+    await expect(log(page).getByRole('table', { name: /get pods -n projects/ })).toBeVisible();
+    expect((await lines(page)).filter((line) => line === UNLOCKED)).toHaveLength(1);
+    await setGame(page, crash('asktrace'));
+
+    await page.reload();
+    await expectHydrated(page);
+    await page.waitForFunction(() => window.__game !== undefined);
+    expect(await page.evaluate(() => window.__game?.state())).toEqual({ pods: {}, replicas: {} });
+    await type(page, 'kubectl get badges');
+    await expect(badgeStatus(page, 'first-command')).toHaveText('Unlocked');
+    await expect(badgeStatus(page, 'all-nodes')).toHaveText('Locked');
+    await expect(log(page).getByText(/^cluster explored: \d+%$/)).toBeVisible();
+    // Held from the last visit, so no line prints again.
+    expect(await lines(page)).not.toContain(UNLOCKED);
+    await expect(details(page).getByRole('heading', { name: 'Badges' })).toBeVisible();
+    await fadesDone(page);
+    await expectNoSeriousA11yViolations(page);
+  });
+
+  for (const viewport of [
+    { width: 320, height: 640 },
+    { width: 1280, height: 800 },
+  ]) {
+    test(`ends the about view with the explored line, which opens the badges at ${String(viewport.width)}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.goto('./');
+      await expectHydrated(page);
+      // Phones show the about view in the window once About runs; the desk shows it from the start.
+      if (viewport.width < 768) {
+        await chip(page, 'About').click();
+        // The window shows the view, not the output, so the unlock line sits above it.
+        await expect(details(page).getByText(UNLOCKED, { exact: true })).toBeVisible();
+      }
+      const line = details(page).getByText(/^cluster explored: \d+%/);
+      await expect(line).toHaveText(/^cluster explored: 0%\s+get badges$/);
+      if (viewport.width < 768) {
+        // The window pages the about view, and the line is its last row: turn to the last page.
+        const counter = details(page).getByText(/^\d+ \/ \d+$/);
+        const pages = Number((await counter.textContent())?.split(' / ')[1] ?? 1);
+        for (let at = 2; at <= pages; at += 1) {
+          await details(page).getByRole('button', { name: 'Next' }).click();
+          await expect(counter).toHaveText(`${String(at)} / ${String(pages)}`);
+        }
+        await expectTappable(details(page), 'get badges');
+      }
+      // Enter, not a click: WebKit clicks rows past page 1 unreliably (tests/e2e/CLAUDE.md).
+      await details(page).getByRole('link', { name: 'get badges', exact: true }).press('Enter');
+      await expect(details(page).getByRole('heading', { name: 'Badges' })).toBeVisible();
+      await expect(details(page).getByText('first-command', { exact: true })).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+      await fadesDone(page);
+      await expectNoSeriousA11yViolations(page);
+    });
+  }
+
+  test('works when storage throws, and stores nothing', async ({ page }) => {
+    await page.addInitScript(() => {
+      const fail = () => {
+        throw new DOMException('The operation is insecure.', 'SecurityError');
+      };
+      Object.defineProperty(window, 'localStorage', { configurable: true, get: fail });
+    });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('./');
+    await expectHydrated(page);
+    await chip(page, 'Experience').click();
+    await expect(log(page).getByText(UNLOCKED, { exact: true })).toBeVisible();
+    await type(page, 'kubectl get badges');
+    await expect(badgeStatus(page, 'first-command')).toHaveText('Unlocked');
+    // The fixtures fail the test on any console error or page error.
+  });
+});

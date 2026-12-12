@@ -1,4 +1,5 @@
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
+import { BADGE_TYPES } from '@/lib/game/badges';
 import type { ParsedCommand } from '@/lib/parser/parse';
 
 import { resourceOf } from './get';
@@ -45,7 +46,12 @@ const showList = (list: ListPanel, selection?: Selection): PanelEffect =>
 
 function getEffect(cmd: ParsedCommand, snapshot: ClusterSnapshot | undefined): PanelEffect | undefined {
   const plural = resourceOf(cmd.args[0] ?? '');
-  const list = plural === undefined ? undefined : LISTS[plural];
+  // `get badges` answers only with `chaosMode`; without it, it's an error and never gets here.
+  const list = BADGE_TYPES.has((cmd.args[0] ?? '').toLowerCase())
+    ? 'badges'
+    : plural === undefined
+      ? undefined
+      : LISTS[plural];
   const { n: namespace, o: output, l: selector } = cmd.flags;
   if (list === undefined || namespace === KUBE_SYSTEM || output === 'yaml' || output === 'name') {
     return undefined;

@@ -4,6 +4,7 @@ import type { CommandResult } from '@/lib/commands/types';
 import { echoOf } from '@/lib/parser/parse';
 
 import { RunLink } from './RunLink';
+import { TONE } from './tones';
 
 type Table = Extract<CommandResult, { kind: 'table' }>;
 
@@ -63,8 +64,10 @@ export function ResultTable({ result, base }: { result: Table; base: string }) {
                     <a href={cell.href} className="link">
                       {cell.text}
                     </a>
-                  ) : (
+                  ) : cell.tone === undefined ? (
                     cell.text
+                  ) : (
+                    <span className={TONE[cell.tone]}>{cell.text}</span>
                   )}
                 </td>
               );

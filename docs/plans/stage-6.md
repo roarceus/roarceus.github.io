@@ -251,9 +251,9 @@ went to the measured 159022 plus 1 KB.
       the newest first; a node already at 12 pods adds none and still prints `scaled to <n>`; adding
       clones never moves an existing pod (layout test); `exec -it asktrace-r2 -- sh` gives `error: replicas share the same insides, step into the original pod` (bad).
 - [x] **Step 2: Run, implement, run.**
-- [ ] **Step 3: E2e:** `scale to 3` adds two pods in 3D and on the 2D map at 1280 and 320, selects the
+- [x] **Step 3: E2e:** `scale to 3` adds two pods in 3D and on the 2D map at 1280 and 320, selects the
       node; `get pods` lists the clones after the original; a clone's panel has no buttons.
-- [ ] **Step 4: Commit** `feat(game): add scale with replica pods`; screenshots in the PR.
+- [x] **Step 4: Commit** `feat(game): add scale with replica pods`; screenshots in the PR.
 
 ## Sub-stage 6d: badges
 
@@ -268,13 +268,27 @@ went to the measured 159022 plus 1 KB.
 string | null, s: ClusterSnapshot): Progress`; `$progress`; `markSeen(key: string): void`; `unlock(name:
 BadgeName): string | undefined` (the line, only on a new unlock).
 
-- [ ] **Step 1: Failing tests:** each unlock rule in design §6.1; the line prints once and never for
+As built (#228, 2026-12-12): `lib/game/badges.ts` holds the pure rules (`BADGES`, `exploredKeys`,
+`seenKey`, `explored`, `parseProgress`, `earned`, `BADGE_TYPES`); `lib/state/progress.ts` holds
+`$progress` and `recordRun(keys, event)`, which marks seen keys, unlocks, and returns the unlock lines
+(instead of separate `markSeen` and `unlock`). It reads storage once the cluster loads. `run.ts`
+earns `first-command` before the command runs (so `get badges` agrees with the line under it), then
+marks the panel's detail (never a game command's, decision 4; `interior` inside a pod) and unlocks
+`survived-chaos` on a restart and `easter-egg` on a result with `egg` (Task 7 sets it). Unlock lines
+go in `result.after`, under the output and in the live region; the phone window, which shows a run's
+view rather than its output, shows them above the view. `get badges` wraps `get` in the registry and
+loads the game chunk; `-o yaml|name` and `-n kube-system` open no panel, as for any `get`. My calls:
+an error or a typo counts as a first command (any non-blank line); a line typed before the cluster
+loads earns nothing until the next one; two open tabs keep the last write; a streamed `logs -f`
+shows the unlock line before its lines finish.
+
+- [x] **Step 1: Failing tests:** each unlock rule in design §6.1; the line prints once and never for
       `survived-chaos` (its line is the restart's); `explored` keys per §6.2, lists mark nothing;
       `parseProgress` drops bad JSON, unknown badges, and stale keys; a storage whose `getItem` and
       `setItem` throw leaves the game working and writes nothing; `get badges` table and footer exactly
       as §6.1.
-- [ ] **Step 2: Run, implement, run.**
-- [ ] **Step 3: E2e:** a first chip click prints `badge unlocked: first command`; a reload keeps it and
+- [x] **Step 2: Run, implement, run.**
+- [x] **Step 3: E2e:** a first chip click prints `badge unlocked: first command`; a reload keeps it and
       `get badges` shows `Unlocked`; the about view's line links to `get badges` at 320 and 1280; with
       `localStorage` throwing (an init script) nothing errors.
 - [ ] **Step 4: Commit** `feat(game): add badges and cluster explored`.
