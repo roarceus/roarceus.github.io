@@ -24,7 +24,10 @@ export function ObjectList({ objects, phases = {}, onFocus, onRun }: Props) {
     const phase = key.startsWith('pod:') ? phases[key.slice('pod:'.length)] : undefined;
     return phase === undefined ? detail : detail?.replace(/^\w+/, phase);
   };
-  const [current, setCurrent] = useState(0);
+  // The Tab stop follows its object, so rows that come and go (the game's clones, #249) never move it;
+  // once its object goes, the first row takes it.
+  const [current, setCurrent] = useState<string>();
+  const stop = objects.some(({ key }) => key === current) ? current : objects[0]?.key;
   const buttonsRef = useRef<(HTMLButtonElement | null)[]>([]);
 
   const move = (event: KeyboardEvent, index: number) => {
@@ -58,13 +61,13 @@ export function ObjectList({ objects, phases = {}, onFocus, onRun }: Props) {
             buttonsRef.current[index] = element;
           }}
           type="button"
-          tabIndex={index === current ? 0 : -1}
+          tabIndex={object.key === stop ? 0 : -1}
           data-object={object.key}
           // Starts with the visible text, so speech input can say what it sees (WCAG 2.5.3).
           aria-label={object.detail === undefined ? undefined : `${object.name}, ${String(detail(object))}`}
           className={`${chip()} shrink-0`}
           onFocus={(event) => {
-            setCurrent(index);
+            setCurrent(object.key);
             event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
             onFocus(object.key);
           }}

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { withGame } from '@/lib/game/overlay';
+
 import { SNAPSHOT } from './fixtures';
 import { emptyListText, panelView } from './panel';
 
@@ -132,6 +134,17 @@ describe('panelView objects (inventory §3)', () => {
         { label: 'skill=kafka', run: 'kubectl get pods -l skill=kafka' },
       ],
       step: 'kubectl exec -it asktrace -- sh',
+    });
+  });
+
+  it("gives a clone (#249) its pod's panel under its own name, with no Step inside", () => {
+    const live = withGame(SNAPSHOT, { pods: {}, replicas: { asktrace: 2 } });
+    const pod = panelView(live, { kind: 'pod', name: 'asktrace' });
+    expect(panelView(live, { kind: 'pod', name: 'asktrace-r2' })).toEqual({
+      ...pod,
+      name: 'asktrace-r2',
+      run: 'kubectl describe pod asktrace-r2',
+      step: undefined,
     });
   });
 

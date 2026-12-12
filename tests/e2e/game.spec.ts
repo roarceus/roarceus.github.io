@@ -573,6 +573,22 @@ test.describe('rollout restart @dashboard', () => {
 const SCALE = 'kubectl scale deploy/asktrace --replicas=3';
 const mapNode = (page: Page, name: string) =>
   page.locator(`[data-cluster-map] [data-object="node:${name}"]:visible`);
+/** The pod panel's game row (#249): a clone's panel has none of it. */
+const GAME_ROW = ['Step inside', 'delete pod', 'scale to 3'];
+
+async function expectNoGameRow(page: Page): Promise<void> {
+  const details = page.getByRole('region', { name: 'Details' });
+  for (const name of GAME_ROW) await expect(details.getByRole('link', { name, exact: true })).toHaveCount(0);
+}
+
+/** Presses the pod panel's `scale to 3` with the keyboard: on phones the row can sit past page 1. */
+async function pressScale(page: Page): Promise<void> {
+  const button = page
+    .getByRole('region', { name: 'Details' })
+    .getByRole('link', { name: 'scale to 3', exact: true });
+  await button.focus();
+  await page.keyboard.press('Enter');
+}
 
 test.describe('scale @dashboard', () => {
   test.use({ webgl: false });
@@ -644,10 +660,35 @@ test.describe('scale @dashboard', () => {
     await expect(mapNode(page, 'northeastern')).toHaveAttribute('data-selected', '');
   });
 
+  test("scales from the pod window's button on a phone, which has no command input, at 320", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto('./?run=kubectl%20describe%20pod%20asktrace');
+    await expectHydrated(page);
+    const details = page.getByRole('region', { name: 'Details' });
+    await expect(details.getByText('describe pod/asktrace')).toBeVisible();
+    await pressScale(page);
+    await expect(mapPod(page, 'asktrace-r3')).toHaveAttribute('data-phase', 'running', { timeout: 10_000 });
+    await expect(mapPod(page, 'asktrace-r2')).toHaveAttribute('data-phase', 'running');
+    await expect(mapNode(page, 'northeastern')).toHaveAttribute('data-selected', '');
+    // The window keeps the result's line, not the node panel the select step opened.
+    await expect(details.getByText('deployment.apps/asktrace scaled to 3', { exact: true })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await fadesDone(page);
+    await expectNoSeriousA11yViolations(page);
+  });
+
   test('refuses a bad count or a clone, and a clone cannot be entered', async ({ page }) => {
     await page.goto('./');
     await expectHydrated(page);
     await setGame(page, { replicas: { asktrace: 2 } });
+    // A clone's panel is its pod's, with none of the game row.
+    await type(page, 'kubectl describe pod asktrace-r2');
+    await expect(
+      page.getByRole('region', { name: 'Details' }).getByText('describe pod/asktrace-r2'),
+    ).toBeVisible();
+    await expectNoGameRow(page);
     const refused = log(page).getByText('error: try scale deploy/<pod on a Ready node> --replicas=1..4', {
       exact: true,
     });
@@ -665,6 +706,110 @@ test.describe('scale @dashboard', () => {
   });
 });
 
+test.describe('scale in 3D @dashboard', () => {
+  test.skip(
+    () => !test.info().project.name.endsWith('-1280'),
+    'each test sets its own viewport, so one desktop project per engine runs them',
+  );
+
+  const screenOf = (page: Page, key: string) =>
+    page.evaluate((k) => window.__scene3d?.screen?.(k) ?? null, key);
+  const selected = async (page: Page) => (await page.evaluate(() => window.__scene3d?.state?.()))?.selected;
+  const listed = (page: Page) =>
+    page
+      .getByRole('region', { name: 'Cluster map' })
+      .getByRole('toolbar', { name: 'Scene objects' })
+      .locator('[data-object^="pod:asktrace-r"]');
+
+  /** Draws 3D at `viewport` (software WebGL on phones too), with the pod's panel open. */
+  async function drawn(page: Page, viewport: { width: number; height: number }) {
+    await page.addInitScript(() => {
+      window.__software3d = true;
+    });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.setViewportSize(viewport);
+    await page.goto('./?run=kubectl%20describe%20pod%20asktrace');
+    const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
+    test.skip(!webgl2, 'this browser has no WebGL2 here');
+    await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready');
+    await expectHydrated(page);
+    await expect(
+      page.getByRole('region', { name: 'Details' }).getByText('describe pod/asktrace'),
+    ).toBeVisible();
+  }
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 320, height: 568 },
+  ]) {
+    test(`grows two clones in from the panel's scale to 3, each a pick target with a label, at ${String(viewport.width)}`, async ({
+      page,
+      browserName,
+    }) => {
+      await drawn(page, viewport);
+      if (viewport.width >= 1024) {
+        // The phone window pages its rows, so the row's hit areas are checked here.
+        const details = page.getByRole('region', { name: 'Details' });
+        await expectTappable(details, 'scale to 3');
+        const scale = details.getByRole('link', { name: 'scale to 3', exact: true });
+        if (browserName === 'webkit') {
+          // WebKit's Tab skips links unless the system says otherwise: check it's in the tab order.
+          expect(await scale.evaluate((el) => el.tabIndex)).toBe(0);
+        } else {
+          await details.getByRole('link', { name: 'delete pod', exact: true }).focus();
+          await page.keyboard.press('Tab');
+          await expect(scale).toBeFocused();
+        }
+      }
+      if (viewport.width >= 1024) {
+        // A pointer over the scene first: picking keeps its targets until they change, so the clones
+        // must still be picked after it (#249's review).
+        const pod = await screenOf(page, 'pod:asktrace');
+        if (!pod) throw new Error('asktrace is not in the scene');
+        await page.mouse.move(pod.x, pod.y);
+      }
+      await pressScale(page);
+      // Each clone joins the scene as ContainerCreating, then turns Running.
+      await expect.poll(() => screenOf(page, 'pod:asktrace-r2'), { timeout: 10_000 }).not.toBeNull();
+      await expect.poll(() => phaseOf(page, 'asktrace-r3'), { timeout: 10_000 }).toBe('Running');
+      expect(await screenOf(page, 'pod:asktrace-r3')).not.toBeNull();
+      await expect.poll(() => selected(page)).toBe('node:northeastern');
+      await expect(listed(page)).toHaveCount(2);
+      // A clone is a pick target: a click on it at 1280, its object list row on phones.
+      await expect.poll(() => page.evaluate(() => window.__scene3d?.gliding?.() ?? false)).toBe(false);
+      if (viewport.width >= 1024) {
+        const point = await screenOf(page, 'pod:asktrace-r2');
+        if (!point) throw new Error('asktrace-r2 is not in the scene');
+        await page.mouse.click(point.x, point.y);
+      } else {
+        await listed(page).first().focus();
+        await page.keyboard.press('Enter');
+      }
+      await expect.poll(() => selected(page)).toBe('pod:asktrace-r2');
+      await expect(page.locator('[data-label="pod:asktrace-r2"]')).toContainText('Running');
+      await expect(
+        page.getByRole('region', { name: 'Details' }).getByText('describe pod/asktrace-r2'),
+      ).toBeVisible();
+      await expectNoGameRow(page);
+      await expectNoHorizontalOverflow(page);
+      await fadesDone(page);
+      await expectNoSeriousA11yViolations(page);
+    });
+  }
+
+  test('takes the clones out of the scene when scaled back down', async ({ page }) => {
+    await drawn(page, { width: 1280, height: 800 });
+    await setGame(page, { replicas: { asktrace: 3 } });
+    await expect.poll(() => screenOf(page, 'pod:asktrace-r3')).not.toBeNull();
+    await expect(listed(page)).toHaveCount(2);
+    await type(page, 'kubectl scale deploy/asktrace --replicas=1');
+    await expect.poll(() => screenOf(page, 'pod:asktrace-r2')).toBeNull();
+    expect(await screenOf(page, 'pod:asktrace-r3')).toBeNull();
+    await expect(listed(page)).toHaveCount(0);
+    await expect(page.locator('[data-label="pod:asktrace-r2"]')).toHaveCount(0);
+  });
+});
+
 test('has no game hook in production', async ({ page }) => {
   test.skip(!test.info().project.name.endsWith('-1280'), 'one desktop project per engine');
   await page.goto('./');
@@ -674,10 +819,13 @@ test('has no game hook in production', async ({ page }) => {
   // Without `chaosMode` the pill is fixed text and the game chips are hidden.
   await expect(pill(page)).toHaveText('All pods healthy');
   await expect(selfHeal(page)).toHaveCount(0);
-  // Nor is `delete` a command, and the pod panel has no delete pod button.
+  // Nor is `delete` a command, and the pod panel has no delete pod or scale to 3 button.
   await type(page, 'kubectl describe pod safehaven');
   await expect(
     page.getByRole('region', { name: 'Details' }).getByRole('link', { name: 'delete pod', exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('region', { name: 'Details' }).getByRole('link', { name: 'scale to 3', exact: true }),
   ).toHaveCount(0);
   await type(page, 'kubectl delete pod safehaven');
   await expect(

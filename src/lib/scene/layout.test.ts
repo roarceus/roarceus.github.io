@@ -6,7 +6,7 @@ import { emptyGame, withGame, type GameState } from '@/lib/game/overlay';
 import { scaleSteps } from '@/lib/game/steps';
 
 import { cloneSlots, type ClonePlaces } from './clones';
-import { arcAt, sceneLayout, type Vec3 } from './layout';
+import { arcAt, sceneLayout, withClones, type Vec3 } from './layout';
 
 const pods = (prefix: string, count: number, phase: Pod['phase'] = 'Completed'): Pod[] =>
   Array.from({ length: count }, (_, i) => ({
@@ -458,5 +458,54 @@ describe('free slots for clones (stage-6 #238)', () => {
     expect(past?.slots).toHaveLength(12);
     if (!first || !second) throw new Error('slots');
     expect(Math.hypot(first[0] - second[0], first[2] - second[2])).toBeCloseTo(1.4 * 0.8);
+  });
+});
+
+describe('withClones (stage-6 #249)', () => {
+  const layout = sceneLayout(snapshot());
+
+  it('gives the layout itself when there are no clones', () => {
+    expect(withClones(layout, new Map())).toBe(layout);
+  });
+
+  it("puts each clone on its node's slot, after its pod and its earlier clones, with its pod's looks", () => {
+    const places: ClonePlaces = new Map([
+      ['mastercontrol-0-r3', { node: 'mastercontrol', slot: 3, cloneOf: 'mastercontrol-0' }],
+      ['mastercontrol-0-r2', { node: 'mastercontrol', slot: 2, cloneOf: 'mastercontrol-0' }],
+    ]);
+    const shown = withClones(layout, places);
+    const slugs = shown.pods.map((pod) => pod.slug);
+    const at = slugs.indexOf('mastercontrol-0');
+    expect(slugs.slice(at, at + 4)).toEqual([
+      'mastercontrol-0',
+      'mastercontrol-0-r2',
+      'mastercontrol-0-r3',
+      'mastercontrol-1',
+    ]);
+    const pod = layout.pods.find((each) => each.slug === 'mastercontrol-0');
+    const slots = layout.nodes.find((each) => each.name === 'mastercontrol')?.slots ?? [];
+    expect(shown.pods[at + 1]).toEqual({
+      ...pod,
+      slug: 'mastercontrol-0-r2',
+      cloneOf: 'mastercontrol-0',
+      position: slots[2],
+    });
+    expect(shown.pods[at + 2]?.position).toEqual(slots[3]);
+    // Its label floats over it as its pod's does; the static layout stays as it was.
+    const size = pod?.size ?? 0;
+    const [x, y, z] = slots[3] ?? [0, 0, 0];
+    expect(shown.labels).toContainEqual({
+      id: 'pod/mastercontrol-0-r3',
+      text: 'mastercontrol-0-r3',
+      anchor: [x, Math.round((y + size) * 100) / 100, z],
+      priority: 2,
+    });
+    expect(shown.labels).toHaveLength(layout.labels.length + 2);
+    expect(layout.pods).toHaveLength(shown.pods.length - 2);
+  });
+
+  it('leaves out a clone with no slot to go on', () => {
+    const places: ClonePlaces = new Map([['x-r2', { node: 'gone', slot: 0, cloneOf: 'mastercontrol-0' }]]);
+    expect(withClones(layout, places).pods).toEqual(layout.pods);
   });
 });

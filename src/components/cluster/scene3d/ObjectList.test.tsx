@@ -119,6 +119,23 @@ describe('ObjectList', () => {
     expect(items().map((b) => b.tabIndex)).toEqual([-1, 0, -1]);
   });
 
+  it('keeps the Tab stop on its object as rows come and go, or on the first once it goes (#249)', () => {
+    const { items, item, rerender, onFocus, onRun } = setup();
+    const list = (objects: readonly SceneObject[]) => (
+      <>
+        <button type="button">before</button>
+        <ObjectList objects={objects} onFocus={onFocus} onRun={onRun} />
+        <button type="button">after</button>
+      </>
+    );
+    item(2).focus();
+    const clone = { ...OBJECTS[0], key: 'pod:asktrace-r2', name: 'pod/asktrace-r2' } as SceneObject;
+    rerender(list([clone, ...OBJECTS]));
+    expect(items().map((b) => b.tabIndex)).toEqual([-1, -1, -1, 0]);
+    rerender(list(OBJECTS.slice(0, 1)));
+    expect(items().map((b) => b.tabIndex)).toEqual([0]);
+  });
+
   it("runs the object's command on activation (Enter or a click)", () => {
     const { item, onRun } = setup();
     fireEvent.click(item(2));

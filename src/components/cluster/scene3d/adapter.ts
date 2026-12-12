@@ -85,6 +85,13 @@ export interface SceneLink {
   };
   /** Outlines an object (the keyboard list's focus, a pointer hover); undefined clears it. */
   focus: (key: string | undefined) => void;
+  /**
+   * Draws a game clone (#249) as its pod's copy: its node, skills, and size. It grows in from nothing,
+   * unless `grow` is false (a rebuilt scene, where it was already there).
+   */
+  add: (slug: string, body: Mesh, cloneOf: string, grow?: boolean) => void;
+  /** Forgets a clone the game removed; the caller takes its mesh out of the scene. */
+  remove: (slug: string) => void;
   /** Puts every pod at its height for a frame's time; returns whether one keeps moving. */
   step: (now: number, reduced: boolean) => boolean;
   stop: () => void;
@@ -93,27 +100,29 @@ export interface SceneLink {
 const edgeOf = (parent: Group | Mesh) =>
   parent.children.find((child): child is LineSegments => child instanceof LineSegments);
 
+const target = (kind: Kind, body: Mesh, edge: LineSegments | undefined, scale = body.scale.x): Target => ({
+  kind,
+  body,
+  edge,
+  base: {
+    body: body.material as Material,
+    edge: edge?.material as Material,
+    castShadow: body.castShadow,
+    y: body.position.y,
+    scale,
+  },
+  home: body.material as Material,
+  size: 1,
+});
+
 function targets(
   objects: Pick<SceneObjects, 'nodes' | 'components' | 'pods' | 'markers'>,
   podSizes: ReadonlyMap<string, number>,
 ) {
   const found = new Map<string, Target>();
   const add = (key: string, kind: Kind, body: Mesh | undefined, edge: LineSegments | undefined) => {
-    if (!body) return;
-    found.set(key, {
-      kind,
-      body,
-      edge,
-      base: {
-        body: body.material as Material,
-        edge: edge?.material as Material,
-        castShadow: body.castShadow,
-        y: body.position.y,
-        scale: (kind === 'pod' ? podSizes.get(key.slice('pod:'.length)) : undefined) ?? body.scale.x,
-      },
-      home: body.material as Material,
-      size: 1,
-    });
+    const size = kind === 'pod' ? podSizes.get(key.slice('pod:'.length)) : undefined;
+    if (body) found.set(key, target(kind, body, edge, size));
   };
   for (const [name, group] of objects.nodes) {
     add(
@@ -149,6 +158,10 @@ export function connectScene(
   let lit = new Set<string>();
   let pods: GameState['pods'] = {};
   let last: number | undefined;
+  /** Each clone's pod, whose node and skills it shares. */
+  const origins = new Map<string, string>();
+  const own = (slug: string) => origins.get(slug) ?? slug;
+  const game = stores.game ?? $game;
 
   /** A copy of `base` with the selected or focused look, dimmed or lit, made once per base and look. */
   function variant(
@@ -227,7 +240,7 @@ export function connectScene(
 
   /** The key of the node a pod key runs on. */
   function nodeOf(key: string | undefined): string | undefined {
-    const node = key?.startsWith('pod:') ? podNodes.get(key.slice('pod:'.length)) : undefined;
+    const node = key?.startsWith('pod:') ? podNodes.get(own(key.slice('pod:'.length))) : undefined;
     return node === undefined ? undefined : `node:${node}`;
   }
 
@@ -251,7 +264,9 @@ export function connectScene(
     const next = new Set<string>();
     const nextLit = new Set<string>();
     if (value) {
-      for (const [slug, skills] of podSkills) (skills.includes(value.skill) ? nextLit : next).add(slug);
+      for (const slug of new Set([...podSkills.keys(), ...origins.keys()])) {
+        (podSkills.get(own(slug))?.includes(value.skill) ? nextLit : next).add(slug);
+      }
     }
     const differs = (a: Set<string>, b: Set<string>) =>
       [...a, ...b].filter((slug) => a.has(slug) !== b.has(slug));
@@ -263,13 +278,13 @@ export function connectScene(
   };
 
   /** A pod takes its game phase's material, or its own once the game lets it go. */
-  const play = (game: GameState) => {
-    pods = game.pods;
+  const play = (state: GameState) => {
+    pods = state.pods;
     for (const [key, target] of all) {
       if (target.kind !== 'pod') continue;
       const slug = key.slice('pod:'.length);
       const phase = pods[slug]?.phase;
-      const body = phase === undefined ? target.home : podMaterial(slug, phase);
+      const body = phase === undefined ? target.home : podMaterial(own(slug), phase);
       if (body === target.base.body) continue;
       target.base.body = body;
       paint(key);
@@ -281,7 +296,7 @@ export function connectScene(
   // All call back at once with the current value, so a remount shows the kept selection.
   const stopSelection = stores.selection.subscribe(select);
   const stopFilter = stores.filter.subscribe(filter);
-  const stopGame = (stores.game ?? $game).subscribe(play);
+  const stopGame = game.subscribe(play);
 
   return {
     state: () => ({
@@ -291,6 +306,29 @@ export function connectScene(
       lit: [...lit].sort(),
       rocking: [...all].filter(([, t]) => t.kind === 'pod' && t.body.rotation.z !== 0).map(([key]) => key),
     }),
+    add: (slug, body, cloneOf, grow = true) => {
+      origins.set(slug, cloneOf);
+      const grown = target('pod', body, edgeOf(body), podSizes.get(cloneOf));
+      if (grow) grown.size = 0;
+      all.set(`pod:${slug}`, grown);
+      // It takes the selection, filter, and phase the stores already hold.
+      select(stores.selection.get());
+      filter(stores.filter.get());
+      play(game.get());
+    },
+    remove: (slug) => {
+      const key = `pod:${slug}`;
+      if (!all.delete(key)) return;
+      if (selected === key) {
+        selected = undefined;
+        repaint(nodeOf(key));
+      }
+      if (focused === key) focused = undefined;
+      origins.delete(slug);
+      dimmed.delete(slug);
+      lit.delete(slug);
+      invalidate();
+    },
     focus: (key) => {
       const next = key !== undefined && all.has(key) ? key : undefined;
       if (next === focused) return;
@@ -308,23 +346,23 @@ export function connectScene(
         const { kind, body, base } = target;
         if (kind !== 'pod') continue;
         const slug = key.slice('pod:'.length);
-        const game = pods[slug];
-        const size = game?.size ?? 1;
+        const state = pods[slug];
+        const size = state?.size ?? 1;
         target.size = reduced ? size : target.size + (size - target.size) * Math.min(1, dt * EASE);
         if (Math.abs(size - target.size) < SETTLED) target.size = size;
         else moving = true;
         body.scale.setScalar(base.scale * target.size);
-        const rocks = game?.phase === 'CrashLoopBackOff' && !reduced;
+        const rocks = state?.phase === 'CrashLoopBackOff' && !reduced;
         body.rotation.z = rocks ? Math.sin(now / ROCK.period) * ROCK.angle : 0;
         moving ||= rocks;
-        const state = {
+        const looks = {
           selected: key === selected,
           hovered: key === focused,
           lit: lit.has(slug),
-          pending: podNodes.get(slug) === undefined,
+          pending: podNodes.get(own(slug)) === undefined,
         };
-        body.position.y = base.y + podOffset(state, { now, x: body.position.x, y: base.y, reduced });
-        moving ||= !reduced && podBobs(state);
+        body.position.y = base.y + podOffset(looks, { now, x: body.position.x, y: base.y, reduced });
+        moving ||= !reduced && podBobs(looks);
       }
       // The loop sleeps now, so the frame that wakes it starts a fresh time step.
       if (!moving) last = undefined;

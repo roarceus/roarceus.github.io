@@ -84,7 +84,7 @@ export type PanelView =
       name: string;
       prose: string;
       skills: { label: string; run: string }[];
-      /** Step inside (#107): `exec` into a pod with a node. */
+      /** Step inside (#107): `exec` into a pod with a node; never a game clone (#249). */
       step: string | undefined;
     })
   | (ObjectBase & { kind: 'component' | 'certificate' | 'achievement'; name: string; prose: string })
@@ -228,7 +228,10 @@ function podView(snapshot: ClusterSnapshot, slug: string): PanelView | undefined
       ...linksRow(links),
     ],
     skills: project.tech.map((tech) => ({ label: `skill=${tech.toLowerCase()}`, run: selectorRun(tech) })),
-    step: project.node === undefined ? undefined : `kubectl exec -it ${slug} -- sh`,
+    step:
+      project.node === undefined || project.cloneOf !== undefined
+        ? undefined
+        : `kubectl exec -it ${slug} -- sh`,
   };
 }
 
