@@ -211,7 +211,7 @@ anywhere; the concept's hint is plain text, and the line reads the same.
 - [x] **Step 2: Run, implement, run.**
 - [x] **Step 3: E2e:** chaos then the hint's command returns the pill to `All pods healthy`; restarting
       while another pod fails keeps `1 pod failing`.
-- [ ] **Step 4: Commit** `feat(game): add rollout restart`; screenshots in the PR.
+- [x] **Step 4: Commit** `feat(game): add rollout restart`; screenshots in the PR.
 
 ## Sub-stage 6c: scale
 
