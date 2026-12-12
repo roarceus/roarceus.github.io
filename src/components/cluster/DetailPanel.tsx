@@ -11,9 +11,11 @@ import { isEnabled } from '@/config/features';
 import { emptyListText, panelView, type PanelKv, type PanelPod, type PanelView } from '@/lib/commands/panel';
 import type { InteriorBlock } from '@/lib/commands/types';
 import type { PodPhase } from '@/lib/content/cluster';
+import { explored, type Progress } from '@/lib/game/badges';
 import { echoOf } from '@/lib/parser/parse';
 import { $liveSnapshot } from '@/lib/state/game';
 import { $panel, $panelOpen, closePanel } from '@/lib/state/panel';
+import { $progress } from '@/lib/state/progress';
 import { $terminal } from '@/lib/state/terminal';
 
 import { useWindowFocus } from './useWindowFocus';
@@ -83,8 +85,10 @@ const chipLink = `group inline-flex min-h-11 items-center desk:min-h-6 ${focusRi
 const chipFace =
   'rounded-md border border-border-strong bg-surface-2 px-2 py-0.5 font-mono text-label text-text group-hover:border-cfg group-hover:text-cfg';
 const prose = 'text-prose text-text-muted';
-/** The game (Stage 6): its panel buttons show only with `chaosMode`. */
+/** The game (Stage 6): its panel buttons, badges, and explored line show only with `chaosMode`. */
 const chaos = isEnabled('chaosMode');
+// Without `chaosMode` the panel never reads the stored progress.
+const noProgress = atom<Progress>({ badges: [], seen: [] });
 
 /** The concept's `kv` (a `dl`): muted keys; values as text, or outside links in a new tab. */
 function Kv({ rows }: { rows: PanelKv[] }) {
@@ -338,6 +342,24 @@ function listRows(view: PanelView, base: string) {
           </div>
         )),
       ];
+    case 'badges':
+      return [
+        ...listHead(view.run, 'Badges'),
+        ...view.items.map((item) => (
+          <div key={item.name}>
+            <div className={rowClass}>
+              <span>{item.name}</span>
+              <span className={`shrink-0 ${item.unlocked ? 'text-status-running' : 'text-text-muted'}`}>
+                {item.unlocked ? 'Unlocked' : 'Locked'}
+              </span>
+            </div>
+            <p className={listEyebrow}>{item.hint}</p>
+          </div>
+        )),
+        <p key="explored" className={listEyebrow}>
+          {`cluster explored: ${String(view.explored)}%`}
+        </p>,
+      ];
     case 'updates':
       return [
         ...listHead(view.run, 'Updates'),
@@ -353,8 +375,28 @@ function listRows(view: PanelView, base: string) {
   }
 }
 
+/**
+ * The about view's last line with `chaosMode` (design §6.2): the explored percent and a link to
+ * `get badges`, which 100% drops. Its row is there before hydration too (undefined), so it never shifts.
+ */
+function ExploredLine({ percent, base }: { percent: number | undefined; base: string }) {
+  return (
+    <p className="flex min-h-11 items-center font-mono text-panel whitespace-pre text-text-muted desk:min-h-6">
+      {percent !== undefined && `cluster explored: ${String(percent)}%`}
+      {percent !== undefined && percent < 100 && (
+        <>
+          {'  '}
+          <RunLink run="kubectl get badges" base={base} source="link" className={rowLink}>
+            get badges
+          </RunLink>
+        </>
+      )}
+    </p>
+  );
+}
+
 /** The object views (inventory §3), one block per child so the pager can break between them. */
-function viewBlocks(view: PanelView, base: string) {
+function viewBlocks(view: PanelView, base: string, percent?: number) {
   const list = listBlocks(view, base);
   if (list) return list;
   // The concept's describe eyebrows name the object as `<kind>/<name>`.
@@ -379,6 +421,7 @@ function viewBlocks(view: PanelView, base: string) {
           Nodes are places I worked and studied. Pods are projects. Click one, or step inside a pod to see its
           config, secrets, and endpoints.
         </p>,
+        ...(chaos ? [<ExploredLine key="explored" percent={percent} base={base} />] : []),
       ];
     case 'node':
       return [
@@ -505,6 +548,7 @@ function viewBlocks(view: PanelView, base: string) {
 export function DetailPanel({ initial, base }: Props) {
   const panel = useStore($panel);
   const data = useStore($liveSnapshot);
+  const progress = useStore(chaos ? $progress : noProgress);
   const { entries } = useStore($terminal, { keys: ['entries'] });
   const desk = useDesk();
   const open = useStore($panelOpen);
@@ -520,7 +564,9 @@ export function DetailPanel({ initial, base }: Props) {
   useEffect(() => {
     if (contact) loadContactForm();
   }, [contact, panel?.id]);
-  const live = hydrated && target && data ? panelView(data, target) : undefined;
+  const live = hydrated && target && data ? panelView(data, target, progress) : undefined;
+  // Only once hydrated: the server can't know what this visitor explored.
+  const percent = hydrated && data ? explored(new Set(progress.seen), data) : undefined;
   const selected = live ?? initial;
   // Phones: the window is where output goes, so once a command runs (not the entry shown with the
   // page) it shows that result; a describe or a list (`get nodes`) shows its view instead. A game command
@@ -620,7 +666,7 @@ export function DetailPanel({ initial, base }: Props) {
                 )}
               </>
             ) : (
-              viewBlocks(selected, base)
+              viewBlocks(selected, base, percent)
             )}
           </div>
         </div>

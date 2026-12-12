@@ -1,5 +1,6 @@
 import type { PodPhase } from '@/lib/content/cluster';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
+import type { Progress } from '@/lib/game/badges';
 import type { ParsedCommand } from '@/lib/parser/parse';
 import type { Route } from '@/lib/scene/route';
 
@@ -8,8 +9,11 @@ import type { Route } from '@/lib/scene/route';
  * React elements, so nothing a visitor types or links can become markup.
  */
 
-/** A table cell: text, optionally a command to run on click (`run`) or a link (`href`). */
-export type Cell = string | { text: string; run?: string; href?: string };
+/**
+ * A table cell: text, optionally a command to run on click (`run`) or a link (`href`), or colored
+ * (`tone`: `get badges`' STATUS).
+ */
+export type Cell = string | { text: string; run?: string; href?: string; tone?: Line['tone'] };
 
 /** A piece of a line: text, or a command to click (`help`'s lines, concept L476). */
 export type Part = string | { text: string; run: string };
@@ -35,7 +39,15 @@ export interface Selection {
 }
 
 /** The panel's list views (inventory §3): what `get nodes`, `top skills`, and the like show. */
-export type ListPanel = 'experience' | 'projects' | 'skills' | 'certificates' | 'achievements' | 'updates';
+export type ListPanel =
+  | 'experience'
+  | 'projects'
+  | 'skills'
+  | 'certificates'
+  | 'achievements'
+  | 'updates'
+  /** `get badges` (Stage 6, with `chaosMode`). */
+  | 'badges';
 
 /**
  * What the detail panel shows, apart from what the scene selects: `get certificates` shows the list
@@ -100,7 +112,9 @@ export type Step =
  * commands set it; anything else leaves), `echo` replaces the line echoed after `$ ` (`decode`), and
  * `view` is the interior panel view it opens (#107). `left` is the pod `exit` leaves, which it shows.
  * `game` is a game command's sequence (Stage 6, design §3), which plays after the result prints; a
- * first `select` step also opens that object's panel.
+ * first `select` step also opens that object's panel. `after` prints under the output, in the same
+ * entry: `get badges`' footer and badge unlock lines (stage-6 design §6.1). `egg` marks an easter egg,
+ * which unlocks its badge (Task 7).
  */
 interface ResultBase {
   pod?: string | undefined;
@@ -108,6 +122,8 @@ interface ResultBase {
   view?: InteriorView;
   left?: string;
   game?: Step[];
+  after?: Line[];
+  egg?: true;
 }
 
 export type CommandResult = ResultBase &
@@ -148,6 +164,8 @@ export interface CommandContext {
   now: Date;
   /** The pod the terminal is inside (`exec`), if any. */
   pod?: string | undefined;
+  /** Badges and seen keys (Stage 6, with `chaosMode`), for `get badges`. */
+  progress?: Progress | undefined;
 }
 
 export type DataContext = CommandContext & { snapshot: ClusterSnapshot };

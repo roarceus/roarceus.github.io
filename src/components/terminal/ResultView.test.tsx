@@ -35,6 +35,24 @@ const show = (result: CommandResult) => render(<ResultView result={result} base=
 const lastRun = () => $terminal.get().entries.at(-1);
 
 describe('ResultView', () => {
+  it('prints the after lines under the output, and colors a cell by its tone (get badges)', () => {
+    show({
+      kind: 'table',
+      caption: 'kubectl get badges',
+      columns: [
+        { key: 'name', label: 'NAME' },
+        { key: 'status', label: 'STATUS' },
+      ],
+      rows: [{ name: 'first-command', status: { text: 'Unlocked', tone: 'ok' } }],
+      after: [{ text: 'cluster explored: 42%' }, { text: 'badge unlocked: first command', tone: 'warn' }],
+    });
+    expect(screen.getByText('Unlocked').className).toBe('text-status-running');
+    const table = screen.getByRole('table');
+    const footer = screen.getByText('cluster explored: 42%');
+    expect(table.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText('badge unlocked: first command').className).toContain('text-status-pending');
+  });
+
   it('renders a table with kubectl headers, and names that run their command instead of navigating', async () => {
     show({
       kind: 'table',

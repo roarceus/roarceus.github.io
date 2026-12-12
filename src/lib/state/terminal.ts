@@ -72,8 +72,16 @@ function linesSummary(lines: readonly { text: string }[] = []): string {
   return rest.length === 0 ? first.text : `${first.text}, and ${plural(rest.length, 'more line')}`;
 }
 
-/** The live-region text for an entry: one short sentence, never the whole output. */
-export function summarize({ result }: Entry): string {
+/**
+ * The live-region text for an entry: one short sentence, never the whole output, then any line printed
+ * under it (`get badges`' footer, a badge unlock: stage-6 design §6.1).
+ */
+export function summarize(entry: Entry): string {
+  const after = (entry.result.after ?? []).map((line) => line.text);
+  return [mainSummary(entry), ...after].filter((text) => text !== '').join('. ');
+}
+
+function mainSummary({ result }: Entry): string {
   switch (result.kind) {
     case 'table':
       return `${result.caption}: ${plural(result.rows.length, 'row')}`;

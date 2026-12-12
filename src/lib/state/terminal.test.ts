@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { $terminal, announce, nextPage, pageRows } from './terminal';
+import { $terminal, announce, nextPage, pageRows, summarize, type Entry } from './terminal';
 
 describe('announce', () => {
   afterEach(() => {
@@ -51,5 +51,20 @@ describe('nextPage', () => {
   it('stays on page one when there is one page or none', () => {
     expect(nextPage(0, 1)).toBe(0);
     expect(nextPage(0, 0)).toBe(0);
+  });
+});
+
+describe('summarize', () => {
+  it('adds the lines printed under the output (stage-6 design §6.1)', () => {
+    const entry = (after?: { text: string }[]): Entry => ({
+      id: 1,
+      input: 'kubectl version',
+      source: 'input',
+      result: { kind: 'lines', lines: [{ text: 'Client Version: v0.4.0' }], ...(after && { after }) },
+    });
+    expect(summarize(entry())).toBe('Client Version: v0.4.0');
+    expect(summarize(entry([{ text: 'badge unlocked: first command' }]))).toBe(
+      'Client Version: v0.4.0. badge unlocked: first command',
+    );
   });
 });

@@ -4,18 +4,12 @@ import type { CommandResult, Line } from '@/lib/commands/types';
 
 import { ResultTable } from './ResultTable';
 import { RunLink } from './RunLink';
+import { TONE } from './tones';
 
 /**
  * Renders a command result as React elements (design doc stage-3 §5.2): text stays text, so nothing a
  * visitor types or links can become markup. Shared by the terminal and, in Task 7, the phone sheet.
  */
-
-const TONE: Record<NonNullable<Line['tone']>, string> = {
-  muted: 'text-text-muted',
-  error: 'text-status-failed',
-  ok: 'text-status-running',
-  warn: 'text-status-pending',
-};
 
 /** Delay between streamed lines (`logs -f`). */
 const STREAM_STEP_MS = 120;
@@ -87,7 +81,19 @@ function Lines({
   );
 }
 
+/** The output, then the lines printed under it (`after`: a badge unlock, `get badges`' footer). */
 export function ResultView({ result, base }: { result: CommandResult; base: string }) {
+  return result.after === undefined ? (
+    <Output result={result} base={base} />
+  ) : (
+    <>
+      <Output result={result} base={base} />
+      <Lines lines={result.after} base={base} />
+    </>
+  );
+}
+
+function Output({ result, base }: { result: CommandResult; base: string }) {
   switch (result.kind) {
     case 'table':
       return result.warning === undefined ? (

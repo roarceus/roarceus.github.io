@@ -1,5 +1,6 @@
 import type { PodPhase } from '@/lib/content/cluster';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
+import { BADGES, explored, type Progress } from '@/lib/game/badges';
 import { formatYearMonth } from '@/lib/utils/dates';
 import { noResources } from '@/lib/utils/kubectl';
 
@@ -58,7 +59,14 @@ type ListView =
     }
   | { kind: 'certificates'; run: string; items: { id: string; name: string; status: string }[] }
   | { kind: 'achievements'; run: string; items: { id: string; title: string; meta: string }[] }
-  | { kind: 'updates'; run: string; items: { date: string; title: string }[] };
+  | { kind: 'updates'; run: string; items: { date: string; title: string }[] }
+  /** `get badges` (Stage 6, design §6.1): each badge, its hint, and the explored percent. */
+  | {
+      kind: 'badges';
+      run: string;
+      items: { name: string; unlocked: boolean; hint: string }[];
+      explored: number;
+    };
 
 /** The object views: the eyebrow (`run`), a title, `kv` rows, and prose, in the concept's order. */
 interface ObjectBase {
@@ -91,14 +99,17 @@ export type PanelView =
   /** Inside a pod (#107): the interior chunk built it; the panel only renders it. */
   | (InteriorView & { kind: 'interior' });
 
+/** `progress` is the visitor's badges and seen keys (Stage 6), for the `badges` view. */
 export function panelView(
   snapshot: ClusterSnapshot,
   selection: PanelTarget | undefined,
+  progress: Progress = { badges: [], seen: [] },
 ): PanelView | undefined {
   // Nothing selected is the about view (#143); the contact form has its own.
   if (selection === undefined) return aboutView(snapshot);
   if (selection.kind === 'skill') return skillView(snapshot, selection.name);
   if (selection.kind === 'interior') return { ...selection.view, kind: 'interior' };
+  if (selection.kind === 'badges') return badgesView(snapshot, progress);
   const list = listView(snapshot, selection.kind);
   if (list) return list;
   switch (selection.kind) {
@@ -378,6 +389,15 @@ function listView(snapshot: ClusterSnapshot, kind: PanelTarget['kind']): PanelVi
     default:
       return undefined;
   }
+}
+
+function badgesView(snapshot: ClusterSnapshot, { badges, seen }: Progress): PanelView {
+  return {
+    kind: 'badges',
+    run: 'kubectl get badges',
+    items: BADGES.map(({ name, hint }) => ({ name, unlocked: badges.includes(name), hint })),
+    explored: explored(new Set(seen), snapshot),
+  };
 }
 
 /** `get pods -l skill=<name>`: the skill (any case), its rating, and the pods that use it. */

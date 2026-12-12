@@ -97,6 +97,11 @@ describe('DetailPanel', () => {
     expect(screen.getByText(/Click one, or step inside a pod to see its config/)).toBeTruthy();
   });
 
+  it('has no explored line without chaosMode (Stage 6, off as in production)', () => {
+    setup();
+    expect(screen.queryByText(/cluster explored/)).toBeNull();
+  });
+
   it('goes back to the about view when the panel clears', () => {
     setup();
     select('node', 'mastercontrol');
