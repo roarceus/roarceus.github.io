@@ -449,8 +449,9 @@ function viewBlocks(view: PanelView, base: string) {
             </RunLink>
           ))}
         </div>,
-        // The concept's row: Step inside, then the game's `delete pod` with `chaosMode` (Stage 6). A pod
-        // with no node has neither. A wrapped row gets 10px so the 44px hit areas stay apart.
+        // The concept's row: Step inside, then the game's `delete pod` and `scale to 3` with `chaosMode`
+        // (Stage 6). A pod with no node and a game clone have none. A wrapped row gets 10px so the 44px
+        // hit areas stay apart.
         ...(view.step === undefined
           ? []
           : [
@@ -459,14 +460,24 @@ function viewBlocks(view: PanelView, base: string) {
                   Step inside
                 </RunLink>
                 {chaos && (
-                  <RunLink
-                    run={`kubectl delete pod ${view.name}`}
-                    base={base}
-                    source="link"
-                    className={button('secondary', 'concept')}
-                  >
-                    delete pod
-                  </RunLink>
+                  <>
+                    <RunLink
+                      run={`kubectl delete pod ${view.name}`}
+                      base={base}
+                      source="link"
+                      className={button('secondary', 'concept')}
+                    >
+                      delete pod
+                    </RunLink>
+                    <RunLink
+                      run={`kubectl scale deploy/${view.name} --replicas=3`}
+                      base={base}
+                      source="link"
+                      className={button('secondary', 'concept')}
+                    >
+                      scale to 3
+                    </RunLink>
+                  </>
                 )}
               </div>,
             ]),

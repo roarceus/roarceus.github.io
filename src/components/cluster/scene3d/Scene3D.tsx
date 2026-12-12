@@ -6,16 +6,17 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { focusRing } from '@/components/ui/recipes';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { advanceBoot, BOOT_DONE, shouldBoot, watchLines } from '@/lib/scene/boot';
+import { cloneSlots, type ClonePlaces } from '@/lib/scene/clones';
 import type { LabelItem } from '@/lib/scene/labels';
 import { labelItems, labelSpots } from '@/lib/scene/labels';
-import { sceneLayout, type SceneLayout, type Vec3 } from '@/lib/scene/layout';
+import { sceneLayout, withClones, type SceneLayout, type Vec3 } from '@/lib/scene/layout';
 import { createClock } from '@/lib/scene/motion';
 import { objectCommand, sceneObjects, type SceneObject } from '@/lib/scene/objects';
 import { HEARTBEAT, heartbeats, packetPlan, routeOf, type Route } from '@/lib/scene/packets';
 import { ROOM_VIEW } from '@/lib/scene/room';
 import { $boot, bootSeen, skipBoot, startBoot } from '@/lib/state/boot';
 import { readRunParam } from '@/lib/state/deep-link';
-import { $game, $gameRoute } from '@/lib/state/game';
+import { $game, $gameRoute, $liveSnapshot } from '@/lib/state/game';
 import { $reducedMotion } from '@/lib/state/motion';
 import { $panel, keepsCamera } from '@/lib/state/panel';
 import { $lastRun, runCommand } from '@/lib/state/run';
@@ -108,6 +109,8 @@ type RoomModule = typeof Interior;
 
 /** The open object list and Step inside: the labels stay off them, as they do off the crumbs and legend. */
 const OVERLAYS = '[role="toolbar"], [data-step-inside]';
+/** Where the game's clones sit, kept across rebuilds (a turned phone) so none moves. */
+let clonePlaces: ClonePlaces = new Map();
 
 export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -130,7 +133,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
   // Pods with a node, as the panel's Step inside; never from inside one.
   const stepInto =
     scene && insidePod === undefined && selection?.kind === 'pod'
-      ? scene.layout.pods.find((pod) => pod.slug === selection.name && pod.node !== undefined)?.slug
+      ? scene.layout.pods.find(
+          (pod) => pod.slug === selection.name && pod.node !== undefined && pod.cloneOf === undefined,
+        )?.slug
       : undefined;
   // A pod's label shows its live phase: the game's over the snapshot's (ADR 0011).
   const clusterLabels = useMemo(
@@ -246,7 +251,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       let live = true;
       let compiled = false;
       let drawn = baseline;
-      const anchors = labelSpots(layout);
+      let anchors = labelSpots(layout);
       /** Inside a pod, where the room's labels go. */
       let roomSpots: Map<string, Vec3[]> | undefined;
       const point = new Vector3();
@@ -602,7 +607,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         pickKeys = clusterKeys;
         roomCommands = new Map();
         roomSpots = undefined;
-        setObjects(sceneObjects(layout));
+        setObjects(sceneObjects(shown));
         setRoomLabels(undefined);
         // Just over the pod, as the concept leaves; the selection glides out from here.
         const pod = objects.pods.get(slug)?.position;
@@ -712,8 +717,39 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       invalidateRef.current = () => {
         loop.invalidate();
       };
-      setObjects(sceneObjects(layout));
-      setScene({ layout, phone });
+      // The game's clones (#249) on their node's free slots, as on the 2D map: each grows in where
+      // `cloneSlots` puts it, with a pick target, a label, and a row in the object list.
+      let shown = layout;
+      const stopClones = $liveSnapshot.subscribe((snapshot) => {
+        if (!snapshot) return;
+        clonePlaces = cloneSlots(snapshot, clonePlaces);
+        const next = withClones(layout, clonePlaces);
+        const had = new Set(shown.pods.map((pod) => pod.slug));
+        const has = new Set(next.pods.map((pod) => pod.slug));
+        if (had.size === has.size && [...has].every((slug) => had.has(slug))) return;
+        for (const slug of had) {
+          if (has.has(slug)) continue;
+          const mesh = objects.pods.get(slug);
+          if (mesh) clusterKeys.delete(mesh);
+          roots.delete(`pod:${slug}`);
+          objects.removePod(slug);
+          link.remove(slug);
+        }
+        for (const pod of next.pods) {
+          if (pod.cloneOf === undefined || had.has(pod.slug)) continue;
+          const mesh = objects.addPod(pod);
+          clusterKeys.set(mesh, `pod:${pod.slug}`);
+          roots.set(`pod:${pod.slug}`, mesh);
+          link.add(pod.slug, mesh, pod.cloneOf);
+        }
+        shown = next;
+        anchors = labelSpots(next);
+        setScene({ layout: next, phone });
+        if (inside === undefined) setObjects(sceneObjects(next));
+        loop.invalidate();
+      });
+      setObjects(sceneObjects(shown));
+      setScene({ layout: shown, phone });
       if (hook) {
         hook.state = link.state;
         hook.moving = () => clock.active() || settling || bootTime < BOOT_DONE;
@@ -763,6 +799,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         stopReduced();
         stopRuns();
         stopGameRoutes();
+        stopClones();
         clearInterval(beating);
         packets.dispose();
         stopGlide();

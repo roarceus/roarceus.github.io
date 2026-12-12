@@ -14,8 +14,8 @@ runners (#236). Task 1 is done in three PRs: #239 (overlay, sequencer, ADR 0011)
 is split in two: #245 (the command, its steps, the run path, the game chunk) closed #152; #246 (scene
 packets, the pod panel's button, e2e) closed #244. Task 3 (`chaos start`) merged as #247 and
 closed #154. Task 4 (`rollout restart`) merged as #248 and closed #155, which ended 6b. Task 5 (`scale`) is split in
-two: #250 (the command, clones on the 2D map, the node panel after scaling) closed #153; #249 (3D
-clones, the panel's `scale to 3`, phone e2e) is in progress. Release-please opened #240 (0.7.0): it
+two: #250 (the command, clones on the 2D map, the node panel after scaling) closed #153; this PR (3D
+clones, the panel's `scale to 3`, phone e2e) closes #249 and ends 6c. Release-please opened #240 (0.7.0): it
 stays unmerged until the 6g sign-off.
 Everything ships behind `chaosMode` (off) until then.
 
@@ -47,7 +47,7 @@ as v0.5.0 (#201, ADR 0009, release PR #112). Flags: `fixtures` and `chaosMode`, 
 
 ## Next steps
 
-1. 6c: Task 5's second PR (#249: 3D clones, the panel's `scale to 3`, phone e2e) in progress. Then 6d,
+1. 6c: Task 5's second PR (#249: 3D clones, the panel's `scale to 3`, phone e2e) in review. Then 6d,
    Task 6 (#228, badges). Open issues: #228 to #231, #249.
 2. Manual: close the "Stage 5: Polish" milestone; rename the Stage 6 milestone to "Stage 6: Game layer".
    Hold release PR #240 (0.7.0) until 6g.
@@ -97,7 +97,12 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 - **Game (ADR 0011):** read pods through `$liveSnapshot` (snapshot plus game overlay), never `$snapshot`.
   Startup code must not import `lib/scene/layout.ts` (the scene and the build's): one import put it in
   a shared startup chunk, +3.3 KB on the island (#238). Clone slots live in `lib/scene/clones.ts`.
-  3D clones come with Task 5's second PR (#249). ContainerCreating lasts 700 ms after `scale`: poll it
+  3D clones (#249): Scene3D follows `$liveSnapshot`, places clones with `cloneSlots` (kept in a
+  module-level map, so a rebuild keeps their slots) and `withClones` (`layout.ts`), and adds or removes
+  their meshes (`addPod`, `removePod`), pick targets, labels, and object list rows; the adapter's `add`
+  gives a clone its pod's node, skills, and size and grows it from 0. `__scene3d.screen('pod:<clone>')`
+  is null until it's drawn. The phone window pages the pod row, so its hit areas are checked at 1280.
+  ContainerCreating lasts 700 ms after `scale`: poll it
   with `expect.poll` and `intervals: [50]`, not `toHaveAttribute`. Commands read the live snapshot
   (`cloneOf`). Line tones: the design's "bad" is `'error'`, "cmd" is `'muted'`. A sequence's `select` step opens its panel too
   (`play(steps, entryId)`), unless the run already opened it; `scale` relies on it for the node panel. `__game.seed(n)` seeds `chaos start`'s pick: seed 1 picks
@@ -120,7 +125,9 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 - **Budget:** island 31953 (measured 31330 with #153's part one); startup 110628 (measured 101195,
   startup was re-baselined: calling `play` brought in the sequencer; game code still goes in the lazy
   chunk, nothing in `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 1918 (measured
-  1744 with `scale`, re-baselined in PR #250); 3D scene 158720 (measured 158405, 315 left); 3D room 1180
+  1744 with `scale`, re-baselined in PR #250); 3D scene 159996 (measured
+  158972 with the clones, raised in #249 to measured plus 1 KB; design decision 2 allows about 3 KB in
+  all, 1276 bytes of it used); 3D room 1180
   (measured 1076). Three.js classes the room uses count in the scene chunk, so it avoids new ones.
   One interior loader only (`registry.ts` `interior`): Vite adds preload bytes per call site. Scene-only
   code stays out of `run.ts` and `terminal.ts`.
@@ -169,6 +176,6 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 - CI's WebKit can skip laying out a second `setViewportSize`, so e2e resizes once per page and polls
   frame state (tests/e2e/CLAUDE.md).
 - Concept gap (#244): once `delete pod`'s final lines print, the terminal shows them without the
-  `$ kubectl delete pod` line above, which the concept keeps. The pod panel has no `scale to 3` until Task 5.
+  `$ kubectl delete pod` line above, which the concept keeps.
 - PR previews serve only the root `404.html`. Scorecard: 8 expected findings. Eight chips make two rows
   at 1280 and 1024, as the concept's ten do. Firefox doesn't launch locally (`spawn UNKNOWN`); CI runs it.

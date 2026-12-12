@@ -520,3 +520,66 @@ describe('connectScene game state (#238)', () => {
     game.set(emptyGame());
   });
 });
+
+describe('connectScene clones (#249)', () => {
+  const clone = (link: ReturnType<typeof setup>['link'], slug = 'api-r2') => {
+    const mesh = new Mesh(box, new MeshStandardMaterial({ color: '#00ff00' }));
+    mesh.add(new LineSegments(edges, new LineBasicMaterial({ color: '#000000' })));
+    link.add(slug, mesh, 'api');
+    return mesh;
+  };
+  const creating: GameState = {
+    pods: { 'api-r2': { phase: 'ContainerCreating', size: 1 } },
+    replicas: { api: 2 },
+  };
+
+  it('grows a clone in from nothing in its game phase, and at once under reduced motion', () => {
+    const { game, link } = setup({ pending: false });
+    game.set(creating);
+    const grown = clone(link);
+    expect(hex(bodyOf(grown).color)).toBe(PENDING);
+    link.step(0, false);
+    expect(grown.scale.x).toBe(0);
+    expect(link.step(50, false)).toBe(true);
+    expect(grown.scale.x).toBeCloseTo(0.3);
+    const other = clone(link, 'api-r3');
+    link.step(100, true);
+    expect([grown.scale.x, other.scale.x]).toEqual([1, 1]);
+  });
+
+  it("selects and dims a clone as its pod: its pod's node and skills", () => {
+    const { selection, filter, link, node, materials } = setup();
+    const grown = clone(link);
+    selection.set({ kind: 'pod', name: 'api-r2' });
+    expect(link.state().selected).toBe('pod:api-r2');
+    expect(hex(bodyOf(node('acme').children[0] as Mesh).color)).toBe(SELECTED);
+    filter.set({ skill: 'react' });
+    expect(link.state().dimmed).toContain('api-r2');
+    filter.set({ skill: 'go' });
+    expect(link.state().lit).toContain('api-r2');
+    expect(bodyOf(grown)).not.toBe(materials.running);
+  });
+
+  it('forgets a removed clone: its selection, focus, and filter go with it', () => {
+    const { selection, filter, link, invalidate } = setup();
+    clone(link);
+    selection.set({ kind: 'pod', name: 'api-r2' });
+    filter.set({ skill: 'react' });
+    link.focus('pod:api-r2');
+    invalidate.mockClear();
+    link.remove('api-r2');
+    expect(link.state()).toMatchObject({ selected: undefined, focused: undefined });
+    expect(link.state().dimmed).not.toContain('api-r2');
+    expect(invalidate).toHaveBeenCalled();
+    link.focus('pod:api-r2');
+    expect(link.state().focused).toBeUndefined();
+    link.remove('nothing');
+  });
+
+  it('selects a clone that comes after its selection was made', () => {
+    const { selection, link } = setup();
+    selection.set({ kind: 'pod', name: 'api-r2' });
+    clone(link);
+    expect(link.state().selected).toBe('pod:api-r2');
+  });
+});

@@ -125,6 +125,28 @@ describe('buildScene', () => {
     expect(material('Terminating', true).opacity).toBeLessThan(1);
   });
 
+  it('draws a clone (#249) on the shared pod looks, and takes it out again', () => {
+    const objects = buildScene(layout, 'high', palette);
+    const api = pod(objects.pods, 'api');
+    const clone = objects.addPod({
+      slug: 'api-r2',
+      node: 'acme',
+      position: [1, 2, 3],
+      size: 0.9,
+      phase: 'Running',
+      faded: false,
+      cloneOf: 'api',
+    });
+    expect(objects.pods.get('api-r2')).toBe(clone);
+    expect(clone.parent).toBe(objects.cluster);
+    expect(clone.geometry).toBe(api.geometry);
+    expect(clone.material).toBe(api.material);
+    expect([clone.position.toArray(), clone.scale.x, clone.children.length]).toEqual([[1, 2, 3], 0.9, 1]);
+    objects.removePod('api-r2');
+    expect([objects.pods.has('api-r2'), clone.parent]).toEqual([false, null]);
+    objects.removePod('api-r2');
+  });
+
   it('fades cordoned nodes and gives them dashed gold edges', () => {
     const { nodes } = buildScene(layout, 'high', palette);
     const edges = (name: string) =>

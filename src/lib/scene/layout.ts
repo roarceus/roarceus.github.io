@@ -2,7 +2,7 @@ import { COMPONENTS } from '@/lib/commands/kube-system';
 import type { PodPhase } from '@/lib/content/cluster';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 
-import { NODE_PODS } from './clones';
+import { NODE_PODS, type ClonePlaces } from './clones';
 
 /**
  * Where everything in the cluster sits (design doc stage-4 §5): pure math shared by the 2D map and the 3D
@@ -37,6 +37,8 @@ export interface SceneLayout {
     size: number;
     phase: PodPhase;
     faded: boolean;
+    /** A game clone's pod (#249): `withClones` adds them. */
+    cloneOf?: string;
   }[];
   /** `node` is where an achievement was earned; certificates sit on the control plane. */
   markers: { kind: 'certificate' | 'achievement'; id: string; position: Vec3; node: string | undefined }[];
@@ -435,6 +437,34 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement 
   }
 
   return layout;
+}
+
+/**
+ * The layout with the game's clones (stage-6 #249): each on its node's slot (`cloneSlots`), after its
+ * pod and the clones before it, with its pod's size and looks and a label like its pod's. The 3D scene
+ * draws from it; the static layout never changes, so no pod moves.
+ */
+export function withClones(layout: SceneLayout, places: ClonePlaces): SceneLayout {
+  if (places.size === 0) return layout;
+  const labels = [...layout.labels];
+  const pods = layout.pods.flatMap((pod) => [
+    pod,
+    ...[...places]
+      .filter(([, place]) => place.cloneOf === pod.slug)
+      .sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }))
+      .flatMap(([slug, { node, slot }]) => {
+        const at = layout.nodes.find((each) => each.name === node)?.slots[slot];
+        if (!at) return [];
+        labels.push({
+          id: `pod/${slug}`,
+          text: slug,
+          anchor: vec(at[0], at[1] + pod.size, at[2]),
+          priority: 2,
+        });
+        return [{ ...pod, slug, cloneOf: pod.slug, position: at }];
+      }),
+  ]);
+  return { ...layout, pods, labels };
 }
 
 /**

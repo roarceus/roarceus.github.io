@@ -32,9 +32,9 @@ restarts the pod and its replicas, sends one packet through the controller-manag
 the kubelet, and brings them back Running, which returns the pill to `All pods healthy`.
 `scale deploy/<pod> --replicas=1..4` adds replicas (`<pod>-r2` and up) on the pod's node, each after a
 packet through the scheduler to the kubelet, or removes the newest, then opens the node's panel; a
-node holds at most 12 pods, and a replica can't be entered. The 2D map shows the replicas now; the 3D
-scene and the pod panel's `scale to 3` button come next. On phones the
-window shows a game command's lines, not the pod panel it opens. Progress:
+node holds at most 12 pods, and a replica can't be entered. Replicas grow in on both the 2D map and the
+3D scene, and the pod panel's `scale to 3` button (after `delete pod`) runs it, phones included; a
+replica's panel is its pod's, without those buttons. On phones the window shows a game command's lines, not the pod panel it opens. Progress:
 [`docs/STATUS.md`](docs/STATUS.md), the [project board](https://github.com/users/roarceus/projects/1), and the [changelog](CHANGELOG.md) (from
 v0.1.0).
 

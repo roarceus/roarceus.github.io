@@ -55,6 +55,9 @@ export interface SceneObjects {
   markers: Map<string, Mesh>;
   /** The shared material for a pod in a phase, faded on a cordoned node (the game's phases too). */
   podMaterial: (phase: PodPhase, faded: boolean) => MeshStandardMaterial;
+  /** Draws a pod (a game clone, #249) and adds it to `pods`; `removePod` takes one out again. */
+  addPod: (pod: SceneLayout['pods'][number]) => Mesh;
+  removePod: (slug: string) => void;
   links: Line[];
   /** Points the camera must keep in view (platform corners, tops of things). */
   extent: Vec3[];
@@ -235,7 +238,7 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
   const podGeometry = own(new BoxGeometry(1, 1, 1));
   const podEdges = own(new EdgesGeometry(podGeometry));
   const pods = new Map<string, Mesh>();
-  for (const pod of layout.pods) {
+  const addPod = (pod: SceneLayout['pods'][number]) => {
     const mesh = new Mesh(podGeometry, podMaterial(pod.phase, pod.faded));
     mesh.position.set(...pod.position);
     mesh.scale.setScalar(pod.size);
@@ -243,6 +246,10 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     mesh.add(new LineSegments(podEdges, material.podEdge));
     cluster.add(mesh);
     pods.set(pod.slug, mesh);
+    return mesh;
+  };
+  for (const pod of layout.pods) {
+    addPod(pod);
     extent.push([pod.position[0], pod.position[1] + pod.size / 2, pod.position[2]]);
   }
 
@@ -271,6 +278,12 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     pods,
     markers,
     podMaterial,
+    addPod,
+    removePod: (slug) => {
+      const mesh = pods.get(slug);
+      if (mesh) cluster.remove(mesh);
+      pods.delete(slug);
+    },
     links,
     extent,
     dispose: () => {
