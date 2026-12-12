@@ -183,7 +183,7 @@ ContainerCreating), or the delete would bring the pod back Running under the cha
 - [x] **Step 3: E2e:** with `__game.seed(1)`, Break something picks the known pod, the pill reads
       `1 pod failing`, `get pods` shows `0/1 CrashLoopBackOff`; at 320 the window shows the lines; with
       reduced motion no shake (the adapter's x offset stays 0 via `__scene3d.state()`).
-- [ ] **Step 4: Commit** `feat(game): add chaos start`; screenshots in the PR.
+- [x] **Step 4: Commit** `feat(game): add chaos start`; screenshots in the PR.
 
 ### Task 4: rollout restart (#155)
 
