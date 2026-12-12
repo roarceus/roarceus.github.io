@@ -7,6 +7,7 @@ import { emptyGame } from '@/lib/game/overlay';
 
 import { $game, $gameRoute, $liveSnapshot, play, resetGame, sequenceDone } from './game';
 import { $reducedMotion } from './motion';
+import { $panel } from './panel';
 import { $selection } from './selection';
 import { $snapshot } from './snapshot-loader';
 import { $terminal } from './terminal';
@@ -41,6 +42,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   $terminal.set({ entries: [], history: [], announcement: '' });
   $selection.set(undefined);
+  $panel.set(undefined);
   $snapshot.set({ status: 'ready', data: SNAPSHOT });
 });
 
@@ -80,6 +82,17 @@ describe('play', () => {
     expect($game.get().replicas).toEqual({ asktrace: 3 });
   });
 
+  it('forgets the clones that scaling down removes, so a new one starts fresh', async () => {
+    await play([
+      { kind: 'replicas', slug: 'asktrace', count: 3 },
+      { kind: 'phase', slug: 'asktrace-r2', phase: 'Running' },
+      { kind: 'phase', slug: 'asktrace-r3', phase: 'CrashLoopBackOff' },
+      { kind: 'phase', slug: 'asktrace', phase: 'Running' },
+      { kind: 'replicas', slug: 'asktrace', count: 2 },
+    ]);
+    expect(Object.keys($game.get().pods)).toEqual(['asktrace-r2', 'asktrace']);
+  });
+
   it('sends routes to the scene', async () => {
     const route = { dots: [], pulses: [{ key: 'pod:asktrace', after: 0 }] };
     await play([{ kind: 'route', route }]);
@@ -106,6 +119,43 @@ describe('play', () => {
     await vi.advanceTimersByTimeAsync(100);
     await done;
     expect($selection.get()).toEqual({ kind: 'node', name: 'northeastern' });
+  });
+
+  it("opens a select step's panel for the command's entry, as the concept's select does (scale)", async () => {
+    const node = { kind: 'node', name: 'northeastern' } as const;
+    const done = play(
+      [
+        { kind: 'wait', ms: 100 },
+        { kind: 'select', selection: node },
+      ],
+      7,
+    );
+    await vi.advanceTimersByTimeAsync(100);
+    await done;
+    expect($panel.get()).toEqual({ target: node, id: 7 });
+  });
+
+  it('skips a late select step once another run opened a panel, with nothing selected', async () => {
+    const done = play(
+      [
+        { kind: 'wait', ms: 100 },
+        { kind: 'select', selection: { kind: 'node', name: 'northeastern' } },
+      ],
+      7,
+    );
+    $panel.set({ target: { kind: 'contact', name: 'contact' }, id: 8 });
+    await vi.advanceTimersByTimeAsync(100);
+    await done;
+    expect($panel.get()).toEqual({ target: { kind: 'contact', name: 'contact' }, id: 8 });
+    expect($selection.get()).toBeUndefined();
+  });
+
+  it('leaves a panel already on the selection alone (the run opened it)', async () => {
+    const pod = { kind: 'pod', name: 'asktrace' } as const;
+    $panel.set({ target: pod, id: 3 });
+    $selection.set(pod);
+    await play([{ kind: 'select', selection: pod }], 7);
+    expect($panel.get()).toEqual({ target: pod, id: 3 });
   });
 
   it("keeps applying select steps after the sequence's own select", async () => {

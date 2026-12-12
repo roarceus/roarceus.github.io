@@ -2,6 +2,8 @@ import { COMPONENTS } from '@/lib/commands/kube-system';
 import type { PodPhase } from '@/lib/content/cluster';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 
+import { NODE_PODS } from './clones';
+
 /**
  * Where everything in the cluster sits (design doc stage-4 §5): pure math shared by the 2D map and the 3D
  * scene, so both show the same arrangement. Units are scene units on the ground plane (x, z) with y up;
@@ -188,8 +190,8 @@ function markerSpot(
   return vec(best?.x ?? center.x, 0.8, best?.z ?? center.z);
 }
 
-/** A node holds at most this many pods with the game's clones (stage-6 plan), so slots go this far. */
-const SLOTS = 12;
+/** Slots go as far as a node's pods can (`NODE_PODS`, with the game's clones). */
+const SLOTS = NODE_PODS;
 
 /**
  * The platform radius that fits `count` pods inside its inscribed circle, and slots for at least

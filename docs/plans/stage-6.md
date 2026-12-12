@@ -211,7 +211,7 @@ anywhere; the concept's hint is plain text, and the line reads the same.
 - [x] **Step 2: Run, implement, run.**
 - [x] **Step 3: E2e:** chaos then the hint's command returns the pill to `All pods healthy`; restarting
       while another pod fails keeps `1 pod failing`.
-- [ ] **Step 4: Commit** `feat(game): add rollout restart`; screenshots in the PR.
+- [x] **Step 4: Commit** `feat(game): add rollout restart`; screenshots in the PR.
 
 ## Sub-stage 6c: scale
 
@@ -226,6 +226,17 @@ era's 12 slots reach past its platform.
 
 **Interfaces:** Produces `scaleSteps(s: ClusterSnapshot, g: GameState, slug: string, n: number):
 Step[]`.
+
+As built, part one (2026-12-11; part two, #249, adds the 3D clones, the panel's `scale to 3`, and the
+phone e2e): `scaleSteps(s, slug, n)` takes the live snapshot, as `restartSteps` does, and counts the
+clones there. The concept sends one request, then a packet per new clone, and starts the next packet
+while the last clone is still ContainerCreating, so its 700 ms wait splits the packet's. A full node
+still sends the packet that finds it full. `scale` takes `deploy/`, `deployment/`, `deployments/`, or
+the bare name, as `rollout` does. The concept's select also opens the panel, so a sequence's select
+step now opens its panel too (for the command's entry), which shows the node's after scaling. Scaling
+down drops the removed clones' game state, so one scaled back starts fresh. `NODE_PODS` (12) moved to
+`lib/scene/clones.ts`, which the layout and the game chunk both read. `gameBytes` re-baselined to the
+measured 1744 plus 10%.
 
 - [ ] **Step 1: Failing tests:** `--replicas=0`, `5`, `x`, a clone, or a cordoned pod give `error: try scale deploy/<pod on a Ready node> --replicas=1..4` (bad); up adds clones in order, each a route
       apiserver, scheduler, apiserver, kubelet, then ContainerCreating, wait 700, Running; down removes

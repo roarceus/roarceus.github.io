@@ -5,7 +5,7 @@ import type { Step } from '@/lib/commands/types';
 import { HOP_MS } from '@/lib/scene/packets';
 
 import { emptyGame, withGame } from './overlay';
-import { chaosSteps, deleteSteps, restartSteps } from './steps';
+import { chaosSteps, deleteSteps, restartSteps, scaleSteps } from './steps';
 
 const routes = (steps: Step[]) =>
   steps.flatMap((step) => (step.kind === 'route' ? [step.route.dots.map(({ stops }) => stops)] : []));
@@ -148,5 +148,103 @@ describe('restartSteps', () => {
     expect(slugs('phase', 'Running')).toEqual(all);
     expect(routes(steps)).toHaveLength(2);
     expect(steps.filter((step) => step.kind === 'wait').at(-1)).toEqual({ kind: 'wait', ms: 800 });
+  });
+});
+
+describe('scaleSteps', () => {
+  const packet = (node: string): Step[] => [
+    {
+      kind: 'route',
+      route: {
+        dots: [{ stops: ['apiserver', 'scheduler', 'apiserver', `kubelet/${node}`], after: 0 }],
+        pulses: [],
+      },
+    },
+  ];
+  const request: Step[] = [
+    {
+      kind: 'route',
+      route: { dots: [{ stops: ['kubectl', 'apiserver', 'etcd', 'apiserver'], after: 0 }], pulses: [] },
+    },
+    { kind: 'wait', ms: 3 * HOP_MS },
+  ];
+  const node = { kind: 'select', selection: { kind: 'node', name: 'northeastern' } } as const;
+  /** The live snapshot with `extra` more pods of its own on asktrace's node. */
+  const crowded = (extra: number) => ({
+    ...SNAPSHOT,
+    nodes: SNAPSHOT.nodes.map((each) =>
+      each.name === 'northeastern'
+        ? {
+            ...each,
+            pods: [
+              ...each.pods,
+              ...Array.from({ length: extra }, (_, i) => ({
+                slug: `filler-${String(i)}`,
+                name: `filler-${String(i)}`,
+                phase: 'Running' as const,
+              })),
+            ],
+          }
+        : each,
+    ),
+  });
+
+  it('adds each clone after its packet, Running 700 ms after it appears, then selects the node', () => {
+    // The concept starts the next packet while the last clone is still ContainerCreating.
+    expect(scaleSteps(SNAPSHOT, 'asktrace', 3)).toEqual([
+      ...request,
+      ...packet('northeastern'),
+      { kind: 'wait', ms: 3 * HOP_MS },
+      { kind: 'phase', slug: 'asktrace-r2', phase: 'ContainerCreating' },
+      { kind: 'replicas', slug: 'asktrace', count: 2 },
+      ...packet('northeastern'),
+      { kind: 'wait', ms: 700 },
+      { kind: 'phase', slug: 'asktrace-r2', phase: 'Running' },
+      { kind: 'wait', ms: 3 * HOP_MS - 700 },
+      { kind: 'phase', slug: 'asktrace-r3', phase: 'ContainerCreating' },
+      { kind: 'replicas', slug: 'asktrace', count: 3 },
+      node,
+      { kind: 'wait', ms: 700 },
+      { kind: 'phase', slug: 'asktrace-r3', phase: 'Running' },
+    ]);
+  });
+
+  it('adds only what is missing', () => {
+    const live = withGame(SNAPSHOT, { ...emptyGame(), replicas: { asktrace: 3 } });
+    const added = scaleSteps(live, 'asktrace', 4).flatMap((step) =>
+      step.kind === 'replicas' ? [step.count] : [],
+    );
+    expect(added).toEqual([4]);
+  });
+
+  it('removes the newest clones at once, and changes nothing at the same count', () => {
+    const live = withGame(SNAPSHOT, { ...emptyGame(), replicas: { asktrace: 4 } });
+    expect(scaleSteps(live, 'asktrace', 2)).toEqual([
+      ...request,
+      { kind: 'replicas', slug: 'asktrace', count: 2 },
+      node,
+    ]);
+    expect(scaleSteps(live, 'asktrace', 4)).toEqual([...request, node]);
+  });
+
+  it('stops adding once the node holds 12 pods, after the packet that found it full', () => {
+    expect(scaleSteps(crowded(11), 'asktrace', 2)).toEqual([
+      ...request,
+      ...packet('northeastern'),
+      { kind: 'wait', ms: 3 * HOP_MS },
+      node,
+    ]);
+    expect(scaleSteps(crowded(10), 'asktrace', 4)).toEqual([
+      ...request,
+      ...packet('northeastern'),
+      { kind: 'wait', ms: 3 * HOP_MS },
+      { kind: 'phase', slug: 'asktrace-r2', phase: 'ContainerCreating' },
+      { kind: 'replicas', slug: 'asktrace', count: 2 },
+      ...packet('northeastern'),
+      { kind: 'wait', ms: 700 },
+      { kind: 'phase', slug: 'asktrace-r2', phase: 'Running' },
+      { kind: 'wait', ms: 3 * HOP_MS - 700 },
+      node,
+    ]);
   });
 });

@@ -192,6 +192,9 @@ export function exec(cmd: ParsedCommand, ctx: DataContext): CommandResult {
     );
   }
   if (project.node === undefined) return stay(error('error: pod does not have a host assigned'), ctx);
+  if (project.cloneOf !== undefined) {
+    return stay(error('error: replicas share the same insides, step into the original pod'), ctx);
+  }
   return withView(
     containerView(project),
     name,

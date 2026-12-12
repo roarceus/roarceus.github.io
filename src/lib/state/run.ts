@@ -174,5 +174,5 @@ async function run(input: string, source: RunSource): Promise<void> {
   $terminal.setKey('announcement', summarize(entry));
   if (command) $lastRun.set({ id: entry.id, request: { command, result } });
   // A game command's sequence plays outside the queue, so what is typed next runs at once (design §3).
-  if (result.game) void play(result.game);
+  if (result.game) void play(result.game, entry.id);
 }
