@@ -135,6 +135,21 @@ describe('play', () => {
     expect($panel.get()).toEqual({ target: node, id: 7 });
   });
 
+  it('skips a late select step once another run opened a panel, with nothing selected', async () => {
+    const done = play(
+      [
+        { kind: 'wait', ms: 100 },
+        { kind: 'select', selection: { kind: 'node', name: 'northeastern' } },
+      ],
+      7,
+    );
+    $panel.set({ target: { kind: 'contact', name: 'contact' }, id: 8 });
+    await vi.advanceTimersByTimeAsync(100);
+    await done;
+    expect($panel.get()).toEqual({ target: { kind: 'contact', name: 'contact' }, id: 8 });
+    expect($selection.get()).toBeUndefined();
+  });
+
   it('leaves a panel already on the selection alone (the run opened it)', async () => {
     const pod = { kind: 'pod', name: 'asktrace' } as const;
     $panel.set({ target: pod, id: 3 });

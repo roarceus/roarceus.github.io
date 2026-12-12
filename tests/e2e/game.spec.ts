@@ -597,9 +597,13 @@ test.describe('scale @dashboard', () => {
         log(page).getByText('deployment.apps/asktrace scaled to 3', { exact: true }),
       ).toBeVisible();
       // Each clone shows up ContainerCreating after its packets (about 2.5 s), Running 700 ms later.
-      await expect(mapPod(page, 'asktrace-r2')).toHaveAttribute('data-phase', 'containercreating', {
-        timeout: 10_000,
-      });
+      // ContainerCreating lasts 700 ms, shorter than an assertion's later poll gaps, so poll fast.
+      await expect
+        .poll(() => mapPod(page, 'asktrace-r2').getAttribute('data-phase'), {
+          intervals: [50],
+          timeout: 10_000,
+        })
+        .toBe('containercreating');
       await fadesDone(page);
       await expectNoSeriousA11yViolations(page);
       await expect(mapPod(page, 'asktrace-r3')).toHaveAttribute('data-phase', 'running', { timeout: 10_000 });

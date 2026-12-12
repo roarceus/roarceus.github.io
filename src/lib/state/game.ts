@@ -75,7 +75,7 @@ function apply(step: Exclude<Step, { kind: 'wait' | 'select' }>): void {
       setPod(step.slug, { size: step.size });
       return;
     case 'replicas': {
-      // Clones scaled away leave no state behind, so one scaled back starts fresh.
+      // Clones are `<slug>-r<i>` (overlay.ts), and no content slug takes that shape. Clones scaled away leave no state behind, so one scaled back starts fresh.
       const game = $game.get();
       const clone = `${step.slug}-r`;
       const pods = Object.fromEntries(
@@ -105,6 +105,8 @@ function apply(step: Exclude<Step, { kind: 'wait' | 'select' }>): void {
 async function sequence(steps: readonly Step[], started: number, entry?: number): Promise<void> {
   // The selection the sequence expects: the command's, then each select step's own.
   let selected = $selection.get();
+  // The panel too: a run that leaves nothing selected (the contact form, a list) still opens its own.
+  let panel = $panel.get();
   // Keeps the reduced-motion preference live for the whole sequence.
   const stop = $reducedMotion.listen(() => undefined);
   try {
@@ -113,12 +115,13 @@ async function sequence(steps: readonly Step[], started: number, entry?: number)
       if (step.kind === 'wait') await wait(step.ms);
       else if (step.kind === 'select') {
         // Once the visitor opened something else, the sequence leaves the panel and camera alone.
-        if (!same($selection.get(), selected)) continue;
+        if (!same($selection.get(), selected) || $panel.get() !== panel) continue;
         // Its panel too, as the concept's select (scale opens the node's at the end); the run already
         // opened a first step's, so that one keeps its entry.
         if (entry !== undefined && step.selection && !same($panel.get()?.target, step.selection)) {
           $panel.set({ target: step.selection, id: entry });
         }
+        panel = $panel.get();
         $selection.set(step.selection);
         selected = step.selection;
       } else apply(step);
