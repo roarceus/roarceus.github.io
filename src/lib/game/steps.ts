@@ -1,5 +1,6 @@
 import type { Line, Step } from '@/lib/commands/types';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
+import { NODE_PODS } from '@/lib/scene/clones';
 import type { Route } from '@/lib/scene/route';
 
 /**
@@ -20,6 +21,8 @@ const GONE = 0.05;
 const CREATING_MS = 900;
 /** The same after a rollout restart (the concept's). */
 const RESTART_MS = 800;
+/** The same for a new replica (the concept's). */
+const SCALE_MS = 700;
 
 /** One packet through `stops`, then a wait until it lands, as the concept awaits each `send`. */
 const hop = (...stops: Route['dots'][number]['stops']): Step[] => [
@@ -116,4 +119,47 @@ export function restartSteps(snapshot: ClusterSnapshot, slug: string): Step[] {
       { text: 'badge unlocked: survived chaos', tone: 'warn' },
     ],
   );
+}
+
+/**
+ * `scale deploy/<slug> --replicas=<n>` (inventory §6): one request, then each new clone gets a packet
+ * apiserver, scheduler, apiserver, kubelet and appears on the next free slot as ContainerCreating,
+ * Running 700 ms later; the concept starts the next packet meanwhile, so that wait splits the packet's.
+ * A node full at `NODE_PODS` adds nothing more, after the packet that found it full. Going down removes
+ * the newest clones at once. Then the node is selected (the camera glides). `snapshot` is the live one,
+ * and the command checked that the pod is an original on a Ready node.
+ */
+export function scaleSteps(snapshot: ClusterSnapshot, slug: string, count: number): Step[] {
+  const node = snapshot.projects.find((project) => project.slug === slug)?.node ?? '';
+  const have = 1 + snapshot.projects.filter((project) => project.cloneOf === slug).length;
+  let room = NODE_PODS - (snapshot.nodes.find((each) => each.name === node)?.pods.length ?? NODE_PODS);
+  const steps: Step[] = [...request()];
+  const packet = hop('apiserver', 'scheduler', 'apiserver', `kubelet/${node}`);
+  let creating: string | undefined;
+  for (let i = have + 1; i <= count; i++) {
+    const [route, landed] = packet;
+    if (route) steps.push(route);
+    if (creating !== undefined && landed?.kind === 'wait') {
+      steps.push(
+        { kind: 'wait', ms: SCALE_MS },
+        { kind: 'phase', slug: creating, phase: 'Running' },
+        { kind: 'wait', ms: landed.ms - SCALE_MS },
+      );
+    } else if (landed) steps.push(landed);
+    creating = undefined;
+    if (room <= 0) break;
+    room -= 1;
+    creating = `${slug}-r${String(i)}`;
+    // The phase first, so the clone shows up ContainerCreating, never its original's phase.
+    steps.push(
+      { kind: 'phase', slug: creating, phase: 'ContainerCreating' },
+      { kind: 'replicas', slug, count: i },
+    );
+  }
+  if (count < have) steps.push({ kind: 'replicas', slug, count });
+  steps.push({ kind: 'select', selection: { kind: 'node', name: node } });
+  if (creating !== undefined) {
+    steps.push({ kind: 'wait', ms: SCALE_MS }, { kind: 'phase', slug: creating, phase: 'Running' });
+  }
+  return steps;
 }

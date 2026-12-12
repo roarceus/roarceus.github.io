@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
+import { emptyGame, withGame } from '@/lib/game/overlay';
 
 import { SNAPSHOT } from './fixtures';
 import { as, exec, texts } from './test-utils';
@@ -72,6 +73,13 @@ describe('exec', () => {
   it('refuses a pod with no node, as kubectl does', async () => {
     expect(as(await exec('exec -it roarceus-github-io -- sh'), 'error').message).toBe(
       'error: pod does not have a host assigned',
+    );
+  });
+
+  it("refuses a clone: it shares its original's insides (stage-6 #153)", async () => {
+    const snapshot = withGame(SNAPSHOT, { ...emptyGame(), replicas: { asktrace: 2 } });
+    expect(as(await exec('exec -it asktrace-r2 -- sh', { snapshot }), 'error').message).toBe(
+      'error: replicas share the same insides, step into the original pod',
     );
   });
 

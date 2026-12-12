@@ -1,5 +1,8 @@
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 
+/** A node holds at most this many pods with the game's clones (stage-6 plan): `scale` stops there. */
+export const NODE_PODS = 12;
+
 export type ClonePlaces = Map<string, { node: string; slot: number; cloneOf: string }>;
 
 /**

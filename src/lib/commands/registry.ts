@@ -68,6 +68,22 @@ const gameCommands: Command[] = isEnabled('chaosMode')
                   .map(({ slug }) => `deploy/${slug}`) ?? [])
               : [],
       },
+      {
+        verb: 'scale',
+        readOnly: false,
+        needsData: true,
+        run: async (cmd, ctx) => (await game()).scale(cmd, ctx),
+        complete: (args, ctx) =>
+          args.length === 1
+            ? (ctx.snapshot?.projects
+                .filter(
+                  ({ node, cloneOf }) =>
+                    cloneOf === undefined &&
+                    ctx.snapshot?.nodes.some((each) => each.name === node && !each.cordoned),
+                )
+                .map(({ slug }) => `deploy/${slug}`) ?? [])
+            : [],
+      },
     ]
   : [];
 

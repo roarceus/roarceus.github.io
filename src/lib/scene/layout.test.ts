@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import type { ClusterNode, Pod } from '@/lib/content/cluster';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
+import { emptyGame, withGame, type GameState } from '@/lib/game/overlay';
+import { scaleSteps } from '@/lib/game/steps';
 
+import { cloneSlots, type ClonePlaces } from './clones';
 import { arcAt, sceneLayout, type Vec3 } from './layout';
 
 const pods = (prefix: string, count: number, phase: Pod['phase'] = 'Completed'): Pod[] =>
@@ -418,6 +421,35 @@ describe('free slots for clones (stage-6 #238)', () => {
         expect(reach).toBeLessThan(live.radius * Math.cos(Math.PI / 6));
       }
     }
+  });
+
+  it('fills a Ready node to 12 pods by scaling, never moving a pod or a clone already placed', () => {
+    const base = snapshot();
+    const live = {
+      ...base,
+      projects: base.nodes.flatMap((each) => each.pods.map((pod) => ({ ...pod, node: each.name }))),
+    } as unknown as ClusterSnapshot;
+    const layout = sceneLayout(live);
+    const northeastern = layout.nodes.find((each) => each.name === 'northeastern');
+    let game: GameState = emptyGame();
+    let places: ClonePlaces = new Map();
+    // Five pods of its own: scaling each to 4 fills the seven free slots, then adds nothing.
+    for (const slug of ['northeastern-0', 'northeastern-1', 'northeastern-2', 'northeastern-3']) {
+      for (const step of scaleSteps(withGame(live, game), slug, 4)) {
+        if (step.kind === 'replicas')
+          game = { ...game, replicas: { ...game.replicas, [step.slug]: step.count } };
+      }
+      const next = cloneSlots(withGame(live, game), places);
+      for (const [clone, place] of places) expect(next.get(clone)).toEqual(place);
+      places = next;
+    }
+    expect(game.replicas).toEqual({ 'northeastern-0': 4, 'northeastern-1': 4, 'northeastern-2': 2 });
+    expect([...places.values()].map(({ slot }) => slot).sort((a, b) => a - b)).toEqual([
+      5, 6, 7, 8, 9, 10, 11,
+    ]);
+    expect(northeastern?.slots).toHaveLength(12);
+    // The static layout is what places the node's own pods, so the clones never move them.
+    expect(sceneLayout(live)).toEqual(layout);
   });
 
   it('gives a past era 12 slots too, at its own pod size (its radius is pinned above)', () => {

@@ -44,7 +44,7 @@ as v0.5.0 (#201, ADR 0009, release PR #112). Flags: `fixtures` and `chaosMode`, 
 
 ## Next steps
 
-1. 6c: Task 5 (#153, scale) in progress, in two PRs: the command (this one), then 3D clones, the
+1. 6c: Task 5 (#153, scale) in progress, in two PRs: the command (this one), then (#249) 3D clones, the
    panel's `scale to 3`, and the flow e2e. Then 6d, Task 6 (#228, badges). Open issues: #153, #228 to #231.
 2. Manual: close the "Stage 5: Polish" milestone; rename the Stage 6 milestone to "Stage 6: Game layer".
    Hold release PR #240 (0.7.0) until 6g.
@@ -94,7 +94,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 - **Game (ADR 0011):** read pods through `$liveSnapshot` (snapshot plus game overlay), never `$snapshot`.
   Startup code must not import `lib/scene/layout.ts` (the scene and the build's): one import put it in
   a shared startup chunk, +3.3 KB on the island (#238). Clone slots live in `lib/scene/clones.ts`.
-  3D clones come with Task 5 (#153). `__game.seed(n)` seeds `chaos start`'s pick: seed 1 picks
+  3D clones come with Task 5's second PR (#249). A sequence's `select` step opens its panel too
+  (`play(steps, entryId)`), unless the run already opened it; `scale` relies on it for the node panel. `__game.seed(n)` seeds `chaos start`'s pick: seed 1 picks
   `neu-grade-calculator` in the fixtures build (#154). `__scene3d.state().rocking` lists pods the
   crash shake tilts. `rollout restart` takes `deploy/<slug>` or the bare slug, originals only, and
   restarts the clones too; chaos's hint links it, since phones have no command input (#155). On phones the window shows a game command's lines, not the pod panel it opened. The scene's floating pod
@@ -111,11 +112,11 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   folder before `pnpm check` (Prettier scans it).
 - **E2e:** conventions and flaky-test fixes live in `tests/e2e/CLAUDE.md`. Force 2D with the `webgl: false`
   fixture; deleting `WebGL2RenderingContext` alone still loads the scene.
-- **Budget:** island 31953 (measured 31211 with #155); startup 110628 (measured 101076 with #155,
+- **Budget:** island 31953 (measured 31330 with #153's part one); startup 110628 (measured 101195,
   startup was re-baselined: calling `play` brought in the sequencer; game code still goes in the lazy
-  chunk, nothing in `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 1461 (measured
-  1350 with the linked hint, re-baselined in #155 from 1328); 3D scene 158720 (measured 158405, 315 left); 3D room 1180
-  (measured 1075). Three.js classes the room uses count in the scene chunk, so it avoids new ones.
+  chunk, nothing in `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 1918 (measured
+  1744 with `scale`, re-baselined in #153's part one); 3D scene 158720 (measured 158405, 315 left); 3D room 1180
+  (measured 1076). Three.js classes the room uses count in the scene chunk, so it avoids new ones.
   One interior loader only (`registry.ts` `interior`): Vite adds preload bytes per call site. Scene-only
   code stays out of `run.ts` and `terminal.ts`.
 - **Lazy UI:** no `React.lazy` for what a test or visitor waits on: Suspense shows a loaded chunk on a

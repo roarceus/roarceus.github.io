@@ -1,10 +1,11 @@
 import { atom, computed } from 'nanostores';
 
-import type { Selection, Step } from '@/lib/commands/types';
+import type { PanelTarget, Selection, Step } from '@/lib/commands/types';
 import { emptyGame, withGame, type GamePod, type GameState } from '@/lib/game/overlay';
 import type { Route } from '@/lib/scene/route';
 
 import { $reducedMotion } from './motion';
+import { $panel } from './panel';
 import { $selection } from './selection';
 import { $snapshot } from './snapshot-loader';
 import { announce, appendEntry, cancelAnnounce, newEntryId, summarize, type Entry } from './terminal';
@@ -62,8 +63,8 @@ function wait(ms: number): Promise<void> {
   });
 }
 
-const same = (a: Selection | undefined, b: Selection | undefined) =>
-  a?.kind === b?.kind && a?.name === b?.name;
+const same = (a: PanelTarget | undefined, b: Selection | undefined) =>
+  a?.kind === b?.kind && (a !== undefined && 'name' in a ? a.name : undefined) === b?.name;
 
 function apply(step: Exclude<Step, { kind: 'wait' | 'select' }>): void {
   switch (step.kind) {
@@ -74,8 +75,15 @@ function apply(step: Exclude<Step, { kind: 'wait' | 'select' }>): void {
       setPod(step.slug, { size: step.size });
       return;
     case 'replicas': {
+      // Clones scaled away leave no state behind, so one scaled back starts fresh.
       const game = $game.get();
-      $game.set({ ...game, replicas: { ...game.replicas, [step.slug]: step.count } });
+      const clone = `${step.slug}-r`;
+      const pods = Object.fromEntries(
+        Object.entries(game.pods).filter(
+          ([slug]) => !(slug.startsWith(clone) && Number(slug.slice(clone.length)) > step.count),
+        ),
+      );
+      $game.set({ pods, replicas: { ...game.replicas, [step.slug]: step.count } });
       return;
     }
     case 'route':
@@ -94,7 +102,7 @@ function apply(step: Exclude<Step, { kind: 'wait' | 'select' }>): void {
   }
 }
 
-async function sequence(steps: readonly Step[], started: number): Promise<void> {
+async function sequence(steps: readonly Step[], started: number, entry?: number): Promise<void> {
   // The selection the sequence expects: the command's, then each select step's own.
   let selected = $selection.get();
   // Keeps the reduced-motion preference live for the whole sequence.
@@ -106,6 +114,11 @@ async function sequence(steps: readonly Step[], started: number): Promise<void> 
       else if (step.kind === 'select') {
         // Once the visitor opened something else, the sequence leaves the panel and camera alone.
         if (!same($selection.get(), selected)) continue;
+        // Its panel too, as the concept's select (scale opens the node's at the end); the run already
+        // opened a first step's, so that one keeps its entry.
+        if (entry !== undefined && step.selection && !same($panel.get()?.target, step.selection)) {
+          $panel.set({ target: step.selection, id: entry });
+        }
         $selection.set(step.selection);
         selected = step.selection;
       } else apply(step);
@@ -115,9 +128,12 @@ async function sequence(steps: readonly Step[], started: number): Promise<void> 
   }
 }
 
-/** Plays the steps in order; resolves when they end or the game resets. Never rejects. */
-export function play(steps: readonly Step[]): Promise<void> {
-  const run = sequence(steps, generation).catch(() => undefined);
+/**
+ * Plays the steps in order; resolves when they end or the game resets. Never rejects. `entry` is the
+ * terminal entry of the command that started it, which a panel its select steps open belongs to.
+ */
+export function play(steps: readonly Step[], entry?: number): Promise<void> {
+  const run = sequence(steps, generation, entry).catch(() => undefined);
   playing.add(run);
   void run.finally(() => playing.delete(run));
   return run;

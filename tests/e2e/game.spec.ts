@@ -570,6 +570,97 @@ test.describe('rollout restart @dashboard', () => {
   });
 });
 
+const SCALE = 'kubectl scale deploy/asktrace --replicas=3';
+const mapNode = (page: Page, name: string) =>
+  page.locator(`[data-cluster-map] [data-object="node:${name}"]:visible`);
+
+test.describe('scale @dashboard', () => {
+  test.use({ webgl: false });
+  test.skip(
+    () => !test.info().project.name.endsWith('-1280'),
+    'each test sets its own viewport, so one desktop project per engine runs them',
+  );
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 1024, height: 700 },
+  ]) {
+    test(`adds two clones on the node, selects it, and lists them at ${String(viewport.width)}x${String(viewport.height)}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.setViewportSize(viewport);
+      await page.goto('./');
+      await expectHydrated(page);
+      await type(page, SCALE);
+      await expect(
+        log(page).getByText('deployment.apps/asktrace scaled to 3', { exact: true }),
+      ).toBeVisible();
+      // Each clone shows up ContainerCreating after its packets (about 2.5 s), Running 700 ms later.
+      await expect(mapPod(page, 'asktrace-r2')).toHaveAttribute('data-phase', 'containercreating', {
+        timeout: 10_000,
+      });
+      await fadesDone(page);
+      await expectNoSeriousA11yViolations(page);
+      await expect(mapPod(page, 'asktrace-r3')).toHaveAttribute('data-phase', 'running', { timeout: 10_000 });
+      await expect(mapPod(page, 'asktrace-r2')).toHaveAttribute('data-phase', 'running');
+      await expect(mapNode(page, 'northeastern')).toHaveAttribute('data-selected', '');
+      // The node's panel opens at the end, as the concept's select does.
+      await expect(
+        page
+          .getByRole('region', { name: 'Details' })
+          .getByRole('heading', { name: 'Northeastern University' }),
+      ).toBeVisible();
+      expect(await page.evaluate(() => window.__game?.state().replicas)).toEqual({ asktrace: 3 });
+
+      // asktrace's skill keeps the table short, so no pager hides a row.
+      await type(page, 'kubectl get pods -l skill=kafka');
+      const table = log(page).getByRole('table', { name: /^kubectl get pods/ });
+      await expect(table.getByRole('row', { name: /asktrace-r3/ })).toBeVisible();
+      const names = await table
+        .locator('tbody tr')
+        .evaluateAll((rows) => rows.map((row) => row.querySelector('td')?.textContent.trim()));
+      const at = names.indexOf('asktrace');
+      expect(names.slice(at, at + 3)).toEqual(['asktrace', 'asktrace-r2', 'asktrace-r3']);
+      await expectNoHorizontalOverflow(page);
+      await fadesDone(page);
+      await expectNoSeriousA11yViolations(page);
+    });
+  }
+
+  test('removes the newest clones going down', async ({ page }) => {
+    await page.goto('./');
+    await expectHydrated(page);
+    await setGame(page, { replicas: { asktrace: 4 } });
+    await expect(mapPod(page, 'asktrace-r4')).toHaveCount(1);
+    await type(page, 'kubectl scale deploy/asktrace --replicas=2');
+    await expect(mapPod(page, 'asktrace-r3')).toHaveCount(0);
+    await expect(mapPod(page, 'asktrace-r4')).toHaveCount(0);
+    await expect(mapPod(page, 'asktrace-r2')).toHaveCount(1);
+    await expect(mapNode(page, 'northeastern')).toHaveAttribute('data-selected', '');
+  });
+
+  test('refuses a bad count or a clone, and a clone cannot be entered', async ({ page }) => {
+    await page.goto('./');
+    await expectHydrated(page);
+    await setGame(page, { replicas: { asktrace: 2 } });
+    const refused = log(page).getByText('error: try scale deploy/<pod on a Ready node> --replicas=1..4', {
+      exact: true,
+    });
+    await type(page, 'kubectl scale deploy/asktrace --replicas=5');
+    await expect(refused).toBeVisible();
+    await type(page, 'clear');
+    await type(page, 'kubectl scale deploy/asktrace-r2 --replicas=2');
+    await expect(refused).toBeVisible();
+    await type(page, 'kubectl exec -it asktrace-r2 -- sh');
+    await expect(
+      log(page).getByText('error: replicas share the same insides, step into the original pod', {
+        exact: true,
+      }),
+    ).toBeVisible();
+  });
+});
+
 test('has no game hook in production', async ({ page }) => {
   test.skip(!test.info().project.name.endsWith('-1280'), 'one desktop project per engine');
   await page.goto('./');

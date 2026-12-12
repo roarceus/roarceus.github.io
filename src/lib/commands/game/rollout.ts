@@ -4,7 +4,7 @@ import type { ParsedCommand } from '@/lib/parser/parse';
 import type { CommandResult, DataContext } from '../types';
 
 /** The type names kubectl takes for a deployment, as `<type>/<name>`. */
-const DEPLOYMENT = /^(deploy|deployment|deployments)\//;
+export const DEPLOYMENT = /^(deploy|deployment|deployments)\//;
 
 const error = (message: string, suggestion?: string): CommandResult =>
   suggestion === undefined ? { kind: 'error', message } : { kind: 'error', message, suggestion };
