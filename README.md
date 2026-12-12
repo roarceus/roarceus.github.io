@@ -34,7 +34,12 @@ the kubelet, and brings them back Running, which returns the pill to `All pods h
 packet through the scheduler to the kubelet, or removes the newest, then opens the node's panel; a
 node holds at most 12 pods, and a replica can't be entered. Replicas grow in on both the 2D map and the
 3D scene, and the pod panel's `scale to 3` button (after `delete pod`) runs it, phones included; a
-replica's panel is its pod's, without those buttons. On phones the window shows a game command's lines, not the pod panel it opens. Progress:
+replica's panel is its pod's, without those buttons. On phones the window shows a game command's lines, not the pod panel it opens.
+Four badges unlock as you go (first command, viewing every node, a restart, an easter egg), each
+printing one line under the command that earned it. `get badges` lists them with the share of the
+cluster you've explored (every node, pod, certificate, and achievement, the updates, and a pod's
+insides), and the about view ends with that percent and a `get badges` link. Both are kept in
+`localStorage` (`roarceus.game.v1`); pod states reset on reload. Progress:
 [`docs/STATUS.md`](docs/STATUS.md), the [project board](https://github.com/users/roarceus/projects/1), and the [changelog](CHANGELOG.md) (from
 v0.1.0).
 
