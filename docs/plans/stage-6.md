@@ -238,11 +238,11 @@ down drops the removed clones' game state, so one scaled back starts fresh. `NOD
 `lib/scene/clones.ts`, which the layout and the game chunk both read. `gameBytes` re-baselined to the
 measured 1744 plus 10%.
 
-- [ ] **Step 1: Failing tests:** `--replicas=0`, `5`, `x`, a clone, or a cordoned pod give `error: try scale deploy/<pod on a Ready node> --replicas=1..4` (bad); up adds clones in order, each a route
+- [x] **Step 1: Failing tests:** `--replicas=0`, `5`, `x`, a clone, or a cordoned pod give `error: try scale deploy/<pod on a Ready node> --replicas=1..4` (bad); up adds clones in order, each a route
       apiserver, scheduler, apiserver, kubelet, then ContainerCreating, wait 700, Running; down removes
       the newest first; a node already at 12 pods adds none and still prints `scaled to <n>`; adding
       clones never moves an existing pod (layout test); `exec -it asktrace-r2 -- sh` gives `error: replicas share the same insides, step into the original pod` (bad).
-- [ ] **Step 2: Run, implement, run.**
+- [x] **Step 2: Run, implement, run.**
 - [ ] **Step 3: E2e:** `scale to 3` adds two pods in 3D and on the 2D map at 1280 and 320, selects the
       node; `get pods` lists the clones after the original; a clone's panel has no buttons.
 - [ ] **Step 4: Commit** `feat(game): add scale with replica pods`; screenshots in the PR.
