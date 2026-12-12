@@ -94,13 +94,18 @@ function pushHistory(input: string): void {
 }
 
 /** The result, and the parsed command when its verb is a known one. */
-async function resultFor(input: string): Promise<{ result: CommandResult; command?: ParsedCommand }> {
+async function resultFor(
+  input: string,
+): Promise<{ result: CommandResult; command?: ParsedCommand; unlocked?: Line[] }> {
   if (input === '') return { result: { kind: 'lines', lines: [] } };
   const parsed = parse(input);
   if (!parsed.ok) return { result: { kind: 'error', message: parsed.error } };
   if ($snapshot.get().status === 'loading') await snapshotSettled();
   // A game command waits for the sequence that plays, so two never fight over one pod (design §3).
   if (GAME_VERBS.has(parsed.command.verb ?? '')) await sequenceDone();
+  // Running earns first-command before the command reads the badges, so `get badges` agrees with
+  // the line printed under it (design §6.1).
+  const unlocked = chaos ? recordRun([], {}) : [];
   // A lazy chunk (YAML, the interior) can fail to load, offline or after a deploy: say so, as kubectl would.
   const result = await execute(parsed.command, {
     ...context,
@@ -109,7 +114,7 @@ async function resultFor(input: string): Promise<{ result: CommandResult; comman
     pod: $insidePod.get(),
     progress: chaos ? progress() : undefined,
   }).catch((): CommandResult => ({ kind: 'error', message: 'Unable to connect to the server' }));
-  return commandFor(parsed.command) ? { result, command: parsed.command } : { result };
+  return commandFor(parsed.command) ? { result, command: parsed.command, unlocked } : { result, unlocked };
 }
 
 /**
@@ -170,7 +175,7 @@ async function run(input: string, source: RunSource): Promise<void> {
   const trimmed = input.trim();
   pushHistory(trimmed);
   const generation = gameGeneration();
-  const { result, command } = await resultFor(trimmed);
+  const { result, command, unlocked: early = [] } = await resultFor(trimmed);
   // The game reset while this waited (the visitor left `/`): a game command from before it is dropped.
   if (result.game && gameGeneration() !== generation) return;
   // Stage 6 analytics hook: every run passes here once, with its source.
@@ -181,12 +186,13 @@ async function run(input: string, source: RunSource): Promise<void> {
   $insidePod.set(result.pod);
   const effect = command && panelEffect(command, result, $liveSnapshot.get());
   // Unlock lines print after the command's own output, in its entry (design §6.1).
-  const unlocked = trimmed === '' ? [] : badgeLines(command, result, effect);
+  const unlocked = trimmed === '' ? [] : [...early, ...badgeLines(command, result, effect)];
   const entry: Entry = {
     id: newEntryId(),
     input: result.echo ?? trimmed,
     source,
     result: unlocked.length === 0 ? result : { ...result, after: [...(result.after ?? []), ...unlocked] },
+    ...(unlocked.length > 0 && { unlocked }),
   };
   if (effect) {
     // The panel first: the scene reads it when the selection clears (`top skills` keeps the camera).

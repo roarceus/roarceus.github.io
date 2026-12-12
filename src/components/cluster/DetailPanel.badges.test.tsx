@@ -10,7 +10,7 @@ import { panelView, type PanelView } from '@/lib/commands/panel';
 import { exploredKeys } from '@/lib/game/badges';
 import { $panel, $panelOpen } from '@/lib/state/panel';
 import { $progress } from '@/lib/state/progress';
-import { setRunContext } from '@/lib/state/run';
+import { runCommand, setRunContext } from '@/lib/state/run';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 import { $terminal } from '@/lib/state/terminal';
 
@@ -89,5 +89,29 @@ describe('DetailPanel explored line (design §6.2)', () => {
     expect(screen.getByText('all-nodes').nextElementSibling?.textContent).toBe('Locked');
     expect(screen.getByText('not every command is kubectl')).toBeTruthy();
     expect(screen.getByText('cluster explored: 100%')).toBeTruthy();
+  });
+});
+
+describe('DetailPanel phone window and badges (design §6.1)', () => {
+  it('puts the unlock line above the view a run opens, once', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    render(<DetailPanel initial={INITIAL} base={BASE} />);
+    // A blank line waits for any run an earlier test left queued (runs go one at a time).
+    await act(() => runCommand('', 'input'));
+    act(() => {
+      $progress.set({ badges: [], seen: [] });
+    });
+    await act(() => runCommand('kubectl cluster-info', 'chip'));
+    const window = screen.getByRole('region', { name: 'Details' });
+    expect(screen.getByText('badge unlocked: first command').className).toBe('text-status-pending');
+    expect(screen.getByRole('heading', { name: 'Sohan Patil' })).toBeTruthy();
+    await act(() => runCommand('kubectl cluster-info', 'chip'));
+    expect(screen.getByRole('heading', { name: 'Sohan Patil' })).toBeTruthy();
+    expect(window.textContent).not.toContain('badge unlocked');
   });
 });

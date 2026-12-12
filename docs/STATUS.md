@@ -116,6 +116,10 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   tick, so the live region says only the final lines' summary (they repeat the first line).
   The boot shrinks every object to 0 before the adapter connects, so the adapter takes pod sizes from
   the layout (`podSizes`), never from the meshes (#242: pods vanished on a click after the boot).
+  Badges (#228): `lib/state/progress.ts` is the only `localStorage` user, read once the cluster loads;
+  unlock lines ride in `result.after` and `Entry.unlocked`. Every dashboard e2e test starts with empty
+  storage, so its first command prints `badge unlocked: first command` under its output.
+  `actAsync` doesn't wait for a run: a component test that needs one done uses `act(() => runCommand())`.
   `PodPhase` has three game phases; content produces `ContentPhase` only. Sequencer tests stub `matchMedia`
   for reduced motion, and `actAsync` takes a void function, so wrap `play` as `void play(...)`.
 - **Prettier:** it loops on a markdown list item whose inline code span breaks across two lines (each
@@ -125,10 +129,10 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   folder before `pnpm check` (Prettier scans it).
 - **E2e:** conventions and flaky-test fixes live in `tests/e2e/CLAUDE.md`. Force 2D with the `webgl: false`
   fixture; deleting `WebGL2RenderingContext` alone still loads the scene.
-- **Budget:** island 31953 (measured 31330 with #153's part one); startup 110628 (measured 101195,
+- **Budget:** island 36120 (measured 32836, re-baselined in #228 for the badges); startup 110628 (measured 101195,
   startup was re-baselined: calling `play` brought in the sequencer; game code still goes in the lazy
-  chunk, nothing in `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 1918 (measured
-  1744 with `scale`, re-baselined in PR #250); 3D scene 160046 (measured
+  chunk, nothing in `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 2158 (measured
+  1961 with `get badges`, re-baselined in #228); 3D scene 160046 (measured
   159022 with the clones, raised in #249 to measured plus 1 KB; design decision 2 allows about 3 KB in
   all, 1326 bytes of it used); 3D room 1180
   (measured 1076). Three.js classes the room uses count in the scene chunk, so it avoids new ones.
@@ -178,6 +182,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   tab can flash the map for a moment when shown; a loading-state idea for 5c if wanted.
 - CI's WebKit can skip laying out a second `setViewportSize`, so e2e resizes once per page and polls
   frame state (tests/e2e/CLAUDE.md).
+- Badges (#228): two open tabs keep the last tab's write (each reads storage once); a streamed `logs -f`
+  shows the unlock line before its lines finish. Both accepted for now.
 - Concept gap (#244): once `delete pod`'s final lines print, the terminal shows them without the
   `$ kubectl delete pod` line above, which the concept keeps.
 - PR previews serve only the root `404.html`. Scorecard: 8 expected findings. Eight chips make two rows

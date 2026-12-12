@@ -902,7 +902,11 @@ test.describe('badges @dashboard', () => {
       await page.goto('./');
       await expectHydrated(page);
       // Phones show the about view in the window once About runs; the desk shows it from the start.
-      if (viewport.width < 768) await chip(page, 'About').click();
+      if (viewport.width < 768) {
+        await chip(page, 'About').click();
+        // The window shows the view, not the output, so the unlock line sits above it.
+        await expect(details(page).getByText(UNLOCKED, { exact: true })).toBeVisible();
+      }
       const line = details(page).getByText(/^cluster explored: \d+%/);
       await expect(line).toHaveText(/^cluster explored: 0%\s+get badges$/);
       if (viewport.width < 768) {

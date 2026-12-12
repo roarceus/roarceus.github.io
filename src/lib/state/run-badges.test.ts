@@ -93,6 +93,23 @@ describe('badges in runs (design §6.1)', () => {
     t.resetGame();
   });
 
+  it('earns first command before get badges reads it, so the table agrees with the line', async () => {
+    const t = await fresh();
+    await t.runCommand('kubectl get badges', 'input');
+    const result = t.last();
+    expect(result?.kind === 'table' && result.rows[0]?.status).toEqual({ text: 'Unlocked', tone: 'ok' });
+    expect(result?.after).toEqual([{ text: 'cluster explored: 0%' }, FIRST]);
+    expect(t.$terminal.get().entries.at(-1)?.unlocked).toEqual([FIRST]);
+    await t.runCommand('kubectl get badges', 'input');
+    expect(t.$terminal.get().entries.at(-1)?.unlocked).toBeUndefined();
+  });
+
+  it('opens no panel for get badges -o yaml, like any get', async () => {
+    const t = await fresh({ badges: ['first-command'], seen: [] });
+    await t.runCommand('kubectl get badges -o yaml', 'input');
+    expect(t.$panel.get()).toBeUndefined();
+  });
+
   it('shows the badges table and its panel list', async () => {
     const t = await fresh({ badges: ['first-command'], seen: ['updates'] });
     await t.runCommand('kubectl get badges', 'link');

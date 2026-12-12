@@ -1,6 +1,6 @@
 import { map } from 'nanostores';
 
-import type { CommandResult } from '@/lib/commands/types';
+import type { CommandResult, Line } from '@/lib/commands/types';
 
 /** Terminal output and history (design doc stage-3 §5.3). History lasts for the session only. */
 
@@ -16,6 +16,11 @@ export interface Entry {
   input: string;
   source: RunSource;
   result: CommandResult;
+  /**
+   * The badge unlock lines this run printed (Stage 6), also in `result.after`: the phone window shows
+   * them above the view the run opened, since it shows the view, not the output.
+   */
+  unlocked?: Line[];
 }
 
 /** Output keeps the last 50 entries, so the DOM stays small. */

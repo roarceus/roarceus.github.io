@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 
 import { ResultView } from '@/components/terminal/ResultView';
 import { RunLink } from '@/components/terminal/RunLink';
+import { TONE } from '@/components/terminal/tones';
 import { button, focusRing } from '@/components/ui/recipes';
 import { useDesk, useHydrated } from '@/components/ui/useDesk';
 import { usePager } from '@/components/ui/usePager';
@@ -585,7 +586,15 @@ export function DetailPanel({ initial, base }: Props) {
     // `cluster-info` shows the about view itself, not its lines.
     !(last.result.kind === 'lines' && last.result.about);
   const result = hydrated && !desk && shown ? last : undefined;
-  const key = result ? `run-${String(result.id)}` : contact ? 'contact' : selected.run;
+  // Phones: a badge's unlock line prints once, so when the window shows the run's view instead of
+  // its output, the line goes above the view (design §6.1: a new visitor sees it once).
+  const unlocked = hydrated && !desk && !result && !contact ? last?.unlocked : undefined;
+  // The unlock lines change what a page holds, so the pager measures again with them.
+  const key = result
+    ? `run-${String(result.id)}`
+    : contact
+      ? 'contact'
+      : `${selected.run}${unlocked ? `-${String(last?.id)}` : ''}`;
   const pager = usePager(boxRef, contentRef, true, key);
   // Closed in the server's HTML, and until hydration.
   const windowOpen = hydrated && open;
@@ -666,7 +675,18 @@ export function DetailPanel({ initial, base }: Props) {
                 )}
               </>
             ) : (
-              viewBlocks(selected, base, percent)
+              <>
+                {unlocked && (
+                  <div className="font-mono text-panel">
+                    {unlocked.map((line) => (
+                      <p key={line.text} className={line.tone ? TONE[line.tone] : 'text-text'}>
+                        {line.text}
+                      </p>
+                    ))}
+                  </div>
+                )}
+                {viewBlocks(selected, base, percent)}
+              </>
             )}
           </div>
         </div>

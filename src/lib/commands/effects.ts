@@ -45,10 +45,13 @@ const showList = (list: ListPanel, selection?: Selection): PanelEffect =>
   show({ kind: list }, selection, CLEARS.includes(list) ? 'clear' : 'keep');
 
 function getEffect(cmd: ParsedCommand, snapshot: ClusterSnapshot | undefined): PanelEffect | undefined {
-  // `get badges` answers only with `chaosMode`; without it, it's an error and never gets here.
-  if (BADGE_TYPES.has((cmd.args[0] ?? '').toLowerCase())) return showList('badges');
   const plural = resourceOf(cmd.args[0] ?? '');
-  const list = plural === undefined ? undefined : LISTS[plural];
+  // `get badges` answers only with `chaosMode`; without it, it's an error and never gets here.
+  const list = BADGE_TYPES.has((cmd.args[0] ?? '').toLowerCase())
+    ? 'badges'
+    : plural === undefined
+      ? undefined
+      : LISTS[plural];
   const { n: namespace, o: output, l: selector } = cmd.flags;
   if (list === undefined || namespace === KUBE_SYSTEM || output === 'yaml' || output === 'name') {
     return undefined;
