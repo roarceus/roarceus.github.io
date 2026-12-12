@@ -1,10 +1,10 @@
 # Status
 
-_Last updated: 2026-12-11_
+_Last updated: 2026-12-12_
 
 ## Current stage
 
-**Stage 6 (Game layer, v0.7.0): 6a and 6b done; 6c in progress, Task 5's second PR (#249).** #232 merged
+**Stage 6 (Game layer, v0.7.0): 6a to 6c done; 6d in progress, Task 6 (#228, badges).** #232 merged
 the design ([`plans/stage-6-design.md`](plans/stage-6-design.md)) and the plan
 ([`plans/stage-6.md`](plans/stage-6.md)) and closed #226. First the WebKit settle flake (#233, a test
 PR outside the plan's tasks) merged as #234, and #237 worked around an empty `ubuntu.sources` on some
@@ -14,8 +14,9 @@ runners (#236). Task 1 is done in three PRs: #239 (overlay, sequencer, ADR 0011)
 is split in two: #245 (the command, its steps, the run path, the game chunk) closed #152; #246 (scene
 packets, the pod panel's button, e2e) closed #244. Task 3 (`chaos start`) merged as #247 and
 closed #154. Task 4 (`rollout restart`) merged as #248 and closed #155, which ended 6b. Task 5 (`scale`) is split in
-two: #250 (the command, clones on the 2D map, the node panel after scaling) closed #153; this PR (3D
-clones, the panel's `scale to 3`, phone e2e) closes #249 and ends 6c. Release-please opened #240 (0.7.0): it
+two: #250 (the command, clones on the 2D map, the node panel after scaling) closed #153; #251 (3D
+clones, the panel's `scale to 3`, phone e2e) closed #249 and ended 6c. This PR (badges and cluster
+explored) closes #228. Release-please opened #240 (0.7.0): it
 stays unmerged until the 6g sign-off.
 Everything ships behind `chaosMode` (off) until then.
 
@@ -47,8 +48,8 @@ as v0.5.0 (#201, ADR 0009, release PR #112). Flags: `fixtures` and `chaosMode`, 
 
 ## Next steps
 
-1. 6c: Task 5's second PR (#249: 3D clones, the panel's `scale to 3`, phone e2e) in review. Then 6d,
-   Task 6 (#228, badges). Open issues: #228 to #231, #249.
+1. 6d: Task 6 (#228, badges and cluster explored) in this PR. Then 6e, Task 7 (#229, easter eggs,
+   after I approve the lines), 6f (#230), 6g (#231).
 2. Manual: close the "Stage 5: Polish" milestone; rename the Stage 6 milestone to "Stage 6: Game layer".
    Hold release PR #240 (0.7.0) until 6g.
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
