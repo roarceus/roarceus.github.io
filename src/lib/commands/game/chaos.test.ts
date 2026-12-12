@@ -34,7 +34,17 @@ describe('chaos', () => {
     const result = as(run('kubectl chaos start'), 'lines');
     expect(result.lines).toEqual([
       { text: 'chaos: deployment-gating-bot is in CrashLoopBackOff', tone: 'error' },
-      { text: 'hint: kubectl rollout restart deploy/deployment-gating-bot', tone: 'warn' },
+      {
+        text: 'hint: kubectl rollout restart deploy/deployment-gating-bot',
+        tone: 'warn',
+        parts: [
+          'hint: ',
+          {
+            text: 'kubectl rollout restart deploy/deployment-gating-bot',
+            run: 'kubectl rollout restart deploy/deployment-gating-bot',
+          },
+        ],
+      },
     ]);
     expect(result.game).toEqual(chaosSteps('deployment-gating-bot'));
   });
@@ -60,7 +70,14 @@ describe('chaos', () => {
     });
     expect(as(run('kubectl chaos start', live), 'lines').lines).toEqual([
       { text: 'chaos: asktrace-r2 is in CrashLoopBackOff', tone: 'error' },
-      { text: 'hint: kubectl rollout restart deploy/asktrace', tone: 'warn' },
+      {
+        text: 'hint: kubectl rollout restart deploy/asktrace',
+        tone: 'warn',
+        parts: [
+          'hint: ',
+          { text: 'kubectl rollout restart deploy/asktrace', run: 'kubectl rollout restart deploy/asktrace' },
+        ],
+      },
     ]);
   });
 

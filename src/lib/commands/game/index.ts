@@ -4,3 +4,4 @@
  */
 export { chaos } from './chaos';
 export { deletePod } from './delete';
+export { rollout } from './rollout';

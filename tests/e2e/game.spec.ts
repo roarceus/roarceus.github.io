@@ -464,6 +464,112 @@ test.describe('chaos start in 3D @dashboard', () => {
   }
 });
 
+/** The hint's command and what it prints first and last (design §4). */
+const RESTART = `kubectl rollout restart deploy/${SEEDED}`;
+const RESTARTED = `deployment.apps/${SEEDED} restarted`;
+const RESTART_FINAL = [RESTARTED, `${SEEDED}   1/1   Running`, 'badge unlocked: survived chaos'];
+
+test.describe('rollout restart @dashboard', () => {
+  test.use({ webgl: false });
+  test.skip(
+    () => !test.info().project.name.endsWith('-1280'),
+    'each test sets its own viewport, so one desktop project per engine runs them',
+  );
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 1024, height: 700 },
+  ]) {
+    test(`the hint's command heals the seeded pod at ${String(viewport.width)}x${String(viewport.height)}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.setViewportSize(viewport);
+      await page.goto('./');
+      await expectHydrated(page);
+      await seed(page);
+      await breakSomething(page).click();
+      await expect(log(page).getByText(CHAOS[1] ?? '', { exact: true })).toBeVisible();
+      await expect(pill(page)).toHaveText('1 pod failing');
+
+      await type(page, CHAOS[1]?.replace('hint: ', '') ?? '');
+      // The final lines repeat this line, so match the first.
+      await expect(log(page).getByText(RESTARTED, { exact: true }).first()).toBeVisible();
+      await expect(mapPod(page, SEEDED)).toHaveAttribute('data-phase', 'terminating');
+      // Mid-sequence (Terminating lasts its two packets, about 3.4 s), on a real clock for axe.
+      await fadesDone(page);
+      await expectNoSeriousA11yViolations(page);
+
+      await expect(mapPod(page, SEEDED)).toHaveAttribute('data-phase', 'running', { timeout: 10_000 });
+      await expect(log(page).getByText(RESTART_FINAL[2] ?? '', { exact: true })).toBeVisible();
+      const all = await lines(page);
+      indexOfGroup(all, RESTART_FINAL, all.indexOf(RESTARTED) + 1);
+      expect(await phaseOf(page, SEEDED)).toBe('Running');
+      await expect(pill(page)).toHaveText('All pods healthy');
+      await expect(pill(page)).toHaveAttribute('data-health', 'ok');
+      await expectNoHorizontalOverflow(page);
+      await fadesDone(page);
+      await expectNoSeriousA11yViolations(page);
+    });
+  }
+
+  test('keeps 1 pod failing when another pod still fails', async ({ page }) => {
+    await page.goto('./');
+    await expectHydrated(page);
+    await setGame(page, {
+      pods: {
+        [SEEDED]: { phase: 'CrashLoopBackOff', size: 1 },
+        safehaven: { phase: 'CrashLoopBackOff', size: 1 },
+      },
+    });
+    await expect(pill(page)).toHaveText('2 pods failing');
+    await type(page, RESTART);
+    await expect(log(page).getByText(RESTART_FINAL[2] ?? '', { exact: true })).toBeVisible();
+    expect(await phaseOf(page, SEEDED)).toBe('Running');
+    expect(await phaseOf(page, 'safehaven')).toBe('CrashLoopBackOff');
+    await expect(pill(page)).toHaveText('1 pod failing');
+    await expect(pill(page)).toHaveAttribute('data-health', 'bad');
+  });
+
+  test('restarts the clones with their original, and finds no clone by name', async ({ page }) => {
+    await page.goto('./');
+    await expectHydrated(page);
+    await setGame(page, {
+      pods: { 'safehaven-r2': { phase: 'CrashLoopBackOff', size: 1 } },
+      replicas: { safehaven: 2 },
+    });
+    await type(page, 'kubectl rollout restart deploy/safehaven-r2');
+    await expect(
+      log(page).getByText('Error from server (NotFound): deployments.apps "safehaven-r2" not found', {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await type(page, 'kubectl rollout restart safehaven');
+    await expect(log(page).getByText('safehaven   1/1   Running', { exact: true })).toBeVisible();
+    expect(await phaseOf(page, 'safehaven')).toBe('Running');
+    expect(await phaseOf(page, 'safehaven-r2')).toBe('Running');
+    await expect(mapPod(page, 'safehaven-r2')).toHaveAttribute('data-phase', 'running');
+    await expect(pill(page)).toHaveText('All pods healthy');
+  });
+
+  test('runs from the hint on a phone, which has no command input, at 320', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto('./');
+    await expectHydrated(page);
+    await seed(page);
+    await breakSomething(page).click();
+    const details = page.getByRole('region', { name: 'Details' });
+    await details.getByRole('link', { name: RESTART, exact: true }).click();
+    for (const line of RESTART_FINAL.slice(1)) {
+      await expect(details.getByText(line, { exact: true })).toBeVisible();
+    }
+    await expect(mapPod(page, SEEDED)).toHaveAttribute('data-phase', 'running');
+    await expectNoHorizontalOverflow(page);
+    await fadesDone(page);
+    await expectNoSeriousA11yViolations(page);
+  });
+});
+
 test('has no game hook in production', async ({ page }) => {
   test.skip(!test.info().project.name.endsWith('-1280'), 'one desktop project per engine');
   await page.goto('./');
@@ -487,4 +593,8 @@ test('has no game hook in production', async ({ page }) => {
   ).toHaveCount(0);
   await type(page, 'kubectl chaos start');
   await expect(log(page).getByText('error: unknown command "chaos start"', { exact: true })).toBeVisible();
+  await type(page, `kubectl rollout restart deploy/${SEEDED}`);
+  await expect(
+    log(page).getByText(`error: unknown command "rollout restart deploy/${SEEDED}"`, { exact: true }),
+  ).toBeVisible();
 });
