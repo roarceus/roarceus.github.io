@@ -13,7 +13,8 @@ commands in `lib/commands/game/`, pure step lists in `lib/game/steps.ts`, state 
 read-only resources go in `lib/commands/get.ts` and `describe.ts` beside the existing ones. The privacy
 page is a content-backed Astro page in the plain shell.
 
-**Execution:** chosen when I approve this plan.
+**Execution:** native (chosen 2026-12-13): implemented in-session task by task, then one fresh
+reviewer checks each PR's branch before it is marked ready. Plan approved 2026-12-13.
 
 **Tech Stack:** Astro 7, React 19 islands, nanostores, TypeScript 6, Tailwind 4 tokens, three `0.187.0`,
 Vitest 5, Playwright 1.65 + axe.

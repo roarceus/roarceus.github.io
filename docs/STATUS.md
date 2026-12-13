@@ -6,7 +6,7 @@ _Last updated: 2026-12-13_
 
 **Stage 7 (Hardening, 1.0.0): planning (#262).** Design approved 2026-12-13
 ([`plans/stage-7-design.md`](plans/stage-7-design.md)); the plan ([`plans/stage-7.md`](plans/stage-7.md),
-issues #263 to #268) waits for my approval.
+issues #263 to #268) approved 2026-12-13, run natively. Next: Task 1 (#257 to #261) once this PR merges.
 
 **Stage 6 (Game layer): done and in production as v0.7.0** (#255 merged as 30eb3c3c, release PR #240
 merged as 6c75d995 on 2026-12-13). The sign-off (#255, #231) removed the `chaosMode` and `analytics`
