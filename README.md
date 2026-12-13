@@ -72,7 +72,8 @@ flag until approved ([ADR 0002](docs/adr/0002-design-direction-tool-and-game.md)
   `describe node|pod|certificate|achievement`, the control plane in `-n kube-system`, `top skills`,
   `logs updates -f`, `apply -f contact.yaml`, `port-forward github|linkedin`, `config use-context plain`,
   `about` (or `cluster-info`), `version`, `help`, and `clear`, plus the game's `delete pod`,
-  `chaos start`, `rollout restart`, `scale`, and `get badges`. `kubectl` (or `k`) in front is optional.
+  `chaos start`, `rollout restart`, `scale`, `get badges`, and `delete badges --all`. `kubectl` (or `k`)
+  in front is optional.
   Errors read like kubectl's, with a "Did you mean this?" suggestion.
 - **Typing:** Tab completes commands, flags, and names; Up and Down walk the history; Ctrl+C and Ctrl+L
   work.
@@ -103,14 +104,15 @@ the terminal, the panel, both maps, and the 3D scene all show; pod states reset 
   controller-manager and the scheduler to the kubelet, and brings them back Running, which returns the
   pill to `All pods healthy`.
 - **`scale deploy/<pod> --replicas=1..4`** adds replicas (`<pod>-r2` and up) on the pod's node, each
-  after a packet through the scheduler to the kubelet, or removes the newest, then opens the node's
-  panel. A node holds at most 12 pods, and a replica can't be entered. The pod panel's `scale to 3`
+  after a packet through the scheduler to the kubelet, then opens the node's panel. Scaling down opens
+  the node's panel first, then takes the newest replicas down one at a time: each goes Terminating and
+  shrinks, then is deleted with a `pod "<pod>-rN" deleted` line. A node holds at most 12 pods, and a replica can't be entered. The pod panel's `scale to 3`
   button runs it; a replica's panel is its pod's, without those buttons.
 - **Badges:** four unlock as you go (first command, viewing every node, a restart, an easter egg), each
   printing one line under the command that earned it. `get badges` lists them with the share of the
   cluster you've explored (every node, pod, certificate, and achievement, the updates, and a pod's
-  insides), and the about view ends with that percent and a `get badges` link. Both are kept in
-  `localStorage` (`roarceus.game.v1`).
+  insides), and the about view ends with that percent and a `get badges` link, at every percent. Both
+  are kept in `localStorage` (`roarceus.game.v1`). `delete badges --all` clears both and starts over.
 - **Easter eggs:** six answer a few things a visitor might type that aren't kubectl; none shows in
   `help` or Tab completion, and their lines are in the design's §7.
 - **Phones:** the window shows a game command's lines, not the pod panel it opens.
@@ -120,12 +122,13 @@ the terminal, the panel, both maps, and the 3D scene all show; pod states reset 
 
 ### Inside a pod
 
-`exec -it <pod> -- sh` steps into a project's pod. There, `get configmap`, `get secret`, `describe svc`,
-`get events`, and `decode <pod>` (or the pipeline
+`exec -it <pod> -- sh` steps into a project's pod. There, `get configmap`, `get secret`, `get svc` (in
+kubectl's columns, or `-o yaml`), `describe svc`, `get events`, and `decode <pod>` (or the pipeline
 `get secret <pod>-story -o jsonpath='{.data.story}' | base64 -d`) read the pod's stack, story, and
-links, each in its own panel view. The pod panel's Step inside button, the scene's `Step inside <pod>`
+links, each in its own panel view, whose top line is the command that opened it. The pod panel's Step inside button, the scene's `Step inside <pod>`
 button, and a double click on a pod step in too. `exit`, Esc, the crumbs
-(`sohan-cluster / <node> / pod/<name>`), or any other command leaves. The map shows the pod's room (the
+(`sohan-cluster / <node> / pod/<name>`), or a ConfigMap key's skill chip leaves; any other command,
+a typo or an error included, keeps you inside. The map shows the pod's room (the
 container with its ConfigMap, Secret, Service, and Events): in 3D the camera dives into the pod, and on the
 2D map they're tiles.
 

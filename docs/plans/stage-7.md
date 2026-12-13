@@ -62,6 +62,10 @@ Vitest 5, Playwright 1.65 + axe.
 One PR closes all five; split past about 500 changed lines (lockfiles aside) into #257 to #259, then
 #260 and #261. PR title: `fix(game): fix scale-down, badges, and pod errors, add ns and deploy`.
 
+**Split (2026-12-13):** #257 to #259 passed 500 lines, so they ship as the first PR
+(`fix(game): fix scale-down, badges, and pod errors`), and #260, #261, and ADR 0012 as the second.
+Phones have no command input, so the typed e2e cases run at 1280 only; 320 covers the badges link.
+
 **Files:**
 
 - Modify `src/lib/game/steps.ts` (`scaleSteps`), `src/lib/state/progress.ts`,
@@ -83,19 +87,19 @@ One PR closes all five; split past about 500 changed lines (lockfiles aside) int
 - Produces `get` resources `namespaces` (aliases `ns`, `namespace`) and `deployments` (`deploy`,
   `deployment`); `describe namespace <name>`, `describe deploy/<slug>`.
 
-- [ ] **Step 1 (#257): failing tests in `steps.test.ts`:** scaling 3 to 1 gives, for `-r3` then
+- [x] **Step 1 (#257): failing tests in `steps.test.ts`:** scaling 3 to 1 gives, for `-r3` then
       `-r2`: a Terminating phase, a shrink, a wait, a removal, and a `pod "<slug>-rN" deleted` print;
       the final replica count is 1; under reduced motion all waits are 0 and the lines and final state
       match. Scaling 1 to 3, then at once 3 to 1 (Review Focus 2) ends with count 1 and no clone
       Terminating. Run (fail), implement, run (pass).
-- [ ] **Step 2 (#258): failing tests:** `resetProgress` returns held names in catalog order and empties
+- [x] **Step 2 (#258): failing tests:** `resetProgress` returns held names in catalog order and empties
       `$progress`; with `localStorage.setItem` throwing it still clears memory and logs nothing (Review
       Focus 4). `delete badges --all` prints one `badge "<name>" deleted` per badge, or
       `No resources found` when none; `delete badges` prints
       `error: resource(s) were provided, but no name was specified`; `delete badge <name>` prints the
       same error with the `--all` hint. The about view shows the `get badges` link at 0% and 100%.
       Run, implement, run.
-- [ ] **Step 3 (#259): failing tests for `nextPod`:** inside a pod, a parse error, an unknown verb,
+- [x] **Step 3 (#259): failing tests for `nextPod`:** inside a pod, a parse error, an unknown verb,
       `get hello`, `describe anything hello`, the pipe error, an egg, and a game command keep the pod;
       `exit` leaves; a game command typed mid-sequence keeps it (Review Focus 1). `get secret <name>`
       and `get secret/<name>` print `NAME TYPE DATA AGE`; `-o yaml` prints design §9's fields in
