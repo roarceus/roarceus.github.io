@@ -24,11 +24,8 @@ const locked = { text: 'Locked', tone: 'muted' };
 const unlocked = { text: 'Unlocked', tone: 'ok' };
 
 describe('get badges (design §6.1)', () => {
-  it('is an unknown resource type without chaosMode (off in tests, as in production)', async () => {
-    expect(await exec('kubectl get badges')).toMatchObject({
-      kind: 'error',
-      message: 'error: the server doesn\'t have a resource type "badges"',
-    });
+  it('runs through the registry, as in production', async () => {
+    expect(await exec('kubectl get badges')).toMatchObject({ kind: 'table', caption: 'kubectl get badges' });
   });
 
   it('prints the table and the explored footer', () => {

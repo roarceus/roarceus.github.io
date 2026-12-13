@@ -79,20 +79,10 @@ describe('easter eggs (design §7)', () => {
     },
   );
 
-  it.each(['sudo get pods', 'rm -rf /', 'vim', 'k9s', 'whoami', 'auth whoami'])(
-    '%s is an unknown command without chaosMode (off in tests, as in production)',
+  it.each(['sudo get pods', 'rm -rf /', 'vim', 'k9s', 'whoami', 'auth whoami', 'get secrets'])(
+    '%s runs as its egg through the registry, as in production',
     async (input) => {
-      expect(await exec(input)).toMatchObject({
-        kind: 'error',
-        message: `error: unknown command "${input}"`,
-      });
+      expect(await exec(input)).toMatchObject({ egg: true });
     },
   );
-
-  it("get secrets is get's unknown type without chaosMode", async () => {
-    expect(await exec('get secrets')).toMatchObject({
-      kind: 'error',
-      message: 'error: the server doesn\'t have a resource type "secrets"',
-    });
-  });
 });

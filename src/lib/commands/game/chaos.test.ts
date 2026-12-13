@@ -22,11 +22,10 @@ afterEach(() => {
 });
 
 describe('chaos', () => {
-  it('is an unknown command without chaosMode (off in tests, as in production)', async () => {
-    expect(await exec('kubectl chaos start')).toMatchObject({
-      kind: 'error',
-      message: 'error: unknown command "chaos start"',
-    });
+  it('runs through the registry, as in production', async () => {
+    seedRandom(1);
+    const result = as(await exec('kubectl chaos start'), 'lines');
+    expect(result.game).toBeDefined();
   });
 
   it('prints the two lines and hands the sequence over', () => {

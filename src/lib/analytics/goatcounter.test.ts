@@ -5,7 +5,7 @@ import { site } from '@/config/site';
 
 import { count, countUrl, OPT_OUT_KEY, readOptOut } from './goatcounter';
 
-// The flags each test turns on: `analytics` alone is the production setup once it ships.
+// The flags each test turns on: none is the production setup.
 const flags = new Set<string>();
 vi.mock('@/config/features', async (load) => {
   const actual = await load<typeof Features>();
@@ -76,7 +76,6 @@ describe('count', () => {
 
   beforeEach(() => {
     flags.clear();
-    flags.add('analytics');
     beacon.mockClear();
     images.length = 0;
     stubStorage(new Map());
@@ -97,7 +96,7 @@ describe('count', () => {
     vi.unstubAllEnvs();
   });
 
-  it('sends one beacon on the production site with the flag on', () => {
+  it('sends one beacon on the production site', () => {
     count('cmd/get-pods', { event: true });
     expect(beacon).toHaveBeenCalledTimes(1);
     const [url] = beacon.mock.calls[0] as unknown as [string];
@@ -112,13 +111,6 @@ describe('count', () => {
     vi.stubGlobal('navigator', { sendBeacon: beacon });
     count('/updates/', { event: false });
     expect(images.map((src) => new URL(src).searchParams.get('p'))).toEqual(['/', '/updates/']);
-  });
-
-  it('sends nothing with the flag off', () => {
-    flags.clear();
-    count('cmd/get-pods', { event: true });
-    expect(beacon).not.toHaveBeenCalled();
-    expect(images).toEqual([]);
   });
 
   it('sends nothing in the fixtures build', () => {

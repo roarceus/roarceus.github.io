@@ -4,8 +4,7 @@ import type { CommandResult, Line } from '../types';
 
 /**
  * The easter eggs (stage-6 design §7, lines approved 2026-12-12). `run.ts` asks here before an
- * unknown verb's error, and `get` before its unknown type, only with `chaosMode`; none is in the
- * registry, so `help` and Tab completion never show them. Undefined when the line isn't an egg.
+ * unknown verb's error, and `get` before its unknown type; none is in the registry, so `help` and Tab completion never show them. Undefined when the line isn't an egg.
  */
 
 const lines = (...each: Line[]): CommandResult => ({ kind: 'lines', lines: each, egg: true });

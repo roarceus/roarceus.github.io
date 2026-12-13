@@ -8,11 +8,10 @@ import { TONE } from '@/components/terminal/tones';
 import { button, focusRing } from '@/components/ui/recipes';
 import { useDesk, useHydrated } from '@/components/ui/useDesk';
 import { usePager } from '@/components/ui/usePager';
-import { isEnabled } from '@/config/features';
 import { emptyListText, panelView, type PanelKv, type PanelPod, type PanelView } from '@/lib/commands/panel';
 import type { InteriorBlock } from '@/lib/commands/types';
 import type { PodPhase } from '@/lib/content/cluster';
-import { explored, type Progress } from '@/lib/game/badges';
+import { explored } from '@/lib/game/badges';
 import { echoOf } from '@/lib/parser/parse';
 import { $liveSnapshot } from '@/lib/state/game';
 import { $panel, $panelOpen, closePanel } from '@/lib/state/panel';
@@ -86,10 +85,6 @@ const chipLink = `group inline-flex min-h-11 items-center desk:min-h-6 ${focusRi
 const chipFace =
   'rounded-md border border-border-strong bg-surface-2 px-2 py-0.5 font-mono text-label text-text group-hover:border-cfg group-hover:text-cfg';
 const prose = 'text-prose text-text-muted';
-/** The game (Stage 6): its panel buttons, badges, and explored line show only with `chaosMode`. */
-const chaos = isEnabled('chaosMode');
-// Without `chaosMode` the panel never reads the stored progress.
-const noProgress = atom<Progress>({ badges: [], seen: [] });
 
 /** The concept's `kv` (a `dl`): muted keys; values as text, or outside links in a new tab. */
 function Kv({ rows }: { rows: PanelKv[] }) {
@@ -377,7 +372,7 @@ function listRows(view: PanelView, base: string) {
 }
 
 /**
- * The about view's last line with `chaosMode` (design §6.2): the explored percent and a link to
+ * The about view's last line (design §6.2): the explored percent and a link to
  * `get badges`, which 100% drops. Its row is there before hydration too (undefined), so it never shifts.
  */
 function ExploredLine({ percent, base }: { percent: number | undefined; base: string }) {
@@ -422,7 +417,7 @@ function viewBlocks(view: PanelView, base: string, percent?: number) {
           Nodes are places I worked and studied. Pods are projects. Click one, or step inside a pod to see its
           config, secrets, and endpoints.
         </p>,
-        ...(chaos ? [<ExploredLine key="explored" percent={percent} base={base} />] : []),
+        <ExploredLine key="explored" percent={percent} base={base} />,
       ];
     case 'node':
       return [
@@ -493,8 +488,7 @@ function viewBlocks(view: PanelView, base: string, percent?: number) {
             </RunLink>
           ))}
         </div>,
-        // The concept's row: Step inside, then the game's `delete pod` and `scale to 3` with `chaosMode`
-        // (Stage 6). A pod with no node and a game clone have none. A wrapped row gets 10px so the 44px
+        // The concept's row: Step inside, then the game's `delete pod` and `scale to 3` (Stage 6). A pod with no node and a game clone have none. A wrapped row gets 10px so the 44px
         // hit areas stay apart.
         ...(view.step === undefined
           ? []
@@ -503,26 +497,24 @@ function viewBlocks(view: PanelView, base: string, percent?: number) {
                 <RunLink run={view.step} base={base} source="link" className={button('primary', 'concept')}>
                   Step inside
                 </RunLink>
-                {chaos && (
-                  <>
-                    <RunLink
-                      run={`kubectl delete pod ${view.name}`}
-                      base={base}
-                      source="link"
-                      className={button('secondary', 'concept')}
-                    >
-                      delete pod
-                    </RunLink>
-                    <RunLink
-                      run={`kubectl scale deploy/${view.name} --replicas=3`}
-                      base={base}
-                      source="link"
-                      className={button('secondary', 'concept')}
-                    >
-                      scale to 3
-                    </RunLink>
-                  </>
-                )}
+                <>
+                  <RunLink
+                    run={`kubectl delete pod ${view.name}`}
+                    base={base}
+                    source="link"
+                    className={button('secondary', 'concept')}
+                  >
+                    delete pod
+                  </RunLink>
+                  <RunLink
+                    run={`kubectl scale deploy/${view.name} --replicas=3`}
+                    base={base}
+                    source="link"
+                    className={button('secondary', 'concept')}
+                  >
+                    scale to 3
+                  </RunLink>
+                </>
               </div>,
             ]),
       ];
@@ -549,7 +541,7 @@ function viewBlocks(view: PanelView, base: string, percent?: number) {
 export function DetailPanel({ initial, base }: Props) {
   const panel = useStore($panel);
   const data = useStore($liveSnapshot);
-  const progress = useStore(chaos ? $progress : noProgress);
+  const progress = useStore($progress);
   const { entries } = useStore($terminal, { keys: ['entries'] });
   const desk = useDesk();
   const open = useStore($panelOpen);

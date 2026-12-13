@@ -3,8 +3,8 @@ import { expect, test } from '../support/fixtures';
 
 import type { Page } from '@playwright/test';
 
-// GoatCounter (Stage 6, design §8) sends nothing with `analytics` off, in the fixtures build, or off the
-// production origin. A page view and a command (a `?run=` deep link works at every size) must leave
+// GoatCounter (Stage 6, design §8) sends nothing in the fixtures build or off the production origin,
+// and a local build is never on it. A page view and a command (a `?run=` deep link works at every size) must leave
 // no request to goatcounter.com in either build.
 
 async function countRequests(page: Page): Promise<string[]> {

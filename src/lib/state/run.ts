@@ -1,6 +1,5 @@
 import { atom } from 'nanostores';
 
-import { isEnabled } from '@/config/features';
 import { panelEffect, type PanelEffect } from '@/lib/commands/effects';
 import { commandFor, execute } from '@/lib/commands/run';
 import type { CommandContext, CommandResult, Line } from '@/lib/commands/types';
@@ -29,22 +28,17 @@ import {
  * all call `runCommand`, and nothing else runs commands.
  */
 
-/** Badges and the explored list (Stage 6, design §6) exist only with `chaosMode`. */
-const chaos = isEnabled('chaosMode');
-
 /**
  * Counts a run as a GoatCounter event (design §8): verb and resource only. The module loads on the
- * first run, and only with `analytics`, so the island holds just this loader.
+ * first run, so the island holds just this loader.
  */
-const countRun: (command: ParsedCommand | undefined) => void = isEnabled('analytics')
-  ? (command) => {
-      void import('@/lib/analytics/events')
-        .then(({ countCommand }) => {
-          countCommand(command, command !== undefined);
-        })
-        .catch(() => undefined);
-    }
-  : () => undefined;
+function countRun(command: ParsedCommand | undefined): void {
+  void import('@/lib/analytics/events')
+    .then(({ countCommand }) => {
+      countCommand(command, command !== undefined);
+    })
+    .catch(() => undefined);
+}
 
 let context: Pick<CommandContext, 'build' | 'base'> = { build: { version: '', commit: '' }, base: '/' };
 
@@ -119,14 +113,14 @@ async function resultFor(
   if (GAME_VERBS.has(parsed.command.verb ?? '')) await sequenceDone();
   // Running earns first-command before the command reads the badges, so `get badges` agrees with
   // the line printed under it (design §6.1).
-  const unlocked = chaos ? recordRun([], {}) : [];
+  const unlocked = recordRun([], {});
   // A lazy chunk (YAML, the interior) can fail to load, offline or after a deploy: say so, as kubectl would.
   const result = await execute(parsed.command, {
     ...context,
     snapshot: $liveSnapshot.get(),
     now: new Date(),
     pod: $insidePod.get(),
-    progress: chaos ? progress() : undefined,
+    progress: progress(),
   }).catch((): CommandResult => ({ kind: 'error', message: 'Unable to connect to the server' }));
   return commandFor(parsed.command) ? { result, command: parsed.command, unlocked } : { result, unlocked };
 }
@@ -168,7 +162,6 @@ export function printToTerminal(
  * Returns the unlock lines, printed under the output.
  */
 function badgeLines(command: ParsedCommand | undefined, result: CommandResult, effect?: PanelEffect): Line[] {
-  if (!chaos) return [];
   const key = result.game ? undefined : result.pod === undefined ? seenKey(effect?.panel) : 'interior';
   return recordRun(key === undefined ? [] : [key], {
     restart: command?.verb === 'rollout' && result.game !== undefined,

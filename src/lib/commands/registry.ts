@@ -1,4 +1,3 @@
-import { isEnabled } from '@/config/features';
 import { BADGE_TYPES } from '@/lib/game/badges';
 import type { ParsedCommand } from '@/lib/parser/parse';
 
@@ -32,84 +31,78 @@ const podCommands = (['exec', 'exit', 'decode'] as const).map((verb): Command =>
 export const game = () => import('./game');
 
 /**
- * The game commands (Stage 6), only with `chaosMode`: without it they are unknown verbs. They change the
- * cluster, so `?run=` refuses them.
+ * The game commands (Stage 6). They change the cluster, so `?run=` refuses them.
  */
-const gameCommands: Command[] = isEnabled('chaosMode')
-  ? [
-      {
-        verb: 'delete',
-        readOnly: false,
-        needsData: true,
-        run: async (cmd, ctx) => (await game()).deletePod(cmd, ctx),
-        complete: (args, ctx) =>
-          args.length === 1
-            ? ['pod']
-            : args.length === 2
-              ? (ctx.snapshot?.projects.map(({ slug }) => slug) ?? [])
-              : [],
-      },
-      {
-        verb: 'chaos',
-        readOnly: false,
-        needsData: true,
-        run: async (cmd, ctx) => (await game()).chaos(cmd, ctx),
-        complete: (args) => (args.length === 1 ? ['start'] : []),
-      },
-      {
-        verb: 'rollout',
-        readOnly: false,
-        needsData: true,
-        run: async (cmd, ctx) => (await game()).rollout(cmd, ctx),
-        complete: (args, ctx) =>
-          args.length === 1
-            ? ['restart']
-            : args.length === 2
-              ? (ctx.snapshot?.projects
-                  .filter(({ node, cloneOf }) => node !== undefined && cloneOf === undefined)
-                  .map(({ slug }) => `deploy/${slug}`) ?? [])
-              : [],
-      },
-      {
-        verb: 'scale',
-        readOnly: false,
-        needsData: true,
-        run: async (cmd, ctx) => (await game()).scale(cmd, ctx),
-        complete: (args, ctx) =>
-          args.length === 1
-            ? (ctx.snapshot?.projects
-                .filter(
-                  ({ node, cloneOf }) =>
-                    cloneOf === undefined &&
-                    ctx.snapshot?.nodes.some((each) => each.name === node && !each.cordoned),
-                )
-                .map(({ slug }) => `deploy/${slug}`) ?? [])
-            : [],
-      },
-    ]
-  : [];
+const gameCommands: Command[] = [
+  {
+    verb: 'delete',
+    readOnly: false,
+    needsData: true,
+    run: async (cmd, ctx) => (await game()).deletePod(cmd, ctx),
+    complete: (args, ctx) =>
+      args.length === 1
+        ? ['pod']
+        : args.length === 2
+          ? (ctx.snapshot?.projects.map(({ slug }) => slug) ?? [])
+          : [],
+  },
+  {
+    verb: 'chaos',
+    readOnly: false,
+    needsData: true,
+    run: async (cmd, ctx) => (await game()).chaos(cmd, ctx),
+    complete: (args) => (args.length === 1 ? ['start'] : []),
+  },
+  {
+    verb: 'rollout',
+    readOnly: false,
+    needsData: true,
+    run: async (cmd, ctx) => (await game()).rollout(cmd, ctx),
+    complete: (args, ctx) =>
+      args.length === 1
+        ? ['restart']
+        : args.length === 2
+          ? (ctx.snapshot?.projects
+              .filter(({ node, cloneOf }) => node !== undefined && cloneOf === undefined)
+              .map(({ slug }) => `deploy/${slug}`) ?? [])
+          : [],
+  },
+  {
+    verb: 'scale',
+    readOnly: false,
+    needsData: true,
+    run: async (cmd, ctx) => (await game()).scale(cmd, ctx),
+    complete: (args, ctx) =>
+      args.length === 1
+        ? (ctx.snapshot?.projects
+            .filter(
+              ({ node, cloneOf }) =>
+                cloneOf === undefined &&
+                ctx.snapshot?.nodes.some((each) => each.name === node && !each.cordoned),
+            )
+            .map(({ slug }) => `deploy/${slug}`) ?? [])
+        : [],
+  },
+];
 
 /**
- * `get`, plus `get badges` (design §6.1) and the `get secrets` easter egg (§7) with `chaosMode`, which
- * load the game chunk. Without it, both are unknown resource types. Inside a pod the interior answers
- * `get secrets` before this runs.
+ * `get`, plus `get badges` (design §6.1) and the `get secrets` easter egg (§7), which load the game
+ * chunk. Inside a pod the interior answers `get secrets` before this runs.
  */
-const getWithBadges: Command = isEnabled('chaosMode')
-  ? {
-      ...get,
-      needsData: true,
-      run: async (cmd: ParsedCommand, ctx: DataContext) => {
-        const type = (cmd.args[0] ?? '').toLowerCase();
-        if (BADGE_TYPES.has(type)) return (await game()).getBadges(cmd, ctx);
-        const egg = /^secrets?$/.test(type) ? (await game()).egg(cmd) : undefined;
-        return egg ?? get.run(cmd, ctx);
-      },
-      complete: (args, ctx, namespace) => [
-        ...get.complete(args, ctx, namespace),
-        ...(args.length <= 1 ? ['badges'] : []),
-      ],
-    }
-  : get;
+const getWithBadges: Command = {
+  ...get,
+  needsData: true,
+  run: async (cmd: ParsedCommand, ctx: DataContext) => {
+    const type = (cmd.args[0] ?? '').toLowerCase();
+    if (BADGE_TYPES.has(type)) return (await game()).getBadges(cmd, ctx);
+    const egg = /^secrets?$/.test(type) ? (await game()).egg(cmd) : undefined;
+    return egg ?? get.run(cmd, ctx);
+  },
+  complete: (args, ctx, namespace) => [
+    ...get.complete(args, ctx, namespace),
+    ...(args.length <= 1 ? ['badges'] : []),
+  ],
+};
 
 /** Every command by verb (SPEC §7). */
 export const registry: ReadonlyMap<string, Command> = new Map(

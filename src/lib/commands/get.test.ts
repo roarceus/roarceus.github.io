@@ -289,9 +289,9 @@ describe('get errors', () => {
       message: 'error: the server doesn\'t have a resource type "nodez"',
       suggestion: 'kubectl get nodes',
     });
-    expect(await exec('kubectl get secrets')).toEqual({
+    expect(await exec('kubectl get widgets')).toEqual({
       kind: 'error',
-      message: 'error: the server doesn\'t have a resource type "secrets"',
+      message: 'error: the server doesn\'t have a resource type "widgets"',
     });
   });
 });

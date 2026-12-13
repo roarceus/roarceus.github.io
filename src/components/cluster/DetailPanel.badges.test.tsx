@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { actAsync } from '@/components/terminal/test-utils';
 import { DESK_QUERY } from '@/components/ui/useDesk';
-import type * as Features from '@/config/features';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import { panelView, type PanelView } from '@/lib/commands/panel';
 import { exploredKeys } from '@/lib/game/badges';
@@ -15,12 +14,6 @@ import { $snapshot } from '@/lib/state/snapshot-loader';
 import { $terminal } from '@/lib/state/terminal';
 
 import { DetailPanel } from './DetailPanel';
-
-// Badges and the explored line show only with `chaosMode` (Stage 6), so this file turns it on.
-vi.mock('@/config/features', async (load) => {
-  const actual = await load<typeof Features>();
-  return { ...actual, isEnabled: (flag: string) => flag === 'chaosMode' };
-});
 
 const BASE = '/pr-preview/pr-9/';
 const view = panelView(SNAPSHOT, undefined);

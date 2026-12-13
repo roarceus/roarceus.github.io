@@ -18,11 +18,10 @@ function run(input: string, snapshot: ClusterSnapshot = SNAPSHOT) {
 const TRY = { kind: 'error', message: 'error: try scale deploy/<pod on a Ready node> --replicas=1..4' };
 
 describe('scale', () => {
-  it('is an unknown command without chaosMode (off in tests, as in production)', async () => {
-    expect(await exec('kubectl scale deploy/asktrace --replicas=3')).toMatchObject({
-      kind: 'error',
-      message: 'error: unknown command "scale deploy/asktrace --replicas=3"',
-    });
+  it('runs through the registry, as in production', async () => {
+    expect(await exec('kubectl scale deploy/asktrace --replicas=3')).toEqual(
+      run('kubectl scale deploy/asktrace --replicas=3'),
+    );
   });
 
   it('prints the line and hands the sequence over', () => {

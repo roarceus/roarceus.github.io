@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type * as Features from '@/config/features';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 
 import { $game, resetGame } from './game';
@@ -9,12 +8,6 @@ import { runCommand, setRunContext } from './run';
 import { $selection } from './selection';
 import { $snapshot } from './snapshot-loader';
 import { $terminal } from './terminal';
-
-// The game commands register only with `chaosMode` (Stage 6), so this file turns it on.
-vi.mock('@/config/features', async (load) => {
-  const actual = await load<typeof Features>();
-  return { ...actual, isEnabled: (flag: string) => flag === 'chaosMode' };
-});
 
 const entries = () => $terminal.get().entries;
 const texts = (index: number) => {
