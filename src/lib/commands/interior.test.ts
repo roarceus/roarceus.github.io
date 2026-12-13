@@ -200,6 +200,13 @@ describe('inside a pod', () => {
         },
       ]);
     }
+    // Scaling a pod listed before it adds clones to the live list, but not to this address.
+    const before = (await table('get svc', 'deployment-gating-bot')).rows[0]?.['cluster-ip'];
+    const scaled = withGame(RICH, { ...emptyGame(), replicas: { asktrace: 3 } });
+    const after = as(await inside('get svc', 'deployment-gating-bot', scaled), 'table').rows[0]?.[
+      'cluster-ip'
+    ];
+    expect(after).toBe(before);
     const { rows } = await table('get svc', 'deployment-gating-bot');
     expect(rows[0]).toMatchObject({ type: 'ClusterIP', 'external-ip': '<none>', 'port(s)': '80/TCP' });
   });

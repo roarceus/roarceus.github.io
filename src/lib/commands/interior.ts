@@ -462,7 +462,10 @@ function inside(cmd: ParsedCommand, ctx: DataContext): CommandResult | undefined
         own('services', slug) ?? withView(shown, slug, { text: `service/${slug}  ${String(ports)} ports` })
       );
     const host = links.find((link) => link !== undefined);
-    const index = ctx.snapshot.projects.findIndex((each) => each.slug === slug);
+    // Originals only, so scaling another pod never moves this one's address.
+    const index = ctx.snapshot.projects
+      .filter((each) => each.cloneOf === undefined)
+      .findIndex((each) => each.slug === slug);
     return (
       own('services', slug) ??
       listed(
