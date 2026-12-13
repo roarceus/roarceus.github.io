@@ -4,7 +4,7 @@ _Last updated: 2026-12-12_
 
 ## Current stage
 
-**Stage 6 (Game layer, v0.7.0): 6a to 6d done; 6e in progress, Task 7 (#229, easter eggs).** #232 merged
+**Stage 6 (Game layer, v0.7.0): 6a to 6e done; 6f in progress, Task 8 (#230, GoatCounter).** #232 merged
 the design ([`plans/stage-6-design.md`](plans/stage-6-design.md)) and the plan
 ([`plans/stage-6.md`](plans/stage-6.md)) and closed #226. First the WebKit settle flake (#233, a test
 PR outside the plan's tasks) merged as #234, and #237 worked around an empty `ubuntu.sources` on some
@@ -16,7 +16,8 @@ packets, the pod panel's button, e2e) closed #244. Task 3 (`chaos start`) merged
 closed #154. Task 4 (`rollout restart`) merged as #248 and closed #155, which ended 6b. Task 5 (`scale`) is split in
 two: #250 (the command, clones on the 2D map, the node panel after scaling) closed #153; #251 (3D
 clones, the panel's `scale to 3`, phone e2e) closed #249 and ended 6c. Task 6 (badges and cluster
-explored) merged as #252 and closed #228, which ended 6d. This PR (easter eggs) closes #229.
+explored) merged as #252 and closed #228, which ended 6d. Task 7 (easter eggs)
+merged as #253 and closed #229, which ended 6e. This PR (GoatCounter) closes #230.
 Release-please opened #240 (0.7.0): it stays unmerged until the 6g sign-off.
 Everything ships behind `chaosMode` (off) until then.
 
@@ -48,8 +49,7 @@ as v0.5.0 (#201, ADR 0009, release PR #112). Flags: `fixtures` and `chaosMode`, 
 
 ## Next steps
 
-1. 6e: Task 7 (#229, easter eggs) in this PR. Then 6f, Task 8 (#230, GoatCounter, site code
-   `roarceus`), and 6g (#231).
+1. 6f: Task 8 (#230, GoatCounter, site code `roarceus`) in this PR. Then 6g (#231).
 2. Manual: hold release PR #240 (0.7.0) until 6g. Dependabot triage comes later.
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
@@ -171,6 +171,9 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 - Locally, WebKit's process rarely dies in no-JS tests (#176). Real iOS Safari is untested.
 - Dependabot reports 7 alerts on main (2026-12-10), not triaged yet. Alert 2 (critical, dev only) is
   cross-spawn; Renovate's #138 fixes it.
+- On #253's CI, scene3d's "skips with the Skip boot button, and keyboard focus moves to the object
+  list" was flaky at webkit-1280 (passed on retry). Another dashboard WebKit flake: a known issue, not
+  worked on.
 - Transitions "mid-glide" failed all 3 tries once on CI webkit-1920 (#225; passed on rerun, never on
   main). On #234's run, dashboard WebKit had 4 flaky (passed on retry): "mid-boot" at 1280 and 1920,
   "mid-glide" at 1920, and scene3d's "adds one watch line every 400ms" at 1280. They may share #233's

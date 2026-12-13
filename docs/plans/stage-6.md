@@ -315,7 +315,7 @@ verbs go to the game chunk before the unknown-command path), `game.spec.ts`.
       `easter-egg`; `get secrets` inside a pod still runs the interior's command; none appears in
       `help` or Tab completion; with `chaosMode` off each is `error: unknown command`.
 - [x] **Step 2: Run, implement, run.**
-- [x] **Step 3: Commit** `feat(game): add easter eggs`.
+- [x] **Step 3: Commit** `feat(game): add easter eggs` (#253).
 
 ## Sub-stage 6f: analytics
 
