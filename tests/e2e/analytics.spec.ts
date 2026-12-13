@@ -10,7 +10,8 @@ import type { Page } from '@playwright/test';
 async function countRequests(page: Page): Promise<string[]> {
   const sent: string[] = [];
   page.on('request', (request) => {
-    if (new URL(request.url()).hostname.endsWith('goatcounter.com')) sent.push(request.url());
+    const { hostname } = new URL(request.url());
+    if (hostname === 'goatcounter.com' || hostname.endsWith('.goatcounter.com')) sent.push(request.url());
   });
   await page.goto('?run=get%20pods');
   await expectHydrated(page);
