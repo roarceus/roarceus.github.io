@@ -275,3 +275,33 @@ delete `public/og-image.png`.
 5a (Task 1), then 5b (Tasks 2 to 4, one PR each), 5c (Tasks 5 and 6, one PR each), 5d (Tasks 7 and 8,
 one PR or two if over about 500 lines), 5e (Tasks 9 and 10, one PR each; Task 9's PNGs don't count toward
 the size), 5f.
+
+## Sign-off and retrospective
+
+Moved from `docs/STATUS.md` at the Stage 6 sign-off.
+
+**Stage 5 (Polish, v0.6.0): done and in production.** #225 (sign-off, closed #211) merged, then
+release PR #216 released v0.6.0 on 2026-12-10; release, deploy, and production smoke all passed.
+Plan: [`plans/stage-5.md`](plans/stage-5.md);
+[milestone](https://github.com/roarceus/roarceus.github.io/milestone/6). Stage 4 (3D cluster) is live
+as v0.5.0 (#201, ADR 0009, release PR #112). Flags: `fixtures` and `chaosMode`, both off.
+
+- **Shipped (11 merged PRs, #213 to #224 except release PR #216, and the sign-off):** 5a: #214 removed the four cluster flags and
+  `HomeHero`. 5b: #215 (paging flake, #196), #217 (contact form flake, #197), #218 (#189, not a bug,
+  with tests for a screen change during load). 5c: #219 loading and error states (#205), #220
+  kubectl-style empty states (#206). 5d: #221 page-to-page view transitions (#207, ADR 0010), #222
+  panel, phone window, and terminal fades (#208). 5e: #223 share cards (#209), #224 per-page share
+  metadata (#210). 5f: axe on every page at 320, 375, 768, 1024, 1280, 2560 and 200% zoom, motion off
+  and on, plus every project and update page (102 tests passed locally in Chromium and WebKit; Firefox
+  in CI), and this README and status pass.
+- **Sign-off:** links: [milestone](https://github.com/roarceus/roarceus.github.io/milestone/6), release
+  PR #216, the sign-off PR #225 (screenshots from its preview at 375, 768, and 1280). Not verified: real iOS
+  Safari, a slow GPU, 3D speed on a real phone.
+- **Retrospective:** writing the plan first (design doc, then one issue per task) kept every PR small
+  and on scope, and no task grew past one PR. The flakes cost the most: two PRs fixed flakes, a third
+  ruled one out, and the WebKit transition reveal is still open. Reproducing with `--repeat-each=40`
+  against main before blaming a change saved time. View transitions held surprises (Chromium ignoring
+  an external opt-in, a fade on `/` stalling WebKit), so next time prototype browser features on a
+  preview before writing the tests. axe had only ever run with reduced motion until 5f; new UI work
+  should test motion on from the start. Stage 4's retrospective moved to
+  [`plans/stage-4.md`](plans/stage-4.md).

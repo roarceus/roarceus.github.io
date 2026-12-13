@@ -357,9 +357,17 @@ hook"), `src/layouts/BaseLayout.astro` (page view), `astro.config.mjs` (CSP), RE
 
 ### Task 9: Stage 6 sign-off and v0.7.0 (#231)
 
-- [ ] **Step 1:** Remove `chaosMode` (and `analytics` if Task 8 shipped) from `features.ts`, keep the on
+As built (#231, 2026-12-12): only `pages["plain/index.html"]` crossed its budget (measured 3553 with
+the page view), so it alone is re-baselined; the island (33466) and startup (103331) stay under theirs.
+The dashboard sends its page view from the island: one more module script on `/` (any, even one with no
+imports) made WebKit reveal it without its view transition, 3 to 8 times in 30 runs against 0 in 20
+on main. The flag-off unit tests now check each game command and egg runs through the registry.
+The new axe tests (`a11y.spec.ts`, "accessibility of the game on home") run the Self-heal chip on the 2D
+map, since software 3D on CI's WebKit can hold fades longer than Terminating lasts (#233).
+
+- [x] **Step 1:** Remove `chaosMode` (and `analytics` if Task 8 shipped) from `features.ts`, keep the on
       branches, update `chips.test.ts`, `features.test.ts`, `ci.yml`, and the production e2e gate test.
-- [ ] **Step 2:** axe on `/` mid-sequence and after, motion on and off, at 320, 768, 1280; README
+- [x] **Step 2:** axe on `/` mid-sequence and after, motion on and off, at 320, 768, 1280; README
       (features, commands, architecture diagram, status), STATUS retrospective, this plan ticked.
 - [ ] **Step 3:** Merge release-please's PR when I approve; production smoke passes, and a page view
       and a command show in https://roarceus.goatcounter.com (the first real count).

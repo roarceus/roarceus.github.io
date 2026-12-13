@@ -4,54 +4,39 @@ _Last updated: 2026-12-12_
 
 ## Current stage
 
-**Stage 6 (Game layer, v0.7.0): 6a to 6f done; 6g in progress, Task 9 (#231, sign-off).** #232 merged
-the design ([`plans/stage-6-design.md`](plans/stage-6-design.md)) and the plan
-([`plans/stage-6.md`](plans/stage-6.md)) and closed #226. First the WebKit settle flake (#233, a test
-PR outside the plan's tasks) merged as #234, and #237 worked around an empty `ubuntu.sources` on some
-runners (#236). Task 1 is done in three PRs: #239 (overlay, sequencer, ADR 0011) closed #227; #242
-(game state in the scene and on the 2D map) closed #238; #243 (health pill, `__game`, CI's
-`fixtures,chaosMode` build, `game.spec.ts`) closed #241. Task 2 (`delete pod` and self-healing)
-is split in two: #245 (the command, its steps, the run path, the game chunk) closed #152; #246 (scene
-packets, the pod panel's button, e2e) closed #244. Task 3 (`chaos start`) merged as #247 and
-closed #154. Task 4 (`rollout restart`) merged as #248 and closed #155, which ended 6b. Task 5 (`scale`) is split in
-two: #250 (the command, clones on the 2D map, the node panel after scaling) closed #153; #251 (3D
-clones, the panel's `scale to 3`, phone e2e) closed #249 and ended 6c. Task 6 (badges and cluster
-explored) merged as #252 and closed #228, which ended 6d. Task 7 (easter eggs)
-merged as #253 and closed #229, which ended 6e. Task 8 (GoatCounter) merged as #254 and closed #230,
-which ended 6f. This PR (the sign-off) closes #231.
-Release-please opened #240 (0.7.0): it stays unmerged until the 6g sign-off.
-Everything ships behind `chaosMode` (off) until then.
+**Stage 6 (Game layer, v0.7.0): done; this PR is the sign-off (6g, Task 9, #231).** It removes the
+`chaosMode` and `analytics` flags, so the game and GoatCounter ship in production; release PR #240
+(0.7.0) merges on my approval after it. Plan: [`plans/stage-6.md`](plans/stage-6.md); design:
+[`plans/stage-6-design.md`](plans/stage-6-design.md);
+[milestone](https://github.com/roarceus/roarceus.github.io/milestone/7). Flags: `fixtures` only (off).
 
-**Stage 5 (Polish, v0.6.0): done and in production.** #225 (sign-off, closed #211) merged, then
-release PR #216 released v0.6.0 on 2026-12-10; release, deploy, and production smoke all passed.
-Plan: [`plans/stage-5.md`](plans/stage-5.md);
-[milestone](https://github.com/roarceus/roarceus.github.io/milestone/6). Stage 4 (3D cluster) is live
-as v0.5.0 (#201, ADR 0009, release PR #112). Flags: `fixtures` and `chaosMode`, both off.
-
-- **Shipped (11 merged PRs, #213 to #224 except release PR #216, and the sign-off):** 5a: #214 removed the four cluster flags and
-  `HomeHero`. 5b: #215 (paging flake, #196), #217 (contact form flake, #197), #218 (#189, not a bug,
-  with tests for a screen change during load). 5c: #219 loading and error states (#205), #220
-  kubectl-style empty states (#206). 5d: #221 page-to-page view transitions (#207, ADR 0010), #222
-  panel, phone window, and terminal fades (#208). 5e: #223 share cards (#209), #224 per-page share
-  metadata (#210). 5f: axe on every page at 320, 375, 768, 1024, 1280, 2560 and 200% zoom, motion off
-  and on, plus every project and update page (102 tests passed locally in Chromium and WebKit; Firefox
-  in CI), and this README and status pass.
-- **Sign-off:** links: [milestone](https://github.com/roarceus/roarceus.github.io/milestone/6), release
-  PR #216, the sign-off PR #225 (screenshots from its preview at 375, 768, and 1280). Not verified: real iOS
-  Safari, a slow GPU, 3D speed on a real phone.
-- **Retrospective:** writing the plan first (design doc, then one issue per task) kept every PR small
-  and on scope, and no task grew past one PR. The flakes cost the most: two PRs fixed flakes, a third
-  ruled one out, and the WebKit transition reveal is still open. Reproducing with `--repeat-each=40`
-  against main before blaming a change saved time. View transitions held surprises (Chromium ignoring
-  an external opt-in, a fade on `/` stalling WebKit), so next time prototype browser features on a
-  preview before writing the tests. axe had only ever run with reduced motion until 5f; new UI work
-  should test motion on from the start. Stage 4's retrospective moved to
-  [`plans/stage-4.md`](plans/stage-4.md).
+- **Shipped (16 merged PRs, #232 to #254 except release PR #240, and this sign-off):** #232 design and
+  plan. Test and runner fixes outside the tasks: #234 (WebKit settle flake, #233), #237 (empty
+  `ubuntu.sources`, #236). 6a: #239 overlay, sequencer, ADR 0011 (#227); #242 game state in the scene
+  and 2D map (#238); #243 health pill, `__game`, `game.spec.ts` (#241); #245 and #246 `delete pod`
+  (#152, #244). 6b: #247 `chaos start` (#154); #248 `rollout restart` (#155). 6c: #250 and #251
+  `scale` (#153, #249). 6d: #252 badges and cluster explored (#228). 6e: #253 easter eggs (#229). 6f:
+  #254 GoatCounter (#230). 6g: this PR (#231): flags removed, `plain/index.html` budget re-baselined,
+  axe on `/` mid-sequence and after (320, 768, 1280; motion off and on), README and this file.
+- **Sign-off:** links: [milestone](https://github.com/roarceus/roarceus.github.io/milestone/7), release
+  PR #240, this PR's preview (screenshots in its description). Still to check after the release: the
+  production smoke, and a page view and a command at https://roarceus.goatcounter.com (the first real
+  count). Not verified: real iOS Safari, a slow GPU, 3D speed on a real phone.
+- **Retrospective:** the overlay (ADR 0011) paid off: one `$liveSnapshot` fed the terminal, panel,
+  both maps, and the scene, so every command after `delete pod` was mostly steps and lines. Splitting a
+  task in two PRs whenever it passed 500 lines (Tasks 1, 2, and 5) kept reviews small. The costs were
+  budgets (the island grew twice; one stray import of `layout.ts` cost 3.3 KB) and timing: sequences
+  under reduced motion, a hover caching pick targets, and pod sizes read from shrunk meshes each hid a
+  bug that only a test caught. Keeping the whole stage behind `chaosMode` let every PR merge without a
+  release, but it doubled each gate test (on and off); next stage, flag only what can sit half done. The
+  dashboard WebKit flakes are still open and go to Stage 7. Stage 5's sign-off and retrospective moved
+  to [`plans/stage-5.md`](plans/stage-5.md); v0.6.0 is in production until #240 merges.
 
 ## Next steps
 
-1. 6g: Task 9 (#231, sign-off) in this PR: remove `chaosMode` and `analytics`, budgets, axe, docs.
-2. Manual: release PR #240 (0.7.0) merges on my approval after this PR. Dependabot triage comes later.
+1. Merge this PR, then release PR #240 (0.7.0) on my approval; then the production smoke and the first
+   GoatCounter page view and command, and `?count=off` in my browsers.
+2. Stage 7 (hardening, 1.0.0): plan and design first. #235 is in it. Dependabot triage comes later. Dependabot triage comes later.
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
 ## Decisions (2026-12-12)
@@ -130,8 +115,9 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   `actAsync` doesn't wait for a run: a component test that needs one done uses `act(() => runCommand())`.
   Easter eggs (#229): only their verb names sit in `run.ts`; the game chunk's `egg(cmd)` decides,
   and `?run=get secrets` runs one (`get` is read-only). An egg sets `result.egg`, sends no packet.
-  GoatCounter (#230): `BaseLayout` renders `PageView.astro` only with `analytics`, so with the flag off
-  no page carries analytics code (a `<script>` that checked the flag at runtime cost plain 1 KB).
+  GoatCounter (#230): `BaseLayout` renders `PageView.astro` on every page but `/`, whose island sends
+  its page view (#231): any `<script type="module">` on `/`, even one with no imports, made phone WebKit
+  reveal it without its view transition (8 in 30 runs). Keep `/` free of module scripts.
   Page views load `goatcounter.ts` only; `eventPath` lives in `events.ts`, which `run.ts` loads per run.
   `count` also sends nothing off `site.url`'s origin, so local production builds never count.
   `PodPhase` has three game phases; content produces `ContentPhase` only. Sequencer tests stub `matchMedia`
@@ -143,13 +129,12 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   folder before `pnpm check` (Prettier scans it).
 - **E2e:** conventions and flaky-test fixes live in `tests/e2e/CLAUDE.md`. Force 2D with the `webgl: false`
   fixture; deleting `WebGL2RenderingContext` alone still loads the scene.
-- **Budget:** island 36120 (measured 32836, re-baselined in #228 for the badges); startup 110628 (measured 101195,
+- **Budget:** at the sign-off (#231): island 33466, startup 103331, plain/index.html 3553 (re-baselined
+  to 3908 for the page view). Island 36120 (re-baselined in #228 for the badges); startup 110628 (measured 101195,
   startup was re-baselined: calling `play` brought in the sequencer; game code still goes in the lazy
   chunk, nothing in `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 2836 (measured
   2578 with the easter eggs, re-baselined in #229; island measured 33028 with their verb names;
-  GoatCounter, #230: island 33416 with its loader, flag off; with `analytics` on, plain/index.html
-  measures 3200 against its 2380 (`PageView.astro`, `goatcounter.ts`, and the shared `site` chunk),
-  so Task 9 re-baselines it when the flag goes); 3D scene 160046 (measured
+  GoatCounter, #230: island 33416 with its loader); 3D scene 160046 (measured
   159022 with the clones, raised in #249 to measured plus 1 KB; design decision 2 allows about 3 KB in
   all, 1326 bytes of it used); 3D room 1180
   (measured 1076). Three.js classes the room uses count in the scene chunk, so it avoids new ones.
@@ -176,9 +161,9 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   seconds (#233's cause, seen on CI's WebKit at 2560). The low-fps fallback counts a slow frame as at
   most 100 ms, so at 1 frame a second it takes about 30 s to fire, and below 1 fps never (#235, for Stage 7).
 
-- GoatCounter (#230) has never sent a real count: `analytics` is off, and `count` sends only from the
-  production origin. Unit tests cover the URL and every gate; a local build with the flag on loaded the
-  page-view script with no CSP or page error. The first real check is Task 9's production smoke
+- GoatCounter (#230) has never sent a real count: `count` sends only from the production origin, and
+  v0.7.0 isn't released yet. Unit tests cover the URL and every gate; local builds load the page-view
+  script with no CSP or page error. The first real check is the production smoke after release PR #240
   (a page view and a command in the GoatCounter dashboard).
 - Locally, WebKit's process rarely dies in no-JS tests (#176). Real iOS Safari is untested.
 - Dependabot reports 7 alerts on main (2026-12-10), not triaged yet. Alert 2 (critical, dev only) is
