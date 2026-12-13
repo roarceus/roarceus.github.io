@@ -105,3 +105,31 @@ describe('delete pod (#152)', () => {
     expect(entries().map((entry) => entry.input)).toEqual(['delete pod asktrace']);
   });
 });
+
+describe('scale down (#257)', () => {
+  it('scales 1 to 3, then at once 3 to 1: the newest go first and none stays Terminating', async () => {
+    void runCommand('scale deploy/asktrace --replicas=3', 'input');
+    const down = runCommand('scale deploy/asktrace --replicas=1', 'input');
+    await vi.advanceTimersByTimeAsync(20_000);
+    await down;
+    expect($game.get().replicas.asktrace).toBe(1);
+    expect(Object.keys($game.get().pods).filter((slug) => slug.startsWith('asktrace-r'))).toEqual([]);
+    const lines = entries().flatMap((_, index) => texts(index));
+    expect(lines.filter((line) => line.endsWith('deleted'))).toEqual([
+      'pod "asktrace-r3" deleted',
+      'pod "asktrace-r2" deleted',
+    ]);
+  });
+
+  it('shows the replica Terminating and shrunk before it goes', async () => {
+    await runCommand('scale deploy/asktrace --replicas=2', 'input');
+    await vi.advanceTimersByTimeAsync(20_000);
+    await runCommand('scale deploy/asktrace --replicas=1', 'input');
+    await vi.advanceTimersByTimeAsync(3 * 420 + 100);
+    expect($game.get().pods['asktrace-r2']).toEqual({ phase: 'Terminating', size: 0.05 });
+    expect($game.get().replicas.asktrace).toBe(2);
+    await vi.advanceTimersByTimeAsync(600);
+    expect($game.get().replicas.asktrace).toBe(1);
+    expect($game.get().pods['asktrace-r2']).toBeUndefined();
+  });
+});

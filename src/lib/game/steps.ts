@@ -23,6 +23,8 @@ const CREATING_MS = 900;
 const RESTART_MS = 800;
 /** The same for a new replica (the concept's). */
 const SCALE_MS = 700;
+/** How long a replica scaled away takes to shrink before it goes (#257): the scene eases most of it. */
+const SHRINK_MS = 600;
 
 /** One packet through `stops`, then a wait until it lands, as the concept awaits each `send`. */
 const hop = (...stops: Route['dots'][number]['stops']): Step[] => [
@@ -125,9 +127,10 @@ export function restartSteps(snapshot: ClusterSnapshot, slug: string): Step[] {
  * `scale deploy/<slug> --replicas=<n>` (inventory §6): one request, then each new clone gets a packet
  * apiserver, scheduler, apiserver, kubelet and appears on the next free slot as ContainerCreating,
  * Running 700 ms later; the concept starts the next packet meanwhile, so that wait splits the packet's.
- * A node full at `NODE_PODS` adds nothing more, after the packet that found it full. Going down removes
- * the newest clones at once. Then the node is selected (the camera glides). `snapshot` is the live one,
- * and the command checked that the pod is an original on a Ready node.
+ * A node full at `NODE_PODS` adds nothing more, after the packet that found it full. Then the node is
+ * selected (the camera glides). Going down (#257) selects the node first, then takes the newest clones
+ * down one at a time as `delete pod` does: Terminating, a shrink, then gone, with a line each. `snapshot`
+ * is the live one, and the command checked that the pod is an original on a Ready node.
  */
 export function scaleSteps(snapshot: ClusterSnapshot, slug: string, count: number): Step[] {
   const node = snapshot.projects.find((project) => project.slug === slug)?.node ?? '';
@@ -156,8 +159,22 @@ export function scaleSteps(snapshot: ClusterSnapshot, slug: string, count: numbe
       { kind: 'replicas', slug, count: i },
     );
   }
-  if (count < have) steps.push({ kind: 'replicas', slug, count });
-  steps.push({ kind: 'select', selection: { kind: 'node', name: node } });
+  const select: Step = { kind: 'select', selection: { kind: 'node', name: node } };
+  if (count < have) {
+    steps.push(select);
+    for (let i = have; i > count; i--) {
+      const clone = `${slug}-r${String(i)}`;
+      steps.push(
+        { kind: 'phase', slug: clone, phase: 'Terminating' },
+        { kind: 'size', slug: clone, size: GONE },
+        { kind: 'wait', ms: SHRINK_MS },
+        { kind: 'replicas', slug, count: i - 1 },
+        { kind: 'print', lines: [{ text: `pod "${clone}" deleted`, tone: 'warn' }] },
+      );
+    }
+    return steps;
+  }
+  steps.push(select);
   if (creating !== undefined) {
     steps.push({ kind: 'wait', ms: SCALE_MS }, { kind: 'phase', slug: creating, phase: 'Running' });
   }

@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import type { Step } from '@/lib/commands/types';
-import { emptyGame } from '@/lib/game/overlay';
+import { emptyGame, withGame } from '@/lib/game/overlay';
+import { scaleSteps } from '@/lib/game/steps';
 
 import { $game, $gameRoute, $liveSnapshot, play, resetGame, sequenceDone } from './game';
 import { $reducedMotion } from './motion';
@@ -191,6 +192,19 @@ describe('play with reduced motion', () => {
     await flush();
     expect(phaseOf('asktrace')).toBe('Running');
     expect($gameRoute.get()).toBeUndefined();
+    await done;
+  });
+
+  it('scales down with the same lines and final state, all at once (#257)', async () => {
+    stubMedia(true);
+    $game.set({ ...emptyGame(), replicas: { asktrace: 3 } });
+    const done = play(scaleSteps(withGame(SNAPSHOT, $game.get()), 'asktrace', 1));
+    await flush();
+    expect($game.get()).toEqual({ pods: {}, replicas: { asktrace: 1 } });
+    expect($terminal.get().entries.map((entry) => entry.result)).toEqual([
+      { kind: 'lines', lines: [{ text: 'pod "asktrace-r3" deleted', tone: 'warn' }] },
+      { kind: 'lines', lines: [{ text: 'pod "asktrace-r2" deleted', tone: 'warn' }] },
+    ]);
     await done;
   });
 
