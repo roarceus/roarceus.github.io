@@ -665,8 +665,11 @@ test.describe('scale @dashboard', () => {
     await expect(mapPod(page, 'asktrace-r3')).toHaveCount(0);
     await expect(mapPod(page, 'asktrace-r2')).toHaveCount(0, { timeout: 10_000 });
     await expect(mapNode(page, 'northeastern')).toHaveAttribute('data-selected', '');
+    // One block: under the command's own line, as kubectl prints a delete (#257).
     const all = await lines(page);
-    expect(indexOfGroup(all, DOWN)).toBeGreaterThan(-1);
+    expect(indexOfGroup(all, ['deployment.apps/asktrace scaled to 1', ...DOWN])).toBeGreaterThan(-1);
+    const entry = log(page).locator('p', { hasText: 'deployment.apps/asktrace scaled to 1' }).locator('..');
+    await expect(entry).toContainText(DOWN[1] ?? '');
     expect(await page.evaluate(() => window.__game?.state())).toEqual({
       pods: {},
       replicas: { asktrace: 1 },

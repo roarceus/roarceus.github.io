@@ -169,7 +169,7 @@ export function scaleSteps(snapshot: ClusterSnapshot, slug: string, count: numbe
         { kind: 'size', slug: clone, size: GONE },
         { kind: 'wait', ms: SHRINK_MS },
         { kind: 'replicas', slug, count: i - 1 },
-        { kind: 'print', lines: [{ text: `pod "${clone}" deleted`, tone: 'warn' }] },
+        { kind: 'print', lines: [{ text: `pod "${clone}" deleted`, tone: 'warn' }], join: true },
       );
     }
     return steps;

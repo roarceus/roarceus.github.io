@@ -115,8 +115,10 @@ describe('scale down (#257)', () => {
     await down;
     expect($game.get().replicas.asktrace).toBe(1);
     expect(Object.keys($game.get().pods).filter((slug) => slug.startsWith('asktrace-r'))).toEqual([]);
-    const lines = entries().flatMap((_, index) => texts(index));
-    expect(lines.filter((line) => line.endsWith('deleted'))).toEqual([
+    // Under the second scale's own output, in its entry, not in blocks of their own.
+    expect(entries()).toHaveLength(2);
+    expect(texts(1)).toEqual([
+      'deployment.apps/asktrace scaled to 1',
       'pod "asktrace-r3" deleted',
       'pod "asktrace-r2" deleted',
     ]);

@@ -106,7 +106,7 @@ the terminal, the panel, both maps, and the 3D scene all show; pod states reset 
 - **`scale deploy/<pod> --replicas=1..4`** adds replicas (`<pod>-r2` and up) on the pod's node, each
   after a packet through the scheduler to the kubelet, then opens the node's panel. Scaling down opens
   the node's panel first, then takes the newest replicas down one at a time: each goes Terminating and
-  shrinks, then is deleted with a `pod "<pod>-rN" deleted` line. A node holds at most 12 pods, and a replica can't be entered. The pod panel's `scale to 3`
+  shrinks, then is deleted, adding a `pod "<pod>-rN" deleted` line under the command's output. A node holds at most 12 pods, and a replica can't be entered. The pod panel's `scale to 3`
   button runs it; a replica's panel is its pod's, without those buttons.
 - **Badges:** four unlock as you go (first command, viewing every node, a restart, an easter egg), each
   printing one line under the command that earned it. `get badges` lists them with the share of the

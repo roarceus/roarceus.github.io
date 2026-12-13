@@ -223,7 +223,7 @@ describe('scaleSteps', () => {
     { kind: 'size', slug: clone, size: 0.05 },
     { kind: 'wait', ms: 600 },
     { kind: 'replicas', slug: 'asktrace', count: left },
-    { kind: 'print', lines: [{ text: `pod "${clone}" deleted`, tone: 'warn' }] },
+    { kind: 'print', lines: [{ text: `pod "${clone}" deleted`, tone: 'warn' }], join: true },
   ];
 
   it('takes the newest replicas down one at a time, as delete pod does (#257)', () => {

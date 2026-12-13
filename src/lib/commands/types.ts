@@ -104,8 +104,11 @@ export type Step =
   | { kind: 'wait'; ms: number }
   /** Skipped once the visitor's selection is no longer the one the play started with. */
   | { kind: 'select'; selection: Selection | undefined }
-  /** The final lines, as a new entry with no echo. */
-  | { kind: 'print'; lines: Line[] };
+  /**
+   * The final lines, as a new entry with no echo; `join` adds them under the command's own output
+   * instead (scale-down's one line per replica, #257), or a new entry once that one is gone.
+   */
+  | { kind: 'print'; lines: Line[]; join?: true };
 
 /**
  * What every result may add (#106): `pod` is the pod the terminal is inside after it (the interior
