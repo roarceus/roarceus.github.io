@@ -183,7 +183,7 @@ One key, `roarceus.game.v1`: `{"badges": [...], "seen": [...]}`. Every read and 
 nothing. Bad JSON, unknown badge names, and keys for content that no longer exists are dropped on read.
 No timestamps, nothing about the visitor. Writes happen only on a change.
 
-## 7. Easter eggs (drafts for my approval before 6e)
+## 7. Easter eggs (approved as drafted, 2026-12-12)
 
 Each unlocks `easter-egg`; none sends packets; all are hidden from `help` and completion.
 
