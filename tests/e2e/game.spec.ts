@@ -647,12 +647,47 @@ test.describe('scale @dashboard', () => {
     });
   }
 
-  test('removes the newest clones going down', async ({ page }) => {
+  const DOWN = ['pod "asktrace-r3" deleted', 'pod "asktrace-r2" deleted'];
+  /** The phase the 2D map shows for a clone, polled fast: each lasts about 600 ms (#257). */
+  const pollPhase = (page: Page, slug: string) =>
+    expect.poll(() => mapPod(page, slug).getAttribute('data-phase'), { intervals: [50], timeout: 10_000 });
+
+  test('takes the newest clones down one at a time, Terminating first (#257)', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('./');
+    await expectHydrated(page);
+    await setGame(page, { replicas: { asktrace: 3 } });
+    await expect(mapPod(page, 'asktrace-r3')).toHaveCount(1);
+    await type(page, 'kubectl scale deploy/asktrace --replicas=1');
+    await pollPhase(page, 'asktrace-r3').toBe('terminating');
+    await pollPhase(page, 'asktrace-r2').toBe('terminating');
+    await expect(mapPod(page, 'asktrace-r3')).toHaveCount(0);
+    await expect(mapPod(page, 'asktrace-r2')).toHaveCount(0, { timeout: 10_000 });
+    await expect(mapNode(page, 'northeastern')).toHaveAttribute('data-selected', '');
+    // One block: under the command's own line, as kubectl prints a delete (#257).
+    const all = await lines(page);
+    expect(indexOfGroup(all, ['deployment.apps/asktrace scaled to 1', ...DOWN])).toBeGreaterThan(-1);
+    const entry = log(page).locator('p', { hasText: 'deployment.apps/asktrace scaled to 1' }).locator('..');
+    await expect(entry).toContainText(DOWN[1] ?? '');
+    expect(await page.evaluate(() => window.__game?.state())).toEqual({
+      pods: {},
+      replicas: { asktrace: 1 },
+    });
+    await fadesDone(page);
+    await expectNoSeriousA11yViolations(page);
+  });
+
+  test('lands the same lines and state at once with reduced motion (#257)', async ({ page }) => {
     await page.goto('./');
     await expectHydrated(page);
     await setGame(page, { replicas: { asktrace: 4 } });
     await expect(mapPod(page, 'asktrace-r4')).toHaveCount(1);
     await type(page, 'kubectl scale deploy/asktrace --replicas=2');
+    await expect(log(page).getByText('pod "asktrace-r3" deleted', { exact: true })).toBeVisible();
+    expect(
+      indexOfGroup(await lines(page), ['pod "asktrace-r4" deleted', 'pod "asktrace-r3" deleted']),
+    ).toBeGreaterThan(-1);
     await expect(mapPod(page, 'asktrace-r3')).toHaveCount(0);
     await expect(mapPod(page, 'asktrace-r4')).toHaveCount(0);
     await expect(mapPod(page, 'asktrace-r2')).toHaveCount(1);
@@ -796,12 +831,18 @@ test.describe('scale in 3D @dashboard', () => {
     });
   }
 
-  test('takes the clones out of the scene when scaled back down', async ({ page }) => {
+  test('takes the clones out of the scene when scaled back down, Terminating first (#257)', async ({
+    page,
+  }) => {
     await drawn(page, { width: 1280, height: 800 });
     await setGame(page, { replicas: { asktrace: 3 } });
     await expect.poll(() => screenOf(page, 'pod:asktrace-r3')).not.toBeNull();
     await expect(listed(page)).toHaveCount(2);
     await type(page, 'kubectl scale deploy/asktrace --replicas=1');
+    // The scene's pod label reads the game's phase (#244).
+    await expect
+      .poll(() => page.locator('[data-label="pod:asktrace-r3"]').textContent(), { intervals: [50] })
+      .toContain('Terminating');
     await expect.poll(() => screenOf(page, 'pod:asktrace-r2')).toBeNull();
     expect(await screenOf(page, 'pod:asktrace-r3')).toBeNull();
     await expect(listed(page)).toHaveCount(0);
@@ -927,6 +968,91 @@ test.describe('badges @dashboard', () => {
     });
   }
 
+  for (const viewport of [
+    { width: 320, height: 640 },
+    { width: 1280, height: 800 },
+  ]) {
+    test(`keeps the get badges link at 100% at ${String(viewport.width)} (#258)`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      const loaded = page.waitForResponse(/cluster\.[^/]+\.json$/);
+      await page.goto('./');
+      // Every key the explored line counts (`exploredKeys`), from the snapshot the page loads.
+      const snapshot = (await (await loaded).json()) as {
+        nodes: { name: string }[];
+        projects: { slug: string }[];
+        certifications: { id: string }[];
+        achievements: { id: string }[];
+      };
+      const seen = [
+        ...snapshot.nodes.map(({ name }) => `node/${name}`),
+        ...snapshot.projects.map(({ slug }) => `pod/${slug}`),
+        ...snapshot.certifications.map(({ id }) => `certificate/${id}`),
+        ...snapshot.achievements.map(({ id }) => `achievement/${id}`),
+        'updates',
+        'interior',
+      ];
+      await page.evaluate(
+        (stored) => {
+          localStorage.setItem('roarceus.game.v1', stored);
+        },
+        JSON.stringify({ badges: ['first-command'], seen }),
+      );
+      await page.reload();
+      await expectHydrated(page);
+      if (viewport.width < 768) await chip(page, 'About').click();
+      const line = details(page).getByText(/^cluster explored: \d+%/);
+      await expect(line).toHaveText(/^cluster explored: 100%\s+get badges$/);
+      if (viewport.width < 768) {
+        const counter = details(page).getByText(/^\d+ \/ \d+$/);
+        const pages = Number((await counter.textContent())?.split(' / ')[1] ?? 1);
+        for (let at = 2; at <= pages; at += 1) {
+          await details(page).getByRole('button', { name: 'Next' }).click();
+          await expect(counter).toHaveText(`${String(at)} / ${String(pages)}`);
+        }
+        await expectTappable(details(page), 'get badges');
+      }
+      await details(page).getByRole('link', { name: 'get badges', exact: true }).press('Enter');
+      await expect(details(page).getByRole('heading', { name: 'Badges' })).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+      await fadesDone(page);
+      await expectNoSeriousA11yViolations(page);
+    });
+  }
+
+  test('delete badges --all clears the badges and the explored line, and a reload keeps it (#258)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('./');
+    await page.evaluate(() => {
+      localStorage.setItem(
+        'roarceus.game.v1',
+        JSON.stringify({ badges: ['first-command', 'all-nodes'], seen: ['node/northeastern'] }),
+      );
+    });
+    await page.reload();
+    await expectHydrated(page);
+    await expect(details(page).getByText(/^cluster explored: [1-9]\d*%/)).toBeVisible();
+    await type(page, 'kubectl delete badges --all');
+    await expect(log(page).getByText('badge "all-nodes" deleted', { exact: true })).toBeVisible();
+    expect(
+      indexOfGroup(await lines(page), ['badge "first-command" deleted', 'badge "all-nodes" deleted']),
+    ).toBeGreaterThan(-1);
+    expect(await lines(page)).not.toContain(UNLOCKED);
+    await expect(details(page).getByText(/^cluster explored: 0%/)).toBeVisible();
+
+    await page.reload();
+    await expectHydrated(page);
+    expect(await page.evaluate(() => localStorage.getItem('roarceus.game.v1'))).toBe(
+      JSON.stringify({ badges: [], seen: [] }),
+    );
+    await expect(details(page).getByText(/^cluster explored: 0%/)).toBeVisible();
+    await type(page, 'kubectl get badges');
+    await expect(badgeStatus(page, 'all-nodes')).toHaveText('Locked');
+    await fadesDone(page);
+    await expectNoSeriousA11yViolations(page);
+  });
+
   test('works when storage throws, and stores nothing', async ({ page }) => {
     await page.addInitScript(() => {
       const fail = () => {
@@ -992,5 +1118,66 @@ test.describe('easter eggs @dashboard', () => {
     await expectNoHorizontalOverflow(page);
     await fadesDone(page);
     await expectNoSeriousA11yViolations(page);
+  });
+});
+
+test.describe('inside a pod @dashboard', () => {
+  test.use({ webgl: false });
+  test.skip(
+    () => !test.info().project.name.endsWith('-1280'),
+    'phones have no command input, so one desktop project per engine types these',
+  );
+  const crumbs = (page: Page) => page.getByRole('navigation', { name: 'Where you are' });
+
+  test('stays for a typo, the pipe error, and a typo mid-heal; prints the secret as kubectl does (#259)', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('./');
+    await expectHydrated(page);
+    await type(page, 'kubectl exec -it asktrace -- sh');
+    await expect(crumbs(page)).toContainText('pod/asktrace');
+    const container = details(page).getByText(/^describe pod\/asktrace\s+container main$/);
+    await expect(container).toBeVisible();
+
+    await type(page, 'kubectl gte pods');
+    await expect(log(page).getByText('error: unknown command "gte pods"', { exact: true })).toBeVisible();
+    await type(page, 'kubectl get secret/asktrace-story | base64 -d');
+    await expect(
+      log(page).getByText(
+        "error: the only pipe here is kubectl get secret asktrace-story -o jsonpath='{.data.story}' | base64 -d",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(crumbs(page)).toContainText('pod/asktrace');
+    await expect(container).toBeVisible();
+
+    await type(page, 'kubectl get secret asktrace-story');
+    const table = log(page).getByRole('table', { name: 'kubectl get secret asktrace-story' });
+    await expect(table.getByRole('columnheader')).toHaveText(['NAME', 'TYPE', 'DATA', 'AGE']);
+    await expect(table.getByRole('row', { name: /asktrace-story\s+Opaque\s+1/ })).toBeVisible();
+    await expect(details(page).getByText('get secret asktrace-story', { exact: true })).toBeVisible();
+
+    // Review Focus 1: a typo while delete pod heals keeps the pod, and the heal finishes.
+    await type(page, 'kubectl delete pod asktrace');
+    await expect.poll(() => phaseOf(page, 'asktrace')).toBe('Terminating');
+    await type(page, 'kubectl nope');
+    await expect(crumbs(page)).toContainText('pod/asktrace');
+    await expect.poll(() => phaseOf(page, 'asktrace'), { timeout: 10_000 }).toBe('Running');
+    await expect(crumbs(page)).toContainText('pod/asktrace');
+    await fadesDone(page);
+    await expectNoSeriousA11yViolations(page);
+  });
+
+  test("leaves the pod for the top bar's Contact button, as the crumbs do (#259)", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('./');
+    await expectHydrated(page);
+    await type(page, 'kubectl exec -it asktrace -- sh');
+    await expect(crumbs(page)).toContainText('pod/asktrace');
+    await page.getByRole('banner').getByRole('link', { name: 'Contact', exact: true }).click();
+    await expect(crumbs(page)).toBeHidden();
+    await expect(log(page).getByText('$ kubectl apply -f contact.yaml', { exact: true })).toBeVisible();
   });
 });

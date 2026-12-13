@@ -4,9 +4,11 @@ _Last updated: 2026-12-13_
 
 ## Current stage
 
-**Stage 7 (Hardening, 1.0.0): planning (#262).** Design approved 2026-12-13
-([`plans/stage-7-design.md`](plans/stage-7-design.md)); the plan ([`plans/stage-7.md`](plans/stage-7.md),
-issues #263 to #268) approved 2026-12-13, run natively. Next: Task 1 (#257 to #261) once this PR merges.
+**Stage 7 (Hardening, 1.0.0): Task 1 of 7 in progress.** Design and plan approved 2026-12-13 and
+merged in #269 (0edb6b89, closed #262): [`plans/stage-7-design.md`](plans/stage-7-design.md),
+[`plans/stage-7.md`](plans/stage-7.md), run natively. Task 1 passed 500 lines, so it ships in two PRs:
+this one (#257 scale-down, #258 badges reset and link, #259 pod errors and kubectl formats), then
+#260 (`get ns`, corner text), #261 (`get deploy`), and ADR 0012. Issues #263 to #268 cover Tasks 4 to 7.
 
 **Stage 6 (Game layer): done and in production as v0.7.0** (#255 merged as 30eb3c3c, release PR #240
 merged as 6c75d995 on 2026-12-13). The sign-off (#255, #231) removed the `chaosMode` and `analytics`
@@ -38,8 +40,7 @@ flags, so the game and GoatCounter ship in production. Milestone closed 2026-12-
 
 ## Next steps
 
-1. Stage 7 (hardening, 1.0.0): approve the design and plan (`plans/stage-7-design.md`,
-   `plans/stage-7.md`). Issues, all designed: #235 (low-fps fallback), #256 (Self-heal heals what
+1. Stage 7 (hardening, 1.0.0), per `plans/stage-7.md`. Issues, all designed: #235 (low-fps fallback), #256 (Self-heal heals what
    Break something broke), and one batched PR for #257 (scale-down animation), #258 (badges link at
    100% and `kubectl delete badges --all`), #259 (errors keep you in the pod; real secret formats),
    #260 (`get namespaces`; the corner says `namespace: projects`), #261 (`get deployments`).
@@ -121,6 +122,10 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   unlock lines ride in `result.after` and `Entry.unlocked`. Every dashboard e2e test starts with empty
   storage, so its first command prints `badge unlocked: first command` under its output.
   `actAsync` doesn't wait for a run: a component test that needs one done uses `act(() => runCommand())`.
+  Pods (#259): only a result with `leave` (`exit`, so Esc) or a run with `{ leave: true }` (the
+  crumbs' and the top bar Contact's `data-leave`, the ConfigMap's skill chips) leaves a pod; `nextPod` keeps it for anything
+  else. Scale-down (#257) takes each clone down for 600 ms. Phones have no command input, so typed
+  game and pod e2e cases run at 1280 only.
   Easter eggs (#229): only their verb names sit in `run.ts`; the game chunk's `egg(cmd)` decides,
   and `?run=get secrets` runs one (`get` is read-only). An egg sets `result.egg`, sends no packet.
   GoatCounter (#230): `BaseLayout` renders `PageView.astro` on every page but `/`, whose island sends

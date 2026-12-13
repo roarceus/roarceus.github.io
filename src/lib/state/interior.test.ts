@@ -40,12 +40,32 @@ describe('the terminal inside a pod (#106)', () => {
     }
   });
 
-  it('leaves with exit and with any other command', async () => {
-    for (const line of ['exit', 'get nodes', 'nope', 'get pods |']) {
-      $insidePod.set('asktrace');
+  it('stays for every other result: errors, eggs, other commands, a game command (#259)', async () => {
+    await runCommand('kubectl exec -it asktrace -- sh', 'input');
+    for (const line of [
+      'get "x',
+      'nope',
+      'get hello',
+      'describe anything hello',
+      'get secret/asktrace-story | base64 -d',
+      'sudo',
+      'delete badges',
+    ]) {
       await runCommand(line, 'input');
-      expect($insidePod.get()).toBeUndefined();
+      expect($insidePod.get(), line).toBe('asktrace');
+      expect($panel.get()?.target, line).toMatchObject({ kind: 'interior' });
     }
+    await runCommand('get nodes', 'input');
+    expect($insidePod.get()).toBe('asktrace');
+  });
+
+  it('leaves with exit, and with a breadcrumb run (#259)', async () => {
+    $insidePod.set('asktrace');
+    await runCommand('exit', 'input');
+    expect($insidePod.get()).toBeUndefined();
+    $insidePod.set('asktrace');
+    await runCommand('kubectl cluster-info', 'link', { leave: true });
+    expect($insidePod.get()).toBeUndefined();
   });
 
   it('leaves with Esc as exit does, showing the pod (#107)', async () => {

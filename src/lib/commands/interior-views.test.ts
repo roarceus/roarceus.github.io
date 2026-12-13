@@ -94,7 +94,10 @@ describe('the container view', () => {
 
 describe('the ConfigMap view', () => {
   it('shows the keys as YAML in blocks of six, then the skill chips', async () => {
-    for (const line of ['get configmap', 'get cm asktrace-config -o yaml']) {
+    for (const line of [
+      'get configmap asktrace-config -o yaml',
+      'kubectl get configmap asktrace-config -o yaml',
+    ]) {
       expect(viewOf(await inside(line))).toEqual({
         part: 'configmap',
         pod: 'asktrace',
@@ -121,6 +124,7 @@ describe('the ConfigMap view', () => {
           {
             kind: 'runs',
             chips: true,
+            leave: true,
             items: ['go', 'python', 'kafka', 'kubernetes', 'helm', 'gke', 'node.js'].map((skill) => ({
               label: `skill=${skill}`,
               run: `kubectl get pods -l skill=${skill}`,
@@ -132,9 +136,22 @@ describe('the ConfigMap view', () => {
   });
 });
 
+describe('the eyebrow names the command that opened the view (#259)', () => {
+  it.each([
+    ['get secret/asktrace-story', 'kubectl get secret/asktrace-story'],
+    ['kubectl get secret asktrace-story', 'kubectl get secret asktrace-story'],
+    ['k get secret asktrace-story -o yaml', 'kubectl get secret asktrace-story -o yaml'],
+    ['get cm', 'kubectl get cm'],
+    ['get svc asktrace', 'kubectl get svc asktrace'],
+    ['describe svc', 'kubectl describe svc'],
+  ])('%s', async (line, run) => {
+    expect(viewOf(await inside(line)).run).toBe(run);
+  });
+});
+
 describe('the Secret views', () => {
   it('shows the story base64-encoded, cut at 96 characters, with a Decode button', async () => {
-    const view = viewOf(await inside('get secret'));
+    const view = viewOf(await inside('get secret asktrace-story -o yaml'));
     expect(view).toMatchObject({
       part: 'secret',
       run: 'kubectl get secret asktrace-story -o yaml',
@@ -175,7 +192,7 @@ describe('the Secret views', () => {
 
 describe('the Service view', () => {
   it('lists a port per link, each opening outside', async () => {
-    for (const line of ['describe svc', 'get svc', 'describe service asktrace']) {
+    for (const line of ['describe svc asktrace', 'kubectl describe svc asktrace']) {
       expect(viewOf(await inside(line))).toEqual({
         part: 'service',
         pod: 'asktrace',

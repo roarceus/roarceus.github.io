@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import type { Step } from '@/lib/commands/types';
-import { emptyGame } from '@/lib/game/overlay';
+import { emptyGame, withGame } from '@/lib/game/overlay';
+import { scaleSteps } from '@/lib/game/steps';
 
 import { $game, $gameRoute, $liveSnapshot, play, resetGame, sequenceDone } from './game';
 import { $reducedMotion } from './motion';
@@ -183,6 +184,29 @@ describe('play', () => {
   });
 });
 
+describe('a print step that joins (#257)', () => {
+  it("adds its lines to the command's entry, announcing only them", async () => {
+    $terminal.setKey('entries', [
+      { id: 3, input: 'x', source: 'input', result: { kind: 'lines', lines: [{ text: 'a' }] } },
+    ]);
+    await play([{ kind: 'print', lines: [{ text: 'b' }], join: true }], 3);
+    expect($terminal.get().entries).toHaveLength(1);
+    expect($terminal.get().entries[0]?.result).toEqual({
+      kind: 'lines',
+      lines: [{ text: 'a' }, { text: 'b' }],
+    });
+    expect($terminal.get().announcement).toBe('b');
+  });
+
+  it('prints its own entry once the command entry is gone (cleared)', async () => {
+    $terminal.setKey('entries', []);
+    await play([{ kind: 'print', lines: [{ text: 'b' }], join: true }], 3);
+    expect($terminal.get().entries.map((entry) => entry.result)).toEqual([
+      { kind: 'lines', lines: [{ text: 'b' }] },
+    ]);
+  });
+});
+
 describe('play with reduced motion', () => {
   it('lands every step at once and sends no route', async () => {
     stubMedia(true);
@@ -191,6 +215,32 @@ describe('play with reduced motion', () => {
     await flush();
     expect(phaseOf('asktrace')).toBe('Running');
     expect($gameRoute.get()).toBeUndefined();
+    await done;
+  });
+
+  it('scales down with the same lines and final state, all at once (#257)', async () => {
+    stubMedia(true);
+    $game.set({ ...emptyGame(), replicas: { asktrace: 3 } });
+    const scaled = {
+      kind: 'lines',
+      lines: [{ text: 'deployment.apps/asktrace scaled to 1', tone: 'ok' }],
+    } as const;
+    $terminal.setKey('entries', [
+      { id: 7, input: 'scale', source: 'input', result: { ...scaled, lines: [...scaled.lines] } },
+    ]);
+    const done = play(scaleSteps(withGame(SNAPSHOT, $game.get()), 'asktrace', 1), 7);
+    await flush();
+    expect($game.get()).toEqual({ pods: {}, replicas: { asktrace: 1 } });
+    expect($terminal.get().entries.map((entry) => entry.result)).toEqual([
+      {
+        kind: 'lines',
+        lines: [
+          ...scaled.lines,
+          { text: 'pod "asktrace-r3" deleted', tone: 'warn' },
+          { text: 'pod "asktrace-r2" deleted', tone: 'warn' },
+        ],
+      },
+    ]);
     await done;
   });
 

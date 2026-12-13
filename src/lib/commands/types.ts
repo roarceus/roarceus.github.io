@@ -74,7 +74,7 @@ export type InteriorBlock =
   | { kind: 'prose'; text: string; rule?: true }
   | { kind: 'yaml'; text: string }
   | { kind: 'eyebrow'; text: string }
-  | { kind: 'runs'; items: { label: string; run: string }[]; primary?: true; chips?: true }
+  | { kind: 'runs'; items: { label: string; run: string }[]; primary?: true; chips?: true; leave?: true }
   | { kind: 'port'; name: string; href: string }
   | { kind: 'event'; when: string; type: string; reason: string; message: string };
 
@@ -104,26 +104,33 @@ export type Step =
   | { kind: 'wait'; ms: number }
   /** Skipped once the visitor's selection is no longer the one the play started with. */
   | { kind: 'select'; selection: Selection | undefined }
-  /** The final lines, as a new entry with no echo. */
-  | { kind: 'print'; lines: Line[] };
+  /**
+   * The final lines, as a new entry with no echo; `join` adds them under the command's own output
+   * instead (scale-down's one line per replica, #257), or a new entry once that one is gone.
+   */
+  | { kind: 'print'; lines: Line[]; join?: true };
 
 /**
  * What every result may add (#106): `pod` is the pod the terminal is inside after it (the interior
  * commands set it; anything else leaves), `echo` replaces the line echoed after `$ ` (`decode`), and
- * `view` is the interior panel view it opens (#107). `left` is the pod `exit` leaves, which it shows.
+ * `view` is the interior panel view it opens (#107). `left` is the pod `exit` leaves, which it shows;
+ * `leave` marks a result that leaves the pod (`exit`, #259): nothing else does.
  * `game` is a game command's sequence (Stage 6, design §3), which plays after the result prints; a
  * first `select` step also opens that object's panel. `after` prints under the output, in the same
  * entry: `get badges`' footer and badge unlock lines (stage-6 design §6.1). `egg` marks an easter egg,
- * which unlocks its badge (Task 7).
+ * which unlocks its badge (Task 7). `reset` asks `run.ts` to clear the badges and the explored list
+ * (`delete badges --all`, #258).
  */
 interface ResultBase {
   pod?: string | undefined;
   echo?: string;
   view?: InteriorView;
   left?: string;
+  leave?: true;
   game?: Step[];
   after?: Line[];
   egg?: true;
+  reset?: true;
 }
 
 export type CommandResult = ResultBase &

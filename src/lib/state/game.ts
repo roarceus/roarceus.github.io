@@ -8,7 +8,15 @@ import { $reducedMotion } from './motion';
 import { $panel } from './panel';
 import { $selection } from './selection';
 import { $snapshot } from './snapshot-loader';
-import { announce, appendEntry, cancelAnnounce, newEntryId, summarize, type Entry } from './terminal';
+import {
+  $terminal,
+  announce,
+  appendEntry,
+  cancelAnnounce,
+  newEntryId,
+  summarize,
+  type Entry,
+} from './terminal';
 
 /**
  * The game's state and its sequencer (design §3, ADR 0011). A sequence plays outside the run queue, so
@@ -66,7 +74,19 @@ function wait(ms: number): Promise<void> {
 const same = (a: PanelTarget | undefined, b: Selection | undefined) =>
   a?.kind === b?.kind && (a !== undefined && 'name' in a ? a.name : undefined) === b?.name;
 
-function apply(step: Exclude<Step, { kind: 'wait' | 'select' }>): void {
+/** Adds `lines` under the output of entry `id`; false when it's gone (cleared) or isn't lines. */
+function join(id: number | undefined, lines: Step & { kind: 'print' }): boolean {
+  const { entries } = $terminal.get();
+  const at = entries.findIndex((each) => each.id === id);
+  const entry = entries[at];
+  if (entry?.result.kind !== 'lines') return false;
+  const result = { ...entry.result, lines: [...entry.result.lines, ...lines.lines] };
+  $terminal.setKey('entries', entries.with(at, { ...entry, result }));
+  announce(lines.lines.map(({ text }) => text).join(' '));
+  return true;
+}
+
+function apply(step: Exclude<Step, { kind: 'wait' | 'select' }>, entryId?: number): void {
   switch (step.kind) {
     case 'phase':
       setPod(step.slug, { phase: step.phase });
@@ -90,6 +110,7 @@ function apply(step: Exclude<Step, { kind: 'wait' | 'select' }>): void {
       if (!$reducedMotion.get()) $gameRoute.set({ id: ++routeId, route: step.route });
       return;
     case 'print': {
+      if (step.join && join(entryId, step)) return;
       const entry: Entry = {
         id: newEntryId(),
         input: '',
@@ -124,7 +145,7 @@ async function sequence(steps: readonly Step[], started: number, entry?: number)
         panel = $panel.get();
         $selection.set(step.selection);
         selected = step.selection;
-      } else apply(step);
+      } else apply(step, entry);
     }
   } finally {
     stop();

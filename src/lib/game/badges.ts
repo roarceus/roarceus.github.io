@@ -10,6 +10,23 @@ export type BadgeName = 'first-command' | 'all-nodes' | 'survived-chaos' | 'east
 /** What `get` takes for the badges (design §6.1), lowercased: `badges`, `badge`, and `badges.game`. */
 export const BADGE_TYPES: ReadonlySet<string> = new Set(['badges', 'badge', 'badges.game']);
 
+/**
+ * `delete badges --all` (#258), read the way `delete` reads its target: `badges`, or `badges/<name>`.
+ * `run.ts` asks it before the run (a reset earns nothing); `--all=true` counts, as in kubectl.
+ */
+export function resetsBadges({
+  verb,
+  args,
+  flags,
+}: {
+  verb?: string | undefined;
+  args: string[];
+  flags: Record<string, string | true>;
+}): boolean {
+  const all = flags.all === true || flags.all === 'true';
+  return verb === 'delete' && all && BADGE_TYPES.has((args[0] ?? '').split('/')[0]?.toLowerCase() ?? '');
+}
+
 /** What a visitor has earned and which details they've opened, as stored (design §6.3). */
 export interface Progress {
   badges: BadgeName[];

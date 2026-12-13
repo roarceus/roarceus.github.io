@@ -5,6 +5,7 @@ import { SNAPSHOT } from '@/lib/commands/fixtures';
 import { $game, resetGame } from './game';
 import { $panel } from './panel';
 import { runCommand, setRunContext } from './run';
+import { $insidePod } from './scene';
 import { $selection } from './selection';
 import { $snapshot } from './snapshot-loader';
 import { $terminal } from './terminal';
@@ -103,5 +104,51 @@ describe('delete pod (#152)', () => {
     await vi.advanceTimersByTimeAsync(10_000);
     expect($game.get()).toEqual({ pods: {}, replicas: {} });
     expect(entries().map((entry) => entry.input)).toEqual(['delete pod asktrace']);
+  });
+});
+
+describe('scale down (#257)', () => {
+  it('scales 1 to 3, then at once 3 to 1: the newest go first and none stays Terminating', async () => {
+    void runCommand('scale deploy/asktrace --replicas=3', 'input');
+    const down = runCommand('scale deploy/asktrace --replicas=1', 'input');
+    await vi.advanceTimersByTimeAsync(20_000);
+    await down;
+    expect($game.get().replicas.asktrace).toBe(1);
+    expect(Object.keys($game.get().pods).filter((slug) => slug.startsWith('asktrace-r'))).toEqual([]);
+    // Under the second scale's own output, in its entry, not in blocks of their own.
+    expect(entries()).toHaveLength(2);
+    expect(texts(1)).toEqual([
+      'deployment.apps/asktrace scaled to 1',
+      'pod "asktrace-r3" deleted',
+      'pod "asktrace-r2" deleted',
+    ]);
+  });
+
+  it('shows the replica Terminating and shrunk before it goes', async () => {
+    await runCommand('scale deploy/asktrace --replicas=2', 'input');
+    await vi.advanceTimersByTimeAsync(20_000);
+    await runCommand('scale deploy/asktrace --replicas=1', 'input');
+    await vi.advanceTimersByTimeAsync(3 * 420 + 100);
+    expect($game.get().pods['asktrace-r2']).toEqual({ phase: 'Terminating', size: 0.05 });
+    expect($game.get().replicas.asktrace).toBe(2);
+    await vi.advanceTimersByTimeAsync(600);
+    expect($game.get().replicas.asktrace).toBe(1);
+    expect($game.get().pods['asktrace-r2']).toBeUndefined();
+  });
+});
+
+describe('inside a pod during a game sequence (#259, Review Focus 1)', () => {
+  it('keeps the pod for a typo mid-heal, and the sequence finishes', async () => {
+    $insidePod.set(undefined);
+    await runCommand('kubectl exec -it asktrace -- sh', 'input');
+    await runCommand('delete pod asktrace', 'input');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(phase()).toBe('Terminating');
+    await runCommand('kubectl gte pods', 'input');
+    expect($insidePod.get()).toBe('asktrace');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(phase()).toBe('Running');
+    expect($insidePod.get()).toBe('asktrace');
+    $insidePod.set(undefined);
   });
 });

@@ -112,3 +112,43 @@ describe('badges in runs (design §6.1)', () => {
     expect(t.$panel.get()?.target).toEqual({ kind: 'badges' });
   });
 });
+
+describe('delete badges --all (#258)', () => {
+  it('clears the badges and the explored list, prints no unlock line, and a reload keeps it', async () => {
+    const t = await fresh({ badges: ['first-command', 'all-nodes'], seen: ['node:northeastern'] });
+    await t.runCommand('kubectl delete badges --all', 'input');
+    expect(t.last()).toEqual({
+      kind: 'lines',
+      lines: [
+        { text: 'badge "first-command" deleted', tone: 'warn' },
+        { text: 'badge "all-nodes" deleted', tone: 'warn' },
+      ],
+      reset: true,
+    });
+    expect(t.$progress.get()).toEqual({ badges: [], seen: [] });
+    expect(JSON.parse(t.stored() ?? '')).toEqual({ badges: [], seen: [] });
+    const reloaded = await fresh(JSON.parse(t.stored() ?? '') as object);
+    await reloaded.runCommand('kubectl get badges', 'input');
+    const table = reloaded.last();
+    expect(table?.kind === 'table' && table.after?.[0]?.text).toBe('cluster explored: 0%');
+  });
+
+  it('has nothing to delete as the first command: the run earns nothing', async () => {
+    const t = await fresh();
+    await t.runCommand('kubectl delete badges --all', 'input');
+    expect(t.last()).toEqual({ kind: 'lines', lines: [{ text: 'No resources found' }], reset: true });
+    expect(t.$progress.get()).toEqual({ badges: [], seen: [] });
+  });
+
+  it('earns first command for a delete badges without --all, which only prints the error', async () => {
+    const t = await fresh();
+    await t.runCommand('kubectl delete badges', 'input');
+    expect(t.$progress.get().badges).toEqual(['first-command']);
+  });
+
+  it('earns nothing for delete badges/<name> --all either', async () => {
+    const t = await fresh();
+    await t.runCommand('kubectl delete badges/x --all', 'input');
+    expect(t.last()).toEqual({ kind: 'lines', lines: [{ text: 'No resources found' }], reset: true });
+  });
+});

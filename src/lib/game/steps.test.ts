@@ -217,13 +217,44 @@ describe('scaleSteps', () => {
     expect(added).toEqual([4]);
   });
 
-  it('removes the newest clones at once, and changes nothing at the same count', () => {
-    const live = withGame(SNAPSHOT, { ...emptyGame(), replicas: { asktrace: 4 } });
-    expect(scaleSteps(live, 'asktrace', 2)).toEqual([
+  /** One replica going (#257): Terminating, a shrink, a wait, its removal, and its line. */
+  const going = (clone: string, left: number): Step[] => [
+    { kind: 'phase', slug: clone, phase: 'Terminating' },
+    { kind: 'size', slug: clone, size: 0.05 },
+    { kind: 'wait', ms: 600 },
+    { kind: 'replicas', slug: 'asktrace', count: left },
+    { kind: 'print', lines: [{ text: `pod "${clone}" deleted`, tone: 'warn' }], join: true },
+  ];
+
+  it('takes the newest replicas down one at a time, as delete pod does (#257)', () => {
+    const live = withGame(SNAPSHOT, { ...emptyGame(), replicas: { asktrace: 3 } });
+    expect(scaleSteps(live, 'asktrace', 1)).toEqual([
       ...request,
-      { kind: 'replicas', slug: 'asktrace', count: 2 },
       node,
+      ...going('asktrace-r3', 2),
+      ...going('asktrace-r2', 1),
     ]);
+  });
+
+  it('removes a replica still ContainerCreating the same way (Review Focus 2)', () => {
+    const live = withGame(SNAPSHOT, {
+      pods: { 'asktrace-r3': { phase: 'ContainerCreating', size: 1 } },
+      replicas: { asktrace: 3 },
+    });
+    const steps = scaleSteps(live, 'asktrace', 1);
+    expect(steps.filter((step) => step.kind === 'replicas').at(-1)).toEqual({
+      kind: 'replicas',
+      slug: 'asktrace',
+      count: 1,
+    });
+    expect(steps.flatMap((step) => (step.kind === 'phase' ? [step.slug] : []))).toEqual([
+      'asktrace-r3',
+      'asktrace-r2',
+    ]);
+  });
+
+  it('changes nothing at the same count', () => {
+    const live = withGame(SNAPSHOT, { ...emptyGame(), replicas: { asktrace: 4 } });
     expect(scaleSteps(live, 'asktrace', 4)).toEqual([...request, node]);
   });
 

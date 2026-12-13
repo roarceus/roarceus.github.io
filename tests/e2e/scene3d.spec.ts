@@ -1147,7 +1147,9 @@ test.describe('3D scene loader @dashboard', () => {
       expect(await movingFrames(page)).toBe(0);
     });
 
-    test('leaves by a crumb or any other command, for what that command shows', async ({ page }) => {
+    test('leaves by a crumb or exit, for what that command shows; other commands stay (#259)', async ({
+      page,
+    }) => {
       await drawn(page);
       await run(page, 'kubectl exec -it asktrace -- sh');
       await expect.poll(() => roomOf(page)).toBe('asktrace');
@@ -1159,7 +1161,12 @@ test.describe('3D scene loader @dashboard', () => {
       await expect.poll(async () => (await sceneState(page))?.selected).toBe('node:northeastern');
       await run(page, 'kubectl exec -it safehaven -- sh');
       await expect.poll(() => roomOf(page)).toBe('safehaven');
+      // Any other command, a typo included, keeps the room (#259); exit leaves.
       await run(page, 'kubectl get nodes');
+      await run(page, 'kubectl gte pods');
+      await expect(echo(page, 'kubectl gte pods')).toHaveCount(1);
+      expect(await roomOf(page)).toBe('safehaven');
+      await run(page, 'exit');
       await expect.poll(() => roomOf(page)).toBeUndefined();
       // The cluster is back, and its objects take clicks again.
       const pod = await screenOf(page, 'pod:asktrace');

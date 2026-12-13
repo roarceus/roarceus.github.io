@@ -169,6 +169,7 @@ function interiorBlock(block: InteriorBlock, index: number, base: string) {
               run={item.run}
               base={base}
               source="link"
+              leave={block.leave === true}
               className={block.chips ? chipLink : button(block.primary ? 'primary' : 'secondary', 'concept')}
             >
               {block.chips ? <span className={chipFace}>{item.label}</span> : item.label}
@@ -372,14 +373,14 @@ function listRows(view: PanelView, base: string) {
 }
 
 /**
- * The about view's last line (design §6.2): the explored percent and a link to `get badges`, which
- * 100% drops. Its row is there before hydration too (undefined), so it never shifts.
+ * The about view's last line (design §6.2): the explored percent and a link to `get badges`, at every
+ * percent, since phones can't type it (#258). Its row is there before hydration too (undefined), so it never shifts.
  */
 function ExploredLine({ percent, base }: { percent: number | undefined; base: string }) {
   return (
     <p className="flex min-h-11 items-center font-mono text-panel whitespace-pre text-text-muted desk:min-h-6">
       {percent !== undefined && `cluster explored: ${String(percent)}%`}
-      {percent !== undefined && percent < 100 && (
+      {percent !== undefined && (
         <>
           {'  '}
           <RunLink run="kubectl get badges" base={base} source="link" className={rowLink}>

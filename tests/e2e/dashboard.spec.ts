@@ -381,7 +381,7 @@ test.describe('terminal @dashboard', () => {
     await type('kubectl exec -it asktrace -- sh');
     await expect(shown('Defaulted container "main" in pod "asktrace"')).toBeVisible();
     await type('get configmap');
-    await expect(shown(/^configmap\/asktrace-config {2}\d+ keys$/)).toBeVisible();
+    await expect(log.getByRole('table', { name: 'get configmap' })).toContainText('asktrace-config');
     await type('decode asktrace');
     await expect(
       shown("$ kubectl get secret asktrace-story -o jsonpath='{.data.story}' | base64 -d"),

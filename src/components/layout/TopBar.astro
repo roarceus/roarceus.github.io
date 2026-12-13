@@ -26,6 +26,7 @@ interface Props {
 
 const { view = 'page', wide = false } = Astro.props;
 // On the dashboard, Contact opens the manifest in place (ADR 0005); it stays a link everywhere else.
+// It's navigation, like the crumbs, so it leaves a pod the terminal is in (#259).
 const contactRun = view === 'cluster' ? 'kubectl apply -f contact.yaml' : undefined;
 const { data: profile } = await getProfile();
 
@@ -102,6 +103,7 @@ const compact = 'max-sm:gap-1.5 max-sm:px-2.5';
           <a
             href={url('plain/#contact')}
             data-run={contactRun}
+            data-leave={contactRun === undefined ? undefined : ''}
             class:list={[button('primary', 'concept'), compact]}
           >
             Contact

@@ -35,7 +35,7 @@ const ALIASES: Record<string, string> = {
 };
 
 /** Flags that never take a value. */
-const BOOLEAN = new Set(['help', 'follow']);
+const BOOLEAN = new Set(['help', 'follow', 'all']);
 
 /**
  * Flags from untrusted input. `Object.fromEntries` defines each name as a plain own property (even

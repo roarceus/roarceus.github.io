@@ -130,3 +130,43 @@ describe('storage (design §6.3)', () => {
     expect($progress.get()).toEqual({ badges: [], seen: [] });
   });
 });
+
+describe('resetProgress (#258)', () => {
+  it('returns the held badges in catalog order, then empties memory and storage', async () => {
+    const stored = JSON.stringify({ badges: ['easter-egg', 'first-command'], seen: ['node:northeastern'] });
+    const { resetProgress, $progress, progress, stored: read } = await load(stored);
+    expect(progress().badges).toEqual(['easter-egg', 'first-command']);
+    expect(resetProgress()).toEqual(['first-command', 'easter-egg']);
+    expect($progress.get()).toEqual({ badges: [], seen: [] });
+    expect(JSON.parse(read() ?? '')).toEqual({ badges: [], seen: [] });
+    expect(resetProgress()).toEqual([]);
+  });
+
+  it('still clears memory when storage throws, with no console error (Review Focus 4)', async () => {
+    const { resetProgress, $progress, progress, storage } = await load(
+      JSON.stringify({ badges: ['first-command'], seen: [] }),
+    );
+    progress();
+    storage.setItem.mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    expect(resetProgress()).toEqual(['first-command']);
+    expect($progress.get()).toEqual({ badges: [], seen: [] });
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
+  it('keeps a reset made before the cluster loads, so stored badges never come back', async () => {
+    const { resetProgress, progress, $progress, storage } = await load(
+      JSON.stringify({ badges: ['first-command'], seen: [] }),
+    );
+    const { $snapshot } = await import('./snapshot-loader');
+    $snapshot.set({ status: 'loading', data: undefined });
+    storage.setItem.mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    resetProgress();
+    $snapshot.set({ status: 'ready', data: SNAPSHOT });
+    expect(progress()).toEqual({ badges: [], seen: [] });
+    expect($progress.get()).toEqual({ badges: [], seen: [] });
+  });
+});

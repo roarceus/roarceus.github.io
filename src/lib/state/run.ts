@@ -3,13 +3,13 @@ import { atom } from 'nanostores';
 import { panelEffect, type PanelEffect } from '@/lib/commands/effects';
 import { commandFor, execute } from '@/lib/commands/run';
 import type { CommandContext, CommandResult, Line } from '@/lib/commands/types';
-import { seenKey } from '@/lib/game/badges';
+import { resetsBadges, seenKey } from '@/lib/game/badges';
 import { parse, type ParsedCommand } from '@/lib/parser/parse';
 import type { SceneRequest } from '@/lib/scene/packets';
 
 import { $liveSnapshot, GAME_VERBS, gameGeneration, play, sequenceDone } from './game';
 import { $panel, $panelOpen, closePanel } from './panel';
-import { progress, recordRun } from './progress';
+import { progress, recordRun, resetProgress } from './progress';
 import { $homeView, $insidePod, $sceneFilter } from './scene';
 import { $selection } from './selection';
 import { $snapshot, snapshotSettled } from './snapshot-loader';
@@ -112,8 +112,8 @@ async function resultFor(
   // A game command waits for the sequence that plays, so two never fight over one pod (design §3).
   if (GAME_VERBS.has(parsed.command.verb ?? '')) await sequenceDone();
   // Running earns first-command before the command reads the badges, so `get badges` agrees with
-  // the line printed under it (design §6.1).
-  const unlocked = recordRun([], {});
+  // the line printed under it (design §6.1). Deleting the badges earns nothing (#258).
+  const unlocked = resetsBadges(parsed.command) ? [] : recordRun([], {});
   // A lazy chunk (YAML, the interior) can fail to load, offline or after a deploy: say so, as kubectl would.
   const result = await execute(parsed.command, {
     ...context,
@@ -169,16 +169,27 @@ function badgeLines(command: ParsedCommand | undefined, result: CommandResult, e
   });
 }
 
+/**
+ * The pod the terminal is in after `result` (#259): none once it leaves (`exit`, Esc, and the
+ * breadcrumb mark `leave`), the pod it enters, else where it was. An error, a typo, an egg, or a game
+ * command inside a pod keeps the visitor there.
+ */
+export function nextPod(current: string | undefined, result: CommandResult): string | undefined {
+  if (result.leave) return undefined;
+  return result.pod ?? current;
+}
+
 let queue = Promise.resolve();
 
 /**
  * Runs one line at a time, in order, so a line typed while `exec` loads its chunk runs inside the pod
- * (#106). Each run settles, so one failure can't stop the queue.
+ * (#106). Each run settles, so one failure can't stop the queue. `leave`: the run leaves the pod it is
+ * in, whatever it prints (the breadcrumb's buttons, #259).
  */
-export const runCommand = (input: string, source: RunSource): Promise<void> =>
-  (queue = queue.then(() => run(input, source)).catch(() => undefined));
+export const runCommand = (input: string, source: RunSource, { leave = false } = {}): Promise<void> =>
+  (queue = queue.then(() => run(input, source, leave)).catch(() => undefined));
 
-async function run(input: string, source: RunSource): Promise<void> {
+async function run(input: string, source: RunSource, leave: boolean): Promise<void> {
   const trimmed = input.trim();
   pushHistory(trimmed);
   const generation = gameGeneration();
@@ -191,10 +202,11 @@ async function run(input: string, source: RunSource): Promise<void> {
     clearTerminal();
     return;
   }
-  $insidePod.set(result.pod);
+  $insidePod.set(leave ? undefined : nextPod($insidePod.get(), result));
+  if (result.reset) resetProgress();
   const effect = command && panelEffect(command, result, $liveSnapshot.get());
-  // Unlock lines print after the command's own output, in its entry (design §6.1).
-  const unlocked = trimmed === '' ? [] : [...early, ...badgeLines(command, result, effect)];
+  // Unlock lines print after the command's own output, in its entry (design §6.1); none after a reset.
+  const unlocked = trimmed === '' || result.reset ? [] : [...early, ...badgeLines(command, result, effect)];
   const entry: Entry = {
     id: newEntryId(),
     input: result.echo ?? trimmed,
