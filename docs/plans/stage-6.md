@@ -351,7 +351,7 @@ hook"), `src/layouts/BaseLayout.astro` (page view), `astro.config.mjs` (CSP), RE
       resource; `count` builds `https://<code>.goatcounter.com/count?p=...&e=true` and does nothing
       with the flag off, in fixtures, or on a preview base path.
 - [x] **Step 2: Run, implement, run;** a static test checks the CSP gains only the GoatCounter origin.
-- [x] **Step 3: Commit** `feat(config): send goatcounter page views and command events`.
+- [x] **Step 3: Commit** `feat(config): send goatcounter page views and command events` (#254).
 
 ## Sub-stage 6g: sign-off
 

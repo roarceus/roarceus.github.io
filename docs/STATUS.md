@@ -4,7 +4,7 @@ _Last updated: 2026-12-12_
 
 ## Current stage
 
-**Stage 6 (Game layer, v0.7.0): 6a to 6e done; 6f in progress, Task 8 (#230, GoatCounter).** #232 merged
+**Stage 6 (Game layer, v0.7.0): 6a to 6f done; 6g in progress, Task 9 (#231, sign-off).** #232 merged
 the design ([`plans/stage-6-design.md`](plans/stage-6-design.md)) and the plan
 ([`plans/stage-6.md`](plans/stage-6.md)) and closed #226. First the WebKit settle flake (#233, a test
 PR outside the plan's tasks) merged as #234, and #237 worked around an empty `ubuntu.sources` on some
@@ -17,7 +17,8 @@ closed #154. Task 4 (`rollout restart`) merged as #248 and closed #155, which en
 two: #250 (the command, clones on the 2D map, the node panel after scaling) closed #153; #251 (3D
 clones, the panel's `scale to 3`, phone e2e) closed #249 and ended 6c. Task 6 (badges and cluster
 explored) merged as #252 and closed #228, which ended 6d. Task 7 (easter eggs)
-merged as #253 and closed #229, which ended 6e. This PR (GoatCounter) closes #230.
+merged as #253 and closed #229, which ended 6e. Task 8 (GoatCounter) merged as #254 and closed #230,
+which ended 6f. This PR (the sign-off) closes #231.
 Release-please opened #240 (0.7.0): it stays unmerged until the 6g sign-off.
 Everything ships behind `chaosMode` (off) until then.
 
@@ -49,8 +50,8 @@ as v0.5.0 (#201, ADR 0009, release PR #112). Flags: `fixtures` and `chaosMode`, 
 
 ## Next steps
 
-1. 6f: Task 8 (#230, GoatCounter, site code `roarceus`) in this PR. Then 6g (#231).
-2. Manual: hold release PR #240 (0.7.0) until 6g. Dependabot triage comes later.
+1. 6g: Task 9 (#231, sign-off) in this PR: remove `chaosMode` and `analytics`, budgets, axe, docs.
+2. Manual: release PR #240 (0.7.0) merges on my approval after this PR. Dependabot triage comes later.
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
 ## Decisions (2026-12-12)
