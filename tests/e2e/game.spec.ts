@@ -831,7 +831,8 @@ test('ships the game in production, without its test hook', async ({ page }) => 
   ).toHaveCount(1);
   // Every game command and the easter eggs run (design §4 and §7).
   await type(page, 'kubectl delete pod safehaven');
-  await expect(log(page).getByText('pod "safehaven" deleted', { exact: true })).toBeVisible();
+  // Reduced motion prints both groups at once; the final line is the last.
+  await expect(log(page).getByText(FINAL[2] ?? '', { exact: true })).toBeVisible();
   await type(page, 'sudo get pods');
   await expect(
     log(page).getByText(/^Error from server \(Forbidden\): sudo is not a verb here/),
