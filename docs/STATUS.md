@@ -10,7 +10,7 @@ issues #263 to #268) approved 2026-12-13, run natively. Next: Task 1 (#257 to #2
 
 **Stage 6 (Game layer): done and in production as v0.7.0** (#255 merged as 30eb3c3c, release PR #240
 merged as 6c75d995 on 2026-12-13). The sign-off (#255, #231) removed the `chaosMode` and `analytics`
-flags, so the game and GoatCounter ship in production. Plan: [`plans/stage-6.md`](plans/stage-6.md); design:
+flags, so the game and GoatCounter ship in production. Milestone closed 2026-12-13. Plan: [`plans/stage-6.md`](plans/stage-6.md); design:
 [`plans/stage-6-design.md`](plans/stage-6-design.md);
 [milestone](https://github.com/roarceus/roarceus.github.io/milestone/7). Flags: `fixtures` only (off).
 
