@@ -372,8 +372,8 @@ function listRows(view: PanelView, base: string) {
 }
 
 /**
- * The about view's last line (design §6.2): the explored percent and a link to
- * `get badges`, which 100% drops. Its row is there before hydration too (undefined), so it never shifts.
+ * The about view's last line (design §6.2): the explored percent and a link to `get badges`, which
+ * 100% drops. Its row is there before hydration too (undefined), so it never shifts.
  */
 function ExploredLine({ percent, base }: { percent: number | undefined; base: string }) {
   return (
@@ -488,8 +488,8 @@ function viewBlocks(view: PanelView, base: string, percent?: number) {
             </RunLink>
           ))}
         </div>,
-        // The concept's row: Step inside, then the game's `delete pod` and `scale to 3` (Stage 6). A pod with no node and a game clone have none. A wrapped row gets 10px so the 44px
-        // hit areas stay apart.
+        // The concept's row: Step inside, then the game's `delete pod` and `scale to 3` (Stage 6). A pod
+        // with no node and a game clone have none. A wrapped row gets 10px so the 44px hit areas stay apart.
         ...(view.step === undefined
           ? []
           : [
@@ -497,24 +497,22 @@ function viewBlocks(view: PanelView, base: string, percent?: number) {
                 <RunLink run={view.step} base={base} source="link" className={button('primary', 'concept')}>
                   Step inside
                 </RunLink>
-                <>
-                  <RunLink
-                    run={`kubectl delete pod ${view.name}`}
-                    base={base}
-                    source="link"
-                    className={button('secondary', 'concept')}
-                  >
-                    delete pod
-                  </RunLink>
-                  <RunLink
-                    run={`kubectl scale deploy/${view.name} --replicas=3`}
-                    base={base}
-                    source="link"
-                    className={button('secondary', 'concept')}
-                  >
-                    scale to 3
-                  </RunLink>
-                </>
+                <RunLink
+                  run={`kubectl delete pod ${view.name}`}
+                  base={base}
+                  source="link"
+                  className={button('secondary', 'concept')}
+                >
+                  delete pod
+                </RunLink>
+                <RunLink
+                  run={`kubectl scale deploy/${view.name} --replicas=3`}
+                  base={base}
+                  source="link"
+                  className={button('secondary', 'concept')}
+                >
+                  scale to 3
+                </RunLink>
               </div>,
             ]),
       ];
