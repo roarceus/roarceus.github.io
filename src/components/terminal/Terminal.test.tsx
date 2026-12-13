@@ -14,6 +14,9 @@ import { $terminal } from '@/lib/state/terminal';
 import { Terminal } from './Terminal';
 import { actAsync } from './test-utils';
 
+const count = vi.fn();
+vi.mock('@/lib/analytics/goatcounter', () => ({ count }));
+
 const BASE = '/pr-preview/pr-9/';
 const INITIAL: CommandResult = {
   kind: 'table',
@@ -75,6 +78,15 @@ async function type(input: HTMLInputElement, value: string, key = 'Enter', init:
 }
 
 describe('Terminal', () => {
+  it("sends the dashboard's page view once, as its path (#231)", async () => {
+    count.mockClear();
+    setup();
+    await vi.waitFor(() => {
+      expect(count).toHaveBeenCalledTimes(1);
+    });
+    expect(count).toHaveBeenCalledWith(BASE, { event: false });
+  });
+
   it('starts with the server-rendered table in a log that does not announce itself', () => {
     setup();
     const log = screen.getByRole('log', { name: 'Terminal output' });

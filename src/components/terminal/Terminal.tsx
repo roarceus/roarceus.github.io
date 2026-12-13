@@ -158,6 +158,15 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
     const pill = document.querySelector<HTMLElement>('[data-health-pill]');
     return pill ? startHealthPill(pill) : undefined;
   }, []);
+  // The dashboard's GoatCounter page view (design §8). Other pages send theirs from `PageView.astro`;
+  // one more module script on `/` made WebKit reveal it without its view transition (#231).
+  useEffect(() => {
+    void import('@/lib/analytics/goatcounter')
+      .then(({ count }) => {
+        count(location.pathname, { event: false });
+      })
+      .catch(() => undefined);
+  }, []);
   // Test-only: e2e sets and reads the game through `window.__game` (the fixtures build only).
   useEffect(() => (isEnabled('fixtures') ? startGameHook() : undefined), []);
   // The lazy 3D scene (stage-4 Tasks 6 and 7b): it loads only where it can run. Everyone else keeps the map.

@@ -72,6 +72,7 @@ const {
     </TopBar>
     <slot />
     <SiteFooter wide={wide} />
-    <PageView path={countPath} />
+    {/* The dashboard's island sends its own page view (Terminal.tsx, #231). */}
+    {view !== 'cluster' && <PageView path={countPath} />}
   </body>
 </html>
