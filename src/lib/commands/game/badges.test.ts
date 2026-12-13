@@ -112,6 +112,13 @@ describe('delete badges (#258)', () => {
     });
   });
 
+  it('takes --all=true, and gives badge/<name> the hint too', () => {
+    expect(del('kubectl delete badges --all=true')).toMatchObject({ kind: 'lines', reset: true });
+    expect(del('kubectl delete badge/first-command')).toMatchObject({
+      suggestion: 'kubectl delete badges --all',
+    });
+  });
+
   it('runs through the registry for badges, badge, and badges.game', async () => {
     for (const type of ['badges', 'badge', 'badges.game']) {
       expect(await exec(`kubectl delete ${type} --all`)).toMatchObject({ kind: 'lines', reset: true });

@@ -154,4 +154,19 @@ describe('resetProgress (#258)', () => {
     expect($progress.get()).toEqual({ badges: [], seen: [] });
     expect(console.error).not.toHaveBeenCalled();
   });
+
+  it('keeps a reset made before the cluster loads, so stored badges never come back', async () => {
+    const { resetProgress, progress, $progress, storage } = await load(
+      JSON.stringify({ badges: ['first-command'], seen: [] }),
+    );
+    const { $snapshot } = await import('./snapshot-loader');
+    $snapshot.set({ status: 'loading', data: undefined });
+    storage.setItem.mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    resetProgress();
+    $snapshot.set({ status: 'ready', data: SNAPSHOT });
+    expect(progress()).toEqual({ badges: [], seen: [] });
+    expect($progress.get()).toEqual({ badges: [], seen: [] });
+  });
 });

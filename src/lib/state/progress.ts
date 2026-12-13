@@ -71,6 +71,8 @@ export function resetProgress(): string[] {
   const empty: Progress = { badges: [], seen: [] };
   $progress.set(empty);
   write(empty);
+  // A reset before the cluster loaded must not have stale storage read in over it later.
+  loaded = true;
   return BADGES.flatMap(({ name }) => (held.has(name) ? [name] : []));
 }
 

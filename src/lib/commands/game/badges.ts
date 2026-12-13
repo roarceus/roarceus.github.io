@@ -1,4 +1,4 @@
-import { BADGES, BADGE_TYPES, explored } from '@/lib/game/badges';
+import { BADGES, BADGE_TYPES, explored, resetsBadges } from '@/lib/game/badges';
 import type { ParsedCommand } from '@/lib/parser/parse';
 
 import type { CommandResult, DataContext } from '../types';
@@ -13,9 +13,10 @@ export const isBadges = (type: string): boolean => BADGE_TYPES.has(type.toLowerC
  * kubectl's `No resources found`; `reset` has `run.ts` clear the badges and the explored list. Without
  * `--all` it's kubectl's error for no name; one badge by name isn't supported, so that gets the hint.
  */
-export function deleteBadges({ args, flags }: ParsedCommand, { progress }: DataContext): CommandResult {
-  if (flags.all !== true) {
-    return args.length > 1
+export function deleteBadges(cmd: ParsedCommand, { progress }: DataContext): CommandResult {
+  if (!resetsBadges(cmd)) {
+    // A name, as `badge <name>` or `badge/<name>`.
+    return cmd.args.length > 1 || (cmd.args[0] ?? '').includes('/')
       ? { kind: 'error', message: NO_NAME, suggestion: 'kubectl delete badges --all' }
       : { kind: 'error', message: NO_NAME };
   }

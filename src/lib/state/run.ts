@@ -3,7 +3,7 @@ import { atom } from 'nanostores';
 import { panelEffect, type PanelEffect } from '@/lib/commands/effects';
 import { commandFor, execute } from '@/lib/commands/run';
 import type { CommandContext, CommandResult, Line } from '@/lib/commands/types';
-import { BADGE_TYPES, seenKey } from '@/lib/game/badges';
+import { resetsBadges, seenKey } from '@/lib/game/badges';
 import { parse, type ParsedCommand } from '@/lib/parser/parse';
 import type { SceneRequest } from '@/lib/scene/packets';
 
@@ -113,9 +113,7 @@ async function resultFor(
   if (GAME_VERBS.has(parsed.command.verb ?? '')) await sequenceDone();
   // Running earns first-command before the command reads the badges, so `get badges` agrees with
   // the line printed under it (design §6.1). Deleting the badges earns nothing (#258).
-  const { verb, args, flags } = parsed.command;
-  const resets = verb === 'delete' && flags.all === true && BADGE_TYPES.has((args[0] ?? '').toLowerCase());
-  const unlocked = resets ? [] : recordRun([], {});
+  const unlocked = resetsBadges(parsed.command) ? [] : recordRun([], {});
   // A lazy chunk (YAML, the interior) can fail to load, offline or after a deploy: say so, as kubectl would.
   const result = await execute(parsed.command, {
     ...context,
