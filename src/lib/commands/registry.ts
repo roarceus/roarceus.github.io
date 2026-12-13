@@ -41,9 +41,11 @@ const gameCommands: Command[] = [
     run: async (cmd, ctx) => (await game()).deletePod(cmd, ctx),
     complete: (args, ctx) =>
       args.length === 1
-        ? ['pod']
+        ? ['pod', 'badges']
         : args.length === 2
-          ? (ctx.snapshot?.projects.map(({ slug }) => slug) ?? [])
+          ? BADGE_TYPES.has((args[0] ?? '').toLowerCase())
+            ? ['--all']
+            : (ctx.snapshot?.projects.map(({ slug }) => slug) ?? [])
           : [],
   },
   {

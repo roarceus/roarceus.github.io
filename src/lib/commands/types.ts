@@ -114,7 +114,8 @@ export type Step =
  * `game` is a game command's sequence (Stage 6, design §3), which plays after the result prints; a
  * first `select` step also opens that object's panel. `after` prints under the output, in the same
  * entry: `get badges`' footer and badge unlock lines (stage-6 design §6.1). `egg` marks an easter egg,
- * which unlocks its badge (Task 7).
+ * which unlocks its badge (Task 7). `reset` asks `run.ts` to clear the badges and the explored list
+ * (`delete badges --all`, #258).
  */
 interface ResultBase {
   pod?: string | undefined;
@@ -124,6 +125,7 @@ interface ResultBase {
   game?: Step[];
   after?: Line[];
   egg?: true;
+  reset?: true;
 }
 
 export type CommandResult = ResultBase &

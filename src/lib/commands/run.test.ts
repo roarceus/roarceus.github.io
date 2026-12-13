@@ -155,6 +155,11 @@ describe('completions', () => {
     ]);
   });
 
+  it('completes delete badges --all (#258)', () => {
+    expect(completions('kubectl delete b', c)).toEqual(['kubectl delete badges']);
+    expect(completions('kubectl delete badges ', c)).toEqual(['kubectl delete badges --all']);
+  });
+
   it('completes names only once data is loaded', () => {
     expect(completions('kubectl describe pod a', ctx({ snapshot: undefined }))).toEqual([]);
   });

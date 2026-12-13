@@ -64,10 +64,13 @@ describe('DetailPanel explored line (design §6.2)', () => {
     expect($terminal.get().history.at(-1)).toBe('kubectl get badges');
   });
 
-  it('reads 100% alone at the end', () => {
+  it('keeps the get badges link at 0% and at 100% (#258)', () => {
+    showAbout([]);
+    expect(explored()?.textContent).toBe('cluster explored: 0%  get badges');
+    cleanup();
     showAbout(KEYS);
-    expect(explored()?.textContent).toBe('cluster explored: 100%');
-    expect(screen.queryByRole('link', { name: 'get badges' })).toBeNull();
+    expect(explored()?.textContent).toBe('cluster explored: 100%  get badges');
+    expect(screen.getByRole('link', { name: 'get badges' })).toBeTruthy();
   });
 
   it('shows the badges list view', () => {

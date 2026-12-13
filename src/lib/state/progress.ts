@@ -2,6 +2,7 @@ import { atom, onMount } from 'nanostores';
 
 import type { Line } from '@/lib/commands/types';
 import {
+  BADGES,
   earned,
   exploredKeys,
   parseProgress,
@@ -57,6 +58,20 @@ onMount($progress, () => $snapshot.subscribe(() => void ready()));
 export function progress(): Progress {
   ready();
   return $progress.get();
+}
+
+/**
+ * `delete badges --all` (#258): clears the badges and the explored list, in memory and then in storage
+ * (a throw leaves storage as it was, and the visit starts over in memory). Returns the badges it held,
+ * in catalog order.
+ */
+export function resetProgress(): string[] {
+  ready();
+  const held = new Set<string>($progress.get().badges);
+  const empty: Progress = { badges: [], seen: [] };
+  $progress.set(empty);
+  write(empty);
+  return BADGES.flatMap(({ name }) => (held.has(name) ? [name] : []));
 }
 
 /**
