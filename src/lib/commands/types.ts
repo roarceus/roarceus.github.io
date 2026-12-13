@@ -46,7 +46,7 @@ export type ListPanel =
   | 'certificates'
   | 'achievements'
   | 'updates'
-  /** `get badges` (Stage 6, with `chaosMode`). */
+  /** `get badges` (Stage 6). */
   | 'badges';
 
 /**
@@ -164,7 +164,7 @@ export interface CommandContext {
   now: Date;
   /** The pod the terminal is inside (`exec`), if any. */
   pod?: string | undefined;
-  /** Badges and seen keys (Stage 6, with `chaosMode`), for `get badges`. */
+  /** Badges and seen keys (Stage 6), for `get badges`. */
   progress?: Progress | undefined;
 }
 

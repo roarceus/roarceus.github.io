@@ -10,9 +10,8 @@ import { expect, test } from '../support/fixtures';
 import type { Page } from '@playwright/test';
 
 /**
- * Stage 6 game state (#241): the fixtures build turns on `chaosMode` and puts the game on
- * `window.__game`, so these set a pod's state straight away (the game commands come with Tasks 2 to 5)
- * and read it on the health pill and the 2D map. Phases are read from the DOM, never from pixels.
+ * Stage 6 game state (#241): the fixtures build puts the game on `window.__game`, so these set a
+ * pod's state straight away and read it on the health pill and the 2D map. Phases are read from the DOM, never from pixels.
  */
 
 type GameState = NonNullable<Window['__game']> extends { set: (state: infer S) => void } ? S : never;
@@ -810,39 +809,35 @@ test.describe('scale in 3D @dashboard', () => {
   });
 });
 
-test('has no game hook in production', async ({ page }) => {
+test('ships the game in production, without its test hook', async ({ page }) => {
   test.skip(!test.info().project.name.endsWith('-1280'), 'one desktop project per engine');
   await page.goto('./');
   await expectHydrated(page);
   await finishLoading(page);
   expect(await page.evaluate(() => typeof window.__game)).toBe('undefined');
-  // Without `chaosMode` the pill is fixed text and the game chips are hidden.
+  // The Stage 6 sign-off removed `chaosMode`: the game chips show, and the pod panel has its buttons.
   await expect(pill(page)).toHaveText('All pods healthy');
-  await expect(selfHeal(page)).toHaveCount(0);
-  // Nor is `delete` a command, and the pod panel has no delete pod or scale to 3 button.
+  await expect(selfHeal(page)).toHaveCount(1);
+  await expect(
+    page.getByRole('navigation', { name: 'Commands' }).getByRole('link', { name: /^Break something/ }),
+  ).toHaveCount(1);
   await type(page, 'kubectl describe pod safehaven');
   await expect(
     page.getByRole('region', { name: 'Details' }).getByRole('link', { name: 'delete pod', exact: true }),
-  ).toHaveCount(0);
+  ).toHaveCount(1);
   await expect(
     page.getByRole('region', { name: 'Details' }).getByRole('link', { name: 'scale to 3', exact: true }),
-  ).toHaveCount(0);
+  ).toHaveCount(1);
+  // Every game command and the easter eggs run (design §4 and §7).
   await type(page, 'kubectl delete pod safehaven');
-  await expect(
-    log(page).getByText('error: unknown command "delete pod safehaven"', { exact: true }),
-  ).toBeVisible(); // The Break something chip is hidden, and `chaos` is no command either.
-  await expect(
-    page.getByRole('navigation', { name: 'Commands' }).getByRole('link', { name: /^Break something/ }),
-  ).toHaveCount(0);
-  await type(page, 'kubectl chaos start');
-  await expect(log(page).getByText('error: unknown command "chaos start"', { exact: true })).toBeVisible();
-  await type(page, `kubectl rollout restart deploy/${SEEDED}`);
-  await expect(
-    log(page).getByText(`error: unknown command "rollout restart deploy/${SEEDED}"`, { exact: true }),
-  ).toBeVisible();
-  // Nor are the easter eggs (design §7).
+  // Reduced motion prints both groups at once; the final line is the last.
+  await expect(log(page).getByText(FINAL[2] ?? '', { exact: true })).toBeVisible();
   await type(page, 'sudo get pods');
-  await expect(log(page).getByText('error: unknown command "sudo get pods"', { exact: true })).toBeVisible();
+  await expect(
+    log(page).getByText(/^Error from server \(Forbidden\): sudo is not a verb here/),
+  ).toBeVisible();
+  await type(page, 'kubectl get badges');
+  await expect(log(page).getByRole('table', { name: /get badges/ })).toBeVisible();
 });
 
 const UNLOCKED = 'badge unlocked: first command';

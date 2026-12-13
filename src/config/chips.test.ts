@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { commandChips } from './chips';
 
 describe('commandChips', () => {
-  it("has the concept's ten chips in order once every feature is on", () => {
-    expect(commandChips(() => true).map(({ label, command }) => [label, command])).toEqual([
+  it("has the concept's ten chips in order", () => {
+    expect(commandChips().map(({ label, command }) => [label, command])).toEqual([
       ['About', 'cluster-info'],
       ['Experience', 'get nodes'],
       ['Projects', 'get pods -n projects'],
@@ -16,11 +16,5 @@ describe('commandChips', () => {
       ['Break something', 'chaos start'],
       ['Self-heal', 'delete pod safehaven'],
     ]);
-  });
-
-  it('hides the unbuilt ones behind their flags', () => {
-    const labels = (on: string[]) => commandChips((flag) => on.includes(flag)).map(({ label }) => label);
-    expect(labels([])).toHaveLength(8);
-    expect(labels(['chaosMode']).slice(8)).toEqual(['Break something', 'Self-heal']);
   });
 });

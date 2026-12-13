@@ -15,48 +15,30 @@ commands in the terminal, or switch to a plain, recruiter-friendly view.
 
 ## Status
 
-**Stage 5 (polish) is done and live as v0.6.0:** loading, error, and empty states, page and panel
-transitions, and a share card for every page. The home page is the 3D cluster dashboard from Stage 4,
-built from our concept (`docs/concepts/cluster-3d-concept.html`, the design from
+**Stage 6 (the game layer) is done and releases as v0.7.0** from release-please's PR; until it merges,
+v0.6.0 (Stage 5, polish) is live. The home page is the 3D cluster dashboard from Stage 4, built from
+our concept (`docs/concepts/cluster-3d-concept.html`, the design from
 [ADR 0007](docs/adr/0007-concept-is-the-design.md)); [ADR 0009](docs/adr/0009-cluster-on-by-default.md)
-turned it on in production. Stage 6 (the game layer) is in progress behind the `chaosMode` flag: its
-[design](docs/plans/stage-6-design.md) and [plan](docs/plans/stage-6.md) are approved, and game state is
-a runtime overlay on the snapshot ([ADR 0011](docs/adr/0011-game-state-overlay.md)) that the
-terminal, the panel, both maps, and the 3D scene all show. The first game command, `delete pod`, is in:
-the pod goes Terminating, the controller-manager and the scheduler recreate it, and it comes back
-Running (self-healing). In 3D its packets fly the request and each controller's hop in turn, and the
-pod panel shows a `delete pod` button after Step inside. `chaos start` (the Break something chip)
-puts a random pod on a Ready node in CrashLoopBackOff: it turns red and shakes, the health pill reads
-`1 pod failing`, and the hint links the `rollout restart` that will fix it (a tap runs it, phones included). `rollout restart deploy/<pod>`
-restarts the pod and its replicas, sends one packet through the controller-manager and the scheduler to
-the kubelet, and brings them back Running, which returns the pill to `All pods healthy`.
-`scale deploy/<pod> --replicas=1..4` adds replicas (`<pod>-r2` and up) on the pod's node, each after a
-packet through the scheduler to the kubelet, or removes the newest, then opens the node's panel; a
-node holds at most 12 pods, and a replica can't be entered. Replicas grow in on both the 2D map and the
-3D scene, and the pod panel's `scale to 3` button (after `delete pod`) runs it, phones included; a
-replica's panel is its pod's, without those buttons. On phones the window shows a game command's lines, not the pod panel it opens.
-Four badges unlock as you go (first command, viewing every node, a restart, an easter egg), each
-printing one line under the command that earned it. `get badges` lists them with the share of the
-cluster you've explored (every node, pod, certificate, and achievement, the updates, and a pod's
-insides), and the about view ends with that percent and a `get badges` link. Both are kept in
-`localStorage` (`roarceus.game.v1`); pod states reset on reload. Six easter eggs answer a few
-things a visitor might type that aren't kubectl, and the first one found earns its badge; none shows in
-`help` or Tab completion, and their lines are in the design's §7. Progress:
+turned it on in production. Stage 6 added the concept's four game commands, badges and cluster
+explored, six easter eggs, and GoatCounter page views and command events
+([design](docs/plans/stage-6-design.md), [plan](docs/plans/stage-6.md),
+[ADR 0011](docs/adr/0011-game-state-overlay.md)); see [The game](#the-game). Stage 7 (hardening, 1.0.0)
+is next. Progress:
 [`docs/STATUS.md`](docs/STATUS.md), the [project board](https://github.com/users/roarceus/projects/1), and the [changelog](CHANGELOG.md) (from
 v0.1.0).
 
-| Stage | Name                     | Version | Status      | What ships                                                                                                 |
-| ----- | ------------------------ | ------- | ----------- | ---------------------------------------------------------------------------------------------------------- |
-| 0     | Foundation               | 0.1.0   | Done        | Scaffold, quality gates, CI, PR previews, releases, placeholder page                                       |
-| 1     | Content and plain view   | 0.2.0   | Done        | Schema-validated content, plain portfolio, project pages, updates and RSS, contact form, SEO, sitemap, 404 |
-| 2     | Design system and layout | 0.3.0   | Done        | Tokens, components, top bar, shorter plain view, dashboard shell, mobile cluster mode                      |
-| 3     | Terminal engine          | 0.4.0   | Done        | `kubectl`-style commands, autocomplete, history, clickable output                                          |
-| 4     | 3D cluster               | 0.5.0   | Done        | 3D scene and 2D map of nodes and pods, boot sequence, pod interior, synced with the terminal               |
-| 5     | Polish                   | 0.6.0   | Done        | Transitions, loading, error, and empty states, a share card per page                                       |
-| 6     | Game layer               | 0.7.0   | In progress | The concept's delete, scale, chaos, and rollout; badges, cluster explored, easter eggs, GoatCounter events |
-| 7     | Hardening                | 1.0.0   | Planned     | Accessibility and performance passes, cross-browser checks, launch                                         |
-| 8     | Missions                 | 1.1.0   | Planned     | A guided 60-second tour, visitor rank (Intern to Cluster Admin), XP                                        |
-| 9     | Incidents                | 1.2.0   | Planned     | A timed incident mini-game, a hidden namespace, optional sound effects (off by default)                    |
+| Stage | Name                     | Version | Status  | What ships                                                                                                 |
+| ----- | ------------------------ | ------- | ------- | ---------------------------------------------------------------------------------------------------------- |
+| 0     | Foundation               | 0.1.0   | Done    | Scaffold, quality gates, CI, PR previews, releases, placeholder page                                       |
+| 1     | Content and plain view   | 0.2.0   | Done    | Schema-validated content, plain portfolio, project pages, updates and RSS, contact form, SEO, sitemap, 404 |
+| 2     | Design system and layout | 0.3.0   | Done    | Tokens, components, top bar, shorter plain view, dashboard shell, mobile cluster mode                      |
+| 3     | Terminal engine          | 0.4.0   | Done    | `kubectl`-style commands, autocomplete, history, clickable output                                          |
+| 4     | 3D cluster               | 0.5.0   | Done    | 3D scene and 2D map of nodes and pods, boot sequence, pod interior, synced with the terminal               |
+| 5     | Polish                   | 0.6.0   | Done    | Transitions, loading, error, and empty states, a share card per page                                       |
+| 6     | Game layer               | 0.7.0   | Done    | The concept's delete, scale, chaos, and rollout; badges, cluster explored, easter eggs, GoatCounter events |
+| 7     | Hardening                | 1.0.0   | Planned | Accessibility and performance passes, cross-browser checks, launch                                         |
+| 8     | Missions                 | 1.1.0   | Planned | A guided 60-second tour, visitor rank (Intern to Cluster Admin), XP                                        |
+| 9     | Incidents                | 1.2.0   | Planned | A timed incident mini-game, a hidden namespace, optional sound effects (off by default)                    |
 
 Stages and their scope: [SPEC §11](docs/SPEC.md). Stages 8 and 9 come after 1.0, each behind a feature
 flag until approved ([ADR 0002](docs/adr/0002-design-direction-tool-and-game.md)).
@@ -90,13 +72,14 @@ flag until approved ([ADR 0002](docs/adr/0002-design-direction-tool-and-game.md)
   all; `-o wide`, `-o yaml`, `-o name`, `-l skill=<name>`) in the concept's columns,
   `describe node|pod|certificate|achievement`, the control plane in `-n kube-system`, `top skills`,
   `logs updates -f`, `apply -f contact.yaml`, `port-forward github|linkedin`, `config use-context plain`,
-  `about` (or `cluster-info`), `version`, `help`, and `clear`. `kubectl` (or `k`) in front is optional.
+  `about` (or `cluster-info`), `version`, `help`, and `clear`, plus the game's `delete pod`,
+  `chaos start`, `rollout restart`, `scale`, and `get badges`. `kubectl` (or `k`) in front is optional.
   Errors read like kubectl's, with a "Did you mean this?" suggestion.
 - **Typing:** Tab completes commands, flags, and names; Up and Down walk the history; Ctrl+C and Ctrl+L
   work.
-- **Chips:** eight two-line chips (label and command) run the main views, `Step inside a pod` included.
-  `Break something` (`chaos start`) and `Self-heal` (`delete pod safehaven`) wait behind the
-  `chaosMode` flag until Stage 6 ships.
+- **Chips:** the concept's ten two-line chips (label and command) run the main views,
+  `Step inside a pod` included, and the game's `Break something` (`chaos start`) and `Self-heal`
+  (`delete pod safehaven`).
 - **Detail panel:** opens on the about panel (status, counts, and my GitHub and LinkedIn) and follows
   every `describe` with kubectl-style fields. Lists (`get nodes`, `get pods`, `top skills`,
   `get certificates`, `get achievements`, `logs updates`) open their own views, and each row runs its
@@ -105,6 +88,36 @@ flag until approved ([ADR 0002](docs/adr/0002-design-direction-tool-and-game.md)
   through views.
 - **Contact:** `apply -f contact.yaml`, or the top bar's Contact button, opens a contact form shaped like
   a YAML manifest in the detail panel. Errors and results print in the terminal.
+
+### The game
+
+Game state is a runtime overlay on the snapshot ([ADR 0011](docs/adr/0011-game-state-overlay.md)) that
+the terminal, the panel, both maps, and the 3D scene all show; pod states reset on reload.
+
+- **`delete pod <pod>`** (the Self-heal chip, or the pod panel's `delete pod` button): the pod goes
+  Terminating, the controller-manager and the scheduler recreate it, and it comes back Running
+  (self-healing). In 3D its packets fly the request and each controller's hop in turn.
+- **`chaos start`** (the Break something chip) puts a random pod on a Ready node in CrashLoopBackOff: it
+  turns red and shakes, the health pill reads `1 pod failing`, and the hint links the `rollout restart`
+  that will fix it (a tap runs it, phones included).
+- **`rollout restart deploy/<pod>`** restarts the pod and its replicas, sends one packet through the
+  controller-manager and the scheduler to the kubelet, and brings them back Running, which returns the
+  pill to `All pods healthy`.
+- **`scale deploy/<pod> --replicas=1..4`** adds replicas (`<pod>-r2` and up) on the pod's node, each
+  after a packet through the scheduler to the kubelet, or removes the newest, then opens the node's
+  panel. A node holds at most 12 pods, and a replica can't be entered. The pod panel's `scale to 3`
+  button runs it; a replica's panel is its pod's, without those buttons.
+- **Badges:** four unlock as you go (first command, viewing every node, a restart, an easter egg), each
+  printing one line under the command that earned it. `get badges` lists them with the share of the
+  cluster you've explored (every node, pod, certificate, and achievement, the updates, and a pod's
+  insides), and the about view ends with that percent and a `get badges` link. Both are kept in
+  `localStorage` (`roarceus.game.v1`).
+- **Easter eggs:** six answer a few things a visitor might type that aren't kubectl; none shows in
+  `help` or Tab completion, and their lines are in the design's §7.
+- **Phones:** the window shows a game command's lines, not the pod panel it opens.
+- **Analytics:** GoatCounter counts page views and each command as its verb and resource only (no
+  names, flags, or arguments), with no third-party script. Nothing is sent from previews, local builds,
+  or a browser opted out with `?count=off`.
 
 ### Inside a pod
 
@@ -208,8 +221,9 @@ flowchart LR
   island -->|WebGL2| scenechunk["Scene3D chunk<br/>three.js + scene code"]
   scenechunk -->|step inside| room["room chunk<br/>the pod's room in 3D"]
   island -->|exec| interior["interior chunk<br/>commands inside a pod"]
+  island -->|game command, egg| gamechunk["game chunk<br/>delete, chaos, rollout, scale, badges, eggs"]
   island -->|contact| contact["ContactManifest chunk<br/>the contact form"]
-  html -.->|analytics flag| goat["analytics chunk<br/>GoatCounter page view"]
+  html -.->|every page| goat["analytics chunk<br/>GoatCounter page view"]
   scenechunk -.->|no WebGL2, lost context, low fps| html
 ```
 
@@ -221,7 +235,7 @@ flowchart LR
   deep["?run= links<br/>Back / Forward"] --> run
   clicks["map and scene clicks<br/>top bar Contact"] --> run
   run --> parser["parser<br/>lib/parser"]
-  run -.->|analytics flag: verb and resource| goat["lib/analytics<br/>GoatCounter event"]
+  run -.->|verb and resource| goat["lib/analytics<br/>GoatCounter event"]
   parser --> registry["registry + commands<br/>lib/commands"]
   snapshot[("cluster.&lt;hash&gt;.json<br/>content snapshot")] -.->|loaded once| live["$liveSnapshot<br/>snapshot + game overlay"]
   game["game sequencer<br/>lib/state/game.ts"] -->|phases, replicas| live
@@ -257,16 +271,14 @@ Build the way a PR preview does: `BASE_PATH=/pr-preview/pr-0/ pnpm build` (Git B
 
 ### Feature flags
 
-Build-time flags live in `src/config/features.ts`, and production builds use their defaults. There
-are three, all off: `chaosMode` (the Stage 6 game, with the live health pill and the Break something
-and Self-heal chips), `analytics` (GoatCounter page views and command events), and `fixtures`
-(test-only pages and hooks). CI's second build is
-`fixtures,chaosMode`, so the `@dashboard` e2e sees the game, sets its state through the test-only
-`window.__game` hook, and the production e2e proves both stay off. The Stage 4 cluster flags were
-removed in Stage 5 once the dashboard shipped ([ADR 0009](docs/adr/0009-cluster-on-by-default.md)).
-Turn flags on for a local build with `PUBLIC_ENABLED_FLAGS=fixtures,chaosMode pnpm build`
-(PowerShell: `$env:PUBLIC_ENABLED_FLAGS='fixtures,chaosMode'`). The variable can only turn flags on,
-and an unknown flag name fails the build.
+Build-time flags live in `src/config/features.ts`, and production builds use their defaults. One
+remains, off: `fixtures` (test-only pages and hooks). CI's second build sets it, so the `@dashboard` e2e
+can set the game's state through the test-only `window.__game` hook. The Stage 4 cluster flags were
+removed in Stage 5 once the dashboard shipped ([ADR 0009](docs/adr/0009-cluster-on-by-default.md)), and
+Stage 6's `chaosMode` (the game) and `analytics` (GoatCounter) at its sign-off. New unfinished features
+go behind a new flag, off in production. Turn flags on for a local build with
+`PUBLIC_ENABLED_FLAGS=fixtures pnpm build` (PowerShell: `$env:PUBLIC_ENABLED_FLAGS='fixtures'`). The
+variable can only turn flags on, and an unknown flag name fails the build.
 
 ## Scripts
 
@@ -280,7 +292,7 @@ and an unknown flag name fails the build.
 | `pnpm depcruise`                           | Dependency direction (`lib/` free of UI code, React, Astro) and no cycles                                                                                                                                                                                                      |
 | `pnpm test` / `pnpm test:watch`            | Unit tests (Vitest), including the hardcoded root path check                                                                                                                                                                                                                   |
 | `pnpm test:coverage`                       | Unit tests with coverage thresholds (`src/lib` at least 90%, overall at least 80%)                                                                                                                                                                                             |
-| `pnpm test:e2e`                            | Playwright + axe on the built site; one engine: `--project="chromium-*"`; `@dashboard` specs need a `fixtures,chaosMode` build and `--grep @dashboard`                                                                                                                         |
+| `pnpm test:e2e`                            | Playwright + axe on the built site; one engine: `--project="chromium-*"`; `@dashboard` specs need a `fixtures` build and `--grep @dashboard`                                                                                                                                   |
 | `pnpm test:visual`                         | Visual regression (baselines revisited in Stage 7)                                                                                                                                                                                                                             |
 | `pnpm test:smoke`                          | Smoke tests against a deployed URL: `SMOKE_BASE_URL=https://roarceus.github.io/ pnpm test:smoke`                                                                                                                                                                               |
 | `pnpm lhci`                                | Lighthouse CI against `dist/` (the dashboard home, plain view, a project, updates, 404) with the mobile budgets                                                                                                                                                                |
@@ -351,16 +363,16 @@ flowchart LR
   tag --> deploy["deploy to gh-pages root"] --> smoke["smoke tests on production"]
 ```
 
-| Workflow        | Runs on             | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| --------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`        | PRs, `main`         | Format, lint, typecheck, knip, dependency rules, unit tests and coverage, `pnpm audit` (high, prod deps). Builds production, a second build with the test-only `fixtures` and the game's `chaosMode`, and both again under a preview base path. Checks the CSP of every built page (ADR 0004), the terminal data file (under 30 KB gzipped), and the JavaScript budgets in `.github/budgets.json` (island, dashboard startup, the lazy 3D scene, pod room, and game chunks, and production page scripts). Playwright and axe on Chromium, Firefox, and WebKit at desktop, tablet, and phone sizes: the production build, and the `@dashboard` specs on the `fixtures,chaosMode` build (any CSP violation fails a test). Lighthouse mobile budgets (performance at least 90; accessibility, best practices, and SEO at least 95) on the dashboard home, the plain view, a project page, updates, and the 404 page. Offline link check and dependency review. `ci-ok` passes only if all pass. |
-| `pr-title.yml`  | PRs                 | PR title is a Conventional Commit with an allowed type and scope, at most 72 characters (it becomes the squash commit). Adds `type:` and `area:` labels.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `preview.yml`   | PRs                 | Builds the production build under `/pr-preview/pr-<N>/`, deploys it to `gh-pages`, comments the URL, smoke-tests it, and removes it on close.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `release.yml`   | `main`, manual      | release-please (GitHub App token) keeps a release PR open; merging it tags, deploys production, and runs the tag's smoke tests. A manual run with a tag is a rollback.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `codeql.yml`    | PRs, `main`, weekly | CodeQL security and quality queries (JavaScript/TypeScript).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `scorecard.yml` | `main`, weekly      | OpenSSF Scorecard supply-chain checks (Security tab and badge).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `scheduled.yml` | weekly, quarterly   | Smoke tests, external links, and Lighthouse against production; a failure opens one `ops` issue that closes itself on recovery. Quarterly content-review issue.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `labels.yml`    | `main`, manual      | Syncs labels from `.github/labels.yml`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Workflow        | Runs on             | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| --------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`        | PRs, `main`         | Format, lint, typecheck, knip, dependency rules, unit tests and coverage, `pnpm audit` (high, prod deps). Builds production, a second build with the test-only `fixtures`, and both again under a preview base path. Checks the CSP of every built page (ADR 0004), the terminal data file (under 30 KB gzipped), and the JavaScript budgets in `.github/budgets.json` (island, dashboard startup, the lazy 3D scene, pod room, and game chunks, and production page scripts). Playwright and axe on Chromium, Firefox, and WebKit at desktop, tablet, and phone sizes: the production build, and the `@dashboard` specs on the `fixtures` build (any CSP violation fails a test). Lighthouse mobile budgets (performance at least 90; accessibility, best practices, and SEO at least 95) on the dashboard home, the plain view, a project page, updates, and the 404 page. Offline link check and dependency review. `ci-ok` passes only if all pass. |
+| `pr-title.yml`  | PRs                 | PR title is a Conventional Commit with an allowed type and scope, at most 72 characters (it becomes the squash commit). Adds `type:` and `area:` labels.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `preview.yml`   | PRs                 | Builds the production build under `/pr-preview/pr-<N>/`, deploys it to `gh-pages`, comments the URL, smoke-tests it, and removes it on close.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `release.yml`   | `main`, manual      | release-please (GitHub App token) keeps a release PR open; merging it tags, deploys production, and runs the tag's smoke tests. A manual run with a tag is a rollback.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `codeql.yml`    | PRs, `main`, weekly | CodeQL security and quality queries (JavaScript/TypeScript).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `scorecard.yml` | `main`, weekly      | OpenSSF Scorecard supply-chain checks (Security tab and badge).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `scheduled.yml` | weekly, quarterly   | Smoke tests, external links, and Lighthouse against production; a failure opens one `ops` issue that closes itself on recovery. Quarterly content-review issue.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `labels.yml`    | `main`, manual      | Syncs labels from `.github/labels.yml`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 Required status checks on `main`: **`ci-ok`** and **`validate`**. All actions are pinned to commit SHAs
 and every job declares least-privilege permissions.
@@ -389,7 +401,7 @@ These can't be automated from the repo; all are done for this repo except the up
 5. Pages: deploy from branch `gh-pages`, `/ (root)`. Environment `github-pages` allows `main` and `gh-pages`.
 6. Renovate GitHub App installed on this repo only.
 7. GoatCounter account with site code `roarceus` (https://roarceus.goatcounter.com), set in
-   `src/config/site.ts`. Counting ships behind the `analytics` flag. To stop counting my own visits in
+   `src/config/site.ts`. To stop counting my own visits in
    a browser, I open https://roarceus.github.io/?count=off once in it (`?count=on` undoes it).
 8. Still to do: an uptime monitor for https://roarceus.github.io/.
 

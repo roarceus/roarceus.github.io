@@ -3,9 +3,9 @@ import { site } from '@/config/site';
 
 /**
  * GoatCounter page views and command events (stage-6 design §8). No third-party script: each count is
- * one request to `site.analytics.endpoint`, so the CSP allows only that origin. Nothing is sent with the
- * `analytics` flag off, in the fixtures build, on a preview base path, off the production origin, or
- * from a browser I opted out with `?count=off`. Command events name themselves with `eventPath`
+ * one request to `site.analytics.endpoint`, so the CSP allows only that origin. Nothing is sent in the
+ * fixtures build, on a preview base path, off the production origin, or from a browser I opted out with
+ * `?count=off`. Command events name themselves with `eventPath`
  * (`events.ts`), which page views don't load.
  */
 
@@ -37,7 +37,6 @@ export function readOptOut(search: string): boolean {
 
 function allowed(): boolean {
   return (
-    isEnabled('analytics') &&
     !isEnabled('fixtures') &&
     import.meta.env.BASE_URL === '/' &&
     location.origin === site.url &&

@@ -186,7 +186,7 @@ test.describe('cluster dashboard @dashboard', () => {
       terminal.getByText(/^Kubernetes control plane is running at /).filter({ visible: true }),
     ).toBeVisible();
     const chips = terminal.getByRole('navigation', { name: 'Commands' }).getByRole('link');
-    // The concept's ten, in its order: this build turns on `chaosMode` (Stage 6), production shows eight.
+    // The concept's ten, in its order (the game's two since Stage 6).
     await expect(chips).toHaveText([
       /^About\s*kubectl cluster-info$/,
       /^Experience\s*kubectl get nodes$/,
@@ -818,7 +818,7 @@ test.describe('one-screen desktop @dashboard', () => {
     await expect(list).toBeHidden();
   });
 
-  // The concept's ten chips (this build has `chaosMode` on) make two rows at 1280 and 1024, as there.
+  // The concept's ten chips make two rows at 1280 and 1024, as there.
   for (const [width, height, rows] of [
     [1280, 800, 2],
     [1024, 700, 2],

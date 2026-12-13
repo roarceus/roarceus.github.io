@@ -1,8 +1,9 @@
 ---
 /**
  * One GoatCounter page view per page load (stage-6 design §8; page changes are full loads, ADR 0010).
- * BaseLayout renders this only with `analytics`, so with the flag off no page carries its script;
- * `count` still decides whether anything is sent (previews, fixtures, opt-out). A page whose URL may
+ * BaseLayout renders it on every page but the dashboard, whose island sends its page view instead: a
+ * module script on `/` made WebKit reveal it without its view transition (#231). `count` decides
+ * whether anything is sent (previews, fixtures, other origins, opt-out). A page whose URL may
  * hold typed text (the 404 page) passes a fixed `path`, so a mistyped address is never sent.
  */
 interface Props {

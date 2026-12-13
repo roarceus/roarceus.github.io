@@ -5,7 +5,7 @@ import { resolveFlags } from '@/lib/utils/flags';
  * stays `false` in production until approved; remove the flag once the feature is stable. Production
  * builds are these defaults: release builds never set `PUBLIC_ENABLED_FLAGS`, which can only turn more
  * flags on (CI's dashboard build adds `fixtures`). The Stage 4 cluster flags were removed in Stage 5
- * once the dashboard had shipped (ADR 0009).
+ * once the dashboard had shipped (ADR 0009), and Stage 6's `chaosMode` and `analytics` at its sign-off.
  */
 export const defaultFeatures = {
   /**
@@ -13,10 +13,6 @@ export const defaultFeatures = {
    * build only, never in previews or releases.
    */
   fixtures: false,
-  /** Chaos mode (Stage 6): off until it ships and I approve it. */
-  chaosMode: false,
-  /** GoatCounter page views and command events (Stage 6, design §8): off until I approve it. */
-  analytics: false,
 } as const satisfies Record<string, boolean>;
 
 export type FeatureFlag = keyof typeof defaultFeatures;

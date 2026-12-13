@@ -18,11 +18,8 @@ function run(input: string, snapshot: ClusterSnapshot = SNAPSHOT) {
 const READY_ONLY = 'error: only pods on Ready nodes can be recreated here';
 
 describe('delete pod', () => {
-  it('is an unknown command without chaosMode (off in tests, as in production)', async () => {
-    expect(await exec('kubectl delete pod asktrace')).toMatchObject({
-      kind: 'error',
-      message: 'error: unknown command "delete pod asktrace"',
-    });
+  it('runs through the registry, as in production', async () => {
+    expect(await exec('kubectl delete pod asktrace')).toEqual(run('kubectl delete pod asktrace'));
   });
 
   it('prints the first two lines and hands the sequence over', () => {

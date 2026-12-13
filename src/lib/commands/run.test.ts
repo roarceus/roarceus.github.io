@@ -127,7 +127,7 @@ describe('completions', () => {
     ['cl', ['clear', 'cluster-info']],
     ['get no', ['get nodes']],
     ['top s', ['top skills']],
-    ['kubectl de', ['kubectl describe', 'kubectl decode']],
+    ['kubectl de', ['kubectl describe', 'kubectl decode', 'kubectl delete']],
     ['k get no', ['k get nodes']],
     ['kubectl describe pod as', ['kubectl describe pod asktrace']],
     ['kubectl describe node m', ['kubectl describe node mastercontrol']],

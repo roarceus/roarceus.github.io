@@ -301,3 +301,67 @@ test.describe('accessibility of every page', () => {
     });
   }
 });
+
+// Stage 6 sign-off (#231): axe on `/` while a game sequence plays and once it ends, motion off and on,
+// at 320, 768, and 1280. The Self-heal chip (`delete pod safehaven`) runs it at every size. With motion
+// off the sequence ends at once, so that pass checks the end only. The 2D map draws here: software 3D
+// on CI's WebKit can hold new fades for longer than Terminating lasts (#233), and axe reads the DOM
+// (terminal, panel, pill, map), not the canvas. Phones show the lines in their window, so they are
+// read from the terminal's DOM with a CSS locator.
+const GAME_SIZES = [
+  { width: 320, height: 568 },
+  { width: 768, height: 1024 },
+  { width: 1280, height: 800 },
+];
+const DELETED = 'pod "safehaven" deleted';
+const HEALED = 'the controller recreated it: self-healing';
+const output = (page: Page) => page.locator('[aria-label="Terminal output"]');
+const selfHeal = (page: Page) =>
+  page.getByRole('navigation', { name: 'Commands' }).getByRole('link', { name: /^Self-heal/ });
+const phase = (page: Page) => page.locator('[data-cluster-map] [data-object="pod:safehaven"]:visible');
+
+test.describe('accessibility of the game on home', () => {
+  test.use({ webgl: false });
+  test.beforeEach(() => {
+    test.skip(
+      !test.info().project.name.endsWith('-1280'),
+      'sets its own viewports; runs in the 1280px project',
+    );
+  });
+
+  for (const viewport of GAME_SIZES) {
+    const size = `${String(viewport.width)}x${String(viewport.height)}`;
+
+    test(`home mid-sequence and after at ${size}, motion off and on`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.setViewportSize(viewport);
+      await page.goto('./');
+      await load(page, '', false);
+      await selfHeal(page).click();
+      await expect(output(page)).toContainText(HEALED);
+      await expect(phase(page)).toHaveAttribute('data-phase', 'running');
+      await settle(page);
+      await expectNoHorizontalOverflow(page);
+      await expectNoSeriousA11yViolations(page);
+
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.reload();
+      await load(page, '', true);
+      await motionOnHome(page);
+      await settle(page);
+      await selfHeal(page).click();
+      await expect(output(page)).toContainText(DELETED);
+      await expect(phase(page)).toHaveAttribute('data-phase', 'terminating');
+      // Mid-sequence: Terminating lasts its four packets, about 3.4 s; the fades end well before.
+      await settle(page);
+      await expect(output(page)).not.toContainText(HEALED);
+      await expectNoSeriousA11yViolations(page);
+
+      await expect(output(page)).toContainText(HEALED, { timeout: 15_000 });
+      await expect(phase(page)).toHaveAttribute('data-phase', 'running');
+      await settle(page);
+      await expectNoHorizontalOverflow(page);
+      await expectNoSeriousA11yViolations(page);
+    });
+  }
+});

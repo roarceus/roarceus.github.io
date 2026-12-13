@@ -46,7 +46,7 @@ const showList = (list: ListPanel, selection?: Selection): PanelEffect =>
 
 function getEffect(cmd: ParsedCommand, snapshot: ClusterSnapshot | undefined): PanelEffect | undefined {
   const plural = resourceOf(cmd.args[0] ?? '');
-  // `get badges` answers only with `chaosMode`; without it, it's an error and never gets here.
+  // `get badges` (Stage 6) opens the badges list.
   const list = BADGE_TYPES.has((cmd.args[0] ?? '').toLowerCase())
     ? 'badges'
     : plural === undefined

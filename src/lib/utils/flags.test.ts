@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { resolveFlags } from './flags';
 
-const DEFAULTS = { fixtures: false, chaosMode: false } as const;
+const DEFAULTS = { fixtures: false, extra: false } as const;
 
 describe('resolveFlags', () => {
   it.each([undefined, '', '  ', ','])('keeps the defaults for %j', (enabled) => {
@@ -12,11 +12,11 @@ describe('resolveFlags', () => {
   it('turns on the listed flags, ignoring spaces and empty entries', () => {
     expect(resolveFlags(DEFAULTS, ' fixtures , ')).toEqual({
       fixtures: true,
-      chaosMode: false,
+      extra: false,
     });
-    expect(resolveFlags(DEFAULTS, 'chaosMode,fixtures')).toEqual({
+    expect(resolveFlags(DEFAULTS, 'extra,fixtures')).toEqual({
       fixtures: true,
-      chaosMode: true,
+      extra: true,
     });
   });
 

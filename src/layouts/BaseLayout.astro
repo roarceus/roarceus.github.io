@@ -6,7 +6,6 @@ import SeoHead from '@/components/layout/SeoHead.astro';
 import SiteFooter from '@/components/layout/SiteFooter.astro';
 import TopBar from '@/components/layout/TopBar.astro';
 import { VIEW_TRANSITION_STYLE } from '@/components/layout/view-transition';
-import { isEnabled } from '@/config/features';
 import { site } from '@/config/site';
 import { url } from '@/lib/utils/url';
 
@@ -73,6 +72,8 @@ const {
     </TopBar>
     <slot />
     <SiteFooter wide={wide} />
-    {isEnabled('analytics') && <PageView path={countPath} />}
+    {/* `/` (the only `cluster` view) has the terminal island, which sends its page view (Terminal.tsx,
+    #231). A new `cluster` page without that island would need PageView back. */}
+    {view !== 'cluster' && <PageView path={countPath} />}
   </body>
 </html>

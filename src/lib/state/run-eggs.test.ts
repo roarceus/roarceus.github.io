@@ -1,14 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type * as Features from '@/config/features';
 import { ctx, SNAPSHOT } from '@/lib/commands/fixtures';
 import type { CommandResult } from '@/lib/commands/types';
-
-// Easter eggs exist only with `chaosMode` (Stage 6, design §7), so this file turns it on.
-vi.mock('@/config/features', async (load) => {
-  const actual = await load<typeof Features>();
-  return { ...actual, isEnabled: (flag: string) => flag === 'chaosMode' };
-});
 
 const FIRST = { text: 'badge unlocked: first command', tone: 'warn' };
 const EGG = { text: 'badge unlocked: found an easter egg', tone: 'warn' };

@@ -21,11 +21,10 @@ const notFound = (name: string) => ({
 });
 
 describe('rollout restart', () => {
-  it('is an unknown command without chaosMode (off in tests, as in production)', async () => {
-    expect(await exec('kubectl rollout restart deploy/asktrace')).toMatchObject({
-      kind: 'error',
-      message: 'error: unknown command "rollout restart deploy/asktrace"',
-    });
+  it('runs through the registry, as in production', async () => {
+    expect(await exec('kubectl rollout restart deploy/asktrace')).toEqual(
+      run('kubectl rollout restart deploy/asktrace'),
+    );
   });
 
   it('prints the first line and hands the sequence over', () => {

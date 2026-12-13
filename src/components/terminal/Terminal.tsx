@@ -153,10 +153,19 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
       for (const stop of stops) stop();
     };
   }, []);
-  // The top bar's health pill follows the game (#241); without `chaosMode` nothing can fail.
+  // The top bar's health pill follows the game (#241).
   useEffect(() => {
     const pill = document.querySelector<HTMLElement>('[data-health-pill]');
-    return pill && isEnabled('chaosMode') ? startHealthPill(pill) : undefined;
+    return pill ? startHealthPill(pill) : undefined;
+  }, []);
+  // The dashboard's GoatCounter page view (design §8). Other pages send theirs from `PageView.astro`;
+  // one more module script on `/` made WebKit reveal it without its view transition (#231).
+  useEffect(() => {
+    void import('@/lib/analytics/goatcounter')
+      .then(({ count }) => {
+        count(location.pathname, { event: false });
+      })
+      .catch(() => undefined);
   }, []);
   // Test-only: e2e sets and reads the game through `window.__game` (the fixtures build only).
   useEffect(() => (isEnabled('fixtures') ? startGameHook() : undefined), []);
