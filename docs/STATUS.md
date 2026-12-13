@@ -4,7 +4,7 @@ _Last updated: 2026-12-12_
 
 ## Current stage
 
-**Stage 6 (Game layer, v0.7.0): 6a to 6d done; 6e in progress, Task 7 (#229, easter eggs).** #232 merged
+**Stage 6 (Game layer, v0.7.0): 6a to 6e done; 6f in progress, Task 8 (#230, GoatCounter).** #232 merged
 the design ([`plans/stage-6-design.md`](plans/stage-6-design.md)) and the plan
 ([`plans/stage-6.md`](plans/stage-6.md)) and closed #226. First the WebKit settle flake (#233, a test
 PR outside the plan's tasks) merged as #234, and #237 worked around an empty `ubuntu.sources` on some
@@ -16,7 +16,8 @@ packets, the pod panel's button, e2e) closed #244. Task 3 (`chaos start`) merged
 closed #154. Task 4 (`rollout restart`) merged as #248 and closed #155, which ended 6b. Task 5 (`scale`) is split in
 two: #250 (the command, clones on the 2D map, the node panel after scaling) closed #153; #251 (3D
 clones, the panel's `scale to 3`, phone e2e) closed #249 and ended 6c. Task 6 (badges and cluster
-explored) merged as #252 and closed #228, which ended 6d. This PR (easter eggs) closes #229.
+explored) merged as #252 and closed #228, which ended 6d. Task 7 (easter eggs)
+merged as #253 and closed #229, which ended 6e. This PR (GoatCounter) closes #230.
 Release-please opened #240 (0.7.0): it stays unmerged until the 6g sign-off.
 Everything ships behind `chaosMode` (off) until then.
 
@@ -48,8 +49,7 @@ as v0.5.0 (#201, ADR 0009, release PR #112). Flags: `fixtures` and `chaosMode`, 
 
 ## Next steps
 
-1. 6e: Task 7 (#229, easter eggs) in this PR. Then 6f, Task 8 (#230, GoatCounter, site code
-   `roarceus`), and 6g (#231).
+1. 6f: Task 8 (#230, GoatCounter, site code `roarceus`) in this PR. Then 6g (#231).
 2. Manual: hold release PR #240 (0.7.0) until 6g. Dependabot triage comes later.
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
@@ -129,6 +129,10 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   `actAsync` doesn't wait for a run: a component test that needs one done uses `act(() => runCommand())`.
   Easter eggs (#229): only their verb names sit in `run.ts`; the game chunk's `egg(cmd)` decides,
   and `?run=get secrets` runs one (`get` is read-only). An egg sets `result.egg`, sends no packet.
+  GoatCounter (#230): `BaseLayout` renders `PageView.astro` only with `analytics`, so with the flag off
+  no page carries analytics code (a `<script>` that checked the flag at runtime cost plain 1 KB).
+  Page views load `goatcounter.ts` only; `eventPath` lives in `events.ts`, which `run.ts` loads per run.
+  `count` also sends nothing off `site.url`'s origin, so local production builds never count.
   `PodPhase` has three game phases; content produces `ContentPhase` only. Sequencer tests stub `matchMedia`
   for reduced motion, and `actAsync` takes a void function, so wrap `play` as `void play(...)`.
 - **Prettier:** it loops on a markdown list item whose inline code span breaks across two lines (each
@@ -141,7 +145,10 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 - **Budget:** island 36120 (measured 32836, re-baselined in #228 for the badges); startup 110628 (measured 101195,
   startup was re-baselined: calling `play` brought in the sequencer; game code still goes in the lazy
   chunk, nothing in `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 2836 (measured
-  2578 with the easter eggs, re-baselined in #229; island measured 33028 with their verb names); 3D scene 160046 (measured
+  2578 with the easter eggs, re-baselined in #229; island measured 33028 with their verb names;
+  GoatCounter, #230: island 33416 with its loader, flag off; with `analytics` on, plain/index.html
+  measures 3200 against its 2380 (`PageView.astro`, `goatcounter.ts`, and the shared `site` chunk),
+  so Task 9 re-baselines it when the flag goes); 3D scene 160046 (measured
   159022 with the clones, raised in #249 to measured plus 1 KB; design decision 2 allows about 3 KB in
   all, 1326 bytes of it used); 3D room 1180
   (measured 1076). Three.js classes the room uses count in the scene chunk, so it avoids new ones.
@@ -168,9 +175,16 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   seconds (#233's cause, seen on CI's WebKit at 2560). The low-fps fallback counts a slow frame as at
   most 100 ms, so at 1 frame a second it takes about 30 s to fire, and below 1 fps never (#235, for Stage 7).
 
+- GoatCounter (#230) has never sent a real count: `analytics` is off, and `count` sends only from the
+  production origin. Unit tests cover the URL and every gate; a local build with the flag on loaded the
+  page-view script with no CSP or page error. The first real check is Task 9's production smoke
+  (a page view and a command in the GoatCounter dashboard).
 - Locally, WebKit's process rarely dies in no-JS tests (#176). Real iOS Safari is untested.
 - Dependabot reports 7 alerts on main (2026-12-10), not triaged yet. Alert 2 (critical, dev only) is
   cross-spawn; Renovate's #138 fixes it.
+- On #253's CI, scene3d's "skips with the Skip boot button, and keyboard focus moves to the object
+  list" was flaky at webkit-1280 (passed on retry). Another dashboard WebKit flake: a known issue, not
+  worked on.
 - Transitions "mid-glide" failed all 3 tries once on CI webkit-1920 (#225; passed on rerun, never on
   main). On #234's run, dashboard WebKit had 4 flaky (passed on retry): "mid-boot" at 1280 and 1920,
   "mid-glide" at 1920, and scene3d's "adds one watch line every 400ms" at 1280. They may share #233's

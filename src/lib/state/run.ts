@@ -32,6 +32,20 @@ import {
 /** Badges and the explored list (Stage 6, design §6) exist only with `chaosMode`. */
 const chaos = isEnabled('chaosMode');
 
+/**
+ * Counts a run as a GoatCounter event (design §8): verb and resource only. The module loads on the
+ * first run, and only with `analytics`, so the island holds just this loader.
+ */
+const countRun: (command: ParsedCommand | undefined) => void = isEnabled('analytics')
+  ? (command) => {
+      void import('@/lib/analytics/events')
+        .then(({ countCommand }) => {
+          countCommand(command, command !== undefined);
+        })
+        .catch(() => undefined);
+    }
+  : () => undefined;
+
 let context: Pick<CommandContext, 'build' | 'base'> = { build: { version: '', commit: '' }, base: '/' };
 
 /** Set once by the page: the build info and base path every run uses. */
@@ -176,9 +190,10 @@ async function run(input: string, source: RunSource): Promise<void> {
   pushHistory(trimmed);
   const generation = gameGeneration();
   const { result, command, unlocked: early = [] } = await resultFor(trimmed);
+  // Every run passes here once, even a game command dropped below; a blank line isn't a command.
+  if (trimmed !== '') countRun(command);
   // The game reset while this waited (the visitor left `/`): a game command from before it is dropped.
   if (result.game && gameGeneration() !== generation) return;
-  // Stage 6 analytics hook: every run passes here once, with its source.
   if (result.kind === 'action' && result.action === 'clear') {
     clearTerminal();
     return;

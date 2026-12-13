@@ -14,6 +14,14 @@ export const site = {
     endpoint: 'https://api.web3forms.com/submit',
     accessKey: 'e7cdbe25-96dd-41c6-ae5c-d885d9053348',
   },
+  /**
+   * GoatCounter (stage-6 design §8): the site code is public, and counts go to this endpoint only.
+   * Dashboard: https://roarceus.goatcounter.com. Opt a browser out with `?count=off`.
+   */
+  analytics: {
+    code: 'roarceus',
+    endpoint: 'https://roarceus.goatcounter.com/count',
+  },
   locale: 'en',
   /** Browser UI color; must match the --bg token (meta tags can't read CSS variables). */
   themeColor: '#0a0e14',

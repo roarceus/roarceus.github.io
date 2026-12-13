@@ -26,7 +26,10 @@ let checked = 0;
 for (const dir of dirs) {
   for (const page of pages(dir)) {
     checked++;
-    const problems = auditCsp(readFileSync(page, 'utf8'), site.contact.endpoint);
+    const problems = auditCsp(readFileSync(page, 'utf8'), {
+      contact: site.contact.endpoint,
+      analytics: site.analytics.endpoint,
+    });
     if (problems.length === 0) continue;
     failed++;
     for (const problem of problems) console.error(`::error file=${page}::${problem}`);

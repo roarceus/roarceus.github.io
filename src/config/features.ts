@@ -15,6 +15,8 @@ export const defaultFeatures = {
   fixtures: false,
   /** Chaos mode (Stage 6): off until it ships and I approve it. */
   chaosMode: false,
+  /** GoatCounter page views and command events (Stage 6, design §8): off until I approve it. */
+  analytics: false,
 } as const satisfies Record<string, boolean>;
 
 export type FeatureFlag = keyof typeof defaultFeatures;

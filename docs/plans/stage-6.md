@@ -34,7 +34,7 @@ one issue per task (below); this plan is #226.
 - Reduced motion: every wait 0, no packets, no shrink, grow, or shake; same lines, same final state.
 - Everything behind `chaosMode` (default `false`); GoatCounter behind `analytics` (default `false`).
   CI's dashboard build sets `PUBLIC_ENABLED_FLAGS=fixtures,chaosMode`.
-- `localStorage` only through `lib/state/progress.ts`, every access in try/catch.
+- `localStorage` only through `lib/state/progress.ts` (and Task 8's opt-out), every access in try/catch.
 - No glow or gradients in the chrome; tokens only; `--scene-*` only in the scene.
 - CSP: unchanged until Task 8, which adds only the GoatCounter origin to `img-src` and `connect-src`.
 - Copy: no em or en dashes, no middle dots, no curly quotes; first person in docs.
@@ -315,7 +315,7 @@ verbs go to the game chunk before the unknown-command path), `game.spec.ts`.
       `easter-egg`; `get secrets` inside a pod still runs the interior's command; none appears in
       `help` or Tab completion; with `chaosMode` off each is `error: unknown command`.
 - [x] **Step 2: Run, implement, run.**
-- [x] **Step 3: Commit** `feat(game): add easter eggs`.
+- [x] **Step 3: Commit** `feat(game): add easter eggs` (#253).
 
 ## Sub-stage 6f: analytics
 
@@ -326,18 +326,32 @@ this task stays in Stage 6. To weigh while building: a per-browser opt-out for m
 GoatCounter's IP ignore list already works; its `#toggle-goatcounter` flag works only with
 `count.js`, which we don't use, so an opt-out would be ours (a stored flag that `count` checks).
 
-**Files:** Create `src/lib/analytics/goatcounter.ts` (+ test); modify `src/config/features.ts`
+As built (#230, 2026-12-12): I chose the query-param opt-out. `?count=off` on any page stores
+`roarceus.count.off` in this browser and `?count=on` clears it; `count` checks it. That makes
+`lib/analytics/goatcounter.ts` the second `localStorage` user beside `progress.ts` (every access in
+try/catch): going through `progress.ts` would pull nanostores into the page-view script. `count` also
+sends nothing off the production origin, so a local production build never counts. Events name the
+resource in kubectl's form: plural for `get` (`cmd/get-pods`), singular for `describe` and `delete`
+(`cmd/delete-pod`); any `--help` is `cmd/help`, since such a line runs help whatever its verb. Page
+views send the path only (no referrer or title), from `components/layout/PageView.astro`, which
+`BaseLayout` renders only with `analytics`; `eventPath` and `countCommand` sit in
+`lib/analytics/events.ts`, loaded by `run.ts` per run. The CSP helper takes both endpoints
+(`cspDirectives({ contact, analytics })`).
+
+**Files:** Create `src/lib/analytics/goatcounter.ts` and `events.ts` (+ tests),
+`src/components/layout/PageView.astro`; modify `src/lib/seo/csp.ts`, `.github/scripts/check-csp.mjs`,
+`src/pages/404.astro`, `src/config/features.ts`
 (`analytics: false`), `src/config/site.ts` (site code), `src/lib/state/run.ts` (the "Stage 6 analytics
 hook"), `src/layouts/BaseLayout.astro` (page view), `astro.config.mjs` (CSP), README (manual setup).
 
 **Interfaces:** Produces `eventPath(cmd: ParsedCommand, known: boolean): string` (`cmd/get-pods`,
 `cmd/unknown`); `count(path: string, opts: { event: boolean }): void`.
 
-- [ ] **Step 1: Failing tests:** `eventPath` never contains a name, flag, or argument beyond verb and
+- [x] **Step 1: Failing tests:** `eventPath` never contains a name, flag, or argument beyond verb and
       resource; `count` builds `https://<code>.goatcounter.com/count?p=...&e=true` and does nothing
       with the flag off, in fixtures, or on a preview base path.
-- [ ] **Step 2: Run, implement, run;** a static test checks the CSP gains only the GoatCounter origin.
-- [ ] **Step 3: Commit** `feat(config): send goatcounter page views and command events`.
+- [x] **Step 2: Run, implement, run;** a static test checks the CSP gains only the GoatCounter origin.
+- [x] **Step 3: Commit** `feat(config): send goatcounter page views and command events`.
 
 ## Sub-stage 6g: sign-off
 
@@ -347,7 +361,8 @@ hook"), `src/layouts/BaseLayout.astro` (page view), `astro.config.mjs` (CSP), RE
       branches, update `chips.test.ts`, `features.test.ts`, `ci.yml`, and the production e2e gate test.
 - [ ] **Step 2:** axe on `/` mid-sequence and after, motion on and off, at 320, 768, 1280; README
       (features, commands, architecture diagram, status), STATUS retrospective, this plan ticked.
-- [ ] **Step 3:** Merge release-please's PR when I approve; production smoke passes.
+- [ ] **Step 3:** Merge release-please's PR when I approve; production smoke passes, and a page view
+      and a command show in https://roarceus.goatcounter.com (the first real count).
 
 ## PR order
 
