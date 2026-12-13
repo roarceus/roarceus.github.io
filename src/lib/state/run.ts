@@ -206,7 +206,8 @@ async function run(input: string, source: RunSource): Promise<void> {
   append(entry);
   $panelOpen.set(true);
   $terminal.setKey('announcement', summarize(entry));
-  if (command) $lastRun.set({ id: entry.id, request: { command, result } });
+  // An easter egg sends no packet (design §7).
+  if (command && !result.egg) $lastRun.set({ id: entry.id, request: { command, result } });
   // A game command's sequence plays outside the queue, so what is typed next runs at once (design §3).
   if (result.game) void play(result.game, entry.id);
 }

@@ -4,7 +4,7 @@ _Last updated: 2026-12-12_
 
 ## Current stage
 
-**Stage 6 (Game layer, v0.7.0): 6a to 6c done; 6d in progress, Task 6 (#228, badges).** #232 merged
+**Stage 6 (Game layer, v0.7.0): 6a to 6d done; 6e in progress, Task 7 (#229, easter eggs).** #232 merged
 the design ([`plans/stage-6-design.md`](plans/stage-6-design.md)) and the plan
 ([`plans/stage-6.md`](plans/stage-6.md)) and closed #226. First the WebKit settle flake (#233, a test
 PR outside the plan's tasks) merged as #234, and #237 worked around an empty `ubuntu.sources` on some
@@ -15,9 +15,9 @@ is split in two: #245 (the command, its steps, the run path, the game chunk) clo
 packets, the pod panel's button, e2e) closed #244. Task 3 (`chaos start`) merged as #247 and
 closed #154. Task 4 (`rollout restart`) merged as #248 and closed #155, which ended 6b. Task 5 (`scale`) is split in
 two: #250 (the command, clones on the 2D map, the node panel after scaling) closed #153; #251 (3D
-clones, the panel's `scale to 3`, phone e2e) closed #249 and ended 6c. This PR (badges and cluster
-explored) closes #228. Release-please opened #240 (0.7.0): it
-stays unmerged until the 6g sign-off.
+clones, the panel's `scale to 3`, phone e2e) closed #249 and ended 6c. Task 6 (badges and cluster
+explored) merged as #252 and closed #228, which ended 6d. This PR (easter eggs) closes #229.
+Release-please opened #240 (0.7.0): it stays unmerged until the 6g sign-off.
 Everything ships behind `chaosMode` (off) until then.
 
 **Stage 5 (Polish, v0.6.0): done and in production.** #225 (sign-off, closed #211) merged, then
@@ -48,11 +48,18 @@ as v0.5.0 (#201, ADR 0009, release PR #112). Flags: `fixtures` and `chaosMode`, 
 
 ## Next steps
 
-1. 6d: Task 6 (#228, badges and cluster explored) in this PR. Then 6e, Task 7 (#229, easter eggs,
-   after I approve the lines), 6f (#230), 6g (#231).
-2. Manual: close the "Stage 5: Polish" milestone; rename the Stage 6 milestone to "Stage 6: Game layer".
-   Hold release PR #240 (0.7.0) until 6g.
+1. 6e: Task 7 (#229, easter eggs) in this PR. Then 6f, Task 8 (#230, GoatCounter, site code
+   `roarceus`), and 6g (#231).
+2. Manual: hold release PR #240 (0.7.0) until 6g. Dependabot triage comes later.
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
+
+## Decisions (2026-12-12)
+
+Design §7's egg lines approved as drafted. The GoatCounter account exists, so 6f stays in Stage 6 (a
+per-browser opt-out is weighed in Task 8). #235 is for Stage 7; the dashboard WebKit flakes stay a
+known issue, not worked on. Milestones: Stages 4 and 5 closed, all named "Stage N: Name"; the "3D
+cluster view" stage is gone, so Missions is Stage 8 (v1.1.0, milestone 10) and Incidents Stage 9
+(v1.2.0, milestone 11). SPEC §11 and the README follow; ADRs and old plans stay as written.
 
 ## Open questions
 
@@ -120,6 +127,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   unlock lines ride in `result.after` and `Entry.unlocked`. Every dashboard e2e test starts with empty
   storage, so its first command prints `badge unlocked: first command` under its output.
   `actAsync` doesn't wait for a run: a component test that needs one done uses `act(() => runCommand())`.
+  Easter eggs (#229): only their verb names sit in `run.ts`; the game chunk's `egg(cmd)` decides,
+  and `?run=get secrets` runs one (`get` is read-only). An egg sets `result.egg`, sends no packet.
   `PodPhase` has three game phases; content produces `ContentPhase` only. Sequencer tests stub `matchMedia`
   for reduced motion, and `actAsync` takes a void function, so wrap `play` as `void play(...)`.
 - **Prettier:** it loops on a markdown list item whose inline code span breaks across two lines (each
@@ -131,8 +140,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   fixture; deleting `WebGL2RenderingContext` alone still loads the scene.
 - **Budget:** island 36120 (measured 32836, re-baselined in #228 for the badges); startup 110628 (measured 101195,
   startup was re-baselined: calling `play` brought in the sequencer; game code still goes in the lazy
-  chunk, nothing in `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 2158 (measured
-  1961 with `get badges`, re-baselined in #228); 3D scene 160046 (measured
+  chunk, nothing in `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 2836 (measured
+  2578 with the easter eggs, re-baselined in #229; island measured 33028 with their verb names); 3D scene 160046 (measured
   159022 with the clones, raised in #249 to measured plus 1 KB; design decision 2 allows about 3 KB in
   all, 1326 bytes of it used); 3D room 1180
   (measured 1076). Three.js classes the room uses count in the scene chunk, so it avoids new ones.
@@ -157,7 +166,7 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many
   seconds (#233's cause, seen on CI's WebKit at 2560). The low-fps fallback counts a slow frame as at
-  most 100 ms, so at 1 frame a second it takes about 30 s to fire, and below 1 fps never (#235).
+  most 100 ms, so at 1 frame a second it takes about 30 s to fire, and below 1 fps never (#235, for Stage 7).
 
 - Locally, WebKit's process rarely dies in no-JS tests (#176). Real iOS Safari is untested.
 - Dependabot reports 7 alerts on main (2026-12-10), not triaged yet. Alert 2 (critical, dev only) is
@@ -165,7 +174,7 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 - Transitions "mid-glide" failed all 3 tries once on CI webkit-1920 (#225; passed on rerun, never on
   main). On #234's run, dashboard WebKit had 4 flaky (passed on retry): "mid-boot" at 1280 and 1920,
   "mid-glide" at 1920, and scene3d's "adds one watch line every 400ms" at 1280. They may share #233's
-  cause (software 3D holding WebKit up); not investigated.
+  cause (software 3D holding WebKit up); not investigated, and left as a known issue (2026-12-12).
 - Some runners on image ubuntu26/20261207.23 have an empty `ubuntu.sources`, so browser installs fail
   (actions/runner-images#15501, #236). #237 restores it in every workflow until upstream is fixed.
 - CI's WebKit rarely reveals a page without its transition ("comes back" at 320 and "mid-boot" at

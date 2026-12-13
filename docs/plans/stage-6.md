@@ -291,29 +291,40 @@ shows the unlock line before its lines finish.
 - [x] **Step 3: E2e:** a first chip click prints `badge unlocked: first command`; a reload keeps it and
       `get badges` shows `Unlocked`; the about view's line links to `get badges` at 320 and 1280; with
       `localStorage` throwing (an init script) nothing errors.
-- [ ] **Step 4: Commit** `feat(game): add badges and cluster explored`.
+- [x] **Step 4: Commit** `feat(game): add badges and cluster explored` (#252).
 
 ## Sub-stage 6e: easter eggs
 
 ### Task 7: Easter eggs (#229)
 
-Starts only after I approve design §7's lines.
+I approved design §7's lines as drafted on 2026-12-12.
+
+As built (#229, 2026-12-12): `game/eggs.ts` holds `egg(cmd)`, which returns the egg's result (with
+`egg: true`) or undefined. `run.ts` keeps only the verb names (`sudo`, `rm`, `vim`, `vi`, `nano`,
+`k9s`, `whoami`, `auth`, empty without `chaosMode`) and asks the game chunk, through `registry.ts`'s one
+`game` loader, before the unknown-command error; `get` asks it for `secrets` and `secret` before its
+unknown type. None is in the registry, so `help`, Tab, and `?run=` never offer them, except that `get`
+is read-only, so `?run=get secrets` runs the egg (the only way to one on a phone, which has no input).
+An egg sends no packet and opens no panel. My calls: `sudo` alone counts; `rm` counts only as
+`rm -rf /` or `rm -rf /*`; `auth` only as `auth whoami`; `vim` and friends take any arguments.
 
 **Files:** Create `src/lib/commands/game/eggs.ts` (+ test); modify `src/lib/commands/run.ts` (the egg
 verbs go to the game chunk before the unknown-command path), `game.spec.ts`.
 
-- [ ] **Step 1: Failing tests:** each input in design §7 gives its exact lines and tones and unlocks
+- [x] **Step 1: Failing tests:** each input in design §7 gives its exact lines and tones and unlocks
       `easter-egg`; `get secrets` inside a pod still runs the interior's command; none appears in
       `help` or Tab completion; with `chaosMode` off each is `error: unknown command`.
-- [ ] **Step 2: Run, implement, run.**
-- [ ] **Step 3: Commit** `feat(game): add easter eggs`.
+- [x] **Step 2: Run, implement, run.**
+- [x] **Step 3: Commit** `feat(game): add easter eggs`.
 
 ## Sub-stage 6f: analytics
 
 ### Task 8: GoatCounter page views and command events (#230)
 
-Blocked until I create the GoatCounter account and give the site code; if it isn't ready when 6e
-merges, this task moves to Stage 7.
+The GoatCounter account exists (2026-12-12): site code `roarceus`, https://roarceus.goatcounter.com, so
+this task stays in Stage 6. To weigh while building: a per-browser opt-out for my own visits.
+GoatCounter's IP ignore list already works; its `#toggle-goatcounter` flag works only with
+`count.js`, which we don't use, so an opt-out would be ours (a stored flag that `count` checks).
 
 **Files:** Create `src/lib/analytics/goatcounter.ts` (+ test); modify `src/config/features.ts`
 (`analytics: false`), `src/config/site.ts` (site code), `src/lib/state/run.ts` (the "Stage 6 analytics

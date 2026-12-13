@@ -636,7 +636,7 @@ The project follows a full company-style lifecycle. Every phase below has an own
 Each stage: its own branch and PR, CI green, preview reviewed by me, merged, then a release.
 **Stop after each stage** and wait for my go-ahead before starting the next.
 
-### Stage 0 — Foundation → v0.1.0
+### Stage 0: Foundation → v0.1.0
 Scaffold Astro + React + TS + Tailwind; all tooling (section 10), including commitlint, the PR title check,
 the PR and issue templates, labels, and CODEOWNERS; a `.gitignore` that merges the Astro defaults with
 `CLAUDE.local.md`, `.claude/settings.local.json`, `.env*` (keeping `.env.example`), and test/Lighthouse output
@@ -648,22 +648,22 @@ quarterly content-review issue); rollback via `workflow_dispatch` in `release.ym
 page showing name and version. **Done when:** a PR gets a working preview URL, CI is green, and merging the
 release PR deploys production at `https://roarceus.github.io/`.
 
-### Stage 1 — Content and plain view → v0.2.0
+### Stage 1: Content and plain view → v0.2.0
 Zod schemas; content extracted from `roarceus/portfolio` plus current facts; `docs/content-review.md`;
 complete `/plain/` page with all sections, project pages, updates + RSS, contact form, resume link,
 SEO metadata, sitemap, 404. **Done when:** the plain view is a complete, shippable portfolio and passes all budgets.
 
-### Stage 2 — Design system and layout shell → v0.3.0
+### Stage 2: Design system and layout shell → v0.3.0
 Tokens, typography, components (button, badge/status pill, panel, table); top bar with always-visible
 controls; dashboard grid on `/` (cluster area, detail panel, docked terminal) with static placeholders;
 mobile layout. **Done when:** layout matches section 4 and 5 at desktop and mobile sizes.
 
-### Stage 3 — Terminal engine → v0.4.0
+### Stage 3: Terminal engine → v0.4.0
 Parser, registry, all v1 commands (section 7), structured output renderer, history, autocomplete,
 chips, accessibility. **Done when:** every command works and is unit-tested; e2e covers the core ones; chips
 and table names run in place without leaving `/` (section 4, "One playground").
 
-### Stage 4 — 3D cluster → v0.5.0
+### Stage 4: 3D cluster → v0.5.0
 The 3D scene ([ADR 0005](adr/0005-3d-cluster-one-screen.md)) behind the `cluster3d` flag, lazy-loaded where
 WebGL2 is available ([ADR 0008](adr/0008-3d-at-every-size.md)): hexagon nodes, pods, the control plane, cordoned past eras, unscheduled pods,
 certificates and achievement markers, request packets and kubelet heartbeats, selection with camera glide and
@@ -680,31 +680,28 @@ accessible list mirrors it), clicks echo commands in the terminal, nothing on th
 the page matches the concept side by side at 1280x800 and 1024x700 (differences only where the gap audit
 allows them), the plain-view budget is unchanged, and Lighthouse mobile stays at 90 or more.
 
-### Stage 5 — Polish → v0.6.0
+### Stage 5: Polish → v0.6.0
 Transitions, empty/loading/error states, OG images. (The boot sequence and the pod dive moved into Stage 4
 with its design; the phone layout became the full-screen scene in Stage 4, ADR 0008.)
 
-### Stage 6 — Game layer → v0.7.0
+### Stage 6: Game layer → v0.7.0
 The concept's game commands (section 8, gap audit P10 to P13): `delete pod` with self-healing, `scale`,
 `chaos start`, and `rollout restart`; then badges, easter eggs, and GoatCounter command events.
 
-### Stage 7 — Hardening → v1.0.0
+### Stage 7: Hardening → v1.0.0
 Full accessibility audit, performance pass, cross-browser check (Chrome, Firefox, Safari, mobile Safari),
 final content review together, docs pass, release `1.0.0`.
 
 ### Post-1.0 stages ([ADR 0002](adr/0002-design-direction-tool-and-game.md))
-Each ships behind a feature flag, off in production until approved.
+Each ships behind a feature flag, off in production until approved. The old "3D cluster view" stage
+is gone: [ADR 0005](adr/0005-3d-cluster-one-screen.md) moved it into Stages 4 to 6, and its performance
+rules still hold (plain three.js, lazy-loaded, WebGL detection with automatic 2D fallback, low-poly
+instanced meshes, render on demand, a capped pixel ratio, paused when hidden).
 
-### Stage 8 — 3D cluster view (moved)
-Moved into Stages 4 to 6 by [ADR 0005](adr/0005-3d-cluster-one-screen.md): the 3D scene is now the v1.0 desktop
-experience. The performance rules stay: plain three.js (chosen at Stage 4's design over React Three Fiber), lazy-loaded,
-WebGL detection with automatic 2D fallback, low-poly instanced meshes, render on demand, a capped pixel
-ratio, and paused when hidden.
-
-### Stage 9 — Missions → v1.1.0
+### Stage 8: Missions → v1.1.0
 A guided tour ("Take the 60-second tour"), visitor rank (Intern to Cluster Admin), and XP.
 
-### Stage 10 — Incidents → v1.2.0
+### Stage 9: Incidents → v1.2.0
 A timed incident mini-game (best time stored locally), a hidden namespace (the control plane itself is visible from Stage 4), and optional sound
 effects (off by default).
 
@@ -712,6 +709,9 @@ effects (off by default).
 
 ## Changelog
 
+- **2026-12-12**: the "3D cluster view" stage is gone from section 11 (its ADR 0005 note and
+  performance rules moved under the post-1.0 intro), so Missions is Stage 8 and Incidents Stage 9.
+  Stage headings use a colon.
 - **2026-12-04** ([ADR 0008](adr/0008-3d-at-every-size.md)): 3D at every size; the desk layout starts at 900px
   wide; under that the page is only the 3D cluster, full screen. Changed section 4 and Stage 4 in section 11.
 - **2026-12-01** ([ADR 0007](adr/0007-concept-is-the-design.md)): the concept became the design. Rewrote

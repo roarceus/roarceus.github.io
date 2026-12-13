@@ -15,7 +15,7 @@ is the point; the game is the garnish (SPEC §8).
   them (output, tones, states, packets, timings); badges and "cluster explored: N%" that persist; six
   easter eggs; GoatCounter page views and command events.
 - **Non-goals:** game state that survives a reload (only badges and the explored list persist); missions,
-  XP, ranks, and timed incidents (Stages 9 and 10); sound.
+  XP, ranks, and timed incidents (Stages 8 and 9); sound.
 - **Anti-goals:** anything that hides or delays the content (a visitor who never plays must not notice
   a cost); flair in the chrome (no glow, no confetti, no toast); output that doesn't read as real
   `kubectl`; sending what a visitor typed to anyone.
@@ -183,7 +183,7 @@ One key, `roarceus.game.v1`: `{"badges": [...], "seen": [...]}`. Every read and 
 nothing. Bad JSON, unknown badge names, and keys for content that no longer exists are dropped on read.
 No timestamps, nothing about the visitor. Writes happen only on a change.
 
-## 7. Easter eggs (drafts for my approval before 6e)
+## 7. Easter eggs (approved as drafted, 2026-12-12)
 
 Each unlocks `easter-egg`; none sends packets; all are hidden from `help` and completion.
 

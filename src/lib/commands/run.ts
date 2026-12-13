@@ -1,10 +1,11 @@
+import { isEnabled } from '@/config/features';
 import { wordsOf, type ParsedCommand } from '@/lib/parser/parse';
 
 import { CONTACT_FILE } from './apply';
 import { error } from './format';
 import { skillNames } from './get';
 import { KUBE_SYSTEM } from './kube-system';
-import { interior, registry } from './registry';
+import { game, interior, registry } from './registry';
 
 import type { Command, CommandContext, CommandResult, DataContext } from './types';
 
@@ -28,6 +29,11 @@ const SUGGESTIONS = [
   'help',
 ];
 
+/** Verbs that may be an easter egg (design §7), only with `chaosMode`: the game chunk decides. */
+const EGG_VERBS = new Set(
+  isEnabled('chaosMode') ? ['sudo', 'rm', 'vim', 'vi', 'nano', 'k9s', 'whoami', 'auth'] : [],
+);
+
 const verbOf = (cmd: ParsedCommand): string =>
   (cmd.program === 'kubectl' ? (cmd.flags.help === undefined ? cmd.verb : 'help') : cmd.program) ?? 'help';
 
@@ -45,6 +51,9 @@ export async function execute(cmd: ParsedCommand, ctx: CommandContext): Promise<
   const command = commandFor(cmd);
   if (!command) {
     const verb = verbOf(cmd);
+    // A game chunk that fails to load leaves a typo its usual error.
+    const egg = EGG_VERBS.has(verb) && (await game().catch(() => undefined))?.egg(cmd);
+    if (egg) return egg;
     const match = SUGGESTIONS.find((suggestion) => suggestion.startsWith(verb)) ?? 'help';
     return error(`error: unknown command "${wordsOf(cmd.raw)}"`, `kubectl ${match}`);
   }

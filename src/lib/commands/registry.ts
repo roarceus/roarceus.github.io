@@ -28,8 +28,8 @@ const podCommands = (['exec', 'exit', 'decode'] as const).map((verb): Command =>
     verb === 'exec' && args.length <= 1 ? (ctx.snapshot?.projects.map(({ slug }) => slug) ?? []) : [],
 }));
 
-/** The game chunk (Stage 6): one loader too. */
-const game = () => import('./game');
+/** The game chunk (Stage 6): one loader too, which `run.ts` uses for the easter eggs. */
+export const game = () => import('./game');
 
 /**
  * The game commands (Stage 6), only with `chaosMode`: without it they are unknown verbs. They change the
@@ -90,17 +90,20 @@ const gameCommands: Command[] = isEnabled('chaosMode')
   : [];
 
 /**
- * `get`, plus `get badges` with `chaosMode` (design §6.1), which loads the game chunk. Without it,
- * `badges` is an unknown resource type.
+ * `get`, plus `get badges` (design §6.1) and the `get secrets` easter egg (§7) with `chaosMode`, which
+ * load the game chunk. Without it, both are unknown resource types. Inside a pod the interior answers
+ * `get secrets` before this runs.
  */
 const getWithBadges: Command = isEnabled('chaosMode')
   ? {
       ...get,
       needsData: true,
-      run: async (cmd: ParsedCommand, ctx: DataContext) =>
-        BADGE_TYPES.has((cmd.args[0] ?? '').toLowerCase())
-          ? (await game()).getBadges(cmd, ctx)
-          : get.run(cmd, ctx),
+      run: async (cmd: ParsedCommand, ctx: DataContext) => {
+        const type = (cmd.args[0] ?? '').toLowerCase();
+        if (BADGE_TYPES.has(type)) return (await game()).getBadges(cmd, ctx);
+        const egg = /^secrets?$/.test(type) ? (await game()).egg(cmd) : undefined;
+        return egg ?? get.run(cmd, ctx);
+      },
       complete: (args, ctx, namespace) => [
         ...get.complete(args, ctx, namespace),
         ...(args.length <= 1 ? ['badges'] : []),

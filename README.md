@@ -39,25 +39,26 @@ Four badges unlock as you go (first command, viewing every node, a restart, an e
 printing one line under the command that earned it. `get badges` lists them with the share of the
 cluster you've explored (every node, pod, certificate, and achievement, the updates, and a pod's
 insides), and the about view ends with that percent and a `get badges` link. Both are kept in
-`localStorage` (`roarceus.game.v1`); pod states reset on reload. Progress:
+`localStorage` (`roarceus.game.v1`); pod states reset on reload. Six easter eggs answer a few
+things a visitor might type that aren't kubectl, and the first one found earns its badge; none shows in
+`help` or Tab completion, and their lines are in the design's §7. Progress:
 [`docs/STATUS.md`](docs/STATUS.md), the [project board](https://github.com/users/roarceus/projects/1), and the [changelog](CHANGELOG.md) (from
 v0.1.0).
 
-| Stage | Name                     | Version | Status  | What ships                                                                                                 |
-| ----- | ------------------------ | ------- | ------- | ---------------------------------------------------------------------------------------------------------- |
-| 0     | Foundation               | 0.1.0   | Done    | Scaffold, quality gates, CI, PR previews, releases, placeholder page                                       |
-| 1     | Content and plain view   | 0.2.0   | Done    | Schema-validated content, plain portfolio, project pages, updates and RSS, contact form, SEO, sitemap, 404 |
-| 2     | Design system and layout | 0.3.0   | Done    | Tokens, components, top bar, shorter plain view, dashboard shell, mobile cluster mode                      |
-| 3     | Terminal engine          | 0.4.0   | Done    | `kubectl`-style commands, autocomplete, history, clickable output                                          |
-| 4     | 3D cluster               | 0.5.0   | Done    | 3D scene and 2D map of nodes and pods, boot sequence, pod interior, synced with the terminal               |
-| 5     | Polish                   | 0.6.0   | Done    | Transitions, loading, error, and empty states, a share card per page                                       |
-| 6     | Game layer               | 0.7.0   | Next    | The concept's delete, scale, chaos, and rollout; badges, cluster explored, easter eggs, GoatCounter events |
-| 7     | Hardening                | 1.0.0   | Planned | Accessibility and performance passes, cross-browser checks, launch                                         |
-| 8     | 3D cluster view          | n/a     | Moved   | Folded into Stages 4 to 6 by [ADR 0005](docs/adr/0005-3d-cluster-one-screen.md); no release of its own     |
-| 9     | Missions                 | 1.1.0   | Planned | A guided 60-second tour, visitor rank (Intern to Cluster Admin), XP                                        |
-| 10    | Incidents                | 1.2.0   | Planned | A timed incident mini-game, a hidden namespace, optional sound effects (off by default)                    |
+| Stage | Name                     | Version | Status      | What ships                                                                                                 |
+| ----- | ------------------------ | ------- | ----------- | ---------------------------------------------------------------------------------------------------------- |
+| 0     | Foundation               | 0.1.0   | Done        | Scaffold, quality gates, CI, PR previews, releases, placeholder page                                       |
+| 1     | Content and plain view   | 0.2.0   | Done        | Schema-validated content, plain portfolio, project pages, updates and RSS, contact form, SEO, sitemap, 404 |
+| 2     | Design system and layout | 0.3.0   | Done        | Tokens, components, top bar, shorter plain view, dashboard shell, mobile cluster mode                      |
+| 3     | Terminal engine          | 0.4.0   | Done        | `kubectl`-style commands, autocomplete, history, clickable output                                          |
+| 4     | 3D cluster               | 0.5.0   | Done        | 3D scene and 2D map of nodes and pods, boot sequence, pod interior, synced with the terminal               |
+| 5     | Polish                   | 0.6.0   | Done        | Transitions, loading, error, and empty states, a share card per page                                       |
+| 6     | Game layer               | 0.7.0   | In progress | The concept's delete, scale, chaos, and rollout; badges, cluster explored, easter eggs, GoatCounter events |
+| 7     | Hardening                | 1.0.0   | Planned     | Accessibility and performance passes, cross-browser checks, launch                                         |
+| 8     | Missions                 | 1.1.0   | Planned     | A guided 60-second tour, visitor rank (Intern to Cluster Admin), XP                                        |
+| 9     | Incidents                | 1.2.0   | Planned     | A timed incident mini-game, a hidden namespace, optional sound effects (off by default)                    |
 
-Stages and their scope: [SPEC §11](docs/SPEC.md). Stages 9 and 10 come after 1.0, each behind a feature
+Stages and their scope: [SPEC §11](docs/SPEC.md). Stages 8 and 9 come after 1.0, each behind a feature
 flag until approved ([ADR 0002](docs/adr/0002-design-direction-tool-and-game.md)).
 
 ## Features
