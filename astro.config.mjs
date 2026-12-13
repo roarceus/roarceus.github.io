@@ -51,7 +51,10 @@ export default defineConfig({
   // their hashes are listed here.
   security: {
     csp: {
-      directives: cspDirectives(siteConfig.contact.endpoint),
+      directives: cspDirectives({
+        contact: siteConfig.contact.endpoint,
+        analytics: siteConfig.analytics.endpoint,
+      }),
       scriptDirective: { hashes: [inlineHash(HOLD_SCRIPT)] },
       styleDirective: { hashes: [inlineHash(VIEW_TRANSITION_STYLE)] },
     },

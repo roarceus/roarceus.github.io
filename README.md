@@ -209,6 +209,7 @@ flowchart LR
   scenechunk -->|step inside| room["room chunk<br/>the pod's room in 3D"]
   island -->|exec| interior["interior chunk<br/>commands inside a pod"]
   island -->|contact| contact["ContactManifest chunk<br/>the contact form"]
+  html -.->|analytics flag| goat["analytics chunk<br/>GoatCounter page view"]
   scenechunk -.->|no WebGL2, lost context, low fps| html
 ```
 
@@ -220,6 +221,7 @@ flowchart LR
   deep["?run= links<br/>Back / Forward"] --> run
   clicks["map and scene clicks<br/>top bar Contact"] --> run
   run --> parser["parser<br/>lib/parser"]
+  run -.->|analytics flag: verb and resource| goat["lib/analytics<br/>GoatCounter event"]
   parser --> registry["registry + commands<br/>lib/commands"]
   snapshot[("cluster.&lt;hash&gt;.json<br/>content snapshot")] -.->|loaded once| live["$liveSnapshot<br/>snapshot + game overlay"]
   game["game sequencer<br/>lib/state/game.ts"] -->|phases, replicas| live
@@ -256,8 +258,9 @@ Build the way a PR preview does: `BASE_PATH=/pr-preview/pr-0/ pnpm build` (Git B
 ### Feature flags
 
 Build-time flags live in `src/config/features.ts`, and production builds use their defaults. There
-are two, both off: `chaosMode` (the Stage 6 game, with the live health pill and the Break something
-and Self-heal chips) and `fixtures` (test-only pages and hooks). CI's second build is
+are three, all off: `chaosMode` (the Stage 6 game, with the live health pill and the Break something
+and Self-heal chips), `analytics` (GoatCounter page views and command events), and `fixtures`
+(test-only pages and hooks). CI's second build is
 `fixtures,chaosMode`, so the `@dashboard` e2e sees the game, sets its state through the test-only
 `window.__game` hook, and the production e2e proves both stay off. The Stage 4 cluster flags were
 removed in Stage 5 once the dashboard shipped ([ADR 0009](docs/adr/0009-cluster-on-by-default.md)).
@@ -304,6 +307,8 @@ src/
   lib/commands/ terminal commands (registry, get/describe/top/logs/apply/exec and friends, Tab completion,
                 a small YAML writer); each returns plain data the terminal renders, never HTML;
                 game/ holds the game commands, a lazy chunk like the pod interior
+  lib/analytics/ GoatCounter counts with no third-party script: page views, and command events as verb
+                and resource only (`cmd/get-pods`); never from previews, fixtures, or an opted-out browser
   lib/contact/  contact form validation and submission (Web3Forms)
   lib/content/  Zod schemas, query helpers, integrity check, cluster data, and the terminal's content
                 snapshot (served as cluster.<hash>.json)
@@ -368,9 +373,9 @@ the version bump and changelog; merging it deploys. Pre-1.0, each stage is a min
 **Dependencies:** Renovate opens grouped, pinned update PRs on Monday mornings; only devDependency patches
 merge themselves (after CI passes). Node majors are manual (LTS). Security fixes open right away.
 
-## Manual setup (done once, in GitHub)
+## Manual setup (done once, in GitHub and GoatCounter)
 
-These can't be automated from the repo; all are done for this repo.
+These can't be automated from the repo; all are done for this repo except the uptime monitor.
 
 1. Actions, General: read-only `GITHUB_TOKEN`; require actions pinned to full commit SHAs; leave "Allow
    GitHub Actions to create and approve pull requests" off.
@@ -383,8 +388,10 @@ These can't be automated from the repo; all are done for this repo.
    [`docs/github/rulesets/`](docs/github/rulesets/).
 5. Pages: deploy from branch `gh-pages`, `/ (root)`. Environment `github-pages` allows `main` and `gh-pages`.
 6. Renovate GitHub App installed on this repo only.
-7. Still to do: an uptime monitor for https://roarceus.github.io/ and a GoatCounter key (the site has no
-   analytics yet).
+7. GoatCounter account with site code `roarceus` (https://roarceus.goatcounter.com), set in
+   `src/config/site.ts`. Counting ships behind the `analytics` flag. To stop counting my own visits in
+   a browser, I open https://roarceus.github.io/?count=off once in it (`?count=on` undoes it).
+8. Still to do: an uptime monitor for https://roarceus.github.io/.
 
 ## Contributing
 

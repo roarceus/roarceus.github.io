@@ -129,6 +129,10 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   `actAsync` doesn't wait for a run: a component test that needs one done uses `act(() => runCommand())`.
   Easter eggs (#229): only their verb names sit in `run.ts`; the game chunk's `egg(cmd)` decides,
   and `?run=get secrets` runs one (`get` is read-only). An egg sets `result.egg`, sends no packet.
+  GoatCounter (#230): `BaseLayout` renders `PageView.astro` only with `analytics`, so with the flag off
+  no page carries analytics code (a `<script>` that checked the flag at runtime cost plain 1 KB).
+  Page views load `goatcounter.ts` only; `eventPath` lives in `events.ts`, which `run.ts` loads per run.
+  `count` also sends nothing off `site.url`'s origin, so local production builds never count.
   `PodPhase` has three game phases; content produces `ContentPhase` only. Sequencer tests stub `matchMedia`
   for reduced motion, and `actAsync` takes a void function, so wrap `play` as `void play(...)`.
 - **Prettier:** it loops on a markdown list item whose inline code span breaks across two lines (each
@@ -141,7 +145,10 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 - **Budget:** island 36120 (measured 32836, re-baselined in #228 for the badges); startup 110628 (measured 101195,
   startup was re-baselined: calling `play` brought in the sequencer; game code still goes in the lazy
   chunk, nothing in `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 2836 (measured
-  2578 with the easter eggs, re-baselined in #229; island measured 33028 with their verb names); 3D scene 160046 (measured
+  2578 with the easter eggs, re-baselined in #229; island measured 33028 with their verb names;
+  GoatCounter, #230: island 33416 with its loader, flag off; with `analytics` on, plain/index.html
+  measures 3200 against its 2380 (`PageView.astro`, `goatcounter.ts`, and the shared `site` chunk),
+  so Task 9 re-baselines it when the flag goes); 3D scene 160046 (measured
   159022 with the clones, raised in #249 to measured plus 1 KB; design decision 2 allows about 3 KB in
   all, 1326 bytes of it used); 3D room 1180
   (measured 1076). Three.js classes the room uses count in the scene chunk, so it avoids new ones.
@@ -168,6 +175,10 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   seconds (#233's cause, seen on CI's WebKit at 2560). The low-fps fallback counts a slow frame as at
   most 100 ms, so at 1 frame a second it takes about 30 s to fire, and below 1 fps never (#235, for Stage 7).
 
+- GoatCounter (#230) has never sent a real count: `analytics` is off, and `count` sends only from the
+  production origin. Unit tests cover the URL and every gate; a local build with the flag on loaded the
+  page-view script with no CSP or page error. The first real check is Task 9's production smoke
+  (a page view and a command in the GoatCounter dashboard).
 - Locally, WebKit's process rarely dies in no-JS tests (#176). Real iOS Safari is untested.
 - Dependabot reports 7 alerts on main (2026-12-10), not triaged yet. Alert 2 (critical, dev only) is
   cross-spawn; Renovate's #138 fixes it.

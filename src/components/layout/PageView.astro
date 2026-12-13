@@ -1,0 +1,21 @@
+---
+/**
+ * One GoatCounter page view per page load (stage-6 design §8; page changes are full loads, ADR 0010).
+ * BaseLayout renders this only with `analytics`, so with the flag off no page carries its script;
+ * `count` still decides whether anything is sent (previews, fixtures, opt-out). A page whose URL may
+ * hold typed text (the 404 page) passes a fixed `path`, so a mistyped address is never sent.
+ */
+interface Props {
+  path?: string | undefined;
+}
+
+const { path } = Astro.props;
+---
+
+{path && <div hidden data-count-path={path}></div>}
+<script>
+  import { count } from '@/lib/analytics/goatcounter';
+
+  const fixed = document.querySelector<HTMLElement>('[data-count-path]')?.dataset.countPath;
+  count(fixed ?? location.pathname, { event: false });
+</script>

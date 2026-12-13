@@ -2,9 +2,14 @@ import { createHash } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
+import { site } from '@/config/site';
+
 import { auditCsp, cspDirectives, hoistCspMeta, inlineHash } from './csp';
 
-const ENDPOINT = 'https://api.web3forms.com/submit';
+const ENDPOINT = {
+  contact: 'https://api.web3forms.com/submit',
+  analytics: 'https://roarceus.goatcounter.com/count',
+};
 const sha = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
 
 const LOADER = '(function(){console.log(1)})();';
@@ -33,13 +38,20 @@ describe('cspDirectives', () => {
   it('lists every directive except script-src and style-src, which Astro adds with hashes', () => {
     expect(cspDirectives(ENDPOINT)).toEqual([
       "default-src 'self'",
-      "img-src 'self' data:",
+      "img-src 'self' data: https://roarceus.goatcounter.com",
       "font-src 'self'",
-      "connect-src 'self' https://api.web3forms.com",
+      "connect-src 'self' https://api.web3forms.com https://roarceus.goatcounter.com",
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self' https://api.web3forms.com",
     ]);
+  });
+
+  it('allows GoatCounter only for its count requests (image and beacon), and nowhere else', () => {
+    const withAnalytics = cspDirectives(ENDPOINT).filter((directive) => directive.includes('goatcounter'));
+    expect(withAnalytics.map((directive) => directive.split(' ')[0])).toEqual(['img-src', 'connect-src']);
+    // The build passes the site's endpoints, so the list above is the one that ships.
+    expect({ contact: site.contact.endpoint, analytics: site.analytics.endpoint }).toEqual(ENDPOINT);
   });
 });
 

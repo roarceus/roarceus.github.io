@@ -10,7 +10,12 @@ import { createHash } from 'node:crypto';
 type Directive =
   `${'default-src' | 'img-src' | 'font-src' | 'connect-src' | 'object-src' | 'base-uri' | 'form-action'} ${string}`;
 
-/** Every directive but `script-src` and `style-src`. The only off-site endpoint is the contact form's. */
+/** The off-site endpoints the CSP allows: the contact form's and GoatCounter's (stage-6 design §8). */
+export interface CspEndpoints {
+  contact: string;
+  analytics: string;
+}
+
 /**
  * The hash of an inline script or style we write ourselves (`is:inline`), which Astro doesn't hash: the
  * config passes it to `security.csp.scriptDirective.hashes` or `styleDirective.hashes`.
@@ -19,13 +24,18 @@ export function inlineHash(source: string): `sha256-${string}` {
   return `sha256-${createHash('sha256').update(source).digest('base64')}`;
 }
 
-export function cspDirectives(contactEndpoint: string): Directive[] {
-  const contact = new URL(contactEndpoint).origin;
+/**
+ * Every directive but `script-src` and `style-src`. GoatCounter counts with a beacon (`connect-src`) or,
+ * where that fails, an image (`img-src`); it appears nowhere else.
+ */
+export function cspDirectives(endpoints: CspEndpoints): Directive[] {
+  const contact = new URL(endpoints.contact).origin;
+  const analytics = new URL(endpoints.analytics).origin;
   return [
     "default-src 'self'",
-    "img-src 'self' data:",
+    `img-src 'self' data: ${analytics}`,
     "font-src 'self'",
-    `connect-src 'self' ${contact}`,
+    `connect-src 'self' ${contact} ${analytics}`,
     "object-src 'none'",
     "base-uri 'self'",
     `form-action 'self' ${contact}`,
@@ -88,7 +98,7 @@ export function hoistCspMeta(html: string): string {
 }
 
 /** Problems with one built page's CSP; an empty list means it passes. */
-export function auditCsp(html: string, contactEndpoint: string): string[] {
+export function auditCsp(html: string, endpoints: CspEndpoints): string[] {
   const meta = CSP_META.exec(html);
   if (!meta) return ['no CSP meta tag'];
   const problems: string[] = [];
@@ -104,7 +114,7 @@ export function auditCsp(html: string, contactEndpoint: string): string[] {
       .filter(([name]) => name !== 'script-src' && name !== 'style-src')
       .map(([name, values]) => [name, ...values].join(' ')),
   );
-  const expected: string[] = cspDirectives(contactEndpoint);
+  const expected: string[] = cspDirectives(endpoints);
   for (const directive of expected)
     if (!actual.has(directive)) problems.push(`missing directive: ${directive}`);
   for (const directive of actual)
