@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import { setRunContext } from '@/lib/state/run';
+import { $insidePod } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 import { $terminal } from '@/lib/state/terminal';
@@ -55,6 +56,22 @@ describe('startPageRunLinks', () => {
       expect(click(contactLink(), init).defaultPrevented).toBe(false);
     },
   );
+
+  it('leaves the pod for a data-leave link, and stays for one without it (#259)', async () => {
+    const ran = (count: number) =>
+      vi.waitFor(() => {
+        expect($terminal.get().entries).toHaveLength(count);
+      });
+    $insidePod.set('asktrace');
+    click(contactLink());
+    await ran(1);
+    expect($insidePod.get()).toBe('asktrace');
+    const leaving = contactLink();
+    leaving.dataset.leave = '';
+    click(leaving);
+    await ran(2);
+    expect($insidePod.get()).toBeUndefined();
+  });
 
   it('runs a data-run button too (the crumbs inside a pod, #107)', async () => {
     const button = document.createElement('button');

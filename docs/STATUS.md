@@ -123,7 +123,7 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   storage, so its first command prints `badge unlocked: first command` under its output.
   `actAsync` doesn't wait for a run: a component test that needs one done uses `act(() => runCommand())`.
   Pods (#259): only a result with `leave` (`exit`, so Esc) or a run with `{ leave: true }` (the
-  crumbs' `data-leave`, the ConfigMap's skill chips) leaves a pod; `nextPod` keeps it for anything
+  crumbs' and the top bar Contact's `data-leave`, the ConfigMap's skill chips) leaves a pod; `nextPod` keeps it for anything
   else. Scale-down (#257) takes each clone down for 600 ms. Phones have no command input, so typed
   game and pod e2e cases run at 1280 only.
   Easter eggs (#229): only their verb names sit in `run.ts`; the game chunk's `egg(cmd)` decides,

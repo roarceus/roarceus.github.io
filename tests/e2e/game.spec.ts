@@ -1166,4 +1166,15 @@ test.describe('inside a pod @dashboard', () => {
     await fadesDone(page);
     await expectNoSeriousA11yViolations(page);
   });
+
+  test("leaves the pod for the top bar's Contact button, as the crumbs do (#259)", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('./');
+    await expectHydrated(page);
+    await type(page, 'kubectl exec -it asktrace -- sh');
+    await expect(crumbs(page)).toContainText('pod/asktrace');
+    await page.getByRole('banner').getByRole('link', { name: 'Contact', exact: true }).click();
+    await expect(crumbs(page)).toBeHidden();
+    await expect(log(page).getByText('$ kubectl apply -f contact.yaml', { exact: true })).toBeVisible();
+  });
 });

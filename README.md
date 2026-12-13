@@ -127,7 +127,8 @@ kubectl's columns, or `-o yaml`), `describe svc`, `get events`, and `decode <pod
 `get secret <pod>-story -o jsonpath='{.data.story}' | base64 -d`) read the pod's stack, story, and
 links, each in its own panel view, whose top line is the command that opened it. The pod panel's Step inside button, the scene's `Step inside <pod>`
 button, and a double click on a pod step in too. `exit`, Esc, the crumbs
-(`sohan-cluster / <node> / pod/<name>`), or a ConfigMap key's skill chip leaves; any other command,
+(`sohan-cluster / <node> / pod/<name>`), the top bar's Contact button, or a ConfigMap key's skill chip
+leaves; any other command,
 a typo or an error included, keeps you inside. The map shows the pod's room (the
 container with its ConfigMap, Secret, Service, and Events): in 3D the camera dives into the pod, and on the
 2D map they're tiles.
