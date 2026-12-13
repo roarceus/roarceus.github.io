@@ -299,14 +299,23 @@ shows the unlock line before its lines finish.
 
 I approved design §7's lines as drafted on 2026-12-12.
 
+As built (#229, 2026-12-12): `game/eggs.ts` holds `egg(cmd)`, which returns the egg's result (with
+`egg: true`) or undefined. `run.ts` keeps only the verb names (`sudo`, `rm`, `vim`, `vi`, `nano`,
+`k9s`, `whoami`, `auth`, empty without `chaosMode`) and asks the game chunk, through `registry.ts`'s one
+`game` loader, before the unknown-command error; `get` asks it for `secrets` and `secret` before its
+unknown type. None is in the registry, so `help`, Tab, and `?run=` never offer them, except that `get`
+is read-only, so `?run=get secrets` runs the egg (the only way to one on a phone, which has no input).
+An egg sends no packet and opens no panel. My calls: `sudo` alone counts; `rm` counts only as
+`rm -rf /` or `rm -rf /*`; `auth` only as `auth whoami`; `vim` and friends take any arguments.
+
 **Files:** Create `src/lib/commands/game/eggs.ts` (+ test); modify `src/lib/commands/run.ts` (the egg
 verbs go to the game chunk before the unknown-command path), `game.spec.ts`.
 
-- [ ] **Step 1: Failing tests:** each input in design §7 gives its exact lines and tones and unlocks
+- [x] **Step 1: Failing tests:** each input in design §7 gives its exact lines and tones and unlocks
       `easter-egg`; `get secrets` inside a pod still runs the interior's command; none appears in
       `help` or Tab completion; with `chaosMode` off each is `error: unknown command`.
-- [ ] **Step 2: Run, implement, run.**
-- [ ] **Step 3: Commit** `feat(game): add easter eggs`.
+- [x] **Step 2: Run, implement, run.**
+- [x] **Step 3: Commit** `feat(game): add easter eggs`.
 
 ## Sub-stage 6f: analytics
 

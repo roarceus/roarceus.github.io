@@ -840,6 +840,9 @@ test('has no game hook in production', async ({ page }) => {
   await expect(
     log(page).getByText(`error: unknown command "rollout restart deploy/${SEEDED}"`, { exact: true }),
   ).toBeVisible();
+  // Nor are the easter eggs (design §7).
+  await type(page, 'sudo get pods');
+  await expect(log(page).getByText('error: unknown command "sudo get pods"', { exact: true })).toBeVisible();
 });
 
 const UNLOCKED = 'badge unlocked: first command';
@@ -944,5 +947,55 @@ test.describe('badges @dashboard', () => {
     await type(page, 'kubectl get badges');
     await expect(badgeStatus(page, 'first-command')).toHaveText('Unlocked');
     // The fixtures fail the test on any console error or page error.
+  });
+});
+
+const EGG_UNLOCKED = 'badge unlocked: found an easter egg';
+const SUDO =
+  'Error from server (Forbidden): sudo is not a verb here. RBAC already trusts you, try it without sudo.';
+const SECRETS =
+  'Error from server (Forbidden): secrets is forbidden: User "visitor" cannot list resource "secrets" in API group "" in the namespace "default"';
+const SECRETS_HINT = 'hint: step inside a pod, its secrets are open to you';
+
+test.describe('easter eggs @dashboard', () => {
+  test.use({ webgl: false });
+  test.skip(
+    () => !test.info().project.name.endsWith('-1280'),
+    'each test sets its own viewport, so one desktop project per engine runs them',
+  );
+
+  test('sudo prints its line and the unlock line once; get badges then shows it at 1280', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('./');
+    await expectHydrated(page);
+    await type(page, 'sudo get pods');
+    await expect(log(page).getByText(SUDO, { exact: true })).toBeVisible();
+    // The first command of a visit earns first command too, printed above the egg's line.
+    expect((await lines(page)).slice(-3)).toEqual([SUDO, UNLOCKED, EGG_UNLOCKED]);
+    await type(page, 'vim');
+    await expect(
+      log(page).getByText('vim: not installed in this image. You are safe, no :q! needed.', { exact: true }),
+    ).toBeVisible();
+    expect((await lines(page)).filter((line) => line === EGG_UNLOCKED)).toHaveLength(1);
+    await type(page, 'kubectl get badges');
+    await expect(badgeStatus(page, 'easter-egg')).toHaveText('Unlocked');
+    await fadesDone(page);
+    await expectNoSeriousA11yViolations(page);
+  });
+
+  test('a get secrets link prints the egg in the window at 320, which has no command input', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto('./?run=get+secrets');
+    await expectHydrated(page);
+    for (const line of [SECRETS, SECRETS_HINT, EGG_UNLOCKED]) {
+      await expect(details(page).getByText(line, { exact: true })).toHaveCount(1);
+    }
+    await expectNoHorizontalOverflow(page);
+    await fadesDone(page);
+    await expectNoSeriousA11yViolations(page);
   });
 });

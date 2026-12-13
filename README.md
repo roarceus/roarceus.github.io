@@ -39,7 +39,9 @@ Four badges unlock as you go (first command, viewing every node, a restart, an e
 printing one line under the command that earned it. `get badges` lists them with the share of the
 cluster you've explored (every node, pod, certificate, and achievement, the updates, and a pod's
 insides), and the about view ends with that percent and a `get badges` link. Both are kept in
-`localStorage` (`roarceus.game.v1`); pod states reset on reload. Progress:
+`localStorage` (`roarceus.game.v1`); pod states reset on reload. Six easter eggs answer a few
+things a visitor might type that aren't kubectl, and the first one found earns its badge; none shows in
+`help` or Tab completion, and their lines are in the design's §7. Progress:
 [`docs/STATUS.md`](docs/STATUS.md), the [project board](https://github.com/users/roarceus/projects/1), and the [changelog](CHANGELOG.md) (from
 v0.1.0).
 

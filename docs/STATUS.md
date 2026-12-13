@@ -127,6 +127,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   unlock lines ride in `result.after` and `Entry.unlocked`. Every dashboard e2e test starts with empty
   storage, so its first command prints `badge unlocked: first command` under its output.
   `actAsync` doesn't wait for a run: a component test that needs one done uses `act(() => runCommand())`.
+  Easter eggs (#229): only their verb names sit in `run.ts`; the game chunk's `egg(cmd)` decides,
+  and `?run=get secrets` runs one (`get` is read-only). An egg sets `result.egg`, sends no packet.
   `PodPhase` has three game phases; content produces `ContentPhase` only. Sequencer tests stub `matchMedia`
   for reduced motion, and `actAsync` takes a void function, so wrap `play` as `void play(...)`.
 - **Prettier:** it loops on a markdown list item whose inline code span breaks across two lines (each
@@ -138,8 +140,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   fixture; deleting `WebGL2RenderingContext` alone still loads the scene.
 - **Budget:** island 36120 (measured 32836, re-baselined in #228 for the badges); startup 110628 (measured 101195,
   startup was re-baselined: calling `play` brought in the sequencer; game code still goes in the lazy
-  chunk, nothing in `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 2158 (measured
-  1961 with `get badges`, re-baselined in #228); 3D scene 160046 (measured
+  chunk, nothing in `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 2836 (measured
+  2578 with the easter eggs, re-baselined in #229; island measured 33028 with their verb names); 3D scene 160046 (measured
   159022 with the clones, raised in #249 to measured plus 1 KB; design decision 2 allows about 3 KB in
   all, 1326 bytes of it used); 3D room 1180
   (measured 1076). Three.js classes the room uses count in the scene chunk, so it avoids new ones.
