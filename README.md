@@ -15,15 +15,14 @@ commands in the terminal, or switch to a plain, recruiter-friendly view.
 
 ## Status
 
-**Stage 6 (the game layer) is done and releases as v0.7.0** from release-please's PR; until it merges,
-v0.6.0 (Stage 5, polish) is live. The home page is the 3D cluster dashboard from Stage 4, built from
+**Stage 6 (the game layer) is done and live as v0.7.0.** The home page is the 3D cluster dashboard from Stage 4, built from
 our concept (`docs/concepts/cluster-3d-concept.html`, the design from
 [ADR 0007](docs/adr/0007-concept-is-the-design.md)); [ADR 0009](docs/adr/0009-cluster-on-by-default.md)
 turned it on in production. Stage 6 added the concept's four game commands, badges and cluster
 explored, six easter eggs, and GoatCounter page views and command events
 ([design](docs/plans/stage-6-design.md), [plan](docs/plans/stage-6.md),
 [ADR 0011](docs/adr/0011-game-state-overlay.md)); see [The game](#the-game). Stage 7 (hardening, 1.0.0)
-is next. Progress:
+is in planning ([design](docs/plans/stage-7-design.md), [plan](docs/plans/stage-7.md)). Progress:
 [`docs/STATUS.md`](docs/STATUS.md), the [project board](https://github.com/users/roarceus/projects/1), and the [changelog](CHANGELOG.md) (from
 v0.1.0).
 
