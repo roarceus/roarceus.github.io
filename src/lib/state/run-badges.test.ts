@@ -139,4 +139,10 @@ describe('delete badges --all (#258)', () => {
     expect(t.last()).toEqual({ kind: 'lines', lines: [{ text: 'No resources found' }], reset: true });
     expect(t.$progress.get()).toEqual({ badges: [], seen: [] });
   });
+
+  it('earns first command for a delete badges without --all, which only prints the error', async () => {
+    const t = await fresh();
+    await t.runCommand('kubectl delete badges', 'input');
+    expect(t.$progress.get().badges).toEqual(['first-command']);
+  });
 });

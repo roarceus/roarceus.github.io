@@ -113,9 +113,9 @@ async function resultFor(
   if (GAME_VERBS.has(parsed.command.verb ?? '')) await sequenceDone();
   // Running earns first-command before the command reads the badges, so `get badges` agrees with
   // the line printed under it (design §6.1). Deleting the badges earns nothing (#258).
-  const { verb, args } = parsed.command;
-  const unlocked =
-    verb === 'delete' && BADGE_TYPES.has((args[0] ?? '').toLowerCase()) ? [] : recordRun([], {});
+  const { verb, args, flags } = parsed.command;
+  const resets = verb === 'delete' && flags.all === true && BADGE_TYPES.has((args[0] ?? '').toLowerCase());
+  const unlocked = resets ? [] : recordRun([], {});
   // A lazy chunk (YAML, the interior) can fail to load, offline or after a deploy: say so, as kubectl would.
   const result = await execute(parsed.command, {
     ...context,
