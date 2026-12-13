@@ -369,8 +369,10 @@ map, since software 3D on CI's WebKit can hold fades longer than Terminating las
       branches, update `chips.test.ts`, `features.test.ts`, `ci.yml`, and the production e2e gate test.
 - [x] **Step 2:** axe on `/` mid-sequence and after, motion on and off, at 320, 768, 1280; README
       (features, commands, architecture diagram, status), STATUS retrospective, this plan ticked.
-- [ ] **Step 3:** Merge release-please's PR when I approve; production smoke passes, and a page view
-      and a command show in https://roarceus.goatcounter.com (the first real count).
+- [x] **Step 3:** Merge release-please's PR when I approve; production smoke passes, and a page view
+      and a command show in https://roarceus.goatcounter.com (the first real count). Done 2026-12-13:
+      #240 released v0.7.0 (6c75d995), deploy and smoke (10 of 10) passed, and I saw both counts and
+      checked `?count=off` in my browsers.
 
 ## PR order
 

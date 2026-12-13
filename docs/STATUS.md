@@ -1,12 +1,15 @@
 # Status
 
-_Last updated: 2026-12-12_
+_Last updated: 2026-12-13_
 
 ## Current stage
 
-**Stage 6 (Game layer, v0.7.0): done; this PR is the sign-off (6g, Task 9, #231).** It removes the
-`chaosMode` and `analytics` flags, so the game and GoatCounter ship in production; release PR #240
-(0.7.0) merges on my approval after it. Plan: [`plans/stage-6.md`](plans/stage-6.md); design:
+**Stage 7 (Hardening, 1.0.0): planning.** Design and plan are written on `docs/stage-7-plan` and wait
+for my approval.
+
+**Stage 6 (Game layer): done and in production as v0.7.0** (#255 merged as 30eb3c3c, release PR #240
+merged as 6c75d995 on 2026-12-13). The sign-off (#255, #231) removed the `chaosMode` and `analytics`
+flags, so the game and GoatCounter ship in production. Plan: [`plans/stage-6.md`](plans/stage-6.md); design:
 [`plans/stage-6-design.md`](plans/stage-6-design.md);
 [milestone](https://github.com/roarceus/roarceus.github.io/milestone/7). Flags: `fixtures` only (off).
 
@@ -19,9 +22,9 @@ _Last updated: 2026-12-12_
   #254 GoatCounter (#230). 6g: this PR (#231): flags removed, `plain/index.html` budget re-baselined,
   axe on `/` mid-sequence and after (320, 768, 1280; motion off and on), README and this file.
 - **Sign-off:** links: [milestone](https://github.com/roarceus/roarceus.github.io/milestone/7), release
-  PR #240, this PR's preview (screenshots in its description). Still to check after the release: the
-  production smoke, and a page view and a command at https://roarceus.goatcounter.com (the first real
-  count). Not verified: real iOS Safari, a slow GPU, 3D speed on a real phone.
+  PR #240, #255's preview (screenshots in its description). After the release (2026-12-13): the
+  Release workflow's deploy and production smoke (10 of 10) passed, and I saw the first real page view
+  and command at https://roarceus.goatcounter.com and checked `?count=off` in my browsers. Not verified: real iOS Safari, a slow GPU, 3D speed on a real phone.
 - **Retrospective:** the overlay (ADR 0011) paid off: one `$liveSnapshot` fed the terminal, panel,
   both maps, and the scene, so every command after `delete pod` was mostly steps and lines. Splitting a
   task in two PRs whenever it passed 500 lines (Tasks 1, 2, and 5) kept reviews small. The costs were
@@ -30,14 +33,17 @@ _Last updated: 2026-12-12_
   bug that only a test caught. Keeping the whole stage behind `chaosMode` let every PR merge without a
   release, but it doubled each gate test (on and off); next stage, flag only what can sit half done. The
   dashboard WebKit flakes are still open and go to Stage 7. Stage 5's sign-off and retrospective moved
-  to [`plans/stage-5.md`](plans/stage-5.md); v0.6.0 is in production until #240 merges.
+  to [`plans/stage-5.md`](plans/stage-5.md).
 
 ## Next steps
 
-1. Merge this PR, then release PR #240 (0.7.0) on my approval; then the production smoke and the first
-   GoatCounter page view and command, and `?count=off` in my browsers.
-2. Stage 7 (hardening, 1.0.0): plan and design first. #235 and #256 (Self-heal heals what Break something broke, design approved) are in it. Dependabot triage comes later.
-3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
+1. Stage 7 (hardening, 1.0.0): approve the design and plan (`plans/stage-7-design.md`,
+   `plans/stage-7.md`). Issues, all designed: #235 (low-fps fallback), #256 (Self-heal heals what
+   Break something broke), and one batched PR for #257 (scale-down animation), #258 (badges link at
+   100% and `kubectl delete badges --all`), #259 (errors keep you in the pod; real secret formats),
+   #260 (`get namespaces`; the corner says `namespace: projects`), #261 (`get deployments`).
+   Dependabot triage comes later.
+2. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
 ## Decisions (2026-12-12)
 
@@ -57,7 +63,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   Git drops commit body lines that start with `#` (a comment): write "PR #243", not "#243".
   Source `~/.ssh/agent.env` before git network commands; `MSYS2_ENV_CONV_EXCL=BASE_PATH` in Git Bash. Body
   lines max 100; a body line like `milestone: #204` reads as a footer to commitlint (warning), so reword it.
-  A rejected commit sweeps into the next one (check `git log` after). Python writes CRLF.
+  A rejected commit sweeps into the next one (check `git show --stat` after). Python writes CRLF and
+  can't see Git Bash's `/tmp`: put commit messages and temp files in the session scratchpad.
   The browser pane runs no animation frames while hidden: show it before judging 3D there (#189).
   WebKit doesn't focus a button on a mouse click: test focus moves with the keyboard (#205).
   CI's headless Firefox has no WebGL2: a 3D e2e test skips when `getContext('webgl2')` is null (#219).
@@ -163,10 +170,6 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 
 - The dashboard's page view waits for the terminal island (`client:idle`), so a visit that leaves `/`
   before it hydrates isn't counted (#231, accepted).
-- GoatCounter (#230) has never sent a real count: `count` sends only from the production origin, and
-  v0.7.0 isn't released yet. Unit tests cover the URL and every gate; local builds load the page-view
-  script with no CSP or page error. The first real check is the production smoke after release PR #240
-  (a page view and a command in the GoatCounter dashboard).
 - Locally, WebKit's process rarely dies in no-JS tests (#176). Real iOS Safari is untested.
 - Dependabot reports 7 alerts on main (2026-12-10), not triaged yet. Alert 2 (critical, dev only) is
   cross-spawn; Renovate's #138 fixes it.
@@ -182,6 +185,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 - CI's WebKit rarely reveals a page without its transition ("comes back" at 320 and "mid-boot" at
   1280 retried once on #222). Locally under load: 2 of 360 here, 0 of 330 on main, same reveal timing;
   none of #222's fades run then. Left as is (2026-12-09); relaxing the WebKit check is the fallback.
+  "comes back to /" was flaky once at webkit-1920 on #255's CI (passed 40 of 40 locally with
+  `--retries=0`).
 - In one earlier check, a `?run=describe node` deep link on a preview didn't open the view (typing
   worked). Not investigated yet.
 - Pods under 24px on the 2D map at 1024x700 and on phones (WCAG 2.5.8 exception). The 3D ground matches
