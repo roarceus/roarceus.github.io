@@ -51,7 +51,8 @@ export async function execute(cmd: ParsedCommand, ctx: CommandContext): Promise<
   const command = commandFor(cmd);
   if (!command) {
     const verb = verbOf(cmd);
-    const egg = EGG_VERBS.has(verb) && (await game()).egg(cmd);
+    // A game chunk that fails to load leaves a typo its usual error.
+    const egg = EGG_VERBS.has(verb) && (await game().catch(() => undefined))?.egg(cmd);
     if (egg) return egg;
     const match = SUGGESTIONS.find((suggestion) => suggestion.startsWith(verb)) ?? 'help';
     return error(`error: unknown command "${wordsOf(cmd.raw)}"`, `kubectl ${match}`);

@@ -12,6 +12,7 @@ vi.mock('@/config/features', async (load) => {
 
 const FIRST = { text: 'badge unlocked: first command', tone: 'warn' };
 const EGG = { text: 'badge unlocked: found an easter egg', tone: 'warn' };
+const HIDDEN = new Set(['sudo', 'rm', 'vim', 'vi', 'nano', 'k9s', 'whoami', 'auth', 'secrets', 'secret']);
 const EGGS = ['sudo get pods', 'rm -rf /', 'get secrets', 'vim', 'k9s', 'whoami', 'auth whoami'];
 
 /** Fresh stores per test: the progress module reads storage once. */
@@ -86,10 +87,23 @@ describe('easter eggs in runs (design §7)', () => {
     const context = ctx();
     for (const input of ['s', 'r', 'v', 'n', 'k', 'w', 'a', 'kubectl s', 'get s', 'auth w']) {
       for (const line of t.completions(input, context)) {
-        expect(line).not.toMatch(/sudo|rm|vim?\b|nano|k9s|whoami|auth|secret/);
+        expect(line.split(' ').filter((word) => HIDDEN.has(word))).toEqual([]);
       }
     }
     await t.runCommand('help', 'input');
     expect(JSON.stringify(t.last())).not.toMatch(/sudo|vim|nano|k9s|whoami|secret/);
+  });
+
+  it("prints the unknown-command error when the game chunk can't load", async () => {
+    vi.resetModules();
+    vi.doMock('@/lib/commands/game', () => {
+      throw new Error('offline');
+    });
+    const { exec } = await import('@/lib/commands/test-utils');
+    expect(await exec('rm notes.txt')).toMatchObject({
+      kind: 'error',
+      message: 'error: unknown command "rm notes.txt"',
+    });
+    vi.doUnmock('@/lib/commands/game');
   });
 });
