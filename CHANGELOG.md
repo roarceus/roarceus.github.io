@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.7.0](https://github.com/roarceus/roarceus.github.io/compare/v0.6.0...v0.7.0) (2026-12-13)
+
+
+### Features
+
+* **config:** send goatcounter page views and command events ([#254](https://github.com/roarceus/roarceus.github.io/issues/254)) ([f936514](https://github.com/roarceus/roarceus.github.io/commit/f9365148ab9de8b39ce84eb899231fe3fe3dda1e))
+* **game:** add badges and cluster explored ([#252](https://github.com/roarceus/roarceus.github.io/issues/252)) ([cdb2917](https://github.com/roarceus/roarceus.github.io/commit/cdb2917a86dbb687b1fa58b32cc3ffeb21db1561))
+* **game:** add chaos start ([#247](https://github.com/roarceus/roarceus.github.io/issues/247)) ([2f5e5bc](https://github.com/roarceus/roarceus.github.io/commit/2f5e5bc18226c2455d70800cd5c8d045f7983081))
+* **game:** add delete pod packets, panel button, and flow e2e ([#246](https://github.com/roarceus/roarceus.github.io/issues/246)) ([cda87c5](https://github.com/roarceus/roarceus.github.io/commit/cda87c54391ad0dc86d74e9089b4ba0ef5e86edc))
+* **game:** add delete pod with self-healing ([#245](https://github.com/roarceus/roarceus.github.io/issues/245)) ([48c70e3](https://github.com/roarceus/roarceus.github.io/commit/48c70e355b54bac163a9555041a9aba7b567609f))
+* **game:** add easter eggs ([#253](https://github.com/roarceus/roarceus.github.io/issues/253)) ([b77a1e2](https://github.com/roarceus/roarceus.github.io/commit/b77a1e2595f10342c16ecc0314a14e34fe852e45))
+* **game:** add rollout restart ([#248](https://github.com/roarceus/roarceus.github.io/issues/248)) ([5ae2d18](https://github.com/roarceus/roarceus.github.io/commit/5ae2d18995ba143d6edb96c1f2fd5a01099e7b30))
+* **game:** add the game overlay and sequencer ([#239](https://github.com/roarceus/roarceus.github.io/issues/239)) ([366a799](https://github.com/roarceus/roarceus.github.io/commit/366a799cab9bf1bf066008b6436e117b8997588a))
+* **game:** add the live health pill, __game hook, and game e2e ([#243](https://github.com/roarceus/roarceus.github.io/issues/243)) ([35e6ae0](https://github.com/roarceus/roarceus.github.io/commit/35e6ae0adc7a9d173ce12c309c833f9f059fef36))
+* **game:** add the scale command with replica pods ([#250](https://github.com/roarceus/roarceus.github.io/issues/250)) ([6ecc868](https://github.com/roarceus/roarceus.github.io/commit/6ecc8682fbd64e915872bcd3933c0e9c4ca08c06))
+* **game:** render game state in the scene and on the 2d map ([#242](https://github.com/roarceus/roarceus.github.io/issues/242)) ([3d3f027](https://github.com/roarceus/roarceus.github.io/commit/3d3f027a98c40b26abbf861a544cd966a6f4a256))
+* **game:** ship the game layer and goatcounter in production ([#255](https://github.com/roarceus/roarceus.github.io/issues/255)) ([30eb3c3](https://github.com/roarceus/roarceus.github.io/commit/30eb3c3c177bd28feee7461ccf0e4aab77819004))
+* **game:** show scale's replicas in 3D and add the scale to 3 button ([#251](https://github.com/roarceus/roarceus.github.io/issues/251)) ([0e4a93e](https://github.com/roarceus/roarceus.github.io/commit/0e4a93e57f6ad974da4612b36234d27c713d5f83))
+
 ## [0.6.0](https://github.com/roarceus/roarceus.github.io/compare/v0.5.0...v0.6.0) (2026-12-10)
 
 
