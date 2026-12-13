@@ -10,9 +10,8 @@ import { expect, test } from '../support/fixtures';
 import type { Page } from '@playwright/test';
 
 /**
- * Stage 6 game state (#241): the fixtures build puts the game on
- * `window.__game`, so these set a pod's state straight away (the game commands come with Tasks 2 to 5)
- * and read it on the health pill and the 2D map. Phases are read from the DOM, never from pixels.
+ * Stage 6 game state (#241): the fixtures build puts the game on `window.__game`, so these set a
+ * pod's state straight away and read it on the health pill and the 2D map. Phases are read from the DOM, never from pixels.
  */
 
 type GameState = NonNullable<Window['__game']> extends { set: (state: infer S) => void } ? S : never;

@@ -161,6 +161,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   seconds (#233's cause, seen on CI's WebKit at 2560). The low-fps fallback counts a slow frame as at
   most 100 ms, so at 1 frame a second it takes about 30 s to fire, and below 1 fps never (#235, for Stage 7).
 
+- The dashboard's page view waits for the terminal island (`client:idle`), so a visit that leaves `/`
+  before it hydrates isn't counted (#231, accepted).
 - GoatCounter (#230) has never sent a real count: `count` sends only from the production origin, and
   v0.7.0 isn't released yet. Unit tests cover the URL and every gate; local builds load the page-view
   script with no CSP or page error. The first real check is the production smoke after release PR #240
