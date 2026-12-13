@@ -5,6 +5,7 @@ import { SNAPSHOT } from '@/lib/commands/fixtures';
 import { $game, resetGame } from './game';
 import { $panel } from './panel';
 import { runCommand, setRunContext } from './run';
+import { $insidePod } from './scene';
 import { $selection } from './selection';
 import { $snapshot } from './snapshot-loader';
 import { $terminal } from './terminal';
@@ -131,5 +132,21 @@ describe('scale down (#257)', () => {
     await vi.advanceTimersByTimeAsync(600);
     expect($game.get().replicas.asktrace).toBe(1);
     expect($game.get().pods['asktrace-r2']).toBeUndefined();
+  });
+});
+
+describe('inside a pod during a game sequence (#259, Review Focus 1)', () => {
+  it('keeps the pod for a typo mid-heal, and the sequence finishes', async () => {
+    $insidePod.set(undefined);
+    await runCommand('kubectl exec -it asktrace -- sh', 'input');
+    await runCommand('delete pod asktrace', 'input');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(phase()).toBe('Terminating');
+    await runCommand('kubectl gte pods', 'input');
+    expect($insidePod.get()).toBe('asktrace');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(phase()).toBe('Running');
+    expect($insidePod.get()).toBe('asktrace');
+    $insidePod.set(undefined);
   });
 });

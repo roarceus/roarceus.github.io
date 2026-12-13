@@ -108,49 +108,104 @@ describe('exit', () => {
 });
 
 describe('inside a pod', () => {
-  it('lists the ConfigMap with one key per technology', async () => {
-    for (const line of ['get configmap', 'get cm', 'get configmaps asktrace-config']) {
-      const result = await inside(line);
-      expect(texts(result)).toEqual(['configmap/asktrace-config  2 keys']);
-      expect(podOf(result)).toBe('asktrace');
+  /** asktrace started 2025-01; the fixtures' now is 2026-11-26. */
+  const AGE = '694d';
+  const table = async (line: string, pod = 'asktrace') => {
+    const result = as(await inside(line, pod), 'table');
+    expect(podOf(result)).toBe(pod);
+    return { labels: result.columns.map(({ label }) => label), rows: result.rows, after: result.after };
+  };
+
+  it("lists the ConfigMap in kubectl's columns (#259)", async () => {
+    for (const line of [
+      'get configmap',
+      'get cm',
+      'get configmaps asktrace-config',
+      'get cm/asktrace-config',
+    ]) {
+      expect(await table(line)).toEqual({
+        labels: ['NAME', 'DATA', 'AGE'],
+        rows: [{ name: 'asktrace-config', data: '2', age: AGE }],
+        after: undefined,
+      });
     }
   });
 
-  it('prints the ConfigMap as YAML', async () => {
+  it("prints the ConfigMap as YAML in kubectl's order (#259)", async () => {
     const { text } = as(await inside('get cm asktrace-config -o yaml'), 'yaml');
     expect(text).toBe(
       [
         'apiVersion: v1',
-        'kind: ConfigMap',
-        'metadata:',
-        '  name: asktrace-config',
         'data:',
         '  go: "true"',
         '  kafka: "true"',
+        'kind: ConfigMap',
+        'metadata:',
+        '  creationTimestamp: "2025-01-01T00:00:00Z"',
+        '  name: asktrace-config',
+        '  namespace: projects',
         '',
       ].join('\n'),
     );
   });
 
-  it('lists the Secret with the hint to decode it', async () => {
-    const result = as(await inside('get secret'), 'lines');
-    expect(result.lines).toEqual([
-      { text: 'secret/asktrace-story  Opaque  1 key' },
-      { text: 'hint: press Decode to base64 -d it', tone: 'warn' },
-    ]);
-  });
-
-  it('prints the Secret as YAML with the story base64-encoded', async () => {
-    const { text } = as(await inside('get secret asktrace-story -o yaml'), 'yaml');
-    const story = RICH.projects.find((p) => p.slug === 'asktrace')?.story.join('\n') ?? '';
-    expect(text).toContain('kind: Secret\ntype: Opaque\nmetadata:\n  name: asktrace-story\ndata:\n');
-    expect(text).toContain(`  story: ${btoa(story)}\n`);
-  });
-
-  it('counts the Service ports, one per link', async () => {
-    for (const line of ['describe svc', 'get service', 'get svc asktrace']) {
-      expect(texts(await inside(line))).toEqual(['service/asktrace  2 ports']);
+  it("lists the Secret in kubectl's columns, with the hint to decode it (#259)", async () => {
+    for (const line of [
+      'get secret',
+      'get secret asktrace-story',
+      'get secret/asktrace-story',
+      'get secrets',
+    ]) {
+      expect(await table(line)).toEqual({
+        labels: ['NAME', 'TYPE', 'DATA', 'AGE'],
+        rows: [{ name: 'asktrace-story', type: 'Opaque', data: '1', age: AGE }],
+        after: [{ text: 'hint: press Decode to base64 -d it', tone: 'warn' }],
+      });
     }
+  });
+
+  it("prints the Secret as YAML in kubectl's order, the story base64-encoded (#259)", async () => {
+    const story = RICH.projects.find((p) => p.slug === 'asktrace')?.story.join('\n') ?? '';
+    for (const line of ['get secret asktrace-story -o yaml', 'get secret/asktrace-story -o yaml']) {
+      const { text } = as(await inside(line), 'yaml');
+      expect(text).toBe(
+        [
+          'apiVersion: v1',
+          'data:',
+          `  story: ${btoa(story)}`,
+          'kind: Secret',
+          'metadata:',
+          '  creationTimestamp: "2025-01-01T00:00:00Z"',
+          '  name: asktrace-story',
+          '  namespace: projects',
+          'type: Opaque',
+          '',
+        ].join('\n'),
+      );
+    }
+  });
+
+  it("lists the Service in kubectl's columns (#259)", async () => {
+    for (const line of ['get service', 'get svc asktrace', 'get svc/asktrace']) {
+      const { labels, rows } = await table(line);
+      expect(labels).toEqual(['NAME', 'TYPE', 'CLUSTER-IP', 'EXTERNAL-IP', 'PORT(S)', 'AGE']);
+      expect(rows).toEqual([
+        {
+          name: 'asktrace',
+          type: 'LoadBalancer',
+          'cluster-ip': expect.stringMatching(/^10\.96\.0\.\d+$/) as unknown,
+          'external-ip': 'github.com',
+          'port(s)': '443/TCP,8443/TCP',
+          age: AGE,
+        },
+      ]);
+    }
+    const { rows } = await table('get svc', 'deployment-gating-bot');
+    expect(rows[0]).toMatchObject({ type: 'ClusterIP', 'external-ip': '<none>', 'port(s)': '80/TCP' });
+  });
+
+  it('counts the Service ports in describe, one per link', async () => {
+    expect(texts(await inside('describe svc'))).toEqual(['service/asktrace  2 ports']);
     expect(texts(await inside('describe svc', 'deployment-gating-bot'))).toEqual([
       'service/deployment-gating-bot  0 ports',
     ]);
@@ -235,6 +290,19 @@ describe('decode', () => {
     );
     expect(as(await exec(PIPE), 'error').message).toBe(
       'Error from server (NotFound): secrets "asktrace-story" not found',
+    );
+  });
+});
+
+describe('the pipe error (#259)', () => {
+  it("names this pod's own decode line inside a pod, and <name> outside", async () => {
+    for (const line of ['get secret/asktrace-story | base64 -d', 'get pods | grep x']) {
+      expect(as(await inside(line), 'error').message).toBe(
+        "error: the only pipe here is kubectl get secret asktrace-story -o jsonpath='{.data.story}' | base64 -d",
+      );
+    }
+    expect(as(await exec('get pods | grep x'), 'error').message).toBe(
+      "error: the only pipe here is kubectl get secret <name> -o jsonpath='{.data.story}' | base64 -d",
     );
   });
 });

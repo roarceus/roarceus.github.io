@@ -10,6 +10,7 @@ import {
   clearTerminal,
   echoCancel,
   escapeScene,
+  nextPod,
   printToTerminal,
   runCommand,
   seedTerminal,
@@ -439,5 +440,20 @@ describe('runs during a game sequence', () => {
     await runCommand('get pods', 'input');
     const [entry] = entries();
     expect(entry?.result).toMatchObject({ rows: [{ ready: '0/1', status: 'CrashLoopBackOff' }, {}, {}] });
+  });
+});
+
+describe('nextPod (#259)', () => {
+  const lines: CommandResult = { kind: 'lines', lines: [] };
+  it('keeps the pod for any result that neither enters nor leaves one', () => {
+    expect(nextPod('asktrace', lines)).toBe('asktrace');
+    expect(nextPod('asktrace', { kind: 'error', message: 'error: unknown command "nope"' })).toBe('asktrace');
+    expect(nextPod(undefined, lines)).toBeUndefined();
+  });
+
+  it('enters the pod a result names, and leaves only on leave', () => {
+    expect(nextPod(undefined, { ...lines, pod: 'safehaven' })).toBe('safehaven');
+    expect(nextPod('asktrace', { ...lines, pod: 'safehaven' })).toBe('safehaven');
+    expect(nextPod('asktrace', { ...lines, leave: true })).toBeUndefined();
   });
 });

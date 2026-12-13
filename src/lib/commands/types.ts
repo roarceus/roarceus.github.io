@@ -74,7 +74,7 @@ export type InteriorBlock =
   | { kind: 'prose'; text: string; rule?: true }
   | { kind: 'yaml'; text: string }
   | { kind: 'eyebrow'; text: string }
-  | { kind: 'runs'; items: { label: string; run: string }[]; primary?: true; chips?: true }
+  | { kind: 'runs'; items: { label: string; run: string }[]; primary?: true; chips?: true; leave?: true }
   | { kind: 'port'; name: string; href: string }
   | { kind: 'event'; when: string; type: string; reason: string; message: string };
 
@@ -110,7 +110,8 @@ export type Step =
 /**
  * What every result may add (#106): `pod` is the pod the terminal is inside after it (the interior
  * commands set it; anything else leaves), `echo` replaces the line echoed after `$ ` (`decode`), and
- * `view` is the interior panel view it opens (#107). `left` is the pod `exit` leaves, which it shows.
+ * `view` is the interior panel view it opens (#107). `left` is the pod `exit` leaves, which it shows;
+ * `leave` marks a result that leaves the pod (`exit`, #259): nothing else does.
  * `game` is a game command's sequence (Stage 6, design §3), which plays after the result prints; a
  * first `select` step also opens that object's panel. `after` prints under the output, in the same
  * entry: `get badges`' footer and badge unlock lines (stage-6 design §6.1). `egg` marks an easter egg,
@@ -122,6 +123,7 @@ interface ResultBase {
   echo?: string;
   view?: InteriorView;
   left?: string;
+  leave?: true;
   game?: Step[];
   after?: Line[];
   egg?: true;

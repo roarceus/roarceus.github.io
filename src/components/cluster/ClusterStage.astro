@@ -57,12 +57,12 @@ const LEGEND = [
       aria-label="Where you are"
       class="pointer-events-auto flex flex-wrap items-center gap-x-1.5 phone:hidden"
     >
-      <button type="button" data-run="kubectl cluster-info" class={crumb}>
+      <button type="button" data-run="kubectl cluster-info" data-leave class={crumb}>
         sohan-cluster
       </button>
       <span aria-hidden="true">/</span>
       <span data-crumb-node class="contents">
-        <button type="button" data-run="" class={crumb}></button>
+        <button type="button" data-run="" data-leave class={crumb}></button>
         <span aria-hidden="true">/</span>
       </span>
       <b class="font-medium text-text">

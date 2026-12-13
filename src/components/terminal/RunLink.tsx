@@ -10,6 +10,8 @@ interface Props {
   base: string;
   source: RunSource;
   className?: string;
+  /** The run leaves the pod the terminal is in (#259). */
+  leave?: boolean;
   children: ReactNode;
 }
 
@@ -18,11 +20,11 @@ interface Props {
  * matching plain-view section; with it, a plain click runs the command in place. Modified clicks
  * (new tab, new window) keep the link.
  */
-export function RunLink({ run, base, source, className = 'link', children }: Props) {
+export function RunLink({ run, base, source, className = 'link', leave = false, children }: Props) {
   const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    void runCommand(run, source);
+    void runCommand(run, source, { leave });
   };
   return (
     <a href={plainHref(run, base)} className={className} onClick={onClick}>

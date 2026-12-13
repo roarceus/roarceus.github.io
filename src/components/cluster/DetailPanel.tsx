@@ -169,6 +169,7 @@ function interiorBlock(block: InteriorBlock, index: number, base: string) {
               run={item.run}
               base={base}
               source="link"
+              leave={block.leave === true}
               className={block.chips ? chipLink : button(block.primary ? 'primary' : 'secondary', 'concept')}
             >
               {block.chips ? <span className={chipFace}>{item.label}</span> : item.label}

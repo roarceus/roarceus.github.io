@@ -3,7 +3,8 @@ import { runCommand } from '@/lib/state/run';
 /**
  * Page links that run a command in place on the dashboard (ADR 0005): the top bar's Contact button
  * and every object on the map carry `data-run`. They stay real links without JavaScript and for modified
- * clicks (new tab, new window). Returns a function that stops it.
+ * clicks (new tab, new window). One with `data-leave` (the crumbs inside a pod) leaves the pod as it runs
+ * (#259). Returns a function that stops it.
  */
 
 export function startPageRunLinks(): () => void {
@@ -15,7 +16,7 @@ export function startPageRunLinks(): () => void {
     const run = link?.dataset.run;
     if (run === undefined) return;
     event.preventDefault();
-    void runCommand(run, 'link');
+    void runCommand(run, 'link', { leave: link?.dataset.leave !== undefined });
   };
   document.addEventListener('click', onClick);
   return () => {

@@ -80,8 +80,11 @@ function containerView(project: Project): InteriorView {
   ]);
 }
 
-const configmapView = (project: Project): InteriorView =>
-  view('configmap', project, `get configmap ${project.slug}-config -o yaml`, 'ConfigMap: the stack', [
+/** The command as typed, after `kubectl `: what opened a view, which its eyebrow names (#259). */
+const typed = (cmd: ParsedCommand): string => cmd.raw.replace(/^(kubectl|k)\s+/i, '');
+
+const configmapView = (project: Project, run: string): InteriorView =>
+  view('configmap', project, run, 'ConfigMap: the stack', [
     {
       kind: 'yaml',
       text: `apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: ${project.slug}-config\ndata:`,
@@ -94,12 +97,14 @@ const configmapView = (project: Project): InteriorView =>
     {
       kind: 'runs',
       chips: true,
+      // They light the skill across the cluster, so they leave the pod (#259).
+      leave: true,
       items: project.tech.map((tech) => ({ label: `skill=${tech.toLowerCase()}`, run: selectorRun(tech) })),
     },
   ]);
 
-const secretView = (project: Project): InteriorView =>
-  view('secret', project, `get secret ${project.slug}-story -o yaml`, 'Secret: the story', [
+const secretView = (project: Project, run: string): InteriorView =>
+  view('secret', project, run, 'Secret: the story', [
     {
       kind: 'yaml',
       text: `apiVersion: v1\nkind: Secret\ntype: Opaque\ndata:\n  story: ${base64(project.story.join('\n')).slice(0, 96)}...`,
@@ -120,12 +125,12 @@ const decodedView = (project: Project): InteriorView =>
     project.story.map((text) => ({ kind: 'prose', text, rule: true })),
   );
 
-function serviceView(project: Project): InteriorView {
+function serviceView(project: Project, run: string): InteriorView {
   const ports = (['repo', 'demo'] as const).flatMap((name) => {
     const href = project[name];
     return href === undefined ? [] : [{ kind: 'port' as const, name, href }];
   });
-  return view('service', project, `describe svc ${project.slug}`, 'Service: endpoints', [
+  return view('service', project, run, 'Service: endpoints', [
     {
       kind: 'kv',
       rows: [
@@ -208,7 +213,9 @@ export function exec(cmd: ParsedCommand, ctx: DataContext): CommandResult {
 
 /** `exit`: leaves the pod; outside one it is an unknown command, as in the concept. */
 export const exit = (cmd: ParsedCommand, ctx: DataContext): CommandResult =>
-  ctx.pod === undefined ? unknown(cmd) : { kind: 'lines', lines: [{ text: 'exit' }], left: ctx.pod };
+  ctx.pod === undefined
+    ? unknown(cmd)
+    : { kind: 'lines', lines: [{ text: 'exit' }], left: ctx.pod, leave: true };
 
 /** The story as base64, the way a Secret holds it (UTF-8 bytes first). */
 const base64 = (text: string): string =>
@@ -243,8 +250,8 @@ export function decode(cmd: ParsedCommand, ctx: DataContext): CommandResult {
  * The terminal runs no shell, so it takes one pipeline only, the one that decodes a pod's Secret
  * (design doc stage-4 §8), which runs as `decode`; any other pipe is an error.
  */
-const PIPE_ERROR =
-  "error: the only pipe here is kubectl get secret <name> -o jsonpath='{.data.story}' | base64 -d";
+const pipeError = (pod = '<name>') =>
+  `error: the only pipe here is kubectl get secret ${pod}${pod === '<name>' ? '' : '-story'} -o jsonpath='{.data.story}' | base64 -d`;
 
 /** The line split on its unquoted `|`s (a quoted one is text, as in `-l 'skill=a|b'`). */
 function pipeParts(raw: string): string[] {
@@ -287,7 +294,7 @@ function piped(cmd: ParsedCommand, ctx: DataContext): CommandResult | undefined 
   if (parts.length === 1) return undefined;
   const [left = '', right = ''] = parts;
   const secret = parts.length === 2 ? decodedSecret(left, right) : undefined;
-  if (secret === undefined) return error(PIPE_ERROR);
+  if (secret === undefined) return stay(error(pipeError(ctx.pod)), ctx);
   return decode({ ...cmd, verb: 'decode', args: [secret], flags: {} }, ctx);
 }
 
@@ -387,60 +394,96 @@ function inside(cmd: ParsedCommand, ctx: DataContext): CommandResult | undefined
       text: `Name: ${slug}   Containers: main   Volumes: ${slug}-config, ${slug}-story`,
     });
   }
-  const yaml = cmd.flags.o === 'yaml' && cmd.verb === 'get';
-  if (KIND.configmap.test(type)) {
-    const data = Object.fromEntries(project.tech.map((tech) => [toKubeName(tech), 'true']));
-    if (yaml) {
-      const manifest = { apiVersion: 'v1', kind: 'ConfigMap', metadata: { name: `${slug}-config` }, data };
-      return (
-        own('configmaps', `${slug}-config`) ?? {
-          kind: 'yaml',
-          text: toYaml(manifest),
+  const run = typed(cmd);
+  const get = cmd.verb === 'get';
+  const yaml = cmd.flags.o === 'yaml' && get;
+  // kubectl's metadata, in its alphabetical order; the AGE rule other resources use (#259).
+  const metadata = (name: string) => ({
+    ...(project.start !== undefined && { creationTimestamp: `${project.start}-01T00:00:00Z` }),
+    name,
+    namespace: 'projects',
+  });
+  const age = project.start === undefined ? '<unknown>' : kubectlAgeClamped(project.start, ctx.now);
+  /** `get` as kubectl prints it: one row, or the manifest with `-o yaml`; both open the view. */
+  const listed = (shown: InteriorView, columns: string[], row: Record<string, string>, manifest: object) =>
+    yaml
+      ? { kind: 'yaml' as const, text: toYaml(manifest as Record<string, unknown>), pod: slug, view: shown }
+      : {
+          kind: 'table' as const,
+          caption: cmd.raw,
+          columns: columns.map((label) => ({ key: label.toLowerCase(), label })),
+          rows: [row],
           pod: slug,
-          view: configmapView(project),
-        }
-      );
-    }
+          view: shown,
+        };
+
+  if (KIND.configmap.test(type)) {
+    const shown = configmapView(project, run);
+    const data = Object.fromEntries(project.tech.map((tech) => [toKubeName(tech), 'true']));
+    const name = `${slug}-config`;
     return (
-      own('configmaps', `${slug}-config`) ??
-      withView(configmapView(project), slug, {
-        text: `configmap/${slug}-config  ${String(project.tech.length)} keys`,
-      })
+      own('configmaps', name) ??
+      (get
+        ? listed(
+            shown,
+            ['NAME', 'DATA', 'AGE'],
+            { name, data: String(project.tech.length), age },
+            { apiVersion: 'v1', data, kind: 'ConfigMap', metadata: metadata(name) },
+          )
+        : withView(shown, slug, { text: `configmap/${name}  ${String(project.tech.length)} keys` }))
     );
   }
   if (KIND.secret.test(type)) {
-    if (yaml) {
-      const manifest = {
+    const shown = secretView(project, run);
+    const name = `${slug}-story`;
+    const hint: Line = { text: 'hint: press Decode to base64 -d it', tone: 'warn' };
+    if (!get)
+      return own('secrets', name) ?? withView(shown, slug, { text: `secret/${name}  Opaque  1 key` }, hint);
+    const result = listed(
+      shown,
+      ['NAME', 'TYPE', 'DATA', 'AGE'],
+      { name, type: 'Opaque', data: '1', age },
+      {
         apiVersion: 'v1',
-        kind: 'Secret',
-        type: 'Opaque',
-        metadata: { name: `${slug}-story` },
         data: { story: base64(project.story.join('\n')) },
-      };
-      return (
-        own('secrets', `${slug}-story`) ?? {
-          kind: 'yaml',
-          text: toYaml(manifest),
-          pod: slug,
-          view: secretView(project),
-        }
-      );
-    }
-    return (
-      own('secrets', `${slug}-story`) ??
-      withView(
-        secretView(project),
-        slug,
-        { text: `secret/${slug}-story  Opaque  1 key` },
-        { text: 'hint: press Decode to base64 -d it', tone: 'warn' },
-      )
+        kind: 'Secret',
+        metadata: metadata(name),
+        type: 'Opaque',
+      },
     );
+    return own('secrets', name) ?? (yaml ? result : { ...result, after: [hint] });
   }
   if (KIND.service.test(type)) {
-    const ports = [project.repo, project.demo].filter((link) => link !== undefined).length;
+    const shown = serviceView(project, run);
+    const links = [project.repo, project.demo];
+    const ports = links.filter((link) => link !== undefined).length;
+    if (!get)
+      return (
+        own('services', slug) ?? withView(shown, slug, { text: `service/${slug}  ${String(ports)} ports` })
+      );
+    const host = links.find((link) => link !== undefined);
+    const index = ctx.snapshot.projects.findIndex((each) => each.slug === slug);
     return (
       own('services', slug) ??
-      withView(serviceView(project), slug, { text: `service/${slug}  ${String(ports)} ports` })
+      listed(
+        shown,
+        ['NAME', 'TYPE', 'CLUSTER-IP', 'EXTERNAL-IP', 'PORT(S)', 'AGE'],
+        {
+          name: slug,
+          type: ports > 0 ? 'LoadBalancer' : 'ClusterIP',
+          'cluster-ip': `10.96.0.${String(10 + index)}`,
+          'external-ip': host === undefined ? '<none>' : new URL(host).hostname.replace(/^www\./, ''),
+          'port(s)':
+            [project.repo && '443/TCP', project.demo && '8443/TCP'].filter(Boolean).join(',') || '80/TCP',
+          age,
+        },
+        {
+          apiVersion: 'v1',
+          kind: 'Service',
+          metadata: metadata(slug),
+          spec: { selector: { app: slug }, type: ports > 0 ? 'LoadBalancer' : 'ClusterIP' },
+        },
+      )
     );
   }
   if (KIND.events.test(type)) {

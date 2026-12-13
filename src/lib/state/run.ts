@@ -171,16 +171,27 @@ function badgeLines(command: ParsedCommand | undefined, result: CommandResult, e
   });
 }
 
+/**
+ * The pod the terminal is in after `result` (#259): none once it leaves (`exit`, Esc, and the
+ * breadcrumb mark `leave`), the pod it enters, else where it was. An error, a typo, an egg, or a game
+ * command inside a pod keeps the visitor there.
+ */
+export function nextPod(current: string | undefined, result: CommandResult): string | undefined {
+  if (result.leave) return undefined;
+  return result.pod ?? current;
+}
+
 let queue = Promise.resolve();
 
 /**
  * Runs one line at a time, in order, so a line typed while `exec` loads its chunk runs inside the pod
- * (#106). Each run settles, so one failure can't stop the queue.
+ * (#106). Each run settles, so one failure can't stop the queue. `leave`: the run leaves the pod it is
+ * in, whatever it prints (the breadcrumb's buttons, #259).
  */
-export const runCommand = (input: string, source: RunSource): Promise<void> =>
-  (queue = queue.then(() => run(input, source)).catch(() => undefined));
+export const runCommand = (input: string, source: RunSource, { leave = false } = {}): Promise<void> =>
+  (queue = queue.then(() => run(input, source, leave)).catch(() => undefined));
 
-async function run(input: string, source: RunSource): Promise<void> {
+async function run(input: string, source: RunSource, leave: boolean): Promise<void> {
   const trimmed = input.trim();
   pushHistory(trimmed);
   const generation = gameGeneration();
@@ -193,7 +204,7 @@ async function run(input: string, source: RunSource): Promise<void> {
     clearTerminal();
     return;
   }
-  $insidePod.set(result.pod);
+  $insidePod.set(leave ? undefined : nextPod($insidePod.get(), result));
   if (result.reset) resetProgress();
   const effect = command && panelEffect(command, result, $liveSnapshot.get());
   // Unlock lines print after the command's own output, in its entry (design §6.1); none after a reset.
