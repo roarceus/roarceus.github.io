@@ -36,7 +36,7 @@ _Last updated: 2026-12-12_
 
 1. Merge this PR, then release PR #240 (0.7.0) on my approval; then the production smoke and the first
    GoatCounter page view and command, and `?count=off` in my browsers.
-2. Stage 7 (hardening, 1.0.0): plan and design first. #235 is in it. Dependabot triage comes later. Dependabot triage comes later.
+2. Stage 7 (hardening, 1.0.0): plan and design first. #235 and #256 (Self-heal heals what Break something broke, design approved) are in it. Dependabot triage comes later. Dependabot triage comes later.
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
 ## Decisions (2026-12-12)
