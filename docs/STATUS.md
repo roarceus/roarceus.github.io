@@ -4,14 +4,15 @@ _Last updated: 2026-12-13_
 
 ## Current stage
 
-**Stage 7 (Hardening, 1.0.0): Task 1 of 7 in progress.** Design and plan approved 2026-12-13 and
-merged in #269 (0edb6b89, closed #262): [`plans/stage-7-design.md`](plans/stage-7-design.md),
-[`plans/stage-7.md`](plans/stage-7.md), run natively. Task 1 passed 500 lines, so it ships in two PRs.
-The first, #270 (9f4bf8af, closed #257 to #259), shipped Steps 1 to 3: scale-down one replica at a
-time, `delete badges --all` and the badges link at every percent, pod errors that keep you in the pod,
-and kubectl formats for `get secret`, `cm`, and `svc`. Release PR #271 (0.7.1) stays open until Task 7.
-In progress: the second PR, #260 (`get ns`, corner text), #261 (`get deploy`), and ADR 0012.
-Issues #263 to #268 cover Tasks 4 to 7.
+**Stage 7 (Hardening, 1.0.0): Task 1 of 7 done; Task 2 in progress.** Design and plan approved
+2026-12-13 and merged in #269 (0edb6b89, closed #262): [`plans/stage-7-design.md`](plans/stage-7-design.md),
+[`plans/stage-7.md`](plans/stage-7.md), run natively. Task 1 shipped in two PRs: #270 (9f4bf8af, closed
+#257 to #259): scale-down one replica at a time, `delete badges --all` and the badges link at every
+percent, pod errors that keep you in the pod, and kubectl formats for `get secret`, `cm`, and `svc`;
+#272 (1e7d11f1, closed #260 and #261): `get ns`, `describe namespace`, `get deploy`, `describe deploy`,
+the corner's `namespace: projects`, and ADR 0012. Release PR #271 (0.8.0) stays open until Task 7.
+In progress: Task 2, #256 (Self-heal heals what Break something broke). Issues #263 to #268 cover
+Tasks 4 to 7.
 
 **Stage 6 (Game layer): done and in production as v0.7.0** (#255 merged as 30eb3c3c, release PR #240
 merged as 6c75d995 on 2026-12-13). The sign-off (#255, #231) removed the `chaosMode` and `analytics`
@@ -43,11 +44,9 @@ flags, so the game and GoatCounter ship in production. Milestone closed 2026-12-
 
 ## Next steps
 
-1. Stage 7 (hardening, 1.0.0), per `plans/stage-7.md`. Issues, all designed: #235 (low-fps fallback), #256 (Self-heal heals what
-   Break something broke), and one batched PR for #257 (scale-down animation), #258 (badges link at
-   100% and `kubectl delete badges --all`), #259 (errors keep you in the pod; real secret formats),
-   #260 (`get namespaces`; the corner says `namespace: projects`), #261 (`get deployments`).
-   Dependabot triage comes later.
+1. Stage 7 (hardening, 1.0.0), per `plans/stage-7.md`: Task 2 (#256, Self-heal), then Task 3 (#235,
+   low-fps fallback), Task 4 (privacy page, #134), the audits, the content review, and the 1.0.0
+   sign-off. Dependabot triage comes later.
 2. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
 
 ## Decisions (2026-12-12)
@@ -71,7 +70,9 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   Source `~/.ssh/agent.env` before git network commands; `MSYS2_ENV_CONV_EXCL=BASE_PATH` in Git Bash. Body
   lines max 100; a body line like `milestone: #204` reads as a footer to commitlint (warning), so reword it.
   A rejected commit sweeps into the next one (check `git show --stat` after). Python writes CRLF and
-  can't see Git Bash's `/tmp`: put commit messages and temp files in the session scratchpad.
+  can't see Git Bash's `/tmp`: put commit messages and temp files in the session scratchpad. Python on
+  Windows writes CRLF unless `open(..., newline='\n')`. happy-dom's `innerText` includes hidden
+  elements, so unit tests filter them by hand (#272).
   The browser pane runs no animation frames while hidden: show it before judging 3D there (#189).
   WebKit doesn't focus a button on a mouse click: test focus moves with the keyboard (#205).
   CI's headless Firefox has no WebGL2: a 3D e2e test skips when `getContext('webgl2')` is null (#219).

@@ -120,7 +120,7 @@ Phones have no command input, so the typed e2e cases run at 1280 only; 320 cover
       Terminating in 3D and on the 2D map; the badges link at 100% and the reset (reload keeps it); a typo
       inside a pod keeps the breadcrumb and panel; the corner text at 1280 and 320; `get deploy` after
       `scale`. (#270 covered the first three; this PR the corner, `get ns`, and `get deploy`.)
-- [ ] **Step 7: ADR 0012** (what the concept shows, what we show, why, for #256 and #260), README
+- [x] **Step 7: ADR 0012** (what the concept shows, what we show, why, for #256 and #260), README
       commands list, `pnpm check`, commit per issue (`fix(game): ...`, `feat(commands): ...`), draft PR.
 
 ### Task 2: Self-heal heals what Break something broke (#256)
