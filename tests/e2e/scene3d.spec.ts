@@ -992,7 +992,7 @@ test.describe('3D scene loader @dashboard', () => {
 
   test('opens the object list over the crumbs', async ({ page }) => {
     const stage = await drawn(page);
-    const crumbs = await stage.getByRole('heading', { name: /namespace: career/ }).boundingBox();
+    const crumbs = await stage.getByRole('heading', { name: /namespace: projects/ }).boundingBox();
     if (!crumbs) throw new Error('no crumbs');
     await stage.getByRole('toolbar', { name: 'Scene objects' }).getByRole('button').first().focus();
     const covered = await page.evaluate(
@@ -1008,7 +1008,7 @@ test.describe('3D scene loader @dashboard', () => {
     await context(page, 'loseContext');
     await expect(stage).toHaveAttribute('data-renderer', 'svg');
     await expect(stage.getByRole('toolbar', { name: 'Scene objects' })).toHaveCount(0);
-    await expect(stage.getByRole('heading', { name: /namespace: career/ })).toBeVisible();
+    await expect(stage.getByRole('heading', { name: /namespace: projects/ })).toBeVisible();
     await expect(stage.locator('[data-scene-labels]')).toHaveCount(0);
   });
 

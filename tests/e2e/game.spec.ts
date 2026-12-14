@@ -1181,3 +1181,102 @@ test.describe('inside a pod @dashboard', () => {
     await expect(log(page).getByText('$ kubectl apply -f contact.yaml', { exact: true })).toBeVisible();
   });
 });
+
+/** The corner's cluster line (#260): its accessible name is what shows, hidden parts left out. */
+const clusterLine = (page: Page) =>
+  page.getByRole('region', { name: 'Cluster map' }).locator('[data-crumbs-cluster]');
+
+test.describe('namespaces and deployments @dashboard', () => {
+  test.skip(
+    () => !test.info().project.name.endsWith('-1280'),
+    'each test sets its own viewport, so one desktop project per engine runs them',
+  );
+
+  test.describe('on the 2D map', () => {
+    test.use({ webgl: false });
+
+    test('names the namespace in the corner, none for a node, and lists namespaces (#260)', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto('./');
+      await expectHydrated(page);
+      await expect(clusterLine(page)).toHaveAccessibleName('sohan-cluster namespace: projects');
+      await type(page, 'kubectl describe node northeastern');
+      await expect(clusterLine(page)).toHaveAccessibleName('sohan-cluster');
+      await type(page, 'kubectl describe pod etcd -n kube-system');
+      await expect(clusterLine(page)).toHaveAccessibleName('sohan-cluster namespace: kube-system');
+      await type(page, 'kubectl describe pod asktrace');
+      await expect(clusterLine(page)).toHaveAccessibleName('sohan-cluster namespace: projects');
+
+      await type(page, 'kubectl get ns');
+      const table = log(page).getByRole('table', { name: /^kubectl get ns/ });
+      const names = await table
+        .locator('tbody tr')
+        .evaluateAll((rows) => rows.map((row) => row.querySelector('td')?.textContent.trim()));
+      expect(names).toEqual(['default', 'kube-node-lease', 'kube-public', 'kube-system', 'projects']);
+      // Only the namespaces with pods link to them.
+      await expect(table.getByRole('link')).toHaveCount(2);
+      await table.getByRole('link', { name: 'kube-system', exact: true }).click();
+      await expect(log(page).getByRole('table', { name: /^kubectl get pods -n kube-system/ })).toBeVisible();
+      await type(page, 'kubectl describe ns kube-public');
+      await expect(log(page).getByText('No LimitRange resource.', { exact: true })).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+      await fadesDone(page);
+      await expectNoSeriousA11yViolations(page);
+    });
+
+    test('lists asktrace at 3/3 after scale, and describes it (#261)', async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto('./');
+      await expectHydrated(page);
+      await type(page, SCALE);
+      await expect(mapPod(page, 'asktrace-r3')).toHaveCount(1);
+      await type(page, 'kubectl get deploy asktrace');
+      const row = log(page)
+        .getByRole('table', { name: /^kubectl get deploy asktrace/ })
+        .locator('tbody tr');
+      await expect
+        .poll(async () => (await row.locator('td').allTextContents()).slice(0, 4).map((t) => t.trim()))
+        .toEqual(['asktrace', '3/3', '3', '3']);
+      await row.getByRole('link', { name: 'asktrace', exact: true }).click();
+      await expect(
+        log(page).getByText(
+          'Replicas:               3 desired | 3 updated | 3 total | 3 available | 0 unavailable',
+          { exact: true },
+        ),
+      ).toBeVisible();
+      await fadesDone(page);
+      await expectNoSeriousA11yViolations(page);
+    });
+  });
+
+  test('names projects in the corner over the 3D scene, motion on (#260)', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__software3d = true;
+    });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('./');
+    const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
+    test.skip(!webgl2, 'this browser has no WebGL2 here');
+    await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready');
+    await expectHydrated(page);
+    await expect(clusterLine(page)).toHaveAccessibleName('sohan-cluster namespace: projects');
+    await type(page, 'kubectl describe node northeastern');
+    await expect(clusterLine(page)).toHaveAccessibleName('sohan-cluster');
+  });
+
+  test('shows my name in the corner at 320, with no old namespace anywhere (#260)', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto('./');
+    await expectHydrated(page);
+    const stage = page.getByRole('region', { name: 'Cluster map' });
+    await expect(stage.getByRole('heading', { level: 1, name: 'Sohan Patil' })).toBeVisible();
+    // Phones show my name there, so the cluster line stays hidden; its text is still the new one.
+    await expect(clusterLine(page)).toBeHidden();
+    await expect(clusterLine(page)).toHaveText(/namespace: projects/);
+    await expect(page.getByText(/namespace: career/)).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+  });
+});

@@ -32,6 +32,10 @@ describe('plainHref (scene commands)', () => {
     ['kubectl describe certificate cka', '/plain/#certifications'],
     ['kubectl describe achievement hackathon-win', '/plain/#awards'],
     ['kubectl get pods -l skill=go -n projects', '/plain/#projects'],
+    ['kubectl describe deploy/asktrace', '/projects/asktrace/'],
+    ['kubectl describe Deployment asktrace', '/projects/asktrace/'],
+    ['kubectl get deployments', '/plain/#projects'],
+    ['kubectl get namespaces', '/plain/'],
   ])('%s links to %s', (run, href) => {
     expect(plainHref(run, '/')).toBe(href);
   });

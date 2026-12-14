@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import { play, resetGame } from '@/lib/state/game';
 import { $insidePod } from '@/lib/state/scene';
+import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 
 import { startCrumbs } from './crumbs';
@@ -21,7 +22,10 @@ function stage(): HTMLElement {
   const section = el(
     'section',
     {},
-    Object.assign(el('h2', { crumbsCluster: '' }, 'sohan-cluster namespace: career'), { tabIndex: -1 }),
+    Object.assign(
+      el('h2', { crumbsCluster: '' }, 'sohan-cluster', el('span', { crumbsNs: '' }, ' namespace: projects')),
+      { tabIndex: -1 },
+    ),
     el(
       'nav',
       { crumbsPod: '' },
@@ -51,6 +55,7 @@ let stop: () => void = () => undefined;
 beforeEach(() => {
   document.body.replaceChildren();
   $insidePod.set(undefined);
+  $selection.set(undefined);
   $snapshot.set({ status: 'ready', data: SNAPSHOT });
 });
 
@@ -113,10 +118,35 @@ describe('startCrumbs', () => {
     expect(document.activeElement).toBe(get(root, '[data-crumbs-cluster]'));
   });
 
+  it('names the projects namespace, the namespace of what is selected, and none for a node (#260)', () => {
+    const root = stage();
+    stop = startCrumbs(root);
+    const line = get(root, '[data-crumbs-cluster]');
+    // happy-dom's innerText keeps hidden elements, so drop them by hand.
+    const text = () =>
+      [...line.childNodes]
+        .filter((node) => !(node instanceof HTMLElement && node.hidden))
+        .map((node) => node.textContent)
+        .join('')
+        .trim();
+    expect(text()).toBe('sohan-cluster namespace: projects');
+    $selection.set({ kind: 'pod', name: 'asktrace' });
+    expect(text()).toBe('sohan-cluster namespace: projects');
+    // Nodes are cluster-scoped: no namespace.
+    $selection.set({ kind: 'node', name: 'northeastern' });
+    expect(text()).toBe('sohan-cluster');
+    $selection.set({ kind: 'component', name: 'etcd-control-plane' });
+    expect(text()).toBe('sohan-cluster namespace: kube-system');
+    $selection.set(undefined);
+    expect(text()).toBe('sohan-cluster namespace: projects');
+  });
+
   it('stops following the pod when stopped', () => {
     const root = stage();
     startCrumbs(root)();
     $insidePod.set('asktrace');
+    $selection.set({ kind: 'node', name: 'northeastern' });
     expect(get(root, '[data-crumbs-pod]').hidden).toBe(true);
+    expect(get(root, '[data-crumbs-ns]').hidden).toBe(false);
   });
 });

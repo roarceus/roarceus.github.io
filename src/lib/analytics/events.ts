@@ -18,6 +18,7 @@ const RESOURCES: Readonly<Record<string, string>> = {
   ...words('badges', ['badge', 'badges']),
   ...words('secrets', ['secret', 'secrets']),
   ...words('deploy', ['deploy', 'deployment', 'deployments']),
+  ...words('namespaces', ['namespace', 'namespaces', 'ns']),
   ...words('all', ['all']),
   ...words('skills', ['skills']),
   ...words('restart', ['restart']),
@@ -36,6 +37,7 @@ const SINGULAR: Readonly<Record<string, string>> = {
   nodes: 'node',
   certificates: 'certificate',
   achievements: 'achievement',
+  namespaces: 'namespace',
 };
 
 /** `cmd/get-pods`, `cmd/logs`, or `cmd/unknown` for an unknown verb or a line that didn't parse. */

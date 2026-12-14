@@ -25,6 +25,16 @@ describe('eventPath', () => {
     expect(eventPath(cmd('scale deploy/asktrace --replicas=3'), true)).toBe('cmd/scale-deploy');
   });
 
+  it('counts namespaces and deployments by resource (#260, #261)', () => {
+    expect(eventPath(cmd('get ns'), true)).toBe('cmd/get-namespaces');
+    expect(eventPath(cmd('get namespace'), true)).toBe('cmd/get-namespaces');
+    expect(eventPath(cmd('get namespaces'), true)).toBe('cmd/get-namespaces');
+    expect(eventPath(cmd('describe ns projects'), true)).toBe('cmd/describe-namespace');
+    expect(eventPath(cmd('describe namespace/projects'), true)).toBe('cmd/describe-namespace');
+    expect(eventPath(cmd('get deployments'), true)).toBe('cmd/get-deploy');
+    expect(eventPath(cmd('describe deploy/asktrace'), true)).toBe('cmd/describe-deploy');
+  });
+
   it('keeps only the verb when the first argument is a name or anything else typed', () => {
     expect(eventPath(cmd('logs updates'), true)).toBe('cmd/logs');
     expect(eventPath(cmd('exec -it asktrace -- sh'), true)).toBe('cmd/exec');

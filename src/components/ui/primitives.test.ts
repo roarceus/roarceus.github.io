@@ -84,11 +84,11 @@ describe('Panel', () => {
   it('renders a section with a header label and meta', async () => {
     const html = await render(
       Panel,
-      { as: 'section', label: 'namespace: career', meta: '3/3 nodes ready' },
+      { as: 'section', label: 'namespace: projects', meta: '3/3 nodes ready' },
       { default: 'body' },
     );
     expect(html).toMatch(/^<section/);
-    expect(html).toContain('namespace: career');
+    expect(html).toContain('namespace: projects');
     expect(html).toContain('3/3 nodes ready');
     expect(html).toContain('body');
   });

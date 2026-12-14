@@ -1,10 +1,12 @@
-import { experienceRows, type PodPhase } from '@/lib/content/cluster';
+import { experienceRows } from '@/lib/content/cluster';
+import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import type { ParsedCommand } from '@/lib/parser/parse';
-import { noResources } from '@/lib/utils/kubectl';
+import { kubectlAgeClamped, noResources } from '@/lib/utils/kubectl';
 import { joinBase } from '@/lib/utils/url';
 
+import { deployments, imageOf, NOT_READY } from './deployments';
 import { error, newestFirst, notFound, unknownType, updateLine } from './format';
-import { COMPONENTS, COMPONENT_STATUSES, CS_WARNING, KUBE_SYSTEM } from './kube-system';
+import { COMPONENTS, COMPONENT_STATUSES, CS_WARNING, KUBE_SYSTEM, NAMESPACES, PROJECTS } from './kube-system';
 import { nodeRoles } from './roles';
 
 import type { Cell, Column, Command, CommandResult, DataContext, Line } from './types';
@@ -32,6 +34,8 @@ interface Resource {
   aliases: readonly string[];
   /** YAML `kind` and the `-o name` prefix (lowercased). */
   kind: string;
+  /** Its API group, which kubectl adds in `-o name` and NotFound (`deployment.apps/asktrace`). */
+  group?: string;
   /** The namespaces it lives in (`get pods` needs `-n projects` or `-n kube-system`). */
   namespaces?: readonly string[];
   columns: Column[];
@@ -106,8 +110,6 @@ const experience: Resource = {
 
 const PROJECT_COLUMNS = cols('NAME', 'READY', 'STATUS', 'NODE');
 const SELECTED_COLUMNS = cols('NAME', 'NODE', 'STATUS');
-// READY is 0/1 while the game holds a pod down (ADR 0011), as the concept prints in CrashLoopBackOff.
-const NOT_READY = new Set<PodPhase>(['ContainerCreating', 'Terminating', 'CrashLoopBackOff']);
 const projectItems = ({ snapshot }: DataContext): Item[] =>
   snapshot.projects.map(({ slug, phase, node, tech, ...spec }) => ({
     name: slug,
@@ -121,7 +123,7 @@ const projectItems = ({ snapshot }: DataContext): Item[] =>
     skills: tech.map((skill) => skill.toLowerCase()),
     wide: { tech: tech.join(',') },
     manifest: {
-      ...manifest('Pod', slug, { nodeName: node, tech, ...spec }, { namespace: 'projects' }),
+      ...manifest('Pod', slug, { nodeName: node, tech, ...spec }, { namespace: PROJECTS }),
       status: { phase },
     },
   }));
@@ -157,7 +159,7 @@ const pods: Resource = {
   plural: 'pods',
   aliases: ['pods', 'pod', 'po'],
   kind: 'Pod',
-  namespaces: ['projects', KUBE_SYSTEM],
+  namespaces: [PROJECTS, KUBE_SYSTEM],
   columns: PROJECT_COLUMNS,
   wide: cols('TECH'),
   selected: SELECTED_COLUMNS,
@@ -219,6 +221,75 @@ const achievements: Resource = {
     })),
 };
 
+/**
+ * When the cluster came up: the oldest node's first entry. Every namespace is as old as the cluster, so
+ * they share one AGE, by the rule the other tables use (#260, design §9).
+ */
+const clusterStart = (snapshot: ClusterSnapshot): string | undefined =>
+  [...snapshot.experience, ...snapshot.education].map((entry) => entry.start).sort()[0];
+
+const namespaces: Resource = {
+  plural: 'namespaces',
+  aliases: ['namespaces', 'namespace', 'ns'],
+  kind: 'Namespace',
+  columns: cols('NAME', 'STATUS', 'AGE'),
+  items: ({ snapshot, now }) => {
+    const start = clusterStart(snapshot);
+    const age = start === undefined ? '<unknown>' : kubectlAgeClamped(start, now);
+    // Only the namespaces with pods link to them; the rest would print `No resources found`.
+    const linked: readonly string[] = [KUBE_SYSTEM, PROJECTS];
+    return NAMESPACES.map((name) => ({
+      name,
+      row: {
+        name: linked.includes(name) ? { text: name, run: `kubectl get pods -n ${name}` } : name,
+        status: 'Active',
+        age,
+      },
+      manifest: {
+        apiVersion: 'v1',
+        kind: 'Namespace',
+        metadata: { name, labels: { 'kubernetes.io/metadata.name': name } },
+        spec: { finalizers: ['kubernetes'] },
+        status: { phase: 'Active' },
+      },
+    }));
+  },
+};
+
+const deploymentsResource: Resource = {
+  plural: 'deployments',
+  aliases: ['deployments', 'deployment', 'deploy'],
+  kind: 'Deployment',
+  group: 'apps',
+  namespaces: [PROJECTS],
+  columns: cols('NAME', 'READY', 'UP-TO-DATE', 'AVAILABLE', 'AGE'),
+  items: ({ snapshot, now }) =>
+    deployments(snapshot).map(({ project, replicas, ready }) => ({
+      name: project.slug,
+      row: {
+        name: { text: project.slug, run: `kubectl describe deploy/${project.slug}` },
+        ready: `${String(ready)}/${String(replicas)}`,
+        'up-to-date': String(replicas),
+        available: String(ready),
+        age: project.start === undefined ? '<unknown>' : kubectlAgeClamped(project.start, now),
+      },
+      manifest: {
+        apiVersion: 'apps/v1',
+        kind: 'Deployment',
+        metadata: { name: project.slug, namespace: PROJECTS },
+        spec: {
+          replicas,
+          selector: { matchLabels: { app: project.slug } },
+          template: {
+            metadata: { labels: { app: project.slug } },
+            spec: { containers: [{ name: project.slug, image: imageOf(project) }] },
+          },
+        },
+        status: { replicas, readyReplicas: ready, availableReplicas: ready },
+      },
+    })),
+};
+
 /** Outside a pod, `get events` prints the updates, as `logs updates` does (the concept's). */
 const events: Resource = {
   plural: 'events',
@@ -239,7 +310,18 @@ const events: Resource = {
     })),
 };
 
-const RESOURCES = [nodes, experience, pods, projects, componentStatuses, certificates, achievements, events];
+const RESOURCES = [
+  nodes,
+  experience,
+  pods,
+  projects,
+  componentStatuses,
+  certificates,
+  achievements,
+  events,
+  namespaces,
+  deploymentsResource,
+];
 const NAMES = ['all', ...RESOURCES.map((resource) => resource.plural)];
 
 const find = (word: string): Resource | undefined =>
@@ -360,7 +442,7 @@ async function run(cmd: ParsedCommand, ctx: DataContext): Promise<CommandResult>
     );
     if (items.length === 0) {
       return notFound(
-        resource.plural,
+        resource.group === undefined ? resource.plural : `${resource.plural}.${resource.group}`,
         name,
         names,
         (match) => `kubectl get ${resource.plural} ${match}${scope}`,
@@ -384,7 +466,8 @@ async function run(cmd: ParsedCommand, ctx: DataContext): Promise<CommandResult>
       text: toYaml({ apiVersion: 'v1', kind: 'List', items: items.map((item) => item.manifest) }),
     };
   }
-  const prefix = resource.kind.toLowerCase();
+  const kind = resource.kind.toLowerCase();
+  const prefix = resource.group === undefined ? kind : `${kind}.${resource.group}`;
   if (output === 'name')
     return { kind: 'lines', lines: items.map((item) => ({ text: `${prefix}/${item.name}` })) };
 

@@ -25,6 +25,9 @@ const SECTIONS: Record<string, string> = {
   certs: 'plain/#certifications',
   achievements: 'plain/#awards',
   achievement: 'plain/#awards',
+  deployments: 'plain/#projects',
+  deployment: 'plain/#projects',
+  deploy: 'plain/#projects',
   events: 'updates/',
   updates: 'updates/',
 };
@@ -41,6 +44,8 @@ function pathFor(run: string): string {
     if (findComponent(name)) return 'plain/';
     return `projects/${name}/`;
   }
+  // A deployment is its project (#261).
+  if (verb === 'describe' && /^deploy(ments?)?$/i.test(type) && name) return `projects/${name}/`;
   return SECTIONS[type.toLowerCase()] ?? 'plain/';
 }
 
