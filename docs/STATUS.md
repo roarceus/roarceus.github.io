@@ -46,7 +46,7 @@ flags, so the game and GoatCounter ship in production. Milestone closed 2026-12-
 
 ## Next steps
 
-1. Stage 7 (hardening, 0.8.0), per `plans/stage-7.md`: Task 2b (#274 to #277), then Task 3 (#235,
+1. Stage 7 (hardening, 0.8.0), per `plans/stage-7.md`: Task 2b (#274 to #277, #279), then Task 2c (#280, Pending pods), then Task 3 (#235,
    low-fps fallback), Task 4 (privacy page, #134), the audits, the content review, and the 0.8.0
    sign-off. Dependabot triage comes later.
 2. Stage 8: UI refresh (concept first, no feature changes), then Missions (9) and Incidents (10).
@@ -57,7 +57,10 @@ flags, so the game and GoatCounter ship in production. Milestone closed 2026-12-
 Stage 7 releases 0.8.0 (release PR #271 as it is), not 1.0.0; the launch items stay in Stage 7. A new
 Stage 8 refreshes the main UI (a concept first, no feature changes), so Missions is Stage 9 (milestone 10) and Incidents Stage 10 (milestone 11). SPEC §11, the README, and the Stage 7 plan and design follow.
 Self-heal's chip shows `po` (one chip row at 1920). Full-node scale: kubectl's accepted scale plus a
-FailedScheduling line per replica that doesn't fit (#274, option A).
+FailedScheduling line per replica that doesn't fit (#274, option A). Then those replicas stay as
+Pending pods (#280): they queue per node, oldest first, and are placed when room frees; the scene
+shows at most 8 behind the scheduler (4 per row) plus a `+N pending` label. Only northeastern can
+overflow today (5 projects x 4 = 20 asked, 12 fit, so 8 wait). The design is in the issue.
 
 ## Decisions (2026-12-12; the stage numbers here are superseded by 2026-12-14's)
 

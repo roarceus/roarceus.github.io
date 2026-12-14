@@ -168,6 +168,20 @@ criteria are in the issues (approved in chat on 2026-12-14). Outside a pod, Tab 
       without `$insidePod`. Component test (fails first) and an e2e in the #106 test.
 - [x] **Step 4:** README, `pnpm check`, commit per issue, draft PR.
 
+### Task 2c: Pending pods when a node is full (#280)
+
+Approved in chat on 2026-12-14; the design and acceptance criteria are in #280. Starts on a new branch
+from `main` once #278 (Task 2b) merges, since it builds on the FailedScheduling line.
+
+- [ ] **Step 1:** Overlay state: the count asked for, and a per-node queue of waiting replicas. TDD.
+- [ ] **Step 2:** Steps: queue on a full node, place the oldest when room frees (with the Scheduled
+      line), drop waiting pods first on scale down. TDD in `steps.test.ts`.
+- [ ] **Step 3:** Commands: `get pods`, `get deploy`, `describe pod`, `exec`; Break something and
+      Self-heal skip waiting pods. TDD.
+- [ ] **Step 4:** Scene: the 4-per-row grid behind the scheduler, a cap of 8, the `+N pending` label.
+      `layout.test.ts`; check 320 to 2560.
+- [ ] **Step 5:** E2e at 1280 and axe, README, budgets.
+
 ### Task 3: Low-fps fallback catches 1 fps and slower (#235)
 
 PR title: `perf(cluster): fall back from 3d at 1 fps or slower`. The issue's acceptance criteria and
@@ -241,5 +255,5 @@ fixed; cosmetic items are listed.
 
 ## PR order
 
-Task 1 (one PR, or two past 500 lines), Task 2, Task 2b, Task 3, Task 4, Task 5 (three PRs), Task 6, Task 7.
+Task 1 (one PR, or two past 500 lines), Task 2, Task 2b, Task 2c, Task 3, Task 4, Task 5 (three PRs), Task 6, Task 7.
 Task 6 can run any time I'm available; it only touches content.
