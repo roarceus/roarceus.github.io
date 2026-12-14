@@ -6,9 +6,12 @@ _Last updated: 2026-12-13_
 
 **Stage 7 (Hardening, 1.0.0): Task 1 of 7 in progress.** Design and plan approved 2026-12-13 and
 merged in #269 (0edb6b89, closed #262): [`plans/stage-7-design.md`](plans/stage-7-design.md),
-[`plans/stage-7.md`](plans/stage-7.md), run natively. Task 1 passed 500 lines, so it ships in two PRs:
-this one (#257 scale-down, #258 badges reset and link, #259 pod errors and kubectl formats), then
-#260 (`get ns`, corner text), #261 (`get deploy`), and ADR 0012. Issues #263 to #268 cover Tasks 4 to 7.
+[`plans/stage-7.md`](plans/stage-7.md), run natively. Task 1 passed 500 lines, so it ships in two PRs.
+The first, #270 (9f4bf8af, closed #257 to #259), shipped Steps 1 to 3: scale-down one replica at a
+time, `delete badges --all` and the badges link at every percent, pod errors that keep you in the pod,
+and kubectl formats for `get secret`, `cm`, and `svc`. Release PR #271 (0.7.1) stays open until Task 7.
+In progress: the second PR, #260 (`get ns`, corner text), #261 (`get deploy`), and ADR 0012.
+Issues #263 to #268 cover Tasks 4 to 7.
 
 **Stage 6 (Game layer): done and in production as v0.7.0** (#255 merged as 30eb3c3c, release PR #240
 merged as 6c75d995 on 2026-12-13). The sign-off (#255, #231) removed the `chaosMode` and `analytics`
@@ -57,6 +60,8 @@ cluster view" stage is gone, so Missions is Stage 8 (v1.1.0, milestone 10) and I
 
 ## Open questions
 
+#258's acceptance criteria say every badge is locked after a reset, but design §6.1 re-earns
+`first command` on the next command; I kept §6.1 (2026-12-13), to confirm.
 Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://`.
 
 ## Gotchas
