@@ -169,7 +169,7 @@ test.describe('delete pod @dashboard', () => {
     { width: 1280, height: 800 },
     { width: 1024, height: 700 },
   ]) {
-    test(`Self-heal takes safehaven down and brings it back Running at ${String(viewport.width)}x${String(viewport.height)}`, async ({
+    test(`delete pod takes safehaven down and brings it back Running at ${String(viewport.width)}x${String(viewport.height)}`, async ({
       page,
     }) => {
       await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -177,7 +177,7 @@ test.describe('delete pod @dashboard', () => {
       await page.goto('./');
       await expectHydrated(page);
       await page.waitForFunction(() => window.__game !== undefined);
-      await selfHeal(page).click();
+      await type(page, 'kubectl delete pod safehaven');
 
       await expect(log(page).getByText(FIRST[1] ?? '', { exact: true })).toBeVisible();
       await expect(mapPod(page, 'safehaven')).toHaveAttribute('data-phase', 'terminating');
@@ -206,7 +206,7 @@ test.describe('delete pod @dashboard', () => {
     await page.goto('./');
     await expectHydrated(page);
     await page.waitForFunction(() => window.__game !== undefined);
-    await selfHeal(page).click();
+    await type(page, 'kubectl delete pod safehaven');
     await expect(log(page).getByText(FINAL[2] ?? '', { exact: true })).toBeVisible({ timeout: 1000 });
     const all = await lines(page);
     indexOfGroup(all, FINAL, indexOfGroup(all, FIRST) + FIRST.length);
@@ -290,18 +290,7 @@ test.describe('delete pod @dashboard', () => {
     await expect(log(page).getByText(FINAL[2] ?? '', { exact: true })).toBeVisible();
   });
 
-  test('shows the final lines in the window at 320', async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 568 });
-    await page.goto('./');
-    await expectHydrated(page);
-    await selfHeal(page).click();
-    const details = page.getByRole('region', { name: 'Details' });
-    await expect(details.getByText(FINAL[2] ?? '', { exact: true })).toBeVisible();
-    await expect(details.getByText(FINAL[1] ?? '', { exact: true })).toBeVisible();
-    await expect(mapPod(page, 'safehaven')).toHaveAttribute('data-phase', 'running');
-    await expectNoHorizontalOverflow(page);
-    await expectNoSeriousA11yViolations(page);
-  });
+  // Phones have no command input: the Self-heal tests below check the lines in the window at 320.
 });
 
 test.describe('delete pod in 3D @dashboard', () => {
@@ -421,6 +410,132 @@ test.describe('chaos start @dashboard', () => {
     await type(page, 'kubectl chaos');
     await expect(log(page).getByText(message, { exact: true })).toHaveCount(said + 1);
     expect(await page.evaluate(() => window.__game?.state())).toEqual(before);
+  });
+});
+
+/** The lines `delete pod <slug>` prints first and last; Self-heal prints the same for one failing pod. */
+const firstLines = (slug: string) => [
+  `pod "${slug}" deleted`,
+  'controller-manager: replicaset wants 1, has 0',
+];
+const finalLines = (slug: string) => [
+  `pod "${slug}" deleted`,
+  `${slug}   Terminating > ContainerCreating > Running`,
+  'the controller recreated it: self-healing',
+];
+/** The pod a `chaos start` line names. */
+const crashedIn = (line: string) => /^chaos: (\S+) is in CrashLoopBackOff$/.exec(line)?.[1] ?? '';
+
+test.describe('Self-heal @dashboard', () => {
+  // Self-heal (#256, ADR 0012) runs `delete po --field-selector=status.phase=Failed`: it heals what
+  // Break something broke. The 2D map and the terminal hold the state.
+  test.use({ webgl: false });
+  test.skip(
+    () => !test.info().project.name.endsWith('-1280'),
+    'each test sets its own viewport, so one desktop project per engine runs them',
+  );
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 320, height: 568 },
+  ]) {
+    test(`heals the pod Break something broke, motion on, at ${String(viewport.width)}x${String(viewport.height)}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.setViewportSize(viewport);
+      await page.goto('./');
+      await expectHydrated(page);
+      await seed(page);
+      await breakSomething(page).click();
+      await expect(mapPod(page, SEEDED)).toHaveAttribute('data-phase', 'crashloopbackoff');
+      await expect(pill(page)).toHaveText('1 pod failing');
+
+      await selfHeal(page).click();
+      // Phones show the lines in their window; the terminal's DOM holds them at every size.
+      const output = page.locator('[aria-label="Terminal output"]');
+      await expect(output).toContainText(firstLines(SEEDED)[1] ?? '');
+      await expect(mapPod(page, SEEDED)).toHaveAttribute('data-phase', 'terminating');
+      // Mid-heal: Terminating lasts its four packets, about 3.4 s, on a real clock (axe waits on timers).
+      await fadesDone(page);
+      await expectNoSeriousA11yViolations(page);
+
+      await expect(mapPod(page, SEEDED)).toHaveAttribute('data-phase', 'running', { timeout: 10_000 });
+      await expect(output).toContainText(finalLines(SEEDED)[2] ?? '');
+      if (viewport.width === 320) {
+        const details = page.getByRole('region', { name: 'Details' });
+        await expect(details.getByText(finalLines(SEEDED)[1] ?? '', { exact: true })).toBeVisible();
+      } else {
+        const all = await lines(page);
+        indexOfGroup(all, finalLines(SEEDED), indexOfGroup(all, firstLines(SEEDED)) + 2);
+      }
+      await expect(pill(page)).toHaveText('All pods healthy');
+      await expect(pill(page)).toHaveAttribute('data-health', 'ok');
+      expect(await phaseOf(page, SEEDED)).toBe('Running');
+      await expectNoHorizontalOverflow(page);
+      await fadesDone(page);
+      await expectNoSeriousA11yViolations(page);
+    });
+  }
+
+  test('heals two crashed pods in crash order at once with reduced motion', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('./');
+    await expectHydrated(page);
+    await seed(page);
+    await breakSomething(page).click();
+    await expect(pill(page)).toHaveText('1 pod failing');
+    await breakSomething(page).click();
+    await expect(pill(page)).toHaveText('2 pods failing');
+    const crashed = (await lines(page)).filter((line) => line.startsWith('chaos: ')).map(crashedIn);
+    expect(crashed).toHaveLength(2);
+    expect(crashed[0]).toBe(SEEDED);
+    const [first = '', second = ''] = crashed;
+
+    await selfHeal(page).click();
+    await expect(
+      log(page).getByText('the controller recreated them: self-healing', { exact: true }),
+    ).toBeVisible({
+      timeout: 1000,
+    });
+    const all = await lines(page);
+    const deleted = indexOfGroup(all, [`pod "${first}" deleted`, `pod "${second}" deleted`]);
+    indexOfGroup(
+      all,
+      [
+        `${first}   Terminating > ContainerCreating > Running`,
+        `${second}   Terminating > ContainerCreating > Running`,
+        'the controller recreated them: self-healing',
+      ],
+      deleted + 2,
+    );
+    await expect(pill(page)).toHaveText('All pods healthy');
+    expect(await phaseOf(page, first)).toBe('Running');
+    expect(await phaseOf(page, second)).toBe('Running');
+  });
+
+  test('with nothing failing, says so, changes nothing, and links chaos start', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('./');
+    await expectHydrated(page);
+    await seed(page);
+    const pods = await page.evaluate(async () => {
+      const url = document.querySelector<HTMLLinkElement>('link[rel="preload"][href*="cluster."]')?.href;
+      return ((await (await fetch(url ?? '')).json()) as { projects: unknown[] }).projects.length;
+    });
+    await selfHeal(page).click();
+    await expect(
+      log(page).getByText('No resources found in projects namespace.', { exact: true }),
+    ).toBeVisible();
+    await expect(
+      log(page).getByText(`self-heal: all ${String(pods)} pods healthy, nothing to heal`, { exact: true }),
+    ).toBeVisible();
+    expect(await page.evaluate(() => window.__game?.state())).toEqual({ pods: {}, replicas: {} });
+    await expect(pill(page)).toHaveText('All pods healthy');
+
+    await log(page).getByRole('link', { name: 'kubectl chaos start', exact: true }).click();
+    await expect(mapPod(page, SEEDED)).toHaveAttribute('data-phase', 'crashloopbackoff');
+    await expect(pill(page)).toHaveText('1 pod failing');
   });
 });
 

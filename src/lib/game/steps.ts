@@ -37,9 +37,9 @@ const request = () => hop('kubectl', 'apiserver', 'etcd', 'apiserver');
 
 /**
  * What delete and restart share: select `slug`; `pods` go Terminating and shrink; the packets; they grow
- * back as ContainerCreating and are Running `ms` later (even if they were Completed); the final lines.
+ * back as ContainerCreating and are Running `ms` later (even if they were Completed).
  */
-function recreate(slug: string, pods: string[], packets: Step[], ms: number, lines: Line[]): Step[] {
+function recreate(slug: string, pods: string[], packets: Step[], ms: number): Step[] {
   return [
     { kind: 'select', selection: { kind: 'pod', name: slug } },
     ...pods.flatMap((pod): Step[] => [
@@ -53,17 +53,11 @@ function recreate(slug: string, pods: string[], packets: Step[], ms: number, lin
     ]),
     { kind: 'wait', ms },
     ...pods.map((pod): Step => ({ kind: 'phase', slug: pod, phase: 'Running' })),
-    { kind: 'print', lines },
   ];
 }
 
-/**
- * `delete pod <slug>` (inventory §6): the pod goes Terminating and shrinks; a request reaches the
- * apiserver, which asks the controller-manager, then the scheduler, then the pod's kubelet; the pod grows
- * back as ContainerCreating and is Running 900 ms later. The command checked that the pod is on a Ready
- * node.
- */
-export function deleteSteps(snapshot: ClusterSnapshot, slug: string): Step[] {
+/** `delete pod`'s steps for one pod, without its final lines. */
+function recreatePod(snapshot: ClusterSnapshot, slug: string): Step[] {
   const node = snapshot.projects.find((project) => project.slug === slug)?.node ?? '';
   return recreate(
     slug,
@@ -75,13 +69,48 @@ export function deleteSteps(snapshot: ClusterSnapshot, slug: string): Step[] {
       ...hop('apiserver', `kubelet/${node}`),
     ],
     CREATING_MS,
-    [
-      { text: `pod "${slug}" deleted`, tone: 'warn' },
-      { text: `${slug}   Terminating > ContainerCreating > Running`, tone: 'ok' },
-      { text: 'the controller recreated it: self-healing', tone: 'muted' },
-    ],
   );
 }
+
+/** A recreated pod's summary line. */
+const recovered = (slug: string): Line => ({
+  text: `${slug}   Terminating > ContainerCreating > Running`,
+  tone: 'ok',
+});
+
+/**
+ * `delete pod <slug>` (inventory §6): the pod goes Terminating and shrinks; a request reaches the
+ * apiserver, which asks the controller-manager, then the scheduler, then the pod's kubelet; the pod grows
+ * back as ContainerCreating and is Running 900 ms later. The command checked that the pod is on a Ready
+ * node.
+ */
+export const deleteSteps = (snapshot: ClusterSnapshot, slug: string): Step[] => [
+  ...recreatePod(snapshot, slug),
+  {
+    kind: 'print',
+    lines: [
+      { text: `pod "${slug}" deleted`, tone: 'warn' },
+      recovered(slug),
+      { text: 'the controller recreated it: self-healing', tone: 'muted' },
+    ],
+  },
+];
+
+/**
+ * Several pods deleted at once (#256: Self-heal's field selector, `delete pod a b c`): each pod's
+ * `delete pod` steps, one pod after another in the order given, then one summary line per pod. The
+ * command checked that each pod is on a Ready node.
+ */
+export const healSteps = (snapshot: ClusterSnapshot, slugs: readonly string[]): Step[] => [
+  ...slugs.flatMap((slug) => recreatePod(snapshot, slug)),
+  {
+    kind: 'print',
+    lines: [
+      ...slugs.map(recovered),
+      { text: `the controller recreated ${slugs.length === 1 ? 'it' : 'them'}: self-healing`, tone: 'muted' },
+    ],
+  },
+];
 
 /**
  * `chaos start` (inventory §6): the camera glides to the pod and it goes CrashLoopBackOff (red, shaking
@@ -100,27 +129,32 @@ export const chaosSteps = (slug: string): Step[] => [
  */
 export function restartSteps(snapshot: ClusterSnapshot, slug: string): Step[] {
   const pods = snapshot.projects.filter((project) => project.slug === slug || project.cloneOf === slug);
-  return recreate(
-    slug,
-    pods.map((pod) => pod.slug),
-    [
-      ...request(),
-      ...hop(
-        'apiserver',
-        'controller-manager',
-        'apiserver',
-        'scheduler',
-        'apiserver',
-        `kubelet/${pods[0]?.node ?? ''}`,
-      ),
-    ],
-    RESTART_MS,
-    [
-      { text: `deployment.apps/${slug} restarted`, tone: 'ok' },
-      { text: `${slug}   1/1   Running`, tone: 'ok' },
-      { text: 'badge unlocked: survived chaos', tone: 'warn' },
-    ],
-  );
+  return [
+    ...recreate(
+      slug,
+      pods.map((pod) => pod.slug),
+      [
+        ...request(),
+        ...hop(
+          'apiserver',
+          'controller-manager',
+          'apiserver',
+          'scheduler',
+          'apiserver',
+          `kubelet/${pods[0]?.node ?? ''}`,
+        ),
+      ],
+      RESTART_MS,
+    ),
+    {
+      kind: 'print',
+      lines: [
+        { text: `deployment.apps/${slug} restarted`, tone: 'ok' },
+        { text: `${slug}   1/1   Running`, tone: 'ok' },
+        { text: 'badge unlocked: survived chaos', tone: 'warn' },
+      ],
+    },
+  ];
 }
 
 /**

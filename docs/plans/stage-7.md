@@ -120,12 +120,15 @@ Phones have no command input, so the typed e2e cases run at 1280 only; 320 cover
       Terminating in 3D and on the 2D map; the badges link at 100% and the reset (reload keeps it); a typo
       inside a pod keeps the breadcrumb and panel; the corner text at 1280 and 320; `get deploy` after
       `scale`. (#270 covered the first three; this PR the corner, `get ns`, and `get deploy`.)
-- [ ] **Step 7: ADR 0012** (what the concept shows, what we show, why, for #256 and #260), README
+- [x] **Step 7: ADR 0012** (what the concept shows, what we show, why, for #256 and #260), README
       commands list, `pnpm check`, commit per issue (`fix(game): ...`, `feat(commands): ...`), draft PR.
 
 ### Task 2: Self-heal heals what Break something broke (#256)
 
 PR title: `feat(game): make self-heal heal what break something broke`.
+
+**Done (2026-12-14):** the chip shows `delete po`, kubectl's short name: with `pods` the ten chips
+wrapped to two rows at 1920 (my call). Crash order lives in `lib/game/crashes.ts`.
 
 **Files:** modify `src/lib/commands/game/delete.ts` (several names, the field selector),
 `src/lib/game/steps.ts`, the Self-heal chip's command, completion, README game section; tests beside
@@ -136,15 +139,15 @@ them and `tests/e2e/game.spec.ts`, `a11y.spec.ts`.
 pod, in crash order, then one summary line per pod and
 `the controller recreated them: self-healing`.
 
-- [ ] **Step 1: Failing tests:** the field selector matches only pods the game marks failing
+- [x] **Step 1: Failing tests:** the field selector matches only pods the game marks failing
       (`CrashLoopBackOff`, `Error`), replicas included; none failing prints
       `No resources found in projects namespace.` then `self-heal: all <N> pods healthy, nothing to heal`
       (N from the live snapshot) and a hint linking `kubectl chaos start`, with no state change; two
       crashed pods heal in crash order; a pod mid-`rollout restart` or crashed twice is deleted once
       (Review Focus 3); `delete pod a b c` prints `pod "<name>" deleted` for each. Run, implement, run.
-- [ ] **Step 2: E2e** chaos then Self-heal on desktop and 320, motion on and off; the pill ends
+- [x] **Step 2: E2e** chaos then Self-heal on desktop and 320, motion on and off; the pill ends
       `All pods healthy`; axe mid-heal and after at 320, 768, 1280.
-- [ ] **Step 3:** README game section, `pnpm check`, commit, draft PR.
+- [x] **Step 3:** README game section, `pnpm check`, commit, draft PR.
 
 ### Task 3: Low-fps fallback catches 1 fps and slower (#235)
 
