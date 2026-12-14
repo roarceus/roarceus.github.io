@@ -388,7 +388,7 @@ As in the concept (inventory §6), behind `chaosMode` until it ships:
   pill turns red; `rollout restart deploy/<slug>` fixes it.
 - **Scale:** `scale deploy/<slug> --replicas=1..4` adds or removes replica pods on the same node.
 - **Badges:** unlock for exploring (first command, viewed all nodes, survived chaos, found an easter egg). Show "cluster explored: N%". Persist in `localStorage` (wrapped in try/catch).
-- **Easter eggs:** `sudo` (polite refusal), `rm -rf /` (admission webhook denies it), `kubectl get secrets` (playful refusal), `vim` (the exit joke), `k9s`, `whoami`.
+- **Easter eggs:** `sudo` (polite refusal), `rm -rf /` (admission webhook denies it), `vim` (the exit joke), `k9s`, `whoami`.
 - Keep the humor light. The content is the point; the game is the garnish.
 
 ---

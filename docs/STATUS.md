@@ -152,8 +152,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   `delete pod` does. The chip deletes nothing on a healthy cluster, so `delete pod` e2e types it.
   Tab (#275 to #277): a flag already on the line is never offered again (`run.ts` `candidates`);
   a pod's configmaps, secrets, and services live in `commands/pod-objects.ts`, and outside a pod `run.ts`
-  routes them to the interior chunk, which answers NotFound with an exec hint. Outside a pod Tab leaves
-  out `secrets`, since `get secrets` there is an egg.
+  routes them to the interior chunk, which answers NotFound with an exec hint. `get secrets` is no
+  longer an egg (#281), so eggs can't be reached by a `?run=` link (only typed).
   Easter eggs (#229): only their verb names sit in `run.ts`; the game chunk's `egg(cmd)` decides,
   and `?run=get secrets` runs one (`get` is read-only). An egg sets `result.egg`, sends no packet.
   GoatCounter (#230): `BaseLayout` renders `PageView.astro` on every page but `/`, whose island sends

@@ -129,7 +129,7 @@ the terminal, the panel, both maps, and the 3D scene all show; pod states reset 
   cluster you've explored (every node, pod, certificate, and achievement, the updates, and a pod's
   insides), and the about view ends with that percent and a `get badges` link, at every percent. Both
   are kept in `localStorage` (`roarceus.game.v1`). `delete badges --all` clears both and starts over.
-- **Easter eggs:** six answer a few things a visitor might type that aren't kubectl; none shows in
+- **Easter eggs:** five answer a few things a visitor might type that aren't kubectl; none shows in
   `help` or Tab completion, and their lines are in the design's §7.
 - **Phones:** the window shows a game command's lines, not the pod panel it opens.
 - **Analytics:** GoatCounter counts page views and each command as its verb and resource only (no

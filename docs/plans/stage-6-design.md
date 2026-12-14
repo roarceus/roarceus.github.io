@@ -186,15 +186,17 @@ No timestamps, nothing about the visitor. Writes happen only on a change.
 ## 7. Easter eggs (approved as drafted, 2026-12-12)
 
 Each unlocks `easter-egg`; none sends packets; all are hidden from `help` and completion.
+Changed 2026-12-14 (#281): `get secrets` is no longer an egg. Since pods have their own secrets (#106),
+outside a pod it answers like `get configmaps` and `get services` (No resources found and a link to step
+inside), and Tab completes it. It was the only egg a `?run=` link could reach, so eggs now need typing.
 
-| Input                         | Output                                                                                                                                                                                                               |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sudo <anything>`             | `Error from server (Forbidden): sudo is not a verb here. RBAC already trusts you, try it without sudo.` (warn)                                                                                                       |
-| `rm -rf /` (and `rm -rf /*`)  | `Error from server (Forbidden): admission webhook "no-rm-rf.cluster.local" denied the request: nice try` (bad)                                                                                                       |
-| `get secrets` (outside a pod) | `Error from server (Forbidden): secrets is forbidden: User "visitor" cannot list resource "secrets" in API group "" in the namespace "default"` (bad); `hint: step inside a pod, its secrets are open to you` (warn) |
-| `vim`, `vi`, `nano`           | `vim: not installed in this image. You are safe, no :q! needed.` (warn)                                                                                                                                              |
-| `k9s`                         | `k9s: no TTY here. Click around the cluster instead, it is the same idea.` (warn)                                                                                                                                    |
-| `whoami`, `auth whoami`       | table `ATTRIBUTE VALUE`, `Username visitor`, `Groups [system:authenticated curious-people]`                                                                                                                          |
+| Input                        | Output                                                                                                         |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `sudo <anything>`            | `Error from server (Forbidden): sudo is not a verb here. RBAC already trusts you, try it without sudo.` (warn) |
+| `rm -rf /` (and `rm -rf /*`) | `Error from server (Forbidden): admission webhook "no-rm-rf.cluster.local" denied the request: nice try` (bad) |
+| `vim`, `vi`, `nano`          | `vim: not installed in this image. You are safe, no :q! needed.` (warn)                                        |
+| `k9s`                        | `k9s: no TTY here. Click around the cluster instead, it is the same idea.` (warn)                              |
+| `whoami`, `auth whoami`      | table `ATTRIBUTE VALUE`, `Username visitor`, `Groups [system:authenticated curious-people]`                    |
 
 ## 8. GoatCounter (6f)
 

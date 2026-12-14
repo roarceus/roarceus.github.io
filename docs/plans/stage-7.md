@@ -152,8 +152,7 @@ pod, in crash order, then one summary line per pod and
 ### Task 2b: Bugs I found after Task 2 (#274, #275, #276, #277)
 
 One batched PR: `fix(commands): warn on a full node and fix tab completion`. Designs and acceptance
-criteria are in the issues (approved in chat on 2026-12-14). Outside a pod, Tab leaves out `secrets`:
-`get secrets` there is an easter egg, and eggs never show in Tab (stage-6 design §7).
+criteria are in the issues (approved in chat on 2026-12-14).
 
 - [x] **Step 1 (#277, #276):** failing tests: Tab never offers a flag already on the line (`--all`,
       `--replicas`, `--field-selector`); after a deployment, `scale` offers `--replicas=1` to `--replicas=4`.
@@ -166,6 +165,8 @@ criteria are in the issues (approved in chat on 2026-12-14). Outside a pod, Tab 
       waits are 0 and `join` still lands each line under the command).
 - [x] **Step 3b (#279):** Tab inside a pod completes as if outside one: the input built its context
       without `$insidePod`. Component test (fails first) and an e2e in the #106 test.
+- [x] **Step 3c (#281):** `get secrets` is no longer an egg: outside a pod it answers like configmaps and
+      services, and Tab completes it (stage-6 design §7). Eggs can no longer be reached by `?run=` link.
 - [x] **Step 4:** README, `pnpm check`, commit per issue, draft PR.
 
 ### Task 2c: Pending pods when a node is full (#280)
