@@ -5,6 +5,7 @@ import { completions } from '@/lib/commands/run';
 import type { CommandContext } from '@/lib/commands/types';
 import { $liveSnapshot } from '@/lib/state/game';
 import { clearTerminal, echoCancel, runCommand } from '@/lib/state/run';
+import { $insidePod } from '@/lib/state/scene';
 import { $terminal } from '@/lib/state/terminal';
 
 /**
@@ -46,7 +47,14 @@ export function TerminalInput({ build, base }: Props) {
 
   function complete(event: KeyboardEvent<HTMLInputElement>) {
     if (value.trim() === '' || tabs >= 2) return;
-    const ctx: CommandContext = { snapshot: $liveSnapshot.get(), build, base, now: new Date() };
+    // The pod you stepped into, as a run gets it (state/run.ts), so Tab completes what's inside it (#279).
+    const ctx: CommandContext = {
+      snapshot: $liveSnapshot.get(),
+      build,
+      base,
+      now: new Date(),
+      pod: $insidePod.get(),
+    };
     const matches = completions(value, ctx);
     if (matches.length === 0) return;
     event.preventDefault();

@@ -164,6 +164,8 @@ criteria are in the issues (approved in chat on 2026-12-14). Outside a pod, Tab 
       doesn't fit, under the command's output; none within the room; a cordoned node counts as
       unschedulable. Run, implement, run. E2e at 1280 with reduced motion (the config's default; the
       waits are 0 and `join` still lands each line under the command).
+- [x] **Step 3b (#279):** Tab inside a pod completes as if outside one: the input built its context
+      without `$insidePod`. Component test (fails first) and an e2e in the #106 test.
 - [x] **Step 4:** README, `pnpm check`, commit per issue, draft PR.
 
 ### Task 3: Low-fps fallback catches 1 fps and slower (#235)

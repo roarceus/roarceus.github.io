@@ -7,6 +7,7 @@ import { SNAPSHOT } from '@/lib/commands/fixtures';
 import type { CommandResult } from '@/lib/commands/types';
 import { emptyGame } from '@/lib/game/overlay';
 import { $game, play, resetGame } from '@/lib/state/game';
+import { $insidePod } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 import { $terminal } from '@/lib/state/terminal';
@@ -42,6 +43,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   resetGame();
+  $insidePod.set(undefined);
   vi.unstubAllGlobals();
 });
 
@@ -178,6 +180,13 @@ describe('Terminal', () => {
     });
     await type(input, 'exec asktrace-', 'Tab');
     expect(input.value).toBe('exec asktrace-r2 ');
+  });
+
+  it("completes what's inside the pod you stepped into (#279)", async () => {
+    const input = setup();
+    $insidePod.set('asktrace');
+    await type(input, 'k get sec', 'Tab');
+    expect(input.value).toBe('k get secrets ');
   });
 
   it('leaves Tab alone on an empty line or with nothing to complete, so focus can move on', () => {
