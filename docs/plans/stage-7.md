@@ -106,20 +106,20 @@ Phones have no command input, so the typed e2e cases run at 1280 only; 320 cover
       kubectl's order; the pipe error names `kubectl get secret <pod>-story -o jsonpath='{.data.story}' | base64 -d`;
       the panel eyebrow names the command that opened it. Check the ConfigMap and Service views; fix
       them the same way if they mismatch. Run, implement, run.
-- [ ] **Step 4 (#260): failing tests:** `get ns` lists `default`, `kube-node-lease`, `kube-public`,
+- [x] **Step 4 (#260): failing tests:** `get ns` lists `default`, `kube-node-lease`, `kube-public`,
       `kube-system`, `projects` with `NAME STATUS AGE`, all `Active`; only `projects` and `kube-system`
       rows link (`get pods -n <name>`); the other three print `No resources found in <name> namespace.`;
       `describe namespace <name>` per design §9; aliases and Tab completion; `events.ts` counts
       `get namespaces`. The corner says `namespace: projects` on pod views and no namespace on node views.
       Run, implement, run.
-- [ ] **Step 5 (#261): failing tests:** `get deploy` lists each project with
+- [x] **Step 5 (#261): failing tests:** `get deploy` lists each project with
       `NAME READY UP-TO-DATE AVAILABLE AGE` from the live snapshot: `1/1` healthy, `3/3` after scale to
       3, `0/1` while failing or restarting, and mid-scale counts per design §9; `describe deploy/<slug>`
       shows replicas, the selector, and the image. Rows and completion run `describe`. Run, implement, run.
-- [ ] **Step 6: E2e** (desktop and 320, motion on and off): scale 3 to 1 shows `-r3` then `-r2`
+- [x] **Step 6: E2e** (desktop and 320, motion on and off): scale 3 to 1 shows `-r3` then `-r2`
       Terminating in 3D and on the 2D map; the badges link at 100% and the reset (reload keeps it); a typo
       inside a pod keeps the breadcrumb and panel; the corner text at 1280 and 320; `get deploy` after
-      `scale`.
+      `scale`. (#270 covered the first three; this PR the corner, `get ns`, and `get deploy`.)
 - [ ] **Step 7: ADR 0012** (what the concept shows, what we show, why, for #256 and #260), README
       commands list, `pnpm check`, commit per issue (`fix(game): ...`, `feat(commands): ...`), draft PR.
 
