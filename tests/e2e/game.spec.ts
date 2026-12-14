@@ -793,6 +793,28 @@ test.describe('scale @dashboard', () => {
     await expectNoSeriousA11yViolations(page);
   });
 
+  test('says which replica a full node left out (#274)', async ({ page }) => {
+    await page.goto('./');
+    await expectHydrated(page);
+    // Northeastern holds five pods; these replicas fill all but one of its 12 places.
+    await setGame(page, { replicas: { asktrace: 4, safehaven: 4 } });
+    await expect(mapPod(page, 'safehaven-r4')).toHaveCount(1);
+    await type(page, 'kubectl scale deploy/aws-iaas --replicas=3');
+    const warning = (slug: string) =>
+      log(page).getByText(
+        new RegExp(
+          `^Warning\\s+FailedScheduling\\s+pod/${slug}\\s+0/\\d+ nodes are available: 1 Too many pods`,
+        ),
+      );
+    await expect(warning('aws-iaas-r3')).toBeVisible();
+    await expect(warning('aws-iaas-r2')).toHaveCount(0);
+    await expect(log(page).getByText('deployment.apps/aws-iaas scaled to 3', { exact: true })).toBeVisible();
+    await expect(mapPod(page, 'aws-iaas-r2')).toHaveCount(1);
+    await expect(mapPod(page, 'aws-iaas-r3')).toHaveCount(0);
+    await fadesDone(page);
+    await expectNoSeriousA11yViolations(page);
+  });
+
   test('lands the same lines and state at once with reduced motion (#257)', async ({ page }) => {
     await page.goto('./');
     await expectHydrated(page);
