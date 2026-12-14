@@ -155,7 +155,6 @@ describe('completions', () => {
       'kubectl describe namespace',
       'kubectl describe deployment',
       'kubectl describe configmap',
-      'kubectl describe secret',
       'kubectl describe service',
     ]);
   });
@@ -224,7 +223,12 @@ describe('completions', () => {
 
   it('completes configmaps, secrets, and services and their names (#275)', () => {
     expect(completions('kubectl get con', c)).toEqual(['kubectl get configmaps']);
-    expect(completions('kubectl get se', c)).toEqual(['kubectl get secrets', 'kubectl get services']);
+    // Outside a pod, secrets stay out of Tab: `get secrets` there is an easter egg (stage-6 design §7).
+    expect(completions('kubectl get se', c)).toEqual(['kubectl get services']);
+    expect(completions('kubectl get se', ctx({ pod: 'asktrace' }))).toEqual([
+      'kubectl get secrets',
+      'kubectl get services',
+    ]);
     // Outside a pod, every scheduled pod's (each answers with a hint to exec into it).
     expect(completions('kubectl get cm ', c)).toEqual([
       'kubectl get cm asktrace-config',

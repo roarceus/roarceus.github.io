@@ -7,7 +7,7 @@ import { joinBase } from '@/lib/utils/url';
 import { deployments, imageOf, NOT_READY } from './deployments';
 import { error, newestFirst, notFound, unknownType, updateLine } from './format';
 import { COMPONENTS, COMPONENT_STATUSES, CS_WARNING, KUBE_SYSTEM, NAMESPACES, PROJECTS } from './kube-system';
-import { POD_OBJECT_PLURALS, podObject, podObjectNames } from './pod-objects';
+import { podObject, podObjectNames, podObjectWords } from './pod-objects';
 import { nodeRoles } from './roles';
 
 import type { Cell, Column, Command, CommandResult, DataContext, Line } from './types';
@@ -505,7 +505,7 @@ export const get: Command = {
   run,
   complete: (args, ctx, namespace) => {
     // What lives in a pod completes too (#275); the interior chunk answers it.
-    if (args.length <= 1) return [...NAMES, ...POD_OBJECT_PLURALS];
+    if (args.length <= 1) return [...NAMES, ...podObjectWords(ctx, true)];
     const object = podObject(args[0] ?? '');
     if (object) return args.length === 2 ? podObjectNames(object, ctx) : [];
     const resource = find(args[0] ?? '');

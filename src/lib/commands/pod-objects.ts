@@ -13,9 +13,15 @@ const POD_OBJECTS = [
 
 export type PodObject = (typeof POD_OBJECTS)[number];
 
-/** For Tab: the plurals after `get`, the singulars after `describe`, as the other resources do. */
-export const POD_OBJECT_PLURALS: readonly string[] = POD_OBJECTS.map(({ plural }) => plural);
-export const POD_OBJECT_WORDS: readonly string[] = POD_OBJECTS.map(({ words }) => words[0]);
+/**
+ * For Tab: the plurals after `get` (`plural`), else the singulars after `describe`, as the other
+ * resources do. Outside a pod they leave out secrets: `get secrets` there is an easter egg, and eggs
+ * never show in Tab (stage-6 design §7). Inside a pod it lists the pod's own.
+ */
+export const podObjectWords = (ctx: CommandContext, plural: boolean): string[] =>
+  POD_OBJECTS.filter((object) => ctx.pod !== undefined || object.plural !== 'secrets').map((object) =>
+    plural ? object.plural : object.words[0],
+  );
 
 /** The pod object a type word names (`cm`, `secrets`, `service/<name>`'s `service`), if any. */
 export const podObject = (word: string): PodObject | undefined =>

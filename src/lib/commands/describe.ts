@@ -3,7 +3,7 @@ import { formatYearMonth } from '@/lib/utils/dates';
 import { deployments, imageOf } from './deployments';
 import { countOrNone, error, exampleNode, notFound, splitTypeName, unknownType } from './format';
 import { COMPONENTS, findComponent, KUBE_SYSTEM, NAMESPACES, PROJECTS } from './kube-system';
-import { POD_OBJECT_WORDS, podObject, podObjectNames } from './pod-objects';
+import { podObject, podObjectNames, podObjectWords } from './pod-objects';
 import { nodeRoles } from './roles';
 
 import type { Command, CommandResult, DataContext } from './types';
@@ -243,7 +243,7 @@ export const describe: Command = {
     }
   },
   complete: (args, ctx, namespace) => {
-    if (args.length <= 1) return [...TYPE_NAMES, ...POD_OBJECT_WORDS];
+    if (args.length <= 1) return [...TYPE_NAMES, ...podObjectWords(ctx, false)];
     const object = podObject(args[0] ?? '');
     if (object) return args.length === 2 ? podObjectNames(object, ctx) : [];
     if (args.length > 2 || !ctx.snapshot) return [];
