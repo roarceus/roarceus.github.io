@@ -11,7 +11,7 @@ _Last updated: 2026-12-13_
 percent, pod errors that keep you in the pod, and kubectl formats for `get secret`, `cm`, and `svc`;
 #272 (1e7d11f1, closed #260 and #261): `get ns`, `describe namespace`, `get deploy`, `describe deploy`,
 the corner's `namespace: projects`, and ADR 0012. Release PR #271 (0.8.0) stays open until Task 7.
-In progress: Task 2, #256 (Self-heal heals what Break something broke). Issues #263 to #268 cover
+In progress: Task 2, #256 (Self-heal heals what Break something broke), in a draft PR. Issues #263 to #268 cover
 Tasks 4 to 7.
 
 **Stage 6 (Game layer): done and in production as v0.7.0** (#255 merged as 30eb3c3c, release PR #240
