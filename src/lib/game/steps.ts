@@ -161,7 +161,8 @@ export function restartSteps(snapshot: ClusterSnapshot, slug: string): Step[] {
  * `scale deploy/<slug> --replicas=<n>` (inventory §6): one request, then each new clone gets a packet
  * apiserver, scheduler, apiserver, kubelet and appears on the next free slot as ContainerCreating,
  * Running 700 ms later; the concept starts the next packet meanwhile, so that wait splits the packet's.
- * A node full at `NODE_PODS` adds nothing more, after the packet that found it full. Then the node is
+ * A node full at `NODE_PODS` adds nothing more, after the packet that found it full, and prints a
+ * FailedScheduling line for each replica left out (#274). Then the node is
  * selected (the camera glides). Going down (#257) selects the node first, then takes the newest clones
  * down one at a time as `delete pod` does: Terminating, a shrink, then gone, with a line each. `snapshot`
  * is the live one, and the command checked that the pod is an original on a Ready node.
@@ -184,7 +185,24 @@ export function scaleSteps(snapshot: ClusterSnapshot, slug: string, count: numbe
       );
     } else if (landed) steps.push(landed);
     creating = undefined;
-    if (room <= 0) break;
+    if (room <= 0) {
+      // kubectl accepts the scale; each replica left out gets its FailedScheduling event (#274).
+      // The scheduler checks a cordoned node first (unschedulable), then the replica's node affinity.
+      const others = snapshot.nodes.filter((each) => each.name !== node);
+      const cordoned = others.filter((each) => each.cordoned).length;
+      const reasons = [
+        '1 Too many pods',
+        ...(others.length > cordoned
+          ? [`${String(others.length - cordoned)} node(s) didn't match Pod's node affinity/selector`]
+          : []),
+        ...(cordoned > 0 ? [`${String(cordoned)} node(s) were unschedulable`] : []),
+      ].join(', ');
+      for (let left = i; left <= count; left++) {
+        const text = `Warning  FailedScheduling  pod/${slug}-r${String(left)}  0/${String(snapshot.nodes.length)} nodes are available: ${reasons}.`;
+        steps.push({ kind: 'print', lines: [{ text, tone: 'warn' }], join: true });
+      }
+      break;
+    }
     room -= 1;
     creating = `${slug}-r${String(i)}`;
     // The phase first, so the clone shows up ContainerCreating, never its original's phase.

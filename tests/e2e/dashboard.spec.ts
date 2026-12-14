@@ -380,6 +380,13 @@ test.describe('terminal @dashboard', () => {
 
     await type('kubectl exec -it asktrace -- sh');
     await expect(shown('Defaulted container "main" in pod "asktrace"')).toBeVisible();
+    // Tab knows the pod you're in (#279).
+    await input.fill('k get sec');
+    await input.press('Tab');
+    await expect(input).toHaveValue('k get secrets ');
+    await input.fill('k get secret ');
+    await input.press('Tab');
+    await expect(input).toHaveValue('k get secret asktrace-story ');
     await type('get configmap');
     await expect(log.getByRole('table', { name: 'get configmap' })).toContainText('asktrace-config');
     await type('decode asktrace');

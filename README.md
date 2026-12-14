@@ -21,26 +21,27 @@ our concept (`docs/concepts/cluster-3d-concept.html`, the design from
 turned it on in production. Stage 6 added the concept's four game commands, badges and cluster
 explored, six easter eggs, and GoatCounter page views and command events
 ([design](docs/plans/stage-6-design.md), [plan](docs/plans/stage-6.md),
-[ADR 0011](docs/adr/0011-game-state-overlay.md)); see [The game](#the-game). Stage 7 (hardening, 1.0.0)
-is in planning ([design](docs/plans/stage-7-design.md), [plan](docs/plans/stage-7.md)). Progress:
+[ADR 0011](docs/adr/0011-game-state-overlay.md)); see [The game](#the-game). Stage 7 (hardening, 0.8.0)
+is in progress ([design](docs/plans/stage-7-design.md), [plan](docs/plans/stage-7.md)). Progress:
 [`docs/STATUS.md`](docs/STATUS.md), the [project board](https://github.com/users/roarceus/projects/1), and the [changelog](CHANGELOG.md) (from
 v0.1.0).
 
-| Stage | Name                     | Version | Status  | What ships                                                                                                 |
-| ----- | ------------------------ | ------- | ------- | ---------------------------------------------------------------------------------------------------------- |
-| 0     | Foundation               | 0.1.0   | Done    | Scaffold, quality gates, CI, PR previews, releases, placeholder page                                       |
-| 1     | Content and plain view   | 0.2.0   | Done    | Schema-validated content, plain portfolio, project pages, updates and RSS, contact form, SEO, sitemap, 404 |
-| 2     | Design system and layout | 0.3.0   | Done    | Tokens, components, top bar, shorter plain view, dashboard shell, mobile cluster mode                      |
-| 3     | Terminal engine          | 0.4.0   | Done    | `kubectl`-style commands, autocomplete, history, clickable output                                          |
-| 4     | 3D cluster               | 0.5.0   | Done    | 3D scene and 2D map of nodes and pods, boot sequence, pod interior, synced with the terminal               |
-| 5     | Polish                   | 0.6.0   | Done    | Transitions, loading, error, and empty states, a share card per page                                       |
-| 6     | Game layer               | 0.7.0   | Done    | The concept's delete, scale, chaos, and rollout; badges, cluster explored, easter eggs, GoatCounter events |
-| 7     | Hardening                | 1.0.0   | Planned | Accessibility and performance passes, cross-browser checks, launch                                         |
-| 8     | Missions                 | 1.1.0   | Planned | A guided 60-second tour, visitor rank (Intern to Cluster Admin), XP                                        |
-| 9     | Incidents                | 1.2.0   | Planned | A timed incident mini-game, a hidden namespace, optional sound effects (off by default)                    |
+| Stage | Name                     | Version | Status      | What ships                                                                                                 |
+| ----- | ------------------------ | ------- | ----------- | ---------------------------------------------------------------------------------------------------------- |
+| 0     | Foundation               | 0.1.0   | Done        | Scaffold, quality gates, CI, PR previews, releases, placeholder page                                       |
+| 1     | Content and plain view   | 0.2.0   | Done        | Schema-validated content, plain portfolio, project pages, updates and RSS, contact form, SEO, sitemap, 404 |
+| 2     | Design system and layout | 0.3.0   | Done        | Tokens, components, top bar, shorter plain view, dashboard shell, mobile cluster mode                      |
+| 3     | Terminal engine          | 0.4.0   | Done        | `kubectl`-style commands, autocomplete, history, clickable output                                          |
+| 4     | 3D cluster               | 0.5.0   | Done        | 3D scene and 2D map of nodes and pods, boot sequence, pod interior, synced with the terminal               |
+| 5     | Polish                   | 0.6.0   | Done        | Transitions, loading, error, and empty states, a share card per page                                       |
+| 6     | Game layer               | 0.7.0   | Done        | The concept's delete, scale, chaos, and rollout; badges, cluster explored, easter eggs, GoatCounter events |
+| 7     | Hardening                | 0.8.0   | In progress | Accessibility and performance passes, cross-browser checks, launch                                         |
+| 8     | UI refresh               | TBD     | Planned     | A new concept for the main UI, then the UI changes it shows; no feature changes                            |
+| 9     | Missions                 | 1.1.0   | Planned     | A guided 60-second tour, visitor rank (Intern to Cluster Admin), XP                                        |
+| 10    | Incidents                | 1.2.0   | Planned     | A timed incident mini-game, a hidden namespace, optional sound effects (off by default)                    |
 
-Stages and their scope: [SPEC §11](docs/SPEC.md). Stages 8 and 9 come after 1.0, each behind a feature
-flag until approved ([ADR 0002](docs/adr/0002-design-direction-tool-and-game.md)).
+Stages and their scope: [SPEC §11](docs/SPEC.md). Stage 8 refreshes the main UI with no feature changes;
+Stages 9 and 10 each ship behind a feature flag until approved ([ADR 0002](docs/adr/0002-design-direction-tool-and-game.md)).
 
 ## Features
 
@@ -82,8 +83,9 @@ flag until approved ([ADR 0002](docs/adr/0002-design-direction-tool-and-game.md)
   [ADR 0012](docs/adr/0012-self-heal-and-namespace-corner.md)). `get deployments` lists each scheduled
   project with its live replicas (READY `3/3` after `scale`, `0/1` while its pod is down), and
   `describe deploy/<pod>` shows the replicas, the selector, and the image.
-- **Typing:** Tab completes commands, flags, and names; Up and Down walk the history; Ctrl+C and Ctrl+L
-  work.
+- **Typing:** Tab completes commands, flags (never one already typed, like `--all` or `--replicas`),
+  and names, a pod's `configmaps`, `secrets`, and `services` included; Up and Down walk the history;
+  Ctrl+C and Ctrl+L work. Outside a pod, those three answer NotFound with a link to step inside.
 - **Chips:** the concept's ten two-line chips (label and command) run the main views,
   `Step inside a pod` included, and the game's `Break something` (`chaos start`) and `Self-heal`
   (`delete po --field-selector=status.phase=Failed`).
@@ -120,14 +122,14 @@ the terminal, the panel, both maps, and the 3D scene all show; pod states reset 
 - **`scale deploy/<pod> --replicas=1..4`** adds replicas (`<pod>-r2` and up) on the pod's node, each
   after a packet through the scheduler to the kubelet, then opens the node's panel. Scaling down opens
   the node's panel first, then takes the newest replicas down one at a time: each goes Terminating and
-  shrinks, then is deleted, adding a `pod "<pod>-rN" deleted` line under the command's output. A node holds at most 12 pods, and a replica can't be entered. The pod panel's `scale to 3`
+  shrinks, then is deleted, adding a `pod "<pod>-rN" deleted` line under the command's output. A node holds at most 12 pods: each replica that doesn't fit gets kubectl's `FailedScheduling` line instead. A replica can't be entered. The pod panel's `scale to 3`
   button runs it; a replica's panel is its pod's, without those buttons.
 - **Badges:** four unlock as you go (first command, viewing every node, a restart, an easter egg), each
   printing one line under the command that earned it. `get badges` lists them with the share of the
   cluster you've explored (every node, pod, certificate, and achievement, the updates, and a pod's
   insides), and the about view ends with that percent and a `get badges` link, at every percent. Both
   are kept in `localStorage` (`roarceus.game.v1`). `delete badges --all` clears both and starts over.
-- **Easter eggs:** six answer a few things a visitor might type that aren't kubectl; none shows in
+- **Easter eggs:** five answer a few things a visitor might type that aren't kubectl; none shows in
   `help` or Tab completion, and their lines are in the design's §7.
 - **Phones:** the window shows a game command's lines, not the pod panel it opens.
 - **Analytics:** GoatCounter counts page views and each command as its verb and resource only (no

@@ -92,9 +92,14 @@ test.describe('leaving / while the 3D scene moves @dashboard', () => {
     await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready');
   });
 
-  /** Leaves for the plain view, which works and has nothing left of the scene. */
+  /**
+   * Leaves for the plain view, which works and has nothing left of the scene. By keyboard: a click
+   * first waits two animation frames for the link to be "stable", and in CI's WebKit (software WebGL
+   * at 1920) frames can stop arriving mid-glide while the page still answers, so the click timed out
+   * though the link was there (3 of 30 runs). Enter on the focused link leaves the same way.
+   */
   async function leave(page: Page) {
-    await plainView(page).click();
+    await plainView(page).press('Enter');
     await expectWorkingPlainView(page);
     const left = await page.evaluate(() => ({
       canvases: document.querySelectorAll('canvas').length,

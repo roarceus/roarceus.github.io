@@ -19,13 +19,6 @@ const RM = {
   text: 'Error from server (Forbidden): admission webhook "no-rm-rf.cluster.local" denied the request: nice try',
   tone: 'error',
 };
-const SECRETS = [
-  {
-    text: 'Error from server (Forbidden): secrets is forbidden: User "visitor" cannot list resource "secrets" in API group "" in the namespace "default"',
-    tone: 'error',
-  },
-  { text: 'hint: step inside a pod, its secrets are open to you', tone: 'warn' },
-];
 const VIM = { text: 'vim: not installed in this image. You are safe, no :q! needed.', tone: 'warn' };
 const K9S = {
   text: 'k9s: no TTY here. Click around the cluster instead, it is the same idea.',
@@ -43,13 +36,6 @@ describe('easter eggs (design §7)', () => {
   it.each(['rm -rf /', 'rm -rf /*', 'kubectl rm -rf /'])('%s meets the admission webhook', (input) => {
     expect(run(input)).toEqual({ kind: 'lines', lines: [RM], egg: true });
   });
-
-  it.each(['get secrets', 'kubectl get secret', 'k get SECRETS'])(
-    '%s is forbidden outside a pod',
-    (input) => {
-      expect(run(input)).toEqual({ kind: 'lines', lines: SECRETS, egg: true });
-    },
-  );
 
   it.each(['vim', 'vi', 'nano', 'vim notes.txt'])('%s is not installed', (input) => {
     expect(run(input)).toEqual({ kind: 'lines', lines: [VIM], egg: true });
@@ -72,14 +58,21 @@ describe('easter eggs (design §7)', () => {
     ]);
   });
 
-  it.each(['rm foo', 'rm -rf /tmp', 'rm /', 'auth', 'auth can-i get pods', 'get pods', 'get secrets/x'])(
-    '%s is not an egg',
-    (input) => {
-      expect(run(input)).toBeUndefined();
-    },
-  );
+  it.each([
+    'rm foo',
+    'rm -rf /tmp',
+    'rm /',
+    'auth',
+    'auth can-i get pods',
+    'get pods',
+    'get secrets/x',
+    'get secrets',
+    'k get SECRET',
+  ])('%s is not an egg', (input) => {
+    expect(run(input)).toBeUndefined();
+  });
 
-  it.each(['sudo get pods', 'rm -rf /', 'vim', 'k9s', 'whoami', 'auth whoami', 'get secrets'])(
+  it.each(['sudo get pods', 'rm -rf /', 'vim', 'k9s', 'whoami', 'auth whoami'])(
     '%s runs as its egg through the registry, as in production',
     async (input) => {
       expect(await exec(input)).toMatchObject({ egg: true });

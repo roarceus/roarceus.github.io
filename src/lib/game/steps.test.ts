@@ -305,11 +305,24 @@ describe('scaleSteps', () => {
     expect(scaleSteps(live, 'asktrace', 4)).toEqual([...request, node]);
   });
 
-  it('stops adding once the node holds 12 pods, after the packet that found it full', () => {
+  // kubectl's FailedScheduling event for a replica pinned to a full node (#274): the fixture has 2 nodes.
+  const unscheduled = (slug: string): Step => ({
+    kind: 'print',
+    lines: [
+      {
+        text: `Warning  FailedScheduling  pod/${slug}  0/2 nodes are available: 1 Too many pods, 1 node(s) didn't match Pod's node affinity/selector.`,
+        tone: 'warn',
+      },
+    ],
+    join: true,
+  });
+
+  it('stops adding once the node holds 12 pods, after the packet that found it full, with a line per replica left out (#274)', () => {
     expect(scaleSteps(crowded(11), 'asktrace', 2)).toEqual([
       ...request,
       ...packet('northeastern'),
       { kind: 'wait', ms: 3 * HOP_MS },
+      unscheduled('asktrace-r2'),
       node,
     ]);
     expect(scaleSteps(crowded(10), 'asktrace', 4)).toEqual([
@@ -322,7 +335,31 @@ describe('scaleSteps', () => {
       { kind: 'wait', ms: 700 },
       { kind: 'phase', slug: 'asktrace-r2', phase: 'Running' },
       { kind: 'wait', ms: 3 * HOP_MS - 700 },
+      unscheduled('asktrace-r3'),
+      unscheduled('asktrace-r4'),
       node,
     ]);
+  });
+
+  it('counts a cordoned node as unschedulable, as the scheduler does', () => {
+    const full = crowded(11);
+    const cordoned = {
+      ...full,
+      nodes: full.nodes.map((each) => (each.name === 'mastercontrol' ? { ...each, cordoned: true } : each)),
+    };
+    expect(scaleSteps(cordoned, 'asktrace', 2).find((step) => step.kind === 'print')).toEqual({
+      kind: 'print',
+      lines: [
+        {
+          text: 'Warning  FailedScheduling  pod/asktrace-r2  0/2 nodes are available: 1 Too many pods, 1 node(s) were unschedulable.',
+          tone: 'warn',
+        },
+      ],
+      join: true,
+    });
+  });
+
+  it('prints no warning while the node has room', () => {
+    expect(scaleSteps(crowded(8), 'asktrace', 4).filter((step) => step.kind === 'print')).toEqual([]);
   });
 });

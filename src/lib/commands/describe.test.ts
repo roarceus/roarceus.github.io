@@ -102,9 +102,9 @@ describe('describe errors', () => {
   });
 
   it('names an unknown resource type', async () => {
-    expect(await exec('kubectl describe secret x')).toEqual({
+    expect(await exec('kubectl describe ingress x')).toEqual({
       kind: 'error',
-      message: 'error: the server doesn\'t have a resource type "secret"',
+      message: 'error: the server doesn\'t have a resource type "ingress"',
     });
     expect(await exec('kubectl describe nod x')).toMatchObject({ suggestion: 'kubectl describe node x' });
   });

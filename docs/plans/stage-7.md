@@ -4,7 +4,7 @@
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for
 > tracking.
 
-**Goal:** Release 1.0.0: the game's rough edges fixed (#256 to #261), a low-fps fallback that catches
+**Goal:** Release 0.8.0 (changed from 1.0.0 on 2026-12-14; SPEC §11): the game's rough edges fixed (#256 to #261), a low-fps fallback that catches
 1 fps and slower (#235), a privacy page and every launch item, and full accessibility, performance,
 cross-browser, content, and docs passes.
 
@@ -147,7 +147,41 @@ pod, in crash order, then one summary line per pod and
       (Review Focus 3); `delete pod a b c` prints `pod "<name>" deleted` for each. Run, implement, run.
 - [x] **Step 2: E2e** chaos then Self-heal on desktop and 320, motion on and off; the pill ends
       `All pods healthy`; axe mid-heal and after at 320, 768, 1280.
-- [x] **Step 3:** README game section, `pnpm check`, commit, draft PR.
+- [x] **Step 3:** README game section, `pnpm check`, commit, draft PR (#273, merged as b23325f6).
+
+### Task 2b: Bugs I found after Task 2 (#274, #275, #276, #277)
+
+One batched PR: `fix(commands): warn on a full node and fix tab completion`. Designs and acceptance
+criteria are in the issues (approved in chat on 2026-12-14).
+
+- [x] **Step 1 (#277, #276):** failing tests: Tab never offers a flag already on the line (`--all`,
+      `--replicas`, `--field-selector`); after a deployment, `scale` offers `--replicas=1` to `--replicas=4`.
+      Run, implement, run.
+- [x] **Step 2 (#275):** failing tests: `get` completes `configmaps`, `secrets`, `services` and their
+      names (`cm` and `svc` too); outside a pod they answer NotFound with an exec hint. Run, implement, run.
+- [x] **Step 3 (#274):** failing tests: `scaleSteps` prints one FailedScheduling line per replica that
+      doesn't fit, under the command's output; none within the room; a cordoned node counts as
+      unschedulable. Run, implement, run. E2e at 1280 with reduced motion (the config's default; the
+      waits are 0 and `join` still lands each line under the command).
+- [x] **Step 3b (#279):** Tab inside a pod completes as if outside one: the input built its context
+      without `$insidePod`. Component test (fails first) and an e2e in the #106 test.
+- [x] **Step 3c (#281):** `get secrets` is no longer an egg: outside a pod it answers like configmaps and
+      services, and Tab completes it (stage-6 design §7). Eggs can no longer be reached by `?run=` link.
+- [x] **Step 4:** README, `pnpm check`, commit per issue, draft PR.
+
+### Task 2c: Pending pods when a node is full (#280)
+
+Approved in chat on 2026-12-14; the design and acceptance criteria are in #280. Starts on a new branch
+from `main` once #278 (Task 2b) merges, since it builds on the FailedScheduling line.
+
+- [ ] **Step 1:** Overlay state: the count asked for, and a per-node queue of waiting replicas. TDD.
+- [ ] **Step 2:** Steps: queue on a full node, place the oldest when room frees (with the Scheduled
+      line), drop waiting pods first on scale down. TDD in `steps.test.ts`.
+- [ ] **Step 3:** Commands: `get pods`, `get deploy`, `describe pod`, `exec`; Break something and
+      Self-heal skip waiting pods. TDD.
+- [ ] **Step 4:** Scene: the 4-per-row grid behind the scheduler, a cap of 8, the `+N pending` label.
+      `layout.test.ts`; check 320 to 2560.
+- [ ] **Step 5:** E2e at 1280 and axe, README, budgets.
 
 ### Task 3: Low-fps fallback catches 1 fps and slower (#235)
 
@@ -210,17 +244,17 @@ fixed; cosmetic items are listed.
       `TODO(sohan)` in one message; apply my answers; leave and list what I can't answer.
 - [ ] **Step 2:** `pnpm og` if a project or the profile changed; `pnpm check`; PR `fix(content): ...`.
 
-### Task 7: Docs pass, launch checks, sign-off, 1.0.0 (#268)
+### Task 7: Docs pass, launch checks, sign-off, 0.8.0 (#268)
 
-- [ ] **Step 1:** Docs pass: README (new screenshot or GIF, status 1.0.0), CONTRIBUTING, SECURITY, the
+- [ ] **Step 1:** Docs pass: README (new screenshot or GIF, status 0.8.0), CONTRIBUTING, SECURITY, the
       runbooks, SPEC accuracy, `content-guide.md`.
 - [ ] **Step 2:** Launch checks with me: favicon and OG images on production; Search Console verified
       and sitemap submitted; `/portfolio` redirect live; UptimeRobot emailing me. All confirmed.
 - [ ] **Step 3:** STATUS sign-off and retrospective; PR `docs(docs): sign off stage 7`.
-- [ ] **Step 4:** Release PR as 1.0.0 (`Release-As: 1.0.0` footer, `docs/runbooks/releasing.md`) on my
+- [ ] **Step 4:** Release PR #271 as 0.8.0 (no `Release-As` footer; `docs/runbooks/releasing.md`) on my
       approval; Release, deploy, and production smoke pass.
 
 ## PR order
 
-Task 1 (one PR, or two past 500 lines), Task 2, Task 3, Task 4, Task 5 (three PRs), Task 6, Task 7.
+Task 1 (one PR, or two past 500 lines), Task 2, Task 2b, Task 2c, Task 3, Task 4, Task 5 (three PRs), Task 6, Task 7.
 Task 6 can run any time I'm available; it only touches content.

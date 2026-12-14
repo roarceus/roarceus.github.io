@@ -4,6 +4,7 @@ import { CONTACT_FILE } from './apply';
 import { error } from './format';
 import { skillNames } from './get';
 import { KUBE_SYSTEM } from './kube-system';
+import { podObject } from './pod-objects';
 import { game, interior, registry } from './registry';
 
 import type { Command, CommandContext, CommandResult, DataContext } from './types';
@@ -37,12 +38,17 @@ const verbOf = (cmd: ParsedCommand): string =>
 /** The registry entry a parsed command runs, or undefined for an unknown verb. */
 export const commandFor = (cmd: ParsedCommand): Command | undefined => registry.get(verbOf(cmd));
 
+/** `get` or `describe` of a pod's ConfigMap, Secret, or Service, which the interior chunk answers (#275). */
+const livesInPod = (cmd: ParsedCommand): boolean =>
+  (cmd.verb === 'get' || cmd.verb === 'describe') &&
+  podObject((cmd.args[0] ?? '').split('/')[0] ?? '') !== undefined;
+
 export async function execute(cmd: ParsedCommand, ctx: CommandContext): Promise<CommandResult> {
   // Pipes, `get events --for`, and anything inside a pod ask the interior chunk first (#106); the cast
   // follows the snapshot check.
   const piped =
     ctx.snapshot &&
-    (ctx.pod ?? cmd.flags.for ?? cmd.raw.includes('|')) &&
+    (ctx.pod ?? cmd.flags.for ?? (cmd.raw.includes('|') || livesInPod(cmd))) &&
     (await interior()).first(cmd, ctx as DataContext);
   if (piped) return piped;
   const command = commandFor(cmd);
@@ -68,7 +74,11 @@ const FLAG_VALUES: Record<string, string[]> = {
   '--selector': [],
   '-o': ['wide', 'yaml', 'name'],
   '--output': ['wide', 'yaml', 'name'],
+  '--replicas': ['1', '2', '3', '4'],
 };
+
+/** A flag's name without its dashes or value: `--replicas=3` and `-all` give `replicas` and `all`. */
+const flagName = (token: string): string => (token.replace(/^-+/, '').split('=')[0] ?? '').toLowerCase();
 
 function candidates(parts: string[], ctx: CommandContext): string[] {
   const [program = '', verb = '', ...rest] = parts;
@@ -100,7 +110,11 @@ function candidates(parts: string[], ctx: CommandContext): string[] {
   const positional = rest.filter((token, i) => !token.startsWith('-') && !FLAG_VALUES[rest[i - 1] ?? '']);
   const flag = rest.findIndex((token) => token === '-n' || token === '--namespace');
   const namespace = flag === -1 ? undefined : rest[flag + 1];
-  return command.complete(positional, ctx, namespace);
+  // A flag already on the line is never offered again (#277): `--all`, `--replicas`.
+  const typed = new Set(rest.filter((token) => token.startsWith('-')).map(flagName));
+  return command
+    .complete(positional, ctx, namespace)
+    .filter((candidate) => !candidate.startsWith('-') || !typed.has(flagName(candidate)));
 }
 
 /** Whole-line completions for Tab: the input with its last word completed, one entry per match. */

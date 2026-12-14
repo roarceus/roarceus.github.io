@@ -83,22 +83,21 @@ const gameCommands: Command[] = [
                 ctx.snapshot?.nodes.some((each) => each.name === node && !each.cordoned),
             )
             .map(({ slug }) => `deploy/${slug}`) ?? [])
-        : [],
+        : // Then the count, the concept's 1 to 4 (#276).
+          args.length === 2
+          ? ['1', '2', '3', '4'].map((count) => `--replicas=${count}`)
+          : [],
   },
 ];
 
-/**
- * `get`, plus `get badges` (design §6.1) and the `get secrets` easter egg (§7), which load the game
- * chunk. Inside a pod the interior answers `get secrets` before this runs.
- */
+/** `get`, plus `get badges` (design §6.1), which loads the game chunk. */
 const getWithBadges: Command = {
   ...get,
   needsData: true,
   run: async (cmd: ParsedCommand, ctx: DataContext) => {
     const type = (cmd.args[0] ?? '').toLowerCase();
     if (BADGE_TYPES.has(type)) return (await game()).getBadges(cmd, ctx);
-    const egg = /^secrets?$/.test(type) ? (await game()).egg(cmd) : undefined;
-    return egg ?? get.run(cmd, ctx);
+    return get.run(cmd, ctx);
   },
   complete: (args, ctx, namespace) => [
     ...get.complete(args, ctx, namespace),

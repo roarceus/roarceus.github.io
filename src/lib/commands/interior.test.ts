@@ -258,12 +258,10 @@ describe('inside a pod', () => {
 });
 
 describe('outside a pod', () => {
-  it('keeps the earlier answers for the interior resources', async () => {
-    expect(as(await exec('get configmap'), 'error').message).toBe(
-      'error: the server doesn\'t have a resource type "configmap"',
-    );
-    expect(as(await exec('describe svc asktrace'), 'error').message).toBe(
-      'error: the server doesn\'t have a resource type "svc"',
+  it('answers the interior resources with a hint to step inside (#275)', async () => {
+    expect(texts(await exec('get configmap'))[0]).toBe('No resources found in projects namespace.');
+    expect(texts(await exec('describe svc asktrace'))[0]).toBe(
+      'Error from server (NotFound): services "asktrace" not found',
     );
   });
 });
@@ -369,5 +367,55 @@ describe('get events --for', () => {
     const missing = as(await inside('get events --for'), 'error');
     expect(missing.message).toBe("error: flag needs an argument: 'for' in --for");
     expect(missing.pod).toBe('asktrace');
+  });
+});
+
+describe('configmaps, secrets, and services outside a pod (#275)', () => {
+  const hint = (pod: string) => ({
+    text: `hint: kubectl exec -it ${pod} -- sh`,
+    tone: 'warn',
+    parts: ['hint: ', { text: `kubectl exec -it ${pod} -- sh`, run: `kubectl exec -it ${pod} -- sh` }],
+  });
+
+  it('answers NotFound for a name, with a hint to exec into the pod it belongs to', async () => {
+    expect(as(await exec('kubectl get cm deployment-gating-bot-config'), 'lines').lines).toEqual([
+      {
+        text: 'Error from server (NotFound): configmaps "deployment-gating-bot-config" not found',
+        tone: 'error',
+      },
+      hint('deployment-gating-bot'),
+    ]);
+    expect(as(await exec('kubectl describe svc/asktrace'), 'lines').lines).toEqual([
+      { text: 'Error from server (NotFound): services "asktrace" not found', tone: 'error' },
+      hint('asktrace'),
+    ]);
+  });
+
+  it('answers No resources found without a name, hinting at the first scheduled pod', async () => {
+    expect(as(await exec('kubectl get services'), 'lines').lines).toEqual([
+      { text: 'No resources found in projects namespace.', tone: 'warn' },
+      hint('asktrace'),
+    ]);
+  });
+
+  it('answers get secrets like configmaps and services, no longer an easter egg (#281)', async () => {
+    for (const input of ['kubectl get secrets', 'k get SECRET']) {
+      expect(await exec(input)).toEqual({
+        kind: 'lines',
+        lines: [{ text: 'No resources found in projects namespace.', tone: 'warn' }, hint('asktrace')],
+      });
+    }
+  });
+
+  it("never says the server doesn't have the resource type", async () => {
+    for (const input of [
+      'kubectl get configmap nope',
+      'kubectl get cm',
+      'kubectl get secret/x',
+      'kubectl describe secret',
+      'kubectl describe secrets',
+    ]) {
+      expect(JSON.stringify(await exec(input))).not.toContain("doesn't have a resource type");
+    }
   });
 });

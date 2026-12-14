@@ -5,8 +5,8 @@ import type { CommandResult } from '@/lib/commands/types';
 
 const FIRST = { text: 'badge unlocked: first command', tone: 'warn' };
 const EGG = { text: 'badge unlocked: found an easter egg', tone: 'warn' };
-const HIDDEN = new Set(['sudo', 'rm', 'vim', 'vi', 'nano', 'k9s', 'whoami', 'auth', 'secrets', 'secret']);
-const EGGS = ['sudo get pods', 'rm -rf /', 'get secrets', 'vim', 'k9s', 'whoami', 'auth whoami'];
+const HIDDEN = new Set(['sudo', 'rm', 'vim', 'vi', 'nano', 'k9s', 'whoami', 'auth']);
+const EGGS = ['sudo get pods', 'rm -rf /', 'vim', 'k9s', 'whoami', 'auth whoami'];
 
 /** Fresh stores per test: the progress module reads storage once. */
 async function fresh(stored?: object) {
@@ -84,7 +84,7 @@ describe('easter eggs in runs (design §7)', () => {
       }
     }
     await t.runCommand('help', 'input');
-    expect(JSON.stringify(t.last())).not.toMatch(/sudo|vim|nano|k9s|whoami|secret/);
+    expect(JSON.stringify(t.last())).not.toMatch(/sudo|vim|nano|k9s|whoami/);
   });
 
   it("prints the unknown-command error when the game chunk can't load", async () => {
