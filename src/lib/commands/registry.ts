@@ -83,7 +83,10 @@ const gameCommands: Command[] = [
                 ctx.snapshot?.nodes.some((each) => each.name === node && !each.cordoned),
             )
             .map(({ slug }) => `deploy/${slug}`) ?? [])
-        : [],
+        : // Then the count, the concept's 1 to 4 (#276).
+          args.length === 2
+          ? ['1', '2', '3', '4'].map((count) => `--replicas=${count}`)
+          : [],
   },
 ];
 

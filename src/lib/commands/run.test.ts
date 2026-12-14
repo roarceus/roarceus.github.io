@@ -197,6 +197,28 @@ describe('completions', () => {
     expect(completions('kubectl delete pods --field-selector=status.phase=Failed ', c)).toEqual([]);
   });
 
+  it('never offers a flag already on the line (#277)', () => {
+    expect(completions('kubectl delete badges --all ', c)).toEqual([]);
+    expect(completions('kubectl delete badges -all ', c)).toEqual([]);
+    expect(completions('kubectl delete badges --all --a', c)).toEqual([]);
+    expect(completions('kubectl delete badges ', c)).toEqual(['kubectl delete badges --all']);
+  });
+
+  it("completes scale's --replicas after a deployment, once (#276)", () => {
+    const replicas = [1, 2, 3, 4].map((n) => `kubectl scale deploy/asktrace --replicas=${String(n)}`);
+    expect(completions('kubectl scale deploy/asktrace ', c)).toEqual(replicas);
+    expect(completions('kubectl scale deploy/asktrace --r', c)).toEqual(replicas);
+    expect(completions('kubectl scale deploy/asktrace --replicas=', c)).toEqual(replicas);
+    expect(completions('kubectl scale deploy/asktrace --replicas ', c)).toEqual(
+      [1, 2, 3, 4].map((n) => `kubectl scale deploy/asktrace --replicas ${String(n)}`),
+    );
+    expect(completions('kubectl scale deploy/asktrace --replicas=3 ', c)).toEqual([]);
+    expect(completions('kubectl scale ', c)).toEqual([
+      'kubectl scale deploy/asktrace',
+      'kubectl scale deploy/deployment-gating-bot',
+    ]);
+  });
+
   it('completes names only once data is loaded', () => {
     expect(completions('kubectl describe pod a', ctx({ snapshot: undefined }))).toEqual([]);
   });
