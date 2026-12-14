@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { withGame } from '@/lib/game/overlay';
+
 import { SNAPSHOT } from './fixtures';
-import { as, exec } from './test-utils';
+import { as, exec, texts } from './test-utils';
 
 describe('describe node', () => {
   it('selects the node and prints the concept one-liner', async () => {
@@ -156,6 +158,64 @@ describe('describe certificate and achievement', () => {
     });
     expect(as(await exec('kubectl describe achievement hackaton-win'), 'error').suggestion).toBe(
       'kubectl describe achievement hackathon-win',
+    );
+  });
+});
+
+describe('describe namespace (#260)', () => {
+  it.each(['namespace', 'namespaces', 'ns'])('prints kubectl fields for %s projects', async (type) => {
+    expect(texts(await exec(`kubectl describe ${type} projects`))).toEqual([
+      'Name:         projects',
+      'Labels:       kubernetes.io/metadata.name=projects',
+      'Annotations:  <none>',
+      'Status:       Active',
+      '',
+      'No resource quota.',
+      '',
+      'No LimitRange resource.',
+    ]);
+  });
+
+  it('takes ns/<name>, and says NotFound with a suggestion', async () => {
+    expect(texts(await exec('kubectl describe ns/kube-public'))[0]).toBe('Name:         kube-public');
+    const result = as(await exec('kubectl describe ns project'), 'error');
+    expect(result.message).toBe('Error from server (NotFound): namespaces "project" not found');
+    expect(result.suggestion).toBe('kubectl describe namespace projects');
+  });
+});
+
+describe('describe deploy (#261)', () => {
+  it('selects the pod and prints replicas, the selector, and the image', async () => {
+    const result = as(await exec('kubectl describe deploy/asktrace'), 'detail');
+    expect(result.target).toEqual({ kind: 'pod', name: 'asktrace' });
+    expect(result.lines.map((line) => line.text)).toEqual([
+      'Name:                   asktrace',
+      'Namespace:              projects',
+      'Selector:               app=asktrace',
+      'Replicas:               1 desired | 1 updated | 1 total | 1 available | 0 unavailable',
+      'Pod Template:',
+      '  Labels:  app=asktrace',
+      '  Containers:',
+      '   asktrace:',
+      '    Image:  asktrace:2025',
+    ]);
+  });
+
+  it('counts the live replicas, and accepts deployment <name>', async () => {
+    const snapshot = withGame(SNAPSHOT, {
+      pods: { 'asktrace-r3': { phase: 'ContainerCreating', size: 1 } },
+      replicas: { asktrace: 3 },
+    });
+    const { lines } = as(await exec('kubectl describe deployment asktrace', { snapshot }), 'detail');
+    expect(lines[3]?.text).toBe(
+      'Replicas:               3 desired | 3 updated | 3 total | 2 available | 1 unavailable',
+    );
+  });
+
+  it.each(['roarceus-github-io', 'asktrace-r2', 'nope'])('says %s is not a deployment', async (name) => {
+    const snapshot = withGame(SNAPSHOT, { pods: {}, replicas: { asktrace: 2 } });
+    expect(as(await exec(`kubectl describe deploy ${name}`, { snapshot }), 'error').message).toBe(
+      `Error from server (NotFound): deployments.apps "${name}" not found`,
     );
   });
 });

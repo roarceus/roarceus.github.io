@@ -2,6 +2,7 @@ import { parse, type ParsedCommand } from '@/lib/parser/parse';
 import { formatYearMonth } from '@/lib/utils/dates';
 import { kubectlAgeClamped, toKubeName } from '@/lib/utils/kubectl';
 
+import { imageOf } from './deployments';
 import { error, notFound, splitTypeName } from './format';
 import { selectorRun } from './top';
 import { toYaml } from './yaml';
@@ -53,13 +54,12 @@ const chunks = <T>(items: T[], size: number): T[][] =>
   );
 
 function containerView(project: Project): InteriorView {
-  const { slug, phase, end, start } = project;
-  const tag = (phase === 'Running' ? undefined : (end ?? start)?.slice(0, 4)) ?? 'latest';
+  const { slug, phase } = project;
   return view('container', project, `describe pod/${slug}  container main`, project.name, [
     {
       kind: 'kv',
       rows: [
-        { key: 'Image', value: `${slug}:${tag}` },
+        { key: 'Image', value: imageOf(project) },
         { key: 'State', value: phase },
         { key: 'Purpose', value: project.summary },
       ],

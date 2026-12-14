@@ -68,13 +68,20 @@ flag until approved ([ADR 0002](docs/adr/0002-design-direction-tool-and-game.md)
 ### The terminal
 
 - **Commands:** `get` (nodes, experience, pods, certificates, achievements, events, componentstatuses,
-  all; `-o wide`, `-o yaml`, `-o name`, `-l skill=<name>`) in the concept's columns,
-  `describe node|pod|certificate|achievement`, the control plane in `-n kube-system`, `top skills`,
+  namespaces, deployments, all; `-o wide`, `-o yaml`, `-o name`, `-l skill=<name>`) in the concept's
+  columns, `describe node|pod|certificate|achievement|namespace|deploy`, the control plane in
+  `-n kube-system`, `top skills`,
   `logs updates -f`, `apply -f contact.yaml`, `port-forward github|linkedin`, `config use-context plain`,
   `about` (or `cluster-info`), `version`, `help`, and `clear`, plus the game's `delete pod`,
   `chaos start`, `rollout restart`, `scale`, `get badges`, and `delete badges --all`. `kubectl` (or `k`)
   in front is optional.
   Errors read like kubectl's, with a "Did you mean this?" suggestion.
+- **Namespaces and deployments:** `get namespaces` lists a real cluster's five; only `projects` and
+  `kube-system` hold pods, and their rows list them. The stage's corner names `projects` (or
+  `kube-system` for a control plane component, and no namespace for a node, which is cluster-scoped;
+  [ADR 0012](docs/adr/0012-self-heal-and-namespace-corner.md)). `get deployments` lists each scheduled
+  project with its live replicas (READY `3/3` after `scale`, `0/1` while its pod is down), and
+  `describe deploy/<pod>` shows the replicas, the selector, and the image.
 - **Typing:** Tab completes commands, flags, and names; Up and Down walk the history; Ctrl+C and Ctrl+L
   work.
 - **Chips:** the concept's ten two-line chips (label and command) run the main views,

@@ -67,7 +67,7 @@ test.describe('cluster dashboard @dashboard', () => {
     const stage = page.getByRole('region', { name: 'Cluster map' });
     const count = await stage.locator('[data-object^="node:"]').count();
     expect(count).toBeGreaterThan(0);
-    await expect(stage.getByRole('heading', { name: 'sohan-cluster namespace: career' })).toBeVisible();
+    await expect(stage.getByRole('heading', { name: 'sohan-cluster namespace: projects' })).toBeVisible();
     await expect(stage.getByText(/nodes ready/)).toHaveCount(0);
     // Nothing is selected at first: the panel shows the about view (#143).
     await expect(stage.locator('[data-object][aria-current]')).toHaveCount(0);

@@ -152,6 +152,24 @@ describe('completions', () => {
       'kubectl describe pod',
       'kubectl describe certificate',
       'kubectl describe achievement',
+      'kubectl describe namespace',
+      'kubectl describe deployment',
+    ]);
+  });
+
+  it('completes namespaces and deployments (#260, #261)', () => {
+    expect(completions('kubectl get na', c)).toEqual(['kubectl get namespaces']);
+    expect(completions('kubectl get de', c)).toEqual(['kubectl get deployments']);
+    expect(completions('kubectl get ns kube-', c)).toEqual([
+      'kubectl get ns kube-node-lease',
+      'kubectl get ns kube-public',
+      'kubectl get ns kube-system',
+    ]);
+    expect(completions('kubectl describe ns p', c)).toEqual(['kubectl describe ns projects']);
+    expect(completions('kubectl get deploy a', c)).toEqual(['kubectl get deploy asktrace']);
+    expect(completions('kubectl describe deploy ', c)).toEqual([
+      'kubectl describe deploy asktrace',
+      'kubectl describe deploy deployment-gating-bot',
     ]);
   });
 

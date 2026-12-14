@@ -5,6 +5,15 @@
 
 export const KUBE_SYSTEM = 'kube-system';
 
+/** Where the projects run: the namespace the stage's corner names (#260). */
+export const PROJECTS = 'projects';
+
+/**
+ * `get namespaces` (#260, design §9): what a real cluster has, sorted by name as kubectl prints them.
+ * Cluster facts, not portfolio content. Only `projects` and `kube-system` hold pods.
+ */
+export const NAMESPACES = ['default', 'kube-node-lease', 'kube-public', KUBE_SYSTEM, PROJECTS] as const;
+
 export interface Component {
   /** The static pod name (`etcd-control-plane`). */
   name: string;

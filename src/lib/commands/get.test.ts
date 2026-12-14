@@ -454,3 +454,154 @@ describe('get review fixes', () => {
     });
   });
 });
+
+describe('get namespaces (#260)', () => {
+  // The cluster is as old as its oldest node entry (the 2024-01 degree in the fixture).
+  const AGE = '2y330d';
+
+  it('lists a real cluster namespaces with kubectl columns, all Active', async () => {
+    const result = await exec('kubectl get namespaces');
+    expect(labels(result)).toEqual(['NAME', 'STATUS', 'AGE']);
+    expect(as(result, 'table').rows).toEqual([
+      { name: 'default', status: 'Active', age: AGE },
+      { name: 'kube-node-lease', status: 'Active', age: AGE },
+      { name: 'kube-public', status: 'Active', age: AGE },
+      { name: { text: 'kube-system', run: 'kubectl get pods -n kube-system' }, status: 'Active', age: AGE },
+      { name: { text: 'projects', run: 'kubectl get pods -n projects' }, status: 'Active', age: AGE },
+    ]);
+  });
+
+  it.each(['ns', 'namespace', 'namespaces', 'NS'])('accepts %s', async (word) => {
+    expect(as(await exec(`kubectl get ${word}`), 'table').rows).toHaveLength(5);
+  });
+
+  it('gets one by name, says NotFound for another, and prints -o name', async () => {
+    expect(as(await exec('kubectl get ns projects'), 'table').rows).toHaveLength(1);
+    expect(as(await exec('kubectl get ns career'), 'error').message).toBe(
+      'Error from server (NotFound): namespaces "career" not found',
+    );
+    expect(texts(await exec('kubectl get ns -o name'))).toEqual([
+      'namespace/default',
+      'namespace/kube-node-lease',
+      'namespace/kube-public',
+      'namespace/kube-system',
+      'namespace/projects',
+    ]);
+  });
+
+  it('prints kubectl metadata in -o yaml', async () => {
+    const { text } = as(await exec('kubectl get ns projects -o yaml'), 'yaml');
+    expect(text).toContain('kind: Namespace');
+    expect(text).toContain('kubernetes.io/metadata.name: projects');
+    expect(text).toContain('phase: Active');
+  });
+
+  it.each(['default', 'kube-node-lease', 'kube-public'])(
+    'finds no pods in %s, the namespaces whose rows are not links',
+    async (name) => {
+      expect(texts(await exec(`kubectl get pods -n ${name}`))).toEqual([
+        `No resources found in ${name} namespace.`,
+      ]);
+    },
+  );
+
+  it('ages a cluster with no dated nodes as <unknown>', async () => {
+    const snapshot = { ...SNAPSHOT, experience: [], education: [] };
+    const rows = as(await exec('kubectl get ns', { snapshot }), 'table').rows;
+    expect(rows.every((row) => row.age === '<unknown>')).toBe(true);
+  });
+});
+
+describe('get deployments (#261)', () => {
+  const row = (name: string, ready: string, upToDate: string, available: string, age: string) => ({
+    name: { text: name, run: `kubectl describe deploy/${name}` },
+    ready,
+    'up-to-date': upToDate,
+    available,
+    age,
+  });
+
+  it('lists each scheduled project as a 1-replica deployment, in kubectl columns', async () => {
+    const result = await exec('kubectl get deployments');
+    expect(as(result, 'table').caption).toBe('kubectl get deployments');
+    expect(labels(result)).toEqual(['NAME', 'READY', 'UP-TO-DATE', 'AVAILABLE', 'AGE']);
+    // The unscheduled portfolio pod is no deployment, as rollout and scale say (design §4).
+    expect(as(result, 'table').rows).toEqual([
+      row('asktrace', '1/1', '1', '1', '694d'),
+      row('deployment-gating-bot', '1/1', '1', '1', '513d'),
+    ]);
+  });
+
+  it.each(['deploy', 'deployment', 'deployments', 'deploy -n projects'])('accepts %s', async (word) => {
+    expect(as(await exec(`kubectl get ${word}`), 'table').rows).toHaveLength(2);
+  });
+
+  it('finds none in kube-system, and one by name', async () => {
+    expect(texts(await exec('kubectl get deploy -n kube-system'))).toEqual([
+      'No resources found in kube-system namespace.',
+    ]);
+    expect(as(await exec('kubectl get deploy asktrace'), 'table').rows).toEqual([
+      row('asktrace', '1/1', '1', '1', '694d'),
+    ]);
+    expect(as(await exec('kubectl get deploy asktrace-r2'), 'error').message).toBe(
+      'Error from server (NotFound): deployments.apps "asktrace-r2" not found',
+    );
+  });
+
+  const asktrace = async (game: Parameters<typeof withGame>[1]) =>
+    as(await exec('kubectl get deploy', { snapshot: withGame(SNAPSHOT, game) }), 'table').rows[0];
+
+  it('counts 3/3 after scaling to 3', async () => {
+    expect(await asktrace({ pods: {}, replicas: { asktrace: 3 } })).toEqual(
+      row('asktrace', '3/3', '3', '3', '694d'),
+    );
+  });
+
+  it.each(['CrashLoopBackOff', 'Terminating', 'ContainerCreating'] as const)(
+    'reads 0/1 while its pod is %s (delete, chaos, restart)',
+    async (phase) => {
+      expect(await asktrace({ pods: { asktrace: { phase, size: 1 } }, replicas: {} })).toEqual(
+        row('asktrace', '0/1', '1', '0', '694d'),
+      );
+    },
+  );
+
+  it('reads the live snapshot mid-scale (design §9)', async () => {
+    // Scaling up: the new replica is still ContainerCreating.
+    expect(
+      await asktrace({
+        pods: { 'asktrace-r3': { phase: 'ContainerCreating', size: 1 } },
+        replicas: { asktrace: 3 },
+      }),
+    ).toEqual(row('asktrace', '2/3', '3', '2', '694d'));
+    // Scaling down: a Terminating replica still counts as UP-TO-DATE until it is gone.
+    expect(
+      await asktrace({
+        pods: { 'asktrace-r3': { phase: 'Terminating', size: 0.05 } },
+        replicas: { asktrace: 3 },
+      }),
+    ).toEqual(row('asktrace', '2/3', '3', '2', '694d'));
+    // A restart takes every replica down at once.
+    expect(
+      await asktrace({
+        pods: {
+          asktrace: { phase: 'Terminating', size: 0.05 },
+          'asktrace-r2': { phase: 'Terminating', size: 0.05 },
+        },
+        replicas: { asktrace: 2 },
+      }),
+    ).toEqual(row('asktrace', '0/2', '2', '0', '694d'));
+  });
+
+  it('prints an apps/v1 Deployment in -o yaml', async () => {
+    const { text } = as(await exec('kubectl get deploy asktrace -o yaml'), 'yaml');
+    expect(text).toContain('apiVersion: apps/v1');
+    expect(text).toContain('kind: Deployment');
+    expect(text).toContain('app: asktrace');
+    expect(text).toContain('image: "asktrace:2025"');
+    expect(texts(await exec('kubectl get deploy -o name'))).toEqual([
+      'deployment.apps/asktrace',
+      'deployment.apps/deployment-gating-bot',
+    ]);
+  });
+});

@@ -1,7 +1,8 @@
 import { formatYearMonth } from '@/lib/utils/dates';
 
+import { deployments, imageOf } from './deployments';
 import { countOrNone, error, exampleNode, notFound, splitTypeName, unknownType } from './format';
-import { COMPONENTS, findComponent, KUBE_SYSTEM } from './kube-system';
+import { COMPONENTS, findComponent, KUBE_SYSTEM, NAMESPACES, PROJECTS } from './kube-system';
 import { nodeRoles } from './roles';
 
 import type { Command, CommandResult, DataContext } from './types';
@@ -9,7 +10,8 @@ import type { Command, CommandResult, DataContext } from './types';
 /**
  * `kubectl describe node|pod|certificate|achievement <name>` (SPEC §7, inventory §1): selects it in the
  * detail panel and prints the concept's one-liner; the panel shows the rest. `pod <component>` describes
- * the control plane, with or without `-n kube-system`.
+ * the control plane, with or without `-n kube-system`. `namespace` and `deployment` print kubectl's
+ * fields in full (#260, #261), as design §9 pins them.
  */
 
 /** The concept's one-line describe: `Name: x   Field: y`. */
@@ -28,6 +30,8 @@ const TYPES = {
   pod: ['pod', 'pods', 'po'],
   certificate: ['certificate', 'certificates', 'cert', 'certs'],
   achievement: ['achievement', 'achievements'],
+  namespace: ['namespace', 'namespaces', 'ns'],
+  deployment: ['deployment', 'deployments', 'deploy'],
 } as const;
 type Type = keyof typeof TYPES;
 const TYPE_NAMES = Object.keys(TYPES) as Type[];
@@ -38,7 +42,13 @@ const LIST: Record<Type, string> = {
   pod: 'kubectl get pods',
   certificate: 'kubectl get certificates',
   achievement: 'kubectl get achievements',
+  namespace: 'kubectl get namespaces',
+  deployment: 'kubectl get deployments',
 };
+
+/** kubectl's `Label:  value` rows, values lined up at `width`. */
+const fields = (width: number, rows: readonly (readonly [string, string])[]) =>
+  rows.map(([label, value]) => ({ text: `${`${label}:`.padEnd(width)}${value}` }));
 
 function node(name: string, { snapshot }: DataContext): CommandResult {
   const found = snapshot.nodes.find((candidate) => candidate.name === name);
@@ -132,6 +142,67 @@ function achievement(id: string, { snapshot }: DataContext): CommandResult {
   return { kind: 'detail', target: { kind: 'achievement', name: id }, lines: [{ text: text.join(', ') }] };
 }
 
+/** `describe namespace <name>`: kubectl's fields, quota and LimitRange lines included (design §9). */
+function namespaceDetail(name: string): CommandResult {
+  if (!(NAMESPACES as readonly string[]).includes(name)) {
+    return notFound('namespaces', name, NAMESPACES, (m) => `kubectl describe namespace ${m}`);
+  }
+  return {
+    kind: 'lines',
+    lines: [
+      ...fields(14, [
+        ['Name', name],
+        ['Labels', `kubernetes.io/metadata.name=${name}`],
+        ['Annotations', '<none>'],
+        ['Status', 'Active'],
+      ]),
+      { text: '' },
+      { text: 'No resource quota.' },
+      { text: '' },
+      { text: 'No LimitRange resource.' },
+    ],
+  };
+}
+
+/** `describe deploy/<slug>`: the replicas, the selector, and the pod template's image; selects the pod. */
+function deployment(slug: string, { snapshot }: DataContext): CommandResult {
+  const all = deployments(snapshot);
+  const found = all.find(({ project }) => project.slug === slug);
+  if (!found) {
+    return notFound(
+      'deployments.apps',
+      slug,
+      all.map(({ project }) => project.slug),
+      (m) => `kubectl describe deploy/${m}`,
+    );
+  }
+  const { replicas, ready } = found;
+  const counts = [
+    `${String(replicas)} desired`,
+    `${String(replicas)} updated`,
+    `${String(replicas)} total`,
+    `${String(ready)} available`,
+    `${String(replicas - ready)} unavailable`,
+  ];
+  return {
+    kind: 'detail',
+    target: { kind: 'pod', name: slug },
+    lines: [
+      ...fields(24, [
+        ['Name', slug],
+        ['Namespace', PROJECTS],
+        ['Selector', `app=${slug}`],
+        ['Replicas', counts.join(' | ')],
+      ]),
+      { text: 'Pod Template:' },
+      { text: `  Labels:  app=${slug}` },
+      { text: '  Containers:' },
+      { text: `   ${slug}:` },
+      { text: `    Image:  ${imageOf(found.project)}` },
+    ],
+  };
+}
+
 export const describe: Command = {
   verb: 'describe',
   readOnly: true,
@@ -164,6 +235,10 @@ export const describe: Command = {
         return certificate(name, ctx);
       case 'achievement':
         return achievement(name, ctx);
+      case 'namespace':
+        return namespaceDetail(name);
+      case 'deployment':
+        return deployment(name, ctx);
     }
   },
   complete: (args, ctx, namespace) => {
@@ -180,6 +255,10 @@ export const describe: Command = {
         return ctx.snapshot.certifications.map((cert) => cert.id);
       case 'achievement':
         return ctx.snapshot.achievements.map((item) => item.id);
+      case 'namespace':
+        return [...NAMESPACES];
+      case 'deployment':
+        return deployments(ctx.snapshot).map(({ project }) => project.slug);
       case undefined:
         return [];
     }
