@@ -154,6 +154,9 @@ describe('completions', () => {
       'kubectl describe achievement',
       'kubectl describe namespace',
       'kubectl describe deployment',
+      'kubectl describe configmap',
+      'kubectl describe secret',
+      'kubectl describe service',
     ]);
   });
 
@@ -217,6 +220,26 @@ describe('completions', () => {
       'kubectl scale deploy/asktrace',
       'kubectl scale deploy/deployment-gating-bot',
     ]);
+  });
+
+  it('completes configmaps, secrets, and services and their names (#275)', () => {
+    expect(completions('kubectl get con', c)).toEqual(['kubectl get configmaps']);
+    expect(completions('kubectl get se', c)).toEqual(['kubectl get secrets', 'kubectl get services']);
+    // Outside a pod, every scheduled pod's (each answers with a hint to exec into it).
+    expect(completions('kubectl get cm ', c)).toEqual([
+      'kubectl get cm asktrace-config',
+      'kubectl get cm deployment-gating-bot-config',
+    ]);
+    // Inside a pod, only its own.
+    const inside = ctx({ pod: 'asktrace' });
+    expect(completions('kubectl get configmap ', inside)).toEqual(['kubectl get configmap asktrace-config']);
+    expect(completions('kubectl get secret ', inside)).toEqual(['kubectl get secret asktrace-story']);
+    expect(completions('kubectl get svc ', inside)).toEqual(['kubectl get svc asktrace']);
+    expect(completions('kubectl describe se', inside)).toEqual([
+      'kubectl describe secret',
+      'kubectl describe service',
+    ]);
+    expect(completions('kubectl describe cm ', inside)).toEqual(['kubectl describe cm asktrace-config']);
   });
 
   it('completes names only once data is loaded', () => {

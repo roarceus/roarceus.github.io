@@ -4,6 +4,7 @@ import { kubectlAgeClamped, toKubeName } from '@/lib/utils/kubectl';
 
 import { imageOf } from './deployments';
 import { error, notFound, splitTypeName } from './format';
+import { enterable, podObject } from './pod-objects';
 import { selectorRun } from './top';
 import { toYaml } from './yaml';
 
@@ -371,6 +372,31 @@ function events(target: string, cmd: ParsedCommand, ctx: DataContext): CommandRe
 }
 
 /**
+ * A pod's ConfigMap, Secret, or Service asked for outside any pod (#275): kubectl's NotFound (or No
+ * resources found, with no name), then a hint to step inside the pod it belongs to, or the first one.
+ */
+function outside(type: string, name: string | undefined, ctx: DataContext): CommandResult | undefined {
+  const object = podObject(type);
+  // `get secrets` alone is an easter egg (stage-6 design §7), which says to step inside a pod too.
+  if (!object || (object.plural === 'secrets' && name === undefined)) return undefined;
+  const pods = enterable(ctx);
+  const pod = pods.find((slug) => `${slug}${object.suffix}` === name) ?? pods[0];
+  const exec = `kubectl exec -it ${pod ?? ''} -- sh`;
+  return {
+    kind: 'lines',
+    lines: [
+      name === undefined
+        ? { text: 'No resources found in projects namespace.', tone: 'warn' }
+        : { text: `Error from server (NotFound): ${object.plural} "${name}" not found`, tone: 'error' },
+      // A link, so phones (no command input) can step inside too.
+      ...(pod === undefined
+        ? []
+        : [{ text: `hint: ${exec}`, tone: 'warn' as const, parts: ['hint: ', { text: exec, run: exec }] }]),
+    ],
+  };
+}
+
+/**
  * `get` and `describe` of what lives in the pod (and `get events --for` anywhere); undefined for
  * anything else, which the registry answers as before.
  */
@@ -382,7 +408,7 @@ function inside(cmd: ParsedCommand, ctx: DataContext): CommandResult | undefined
     return events(target, cmd, ctx);
   }
   const project = find(ctx, ctx.pod);
-  if (!project) return undefined;
+  if (!project) return outside(type, name, ctx);
   const { slug } = project;
   const own = (resource: string, expected: string): CommandResult | undefined =>
     name === undefined || name === expected
