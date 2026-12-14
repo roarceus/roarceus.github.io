@@ -83,8 +83,9 @@ Stages 9 and 10 each ship behind a feature flag until approved ([ADR 0002](docs/
   [ADR 0012](docs/adr/0012-self-heal-and-namespace-corner.md)). `get deployments` lists each scheduled
   project with its live replicas (READY `3/3` after `scale`, `0/1` while its pod is down), and
   `describe deploy/<pod>` shows the replicas, the selector, and the image.
-- **Typing:** Tab completes commands, flags, and names; Up and Down walk the history; Ctrl+C and Ctrl+L
-  work.
+- **Typing:** Tab completes commands, flags (never one already typed, like `--all` or `--replicas`),
+  and names, a pod's `configmaps`, `secrets`, and `services` included; Up and Down walk the history;
+  Ctrl+C and Ctrl+L work. Outside a pod, those three answer NotFound with a link to step inside.
 - **Chips:** the concept's ten two-line chips (label and command) run the main views,
   `Step inside a pod` included, and the game's `Break something` (`chaos start`) and `Self-heal`
   (`delete po --field-selector=status.phase=Failed`).
@@ -121,7 +122,7 @@ the terminal, the panel, both maps, and the 3D scene all show; pod states reset 
 - **`scale deploy/<pod> --replicas=1..4`** adds replicas (`<pod>-r2` and up) on the pod's node, each
   after a packet through the scheduler to the kubelet, then opens the node's panel. Scaling down opens
   the node's panel first, then takes the newest replicas down one at a time: each goes Terminating and
-  shrinks, then is deleted, adding a `pod "<pod>-rN" deleted` line under the command's output. A node holds at most 12 pods, and a replica can't be entered. The pod panel's `scale to 3`
+  shrinks, then is deleted, adding a `pod "<pod>-rN" deleted` line under the command's output. A node holds at most 12 pods: each replica that doesn't fit gets kubectl's `FailedScheduling` line instead. A replica can't be entered. The pod panel's `scale to 3`
   button runs it; a replica's panel is its pod's, without those buttons.
 - **Badges:** four unlock as you go (first command, viewing every node, a restart, an easter egg), each
   printing one line under the command that earned it. `get badges` lists them with the share of the

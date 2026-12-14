@@ -152,17 +152,18 @@ pod, in crash order, then one summary line per pod and
 ### Task 2b: Bugs I found after Task 2 (#274, #275, #276, #277)
 
 One batched PR: `fix(commands): warn on a full node and fix tab completion`. Designs and acceptance
-criteria are in the issues (approved in chat on 2026-12-14).
+criteria are in the issues (approved in chat on 2026-12-14). Outside a pod, Tab leaves out `secrets`:
+`get secrets` there is an easter egg, and eggs never show in Tab (stage-6 design §7).
 
-- [ ] **Step 1 (#277, #276):** failing tests: Tab never offers a flag already on the line (`--all`,
+- [x] **Step 1 (#277, #276):** failing tests: Tab never offers a flag already on the line (`--all`,
       `--replicas`, `--field-selector`); after a deployment, `scale` offers `--replicas=1` to `--replicas=4`.
       Run, implement, run.
-- [ ] **Step 2 (#275):** failing tests: `get` completes `configmaps`, `secrets`, `services` and their
+- [x] **Step 2 (#275):** failing tests: `get` completes `configmaps`, `secrets`, `services` and their
       names (`cm` and `svc` too); outside a pod they answer NotFound with an exec hint. Run, implement, run.
-- [ ] **Step 3 (#274):** failing tests: `scaleSteps` prints one FailedScheduling line per replica that
+- [x] **Step 3 (#274):** failing tests: `scaleSteps` prints one FailedScheduling line per replica that
       doesn't fit, under the command's output; none within the room; same with reduced motion. Run,
       implement, run. E2e at 1280.
-- [ ] **Step 4:** README, `pnpm check`, commit per issue, draft PR.
+- [x] **Step 4:** README, `pnpm check`, commit per issue, draft PR.
 
 ### Task 3: Low-fps fallback catches 1 fps and slower (#235)
 

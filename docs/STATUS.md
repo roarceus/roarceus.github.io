@@ -12,7 +12,7 @@ percent, pod errors that keep you in the pod, and kubectl formats for `get secre
 #272 (1e7d11f1, closed #260 and #261): `get ns`, `describe namespace`, `get deploy`, `describe deploy`,
 the corner's `namespace: projects`, and ADR 0012. Task 2: #273 (b23325f6, closed #256): Self-heal runs
 `delete po --field-selector=status.phase=Failed` and heals crashed pods in crash order; `delete pod a b c`.
-In progress: Task 2b, four bugs I found (#274 full node on scale, #275 configmap, secret, and service
+In progress: Task 2b (draft PR), four bugs I found (#274 full node on scale, #275 configmap, secret, and service
 completion, #276 `--replicas` completion, #277 `--all` repeating), one PR. Release PR #271 (0.8.0) stays
 open until Task 7. Issues #263 to #268 cover Tasks 4 to 7.
 
@@ -147,6 +147,10 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   Self-heal (#256): `chaos start` notes each crash in `lib/game/crashes.ts` (game state keeps phases,
   not when they changed), and the field selector heals in that order; one failing pod heals exactly as
   `delete pod` does. The chip deletes nothing on a healthy cluster, so `delete pod` e2e types it.
+  Tab (#275 to #277): a flag already on the line is never offered again (`run.ts` `candidates`);
+  a pod's configmaps, secrets, and services live in `commands/pod-objects.ts`, and outside a pod `run.ts`
+  routes them to the interior chunk, which answers NotFound with an exec hint. Outside a pod Tab leaves
+  out `secrets`, since `get secrets` there is an egg.
   Easter eggs (#229): only their verb names sit in `run.ts`; the game chunk's `egg(cmd)` decides,
   and `?run=get secrets` runs one (`get` is read-only). An egg sets `result.egg`, sends no packet.
   GoatCounter (#230): `BaseLayout` renders `PageView.astro` on every page but `/`, whose island sends
