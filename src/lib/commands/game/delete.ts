@@ -15,16 +15,27 @@ const CHAOS = 'kubectl chaos start';
 
 const error = (message: string): CommandResult => ({ kind: 'error', message });
 
-/** `pod/<name> ...`, or the type and the names apart (`pod <name> ...`, `po <name> ...`). */
+const POD_TYPES: ReadonlySet<string> = new Set(['pod', 'pods', 'po']);
+
+/**
+ * `pod/<name> ...`, or the type and the names apart (`pod <name> ...`, `po <name> ...`), each name once.
+ * A `<type>/<name>` that isn't a pod keeps its whole word, so it is refused like `delete node`.
+ */
 function target(args: string[]): { type: string; names: string[] } {
   const [first = '', ...rest] = args;
   const at = first.indexOf('/');
-  if (at === -1) return { type: first, names: rest };
-  return { type: first.slice(0, at), names: args.map((arg) => arg.slice(arg.indexOf('/') + 1)) };
+  const names =
+    at === -1
+      ? rest
+      : args.map((arg) =>
+          POD_TYPES.has(arg.slice(0, arg.indexOf('/'))) ? arg.slice(arg.indexOf('/') + 1) : arg,
+        );
+  return { type: at === -1 ? first : first.slice(0, at), names: [...new Set(names)] };
 }
 
 /** Why `name` can't be recreated, or undefined when it can. */
 function refusal(snapshot: ClusterSnapshot, name: string): string | undefined {
+  if (name.includes('/')) return READY_ONLY;
   const pod = snapshot.projects.find((project) => project.slug === name);
   if (!pod) return `Error from server (NotFound): pods "${name}" not found`;
   const node = snapshot.nodes.find((item) => item.name === pod.node);
@@ -59,7 +70,7 @@ const one = (snapshot: ClusterSnapshot, name: string): CommandResult => ({
 function several(snapshot: ClusterSnapshot, names: readonly string[]): CommandResult {
   const lines: Line[] = [];
   const deleted: string[] = [];
-  for (const name of new Set(names)) {
+  for (const name of names) {
     const refused = refusal(snapshot, name);
     if (refused === undefined) deleted.push(name);
     lines.push(
@@ -105,7 +116,7 @@ export function deletePod(cmd: ParsedCommand, ctx: DataContext): CommandResult {
   const { type, names } = target(cmd.args);
   if (isBadges(type)) return deleteBadges(cmd, ctx);
   if (type === '') return error('error: You must provide one or more resources by argument or filename.');
-  if (!['pod', 'pods', 'po'].includes(type)) return error(READY_ONLY);
+  if (!POD_TYPES.has(type)) return error(READY_ONLY);
   const selector = cmd.flags['field-selector'];
   if (selector !== undefined) {
     if (names.length > 0) return error('error: name cannot be provided when a selector is specified');

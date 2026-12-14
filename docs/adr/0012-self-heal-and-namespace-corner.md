@@ -26,7 +26,9 @@ write down why. Stage 7 changes two things the concept shows (design `plans/stag
   The chip stays static, so the server-rendered chip never goes stale. Real Kubernetes reports a
   CrashLoopBackOff pod's phase as `Running`; I accept that stretch. Built in Task 2 (#256). The chip
   shows kubectl's short name, `delete po`, since `pods` made the ten chips 5px too wide for one row at
-  1920 (my call, 2026-12-14); typing `pods` works too.
+  1920 (my call, 2026-12-14); typing `pods` works too. One failing pod heals exactly as
+  `delete pod <it>` does, lines included; several print a `deleted` line each, then one summary line
+  per pod and `the controller recreated them: self-healing`.
 - **The corner** says `sohan-cluster namespace: projects`, where the pods are. While a node is
   selected it says only `sohan-cluster`, and while a control plane component is selected,
   `namespace: kube-system`; anything else (a pod, a certificate, the about view) keeps `projects`. `kubectl get namespaces` lists what a real cluster has (`default`,

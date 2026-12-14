@@ -105,9 +105,9 @@ the terminal, the panel, both maps, and the 3D scene all show; pod states reset 
   controller-manager and the scheduler recreate it, and it comes back Running (self-healing). In 3D its
   packets fly the request and each controller's hop in turn. `delete pod a b c` deletes several, and they
   come back one after another in the order typed.
-- **Self-heal** (the chip, `delete po --field-selector=status.phase=Failed`, or `pods`) heals what Break something
-  broke: every pod in CrashLoopBackOff, replicas included, recovers in the order it crashed, each the
-  way `delete pod` recreates it, and the pill returns to `All pods healthy`. With nothing failing it
+- **Self-heal** (the chip, `delete po --field-selector=status.phase=Failed`, or `pods`) heals what
+  Break something broke: every pod in CrashLoopBackOff, replicas included, recovers in the order it
+  crashed, each the way `delete pod` recreates it, and the pill returns to `All pods healthy`. With nothing failing it
   prints kubectl's `No resources found in projects namespace.`, says every pod is healthy, links
   `chaos start`, and changes nothing. Real Kubernetes calls a CrashLoopBackOff pod Running, a stretch
   [ADR 0012](docs/adr/0012-self-heal-and-namespace-corner.md) accepts.

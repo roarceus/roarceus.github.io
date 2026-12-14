@@ -95,6 +95,8 @@ function candidates(parts: string[], ctx: CommandContext): string[] {
   if (word.startsWith('-')) {
     return candidates([...parts.slice(0, -1), ''], ctx).filter((candidate) => candidate.startsWith('-'));
   }
+  // kubectl takes no names with a field selector (Self-heal's, #256), so nothing follows one.
+  if (rest.some((token) => token.startsWith('--field-selector'))) return [];
   const positional = rest.filter((token, i) => !token.startsWith('-') && !FLAG_VALUES[rest[i - 1] ?? '']);
   const flag = rest.findIndex((token) => token === '-n' || token === '--namespace');
   const namespace = flag === -1 ? undefined : rest[flag + 1];

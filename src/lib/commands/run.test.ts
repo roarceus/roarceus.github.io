@@ -193,6 +193,8 @@ describe('completions', () => {
       'kubectl delete pod asktrace deployment-gating-bot',
     ]);
     expect(completions('kubectl delete badges --a', c)).toEqual(['kubectl delete badges --all']);
+    // A selector takes no names, so nothing follows it.
+    expect(completions('kubectl delete pods --field-selector=status.phase=Failed ', c)).toEqual([]);
   });
 
   it('completes names only once data is loaded', () => {

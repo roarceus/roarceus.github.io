@@ -211,6 +211,21 @@ describe('delete pod a b c (#256)', () => {
     expect(result.game).toEqual(healSteps(SNAPSHOT, ['asktrace']));
   });
 
+  it('deletes one name typed twice exactly as delete pod does', () => {
+    const expected = run('kubectl delete pod asktrace');
+    expect(run('kubectl delete pod asktrace asktrace')).toEqual(expected);
+    expect(run('kubectl delete pod/asktrace pod/asktrace')).toEqual(expected);
+  });
+
+  it('refuses a type that is not a pod among type/name arguments', () => {
+    const result = as(run('kubectl delete pod/asktrace deploy/deployment-gating-bot'), 'lines');
+    expect(result.lines).toEqual([
+      { text: 'pod "asktrace" deleted', tone: 'warn' },
+      { text: READY_ONLY, tone: 'error' },
+    ]);
+    expect(result.game).toEqual(healSteps(SNAPSHOT, ['asktrace']));
+  });
+
   it('changes nothing when no name can be deleted', () => {
     const result = as(run('kubectl delete pod nope roarceus-github-io'), 'lines');
     expect(result.lines.map(({ tone }) => tone)).toEqual(['error', 'error']);
