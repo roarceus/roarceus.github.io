@@ -403,7 +403,13 @@ describe('configmaps, secrets, and services outside a pod (#275)', () => {
   });
 
   it("never says the server doesn't have the resource type", async () => {
-    for (const input of ['kubectl get configmap nope', 'kubectl get cm', 'kubectl get secret/x']) {
+    for (const input of [
+      'kubectl get configmap nope',
+      'kubectl get cm',
+      'kubectl get secret/x',
+      'kubectl describe secret',
+      'kubectl describe secrets',
+    ]) {
       expect(JSON.stringify(await exec(input))).not.toContain("doesn't have a resource type");
     }
   });

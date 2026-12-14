@@ -375,10 +375,15 @@ function events(target: string, cmd: ParsedCommand, ctx: DataContext): CommandRe
  * A pod's ConfigMap, Secret, or Service asked for outside any pod (#275): kubectl's NotFound (or No
  * resources found, with no name), then a hint to step inside the pod it belongs to, or the first one.
  */
-function outside(type: string, name: string | undefined, ctx: DataContext): CommandResult | undefined {
+function outside(
+  cmd: ParsedCommand,
+  type: string,
+  name: string | undefined,
+  ctx: DataContext,
+): CommandResult | undefined {
   const object = podObject(type);
   // `get secrets` alone is an easter egg (stage-6 design §7), which says to step inside a pod too.
-  if (!object || (object.plural === 'secrets' && name === undefined)) return undefined;
+  if (!object || (cmd.verb === 'get' && object.plural === 'secrets' && name === undefined)) return undefined;
   const pods = enterable(ctx);
   const pod = pods.find((slug) => `${slug}${object.suffix}` === name) ?? pods[0];
   const exec = `kubectl exec -it ${pod ?? ''} -- sh`;
@@ -408,7 +413,7 @@ function inside(cmd: ParsedCommand, ctx: DataContext): CommandResult | undefined
     return events(target, cmd, ctx);
   }
   const project = find(ctx, ctx.pod);
-  if (!project) return outside(type, name, ctx);
+  if (!project) return outside(cmd, type, name, ctx);
   const { slug } = project;
   const own = (resource: string, expected: string): CommandResult | undefined =>
     name === undefined || name === expected

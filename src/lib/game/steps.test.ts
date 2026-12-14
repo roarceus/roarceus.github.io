@@ -341,6 +341,24 @@ describe('scaleSteps', () => {
     ]);
   });
 
+  it('counts a cordoned node as unschedulable, as the scheduler does', () => {
+    const full = crowded(11);
+    const cordoned = {
+      ...full,
+      nodes: full.nodes.map((each) => (each.name === 'mastercontrol' ? { ...each, cordoned: true } : each)),
+    };
+    expect(scaleSteps(cordoned, 'asktrace', 2).find((step) => step.kind === 'print')).toEqual({
+      kind: 'print',
+      lines: [
+        {
+          text: 'Warning  FailedScheduling  pod/asktrace-r2  0/2 nodes are available: 1 Too many pods, 1 node(s) were unschedulable.',
+          tone: 'warn',
+        },
+      ],
+      join: true,
+    });
+  });
+
   it('prints no warning while the node has room', () => {
     expect(scaleSteps(crowded(8), 'asktrace', 4).filter((step) => step.kind === 'print')).toEqual([]);
   });

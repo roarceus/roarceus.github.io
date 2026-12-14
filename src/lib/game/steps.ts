@@ -187,9 +187,18 @@ export function scaleSteps(snapshot: ClusterSnapshot, slug: string, count: numbe
     creating = undefined;
     if (room <= 0) {
       // kubectl accepts the scale; each replica left out gets its FailedScheduling event (#274).
-      const nodes = snapshot.nodes.length;
+      // The scheduler checks a cordoned node first (unschedulable), then the replica's node affinity.
+      const others = snapshot.nodes.filter((each) => each.name !== node);
+      const cordoned = others.filter((each) => each.cordoned).length;
+      const reasons = [
+        '1 Too many pods',
+        ...(others.length > cordoned
+          ? [`${String(others.length - cordoned)} node(s) didn't match Pod's node affinity/selector`]
+          : []),
+        ...(cordoned > 0 ? [`${String(cordoned)} node(s) were unschedulable`] : []),
+      ].join(', ');
       for (let left = i; left <= count; left++) {
-        const text = `Warning  FailedScheduling  pod/${slug}-r${String(left)}  0/${String(nodes)} nodes are available: 1 Too many pods, ${String(nodes - 1)} node(s) didn't match Pod's node affinity/selector.`;
+        const text = `Warning  FailedScheduling  pod/${slug}-r${String(left)}  0/${String(snapshot.nodes.length)} nodes are available: ${reasons}.`;
         steps.push({ kind: 'print', lines: [{ text, tone: 'warn' }], join: true });
       }
       break;
