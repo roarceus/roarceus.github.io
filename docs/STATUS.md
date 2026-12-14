@@ -198,6 +198,10 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 
 ## Known issues
 
+- On CI's WebKit (no GPU), animation frames can stop arriving while the scene moves (#233, #235), so a
+  Playwright `click()` there can time out waiting for "stable": transitions' `leave()` presses Enter
+  instead (mid-glide flaked in 3 of 30 runs, two on #278). The pod room test (`scene3d.spec.ts:1150`,
+  leaves by a crumb) flaked in 3 of the same 30 runs, none on #278; not fixed yet.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many
   seconds (#233's cause, seen on CI's WebKit at 2560). The low-fps fallback counts a slow frame as at
   most 100 ms, so at 1 frame a second it takes about 30 s to fire, and below 1 fps never (#235, for Stage 7).
