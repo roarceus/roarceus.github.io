@@ -23,13 +23,6 @@ const LINES: Record<string, CommandResult> = {
     text: 'Error from server (Forbidden): admission webhook "no-rm-rf.cluster.local" denied the request: nice try',
     tone: 'error',
   }),
-  get: lines(
-    {
-      text: 'Error from server (Forbidden): secrets is forbidden: User "visitor" cannot list resource "secrets" in API group "" in the namespace "default"',
-      tone: 'error',
-    },
-    { text: 'hint: step inside a pod, its secrets are open to you', tone: 'warn' },
-  ),
   vim: lines(NOT_INSTALLED),
   vi: lines(NOT_INSTALLED),
   nano: lines(NOT_INSTALLED),
@@ -59,8 +52,6 @@ function fits({ verb, args, flags }: ParsedCommand): boolean {
   switch (verb) {
     case 'rm':
       return args.length === 0 && flagNames.length === 1 && (flags.rf === '/' || flags.rf === '/*');
-    case 'get':
-      return args.length === 1 && /^secrets?$/i.test(args[0] ?? '');
     case 'auth':
       return args.length === 1 && args[0]?.toLowerCase() === 'whoami';
     default:

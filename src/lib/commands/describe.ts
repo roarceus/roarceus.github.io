@@ -243,7 +243,7 @@ export const describe: Command = {
     }
   },
   complete: (args, ctx, namespace) => {
-    if (args.length <= 1) return [...TYPE_NAMES, ...podObjectWords(ctx, false)];
+    if (args.length <= 1) return [...TYPE_NAMES, ...podObjectWords(false)];
     const object = podObject(args[0] ?? '');
     if (object) return args.length === 2 ? podObjectNames(object, ctx) : [];
     if (args.length > 2 || !ctx.snapshot) return [];

@@ -505,7 +505,7 @@ export const get: Command = {
   run,
   complete: (args, ctx, namespace) => {
     // What lives in a pod completes too (#275); the interior chunk answers it.
-    if (args.length <= 1) return [...NAMES, ...podObjectWords(ctx, true)];
+    if (args.length <= 1) return [...NAMES, ...podObjectWords(true)];
     const object = podObject(args[0] ?? '');
     if (object) return args.length === 2 ? podObjectNames(object, ctx) : [];
     const resource = find(args[0] ?? '');

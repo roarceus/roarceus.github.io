@@ -1211,9 +1211,6 @@ test.describe('badges @dashboard', () => {
 const EGG_UNLOCKED = 'badge unlocked: found an easter egg';
 const SUDO =
   'Error from server (Forbidden): sudo is not a verb here. RBAC already trusts you, try it without sudo.';
-const SECRETS =
-  'Error from server (Forbidden): secrets is forbidden: User "visitor" cannot list resource "secrets" in API group "" in the namespace "default"';
-const SECRETS_HINT = 'hint: step inside a pod, its secrets are open to you';
 
 test.describe('easter eggs @dashboard', () => {
   test.use({ webgl: false });
@@ -1243,15 +1240,17 @@ test.describe('easter eggs @dashboard', () => {
     await expectNoSeriousA11yViolations(page);
   });
 
-  test('a get secrets link prints the egg in the window at 320, which has no command input', async ({
+  test('a get secrets link answers as for configmaps, with a link inside, and is no egg (#281)', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await page.goto('./?run=get+secrets');
     await expectHydrated(page);
-    for (const line of [SECRETS, SECRETS_HINT, EGG_UNLOCKED]) {
-      await expect(details(page).getByText(line, { exact: true })).toHaveCount(1);
-    }
+    await expect(
+      details(page).getByText('No resources found in projects namespace.', { exact: true }),
+    ).toHaveCount(1);
+    await expect(details(page).getByRole('link', { name: 'kubectl exec -it asktrace -- sh' })).toBeVisible();
+    await expect(details(page).getByText(EGG_UNLOCKED, { exact: true })).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
     await fadesDone(page);
     await expectNoSeriousA11yViolations(page);

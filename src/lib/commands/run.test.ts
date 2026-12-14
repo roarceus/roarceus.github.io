@@ -224,8 +224,9 @@ describe('completions', () => {
 
   it('completes configmaps, secrets, and services and their names (#275)', () => {
     expect(completions('kubectl get con', c)).toEqual(['kubectl get configmaps']);
-    // Outside a pod, secrets stay out of Tab: `get secrets` there is an easter egg (stage-6 design §7).
-    expect(completions('kubectl get se', c)).toEqual(['kubectl get services']);
+    // Outside a pod too, like configmaps and services (#281).
+    expect(completions('k get sec', c)).toEqual(['k get secrets']);
+    expect(completions('kubectl get se', c)).toEqual(['kubectl get secrets', 'kubectl get services']);
     // describe has no egg, so it offers secret everywhere.
     expect(completions('kubectl describe se', c)).toEqual([
       'kubectl describe secret',

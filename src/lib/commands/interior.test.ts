@@ -398,8 +398,13 @@ describe('configmaps, secrets, and services outside a pod (#275)', () => {
     ]);
   });
 
-  it('leaves get secrets alone to its easter egg', async () => {
-    expect(await exec('kubectl get secrets')).toMatchObject({ egg: true });
+  it('answers get secrets like configmaps and services, no longer an easter egg (#281)', async () => {
+    for (const input of ['kubectl get secrets', 'k get SECRET']) {
+      expect(await exec(input)).toEqual({
+        kind: 'lines',
+        lines: [{ text: 'No resources found in projects namespace.', tone: 'warn' }, hint('asktrace')],
+      });
+    }
   });
 
   it("never says the server doesn't have the resource type", async () => {
