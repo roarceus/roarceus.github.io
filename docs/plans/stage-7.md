@@ -161,8 +161,9 @@ criteria are in the issues (approved in chat on 2026-12-14). Outside a pod, Tab 
 - [x] **Step 2 (#275):** failing tests: `get` completes `configmaps`, `secrets`, `services` and their
       names (`cm` and `svc` too); outside a pod they answer NotFound with an exec hint. Run, implement, run.
 - [x] **Step 3 (#274):** failing tests: `scaleSteps` prints one FailedScheduling line per replica that
-      doesn't fit, under the command's output; none within the room; same with reduced motion. Run,
-      implement, run. E2e at 1280.
+      doesn't fit, under the command's output; none within the room; a cordoned node counts as
+      unschedulable. Run, implement, run. E2e at 1280 with reduced motion (the config's default; the
+      waits are 0 and `join` still lands each line under the command).
 - [x] **Step 4:** README, `pnpm check`, commit per issue, draft PR.
 
 ### Task 3: Low-fps fallback catches 1 fps and slower (#235)

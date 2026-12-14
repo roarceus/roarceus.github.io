@@ -26,19 +26,19 @@ is in progress ([design](docs/plans/stage-7-design.md), [plan](docs/plans/stage-
 [`docs/STATUS.md`](docs/STATUS.md), the [project board](https://github.com/users/roarceus/projects/1), and the [changelog](CHANGELOG.md) (from
 v0.1.0).
 
-| Stage | Name                     | Version | Status  | What ships                                                                                                 |
-| ----- | ------------------------ | ------- | ------- | ---------------------------------------------------------------------------------------------------------- |
-| 0     | Foundation               | 0.1.0   | Done    | Scaffold, quality gates, CI, PR previews, releases, placeholder page                                       |
-| 1     | Content and plain view   | 0.2.0   | Done    | Schema-validated content, plain portfolio, project pages, updates and RSS, contact form, SEO, sitemap, 404 |
-| 2     | Design system and layout | 0.3.0   | Done    | Tokens, components, top bar, shorter plain view, dashboard shell, mobile cluster mode                      |
-| 3     | Terminal engine          | 0.4.0   | Done    | `kubectl`-style commands, autocomplete, history, clickable output                                          |
-| 4     | 3D cluster               | 0.5.0   | Done    | 3D scene and 2D map of nodes and pods, boot sequence, pod interior, synced with the terminal               |
-| 5     | Polish                   | 0.6.0   | Done    | Transitions, loading, error, and empty states, a share card per page                                       |
-| 6     | Game layer               | 0.7.0   | Done    | The concept's delete, scale, chaos, and rollout; badges, cluster explored, easter eggs, GoatCounter events |
-| 7     | Hardening                | 0.8.0   | Planned | Accessibility and performance passes, cross-browser checks, launch                                         |
-| 8     | UI refresh               | TBD     | Planned | A new concept for the main UI, then the UI changes it shows; no feature changes                            |
-| 9     | Missions                 | 1.1.0   | Planned | A guided 60-second tour, visitor rank (Intern to Cluster Admin), XP                                        |
-| 10    | Incidents                | 1.2.0   | Planned | A timed incident mini-game, a hidden namespace, optional sound effects (off by default)                    |
+| Stage | Name                     | Version | Status      | What ships                                                                                                 |
+| ----- | ------------------------ | ------- | ----------- | ---------------------------------------------------------------------------------------------------------- |
+| 0     | Foundation               | 0.1.0   | Done        | Scaffold, quality gates, CI, PR previews, releases, placeholder page                                       |
+| 1     | Content and plain view   | 0.2.0   | Done        | Schema-validated content, plain portfolio, project pages, updates and RSS, contact form, SEO, sitemap, 404 |
+| 2     | Design system and layout | 0.3.0   | Done        | Tokens, components, top bar, shorter plain view, dashboard shell, mobile cluster mode                      |
+| 3     | Terminal engine          | 0.4.0   | Done        | `kubectl`-style commands, autocomplete, history, clickable output                                          |
+| 4     | 3D cluster               | 0.5.0   | Done        | 3D scene and 2D map of nodes and pods, boot sequence, pod interior, synced with the terminal               |
+| 5     | Polish                   | 0.6.0   | Done        | Transitions, loading, error, and empty states, a share card per page                                       |
+| 6     | Game layer               | 0.7.0   | Done        | The concept's delete, scale, chaos, and rollout; badges, cluster explored, easter eggs, GoatCounter events |
+| 7     | Hardening                | 0.8.0   | In progress | Accessibility and performance passes, cross-browser checks, launch                                         |
+| 8     | UI refresh               | TBD     | Planned     | A new concept for the main UI, then the UI changes it shows; no feature changes                            |
+| 9     | Missions                 | 1.1.0   | Planned     | A guided 60-second tour, visitor rank (Intern to Cluster Admin), XP                                        |
+| 10    | Incidents                | 1.2.0   | Planned     | A timed incident mini-game, a hidden namespace, optional sound effects (off by default)                    |
 
 Stages and their scope: [SPEC §11](docs/SPEC.md). Stage 8 refreshes the main UI with no feature changes;
 Stages 9 and 10 each ship behind a feature flag until approved ([ADR 0002](docs/adr/0002-design-direction-tool-and-game.md)).

@@ -59,7 +59,7 @@ Stage 8 refreshes the main UI (a concept first, no feature changes), so Missions
 Self-heal's chip shows `po` (one chip row at 1920). Full-node scale: kubectl's accepted scale plus a
 FailedScheduling line per replica that doesn't fit (#274, option A).
 
-## Decisions (2026-12-12)
+## Decisions (2026-12-12; the stage numbers here are superseded by 2026-12-14's)
 
 Design §7's egg lines approved as drafted. The GoatCounter account exists, so 6f stays in Stage 6 (a
 per-browser opt-out is weighed in Task 8). #235 is for Stage 7; the dashboard WebKit flakes stay a
