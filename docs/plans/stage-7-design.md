@@ -18,6 +18,10 @@ approved; lowering a test, budget, or coverage threshold to get a release out.
 
 ## 2. Decisions (2026-12-13, from my answers)
 
+**Changed 2026-12-14:** Stage 7 releases `0.8.0`, not `1.0.0`; the launch items still ship in Stage 7.
+A new Stage 8 refreshes the main UI (concept first, no feature changes); which stage ships `1.0.0` is
+open (SPEC §11). Where this document says 1.0.0 below, read 0.8.0.
+
 - **1.0.0 waits for the launch items** (privacy page, Search Console and sitemap, the old `/portfolio`
   redirect, an uptime alert, README screenshot). They ship in Stage 7, not after.
 - **#235: option 1 only.** The fallback counts slow frames properly, so a steady 1 fps (or slower)

@@ -1,18 +1,20 @@
 # Status
 
-_Last updated: 2026-12-13_
+_Last updated: 2026-12-14_
 
 ## Current stage
 
-**Stage 7 (Hardening, 1.0.0): Task 1 of 7 done; Task 2 in progress.** Design and plan approved
+**Stage 7 (Hardening, 0.8.0): Tasks 1 and 2 done; Task 2b in progress.** Design and plan approved
 2026-12-13 and merged in #269 (0edb6b89, closed #262): [`plans/stage-7-design.md`](plans/stage-7-design.md),
 [`plans/stage-7.md`](plans/stage-7.md), run natively. Task 1 shipped in two PRs: #270 (9f4bf8af, closed
 #257 to #259): scale-down one replica at a time, `delete badges --all` and the badges link at every
 percent, pod errors that keep you in the pod, and kubectl formats for `get secret`, `cm`, and `svc`;
 #272 (1e7d11f1, closed #260 and #261): `get ns`, `describe namespace`, `get deploy`, `describe deploy`,
-the corner's `namespace: projects`, and ADR 0012. Release PR #271 (0.8.0) stays open until Task 7.
-In progress: Task 2, #256 (Self-heal heals what Break something broke), in a draft PR. Issues #263 to #268 cover
-Tasks 4 to 7.
+the corner's `namespace: projects`, and ADR 0012. Task 2: #273 (b23325f6, closed #256): Self-heal runs
+`delete po --field-selector=status.phase=Failed` and heals crashed pods in crash order; `delete pod a b c`.
+In progress: Task 2b, four bugs I found (#274 full node on scale, #275 configmap, secret, and service
+completion, #276 `--replicas` completion, #277 `--all` repeating), one PR. Release PR #271 (0.8.0) stays
+open until Task 7. Issues #263 to #268 cover Tasks 4 to 7.
 
 **Stage 6 (Game layer): done and in production as v0.7.0** (#255 merged as 30eb3c3c, release PR #240
 merged as 6c75d995 on 2026-12-13). The sign-off (#255, #231) removed the `chaosMode` and `analytics`
@@ -44,10 +46,18 @@ flags, so the game and GoatCounter ship in production. Milestone closed 2026-12-
 
 ## Next steps
 
-1. Stage 7 (hardening, 1.0.0), per `plans/stage-7.md`: Task 2 (#256, Self-heal), then Task 3 (#235,
-   low-fps fallback), Task 4 (privacy page, #134), the audits, the content review, and the 1.0.0
+1. Stage 7 (hardening, 0.8.0), per `plans/stage-7.md`: Task 2b (#274 to #277), then Task 3 (#235,
+   low-fps fallback), Task 4 (privacy page, #134), the audits, the content review, and the 0.8.0
    sign-off. Dependabot triage comes later.
-2. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
+2. Stage 8: UI refresh (concept first, no feature changes), then Missions (9) and Incidents (10).
+3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
+
+## Decisions (2026-12-14)
+
+Stage 7 releases 0.8.0 (release PR #271 as it is), not 1.0.0; the launch items stay in Stage 7. A new
+Stage 8 refreshes the main UI (a concept first, no feature changes), so Missions is Stage 9 (milestone 10) and Incidents Stage 10 (milestone 11). SPEC §11, the README, and the Stage 7 plan and design follow.
+Self-heal's chip shows `po` (one chip row at 1920). Full-node scale: kubectl's accepted scale plus a
+FailedScheduling line per replica that doesn't fit (#274, option A).
 
 ## Decisions (2026-12-12)
 
@@ -58,6 +68,8 @@ cluster view" stage is gone, so Missions is Stage 8 (v1.1.0, milestone 10) and I
 (v1.2.0, milestone 11). SPEC §11 and the README follow; ADRs and old plans stay as written.
 
 ## Open questions
+
+Which stage ships 1.0.0 (SPEC §11 `TODO(sohan)`): the UI refresh (Stage 8), or later.
 
 #258's acceptance criteria say every badge is locked after a reset, but design §6.1 re-earns
 `first command` on the next command; I kept §6.1 (2026-12-13), to confirm.

@@ -4,7 +4,7 @@
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for
 > tracking.
 
-**Goal:** Release 1.0.0: the game's rough edges fixed (#256 to #261), a low-fps fallback that catches
+**Goal:** Release 0.8.0 (changed from 1.0.0 on 2026-12-14; SPEC §11): the game's rough edges fixed (#256 to #261), a low-fps fallback that catches
 1 fps and slower (#235), a privacy page and every launch item, and full accessibility, performance,
 cross-browser, content, and docs passes.
 
@@ -147,7 +147,22 @@ pod, in crash order, then one summary line per pod and
       (Review Focus 3); `delete pod a b c` prints `pod "<name>" deleted` for each. Run, implement, run.
 - [x] **Step 2: E2e** chaos then Self-heal on desktop and 320, motion on and off; the pill ends
       `All pods healthy`; axe mid-heal and after at 320, 768, 1280.
-- [x] **Step 3:** README game section, `pnpm check`, commit, draft PR.
+- [x] **Step 3:** README game section, `pnpm check`, commit, draft PR (#273, merged as b23325f6).
+
+### Task 2b: Bugs I found after Task 2 (#274, #275, #276, #277)
+
+One batched PR: `fix(commands): warn on a full node and fix tab completion`. Designs and acceptance
+criteria are in the issues (approved in chat on 2026-12-14).
+
+- [ ] **Step 1 (#277, #276):** failing tests: Tab never offers a flag already on the line (`--all`,
+      `--replicas`, `--field-selector`); after a deployment, `scale` offers `--replicas=1` to `--replicas=4`.
+      Run, implement, run.
+- [ ] **Step 2 (#275):** failing tests: `get` completes `configmaps`, `secrets`, `services` and their
+      names (`cm` and `svc` too); outside a pod they answer NotFound with an exec hint. Run, implement, run.
+- [ ] **Step 3 (#274):** failing tests: `scaleSteps` prints one FailedScheduling line per replica that
+      doesn't fit, under the command's output; none within the room; same with reduced motion. Run,
+      implement, run. E2e at 1280.
+- [ ] **Step 4:** README, `pnpm check`, commit per issue, draft PR.
 
 ### Task 3: Low-fps fallback catches 1 fps and slower (#235)
 
@@ -210,17 +225,17 @@ fixed; cosmetic items are listed.
       `TODO(sohan)` in one message; apply my answers; leave and list what I can't answer.
 - [ ] **Step 2:** `pnpm og` if a project or the profile changed; `pnpm check`; PR `fix(content): ...`.
 
-### Task 7: Docs pass, launch checks, sign-off, 1.0.0 (#268)
+### Task 7: Docs pass, launch checks, sign-off, 0.8.0 (#268)
 
-- [ ] **Step 1:** Docs pass: README (new screenshot or GIF, status 1.0.0), CONTRIBUTING, SECURITY, the
+- [ ] **Step 1:** Docs pass: README (new screenshot or GIF, status 0.8.0), CONTRIBUTING, SECURITY, the
       runbooks, SPEC accuracy, `content-guide.md`.
 - [ ] **Step 2:** Launch checks with me: favicon and OG images on production; Search Console verified
       and sitemap submitted; `/portfolio` redirect live; UptimeRobot emailing me. All confirmed.
 - [ ] **Step 3:** STATUS sign-off and retrospective; PR `docs(docs): sign off stage 7`.
-- [ ] **Step 4:** Release PR as 1.0.0 (`Release-As: 1.0.0` footer, `docs/runbooks/releasing.md`) on my
+- [ ] **Step 4:** Release PR #271 as 0.8.0 (no `Release-As` footer; `docs/runbooks/releasing.md`) on my
       approval; Release, deploy, and production smoke pass.
 
 ## PR order
 
-Task 1 (one PR, or two past 500 lines), Task 2, Task 3, Task 4, Task 5 (three PRs), Task 6, Task 7.
+Task 1 (one PR, or two past 500 lines), Task 2, Task 2b, Task 3, Task 4, Task 5 (three PRs), Task 6, Task 7.
 Task 6 can run any time I'm available; it only touches content.

@@ -522,7 +522,8 @@ Pin every third-party action to a full commit SHA (with the version in a comment
 6. Optional: **OpenSSF Scorecard** workflow with badge.
 
 ### Versioning
-- SemVer via release-please. Each stage ships as a minor release (`0.1.0`, `0.2.0`, ...). Stage 7 ships `1.0.0` (use a `Release-As: 1.0.0` commit footer).
+- SemVer via release-please. Each stage ships as a minor release (`0.1.0`, `0.2.0`, ...). Stage 7 ships `0.8.0`;
+  the release that ships `1.0.0` uses a `Release-As: 1.0.0` commit footer. TODO(sohan): which stage ships `1.0.0`.
 - Production only changes when a release PR is merged. That merge is the promotion step.
 
 ### Dependencies and security
@@ -625,7 +626,7 @@ The project follows a full company-style lifecycle. Every phase below has an own
 - **Stage sign-off:** at the end of each stage, a short demo summary (what shipped, screenshots, preview/production
   links), plus a brief retrospective in `docs/STATUS.md`: what went well, what didn't, and what to change next stage.
 
-### Launch (with v1.0.0)
+### Launch (with Stage 7's release)
 - Privacy note page (analytics and contact form data handling), favicon and OG images verified, Google Search
   Console verified and sitemap submitted, old `/portfolio` site redirected to the new one, README screenshot/GIF updated.
 
@@ -688,26 +689,33 @@ with its design; the phone layout became the full-screen scene in Stage 4, ADR 0
 The concept's game commands (section 8, gap audit P10 to P13): `delete pod` with self-healing, `scale`,
 `chaos start`, and `rollout restart`; then badges, easter eggs, and GoatCounter command events.
 
-### Stage 7: Hardening → v1.0.0
+### Stage 7: Hardening → v0.8.0
 Full accessibility audit, performance pass, cross-browser check (Chrome, Firefox, Safari, mobile Safari),
-final content review together, docs pass, release `1.0.0`.
+final content review together, docs pass, the launch items, release `0.8.0`.
 
-### Post-1.0 stages ([ADR 0002](adr/0002-design-direction-tool-and-game.md))
+### Stage 8: UI refresh → TODO(sohan): version
+A new concept for the main UI first, then the UI changes it shows. No feature changes.
+
+### Later stages ([ADR 0002](adr/0002-design-direction-tool-and-game.md))
 Each ships behind a feature flag, off in production until approved. The old "3D cluster view" stage
 is gone: [ADR 0005](adr/0005-3d-cluster-one-screen.md) moved it into Stages 4 to 6, and its performance
 rules still hold (plain three.js, lazy-loaded, WebGL detection with automatic 2D fallback, low-poly
 instanced meshes, render on demand, a capped pixel ratio, paused when hidden).
 
-### Stage 8: Missions → v1.1.0
+### Stage 9: Missions → v1.1.0
 A guided tour ("Take the 60-second tour"), visitor rank (Intern to Cluster Admin), and XP.
 
-### Stage 9: Incidents → v1.2.0
+### Stage 10: Incidents → v1.2.0
 A timed incident mini-game (best time stored locally), a hidden namespace (the control plane itself is visible from Stage 4), and optional sound
 effects (off by default).
 
 ---
 
 ## Changelog
+
+- **2026-12-14**: Stage 7 ships `0.8.0`, not `1.0.0`, with the launch items. A new Stage 8 (UI refresh,
+  concept first, no feature changes) comes next, so Missions is Stage 9 and Incidents Stage 10. Which
+  stage ships `1.0.0` is open.
 
 - **2026-12-12**: the "3D cluster view" stage is gone from section 11 (its ADR 0005 note and
   performance rules moved under the post-1.0 intro), so Missions is Stage 8 and Incidents Stage 9.
