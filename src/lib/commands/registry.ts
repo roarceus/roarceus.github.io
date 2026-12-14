@@ -39,14 +39,14 @@ const gameCommands: Command[] = [
     readOnly: false,
     needsData: true,
     run: async (cmd, ctx) => (await game()).deletePod(cmd, ctx),
-    complete: (args, ctx) =>
-      args.length === 1
-        ? ['pod', 'badges']
-        : args.length === 2
-          ? BADGE_TYPES.has((args[0] ?? '').toLowerCase())
-            ? ['--all']
-            : (ctx.snapshot?.projects.map(({ slug }) => slug) ?? [])
-          : [],
+    complete: (args, ctx) => {
+      if (args.length === 1) return ['pod', 'badges'];
+      if (BADGE_TYPES.has((args[0] ?? '').toLowerCase())) return args.length === 2 ? ['--all'] : [];
+      // More names after the first (`delete pod a b c`, #256), each once; Self-heal's selector first.
+      const typed = new Set(args.slice(1, -1));
+      const names = (ctx.snapshot?.projects ?? []).map(({ slug }) => slug).filter((slug) => !typed.has(slug));
+      return args.length === 2 ? ['--field-selector=status.phase=Failed', ...names] : names;
+    },
   },
   {
     verb: 'chaos',

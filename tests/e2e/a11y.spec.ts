@@ -303,22 +303,33 @@ test.describe('accessibility of every page', () => {
 });
 
 // Stage 6 sign-off (#231): axe on `/` while a game sequence plays and once it ends, motion off and on,
-// at 320, 768, and 1280. The Self-heal chip (`delete pod safehaven`) runs it at every size. With motion
-// off the sequence ends at once, so that pass checks the end only. The 2D map draws here: software 3D
-// on CI's WebKit can hold new fades for longer than Terminating lasts (#233), and axe reads the DOM
-// (terminal, panel, pill, map), not the canvas. Phones show the lines in their window, so they are
-// read from the terminal's DOM with a CSS locator.
+// at 320, 768, and 1280. Break something crashes a pod and Self-heal heals it (#256), at every size.
+// With motion off the heal ends at once, so that pass checks the end only. The 2D map draws here:
+// software 3D on CI's WebKit can hold new fades for longer than Terminating lasts (#233), and axe reads
+// the DOM (terminal, panel, pill, map), not the canvas. Phones show the lines in their window, so they
+// are read from the terminal's DOM with a CSS locator. This is the production build, with no `__game`
+// to seed the pick, so the crashed pod is read from the chaos line.
 const GAME_SIZES = [
   { width: 320, height: 568 },
   { width: 768, height: 1024 },
   { width: 1280, height: 800 },
 ];
-const DELETED = 'pod "safehaven" deleted';
 const HEALED = 'the controller recreated it: self-healing';
 const output = (page: Page) => page.locator('[aria-label="Terminal output"]');
-const selfHeal = (page: Page) =>
-  page.getByRole('navigation', { name: 'Commands' }).getByRole('link', { name: /^Self-heal/ });
-const phase = (page: Page) => page.locator('[data-cluster-map] [data-object="pod:safehaven"]:visible');
+const chip = (page: Page, name: RegExp) =>
+  page.getByRole('navigation', { name: 'Commands' }).getByRole('link', { name });
+const phase = (page: Page, slug: string) =>
+  page.locator(`[data-cluster-map] [data-object="pod:${slug}"]:visible`);
+
+/** Clicks Break something and returns the pod it crashed, once its map pod shows it. */
+async function breakOne(page: Page): Promise<string> {
+  await chip(page, /^Break something/).click();
+  await expect(output(page)).toContainText('is in CrashLoopBackOff');
+  const text = (await output(page).textContent()) ?? '';
+  const slug = /chaos: (\S+) is in CrashLoopBackOff/.exec(text)?.[1] ?? '';
+  await expect(phase(page, slug)).toHaveAttribute('data-phase', 'crashloopbackoff');
+  return slug;
+}
 
 test.describe('accessibility of the game on home', () => {
   test.use({ webgl: false });
@@ -337,9 +348,10 @@ test.describe('accessibility of the game on home', () => {
       await page.setViewportSize(viewport);
       await page.goto('./');
       await load(page, '', false);
-      await selfHeal(page).click();
+      let slug = await breakOne(page);
+      await chip(page, /^Self-heal/).click();
       await expect(output(page)).toContainText(HEALED);
-      await expect(phase(page)).toHaveAttribute('data-phase', 'running');
+      await expect(phase(page, slug)).toHaveAttribute('data-phase', 'running');
       await settle(page);
       await expectNoHorizontalOverflow(page);
       await expectNoSeriousA11yViolations(page);
@@ -349,16 +361,18 @@ test.describe('accessibility of the game on home', () => {
       await load(page, '', true);
       await motionOnHome(page);
       await settle(page);
-      await selfHeal(page).click();
-      await expect(output(page)).toContainText(DELETED);
-      await expect(phase(page)).toHaveAttribute('data-phase', 'terminating');
-      // Mid-sequence: Terminating lasts its four packets, about 3.4 s; the fades end well before.
+      slug = await breakOne(page);
+      await settle(page);
+      await chip(page, /^Self-heal/).click();
+      await expect(output(page)).toContainText(`pod "${slug}" deleted`);
+      await expect(phase(page, slug)).toHaveAttribute('data-phase', 'terminating');
+      // Mid-heal: Terminating lasts its four packets, about 3.4 s; the fades end well before.
       await settle(page);
       await expect(output(page)).not.toContainText(HEALED);
       await expectNoSeriousA11yViolations(page);
 
       await expect(output(page)).toContainText(HEALED, { timeout: 15_000 });
-      await expect(phase(page)).toHaveAttribute('data-phase', 'running');
+      await expect(phase(page, slug)).toHaveAttribute('data-phase', 'running');
       await settle(page);
       await expectNoHorizontalOverflow(page);
       await expectNoSeriousA11yViolations(page);

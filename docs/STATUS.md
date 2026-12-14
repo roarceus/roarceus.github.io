@@ -132,6 +132,9 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   crumbs' and the top bar Contact's `data-leave`, the ConfigMap's skill chips) leaves a pod; `nextPod` keeps it for anything
   else. Scale-down (#257) takes each clone down for 600 ms. Phones have no command input, so typed
   game and pod e2e cases run at 1280 only.
+  Self-heal (#256): `chaos start` notes each crash in `lib/game/crashes.ts` (game state keeps phases,
+  not when they changed), and the field selector heals in that order; one failing pod heals exactly as
+  `delete pod` does. The chip deletes nothing on a healthy cluster, so `delete pod` e2e types it.
   Easter eggs (#229): only their verb names sit in `run.ts`; the game chunk's `egg(cmd)` decides,
   and `?run=get secrets` runs one (`get` is read-only). An egg sets `result.egg`, sends no packet.
   GoatCounter (#230): `BaseLayout` renders `PageView.astro` on every page but `/`, whose island sends
@@ -151,8 +154,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 - **Budget:** at the sign-off (#231): island 33466, startup 103331, plain/index.html 3553 (re-baselined
   to 3908 for the page view). Island 36120 (re-baselined in #228 for the badges); startup 110628 (measured 101195,
   startup was re-baselined: calling `play` brought in the sequencer; game code still goes in the lazy
-  chunk, nothing in `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 2836 (measured
-  2578 with the easter eggs, re-baselined in #229; island measured 33028 with their verb names;
+  chunk, nothing in `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 3619 (measured
+  3290 with Self-heal, re-baselined in #256; before that 2578 with the easter eggs, #229; island measured 33028 with their verb names;
   GoatCounter, #230: island 33416 with its loader); 3D scene 160046 (measured
   159022 with the clones, raised in #249 to measured plus 1 KB; design decision 2 allows about 3 KB in
   all, 1326 bytes of it used); 3D room 1180

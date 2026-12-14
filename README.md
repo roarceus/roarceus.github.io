@@ -86,7 +86,7 @@ flag until approved ([ADR 0002](docs/adr/0002-design-direction-tool-and-game.md)
   work.
 - **Chips:** the concept's ten two-line chips (label and command) run the main views,
   `Step inside a pod` included, and the game's `Break something` (`chaos start`) and `Self-heal`
-  (`delete pod safehaven`).
+  (`delete po --field-selector=status.phase=Failed`).
 - **Detail panel:** opens on the about panel (status, counts, and my GitHub and LinkedIn) and follows
   every `describe` with kubectl-style fields. Lists (`get nodes`, `get pods`, `top skills`,
   `get certificates`, `get achievements`, `logs updates`) open their own views, and each row runs its
@@ -101,12 +101,19 @@ flag until approved ([ADR 0002](docs/adr/0002-design-direction-tool-and-game.md)
 Game state is a runtime overlay on the snapshot ([ADR 0011](docs/adr/0011-game-state-overlay.md)) that
 the terminal, the panel, both maps, and the 3D scene all show; pod states reset on reload.
 
-- **`delete pod <pod>`** (the Self-heal chip, or the pod panel's `delete pod` button): the pod goes
-  Terminating, the controller-manager and the scheduler recreate it, and it comes back Running
-  (self-healing). In 3D its packets fly the request and each controller's hop in turn.
+- **`delete pod <pod>`** (or the pod panel's `delete pod` button): the pod goes Terminating, the
+  controller-manager and the scheduler recreate it, and it comes back Running (self-healing). In 3D its
+  packets fly the request and each controller's hop in turn. `delete pod a b c` deletes several, and they
+  come back one after another in the order typed.
+- **Self-heal** (the chip, `delete po --field-selector=status.phase=Failed`, or `pods`) heals what Break something
+  broke: every pod in CrashLoopBackOff, replicas included, recovers in the order it crashed, each the
+  way `delete pod` recreates it, and the pill returns to `All pods healthy`. With nothing failing it
+  prints kubectl's `No resources found in projects namespace.`, says every pod is healthy, links
+  `chaos start`, and changes nothing. Real Kubernetes calls a CrashLoopBackOff pod Running, a stretch
+  [ADR 0012](docs/adr/0012-self-heal-and-namespace-corner.md) accepts.
 - **`chaos start`** (the Break something chip) puts a random pod on a Ready node in CrashLoopBackOff: it
   turns red and shakes, the health pill reads `1 pod failing`, and the hint links the `rollout restart`
-  that will fix it (a tap runs it, phones included).
+  that will fix it (a tap runs it, phones included); Self-heal fixes it too.
 - **`rollout restart deploy/<pod>`** restarts the pod and its replicas, sends one packet through the
   controller-manager and the scheduler to the kubelet, and brings them back Running, which returns the
   pill to `All pods healthy`.

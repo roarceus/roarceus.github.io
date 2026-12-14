@@ -5,7 +5,7 @@ import type { Step } from '@/lib/commands/types';
 import { HOP_MS } from '@/lib/scene/packets';
 
 import { emptyGame, withGame } from './overlay';
-import { chaosSteps, deleteSteps, restartSteps, scaleSteps } from './steps';
+import { chaosSteps, deleteSteps, healSteps, restartSteps, scaleSteps } from './steps';
 
 const routes = (steps: Step[]) =>
   steps.flatMap((step) => (step.kind === 'route' ? [step.route.dots.map(({ stops }) => stops)] : []));
@@ -71,6 +71,53 @@ describe('deleteSteps', () => {
   it("sends a clone's packets to its original's node", () => {
     const live = withGame(SNAPSHOT, { ...emptyGame(), replicas: { asktrace: 2 } });
     expect(routes(deleteSteps(live, 'asktrace-r2')).at(-1)).toEqual([['apiserver', 'kubelet/northeastern']]);
+  });
+});
+
+describe('healSteps (#256)', () => {
+  const crashed = withGame(SNAPSHOT, {
+    pods: {
+      'deployment-gating-bot': { phase: 'CrashLoopBackOff', size: 1 },
+      asktrace: { phase: 'CrashLoopBackOff', size: 1 },
+    },
+    replicas: {},
+  });
+  // deleteSteps without its final print: today's delete pod, one pod after another.
+  const recreated = (slug: string) => deleteSteps(crashed, slug).slice(0, -1);
+
+  it("plays each pod's delete steps in the order given, then one summary line per pod", () => {
+    expect(healSteps(crashed, ['deployment-gating-bot', 'asktrace'])).toEqual([
+      ...recreated('deployment-gating-bot'),
+      ...recreated('asktrace'),
+      {
+        kind: 'print',
+        lines: [
+          { text: 'deployment-gating-bot   Terminating > ContainerCreating > Running', tone: 'ok' },
+          { text: 'asktrace   Terminating > ContainerCreating > Running', tone: 'ok' },
+          { text: 'the controller recreated them: self-healing', tone: 'muted' },
+        ],
+      },
+    ]);
+  });
+
+  it('says it for one pod', () => {
+    expect(healSteps(crashed, ['asktrace']).at(-1)).toEqual({
+      kind: 'print',
+      lines: [
+        { text: 'asktrace   Terminating > ContainerCreating > Running', tone: 'ok' },
+        { text: 'the controller recreated it: self-healing', tone: 'muted' },
+      ],
+    });
+  });
+
+  it('ends every pod Running', () => {
+    const phases = healSteps(crashed, ['deployment-gating-bot', 'asktrace']).filter(
+      (step) => step.kind === 'phase',
+    );
+    expect(phases.filter((step) => step.phase === 'Running').map((step) => step.slug)).toEqual([
+      'deployment-gating-bot',
+      'asktrace',
+    ]);
   });
 });
 

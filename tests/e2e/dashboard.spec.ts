@@ -197,7 +197,7 @@ test.describe('cluster dashboard @dashboard', () => {
       /^Updates\s*kubectl logs updates$/,
       /^Step inside a pod\s*kubectl exec -it asktrace -- sh$/,
       /^Break something\s*kubectl chaos start$/,
-      /^Self-heal\s*kubectl delete pod safehaven$/,
+      /^Self-heal\s*kubectl delete po --field-selector=status\.phase=Failed$/,
     ]);
     for (const chip of await chips.all()) {
       const box = await chip.boundingBox();

@@ -178,6 +178,23 @@ describe('completions', () => {
     expect(completions('kubectl delete badges ', c)).toEqual(['kubectl delete badges --all']);
   });
 
+  it('completes the field selector and more pod names after delete pods (#256)', () => {
+    expect(completions('kubectl delete pods ', c)).toEqual([
+      'kubectl delete pods --field-selector=status.phase=Failed',
+      'kubectl delete pods asktrace',
+      'kubectl delete pods roarceus-github-io',
+      'kubectl delete pods deployment-gating-bot',
+    ]);
+    expect(completions('kubectl delete pods --f', c)).toEqual([
+      'kubectl delete pods --field-selector=status.phase=Failed',
+    ]);
+    expect(completions('kubectl delete pod asktrace ', c)).toEqual([
+      'kubectl delete pod asktrace roarceus-github-io',
+      'kubectl delete pod asktrace deployment-gating-bot',
+    ]);
+    expect(completions('kubectl delete badges --a', c)).toEqual(['kubectl delete badges --all']);
+  });
+
   it('completes names only once data is loaded', () => {
     expect(completions('kubectl describe pod a', ctx({ snapshot: undefined }))).toEqual([]);
   });
