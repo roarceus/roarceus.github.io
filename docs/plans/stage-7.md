@@ -39,7 +39,7 @@ Vitest 5, Playwright 1.65 + axe.
 - Every internal URL through `url()`; tokens only; dark only; WCAG AA; 320 to 2560 with no horizontal
   scroll.
 - E2e conventions in `tests/e2e/CLAUDE.md`; game e2e tests are `@dashboard`; axe only after fades end.
-- No feature flags: every PR merges complete. Release-please's PR stays open until Task 7.
+- No feature flags: every PR merges complete. 0.8.0 releases right after Task 4b, later fixes as 0.8.x.
 
 ## Review Focus
 
@@ -240,21 +240,21 @@ Task 5, so the audits, Search Console, and uptime checks run on the final addres
 Plan approved 2026-12-14, after #286 (the layout shift on `/privacy/`). PR title: `feat(config): move the
 site to sohanpatil.dev`, no `!`, since old links redirect. Branch `feat/stage-7-custom-domain`.
 
-- [ ] **Step 1: Failing tests** for the new address: `seo.spec`, `meta`, `url`, `info`, `panel`, and
+- [x] **Step 1: Failing tests** for the new address: `seo.spec`, `meta`, `url`, `info`, `panel`, and
       `snapshot` tests where they name the site, plus a static test that `public/CNAME` matches `site.url` and no
       live file names the old address. `github.com/roarceus/roarceus.github.io` links and package names stay.
-- [ ] **Step 2: Config:** `site.ts` (`astro.config.mjs` reads `site.url` from it), `public/CNAME`,
+- [x] **Step 2: Config:** `site.ts` (`astro.config.mjs` reads `site.url` from it), `public/CNAME`,
       `release.yml`, `scheduled.yml`, `preview.yml` (set `pages-base-url`, or the preview smoke test fails once
-      the old address redirects), the release-please footer, `lychee.toml`, the project's demo link, and the 29
+      the old address redirects), the release-please footer, `lychee.toml`, the project's demo link, and the 28
       share cards, which print the host (`pnpm og`). The launch update links the `roarceus/portfolio` repo,
       since `/portfolio/` answers 404; redirecting it stays in Task 7.
-- [ ] **Step 3: Docs:** ADR 0013 (with the repo name decision), README, CONTRIBUTING, SECURITY, CLAUDE.md,
+- [x] **Step 3: Docs:** ADR 0013 (with the repo name decision), README, CONTRIBUTING, SECURITY, CLAUDE.md,
       SPEC, runbooks. Old plans stay as written.
 - [ ] **Step 4: Domain, with me, before the merge:** verify the domain on GitHub; Namecheap A, AAAA, and `www`
       records (keep the MX ones); the Pages custom domain once DNS works; Enforce HTTPS once the certificate
       exists; then rerun the preview smoke test.
-- [ ] **Step 5: Release 0.8.0** right after the merge (later Stage 7 fixes ship as 0.8.x: update Task 7 and
-      SPEC), then check HTTPS, redirects with deep links, smoke, and a GoatCounter page view.
+- [ ] **Step 5: Release 0.8.0** right after the merge (later Stage 7 fixes ship as 0.8.x), then check HTTPS,
+      redirects with deep links, smoke, and a GoatCounter page view.
 - [ ] **Step 6: GitHub page,** after I confirm the texts: description "My portfolio as a Kubernetes cluster
       you can explore with kubectl commands or a click."; topics portfolio, kubernetes, kubectl, astro, react,
       typescript, threejs, tailwindcss, github-pages; website https://sohanpatil.dev once it works; and a
@@ -282,15 +282,15 @@ fixed; cosmetic items are listed.
       `TODO(sohan)` in one message; apply my answers; leave and list what I can't answer.
 - [ ] **Step 2:** `pnpm og` if a project or the profile changed; `pnpm check`; PR `fix(content): ...`.
 
-### Task 7: Docs pass, launch checks, sign-off, 0.8.0 (#268)
+### Task 7: Docs pass, launch checks, sign-off, 0.8.x (#268)
 
-- [ ] **Step 1:** Docs pass: README (new screenshot or GIF, status 0.8.0), CONTRIBUTING, SECURITY, the
+- [ ] **Step 1:** Docs pass: README (new screenshot or GIF, status 0.8.x), CONTRIBUTING, SECURITY, the
       runbooks, SPEC accuracy, `content-guide.md`.
 - [ ] **Step 2:** Launch checks with me: favicon and OG images on production; Search Console verified
       and sitemap submitted; `/portfolio` redirect live; UptimeRobot emailing me. All confirmed.
 - [ ] **Step 3:** STATUS sign-off and retrospective; PR `docs(docs): sign off stage 7`.
-- [ ] **Step 4:** Release PR #271 as 0.8.0 (no `Release-As` footer; `docs/runbooks/releasing.md`) on my
-      approval; Release, deploy, and production smoke pass.
+- [ ] **Step 4:** Merge the open 0.8.x release PR (0.8.0, #271, went out after Task 4b;
+      `docs/runbooks/releasing.md`) on my approval; Release, deploy, and production smoke pass.
 
 ## PR order
 

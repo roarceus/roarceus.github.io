@@ -13,7 +13,7 @@ Production only changes when a release PR merges (SPEC §10 Versioning).
    perf, and revert; other types are hidden.
 3. **Merging the release PR** creates the tag `vX.Y.Z` and the GitHub Release, then the same workflow
    builds that tag, deploys it to the root of `gh-pages` (keeping `pr-preview/`), and runs smoke tests
-   against https://roarceus.github.io/.
+   against https://sohanpatil.dev/.
 
 ## Steps
 
@@ -23,7 +23,7 @@ Production only changes when a release PR merges (SPEC §10 Versioning).
 3. Merge it (squash).
 4. Watch Actions → **Release**: `release-please` → `deploy` → `smoke`. Smoke waits until the live page
    shows the new version and commit, then checks every asset.
-5. Open https://roarceus.github.io/ and confirm the page's version line shows `vX.Y.Z`.
+5. Open https://sohanpatil.dev/ and confirm the page's version line shows `vX.Y.Z`.
 
 If `smoke` fails, production is broken: follow [rolling-back.md](rolling-back.md).
 

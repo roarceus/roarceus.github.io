@@ -53,7 +53,7 @@ it describe the whole PR. Use `!` (`feat(content)!: ...`) for breaking changes.
 
 1. Run `pnpm check` (format, lint, typecheck, knip, dependency rules, unit tests, build) before pushing.
 2. Open the PR as a **draft** and fill in every section of the template ("N/A" rather than blank).
-3. Every PR gets a live preview at `https://roarceus.github.io/pr-preview/pr-<N>/`. Check it at mobile,
+3. Every PR gets a live preview at `https://sohanpatil.dev/pr-preview/pr-<N>/`. Check it at mobile,
    tablet, and desktop widths for UI changes.
 4. Mark it ready when CI is green. Keep PRs under ~500 changed lines (excluding lockfiles).
 

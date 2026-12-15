@@ -194,6 +194,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   so v0.7.0 on the new domain counts nothing. `.dev` is HTTPS only in browsers, so the site can't be
   opened there until GitHub issues the certificate. The preview action names the `github.io` address unless
   `pages-base-url` is set, and the preview smoke test fails if that address redirects.
+  Setup, checks, and what to do if it breaks: `docs/runbooks/custom-domain.md`. `site-address.test.ts` names
+  every copy of the address that differs from `site.url`; it reads only files git tracks, so `git add` first.
 - **Fonts (#286):** Lighthouse keeps the best of three runs for layout shift, so one lucky run hides a real one.
   The e2e fixtures' fixed clock fakes `performance.getEntries` (always empty): use a `PerformanceObserver`.
   Chromium also counts inline text sliding sideways, so a shift doesn't always mean a line was added.
