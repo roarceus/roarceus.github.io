@@ -4,7 +4,7 @@ _Last updated: 2026-12-14_
 
 ## Current stage
 
-**Stage 7 (Hardening, 0.8.0): Tasks 1, 2, and 2b done; Task 2c in progress.** Design and plan approved
+**Stage 7 (Hardening, 0.8.0): Tasks 1, 2, 2b, and 2c done; Task 3 in progress.** Design and plan approved
 2026-12-13 and merged in #269 (0edb6b89, closed #262): [`plans/stage-7-design.md`](plans/stage-7-design.md),
 [`plans/stage-7.md`](plans/stage-7.md), run natively. Task 1 shipped in two PRs: #270 (9f4bf8af, closed
 #257 to #259): scale-down one replica at a time, `delete badges --all` and the badges link at every
@@ -14,7 +14,9 @@ the corner's `namespace: projects`, and ADR 0012. Task 2: #273 (b23325f6, closed
 `delete po --field-selector=status.phase=Failed` and heals crashed pods in crash order; `delete pod a b c`.
 Task 2b: #278 (d21a98ee, closed #274 to #277, #279, and #281): a FailedScheduling line per replica on a
 full node, Tab for configmaps, secrets, services, and `--replicas`, and `get secrets` no longer an egg.
-In review: Task 2c (#280, Pending pods), its PR `feat(game): keep replicas that don't fit as pending pods`. Release PR #271 (0.8.0) stays open until Task 7. Issues #263 to #268 cover Tasks 4 to 7.
+Task 2c: #283 (d801ea9e, closed #280): replicas a full node can't hold queue as Pending pods, oldest
+first, and move in when room frees. In progress: Task 3 (#235, low-fps fallback). Release PR #271
+(0.8.0) stays open until Task 7. Issues #263 to #268 cover Tasks 4 to 7.
 
 **Stage 6 (Game layer): done and in production as v0.7.0** (#255 merged as 30eb3c3c, release PR #240
 merged as 6c75d995 on 2026-12-13). The sign-off (#255, #231) removed the `chaosMode` and `analytics`
@@ -46,8 +48,8 @@ flags, so the game and GoatCounter ship in production. Milestone closed 2026-12-
 
 ## Next steps
 
-1. Stage 7 (hardening, 0.8.0), per `plans/stage-7.md`: merge Task 2c (#280), then Task 3 (#235,
-   low-fps fallback), Task 4 (privacy page, #134), Task 4b (#282, sohanpatil.dev), the audits, the content review, and the 0.8.0
+1. Stage 7 (hardening, 0.8.0), per `plans/stage-7.md`: Task 3 (#235, low-fps fallback),
+   then Task 4 (privacy page, #134), Task 4b (#282, sohanpatil.dev), the audits, the content review, and the 0.8.0
    sign-off. Dependabot triage comes later.
 2. Stage 8: UI refresh (concept first, no feature changes), then Missions (9) and Incidents (10).
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).

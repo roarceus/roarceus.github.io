@@ -185,7 +185,7 @@ off a phone's right edge. The 2D map shows the same grid.
       Self-heal skip waiting pods. TDD.
 - [x] **Step 4:** Scene: the 4-per-row grid (placement above), a cap of 8, the `+N pending` label.
       `layout.test.ts`; check 320 to 2560.
-- [x] **Step 5:** E2e at 1280 and axe, README, budgets (game chunk re-baselined to 4022).
+- [x] **Step 5:** E2e at 1280 and axe, README, budgets (game chunk re-baselined to 4022) (#283, merged as d801ea9e).
 
 ### Task 3: Low-fps fallback catches 1 fps and slower (#235)
 
