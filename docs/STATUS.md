@@ -4,7 +4,7 @@ _Last updated: 2026-12-14_
 
 ## Current stage
 
-**Stage 7 (Hardening, 0.8.0): Tasks 1, 2, 2b, 2c, and 3 done; Task 4 in progress.** Design and plan approved
+**Stage 7 (Hardening, 0.8.0): Tasks 1, 2, 2b, 2c, 3, and 4 done; Task 4b in progress.** Design and plan approved
 2026-12-13 and merged in #269 (0edb6b89, closed #262): [`plans/stage-7-design.md`](plans/stage-7-design.md),
 [`plans/stage-7.md`](plans/stage-7.md), run natively. Task 1 shipped in two PRs: #270 (9f4bf8af, closed
 #257 to #259): scale-down one replica at a time, `delete badges --all` and the badges link at every
@@ -16,8 +16,10 @@ Task 2b: #278 (d21a98ee, closed #274 to #277, #279, and #281): a FailedSchedulin
 full node, Tab for configmaps, secrets, services, and `--replicas`, and `get secrets` no longer an egg.
 Task 2c: #283 (d801ea9e, closed #280): replicas a full node can't hold queue as Pending pods, oldest
 first, and move in when room frees. Task 3: #284 (526d84b7, closed #235): the 3D scene falls back to the
-2D map at 1 fps or slower. In progress: Task 4 (#263 and #134, privacy page and weekly link check).
-Release PR #271 (0.8.0) stays open until Task 7. Issues #263 to #268 cover Tasks 4 to 7.
+2D map at 1 fps or slower. Task 4: #285 (d52e4d2b, closed #263): `/privacy/`, linked from
+every footer and both contact forms; the weekly check passed by hand (run 49473758220) and closed #134.
+In progress: Task 4b (#282, sohanpatil.dev).
+Release PR #271 (0.8.0) stays open until Task 7. Issues #264 to #268 cover Tasks 5 to 7.
 
 **Stage 6 (Game layer): done and in production as v0.7.0** (#255 merged as 30eb3c3c, release PR #240
 merged as 6c75d995 on 2026-12-13). The sign-off (#255, #231) removed the `chaosMode` and `analytics`
@@ -49,11 +51,11 @@ flags, so the game and GoatCounter ship in production. Milestone closed 2026-12-
 
 ## Next steps
 
-1. Stage 7 (hardening, 0.8.0), per `plans/stage-7.md`: Task 4 (privacy page #263, link check #134),
-   then Task 4b (#282, sohanpatil.dev), the audits, the content review, and the 0.8.0
+1. Stage 7 (hardening, 0.8.0), per `plans/stage-7.md`: Task 4b (#282,
+   sohanpatil.dev), the audits, the content review, and the 0.8.0
    sign-off. Dependabot triage comes later.
 2. Stage 8: UI refresh (concept first, no feature changes), then Missions (9) and Incidents (10).
-3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
+3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123).
 
 ## Decisions (2026-12-14)
 
@@ -67,7 +69,9 @@ overflow today (5 projects x 4 = 20 asked, 12 fit, so 8 wait). The design is in 
 Two changes when I approved the plan: waiting pods stand on the open ground behind the control plane
 (beside it on upright screens), not at the concept's spot, where eight cubes hid mastercontrol's pods and
 ran off a phone's edge. The switch to `sohanpatil.dev` (bought 2026-12-14, DNS untouched) is Task 4b,
-before the audits, so they check the final address.
+before the audits, so they check the final address. The repo keeps its name, `roarceus.github.io`:
+GitHub serves https://roarceus.github.io/ only from a repo with that name, so renaming it would break the
+old address's redirect.
 
 ## Decisions (2026-12-12; the stage numbers here are superseded by 2026-12-14's)
 
@@ -181,6 +185,12 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   `count` also sends nothing off `site.url`'s origin, so local production builds never count.
   `PodPhase` has three game phases; content produces `ContentPhase` only. Sequencer tests stub `matchMedia`
   for reduced motion, and `actAsync` takes a void function, so wrap `play` as `void play(...)`.
+- **Domain switch (#282):** merging doesn't deploy: only a release puts `public/CNAME` and the new URLs on
+  `gh-pages`. A rollback to a tag without `public/CNAME` keeps the domain: the pinned deploy action (v4.9.0,
+  `src/git.ts`) leaves `CNAME` alone when the build has none. GoatCounter counts only on `site.url`'s origin,
+  so v0.7.0 on the new domain counts nothing. `.dev` is HTTPS only in browsers, so the site can't be
+  opened there until GitHub issues the certificate. The preview action names the `github.io` address unless
+  `pages-base-url` is set, and the preview smoke test fails if that address redirects.
 - **Prettier:** it loops on a markdown list item whose inline code span breaks across two lines (each
   `--write` changes the indent back). Keep code spans on one line.
 - **Builds:** `dist` is production, dashboard included; `@dashboard` e2e needs `PUBLIC_ENABLED_FLAGS=fixtures`
@@ -215,6 +225,12 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   lhci software graphics: `--settings.chromeFlags="--use-angle=swiftshader --enable-unsafe-swiftshader"`.
 
 ## Known issues
+
+- **Main's CI is red since #285** (run 49473703835): `/privacy/` shifts by 0.178 (budget 0.1) when the web
+  fonts replace the fallback fonts. Lighthouse keeps the best of three runs, and #285 passed because one of its
+  runs scored 0, so this is a real shift, not a flaky check.
+- https://roarceus.github.io/portfolio/ answers 404 (seen 2026-12-14) though its repo's Pages says built. The
+  launch update links it, and `lychee.toml` skips our own address, so the link check can't see it.
 
 - On CI's WebKit (no GPU), animation frames can stop arriving while the scene moves (#233, #235), so a
   Playwright `click()` there can time out waiting for "stable": transitions' `leave()` presses Enter
