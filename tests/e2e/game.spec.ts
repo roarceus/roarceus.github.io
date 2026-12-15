@@ -704,6 +704,22 @@ async function pressScale(page: Page): Promise<void> {
   await page.keyboard.press('Enter');
 }
 
+/** Every northeastern pod scaled to 4 (#280): 12 fit, and these 8 wait. */
+const WAITING = [
+  'huskyhub-r2',
+  'huskyhub-r3',
+  'huskyhub-r4',
+  'neu-grade-calculator-r2',
+  'neu-grade-calculator-r3',
+  'neu-grade-calculator-r4',
+  'aws-iaas-r3',
+  'aws-iaas-r4',
+];
+const FULL: GameState = {
+  replicas: { asktrace: 4, safehaven: 4, 'aws-iaas': 4, huskyhub: 4, 'neu-grade-calculator': 4 },
+  waiting: WAITING,
+};
+
 test.describe('scale @dashboard', () => {
   test.use({ webgl: false });
   test.skip(
@@ -793,7 +809,9 @@ test.describe('scale @dashboard', () => {
     await expectNoSeriousA11yViolations(page);
   });
 
-  test('says which replica a full node left out (#274)', async ({ page }) => {
+  test('keeps a replica a full node has no room for as Pending, and places it when room frees (#274, #280)', async ({
+    page,
+  }) => {
     await page.goto('./');
     await expectHydrated(page);
     // Northeastern holds five pods; these replicas fill all but one of its 12 places.
@@ -808,12 +826,81 @@ test.describe('scale @dashboard', () => {
       );
     await expect(warning('aws-iaas-r3')).toBeVisible();
     await expect(warning('aws-iaas-r2')).toHaveCount(0);
-    await expect(log(page).getByText('deployment.apps/aws-iaas scaled to 3', { exact: true })).toBeVisible();
-    await expect(mapPod(page, 'aws-iaas-r2')).toHaveCount(1);
-    await expect(mapPod(page, 'aws-iaas-r3')).toHaveCount(0);
+    await expect(mapPod(page, 'aws-iaas-r2')).toHaveAttribute('data-phase', 'running');
+    await expect(mapPod(page, 'aws-iaas-r3')).toHaveAttribute('data-phase', 'pending');
+    await expect(mapPod(page, 'aws-iaas-r3')).toHaveAttribute('aria-label', /, Pending, unscheduled$/);
+    await expect(page.locator('[data-waiting-label]:visible')).toHaveText('unscheduled');
+
+    await type(page, 'kubectl get pods');
+    await expect(log(page).getByRole('row', { name: /^aws-iaas-r3 0\/1 Pending <none>$/ })).toBeVisible();
+    await type(page, 'kubectl get deploy aws-iaas');
+    await expect(log(page).getByRole('row', { name: /^aws-iaas 2\/3 3 2 / })).toBeVisible();
+    await type(page, 'kubectl describe pod aws-iaas-r3');
+    await expect(log(page).getByText(/^\s*Warning {2}FailedScheduling {2}default-scheduler/)).toBeVisible();
+    await type(page, 'kubectl exec -it aws-iaas-r3 -- sh');
+    await expect(
+      log(page).getByText('Error from server (BadRequest): pod aws-iaas-r3 does not have a host assigned', {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await fadesDone(page);
+    await expectNoSeriousA11yViolations(page);
+
+    await type(page, 'kubectl scale deploy/safehaven --replicas=3');
+    await expect(
+      log(page).getByText(
+        'Normal  Scheduled  pod/aws-iaas-r3  Successfully assigned projects/aws-iaas-r3 to northeastern',
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(mapPod(page, 'aws-iaas-r3')).toHaveAttribute('data-phase', 'running');
+    await expect(mapPod(page, 'aws-iaas-r3')).toHaveAttribute('aria-label', /, Running, on northeastern$/);
+    await expect(page.locator('[data-waiting-label]', { hasText: 'unscheduled' })).toHaveCount(0);
     await fadesDone(page);
     await expectNoSeriousA11yViolations(page);
   });
+
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 768, height: 1024 },
+    { width: 1280, height: 800 },
+    { width: 2560, height: 1440 },
+  ]) {
+    test(`stands 8 waiting replicas clear of every other pod on the map at ${String(viewport.width)} (#280)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.goto('./');
+      await expectHydrated(page);
+      await setGame(page, FULL);
+      for (const slug of WAITING) await expect(mapPod(page, slug)).toHaveAttribute('data-phase', 'pending');
+      const boxes = await page.evaluate(() =>
+        [...document.querySelectorAll<SVGElement>('[data-cluster-map] .pod')]
+          .filter((el) => el.checkVisibility())
+          .map((el) => {
+            const { left, right, top, bottom } = (el.querySelector('.shape') ?? el).getBoundingClientRect();
+            return { key: el.dataset.object, phase: el.dataset.phase, left, right, top, bottom };
+          }),
+      );
+      const waiting = boxes.filter(({ phase }) => phase === 'pending');
+      expect(waiting).toHaveLength(8);
+      for (const one of waiting) {
+        expect(one.left).toBeGreaterThanOrEqual(0);
+        expect(one.right).toBeLessThanOrEqual(viewport.width);
+        const covered = boxes.filter(
+          (other) =>
+            other !== one &&
+            other.left < one.right &&
+            other.right > one.left &&
+            other.top < one.bottom &&
+            other.bottom > one.top,
+        );
+        expect(covered.map(({ key }) => key)).toEqual([]);
+      }
+      await expectNoHorizontalOverflow(page);
+      await expectNoSeriousA11yViolations(page);
+    });
+  }
 
   test('lands the same lines and state at once with reduced motion (#257)', async ({ page }) => {
     await page.goto('./');
@@ -984,6 +1071,54 @@ test.describe('scale in 3D @dashboard', () => {
     expect(await screenOf(page, 'pod:asktrace-r3')).toBeNull();
     await expect(listed(page)).toHaveCount(0);
     await expect(page.locator('[data-label="pod:asktrace-r2"]')).toHaveCount(0);
+  });
+});
+
+test.describe('pending pods in 3D @dashboard', () => {
+  test.skip(
+    () => !test.info().project.name.endsWith('-1280'),
+    'each test sets its own viewport, so one desktop project per engine runs them',
+  );
+
+  test('stands a waiting replica behind the control plane, then moves it to its node (#280)', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('./?run=kubectl%20describe%20pod%20asktrace');
+    const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
+    test.skip(!webgl2, 'this browser has no WebGL2 here');
+    await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready');
+    await expectHydrated(page);
+    await setGame(page, FULL);
+    const listed = (slug: string) =>
+      page
+        .getByRole('region', { name: 'Cluster map' })
+        .getByRole('toolbar', { name: 'Scene objects' })
+        .locator(`[data-object="pod:${slug}"]`);
+    await expect(listed('huskyhub-r2')).toHaveAccessibleName(/Pending, unscheduled/);
+    // Its place in the scene, whatever the camera does: how far it is from a pod that never moves.
+    const gap = (slug: string) =>
+      page.evaluate((name) => {
+        const of = (key: string) => window.__scene3d?.screen?.(`pod:${key}`);
+        const [a, b] = [of(name), of('asktrace')];
+        return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : null;
+      }, slug);
+    await expect.poll(() => gap('huskyhub-r2')).not.toBeNull();
+
+    await type(page, 'kubectl scale deploy/safehaven --replicas=3');
+    await expect(log(page).getByText(/Scheduled {2}pod\/huskyhub-r2 {2}Successfully assigned/)).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect.poll(() => phaseOf(page, 'huskyhub-r2'), { timeout: 10_000 }).toBe('Running');
+    await expect(listed('huskyhub-r2')).toHaveAccessibleName(/on northeastern/);
+    await expect(listed('huskyhub-r3')).toHaveAccessibleName(/Pending, unscheduled/);
+    expect(await page.evaluate(() => window.__game?.state().waiting)).toEqual(WAITING.slice(1));
+    // On the node now: nearer to asktrace than the one still waiting.
+    await expect
+      .poll(async () => ((await gap('huskyhub-r2')) ?? Infinity) < ((await gap('huskyhub-r3')) ?? 0), {
+        timeout: 15_000,
+      })
+      .toBe(true);
   });
 });
 
