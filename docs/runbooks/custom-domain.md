@@ -22,10 +22,15 @@ have the current addresses.
 1. GitHub, my account's Settings, Pages: add the domain and verify it with the TXT record above.
 2. Namecheap, Advanced DNS: delete the parking records (a URL redirect on `@`, a CNAME on `www`), then add
    the records above.
-3. Once `Resolve-DnsName sohanpatil.dev` answers GitHub's addresses: the repo's Settings, Pages, Custom
+3. Pick a quiet time: from here until the certificate exists, both addresses are down, since the old one
+   redirects to the new one. Once `Resolve-DnsName sohanpatil.dev` answers GitHub's addresses: the repo's Settings, Pages, Custom
    domain, `sohanpatil.dev`. GitHub commits `CNAME` to `gh-pages` and requests the certificate.
 4. When the certificate is there, turn on **Enforce HTTPS**. It can take up to 24 hours. Browsers open
-   `.dev` over HTTPS only, so they show an error until then.
+   `.dev` over HTTPS only, so they show an error until then. If it doesn't come, remove the custom domain in the repo's Pages settings
+   to bring the old address back, and check the DNS records.
+5. Web3Forms and GoatCounter: if either lists allowed domains, add `sohanpatil.dev`. Send a real message
+   from the contact form.
+6. Open https://sohanpatil.dev/?count=off once in each of my browsers: the opt-out is kept per address.
 
 ## Checking it
 
@@ -49,6 +54,7 @@ redirect (301) and end with a 200 on https://sohanpatil.dev/, with the path kept
 
 ## Changing the address
 
-Change `site.url` in `src/config/site.ts`. `tests/static/site-address.test.ts` then names every copy to
-change. Bump `TEMPLATE_VERSION` in `src/lib/seo/og.ts` and run `pnpm og`, since share cards print the
+Change `site.url` in `src/config/site.ts`. `tests/static/site-address.test.ts` then names
+`CNAME`, the workflows, and the link checker. Put the host you are leaving in its `OLD_HOST`, and it names
+every other file too. Bump `TEMPLATE_VERSION` in `src/lib/seo/og.ts` and run `pnpm og`, since share cards print the
 address.

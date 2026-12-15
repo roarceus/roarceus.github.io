@@ -194,8 +194,11 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   so v0.7.0 on the new domain counts nothing. `.dev` is HTTPS only in browsers, so the site can't be
   opened there until GitHub issues the certificate. The preview action names the `github.io` address unless
   `pages-base-url` is set, and the preview smoke test fails if that address redirects.
-  Setup, checks, and what to do if it breaks: `docs/runbooks/custom-domain.md`. `site-address.test.ts` names
-  every copy of the address that differs from `site.url`; it reads only files git tracks, so `git add` first.
+  Setup, checks, and what to do if it breaks: `docs/runbooks/custom-domain.md`. `site-address.test.ts`
+  checks `CNAME`, the workflows, and the link checker against `site.url`, and looks for the old address in
+  every file git tracks, so `git add` first. Both addresses are down from setting the Pages domain until the
+  certificate exists, so don't merge #271 before the domain works. Between setting it and merging #288, other
+  PRs' preview smoke tests fail; push to them again after the merge.
 - **Fonts (#286):** Lighthouse keeps the best of three runs for layout shift, so one lucky run hides a real one.
   The e2e fixtures' fixed clock fakes `performance.getEntries` (always empty): use a `PerformanceObserver`.
   Chromium also counts inline text sliding sideways, so a shift doesn't always mean a line was added.
@@ -237,7 +240,7 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 ## Known issues
 
 - https://roarceus.github.io/portfolio/ answers 404 (seen 2026-12-14) though its repo's Pages says built. The
-  launch update links it, and `lychee.toml` skips our own address, so the link check can't see it.
+  launch update links that repo instead (#288); redirecting the old site is Task 7.
 
 - On CI's WebKit (no GPU), animation frames can stop arriving while the scene moves (#233, #235), so a
   Playwright `click()` there can time out waiting for "stable": transitions' `leave()` presses Enter

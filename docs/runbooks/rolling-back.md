@@ -26,6 +26,7 @@ The run must start from `main`: the `github-pages` environment only allows `main
 
 - A rollback keeps the custom domain, even to a tag from before it (v0.7.0 and older): the deploy action
   leaves `CNAME` on `gh-pages` alone. Those tags name the old address in canonical links, and GoatCounter
-  counts nothing while one is live ([custom-domain.md](custom-domain.md)).
+  counts nothing while one is live. Without JavaScript, the contact form's thank-you page may be blocked
+  ([custom-domain.md](custom-domain.md)).
 - A rollback doesn't touch tags, releases, or `main`; it only changes what `gh-pages` serves.
 - Release-please's next release PR still builds on `main`, so the bad change stays until the fix merges.

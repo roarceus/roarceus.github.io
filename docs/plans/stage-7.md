@@ -252,9 +252,11 @@ site to sohanpatil.dev`, no `!`, since old links redirect. Branch `feat/stage-7-
       SPEC, runbooks. Old plans stay as written.
 - [ ] **Step 4: Domain, with me, before the merge:** verify the domain on GitHub; Namecheap A, AAAA, and `www`
       records (keep the MX ones); the Pages custom domain once DNS works; Enforce HTTPS once the certificate
-      exists; then rerun the preview smoke test.
+      exists; then rerun the preview smoke test. Both addresses are down until the certificate exists, so
+      pick a quiet time. Check whether Web3Forms or GoatCounter lists allowed domains.
 - [ ] **Step 5: Release 0.8.0** right after the merge (later Stage 7 fixes ship as 0.8.x), then check HTTPS,
-      redirects with deep links, smoke, and a GoatCounter page view.
+      redirects with deep links, smoke, a GoatCounter page view, and a real contact
+      form message. Then open `?count=off` again in my browsers.
 - [ ] **Step 6: GitHub page,** after I confirm the texts: description "My portfolio as a Kubernetes cluster
       you can explore with kubectl commands or a click."; topics portfolio, kubernetes, kubectl, astro, react,
       typescript, threejs, tailwindcss, github-pages; website https://sohanpatil.dev once it works; and a

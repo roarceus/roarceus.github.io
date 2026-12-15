@@ -16,10 +16,11 @@ Hosting stays on GitHub Pages (SPEC §2): `gh-pages` serves production at its ro
 
 - **`https://sohanpatil.dev` is the site's address.** `site.url` in `src/config/site.ts` is the source;
   `astro.config.mjs` reads it. `public/CNAME` and the workflows hold copies, since GitHub Pages and YAML
-  can't import it, and `tests/static/site-address.test.ts` fails when a copy differs.
+  can't import it. `tests/static/site-address.test.ts` fails when one of those differs, or when a live file
+  still names the old address.
 - **The bare domain, not `www`.** `www` is a CNAME to `roarceus.github.io`, and GitHub redirects it.
 - **Old links keep working.** GitHub redirects `roarceus.github.io` to the custom domain, path and query
-  included. Nothing needs updating by visitors, so this isn't a breaking change.
+  included, so this isn't a breaking change.
 - **The repo keeps its name, `roarceus.github.io`.** GitHub serves that address only from a repo with that
   name, so renaming it would break the redirect. The package name and repo links stay too.
 - **The domain is verified in my GitHub account,** so nobody else can claim it for their own Pages site.
@@ -40,6 +41,12 @@ Hosting stays on GitHub Pages (SPEC §2): `gh-pages` serves production at its ro
 - Merging this changes nothing for visitors: production moves with the next release, so 0.8.0 goes out
   right after the merge. In between, v0.7.0 is served on the new domain, where its canonical links name the
   old address and GoatCounter counts nothing (it counts only on `site.url`'s origin).
+- Between setting the custom domain and GitHub issuing the certificate, both addresses are down: the old one
+  redirects, and the new one has no certificate yet. GitHub allows up to 24 hours for it, so I do it at a
+  quiet time and remove the custom domain if the certificate doesn't come.
+- Badges, cluster explored, and the `?count=off` opt-out stay behind: browsers keep storage per address.
+- While v0.7.0 or older is on the new domain, the contact form without JavaScript sends the message, but its
+  thank-you page is on the old address, which that page's CSP may block.
 - `.dev` is HTTPS only in browsers, so the site is unreachable whenever its certificate isn't valid. GitHub
   renews it as long as the DNS records stay right.
 - The domain can expire. Renewal is at Namecheap, and [the runbook](../runbooks/custom-domain.md) covers
