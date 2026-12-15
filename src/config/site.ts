@@ -4,7 +4,7 @@ export const site = {
   title: 'Software Engineer (DevOps, Cloud, Full Stack)',
   description:
     'Sohan Patil, software engineer in the San Francisco Bay Area. Backend services, CI/CD pipelines, and Kubernetes tooling.',
-  url: 'https://roarceus.github.io',
+  url: 'https://sohanpatil.dev',
   repo: 'https://github.com/roarceus/roarceus.github.io',
   /**
    * Contact form (Web3Forms). The access key is public by design: it only lets a page send

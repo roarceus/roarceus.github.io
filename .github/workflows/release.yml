@@ -67,7 +67,7 @@ jobs:
       contents: write # push to gh-pages
     environment:
       name: github-pages
-      url: https://roarceus.github.io/
+      url: https://sohanpatil.dev/
     outputs:
       tag: ${{ steps.ref.outputs.tag }}
       commit: ${{ steps.ref.outputs.commit }}
@@ -155,7 +155,7 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
       - name: Smoke test production
         env:
-          SMOKE_BASE_URL: https://roarceus.github.io/
+          SMOKE_BASE_URL: https://sohanpatil.dev/
           SMOKE_EXPECT_VERSION: ${{ needs.deploy.outputs.tag }}
           SMOKE_EXPECT_COMMIT: ${{ needs.deploy.outputs.commit }}
         run: pnpm test:smoke

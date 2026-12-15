@@ -1,6 +1,6 @@
 # CLAUDE.md — working rules for this repo
 
-Project: my (Sohan Patil's) Kubernetes-themed portfolio, which we build together, at https://roarceus.github.io/
+Project: my (Sohan Patil's) Kubernetes-themed portfolio, which we build together, at https://sohanpatil.dev/
 Full spec: `docs/SPEC.md` (source of truth). Read it before starting any stage.
 
 ## How we work

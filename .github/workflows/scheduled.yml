@@ -24,7 +24,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SITE_URL: https://roarceus.github.io/
+  SITE_URL: https://sohanpatil.dev/
   OPS_ISSUE_TITLE: 'ops: weekly production check failing'
 
 jobs:

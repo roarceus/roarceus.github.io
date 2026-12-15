@@ -13,7 +13,7 @@ advisory unless you'd rather not be.
 
 ## Supported versions
 
-Only the version currently deployed at https://roarceus.github.io/ (the latest release) is supported.
+Only the version currently deployed at https://sohanpatil.dev/ (the latest release) is supported.
 
 ## Scope
 

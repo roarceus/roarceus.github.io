@@ -116,7 +116,7 @@ test.describe('rss feed', () => {
     expect(xml).toContain('<rss');
     expect(xml.match(/<item>/g) ?? []).toHaveLength(9);
     const links = [...xml.matchAll(/<link>([^<]+)<\/link>/g)].map((match) => match[1] ?? '');
-    for (const link of links) expect(link).toMatch(/^https:\/\/roarceus\.github\.io\//);
+    for (const link of links) expect(link).toMatch(/^https:\/\/sohanpatil\.dev\//);
     expect(xml).not.toContain('pr-preview');
   });
 

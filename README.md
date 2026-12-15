@@ -7,7 +7,7 @@ My portfolio (I'm **Sohan Patil**, a software engineer in DevOps, cloud, and ful
 interactive Kubernetes cluster: explore it in 3D, click around the cluster map, type `kubectl`-style
 commands in the terminal, or switch to a plain, recruiter-friendly view.
 
-**Live:** https://roarceus.github.io/
+**Live:** https://sohanpatil.dev/
 
 ![The 3D cluster dashboard: hexagonal node platforms with their project pods around the control plane, the about panel on the right, and the terminal with command chips below](docs/assets/screenshot-dashboard.png)
 
@@ -183,7 +183,7 @@ A plain portfolio (`/plain/`) for a quick read: experience, projects, skills, ed
 certifications, awards, updates, and the contact form. Each project has its own page, updates have an RSS
 feed, and every page has share metadata with its own 1200x630 share card: each project and update
 gets a card with its title, and every other page the home card. The top bar's view switch moves between
-the two views. [`/privacy/`](https://roarceus.github.io/privacy/) says what the site counts and where
+the two views. [`/privacy/`](https://sohanpatil.dev/privacy/) says what the site counts and where
 contact messages go: every footer links it, and so do both contact forms (the dashboard has no footer).
 
 ### Accessibility
@@ -206,7 +206,7 @@ states; the design tokens are checked for WCAG AA contrast.
   ([ADR 0006](docs/adr/0006-plain-three-js.md)); the pod room is a second lazy chunk, budgeted too
 - Self-hosted Inter and JetBrains Mono (Fontsource)
 - Vitest 5, Playwright 1.65 with axe, Lighthouse CI
-- GitHub Pages
+- GitHub Pages, on my own domain ([ADR 0013](docs/adr/0013-custom-domain.md))
 
 Choices and version pins: [ADR 0001](docs/adr/0001-stack-and-tooling.md).
 
@@ -320,7 +320,7 @@ variable can only turn flags on, and an unknown flag name fails the build.
 | `pnpm test:coverage`                       | Unit tests with coverage thresholds (`src/lib` at least 90%, overall at least 80%)                                                                                                                                                                                             |
 | `pnpm test:e2e`                            | Playwright + axe on the built site; one engine: `--project="chromium-*"`; `@dashboard` specs need a `fixtures` build and `--grep @dashboard`                                                                                                                                   |
 | `pnpm test:visual`                         | Visual regression (baselines revisited in Stage 7)                                                                                                                                                                                                                             |
-| `pnpm test:smoke`                          | Smoke tests against a deployed URL: `SMOKE_BASE_URL=https://roarceus.github.io/ pnpm test:smoke`                                                                                                                                                                               |
+| `pnpm test:smoke`                          | Smoke tests against a deployed URL: `SMOKE_BASE_URL=https://sohanpatil.dev/ pnpm test:smoke`                                                                                                                                                                                   |
 | `pnpm lhci`                                | Lighthouse CI against `dist/` (the dashboard home, plain view, a project, updates, privacy, 404) with the mobile budgets                                                                                                                                                       |
 | `pnpm og`                                  | Renders the 1200x630 share cards (home, each project, each update) into `public/og/` with Playwright's Chromium and writes `public/og/manifest.json`; run it after changing a project, an update, the profile, or the card template (a static test fails when a card is stale) |
 | `pnpm check`                               | Format check, lint, typecheck, knip, depcruise, tests with coverage, build                                                                                                                                                                                                     |
@@ -405,8 +405,8 @@ and every job declares least-privilege permissions.
 
 **Releases:** feature PRs merge to `main`; release-please keeps a `chore(release): release x.y.z` PR with
 the version bump and changelog; merging it deploys. Pre-1.0, each stage is a minor release. Runbooks:
-[releasing](docs/runbooks/releasing.md), [rolling back](docs/runbooks/rolling-back.md), and
-[hotfixing](docs/runbooks/hotfixing.md).
+[releasing](docs/runbooks/releasing.md), [rolling back](docs/runbooks/rolling-back.md),
+[hotfixing](docs/runbooks/hotfixing.md), and [the custom domain](docs/runbooks/custom-domain.md).
 
 **Dependencies:** Renovate opens grouped, pinned update PRs on Monday mornings; only devDependency patches
 merge themselves (after CI passes). Node majors are manual (LTS). Security fixes open right away.
@@ -428,8 +428,11 @@ These can't be automated from the repo; all are done for this repo except the up
 6. Renovate GitHub App installed on this repo only.
 7. GoatCounter account with site code `roarceus` (https://roarceus.goatcounter.com), set in
    `src/config/site.ts`. To stop counting my own visits in
-   a browser, I open https://roarceus.github.io/?count=off once in it (`?count=on` undoes it).
-8. Still to do: an uptime monitor for https://roarceus.github.io/.
+   a browser, I open https://sohanpatil.dev/?count=off once in it (`?count=on` undoes it).
+8. Custom domain `sohanpatil.dev`: verified in my GitHub account, DNS records at Namecheap, set in the
+   repo's Pages settings with Enforce HTTPS ([runbook](docs/runbooks/custom-domain.md)). The old
+   `roarceus.github.io` address redirects to it.
+9. Still to do: an uptime monitor for https://sohanpatil.dev/.
 
 ## Contributing
 

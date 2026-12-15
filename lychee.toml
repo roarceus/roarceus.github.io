@@ -19,7 +19,7 @@ accept = ["100..=103", "200..=299", "429"]
 exclude = [
   # Canonical/OG URLs point at production, which only has pages from the last release (a PR's new
   # pages aren't live yet). Production itself is covered by the smoke tests.
-  "^https://roarceus\\.github\\.io/",
+  "^https://sohanpatil\\.dev/",
   # LinkedIn answers automated requests with a non-standard 999 status, even for valid profiles.
   "^https://(www\\.)?linkedin\\.com/",
   # The contact form's endpoint only takes POST, so a GET answers 405 (#134). The smoke tests load the form.

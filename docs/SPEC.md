@@ -30,9 +30,11 @@ ask before deviating. Record any significant deviation as an ADR in `docs/adr/`.
 
 ## 2. Hosting and URLs
 
-- Repo: `roarceus/roarceus.github.io` (public). Site: `https://roarceus.github.io/`.
+- Repo: `roarceus/roarceus.github.io` (public). Site: `https://sohanpatil.dev/`
+  ([ADR 0013](adr/0013-custom-domain.md)); the old `roarceus.github.io` address redirects to it, so the repo
+  keeps its name.
 - Production lives at the root of the `gh-pages` branch.
-- PR previews live at `https://roarceus.github.io/pr-preview/pr-<N>/` on the same branch.
+- PR previews live at `https://sohanpatil.dev/pr-preview/pr-<N>/` on the same branch.
 - The old site (`roarceus/portfolio`, served at `/portfolio/`) is a separate repo and is left untouched.
 
 **Base path rule (critical):** builds read `BASE_PATH` from the environment (default `/`).
@@ -524,7 +526,8 @@ Pin every third-party action to a full commit SHA (with the version in a comment
 6. Optional: **OpenSSF Scorecard** workflow with badge.
 
 ### Versioning
-- SemVer via release-please. Each stage ships as a minor release (`0.1.0`, `0.2.0`, ...). Stage 7 ships `0.8.0`;
+- SemVer via release-please. Each stage ships as a minor release (`0.1.0`, `0.2.0`, ...). Stage 7 ships `0.8.0`,
+  right after the move to `sohanpatil.dev`, and its later fixes as `0.8.x`;
   the release that ships `1.0.0` uses a `Release-As: 1.0.0` commit footer. TODO(sohan): which stage ships `1.0.0`.
 - Production only changes when a release PR is merged. That merge is the promotion step.
 
@@ -534,12 +537,14 @@ Pin every third-party action to a full commit SHA (with the version in a comment
 
 ### Manual setup I do in GitHub (list these in the README; Claude Code cannot do them all)
 - Create the public repo `roarceus.github.io`.
+- Custom domain: verify it in the GitHub account, add the DNS records, set it in the repo's Pages settings,
+  and enforce HTTPS ([runbook](runbooks/custom-domain.md)).
 - Settings → Pages → Source: **Deploy from a branch**, branch `gh-pages`, folder `/`.
 - Settings → Actions → General → Workflow permissions: read and write; allow GitHub Actions to create and approve pull requests (needed by release-please).
 - Branch ruleset on `main`: require PRs, require status checks from `ci.yml` and `pr-title.yml`, require linear history, squash merge only, block force pushes.
 - Install the Renovate GitHub App on the repo (after Stage 0 adds `renovate.json`).
 - Settings → Security: enable secret scanning with push protection, Dependabot alerts, and private vulnerability reporting.
-- Create a free uptime monitor (e.g. UptimeRobot) for `https://roarceus.github.io/` once production is live.
+- Create a free uptime monitor (e.g. UptimeRobot) for `https://sohanpatil.dev/` once production is live.
 - Create accounts and add keys: Web3Forms, GoatCounter.
 - Add `public/resume.pdf`.
 
@@ -622,7 +627,7 @@ The project follows a full company-style lifecycle. Every phase below has an own
 - `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md` (generated), `LICENSE`.
 - `docs/`: `SPEC.md`, `STATUS.md`, `plans/`, `adr/`, `postmortems/`, `content-guide.md`, and **runbooks** in
   `docs/runbooks/`: local setup, adding content (update, project, role), releasing, rolling back, hotfixing,
-  rotating public keys, and updating visual baselines.
+  rotating public keys, the custom domain, and updating visual baselines.
 
 ### Review and improve
 - **Stage sign-off:** at the end of each stage, a short demo summary (what shipped, screenshots, preview/production
@@ -649,7 +654,7 @@ GitHub milestones for all eight stages; labels and a GitHub Projects board; ADR 
 `SECURITY.md`; initial runbooks; dependency review and `pnpm audit` in CI; `scheduled.yml` (weekly ops checks,
 quarterly content-review issue); rollback via `workflow_dispatch` in `release.yml`; `src/config/features.ts`; base-path helper with tests; a minimal placeholder
 page showing name and version. **Done when:** a PR gets a working preview URL, CI is green, and merging the
-release PR deploys production at `https://roarceus.github.io/`.
+release PR deploys production at `https://sohanpatil.dev/`.
 
 ### Stage 1: Content and plain view → v0.2.0
 Zod schemas; content extracted from `roarceus/portfolio` plus current facts; `docs/content-review.md`;
@@ -693,7 +698,8 @@ The concept's game commands (section 8, gap audit P10 to P13): `delete pod` with
 
 ### Stage 7: Hardening → v0.8.0
 Full accessibility audit, performance pass, cross-browser check (Chrome, Firefox, Safari, mobile Safari),
-final content review together, docs pass, the launch items, release `0.8.0`.
+final content review together, docs pass, the launch items. `0.8.0` ships right
+after the move to `sohanpatil.dev`; the audits' fixes and the sign-off ship as `0.8.x`.
 
 ### Stage 8: UI refresh → TODO(sohan): version
 A new concept for the main UI first, then the UI changes it shows. No feature changes.
@@ -715,6 +721,8 @@ effects (off by default).
 
 ## Changelog
 
+- **2026-12-15** ([ADR 0013](adr/0013-custom-domain.md)): the site's address is `https://sohanpatil.dev/`.
+  Stage 7 releases `0.8.0` right after the move, and its later fixes as `0.8.x`.
 - **2026-12-14**: Stage 7 ships `0.8.0`, not `1.0.0`, with the launch items. A new Stage 8 (UI refresh,
   concept first, no feature changes) comes next, so Missions is Stage 9 and Incidents Stage 10. Which
   stage ships `1.0.0` is open.

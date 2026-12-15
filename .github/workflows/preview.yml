@@ -1,6 +1,6 @@
 name: Preview
 
-# Deploys each PR to https://roarceus.github.io/pr-preview/pr-<N>/ on the gh-pages branch, comments
+# Deploys each PR to https://sohanpatil.dev/pr-preview/pr-<N>/ on the gh-pages branch, comments
 # the URL, smoke-tests it, and removes it when the PR closes (SPEC §2, §10 workflow 3).
 
 on:
@@ -53,6 +53,8 @@ jobs:
           preview-branch: gh-pages
           umbrella-dir: pr-preview
           action: auto
+          # The custom domain (ADR 0013): without it the action links the old github.io address.
+          pages-base-url: sohanpatil.dev
 
   smoke:
     name: smoke
