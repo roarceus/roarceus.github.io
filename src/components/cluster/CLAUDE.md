@@ -1,0 +1,24 @@
+# Cluster map and 3D scene conventions
+
+- 3D clones (#249): Scene3D follows `$liveSnapshot`, places clones with `cloneSlots` (kept in a
+  module-level map, so a rebuild keeps their slots) and `withClones` (`layout.ts`), and adds or removes
+  their meshes (`addPod`, `removePod`), pick targets, labels, and object list rows; the adapter's `add`
+  gives a clone its pod's node, skills, and size and grows it from 0. `__scene3d.screen('pod:<clone>')`
+  is null until it's drawn. The phone window pages the pod row, so its hit areas are checked at 1280.
+- Picking caches its targets until `targets()` returns a new map: replace `clusterKeys`, never change it
+  in place (a hover before `scale` left clones unclickable). The object list's Tab stop is kept by key.
+- `__scene3d.state().rocking` lists pods the
+  crash shake tilts. The scene's floating pod
+  labels read the game's phase too (#244).
+- The boot shrinks every object to 0 before the adapter connects, so the adapter takes pod sizes from
+  the layout (`podSizes`), never from the meshes (#242: pods vanished on a click after the boot).
+- Low fps (#235): the loop draws nothing while the tab is hidden, so in a draw `document.hidden` is always
+  false; use the draw's second argument (hidden since the last frame) instead.
+- **Room:** `lib/scene/room.ts` serves both maps; `__scene3d.room()` says when 3D shows it; the 2D map
+  sets `data-inside` and swaps its viewBox for the room's.
+- **Scene:** OrbitControls ends a press after our click handler, so `onPick` ends the drag itself.
+- `describe node` doesn't move the camera; `describe pod asktrace`
+  glides it.
+- A tab that runs no animation frames (hidden or in the background) never draws 3D, so the map shows
+  when the 6 s hold ends; 3D takes over once the tab is shown. This was #189 (not a bug). A background
+  tab can flash the map for a moment when shown; a loading-state idea for 5c if wanted.
