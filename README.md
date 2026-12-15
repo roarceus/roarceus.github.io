@@ -15,13 +15,13 @@ commands in the terminal, or switch to a plain, recruiter-friendly view.
 
 ## Status
 
-**Stage 6 (the game layer) is done and live as v0.7.0.** The home page is the 3D cluster dashboard from Stage 4, built from
+**v0.8.0 is live, and Stage 6 (the game layer) is done.** The home page is the 3D cluster dashboard from Stage 4, built from
 our concept (`docs/concepts/cluster-3d-concept.html`, the design from
 [ADR 0007](docs/adr/0007-concept-is-the-design.md)); [ADR 0009](docs/adr/0009-cluster-on-by-default.md)
 turned it on in production. Stage 6 added the concept's four game commands, badges and cluster
 explored, six easter eggs, and GoatCounter page views and command events
 ([design](docs/plans/stage-6-design.md), [plan](docs/plans/stage-6.md),
-[ADR 0011](docs/adr/0011-game-state-overlay.md)); see [The game](#the-game). Stage 7 (hardening, 0.8.0)
+[ADR 0011](docs/adr/0011-game-state-overlay.md)); see [The game](#the-game). Stage 7 (hardening, 0.8.x)
 is in progress ([design](docs/plans/stage-7-design.md), [plan](docs/plans/stage-7.md)). Progress:
 [`docs/STATUS.md`](docs/STATUS.md), the [project board](https://github.com/users/roarceus/projects/1), and the [changelog](CHANGELOG.md) (from
 v0.1.0).
@@ -35,7 +35,7 @@ v0.1.0).
 | 4     | 3D cluster               | 0.5.0   | Done        | 3D scene and 2D map of nodes and pods, boot sequence, pod interior, synced with the terminal               |
 | 5     | Polish                   | 0.6.0   | Done        | Transitions, loading, error, and empty states, a share card per page                                       |
 | 6     | Game layer               | 0.7.0   | Done        | The concept's delete, scale, chaos, and rollout; badges, cluster explored, easter eggs, GoatCounter events |
-| 7     | Hardening                | 0.8.0   | In progress | Accessibility and performance passes, cross-browser checks, launch                                         |
+| 7     | Hardening                | 0.8.x   | In progress | Accessibility and performance passes, cross-browser checks, launch                                         |
 | 8     | UI refresh               | TBD     | Planned     | A new concept for the main UI, then the UI changes it shows; no feature changes                            |
 | 9     | Missions                 | 1.1.0   | Planned     | A guided 60-second tour, visitor rank (Intern to Cluster Admin), XP                                        |
 | 10    | Incidents                | 1.2.0   | Planned     | A timed incident mini-game, a hidden namespace, optional sound effects (off by default)                    |
@@ -60,6 +60,7 @@ Stages 9 and 10 each ship behind a feature flag until approved ([ADR 0002](docs/
 - **Packets:** commands send packets along their real Kubernetes route. A `get` or `describe` reads etcd
   through the apiserver, and what it names pulses on the reply; `logs` goes through a kubelet; what
   kubectl answers by itself sends nothing. The kubelets take turns sending the apiserver a heartbeat.
+  `Pause motion`, in the scene's corner, stops everything that moves.
 - **Boot:** on the first visit of a session the scene rises piece by piece while the terminal runs
   `kubectl get nodes --watch`. `Skip boot`, a press on the scene, or any command skips it; reduced motion
   and `?run=` links skip it too.
@@ -189,11 +190,11 @@ contact messages go: every footer links it, and so do both contact forms (the da
 ### Accessibility
 
 Everything is reachable without typing (clickable map, command chips, plain view), works from 320px to
-2560px, and respects reduced motion: the camera cuts, nothing flies, and pages load without the 200ms
+2560px, and respects reduced motion (3D also has a `Pause motion` button): the camera cuts, nothing flies, and pages load without the 200ms
 crossfade they get otherwise ([ADR 0010](docs/adr/0010-inline-view-transition-opt-in.md)). With motion on, a new
 terminal result and the panel's view fade in (150ms) and the phone's details window slides up (200ms);
 it closes at once, so focus goes straight back. The terminal output is an
-`aria-live` region. axe finds nothing serious on each kind of page at 320, 375, 768, 1024, 1280, and
+`aria-live` region. axe finds no WCAG A or AA failure on each kind of page at 320, 375, 768, 1024, 1280, and
 2560 wide and at 200% zoom, as it loads with motion off and with motion on (on `/`, after a command's
 fades), on every project and update page at 1280, and on the 3D scene and the 2D map in each of their
 states; the design tokens are checked for WCAG AA contrast.

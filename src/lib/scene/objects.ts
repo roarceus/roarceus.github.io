@@ -66,7 +66,11 @@ export function sceneObjects(layout: SceneLayout): readonly SceneObject[] {
         'control plane component',
       ),
     ),
-    ...layout.markers.map(({ kind, id }) => object(`${kind}:${id}`, `${kind} ${id}`, `${kind}/${id}`)),
+    ...layout.markers.map(({ kind, id }) => {
+      // The map's link holds the text it shows (`CKA issued`), so its name does too (WCAG 2.5.3).
+      const text = layout.labels.find((label) => label.id === `${kind}/${id}`)?.text ?? id;
+      return object(`${kind}:${id}`, `${kind} ${text}`, `${kind}/${id}`);
+    }),
     ...layout.pods.map((pod) => {
       const detail = `${pod.phase}, ${pod.node === undefined ? 'unscheduled' : `on ${pod.node}`}`;
       return object(`pod:${pod.slug}`, `pod ${pod.slug}, ${detail}`, `pod/${pod.slug}`, detail);

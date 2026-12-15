@@ -250,14 +250,15 @@ site to sohanpatil.dev`, no `!`, since old links redirect. Branch `feat/stage-7-
       since `/portfolio/` answers 404; redirecting it stays in Task 7.
 - [x] **Step 3: Docs:** ADR 0013 (with the repo name decision), README, CONTRIBUTING, SECURITY, CLAUDE.md,
       SPEC, runbooks. Old plans stay as written.
-- [ ] **Step 4: Domain, with me, before the merge:** verify the domain on GitHub; Namecheap A, AAAA, and `www`
+- [x] **Step 4: Domain, with me, before the merge:** verify the domain on GitHub; Namecheap A, AAAA, and `www`
       records (keep the MX ones); the Pages custom domain once DNS works; Enforce HTTPS once the certificate
       exists; then rerun the preview smoke test. Both addresses are down until the certificate exists, so
       pick a quiet time. Check whether Web3Forms or GoatCounter lists allowed domains.
-- [ ] **Step 5: Release 0.8.0** right after the merge (later Stage 7 fixes ship as 0.8.x), then check HTTPS,
+- [x] **Step 5: Release 0.8.0** right after the merge (later Stage 7 fixes ship as 0.8.x), then check HTTPS,
       redirects with deep links, smoke, a GoatCounter page view, and a real contact
       form message. Then open `?count=off` again in my browsers.
-- [ ] **Step 6: GitHub page,** after I confirm the texts: description "My portfolio as a Kubernetes cluster
+- [ ] **Step 6: GitHub page** (description, topics, and website set 2026-12-15; only the social image is
+      left), after I confirm the texts: description "My portfolio as a Kubernetes cluster
       you can explore with kubectl commands or a click."; topics portfolio, kubernetes, kubectl, astro, react,
       typescript, threejs, tailwindcss, github-pages; website https://sohanpatil.dev once it works; and a
       1280x640 social image of the 3D cluster that I upload.
@@ -269,9 +270,10 @@ untested), and one PR per audit with its batched fixes. Bar (design §9): every 
 budget or Lighthouse category under threshold, and every browser-only break of a flow or layout is
 fixed; cosmetic items are listed.
 
-- [ ] **Step 1 (#264):** axe matrix covers `/privacy/` and the new views; keyboard-only pass of every
+- [x] **Step 1 (#264):** axe matrix covers `/privacy/` and the new views; keyboard-only pass of every
       flow; NVDA with Chrome and Firefox; 200% zoom at 1280, reflow at 320; motion on and off; contrast
-      of every token pair. Report, fixes with tests, PR `fix(a11y): ...`.
+      of every token pair. Report, fixes with tests, PR `fix(a11y): ...`. NVDA in Chrome
+      passed; NVDA in Firefox and VoiceOver are still to run, with the checklists in the report.
 - [ ] **Step 2 (#265):** Lighthouse mobile on production for `/`, `/plain/`, one project, one update,
       `/privacy/`; bundle report against STATUS Budget. Report, fixes, PR `perf(perf): ...` (or report
       only, as `docs(docs): ...`, if nothing fails).

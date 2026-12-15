@@ -257,7 +257,7 @@ stays and the hit area grows invisibly (gap audit §6).
 
 **Motion:** quick for UI (150 to 300ms); the scene's timings are the concept's (inventory §4 to §7).
 With `prefers-reduced-motion`: no boot, packets, heartbeats, pulses, or glides; every state change lands
-at once.
+at once. The 3D scene's Pause motion button does the same until the page reloads (WCAG 2.2.2).
 
 **Trademarks:** the Kubernetes name and logo belong to the Linux Foundation / CNCF. Use "Kubernetes" and
 `kubectl` descriptively, but never use the official Kubernetes logo (the helm wheel) or a close copy as the

@@ -17,8 +17,8 @@ import { ROOM_VIEW } from '@/lib/scene/room';
 import { $boot, bootSeen, skipBoot, startBoot } from '@/lib/state/boot';
 import { readRunParam } from '@/lib/state/deep-link';
 import { $game, $gameRoute, $liveSnapshot } from '@/lib/state/game';
-import { $reducedMotion } from '@/lib/state/motion';
-import { $panel, keepsCamera } from '@/lib/state/panel';
+import { $motionPaused, $reducedMotion } from '@/lib/state/motion';
+import { $panel, $panelOpen, keepsCamera } from '@/lib/state/panel';
 import { $lastRun, runCommand } from '@/lib/state/run';
 import { $homeView, $insidePod } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
@@ -107,8 +107,8 @@ const STEP_BUTTON = SKIP_BUTTON.replace('bottom-3', 'top-0')
 
 type RoomModule = typeof Interior;
 
-/** The open object list and Step inside: the labels stay off them, as they do off the crumbs and legend. */
-const OVERLAYS = '[role="toolbar"], [data-step-inside]';
+/** The open object list and our buttons: the labels stay off them, as they do off the crumbs and legend. */
+const OVERLAYS = '[role="toolbar"], [data-step-inside], [data-pause]';
 /** Where the game's clones sit, kept across rebuilds (a turned phone) so none moves. */
 let clonePlaces: ClonePlaces = new Map();
 
@@ -127,6 +127,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
   /** Step inside pressed from the keyboard: once the room's list is in, focus goes to it. */
   const focusRoomRef = useRef(false);
   const boot = useStore($boot);
+  const paused = useStore($motionPaused);
+  const reduced = useStore($reducedMotion);
+  const panelOpen = useStore($panelOpen);
   const selection = useStore($selection);
   const insidePod = useStore($insidePod);
   const game = useStore($game);
@@ -270,7 +273,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         const handle = labelsRef.current;
         if (!handle) return;
         const box = canvas.getBoundingClientRect();
-        const overlays = [...(topRef.current?.querySelectorAll(OVERLAYS) ?? []), ...chrome];
+        const overlays = [...(canvas.parentElement?.querySelectorAll(OVERLAYS) ?? []), ...chrome];
         if (details) overlays.push(details);
         const reserved = overlays
           .map((element) => element.getBoundingClientRect())
@@ -925,6 +928,20 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           className={SKIP_BUTTON}
         >
           Skip boot
+        </button>
+      )}
+      {/* The heartbeats never end, so the page has its own way to stop them (WCAG 2.2.2), in Skip boot's
+          corner after it. On phones the open details window covers that corner. */}
+      {boot !== 'watching' && scene && (paused || !reduced) && (
+        <button
+          type="button"
+          data-pause
+          onClick={() => {
+            $motionPaused.set(!paused);
+          }}
+          className={`${SKIP_BUTTON} in-data-[renderer=svg]:hidden ${panelOpen ? 'phone:hidden' : ''}`}
+        >
+          {paused ? 'Resume motion' : 'Pause motion'}
         </button>
       )}
       {labels.length > 0 && (

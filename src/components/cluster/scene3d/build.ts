@@ -66,6 +66,8 @@ export interface SceneObjects {
 
 const PLATFORM_HEIGHT = 0.7;
 const FADED = 0.45;
+/** A cordoned node's finished pods, as on the 2D map: light enough to make out (WCAG 1.4.11, #264). */
+const FADED_POD = 0.6;
 /** The concept ran on three.js r128's legacy lights; r155 and later need pi times the intensity. */
 const LEGACY = Math.PI;
 const GRID = { cell: 1.7, dx: 3.4, dz: 2.95, y: -0.58 };
@@ -127,7 +129,10 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     const key = `${color}/${String(faded)}`;
     let found = podMaterials.get(key);
     if (!found) {
-      found = standard(color, { roughness: 0.55, ...(faded ? { opacity: FADED } : {}) });
+      found = standard(color, {
+        roughness: 0.55,
+        ...(faded && phase === 'Completed' ? { opacity: FADED_POD } : {}),
+      });
       podMaterials.set(key, found);
     }
     return found;

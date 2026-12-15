@@ -62,6 +62,9 @@ Exceptions, and only these (6 to 8 were decided after review, the same day; 9 an
     on an upright phone. The concept floats them by the scheduler, over the back right platform. With the
     replicas a full node has no room for there can be 8, which hid that node's pods and ran off a phone's
     right edge.
+11. **A Pause motion button** (decided 2026-12-15, #264), in the scene's bottom right corner once Skip boot is
+    gone, drawn like it. The heartbeats start by themselves and never end, so WCAG 2.2.2 asks for a way to
+    stop them on the page, and the concept has none.
 
 ## Alternatives considered
 

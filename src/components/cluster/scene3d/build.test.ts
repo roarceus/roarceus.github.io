@@ -124,7 +124,9 @@ describe('buildScene', () => {
     expect(color('Terminating')).toBe(hex(palette.failed));
     expect(color('ContainerCreating')).toBe(hex(palette.pending));
     expect(podMaterial('Terminating', false)).toBe(podMaterial('CrashLoopBackOff', false));
-    expect(material('Terminating', true).opacity).toBeLessThan(1);
+    // As on the 2D map (#264): a finished pod on a cordoned node steps back, a failing one shows in full.
+    expect(material('Completed', true).opacity).toBe(0.6);
+    expect(material('CrashLoopBackOff', true).opacity).toBe(1);
   });
 
   it('draws a clone (#249) on the shared pod looks, and takes it out again', () => {

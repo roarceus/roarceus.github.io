@@ -46,10 +46,18 @@ export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   ).toBeLessThanOrEqual(innerWidth);
 }
 
-/** SPEC §10: zero serious or critical axe violations. */
-export async function expectNoSeriousA11yViolations(page: Page): Promise<void> {
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  const serious = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+/**
+ * SPEC §10: zero serious or critical axe violations, and none of any impact on a WCAG A or AA rule (#264).
+ * `targetSize` adds WCAG 2.5.8, which axe leaves off by default.
+ */
+export async function expectNoSeriousA11yViolations(page: Page, { targetSize = false } = {}): Promise<void> {
+  const { violations } = await new AxeBuilder({ page })
+    .options({ rules: { 'target-size': { enabled: targetSize } } })
+    .analyze();
+  const serious = violations.filter(
+    (v) =>
+      v.impact === 'serious' || v.impact === 'critical' || v.tags.some((tag) => /^wcag2\d*a{1,2}$/.test(tag)),
+  );
   const summary = serious.map(
     (v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join(', ')})`,
   );
