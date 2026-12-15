@@ -4,7 +4,7 @@ _Last updated: 2026-12-15_
 
 ## Current stage
 
-**Stage 7 (Hardening, 0.8.0): Tasks 1, 2, 2b, 2c, 3, and 4 done; Task 4b in progress.** Design and plan approved
+**Stage 7 (Hardening): Tasks 1 to 4b done and live in 0.8.0; Task 5 (audits) in progress.** Design and plan approved
 2026-12-13 and merged in #269 (0edb6b89, closed #262): [`plans/stage-7-design.md`](plans/stage-7-design.md),
 [`plans/stage-7.md`](plans/stage-7.md), run natively. Task 1 shipped in two PRs: #270 (9f4bf8af, closed
 #257 to #259): scale-down one replica at a time, `delete badges --all` and the badges link at every
@@ -20,9 +20,12 @@ first, and move in when room frees. Task 3: #284 (526d84b7, closed #235): the 3D
 every footer and both contact forms; the weekly check passed by hand (run 49473758220) and closed #134.
 Then #287 (80ebc15a, closed #286; #285 had turned main's CI red):
 `/privacy/` shifted by 0.178 (budget 0.1) when the web fonts loaded, so `src/styles/fonts.css` sizes local
-fallback fonts to match ours. In progress: Task 4b (#282, sohanpatil.dev), plan
-approved 2026-12-14, on `feat/stage-7-custom-domain`.
-Release PR #271 (0.8.0) merges right after Task 4b; later Stage 7 fixes ship as 0.8.x. Issues #264 to #268 cover Tasks 5 to 7.
+fallback fonts to match ours. Task 4b: #288 (a57a3fb8, closed #282): the site moved to
+https://sohanpatil.dev/ (ADR 0013), and `www` and the old address redirect with their paths kept. Release
+0.8.0 (#271, 62874867) followed on 2026-12-15; its smoke test, all 31 sitemap pages, a GoatCounter view, and a
+real contact message were checked on production. Only the social image is left of 4b (plan Step 6).
+In progress: Task 5 Step 1 (#264, accessibility audit) on `fix/stage-7-accessibility-audit`. Then #265,
+#266, the content review (#267), and the sign-off (#268); fixes ship as 0.8.x.
 
 **Stage 6 (Game layer): done and in production as v0.7.0** (#255 merged as 30eb3c3c, release PR #240
 merged as 6c75d995 on 2026-12-13). The sign-off (#255, #231) removed the `chaosMode` and `analytics`
@@ -54,9 +57,8 @@ flags, so the game and GoatCounter ship in production. Milestone closed 2026-12-
 
 ## Next steps
 
-1. Stage 7 (hardening), per `plans/stage-7.md`: Task 4b (#282, sohanpatil.dev) and release 0.8.0
-   (#271) right after it, then the audits, the content review, and the sign-off (0.8.x).
-   Dependabot triage comes later.
+1. Stage 7 (hardening), per `plans/stage-7.md`: the audits (#264, #265, #266, one PR each), the content
+   review (#267), and the sign-off (#268), all 0.8.x. Dependabot triage comes later.
 2. Stage 8: UI refresh (concept first, no feature changes), then Missions (9) and Incidents (10).
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123).
 
@@ -196,9 +198,10 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   `pages-base-url` is set, and the preview smoke test fails if that address redirects.
   Setup, checks, and what to do if it breaks: `docs/runbooks/custom-domain.md`. `site-address.test.ts`
   checks `CNAME`, the workflows, and the link checker against `site.url`, and looks for the old address in
-  every file git tracks, so `git add` first. Both addresses are down from setting the Pages domain until the
-  certificate exists, so don't merge #271 before the domain works. Between setting it and merging #288, other
-  PRs' preview smoke tests fail; push to them again after the merge.
+  every file git tracks, so `git add` first. ESLint's `--fix` can turn a regex test into `includes()`, so
+  rerun `pnpm check` after it.
+- **GoatCounter:** it shows a path of a slash, three dots, and a backtick that our pages never send (checked
+  live on 2026-12-15: such a page counts as `/404`). Likely a bot; ignore it.
 - **Fonts (#286):** Lighthouse keeps the best of three runs for layout shift, so one lucky run hides a real one.
   The e2e fixtures' fixed clock fakes `performance.getEntries` (always empty): use a `PerformanceObserver`.
   Chromium also counts inline text sliding sideways, so a shift doesn't always mean a line was added.

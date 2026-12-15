@@ -29,10 +29,7 @@ If `smoke` fails, production is broken: follow [rolling-back.md](rolling-back.md
 
 ## Special cases
 
-- **0.8.0, the first release on `sohanpatil.dev`:** don't merge it until the domain works over HTTPS. The
-  release puts `CNAME` on `gh-pages`, which takes both addresses down if DNS or the certificate isn't ready
-  ([custom-domain.md](custom-domain.md)).
-- **Releasing 1.0.0** (the stage that ships it is open, SPEC §11; Stage 7 ships 0.8.0 as usual):
+- **Releasing 1.0.0** (the stage that ships it is open, SPEC §11; Stage 7 ships 0.8.x as usual):
   release-please needs a `Release-As: 1.0.0` footer in a commit on `main`.
   Squash merges keep only what's in the merge dialog, so when merging that stage's last PR, edit the
   commit message in GitHub's merge dialog and add a blank line plus `Release-As: 1.0.0` at the end.
