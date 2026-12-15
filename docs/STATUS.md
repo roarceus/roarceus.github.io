@@ -4,7 +4,7 @@ _Last updated: 2026-12-15_
 
 ## Current stage
 
-**Stage 7 (Hardening): Tasks 1 to 4b done and live in 0.8.0; Task 5 (audits) in progress.** Design and plan approved
+**Stage 7 (Hardening): Tasks 1 to 4b done and live in 0.8.1; Task 5 (audits) in progress.** Design and plan approved
 2026-12-13 and merged in #269 (0edb6b89, closed #262): [`plans/stage-7-design.md`](plans/stage-7-design.md),
 [`plans/stage-7.md`](plans/stage-7.md), run natively. Task 1 shipped in two PRs: #270 (9f4bf8af, closed
 #257 to #259): scale-down one replica at a time, `delete badges --all` and the badges link at every
@@ -24,10 +24,12 @@ fallback fonts to match ours. Task 4b: #288 (a57a3fb8, closed #282): the site mo
 https://sohanpatil.dev/ (ADR 0013), and `www` and the old address redirect with their paths kept. Release
 0.8.0 (#271, 62874867) followed on 2026-12-15; its smoke test, all 31 sitemap pages, a GoatCounter view, and a
 real contact message were checked on production. Only the social image is left of 4b (plan Step 6).
-Task 5 Step 1 (#264, accessibility audit) is in review on `fix/stage-7-accessibility-audit`: eight WCAG
-failures fixed, with the report in [`audits/accessibility.md`](audits/accessibility.md). NVDA passed in
-Chrome; NVDA in Firefox and VoiceOver haven't been run. Then #265, #266, the content review (#267), and the
-sign-off (#268); fixes ship as 0.8.x.
+Task 5 Step 1: #289 (a9ecd55b, closed #264), the accessibility audit: eight WCAG failures fixed and a Pause
+motion button, with the report in [`audits/accessibility.md`](audits/accessibility.md). NVDA passed in
+Chrome; NVDA in Firefox and VoiceOver haven't been run. Release 0.8.1 (#290, a6099f36) followed on
+2026-12-15: smoke passed, and the button was checked on production at 320, 768, and 1280. Step 2 (#265, the
+performance audit) is in progress. Then #266, the content review (#267), and the sign-off (#268); fixes ship
+as 0.8.x.
 
 **Stage 6 (Game layer): done and in production as v0.7.0** (#255 merged as 30eb3c3c, release PR #240
 merged as 6c75d995 on 2026-12-13). The sign-off (#255, #231) removed the `chaosMode` and `analytics`
@@ -59,7 +61,7 @@ flags, so the game and GoatCounter ship in production. Milestone closed 2026-12-
 
 ## Next steps
 
-1. Stage 7 (hardening), per `plans/stage-7.md`: the audits (#264, #265, #266, one PR each), the content
+1. Stage 7 (hardening), per `plans/stage-7.md`: the audits (#265, then #266, one PR each), the content
    review (#267), and the sign-off (#268), all 0.8.x. Dependabot triage comes later.
 2. Stage 8: UI refresh (concept first, no feature changes), then Missions (9) and Incidents (10).
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123).
@@ -280,6 +282,7 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   cause (software 3D holding WebKit up); not investigated, and left as a known issue (2026-12-12).
 - Some runners on image ubuntu26/20261207.23 have an empty `ubuntu.sources`, so browser installs fail
   (actions/runner-images#15501, #236). #237 restores it in every workflow until upstream is fixed.
+  If CI fails at "Install firefox" with a 403 from Microsoft's apt repo, re-run the failed job (#289).
 - CI's WebKit rarely reveals a page without its transition ("comes back" at 320 and "mid-boot" at
   1280 retried once on #222). Locally under load: 2 of 360 here, 0 of 330 on main, same reveal timing;
   none of #222's fades run then. Left as is (2026-12-09); relaxing the WebKit check is the fallback.
