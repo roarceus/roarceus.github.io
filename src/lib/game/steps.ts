@@ -1,7 +1,7 @@
 import type { Line, Step } from '@/lib/commands/types';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { NODE_PODS } from '@/lib/scene/clones';
-import type { Route } from '@/lib/scene/route';
+import type { Route, Stop } from '@/lib/scene/route';
 
 /**
  * A game command's sequence as timed steps (design §3, `Step` in `commands/types.ts`). A game command
@@ -125,10 +125,13 @@ export const chaosSteps = (slug: string): Step[] => [
  * `rollout restart deploy/<slug>` (inventory §6): the pod and every clone of it go Terminating and
  * shrink; the request reaches the apiserver, then one packet runs through the controller-manager and the
  * scheduler to the pod's kubelet; they grow back as ContainerCreating and are Running 800 ms later. The
- * badge line prints on every restart (design §4). `snapshot` is the live one, so it holds the clones.
+ * badge line prints on every restart (design §4). `snapshot` is the live one, so it holds the clones; one
+ * that waits for room has nothing to restart (#280).
  */
 export function restartSteps(snapshot: ClusterSnapshot, slug: string): Step[] {
-  const pods = snapshot.projects.filter((project) => project.slug === slug || project.cloneOf === slug);
+  const pods = snapshot.projects.filter(
+    (project) => (project.slug === slug || project.cloneOf === slug) && project.node !== undefined,
+  );
   return [
     ...recreate(
       slug,
@@ -158,77 +161,119 @@ export function restartSteps(snapshot: ClusterSnapshot, slug: string): Step[] {
 }
 
 /**
+ * Why a replica pinned to `node` has none, as kubectl's FailedScheduling event says it (#274). The
+ * scheduler checks a cordoned node first (unschedulable), then the replica's node affinity.
+ */
+export function noRoom(snapshot: ClusterSnapshot, node: string): string {
+  const others = snapshot.nodes.filter((each) => each.name !== node);
+  const cordoned = others.filter((each) => each.cordoned).length;
+  const reasons = [
+    '1 Too many pods',
+    ...(others.length > cordoned
+      ? [`${String(others.length - cordoned)} node(s) didn't match Pod's node affinity/selector`]
+      : []),
+    ...(cordoned > 0 ? [`${String(cordoned)} node(s) were unschedulable`] : []),
+  ].join(', ');
+  return `0/${String(snapshot.nodes.length)} nodes are available: ${reasons}.`;
+}
+
+/** A pod's event, under the command's output. */
+const event = (text: string, tone: 'warn' | 'ok'): Step => ({
+  kind: 'print',
+  lines: [{ text, tone }],
+  join: true,
+});
+
+/**
  * `scale deploy/<slug> --replicas=<n>` (inventory §6): one request, then each new clone gets a packet
  * apiserver, scheduler, apiserver, kubelet and appears on the next free slot as ContainerCreating,
  * Running 700 ms later; the concept starts the next packet meanwhile, so that wait splits the packet's.
- * A node full at `NODE_PODS` adds nothing more, after the packet that found it full, and prints a
- * FailedScheduling line for each replica left out (#274). Then the node is
- * selected (the camera glides). Going down (#257) selects the node first, then takes the newest clones
- * down one at a time as `delete pod` does: Terminating, a shrink, then gone, with a line each. `snapshot`
- * is the live one, and the command checked that the pod is an original on a Ready node.
+ * On a node full at `NODE_PODS` the packet stops at the scheduler, and the clone waits in the queue as
+ * Pending, with a FailedScheduling line (#274, #280). Then the node is selected (the camera glides).
+ * Going down (#257) selects the node first, then takes the newest clones down one at a time as
+ * `delete pod` does: Terminating, a shrink, then gone, with a line each. Waiting clones are always a
+ * deployment's newest, so they go first, as a ReplicaSet deletes them. Each slot that frees goes to the
+ * oldest clone waiting for the node, with a packet and a Scheduled line. `snapshot` is the live one, and
+ * the command checked that the pod is an original on a Ready node.
  */
 export function scaleSteps(snapshot: ClusterSnapshot, slug: string, count: number): Step[] {
-  const node = snapshot.projects.find((project) => project.slug === slug)?.node ?? '';
+  const nodeOf = (name: string | undefined) =>
+    snapshot.projects.find((project) => project.slug === name)?.node ?? '';
+  const node = nodeOf(slug);
   const have = 1 + snapshot.projects.filter((project) => project.cloneOf === slug).length;
-  let room = NODE_PODS - (snapshot.nodes.find((each) => each.name === node)?.pods.length ?? NODE_PODS);
-  const steps: Step[] = [...request()];
-  const packet = hop('apiserver', 'scheduler', 'apiserver', `kubelet/${node}`);
-  let creating: string | undefined;
-  for (let i = have + 1; i <= count; i++) {
-    const [route, landed] = packet;
-    if (route) steps.push(route);
-    if (creating !== undefined && landed?.kind === 'wait') {
-      steps.push(
-        { kind: 'wait', ms: SCALE_MS },
-        { kind: 'phase', slug: creating, phase: 'Running' },
-        { kind: 'wait', ms: landed.ms - SCALE_MS },
-      );
-    } else if (landed) steps.push(landed);
-    creating = undefined;
-    if (room <= 0) {
-      // kubectl accepts the scale; each replica left out gets its FailedScheduling event (#274).
-      // The scheduler checks a cordoned node first (unschedulable), then the replica's node affinity.
-      const others = snapshot.nodes.filter((each) => each.name !== node);
-      const cordoned = others.filter((each) => each.cordoned).length;
-      const reasons = [
-        '1 Too many pods',
-        ...(others.length > cordoned
-          ? [`${String(others.length - cordoned)} node(s) didn't match Pod's node affinity/selector`]
-          : []),
-        ...(cordoned > 0 ? [`${String(cordoned)} node(s) were unschedulable`] : []),
-      ].join(', ');
-      for (let left = i; left <= count; left++) {
-        const text = `Warning  FailedScheduling  pod/${slug}-r${String(left)}  0/${String(snapshot.nodes.length)} nodes are available: ${reasons}.`;
-        steps.push({ kind: 'print', lines: [{ text, tone: 'warn' }], join: true });
-      }
-      break;
-    }
-    room -= 1;
-    creating = `${slug}-r${String(i)}`;
-    // The phase first, so the clone shows up ContainerCreating, never its original's phase.
-    steps.push(
-      { kind: 'phase', slug: creating, phase: 'ContainerCreating' },
-      { kind: 'replicas', slug, count: i },
-    );
-  }
   const select: Step = { kind: 'select', selection: { kind: 'node', name: node } };
+  const steps: Step[] = [...request()];
+  /** The clone that is ContainerCreating, until its 700 ms are over. */
+  let creating: string | undefined;
+  const running = (): Step[] =>
+    creating === undefined
+      ? []
+      : [
+          { kind: 'wait', ms: SCALE_MS },
+          { kind: 'phase', slug: creating, phase: 'Running' },
+        ];
+  /** A clone's packet; the one before it turns Running on the way. */
+  const send = (...stops: Stop[]) => {
+    const [route, landed] = hop('apiserver', 'scheduler', 'apiserver', ...stops);
+    if (route) steps.push(route);
+    if (landed?.kind === 'wait') {
+      steps.push(...running(), { kind: 'wait', ms: landed.ms - (creating === undefined ? 0 : SCALE_MS) });
+    }
+    creating = undefined;
+  };
+
   if (count < have) {
     steps.push(select);
+    const queue = snapshot.unscheduled.filter((pod) => pod.cloneOf !== undefined);
+    let free = 0;
     for (let i = have; i > count; i--) {
       const clone = `${slug}-r${String(i)}`;
+      if (!queue.some((pod) => pod.slug === clone)) free += 1;
       steps.push(
         { kind: 'phase', slug: clone, phase: 'Terminating' },
         { kind: 'size', slug: clone, size: GONE },
         { kind: 'wait', ms: SHRINK_MS },
         { kind: 'replicas', slug, count: i - 1 },
-        { kind: 'print', lines: [{ text: `pod "${clone}" deleted`, tone: 'warn' }], join: true },
+        event(`pod "${clone}" deleted`, 'warn'),
       );
     }
-    return steps;
+    const next = queue.filter((pod) => pod.cloneOf !== slug && nodeOf(pod.cloneOf) === node);
+    for (const pod of next.slice(0, free)) {
+      send(`kubelet/${node}`);
+      creating = pod.slug;
+      steps.push(
+        { kind: 'phase', slug: creating, phase: 'ContainerCreating' },
+        { kind: 'queue', slug: creating, waiting: false },
+        event(
+          `Normal  Scheduled  pod/${creating}  Successfully assigned projects/${creating} to ${node}`,
+          'ok',
+        ),
+      );
+    }
+    return [...steps, ...running()];
   }
-  steps.push(select);
-  if (creating !== undefined) {
-    steps.push({ kind: 'wait', ms: SCALE_MS }, { kind: 'phase', slug: creating, phase: 'Running' });
+
+  let room = NODE_PODS - (snapshot.nodes.find((each) => each.name === node)?.pods.length ?? NODE_PODS);
+  for (let i = have + 1; i <= count; i++) {
+    const clone = `${slug}-r${String(i)}`;
+    if (room <= 0) {
+      send();
+      // In the queue first, so the clone never shows on the full node.
+      steps.push(
+        { kind: 'queue', slug: clone, waiting: true },
+        { kind: 'replicas', slug, count: i },
+        event(`Warning  FailedScheduling  pod/${clone}  ${noRoom(snapshot, node)}`, 'warn'),
+      );
+      continue;
+    }
+    room -= 1;
+    send(`kubelet/${node}`);
+    creating = clone;
+    // The phase first, so the clone shows up ContainerCreating, never its original's phase.
+    steps.push(
+      { kind: 'phase', slug: clone, phase: 'ContainerCreating' },
+      { kind: 'replicas', slug, count: i },
+    );
   }
-  return steps;
+  return [...steps, select, ...running()];
 }

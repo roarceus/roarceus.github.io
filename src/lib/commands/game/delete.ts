@@ -89,12 +89,14 @@ function selfHeal(snapshot: ClusterSnapshot): CommandResult {
   const pods = failing(snapshot);
   const [first] = pods;
   if (first === undefined) {
+    // A replica waiting for room isn't running, so it isn't healthy either (#280).
+    const up = snapshot.projects.filter(({ phase }) => phase !== 'Pending').length;
     return {
       kind: 'lines',
       lines: [
         { text: 'No resources found in projects namespace.', tone: 'warn' },
         {
-          text: `self-heal: all ${String(snapshot.projects.length)} pods healthy, nothing to heal`,
+          text: `self-heal: all ${String(up)} pods healthy, nothing to heal`,
           tone: 'muted',
         },
         // A link, so phones (no command input) can break something too.

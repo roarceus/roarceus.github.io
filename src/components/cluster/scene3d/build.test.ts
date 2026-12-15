@@ -67,6 +67,8 @@ const layout: SceneLayout = {
     { slug: 'thesis', node: 'oldco', position: [-18, 0.75, 0], size: 0.8, phase: 'Completed', faded: true },
     { slug: 'next', node: undefined, position: [3.6, 3.2, -2.7], size: 1, phase: 'Pending', faded: false },
   ],
+  waiting: [],
+  waitingLabel: [0, 0, 0],
   markers: [
     { kind: 'certificate', id: 'cka', position: [3.3, 1.05, 2.2], node: undefined },
     { kind: 'achievement', id: 'award', position: [6, 0.8, 2], node: 'acme' },

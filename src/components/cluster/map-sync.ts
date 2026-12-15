@@ -1,6 +1,6 @@
 import type { PodPhase } from '@/lib/content/cluster';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
-import { cloneSlots, type ClonePlaces } from '@/lib/scene/clones';
+import { cloneSlots, waitingText, type ClonePlaces } from '@/lib/scene/clones';
 import { $game, $liveSnapshot } from '@/lib/state/game';
 import { $insidePod, $sceneFilter } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
@@ -96,24 +96,43 @@ function phase(el: HTMLElement, next: PodPhase): void {
 }
 
 /**
- * A clone is a copy of its pod's link under its own name, moved onto its node's free slot (the node's
- * `data-slots`, in the map's units). It goes after its pod and the clones before it, so tab order
- * follows the cluster's list.
+ * Moves a clone's link to its place: its node's free slot (the node's `data-slots`, in the map's units),
+ * or with no node its spot among the waiting pods (the map's `data-waiting`, #280). Its name says where.
+ */
+function moveClone(
+  root: Element,
+  clone: HTMLElement,
+  { node, slot }: { node: string | undefined; slot: number },
+): boolean {
+  const spots = node
+    ? root.querySelector<HTMLElement>(`[data-object="node:${node}"]`)?.dataset.slots
+    : (root.getAttribute('data-waiting') ?? '');
+  const [fx = 0, fy = 0] = point(clone.dataset.at);
+  const [tx, ty] = point(spots?.split(' ')[slot]);
+  if (tx === undefined || ty === undefined) return false;
+  clone.setAttribute('transform', `translate(${String(tx - fx)} ${String(ty - fy)})`);
+  const label = clone.getAttribute('aria-label');
+  if (label) {
+    clone.setAttribute(
+      'aria-label',
+      label.replace(/, (on [^,]+|unscheduled)$/, node ? `, on ${node}` : ', unscheduled'),
+    );
+  }
+  return true;
+}
+
+/**
+ * A clone is a copy of its pod's link under its own name. It goes after its pod and the clones before
+ * it, so tab order follows the cluster's list.
  */
 function addClone(
   root: Element,
   slug: string,
-  cloneOf: string,
-  node: string,
-  slot: number,
-): HTMLElement | undefined {
+  place: { node: string | undefined; slot: number; cloneOf: string },
+): boolean {
+  const { cloneOf } = place;
   const pod = root.querySelector<HTMLElement>(`[data-object="pod:${cloneOf}"]`);
-  const to = point(
-    root.querySelector<HTMLElement>(`[data-object="node:${node}"]`)?.dataset.slots?.split(' ')[slot],
-  );
-  const [fx = 0, fy = 0] = point(pod?.dataset.at);
-  const [tx, ty] = to;
-  if (!pod || tx === undefined || ty === undefined) return undefined;
+  if (!pod) return false;
   const clone = pod.cloneNode(true) as HTMLElement;
   // Only the pod's own name changes, never a tech or node name that holds the same letters. The href
   // stays: a clone has no plain-view entry, so without JavaScript it links to its pod's.
@@ -129,14 +148,14 @@ function addClone(
   clone.removeAttribute('data-selected');
   clone.removeAttribute('aria-current');
   clone.dataset.clone = '';
-  clone.setAttribute('transform', `translate(${String(tx - fx)} ${String(ty - fy)})`);
+  if (!moveClone(root, clone, place)) return false;
   const mine = (key = '') => key === `pod:${cloneOf}` || /^-r\d+$/.test(key.slice(`pod:${cloneOf}`.length));
   const after =
     podsOf(root)
       .filter((el) => el.dataset.object?.startsWith(`pod:${cloneOf}`) && mine(el.dataset.object))
       .at(-1) ?? pod;
   after.after(clone);
-  return clone;
+  return true;
 }
 
 /**
@@ -153,10 +172,13 @@ function play(root: Element, live: ClusterSnapshot, places: ClonePlaces): boolea
       changed = true;
     }
   }
-  for (const [slug, { node, slot, cloneOf }] of slots) {
-    if (root.querySelector(`[data-object="pod:${slug}"]`)) continue;
-    changed = addClone(root, slug, cloneOf, node, slot) !== undefined || changed;
+  for (const [slug, place] of slots) {
+    const drawn = root.querySelector<HTMLElement>(`[data-object="pod:${slug}"]`);
+    if (drawn) moveClone(root, drawn, place);
+    else changed = addClone(root, slug, place) || changed;
   }
+  const name = root.querySelector('[data-waiting-label]');
+  if (name) name.textContent = live.unscheduled.length > 0 ? waitingText(live.unscheduled.length) : '';
   const phases = new Map(live.projects.map((project) => [project.slug, project.phase]));
   const sizes = $game.get().pods;
   for (const el of podsOf(root)) {

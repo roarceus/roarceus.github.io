@@ -19,6 +19,8 @@ const layout: SceneLayout = {
     { slug: 'asktrace', node: 'mastercontrol', position: [0, 0, 0], size: 1, phase: 'Running', faded: false },
     { slug: 'later', node: undefined, position: [0, 0, 0], size: 1, phase: 'Pending', faded: false },
   ],
+  waiting: [],
+  waitingLabel: [0, 0, 0],
   markers: [{ kind: 'certificate', id: 'cka', position: [0, 0, 0], node: undefined }],
   labels: [],
 };

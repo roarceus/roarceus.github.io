@@ -17,6 +17,8 @@ export interface GameState {
   pods: Record<string, GamePod>;
   /** By original slug: how many replicas it runs (1 to 4); clones are `<slug>-r2` and up. */
   replicas: Record<string, number>;
+  /** Clones with no room on their pod's node, oldest first (#280): they count as replicas, unscheduled. */
+  waiting?: readonly string[] | undefined;
 }
 
 export const emptyGame = (): GameState => ({ pods: {}, replicas: {} });
@@ -39,7 +41,7 @@ function overlay<T extends { slug: string; phase: PodPhase }>(items: readonly T[
         cloneOf: item.slug,
       })),
     ].map((pod) => {
-      const phase = game.pods[pod.slug]?.phase;
+      const phase = game.pods[pod.slug]?.phase ?? (game.waiting?.includes(pod.slug) ? 'Pending' : undefined);
       return phase === undefined || phase === pod.phase ? pod : { ...pod, phase };
     }),
   );
@@ -47,15 +49,24 @@ function overlay<T extends { slug: string; phase: PodPhase }>(items: readonly T[
 
 /**
  * The snapshot as the game left it: phase overrides on pods and projects, and each pod's clones right
- * after it, in its list. An empty game gives the snapshot itself, so nothing re-renders for it.
+ * after it, in its list. A waiting clone has no node: it goes with the unscheduled pods, in queue order
+ * (#280). An empty game gives the snapshot itself, so nothing re-renders for it.
  */
 export function withGame(snapshot: ClusterSnapshot, game: GameState): ClusterSnapshot {
   if (isEmpty(game)) return snapshot;
+  const queue = game.waiting ?? [];
+  const nodes = snapshot.nodes.map((node) => ({ ...node, pods: overlay<Pod>(node.pods, game) }));
+  const pods = nodes.flatMap((node) => node.pods);
   return {
     ...snapshot,
-    nodes: snapshot.nodes.map((node) => ({ ...node, pods: overlay<Pod>(node.pods, game) })),
-    unscheduled: overlay(snapshot.unscheduled, game),
-    projects: overlay(snapshot.projects, game),
+    nodes: nodes.map((node) => ({ ...node, pods: node.pods.filter(({ slug }) => !queue.includes(slug)) })),
+    unscheduled: [
+      ...overlay(snapshot.unscheduled, game),
+      ...queue.flatMap((slug) => pods.find((pod) => pod.slug === slug) ?? []),
+    ],
+    projects: overlay(snapshot.projects, game).map((project) =>
+      queue.includes(project.slug) ? { ...project, node: undefined } : project,
+    ),
   };
 }
 

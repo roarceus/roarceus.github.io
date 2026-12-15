@@ -120,7 +120,10 @@ describe('routeOf (gap audit §8, one row each)', () => {
 
     it('turns back at the apiserver for a pod with no node', () => {
       expect(exec('roarceus-github-io')).toEqual(APISERVER_ONLY);
-      const refused: CommandResult = { kind: 'error', message: 'error: pod does not have a host assigned' };
+      const refused: CommandResult = {
+        kind: 'error',
+        message: 'Error from server (BadRequest): pod roarceus-github-io does not have a host assigned',
+      };
       expect(exec('roarceus-github-io', refused)).toEqual(APISERVER_ONLY);
     });
 

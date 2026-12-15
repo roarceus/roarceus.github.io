@@ -71,8 +71,8 @@ const HEALTH_CHECKS: Route = {
 
 /** kubectl refuses most mistakes by itself; these got an answer from the cluster. */
 function errorRoute(message: string): Route {
-  if (message.startsWith('Error from server')) return single(READ);
-  return /resource type "|Metrics API|host assigned/.test(message) ? single(APISERVER_ONLY) : NOTHING;
+  if (/resource type "|Metrics API|host assigned/.test(message)) return single(APISERVER_ONLY);
+  return message.startsWith('Error from server') ? single(READ) : NOTHING;
 }
 
 const updateKeys = ({ updates }: ClusterSnapshot) =>

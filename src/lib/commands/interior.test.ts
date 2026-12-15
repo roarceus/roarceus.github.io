@@ -72,7 +72,18 @@ describe('exec', () => {
 
   it('refuses a pod with no node, as kubectl does', async () => {
     expect(as(await exec('exec -it roarceus-github-io -- sh'), 'error').message).toBe(
-      'error: pod does not have a host assigned',
+      'Error from server (BadRequest): pod roarceus-github-io does not have a host assigned',
+    );
+  });
+
+  it('refuses a replica waiting for room the same way (#280)', async () => {
+    const snapshot = withGame(SNAPSHOT, {
+      ...emptyGame(),
+      replicas: { asktrace: 2 },
+      waiting: ['asktrace-r2'],
+    });
+    expect(as(await exec('exec -it asktrace-r2 -- sh', { snapshot }), 'error').message).toBe(
+      'Error from server (BadRequest): pod asktrace-r2 does not have a host assigned',
     );
   });
 

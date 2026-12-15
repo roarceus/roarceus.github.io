@@ -197,7 +197,10 @@ export function exec(cmd: ParsedCommand, ctx: DataContext): CommandResult {
       ctx,
     );
   }
-  if (project.node === undefined) return stay(error('error: pod does not have a host assigned'), ctx);
+  // The apiserver's answer, which kubectl prints: an unscheduled project, or a replica waiting for room.
+  if (project.node === undefined) {
+    return stay(error(`Error from server (BadRequest): pod ${name} does not have a host assigned`), ctx);
+  }
   if (project.cloneOf !== undefined) {
     return stay(error('error: replicas share the same insides, step into the original pod'), ctx);
   }

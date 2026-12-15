@@ -50,6 +50,15 @@ describe('delete pod', () => {
     expect(run('kubectl delete pod roarceus-github-io')).toEqual({ kind: 'error', message: READY_ONLY });
   });
 
+  it('refuses a replica waiting for room (#280)', () => {
+    const live = withGame(SNAPSHOT, {
+      ...emptyGame(),
+      replicas: { asktrace: 2 },
+      waiting: ['asktrace-r2'],
+    });
+    expect(run('kubectl delete pod asktrace-r2', live)).toEqual({ kind: 'error', message: READY_ONLY });
+  });
+
   it('refuses a pod on a cordoned node', () => {
     const cordoned: ClusterSnapshot = {
       ...SNAPSHOT,
@@ -230,5 +239,19 @@ describe('delete pod a b c (#256)', () => {
     const result = as(run('kubectl delete pod nope roarceus-github-io'), 'lines');
     expect(result.lines.map(({ tone }) => tone)).toEqual(['error', 'error']);
     expect(result.game).toBeUndefined();
+  });
+});
+
+describe('Self-heal with replicas waiting for room (#280)', () => {
+  it('counts only the pods that run as healthy', () => {
+    const live = withGame(SNAPSHOT, {
+      ...emptyGame(),
+      replicas: { asktrace: 3 },
+      waiting: ['asktrace-r3'],
+    });
+    const { lines, game } = as(run('kubectl delete po --field-selector=status.phase=Failed', live), 'lines');
+    // Every pod but asktrace-r3, which waits.
+    expect(lines[1]?.text).toBe('self-heal: all 4 pods healthy, nothing to heal');
+    expect(game).toBeUndefined();
   });
 });

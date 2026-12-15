@@ -6,5 +6,6 @@ export { getBadges } from './badges';
 export { chaos } from './chaos';
 export { deletePod } from './delete';
 export { egg } from './eggs';
+export { pendingEvents } from './pending';
 export { rollout } from './rollout';
 export { scale } from './scale';

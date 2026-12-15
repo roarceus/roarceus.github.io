@@ -219,3 +219,31 @@ describe('describe deploy (#261)', () => {
     );
   });
 });
+
+describe('describe pod on a replica waiting for room (#280)', () => {
+  const snapshot = withGame(SNAPSHOT, {
+    pods: {},
+    replicas: { asktrace: 3 },
+    waiting: ['asktrace-r3'],
+  });
+
+  it('shows why it waits, as its event, and no exec hint', async () => {
+    const { target, lines } = as(await exec('kubectl describe pod asktrace-r3', { snapshot }), 'detail');
+    expect(target).toEqual({ kind: 'pod', name: 'asktrace-r3' });
+    expect(lines).toEqual([
+      { text: 'Name: asktrace-r3   Node: <none>   Status: Pending' },
+      { text: 'Events:' },
+      {
+        text: "  Warning  FailedScheduling  default-scheduler  0/2 nodes are available: 1 Too many pods, 1 node(s) didn't match Pod's node affinity/selector.",
+        tone: 'warn',
+      },
+    ]);
+  });
+
+  it('prints no event for a replica with a node, or a project with none', async () => {
+    for (const name of ['asktrace-r2', 'roarceus-github-io']) {
+      const { lines } = as(await exec(`kubectl describe pod ${name}`, { snapshot }), 'detail');
+      expect(lines.some((line) => line.text === 'Events:')).toBe(false);
+    }
+  });
+});

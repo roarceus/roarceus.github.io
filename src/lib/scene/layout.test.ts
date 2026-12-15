@@ -221,13 +221,13 @@ describe('sceneLayout', () => {
         if (a !== b) expect(dist(a.position, b.position)).toBeGreaterThanOrEqual(a.size);
   });
 
-  it("floats Pending pods in the concept's row and fades pods on cordoned eras", () => {
+  it('floats Pending pods on their spots and fades pods on cordoned eras', () => {
     const layout = sceneLayout(snapshot());
     expect(layout.pods.find((p) => p.slug === 'homelab')).toMatchObject({
       node: undefined,
       phase: 'Pending',
       faded: false,
-      position: [5.2, 3.2, -4.8],
+      position: layout.waiting[0],
     });
     expect(layout.pods.filter((p) => p.node === 'mumbai').every((p) => p.faded)).toBe(true);
     expect(layout.pods.filter((p) => p.node === 'northeastern').some((p) => p.faded)).toBe(false);
@@ -433,20 +433,31 @@ describe('free slots for clones (stage-6 #238)', () => {
     const northeastern = layout.nodes.find((each) => each.name === 'northeastern');
     let game: GameState = emptyGame();
     let places: ClonePlaces = new Map();
-    // Five pods of its own: scaling each to 4 fills the seven free slots, then adds nothing.
+    // Five pods of its own: scaling four of them to 4 fills the seven free slots, then five wait (#280).
     for (const slug of ['northeastern-0', 'northeastern-1', 'northeastern-2', 'northeastern-3']) {
       for (const step of scaleSteps(withGame(live, game), slug, 4)) {
         if (step.kind === 'replicas')
           game = { ...game, replicas: { ...game.replicas, [step.slug]: step.count } };
+        if (step.kind === 'queue') game = { ...game, waiting: [...(game.waiting ?? []), step.slug] };
       }
       const next = cloneSlots(withGame(live, game), places);
       for (const [clone, place] of places) expect(next.get(clone)).toEqual(place);
       places = next;
     }
-    expect(game.replicas).toEqual({ 'northeastern-0': 4, 'northeastern-1': 4, 'northeastern-2': 2 });
-    expect([...places.values()].map(({ slot }) => slot).sort((a, b) => a - b)).toEqual([
-      5, 6, 7, 8, 9, 10, 11,
+    expect(game.waiting).toEqual([
+      'northeastern-2-r3',
+      'northeastern-2-r4',
+      'northeastern-3-r2',
+      'northeastern-3-r3',
+      'northeastern-3-r4',
     ]);
+    const slotsOn = (name: string | undefined) =>
+      [...places.values()]
+        .flatMap((place) => (place.node === name ? [place.slot] : []))
+        .sort((a, b) => a - b);
+    expect(slotsOn('northeastern')).toEqual([5, 6, 7, 8, 9, 10, 11]);
+    // Behind the unscheduled project.
+    expect(slotsOn(undefined)).toEqual([1, 2, 3, 4, 5]);
     expect(northeastern?.slots).toHaveLength(12);
     // The static layout is what places the node's own pods, so the clones never move them.
     expect(sceneLayout(live)).toEqual(layout);
@@ -507,5 +518,81 @@ describe('withClones (stage-6 #249)', () => {
   it('leaves out a clone with no slot to go on', () => {
     const places: ClonePlaces = new Map([['x-r2', { node: 'gone', slot: 0, cloneOf: 'mastercontrol-0' }]]);
     expect(withClones(layout, places).pods).toEqual(layout.pods);
+  });
+});
+
+describe('pods waiting for a node (#280)', () => {
+  const waiting = (count: number): ClusterSnapshot => ({
+    ...snapshot(),
+    unscheduled: pods('wait', count, 'Pending'),
+  });
+
+  it.each(['wide', 'upright'] as const)(
+    'stand in rows of 4 on open ground (%s): off every platform, inside the nodes, none touching',
+    (arrangement) => {
+      const { waiting: spots, nodes, controlPlane } = sceneLayout(snapshot(), arrangement);
+      expect(spots).toHaveLength(8);
+      const rows = [spots.slice(0, 4), spots.slice(4)];
+      for (const row of rows) expect(new Set(row.map(([, , z]) => z)).size).toBe(1);
+      // The first row is the front one, and the front left cube is next.
+      expect(spots[0]?.[2]).toBeGreaterThan(spots[4]?.[2] ?? 0);
+      expect(spots[0]?.[0]).toBeLessThan(spots[1]?.[0] ?? 0);
+      const right = Math.max(...nodes.map((each) => each.position[0] + each.radius));
+      for (const [i, [x, , z]] of spots.entries()) {
+        expect(x + 0.5).toBeLessThanOrEqual(right);
+        for (const [ox, , oz] of spots.slice(i + 1)) {
+          expect(Math.max(Math.abs(x - ox), Math.abs(z - oz))).toBeGreaterThan(1.1);
+        }
+        // Against the platforms' real hexagons (a corner on the x axis), from the cube's corners.
+        for (const { position, radius } of [...nodes, controlPlane]) {
+          for (const [dx, dz] of [
+            [-0.5, -0.5],
+            [0.5, -0.5],
+            [-0.5, 0.5],
+            [0.5, 0.5],
+          ] as const) {
+            const px = Math.abs(x + dx - position[0]);
+            const pz = Math.abs(z + dz - position[2]);
+            const inside =
+              pz < radius * Math.cos(Math.PI / 6) && px * Math.sqrt(3) + pz < radius * Math.sqrt(3);
+            expect(inside).toBe(false);
+          }
+        }
+      }
+    },
+  );
+
+  it('draws at most 8, with how many more under the row name', () => {
+    const label = (layout: ReturnType<typeof sceneLayout>) =>
+      layout.labels.find(({ id }) => id === 'unscheduled')?.text;
+    const drawn = (layout: ReturnType<typeof sceneLayout>) =>
+      layout.pods.filter((pod) => pod.node === undefined);
+    expect(label(sceneLayout(waiting(0)))).toBeUndefined();
+    expect(label(sceneLayout(waiting(8)))).toBe('unscheduled');
+    const over = sceneLayout(waiting(10));
+    expect(drawn(over).map((pod) => pod.slug)).toEqual(pods('wait', 8).map((pod) => pod.slug));
+    expect(drawn(over).map((pod) => pod.position)).toEqual(over.waiting);
+    expect(label(over)).toBe('unscheduled  +2 pending');
+  });
+
+  it('puts a waiting clone on its spot as Pending with no node, and names the row', () => {
+    const layout = sceneLayout(waiting(0));
+    const places: ClonePlaces = new Map([
+      ['northeastern-0-r2', { node: undefined, slot: 0, cloneOf: 'northeastern-0' }],
+    ]);
+    const shown = withClones(layout, places, 1);
+    expect(shown.pods.find((pod) => pod.slug === 'northeastern-0-r2')).toMatchObject({
+      node: undefined,
+      phase: 'Pending',
+      cloneOf: 'northeastern-0',
+      position: layout.waiting[0],
+    });
+    expect(shown.labels.filter(({ id }) => id === 'unscheduled')).toEqual([
+      { id: 'unscheduled', text: 'unscheduled', anchor: layout.waitingLabel, priority: 1 },
+    ]);
+    const more = withClones(sceneLayout(waiting(1)), places, 11).labels;
+    expect(more.filter(({ id }) => id === 'unscheduled').map(({ text }) => text)).toEqual([
+      'unscheduled  +3 pending',
+    ]);
   });
 });

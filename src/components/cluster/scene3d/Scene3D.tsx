@@ -704,21 +704,26 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       // Off the main thread where the browser can. A failure shows up (or not) when the scene draws.
       renderer.compileAsync(objects.scene, camera).then(draw, draw);
       // The game's clones (#249) on their node's free slots, as on the 2D map: each grows in where
-      // `cloneSlots` puts it, with a pick target, a label, and a row in the object list. Ahead of the
+      // `cloneSlots` puts it, with a pick target, a label, and a row in the object list. One waiting for
+      // room (#280) stands with the unscheduled pods, then slides to its node. Ahead of the
       // first view, so a rebuilt scene (a turned phone) can glide to a selected clone; the clones it
       // already had come back at their size.
       let shown = layout;
+      let waiting = 0;
       let rebuilding = true;
       const stopClones = $liveSnapshot.subscribe((snapshot) => {
         if (!snapshot) return;
         clonePlaces = cloneSlots(snapshot, clonePlaces);
-        const next = withClones(layout, clonePlaces);
-        const had = new Set(shown.pods.map((pod) => pod.slug));
+        const next = withClones(layout, clonePlaces, snapshot.unscheduled.length);
+        const had = new Map(shown.pods.map((pod) => [pod.slug, pod]));
         const has = new Set(next.pods.map((pod) => pod.slug));
-        if (had.size === has.size && [...has].every((slug) => had.has(slug))) return;
+        // Pods keep the layout's own positions, so one that didn't move has the same one.
+        const same = next.pods.every((pod) => had.get(pod.slug)?.position === pod.position);
+        if (same && had.size === has.size && snapshot.unscheduled.length === waiting) return;
+        waiting = snapshot.unscheduled.length;
         // A new map, never the same one changed: picking keeps its list of targets until the map changes.
         clusterKeys = new Map(clusterKeys);
-        for (const slug of had) {
+        for (const slug of had.keys()) {
           if (has.has(slug)) continue;
           const mesh = objects.pods.get(slug);
           if (mesh) clusterKeys.delete(mesh);
@@ -727,7 +732,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           link.remove(slug);
         }
         for (const pod of next.pods) {
-          if (pod.cloneOf === undefined || had.has(pod.slug)) continue;
+          const before = had.get(pod.slug);
+          if (before && before.position !== pod.position) link.move(pod.slug, pod.position);
+          if (pod.cloneOf === undefined || before) continue;
           const mesh = objects.addPod(pod);
           clusterKeys.set(mesh, `pod:${pod.slug}`);
           roots.set(`pod:${pod.slug}`, mesh);
