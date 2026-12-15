@@ -255,8 +255,10 @@ site to sohanpatil.dev`, no `!`, since old links redirect. Branch `feat/stage-7-
       exists; then rerun the preview smoke test.
 - [ ] **Step 5: Release 0.8.0** right after the merge (later Stage 7 fixes ship as 0.8.x: update Task 7 and
       SPEC), then check HTTPS, redirects with deep links, smoke, and a GoatCounter page view.
-- [ ] **Step 6: GitHub page,** after I confirm the texts: description, topics, website, and a 1280x640
-      social image of the 3D cluster that I upload.
+- [ ] **Step 6: GitHub page,** after I confirm the texts: description "My portfolio as a Kubernetes cluster
+      you can explore with kubectl commands or a click."; topics portfolio, kubernetes, kubectl, astro, react,
+      typescript, threejs, tailwindcss, github-pages; website https://sohanpatil.dev once it works; and a
+      1280x640 social image of the 3D cluster that I upload.
 
 ### Task 5: Audits (#264 accessibility, #265 performance, #266 cross-browser)
 

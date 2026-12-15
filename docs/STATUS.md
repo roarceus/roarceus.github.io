@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-14_
+_Last updated: 2026-12-15_
 
 ## Current stage
 
@@ -18,11 +18,11 @@ Task 2c: #283 (d801ea9e, closed #280): replicas a full node can't hold queue as 
 first, and move in when room frees. Task 3: #284 (526d84b7, closed #235): the 3D scene falls back to the
 2D map at 1 fps or slower. Task 4: #285 (d52e4d2b, closed #263): `/privacy/`, linked from
 every footer and both contact forms; the weekly check passed by hand (run 49473758220) and closed #134.
-#286 (#285 had turned main's CI red):
+Then #287 (80ebc15a, closed #286; #285 had turned main's CI red):
 `/privacy/` shifted by 0.178 (budget 0.1) when the web fonts loaded, so `src/styles/fonts.css` sizes local
 fallback fonts to match ours. In progress: Task 4b (#282, sohanpatil.dev), plan
-approved 2026-12-14, next on `feat/stage-7-custom-domain`.
-Release PR #271 (0.8.0) stays open until Task 7. Issues #264 to #268 cover Tasks 5 to 7.
+approved 2026-12-14, on `feat/stage-7-custom-domain`.
+Release PR #271 (0.8.0) merges right after Task 4b; later Stage 7 fixes ship as 0.8.x. Issues #264 to #268 cover Tasks 5 to 7.
 
 **Stage 6 (Game layer): done and in production as v0.7.0** (#255 merged as 30eb3c3c, release PR #240
 merged as 6c75d995 on 2026-12-13). The sign-off (#255, #231) removed the `chaosMode` and `analytics`
@@ -54,9 +54,9 @@ flags, so the game and GoatCounter ship in production. Milestone closed 2026-12-
 
 ## Next steps
 
-1. Stage 7 (hardening, 0.8.0), per `plans/stage-7.md`: Task 4b (#282,
-   sohanpatil.dev), the audits, the content review, and the 0.8.0
-   sign-off. Dependabot triage comes later.
+1. Stage 7 (hardening), per `plans/stage-7.md`: Task 4b (#282, sohanpatil.dev) and release 0.8.0
+   (#271) right after it, then the audits, the content review, and the sign-off (0.8.x).
+   Dependabot triage comes later.
 2. Stage 8: UI refresh (concept first, no feature changes), then Missions (9) and Incidents (10).
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123).
 
