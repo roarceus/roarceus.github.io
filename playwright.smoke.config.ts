@@ -7,6 +7,14 @@ import { defineConfig, devices } from '@playwright/test';
 // Validated in tests/smoke/smoke.spec.ts (tools like knip load this file without the variable).
 const baseURL = process.env.SMOKE_BASE_URL;
 
+/** Opts the run out of GoatCounter, as `?count=off` does (`OPT_OUT_KEY`, production-counts.test.ts). */
+const storageState = {
+  cookies: [],
+  origins: baseURL
+    ? [{ origin: new URL(baseURL).origin, localStorage: [{ name: 'roarceus.count.off', value: '1' }] }]
+    : [],
+};
+
 export default defineConfig({
   testDir: 'tests/smoke',
   outputDir: 'test-results/smoke',
@@ -16,7 +24,7 @@ export default defineConfig({
   timeout: 12 * 60_000,
   workers: 1,
   reporter: process.env.CI ? [['github'], ['list']] : [['list']],
-  use: { baseURL, contextOptions: { reducedMotion: 'reduce' } },
+  use: { baseURL, storageState, contextOptions: { reducedMotion: 'reduce' } },
   projects: [
     { name: 'smoke-desktop', use: { ...devices['Desktop Chrome'] } },
     { name: 'smoke-mobile', use: { ...devices['Pixel 7'] } },
