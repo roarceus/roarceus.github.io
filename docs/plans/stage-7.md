@@ -272,8 +272,8 @@ fixed; cosmetic items are listed.
 
 - [x] **Step 1 (#264):** axe matrix covers `/privacy/` and the new views; keyboard-only pass of every
       flow; NVDA with Chrome and Firefox; 200% zoom at 1280, reflow at 320; motion on and off; contrast
-      of every token pair. Report, fixes with tests, PR `fix(a11y): ...`. NVDA and VoiceOver are
-      mine to run, with the checklists in the report.
+      of every token pair. Report, fixes with tests, PR `fix(a11y): ...`. NVDA in Chrome
+      passed; NVDA in Firefox and VoiceOver are still to run, with the checklists in the report.
 - [ ] **Step 2 (#265):** Lighthouse mobile on production for `/`, `/plain/`, one project, one update,
       `/privacy/`; bundle report against STATUS Budget. Report, fixes, PR `perf(perf): ...` (or report
       only, as `docs(docs): ...`, if nothing fails).

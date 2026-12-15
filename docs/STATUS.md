@@ -25,8 +25,8 @@ https://sohanpatil.dev/ (ADR 0013), and `www` and the old address redirect with 
 0.8.0 (#271, 62874867) followed on 2026-12-15; its smoke test, all 31 sitemap pages, a GoatCounter view, and a
 real contact message were checked on production. Only the social image is left of 4b (plan Step 6).
 Task 5 Step 1 (#264, accessibility audit) is in review on `fix/stage-7-accessibility-audit`: eight WCAG
-failures fixed, with the report and my NVDA and VoiceOver checklists in
-[`audits/accessibility.md`](audits/accessibility.md). Then #265, #266, the content review (#267), and the
+failures fixed, with the report in [`audits/accessibility.md`](audits/accessibility.md). NVDA passed in
+Chrome; NVDA in Firefox and VoiceOver haven't been run. Then #265, #266, the content review (#267), and the
 sign-off (#268); fixes ship as 0.8.x.
 
 **Stage 6 (Game layer): done and in production as v0.7.0** (#255 merged as 30eb3c3c, release PR #240

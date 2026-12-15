@@ -4,8 +4,9 @@ Stage 7, Task 5 Step 1 ([#264](https://github.com/roarceus/roarceus.github.io/is
 0.8.0 plus the fixes below. The bar is WCAG 2.2 level A and AA: every failure is fixed with a test, and
 cosmetic items are only listed.
 
-**Result:** eight failures found, all fixed. The screen reader passes (NVDA, VoiceOver) are still open:
-the [checklists](#screen-reader-checklists) are at the end.
+**Result:** eight failures found, all fixed. I ran the NVDA checklist in Chrome on the PR's preview
+(2026-12-15) and found no problems. NVDA with Firefox and VoiceOver are still open: the
+[checklists](#screen-reader-checklists) are at the end.
 
 ## What was checked
 
@@ -64,7 +65,7 @@ results, ten command views run at four sizes, and `tokens.test.ts` covers the ma
 
 ## Not tested
 
-- NVDA with Chrome and Firefox, and VoiceOver on iOS: the checklists below.
+- NVDA with Firefox, and VoiceOver on iOS: the checklists below.
 - Real browser zoom (the sizes above stand in for it), Windows high contrast mode, and speech input.
 - Firefox by hand: it doesn't start locally, so only CI's tests cover it.
 
