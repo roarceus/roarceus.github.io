@@ -1,0 +1,32 @@
+# The /privacy/ page. `backticks` show as code. Keep it true to what we send (src/lib/analytics/,
+# src/lib/contact/) and to each service's own privacy page: goatcounter.com/help/privacy,
+# web3forms.com/privacy, and GitHub Pages' data collection note.
+title: Privacy
+description: What this site counts, where contact form messages go, and what stays in your browser.
+intro: This site uses no cookies and doesn't know who you are.
+sections:
+  - heading: Visits and commands
+    body: >-
+      I count page views and which commands people run with GoatCounter. A command counts by its verb
+      and resource only, like `get pods`: names, flags, and anything else you type are dropped.
+      GoatCounter also sees the page, your browser and operating system, and your country, and in some
+      countries your state or region. It works the location out from your IP address, which it keeps in
+      memory for up to 8 hours and never stores.
+  - heading: Turning counting off
+    body: >-
+      Open the site once with `?count=off` at the end of the address, and this browser stops counting.
+      `?count=on` turns it back on.
+  - heading: The contact form
+    body: >-
+      When you send a message, your name, email, and message go to Web3Forms, which emails them to me
+      and can keep a copy for up to three years. It may check your email and IP address with spam
+      filters. I use your details only to reply.
+  - heading: Badges
+    body: >-
+      Your badges and how much of the cluster you've explored stay in this browser. Nothing about them
+      leaves your device, and `kubectl delete badges --all` clears them.
+  - heading: Hosting
+    body: GitHub hosts this site and logs visitors' IP addresses for security.
+contact:
+  text: Questions?
+  link: Send me a message

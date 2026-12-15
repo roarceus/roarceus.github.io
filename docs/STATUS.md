@@ -4,7 +4,7 @@ _Last updated: 2026-12-14_
 
 ## Current stage
 
-**Stage 7 (Hardening, 0.8.0): Tasks 1, 2, 2b, and 2c done; Task 3 in progress.** Design and plan approved
+**Stage 7 (Hardening, 0.8.0): Tasks 1, 2, 2b, 2c, and 3 done; Task 4 in progress.** Design and plan approved
 2026-12-13 and merged in #269 (0edb6b89, closed #262): [`plans/stage-7-design.md`](plans/stage-7-design.md),
 [`plans/stage-7.md`](plans/stage-7.md), run natively. Task 1 shipped in two PRs: #270 (9f4bf8af, closed
 #257 to #259): scale-down one replica at a time, `delete badges --all` and the badges link at every
@@ -15,8 +15,9 @@ the corner's `namespace: projects`, and ADR 0012. Task 2: #273 (b23325f6, closed
 Task 2b: #278 (d21a98ee, closed #274 to #277, #279, and #281): a FailedScheduling line per replica on a
 full node, Tab for configmaps, secrets, services, and `--replicas`, and `get secrets` no longer an egg.
 Task 2c: #283 (d801ea9e, closed #280): replicas a full node can't hold queue as Pending pods, oldest
-first, and move in when room frees. In progress: Task 3 (#235, low-fps fallback). Release PR #271
-(0.8.0) stays open until Task 7. Issues #263 to #268 cover Tasks 4 to 7.
+first, and move in when room frees. Task 3: #284 (526d84b7, closed #235): the 3D scene falls back to the
+2D map at 1 fps or slower. In progress: Task 4 (#263 and #134, privacy page and weekly link check).
+Release PR #271 (0.8.0) stays open until Task 7. Issues #263 to #268 cover Tasks 4 to 7.
 
 **Stage 6 (Game layer): done and in production as v0.7.0** (#255 merged as 30eb3c3c, release PR #240
 merged as 6c75d995 on 2026-12-13). The sign-off (#255, #231) removed the `chaosMode` and `analytics`
@@ -48,8 +49,8 @@ flags, so the game and GoatCounter ship in production. Milestone closed 2026-12-
 
 ## Next steps
 
-1. Stage 7 (hardening, 0.8.0), per `plans/stage-7.md`: Task 3 (#235, low-fps fallback),
-   then Task 4 (privacy page, #134), Task 4b (#282, sohanpatil.dev), the audits, the content review, and the 0.8.0
+1. Stage 7 (hardening, 0.8.0), per `plans/stage-7.md`: Task 4 (privacy page #263, link check #134),
+   then Task 4b (#282, sohanpatil.dev), the audits, the content review, and the 0.8.0
    sign-off. Dependabot triage comes later.
 2. Stage 8: UI refresh (concept first, no feature changes), then Missions (9) and Incidents (10).
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
@@ -124,6 +125,10 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   viewports. A reload runs no page transition, so its motion-on pass checks pages as they load; on
   `/` it skips the boot and runs a command so the fades run, then waits for every animation that ends
   (endless ones excluded) before axe, so contrast is never read mid-fade. It reads project and update slugs from `dist/`.
+  Privacy (#263): the copy must match what we send, so `privacy.yaml` changes with `lib/analytics/` and the
+  contact code. `/` has no footer at any width: its contact form is what links `/privacy/` there. The
+  `plain/index.html` budget counts JavaScript only, so markup never moves it. `lychee.toml` skips Web3Forms'
+  endpoint (405) and my LeetCode profile (403): both work, but the weekly check no longer watches them.
 - **Game (ADR 0011):** read pods through `$liveSnapshot` (snapshot plus game overlay), never `$snapshot`.
   Startup code must not import `lib/scene/layout.ts` (the scene and the build's): one import put it in
   a shared startup chunk, +3.3 KB on the island (#238). Clone slots live in `lib/scene/clones.ts`.
@@ -183,13 +188,13 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   folder before `pnpm check` (Prettier scans it).
 - **E2e:** conventions and flaky-test fixes live in `tests/e2e/CLAUDE.md`. Force 2D with the `webgl: false`
   fixture; deleting `WebGL2RenderingContext` alone still loads the scene.
-- **Budget:** at the sign-off (#231): island 33466, startup 103331, plain/index.html 3553 (re-baselined
+- **Budget:** with the privacy line (#263): island 35682, startup 105547, scene 159378. At the sign-off (#231): island 33466, startup 103331, plain/index.html 3553 (re-baselined
   to 3908 for the page view). Island 36120 (re-baselined in #228 for the badges); startup 110628 (measured 101195,
   startup was re-baselined: calling `play` brought in the sequencer; game code still goes in the lazy
   chunk, nothing in `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 4022 (measured 3656 with
   the queue, re-baselined in #280; 3290 with Self-heal, #256; before that 2578 with the easter eggs, #229; island measured 33028 with their verb names;
   GoatCounter, #230: island 33416 with its loader); 3D scene 160046 (measured
-  159337 with the waiting grid, #280; 159022 with the clones, raised in #249 to measured plus 1 KB; design decision 2 allows about 3 KB in
+  159374 with the low-fps rule, #235; 159337 with the waiting grid, #280; 159022 with the clones, raised in #249 to measured plus 1 KB; design decision 2 allows about 3 KB in
   all, 1326 bytes of it used); 3D room 1180
   (measured 1076). Three.js classes the room uses count in the scene chunk, so it avoids new ones.
   One interior loader only (`registry.ts` `interior`): Vite adds preload bytes per call site. Scene-only
@@ -238,7 +243,7 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   1280 retried once on #222). Locally under load: 2 of 360 here, 0 of 330 on main, same reveal timing;
   none of #222's fades run then. Left as is (2026-12-09); relaxing the WebKit check is the fallback.
   "comes back to /" was flaky once at webkit-1920 on #255's CI (passed 40 of 40 locally with
-  `--retries=0`).
+  `--retries=0`), and again on #284's: 2 of the last 25 CI runs.
 - In one earlier check, a `?run=describe node` deep link on a preview didn't open the view (typing
   worked). Not investigated yet.
 - Pods under 24px on the 2D map at 1024x700 and on phones (WCAG 2.5.8 exception). The 3D ground matches

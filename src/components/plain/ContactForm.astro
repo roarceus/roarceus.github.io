@@ -3,6 +3,7 @@
 // JavaScript, the script below validates inline and sends with fetch, so the visitor stays here.
 import { inputBorder } from '@/components/ui/recipes';
 import { site } from '@/config/site';
+import { CONTACT_NOTICE } from '@/lib/contact/notice';
 import { url } from '@/lib/utils/url';
 
 interface Props {
@@ -77,7 +78,12 @@ const inputClass = `min-h-11 w-full rounded-md ${inputBorder} bg-surface-1 px-3 
     >
       Send message
     </button>
-    <p class="text-sm text-text-muted">Your message goes to my inbox through Web3Forms.</p>
+    <p class="flex flex-wrap items-center gap-x-2 text-sm text-text-muted">
+      {CONTACT_NOTICE}
+      <a href={url('privacy/')} class="link inline-flex min-h-11 items-center">
+        Privacy
+      </a>
+    </p>
     <div role="status" data-status class="text-text"></div>
   </div>
 </form>

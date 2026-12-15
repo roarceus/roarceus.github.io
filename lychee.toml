@@ -22,4 +22,8 @@ exclude = [
   "^https://roarceus\\.github\\.io/",
   # LinkedIn answers automated requests with a non-standard 999 status, even for valid profiles.
   "^https://(www\\.)?linkedin\\.com/",
+  # The contact form's endpoint only takes POST, so a GET answers 405 (#134). The smoke tests load the form.
+  "^https://api\\.web3forms\\.com/submit$",
+  # LeetCode answers automated requests with 403. My profile opens in a browser (checked 2026-12-14, #134).
+  "^https://leetcode\\.com/u/roarceus/$",
 ]

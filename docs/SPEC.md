@@ -282,6 +282,7 @@ Collections (adjust fields as needed, but keep this shape):
 - **certifications**: name, issuer, status (`issued` | `in-progress`), date, credential URL.
 - **achievements**: title, date, description, link.
 - **updates** (Markdown files): title, date, tags, summary, body. I will keep posting these.
+- **privacy**: one entry, the `/privacy/` page: title, description, intro, sections, contact line.
 
 ### Content sourcing (Stage 1)
 1. Read the old portfolio repo `roarceus/portfolio` on GitHub and extract its content.

@@ -132,6 +132,11 @@ interactive parts besides links (44px tall touch targets, as the thanks page's l
 >
 > Questions? Send me a message.
 
+**Changed 2026-12-14 (approved):** the check below found differences, so the shipped copy is
+`src/content/privacy.yaml`: no linking site or screen size (we never send them), the operating system and
+state or region added, how long GoatCounter holds an address, Web3Forms' copy and spam filters, and a Hosting
+part. `/` shows no footer at any width (the gap audit removed it), so there its contact form links the page.
+
 The builder checks the GoatCounter and Web3Forms sentences against each service's own privacy page
 before the PR and flags any difference to me.
 

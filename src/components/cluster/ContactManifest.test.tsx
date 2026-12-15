@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { site } from '@/config/site';
 import { $lastRun, runCommand } from '@/lib/state/run';
 import { $terminal } from '@/lib/state/terminal';
+import { url } from '@/lib/utils/url';
 
 import { ContactManifest } from './ContactManifest';
 
@@ -56,13 +57,23 @@ describe('ContactManifest', () => {
   it("shows the concept's manifest: labels, placeholders, and the kubectl apply button", () => {
     render(<ContactManifest email="hello@example.com" />);
     const form = screen.getByRole('form', { name: 'Contact manifest' });
-    expect(form.textContent).toBe('apiVersion: v1kind: ContactMessagespec:name:email:message:kubectl apply');
+    expect(form.textContent).toMatch(
+      /^apiVersion: v1kind: ContactMessagespec:name:email:message:kubectl apply/,
+    );
     expect(field('name').getAttribute('placeholder')).toBe('Ada Lovelace');
     expect(field('email').getAttribute('placeholder')).toBe('ada@example.com');
     expect(field('message').getAttribute('placeholder')).toBe("Saw your cluster. Let's talk.");
     expect(field('email').getAttribute('type')).toBe('email');
     expect(field('message').tagName).toBe('TEXTAREA');
     expect(field('message').getAttribute('rows')).toBe('3');
+  });
+
+  it('says where the message goes and links the privacy page in a new tab, which keeps a draft', () => {
+    render(<ContactManifest email="hello@example.com" />);
+    expect(screen.getByText('Your message goes to Web3Forms, which emails it to me.')).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'Privacy (opens in a new tab)' });
+    expect(link.getAttribute('href')).toBe(url('privacy/'));
+    expect(link.getAttribute('target')).toBe('_blank');
   });
 
   it.each([

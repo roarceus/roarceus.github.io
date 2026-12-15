@@ -1,4 +1,4 @@
-import { getCollection, render, type CollectionEntry } from 'astro:content';
+import { getCollection, getEntry, render, type CollectionEntry } from 'astro:content';
 
 import { clusterNodes, experienceRows, unscheduledPods } from './cluster';
 import { assertIntegrity } from './integrity';
@@ -124,6 +124,13 @@ export async function getAchievements(): Promise<CollectionEntry<'achievements'>
 /** Published updates (no drafts), newest first. */
 export async function getUpdates(): Promise<CollectionEntry<'updates'>[]> {
   return sortByDateDesc((await load()).updates.filter((update) => !update.data.draft));
+}
+
+/** The privacy page's text. It stands alone, so the integrity check doesn't cover it. */
+export async function getPrivacy(): Promise<CollectionEntry<'privacy'>> {
+  const entry = await getEntry('privacy', 'privacy');
+  if (!entry) throw new Error('No privacy entry');
+  return entry;
 }
 
 /** Renders a Markdown entry's body (profile about, project description, update post). */

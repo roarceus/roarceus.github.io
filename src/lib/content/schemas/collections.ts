@@ -23,6 +23,15 @@ export const profileSchema = z.object({
   openToWork: z.boolean(),
 });
 
+/** The privacy page. Plain text, except that `backticked` spans show as code (`splitCode`). */
+export const privacySchema = z.object({
+  title: text,
+  description: text,
+  intro: text,
+  sections: z.array(z.object({ heading: text, body: text })).min(1),
+  contact: z.object({ text, link: text }),
+});
+
 export const experienceSchema = z
   .object({
     org: text,
