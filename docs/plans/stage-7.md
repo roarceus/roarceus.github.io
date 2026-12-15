@@ -237,9 +237,26 @@ schema test, `ContactManifest.test.tsx`, a new `tests/e2e/privacy.spec.ts`, `a11
 Scope, my manual steps (DNS, domain verification, HTTPS), and acceptance criteria are in the issue. Before
 Task 5, so the audits, Search Console, and uptime checks run on the final address (decided 2026-12-14).
 
-- [ ] **Step 1:** Failing tests for the new address, then the config, workflows, and `public/CNAME`.
-- [ ] **Step 2:** ADR, README, SECURITY, runbooks, SPEC.
-- [ ] **Step 3:** DNS and Pages settings with me, then check redirects, HTTPS, smoke, and GoatCounter.
+Plan approved 2026-12-14, after #286 (the layout shift on `/privacy/`). PR title: `feat(config): move the
+site to sohanpatil.dev`, no `!`, since old links redirect. Branch `feat/stage-7-custom-domain`.
+
+- [ ] **Step 1: Failing tests** for the new address: `seo.spec`, `meta`, `url`, `info`, `panel`, and
+      `snapshot` tests where they name the site, plus a static test that `public/CNAME` matches `site.url` and no
+      live file names the old address. `github.com/roarceus/roarceus.github.io` links and package names stay.
+- [ ] **Step 2: Config:** `site.ts` (`astro.config.mjs` reads `site.url` from it), `public/CNAME`,
+      `release.yml`, `scheduled.yml`, `preview.yml` (set `pages-base-url`, or the preview smoke test fails once
+      the old address redirects), the release-please footer, `lychee.toml`, the project's demo link, and the 29
+      share cards, which print the host (`pnpm og`). The launch update links the `roarceus/portfolio` repo,
+      since `/portfolio/` answers 404; redirecting it stays in Task 7.
+- [ ] **Step 3: Docs:** ADR 0013 (with the repo name decision), README, CONTRIBUTING, SECURITY, CLAUDE.md,
+      SPEC, runbooks. Old plans stay as written.
+- [ ] **Step 4: Domain, with me, before the merge:** verify the domain on GitHub; Namecheap A, AAAA, and `www`
+      records (keep the MX ones); the Pages custom domain once DNS works; Enforce HTTPS once the certificate
+      exists; then rerun the preview smoke test.
+- [ ] **Step 5: Release 0.8.0** right after the merge (later Stage 7 fixes ship as 0.8.x: update Task 7 and
+      SPEC), then check HTTPS, redirects with deep links, smoke, and a GoatCounter page view.
+- [ ] **Step 6: GitHub page,** after I confirm the texts: description, topics, website, and a 1280x640
+      social image of the 3D cluster that I upload.
 
 ### Task 5: Audits (#264 accessibility, #265 performance, #266 cross-browser)
 

@@ -18,7 +18,10 @@ Task 2c: #283 (d801ea9e, closed #280): replicas a full node can't hold queue as 
 first, and move in when room frees. Task 3: #284 (526d84b7, closed #235): the 3D scene falls back to the
 2D map at 1 fps or slower. Task 4: #285 (d52e4d2b, closed #263): `/privacy/`, linked from
 every footer and both contact forms; the weekly check passed by hand (run 49473758220) and closed #134.
-In progress: Task 4b (#282, sohanpatil.dev).
+#286 (#285 had turned main's CI red):
+`/privacy/` shifted by 0.178 (budget 0.1) when the web fonts loaded, so `src/styles/fonts.css` sizes local
+fallback fonts to match ours. In progress: Task 4b (#282, sohanpatil.dev), plan
+approved 2026-12-14, next on `feat/stage-7-custom-domain`.
 Release PR #271 (0.8.0) stays open until Task 7. Issues #264 to #268 cover Tasks 5 to 7.
 
 **Stage 6 (Game layer): done and in production as v0.7.0** (#255 merged as 30eb3c3c, release PR #240
@@ -191,6 +194,9 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   so v0.7.0 on the new domain counts nothing. `.dev` is HTTPS only in browsers, so the site can't be
   opened there until GitHub issues the certificate. The preview action names the `github.io` address unless
   `pages-base-url` is set, and the preview smoke test fails if that address redirects.
+- **Fonts (#286):** Lighthouse keeps the best of three runs for layout shift, so one lucky run hides a real one.
+  The e2e fixtures' fixed clock fakes `performance.getEntries` (always empty): use a `PerformanceObserver`.
+  Chromium also counts inline text sliding sideways, so a shift doesn't always mean a line was added.
 - **Prettier:** it loops on a markdown list item whose inline code span breaks across two lines (each
   `--write` changes the indent back). Keep code spans on one line.
 - **Builds:** `dist` is production, dashboard included; `@dashboard` e2e needs `PUBLIC_ENABLED_FLAGS=fixtures`
@@ -226,9 +232,6 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 
 ## Known issues
 
-- **Main's CI is red since #285** (run 49473703835): `/privacy/` shifts by 0.178 (budget 0.1) when the web
-  fonts replace the fallback fonts. Lighthouse keeps the best of three runs, and #285 passed because one of its
-  runs scored 0, so this is a real shift, not a flaky check.
 - https://roarceus.github.io/portfolio/ answers 404 (seen 2026-12-14) though its repo's Pages says built. The
   launch update links it, and `lychee.toml` skips our own address, so the link check can't see it.
 
