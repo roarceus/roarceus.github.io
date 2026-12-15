@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 /**
  * Post-deploy smoke tests against a live URL (SPEC §10 Tests): a PR preview or production.
- * SMOKE_BASE_URL must end with "/" (e.g. https://roarceus.github.io/pr-preview/pr-12/).
+ * SMOKE_BASE_URL must end with "/" (e.g. https://sohanpatil.dev/pr-preview/pr-12/).
  */
 // Validated in tests/smoke/smoke.spec.ts (tools like knip load this file without the variable).
 const baseURL = process.env.SMOKE_BASE_URL;

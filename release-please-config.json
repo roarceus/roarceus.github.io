@@ -25,5 +25,5 @@
   },
   "pull-request-title-pattern": "chore(release): release${component} ${version}",
   "pull-request-header": ":rocket: Merging this PR publishes the release and deploys production. Check the release checklist below first.",
-  "pull-request-footer": "### Release checklist\n\n- [ ] CI is green on `main`\n- [ ] The last feature PR's preview was verified at mobile, tablet, and desktop widths\n- [ ] Smoke tests passed on the latest preview\n- [ ] README and `docs/STATUS.md` are current\n- [ ] Manual steps for this release (if any) are listed here\n\nAfter merging: the `release` workflow deploys production and runs smoke tests against https://roarceus.github.io/. If it fails, roll back with `release.yml` → Run workflow → previous tag."
+  "pull-request-footer": "### Release checklist\n\n- [ ] CI is green on `main`\n- [ ] The last feature PR's preview was verified at mobile, tablet, and desktop widths\n- [ ] Smoke tests passed on the latest preview\n- [ ] README and `docs/STATUS.md` are current\n- [ ] Manual steps for this release (if any) are listed here\n\nAfter merging: the `release` workflow deploys production and runs smoke tests against https://sohanpatil.dev/. If it fails, roll back with `release.yml` → Run workflow → previous tag."
 }

@@ -55,8 +55,8 @@ describe('ogSourceHash', () => {
     expect(ogSourceHash('a\r\nb\r\n')).toBe(ogSourceHash('a\nb\n'));
   });
 
-  it('starts at template version 1', () => {
-    expect(TEMPLATE_VERSION).toBe(1);
+  it('is at template version 2 (the cards print sohanpatil.dev)', () => {
+    expect(TEMPLATE_VERSION).toBe(2);
   });
 });
 

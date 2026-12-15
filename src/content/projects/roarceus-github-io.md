@@ -6,7 +6,7 @@ node: personal
 tech: [Astro, React, TypeScript, Tailwind CSS, GitHub Actions, Playwright, Vitest]
 links:
   repo: https://github.com/roarceus/roarceus.github.io
-  demo: https://roarceus.github.io/
+  demo: https://sohanpatil.dev/
 featured: true
 order: 2
 start: 2026-11

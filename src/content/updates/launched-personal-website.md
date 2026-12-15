@@ -6,5 +6,5 @@ project: roarceus-github-io
 summary: 'My first portfolio site went live.'
 ---
 
-I launched my first [personal website](https://roarceus.github.io/portfolio/) to showcase my projects
+I launched my first [personal website](https://github.com/roarceus/portfolio) to showcase my projects
 and share my journey in programming.

@@ -8,7 +8,7 @@ import { expect, test } from '../support/fixtures';
 
 import type { Page } from '@playwright/test';
 
-const ORIGIN = 'https://roarceus.github.io';
+const ORIGIN = 'https://sohanpatil.dev';
 const PAGES = ['', 'plain/', 'updates/', 'projects/asktrace/', 'privacy/', 'contact/thanks/'];
 // Each page's share card (Task 10, #210): projects and updates have their own, the rest use home's.
 const CARDS: Record<string, string> = {

@@ -46,19 +46,17 @@ describe('url', () => {
 
 describe('productionUrl', () => {
   it('builds an absolute URL at the production root, ignoring any preview base path', () => {
-    expect(productionUrl('https://roarceus.github.io', 'updates/launched-asktrace/')).toBe(
-      'https://roarceus.github.io/updates/launched-asktrace/',
+    expect(productionUrl('https://sohanpatil.dev', 'updates/launched-asktrace/')).toBe(
+      'https://sohanpatil.dev/updates/launched-asktrace/',
     );
   });
 
   it('tolerates a trailing slash on the origin and a leading slash on the path', () => {
-    expect(productionUrl('https://roarceus.github.io/', '/rss.xml')).toBe(
-      'https://roarceus.github.io/rss.xml',
-    );
-    expect(productionUrl('https://roarceus.github.io')).toBe('https://roarceus.github.io/');
+    expect(productionUrl('https://sohanpatil.dev/', '/rss.xml')).toBe('https://sohanpatil.dev/rss.xml');
+    expect(productionUrl('https://sohanpatil.dev')).toBe('https://sohanpatil.dev/');
   });
 
   it('rejects absolute paths like url() does', () => {
-    expect(() => productionUrl('https://roarceus.github.io', 'https://evil.example/')).toThrow(TypeError);
+    expect(() => productionUrl('https://sohanpatil.dev', 'https://evil.example/')).toThrow(TypeError);
   });
 });

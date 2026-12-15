@@ -18,7 +18,7 @@ describe.each(['about', 'cluster-info'])('%s', (verb) => {
 
   it('prints the concept two lines (L478)', async () => {
     expect(as(await exec(`kubectl ${verb}`, { base: '/pr-preview/pr-9/' }), 'lines').lines).toEqual([
-      { text: 'Kubernetes control plane is running at https://roarceus.github.io', tone: 'ok' },
+      { text: 'Kubernetes control plane is running at https://sohanpatil.dev', tone: 'ok' },
       { text: 'I build platforms.' },
     ]);
   });

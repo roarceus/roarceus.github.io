@@ -41,7 +41,7 @@ const base = process.env.BASE_PATH || '/';
 const isProduction = base === '/';
 
 export default defineConfig({
-  site: 'https://roarceus.github.io',
+  site: siteConfig.url,
   base,
   output: 'static',
   // The CSP meta tag on every built page (ADR 0004): Astro adds script-src and style-src with a

@@ -20,7 +20,7 @@ describe('personJsonLd', () => {
       personJsonLd({
         name: 'Sohan Patil',
         jobTitle: 'Software Engineer',
-        url: 'https://roarceus.github.io/',
+        url: 'https://sohanpatil.dev/',
         address: 'San Francisco Bay Area',
         sameAs: ['https://github.com/roarceus', 'https://www.linkedin.com/in/example/'],
       }),
@@ -29,7 +29,7 @@ describe('personJsonLd', () => {
       '@type': 'Person',
       name: 'Sohan Patil',
       jobTitle: 'Software Engineer',
-      url: 'https://roarceus.github.io/',
+      url: 'https://sohanpatil.dev/',
       address: { '@type': 'PostalAddress', addressLocality: 'San Francisco Bay Area' },
       sameAs: ['https://github.com/roarceus', 'https://www.linkedin.com/in/example/'],
     });

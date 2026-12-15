@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto';
 
 /** Bump when the card template changes, so every card counts as stale until `pnpm og` runs again. */
-export const TEMPLATE_VERSION = 1;
+export const TEMPLATE_VERSION = 2;
 
 export type OgKind = 'home' | 'projects' | 'updates';
 
