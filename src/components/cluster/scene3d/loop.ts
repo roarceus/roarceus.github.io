@@ -22,8 +22,11 @@ interface LoopDeps {
 }
 
 export function startLoop(
-  /** Gets the frame's time; returns true while something still moves. */
-  draw: (now: number) => boolean,
+  /**
+   * Gets the frame's time, and whether the tab was hidden since the last frame (`doc.hidden` is already
+   * false by then); returns true while something still moves.
+   */
+  draw: (now: number, wasHidden: boolean) => boolean,
   {
     doc = document,
     raf = (fn) => requestAnimationFrame(fn),
@@ -36,14 +39,17 @@ export function startLoop(
   let dirty = true;
   let paused = false;
   let disposed = false;
+  let wasHidden = false;
 
   const schedule = () => {
     if (frame !== undefined || !dirty || paused || disposed || doc.hidden) return;
     frame = raf((now) => {
       frame = undefined;
       dirty = false;
+      const hid = wasHidden;
+      wasHidden = false;
       // A request made during the draw stays; a moving draw asks for the next frame itself.
-      if (draw(now)) dirty = true;
+      if (draw(now, hid)) dirty = true;
       schedule();
     });
   };
@@ -53,8 +59,10 @@ export function startLoop(
     frame = undefined;
   };
   const onVisibility = () => {
-    if (doc.hidden) cancel();
-    else schedule();
+    if (doc.hidden) {
+      wasHidden = true;
+      cancel();
+    } else schedule();
   };
   doc.addEventListener('visibilitychange', onVisibility);
   schedule();

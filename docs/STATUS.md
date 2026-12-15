@@ -165,6 +165,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   a pod's configmaps, secrets, and services live in `commands/pod-objects.ts`, and outside a pod `run.ts`
   routes them to the interior chunk, which answers NotFound with an exec hint. `get secrets` is no
   longer an egg (#281), so eggs can't be reached by a `?run=` link (only typed).
+  Low fps (#235): the loop draws nothing while the tab is hidden, so in a draw `document.hidden` is always
+  false; use the draw's second argument (hidden since the last frame) instead.
   Easter eggs (#229): only their verb names sit in `run.ts`; the game chunk's `egg(cmd)` decides,
   and `?run=get secrets` runs one (`get` is read-only). An egg sets `result.egg`, sends no packet.
   GoatCounter (#230): `BaseLayout` renders `PageView.astro` on every page but `/`, whose island sends
@@ -215,7 +217,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   leaves by a crumb) flaked in 3 of the same 30 runs, none on #278; not fixed yet.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many
   seconds (#233's cause, seen on CI's WebKit at 2560). The low-fps fallback counts a slow frame as at
-  most 100 ms, so at 1 frame a second it takes about 30 s to fire, and below 1 fps never (#235, for Stage 7).
+  most 100 ms unless the two before it were slow too, so a steady 1 fps moves to the 2D map within 5 s of
+  motion and slower scenes do too (#235). Unit tested with fed frame times; no real slow GPU was tried.
 
 - The dashboard's page view waits for the terminal island (`client:idle`), so a visit that leaves `/`
   before it hydrates isn't counted (#231, accepted).

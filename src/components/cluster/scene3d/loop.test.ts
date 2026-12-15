@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { startLoop } from './loop';
 
 /** A document whose `hidden` we flip, and a frame queue we flush by hand. */
-function setup(draw: (now: number) => boolean = vi.fn(() => false)) {
+function setup(draw: (now: number, wasHidden: boolean) => boolean = vi.fn(() => false)) {
   let hidden = false;
   const listeners = new Set<() => void>();
   const doc = {
@@ -137,5 +137,19 @@ describe('startLoop', () => {
     setHidden(false);
     flush();
     expect(draw).toHaveBeenCalledTimes(2);
+  });
+
+  it('tells the first draw after the tab was hidden, and only that one', () => {
+    const hid: boolean[] = [];
+    const { flush, setHidden } = setup((_, wasHidden) => {
+      hid.push(wasHidden);
+      return true;
+    });
+    flush();
+    setHidden(true);
+    setHidden(false);
+    flush();
+    flush();
+    expect(hid).toEqual([false, true, false]);
   });
 });

@@ -268,6 +268,9 @@ Everything here ports from the concept; numbers below are the concept's and may 
   motion (not 30: Energy Saver and Low Power Mode hold healthy screens at 30). Only frames that follow
   a moving frame count, so idle render-on-demand frames don't, and heartbeat bursts add up across
   their gaps; reduced motion and a hidden tab never count, and one stall counts as at most 100 ms.
+  **Changed 2026-12-14 (#235):** a gap over 100 ms counts in full once the two counted gaps before it
+  were over 100 ms too, so a steady 1 fps falls back within 5 s of motion and slower scenes fall back
+  too. A hidden tab is told by the document's hidden state, no longer by a gap over a second.
 - **Switching back (my call):** after a low-fps or context-loss fallback the page stays 2D, and the notice
   offers "Try 3D again" (one button, no permanent toggle). Window size is checked live with a debounce:
   shrinking below 1024x700 switches to 2D, growing back returns to 3D unless a fallback happened. The
