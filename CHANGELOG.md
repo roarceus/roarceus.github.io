@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/roarceus/roarceus.github.io/compare/v0.8.0...v0.8.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **a11y:** fix what the accessibility audit found ([#289](https://github.com/roarceus/roarceus.github.io/issues/289)) ([a9ecd55](https://github.com/roarceus/roarceus.github.io/commit/a9ecd55b392a0939a47f7de32b757d21afa1e7e6))
+
 ## [0.8.0](https://github.com/roarceus/roarceus.github.io/compare/v0.7.0...v0.8.0) (2026-12-15)
 
 
