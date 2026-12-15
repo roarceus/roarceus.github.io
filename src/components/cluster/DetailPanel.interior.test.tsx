@@ -79,6 +79,46 @@ describe('DetailPanel inside a pod', () => {
     expect(screen.getByText('asktrace:2025')).toBeTruthy();
   });
 
+  it('takes focus when a keyboard press replaces the link that had it (WCAG 2.4.3, #264)', async () => {
+    setup();
+    await run('describe pod asktrace');
+    screen.getByRole('link', { name: 'Step inside' }).focus();
+    // `detail` is 0 for a click from the keyboard.
+    await click('Step inside');
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Details' }));
+    });
+  });
+
+  it('leaves focus where the result moved it, as the contact form does', async () => {
+    setup();
+    await run('describe pod asktrace');
+    const field = document.body.appendChild(document.createElement('input'));
+    const link = screen.getByRole('link', { name: 'Step inside' });
+    // happy-dom has no layout: a link that is gone has no offset parent in a browser.
+    Object.defineProperty(link, 'offsetParent', { value: null });
+    link.focus();
+    const stop = $insidePod.listen(() => {
+      field.focus();
+    });
+    await click('Step inside');
+    await act(async () => Promise.resolve());
+    expect(document.activeElement).toBe(field);
+    stop();
+    field.remove();
+  });
+
+  it('leaves focus alone after a mouse click, so Space still pages the terminal', async () => {
+    setup();
+    await run('describe pod asktrace');
+    fireEvent.click(screen.getByRole('link', { name: 'Step inside' }), { detail: 1 });
+    await waitFor(() => {
+      expect(title()).toBe('askTRACE');
+      expect($insidePod.get()).toBe('asktrace');
+    });
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('opens each resource from the container view, and the ConfigMap keys light a skill', async () => {
     setup();
     await run('exec -it asktrace -- sh');

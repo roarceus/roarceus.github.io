@@ -303,6 +303,92 @@ test.describe('accessibility of every page', () => {
   }
 });
 
+// The accessibility audit (#264, docs/audits/accessibility.md): each list and describe view by its `?run=`
+// link, at phone sizes, 200% zoom, and the desk. Axe leaves target size (WCAG 2.5.8) off by default.
+// It's on here where links have a window of their own; at desk sizes they sit in lines of terminal text,
+// which set their height (the rule's inline exception).
+const VIEWS = [
+  'kubectl get ns',
+  'kubectl describe ns projects',
+  'kubectl get deploy',
+  'kubectl describe deploy asktrace',
+  'kubectl get all',
+  'kubectl get secrets',
+  'kubectl get badges',
+  'kubectl get certificates',
+  'kubectl describe pod asktrace',
+  'kubectl logs updates',
+];
+const VIEW_SIZES = [
+  { width: 320, height: 568 },
+  { width: 640, height: 400 },
+  { width: 768, height: 1024 },
+  { width: 1280, height: 800 },
+];
+
+test.describe('accessibility of the command views', () => {
+  test.use({ webgl: false });
+  test.beforeEach(() => {
+    test.skip(
+      !test.info().project.name.endsWith('-1280'),
+      'sets its own viewports; runs in the 1280px project',
+    );
+  });
+
+  for (const viewport of VIEW_SIZES) {
+    test(`command views at ${String(viewport.width)}x${String(viewport.height)}`, async ({ page }) => {
+      test.setTimeout(VIEWS.length * 15_000);
+      await page.setViewportSize(viewport);
+      for (const view of VIEWS) {
+        await test.step(view, async () => {
+          await page.goto(`./?run=${encodeURIComponent(view)}`);
+          await load(page, '', false);
+          await expect(output(page)).toContainText(`$ ${view}`);
+          await expectNoHorizontalOverflow(page);
+          await expectNoSeriousA11yViolations(page, { targetSize: viewport.width < 900 });
+        });
+      }
+    });
+  }
+
+  test("the details window's buttons stay whole with wider text (WCAG 1.4.12)", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto('./?run=kubectl%20describe%20pod%20asktrace');
+    await load(page, '', false);
+    // The rule's own spacing, set from the page as a visitor's extension would.
+    await page.evaluate(() => {
+      for (const element of document.querySelectorAll<HTMLElement>('body *')) {
+        element.style.setProperty('line-height', '1.5', 'important');
+        element.style.setProperty('letter-spacing', '0.12em', 'important');
+        element.style.setProperty('word-spacing', '0.16em', 'important');
+      }
+    });
+    const details = page.getByRole('region', { name: 'Details' });
+    for (const name of ['Previous', 'Next', 'Close']) {
+      const box = await details.getByRole('button', { name }).boundingBox();
+      expect(box?.height, name).toBeLessThan(40);
+      expect((box?.x ?? 0) + (box?.width ?? 999), name).toBeLessThanOrEqual(320);
+    }
+    await expectNoHorizontalOverflow(page);
+  });
+
+  // 1280 wide at 400% zoom is 320 wide and short, so it counts as landscape (WCAG 1.4.10).
+  for (const height of [200, 256]) {
+    test(`the details window keeps its width at 400% zoom (320x${String(height)})`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height });
+      await page.goto('./?run=kubectl%20describe%20pod%20asktrace');
+      await load(page, '', false);
+      const details = page.getByRole('region', { name: 'Details' });
+      await expect(details).toBeVisible();
+      expect((await details.boundingBox())?.width).toBeGreaterThan(290);
+      const next = details.getByRole('button', { name: 'Next' });
+      expect((await next.boundingBox())?.height).toBeLessThan(40);
+      await expectNoHorizontalOverflow(page);
+      await expectNoSeriousA11yViolations(page, { targetSize: true });
+    });
+  }
+});
+
 // Stage 6 sign-off (#231): axe on `/` while a game sequence plays and once it ends, motion off and on,
 // at 320, 768, and 1280. Break something crashes a pod and Self-heal heals it (#256), at every size.
 // With motion off the heal ends at once, so that pass checks the end only. The 2D map draws here:

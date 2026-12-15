@@ -87,7 +87,7 @@ test.describe('cluster dashboard @dashboard', () => {
     for (const name of ['kube-apiserver', 'etcd', 'kube-scheduler', 'kube-controller-manager']) {
       await expect(stage.getByRole('link', { name: `control plane component ${name}` })).toBeVisible();
     }
-    await expect(stage.getByRole('link', { name: 'certificate cka', exact: true })).toBeVisible();
+    await expect(stage.getByRole('link', { name: 'certificate CKA issued', exact: true })).toBeVisible();
     await expect(stage.getByRole('link', { name: 'achievement star-award' })).toBeVisible();
     const box = await stage.locator('[data-cluster-map]:visible').boundingBox();
     expect(box?.height ?? 0, 'the map is not an empty box').toBeGreaterThan(80);
@@ -864,6 +864,26 @@ test.describe('one-screen desktop @dashboard', () => {
     await expect(page).not.toHaveURL(/run=/);
     // Nothing ran: the terminal still shows the last command.
     await expect(page.getByText('$ kubectl get pods -l skill=kafka').filter({ visible: true })).toBeVisible();
+  });
+
+  test('keeps keyboard focus in place when a pressed link is replaced (WCAG 2.4.3, #264)', async ({
+    page,
+  }) => {
+    const input = page.getByRole('textbox', { name: 'Command' });
+    const log = page.getByRole('log', { name: 'Terminal output' });
+    const details = page.getByRole('region', { name: 'Details' });
+    await page.goto('./');
+    await input.fill('kubectl get nodes');
+    await input.press('Enter');
+    // The terminal shows only the newest result, so the pressed link goes with its table.
+    await log.getByRole('link', { name: 'mastercontrol' }).press('Enter');
+    await expect(details.getByText('describe node/mastercontrol')).toBeVisible();
+    await expect(log).toBeFocused();
+    await input.fill('kubectl describe pod asktrace');
+    await input.press('Enter');
+    await details.getByRole('link', { name: 'Step inside' }).press('Enter');
+    await expect(details.getByText(/container main$/)).toBeVisible();
+    await expect(details).toBeFocused();
   });
 
   test('keeps a drafted contact message on Esc', async ({ page }) => {

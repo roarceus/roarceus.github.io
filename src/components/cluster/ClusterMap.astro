@@ -517,8 +517,10 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
       transition: none;
     }
   }
-  .pod.faded .shape {
-    opacity: 0.45;
+  /* A cordoned node's finished pods step back, at 3:1 on their platform (WCAG 1.4.11); one the game
+     crashes shows in full. */
+  .pod.faded[data-phase='completed'] .shape {
+    opacity: 0.6;
   }
   /* Inside a pod the room takes the cluster's place (#190). */
   .room,

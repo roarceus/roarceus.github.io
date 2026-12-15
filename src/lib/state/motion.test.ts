@@ -1,7 +1,7 @@
 import { cleanStores } from 'nanostores';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { $reducedMotion } from './motion';
+import { $motionPaused, $reducedMotion } from './motion';
 
 /** A `matchMedia` whose reduced-motion answer we flip, telling its listeners like a browser. */
 function stubMedia(matches: boolean) {
@@ -27,6 +27,7 @@ function stubMedia(matches: boolean) {
 }
 
 afterEach(() => {
+  $motionPaused.set(false);
   cleanStores($reducedMotion);
   vi.unstubAllGlobals();
 });
@@ -48,6 +49,26 @@ describe('$reducedMotion', () => {
     stop();
     cleanStores($reducedMotion);
     expect(media.listeners.size).toBe(0);
+  });
+
+  it('is on while the visitor has paused motion on the page, and back off after (WCAG 2.2.2)', () => {
+    stubMedia(false);
+    const seen: boolean[] = [];
+    const stop = $reducedMotion.subscribe((value) => seen.push(value));
+    $motionPaused.set(true);
+    $motionPaused.set(false);
+    expect(seen).toEqual([false, true, false]);
+    stop();
+  });
+
+  it('stays on after resuming when the system asks for reduced motion', () => {
+    const media = stubMedia(false);
+    const stop = $reducedMotion.listen(() => undefined);
+    $motionPaused.set(true);
+    media.flip(true);
+    $motionPaused.set(false);
+    expect($reducedMotion.get()).toBe(true);
+    stop();
   });
 
   it('is false where there is no matchMedia', () => {

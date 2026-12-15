@@ -68,7 +68,7 @@ const listTitle = 'font-sans text-panel-title font-semibold text-balance text-te
 const rowLink = `link inline-flex min-h-11 items-center text-left desk:min-h-6 ${focusRing}`;
 const rowClass = 'flex items-baseline justify-between gap-2.5 font-mono text-panel';
 // The concept's pager button: 12px, 32px drawn, a 44px hit area (`::after` 7px out, past the 1px border).
-const pagerButton = `relative inline-flex min-h-8 cursor-pointer items-center justify-center rounded-md border border-border-strong px-2.5 py-1 font-mono text-panel text-text hover:border-accent-soft hover:text-accent-soft after:absolute after:inset-x-0 after:-inset-y-1.75 after:content-[''] ${focusRing}`;
+const pagerButton = `relative inline-flex min-h-8 cursor-pointer items-center justify-center whitespace-nowrap rounded-md border border-border-strong px-2.5 py-1 font-mono text-panel text-text hover:border-accent-soft hover:text-accent-soft after:absolute after:inset-x-0 after:-inset-y-1.75 after:content-[''] ${focusRing}`;
 
 /** A pod's phase color, as the concept's `.st-<phase>`. */
 const PHASE_TONE: Record<PodPhase, string> = {
@@ -595,7 +595,7 @@ export function DetailPanel({ initial, base }: Props) {
       <button type="button" onClick={pager.previous} className={pagerButton}>
         Previous
       </button>
-      <p className="tabular-nums">{`${String(pager.page + 1)} / ${String(pager.pages)}`}</p>
+      <p className="whitespace-nowrap tabular-nums">{`${String(pager.page + 1)} / ${String(pager.pages)}`}</p>
       <button type="button" onClick={pager.next} className={pagerButton}>
         Next
       </button>
@@ -616,7 +616,7 @@ export function DetailPanel({ initial, base }: Props) {
       tabIndex={0}
       onKeyDown={pager.onKeyDown}
       onFocus={pager.onFocus}
-      className={`relative flex min-h-0 flex-1 flex-col bg-surface-1 ${focusRing} focus-visible:-outline-offset-2 phone:z-sheet phone:col-start-1 phone:row-start-1 phone:m-2 phone:overflow-hidden phone:rounded-2xl phone:border phone:border-border-strong phone:landscape:h-auto phone:landscape:w-1/2 phone:landscape:self-stretch phone:landscape:justify-self-end ${height} ${windowOpen ? '' : 'phone:hidden'}`}
+      className={`relative flex min-h-0 flex-1 flex-col bg-surface-1 ${focusRing} focus-visible:-outline-offset-2 phone:z-sheet phone:col-start-1 phone:row-start-1 phone:m-2 phone:overflow-hidden phone:rounded-2xl phone:border phone:border-border-strong phone:landscape:h-auto phone:landscape:self-stretch phone:landscape:min-[30rem]:w-1/2 phone:landscape:min-[30rem]:justify-self-end ${height} ${windowOpen ? '' : 'phone:hidden'}`}
     >
       {!desk && (
         <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 font-mono text-panel text-text-muted print:hidden desk:hidden">
@@ -640,14 +640,15 @@ export function DetailPanel({ initial, base }: Props) {
             {result ? (
               <>
                 <p className="font-mono text-sm break-all text-text">{`$ ${echoOf(result.input)}`}</p>
-                {/* Wide tables scroll sideways inside the window, never the page (SPEC §4). */}
+                {/* Wide tables scroll sideways inside the window, never the page (SPEC §4). Its links are
+                    24px tall, with lines to match, so each is a target of its own (WCAG 2.5.8). */}
                 <div
                   role="region"
                   aria-label="Command output"
                   // A scrolling region takes keyboard focus so arrow keys can scroll it (WCAG 2.1.1).
                   // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex
                   tabIndex={0}
-                  className={`overflow-x-auto rounded-md ${focusRing}`}
+                  className={`overflow-x-auto rounded-md **:leading-6 [&_a]:py-0.75 ${focusRing}`}
                 >
                   <ResultView result={result.result} base={base} />
                 </div>

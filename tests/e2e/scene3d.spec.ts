@@ -813,6 +813,63 @@ test.describe('3D scene loader @dashboard', () => {
     await expect.poll(async () => (await packetsOf(page)).sent).toBe(2);
   });
 
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 320, height: 568 },
+  ]) {
+    test(`pauses and resumes motion from the keyboard at ${String(viewport.width)} (WCAG 2.2.2, #264)`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      // The boot comes first, and its Skip button has this corner until it ends.
+      const stage = await drawn(page, viewport);
+      const skip = page.getByRole('button', { name: 'Skip boot' });
+      if (await skip.isVisible()) await skip.press('Enter', { timeout: 5000 }).catch(() => undefined);
+      const pause = stage.getByRole('button', { name: 'Pause motion' });
+      const resume = stage.getByRole('button', { name: 'Resume motion' });
+      await expect(pause).toBeVisible({ timeout: 15_000 });
+      await expect.poll(async () => (await packetsOf(page)).heartbeats, OFTEN).toBeGreaterThan(0);
+      await pause.press('Enter');
+      await expect(resume).toBeFocused();
+      // Nothing beats for longer than two beats take (one every 1.8 s).
+      const beats: number[] = [];
+      for (let i = 0; i < 40; i++) {
+        beats.push((await packetsOf(page)).heartbeats);
+        await page.waitForTimeout(100);
+      }
+      expect(Math.max(...beats)).toBe(0);
+      expect(await page.evaluate(() => window.__scene3d?.moving?.())).toBe(false);
+      await expectNoHorizontalOverflow(page);
+      await expectNoSeriousA11yViolations(page, { targetSize: viewport.width < 900 });
+      await resume.press('Enter');
+      await expect(pause).toBeFocused();
+      await expect.poll(async () => (await packetsOf(page)).heartbeats, OFTEN).toBeGreaterThan(0);
+    });
+  }
+
+  test('offers no Pause motion button when the system already reduces motion', async ({ page }) => {
+    const stage = await drawn(page);
+    await expect(stage.getByRole('button', { name: 'Pause motion' })).toHaveCount(0);
+  });
+
+  test('hides Pause motion under the open details window on phones (WCAG 2.4.11)', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const stage = await drawn(
+      page,
+      { width: 320, height: 568 },
+      './?run=kubectl%20describe%20pod%20asktrace',
+    );
+    const pause = stage.getByRole('button', { name: 'Pause motion' });
+    await expect(page.getByRole('region', { name: 'Details' })).toBeVisible();
+    await expect(pause).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(pause).toBeVisible();
+    const box = await pause.boundingBox();
+    if (!box) throw new Error('no box');
+    // 36px drawn, 44px to tap.
+    expect(box.height).toBeGreaterThanOrEqual(36);
+  });
+
   test('drops the packets in flight when reduced motion turns on', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.clock.install();

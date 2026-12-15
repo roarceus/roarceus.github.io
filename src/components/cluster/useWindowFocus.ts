@@ -23,6 +23,8 @@ export function useWindowFocus(
       if (!wasOpen || from !== document.body) openerRef.current = from;
       panel.current?.focus({ preventScroll: true });
     } else if (wasOpen) {
+      // Esc pressed on something under the window: it shows now, and keeps its focus (WCAG 2.4.11).
+      if (from !== document.body && !panel.current?.contains(from)) return;
       const opener = openerRef.current;
       if (opener instanceof HTMLElement || opener instanceof SVGElement) opener.focus();
       if (opener === document.body || document.activeElement !== opener)

@@ -8,6 +8,7 @@ import { contrastRatio } from '@/lib/utils/contrast';
 const STYLES = join(process.cwd(), 'src', 'styles');
 const tokensCss = readFileSync(join(STYLES, 'tokens.css'), 'utf8');
 const globalCss = readFileSync(join(STYLES, 'global.css'), 'utf8');
+const mapCss = readFileSync(join(process.cwd(), 'src', 'components', 'cluster', 'ClusterMap.astro'), 'utf8');
 
 /** Custom properties declared in a stylesheet, by name without the leading dashes. */
 function readTokens(css: string): Map<string, string> {
@@ -64,6 +65,33 @@ const UI_PAIRS: [string, string][] = [
   ...['accent-soft', 'accent', 'primary'].flatMap((fg) => SURFACES.map((bg): [string, string] => [fg, bg])),
 ];
 
+// What the 2D map and the room tell apart by color: pods in each phase, components, markers, and tiles.
+const MAP_PAIRS: [string, string][] = [
+  ...STATUSES.map((status): [string, string] => [`status-${status}`, 'scene-platform']),
+  ...['accent', 'accent-soft', 'cfg', 'sec', 'scene-edge-selected'].map((fg): [string, string] => [
+    fg,
+    'scene-platform',
+  ]),
+  // The focus stroke, on a platform and on a selected one.
+  ['text', 'scene-platform'],
+  ['text', 'scene-platform-selected'],
+];
+
+/** `fg` at `alpha` over `bg`, as a hex color. */
+function blend(fg: string, bg: string, alpha: number): string {
+  const channel = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16);
+  const mixed = [1, 3, 5].map((i) => Math.round(channel(fg, i) * alpha + channel(bg, i) * (1 - alpha)));
+  return `#${mixed.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** A number the map's CSS sets on `selector`. */
+function mapNumber(selector: string, property: string): number {
+  const rule = mapCss.slice(mapCss.indexOf(`${selector} {`)).split('}')[0] ?? '';
+  const value = new RegExp(`\\b${property}: ([\\d.]+)`).exec(rule)?.[1];
+  if (value === undefined) throw new Error(`No ${property} on ${selector}`);
+  return Number(value);
+}
+
 // The concept's palette under our names (ADR 0007, gap audit §1). Only AA fixes may differ, and
 // those live in their own tokens (--primary, --border-input), so these stay exact.
 const CONCEPT: [string, string][] = [
@@ -114,6 +142,24 @@ describe('design tokens', () => {
 
   it.each(UI_PAIRS)('--%s on --%s meets 3:1 for UI parts', (fg, bg) => {
     expect(contrastRatio(color(fg), color(bg))).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each(MAP_PAIRS)('--%s on --%s meets 3:1 on the map', (fg, bg) => {
+    expect(contrastRatio(color(fg), color(bg))).toBeGreaterThanOrEqual(3);
+  });
+
+  it('keeps the faded pods of a cordoned node at 3:1 on its see-through platform (#264)', () => {
+    const platform = blend(
+      color('scene-platform'),
+      color('scene-bg'),
+      mapNumber('.node.cordoned .platform', 'fill-opacity'),
+    );
+    const pod = blend(
+      color('status-completed'),
+      platform,
+      mapNumber(".pod.faded[data-phase='completed'] .shape", 'opacity'),
+    );
+    expect(contrastRatio(pod, platform)).toBeGreaterThanOrEqual(3);
   });
 
   it.each([

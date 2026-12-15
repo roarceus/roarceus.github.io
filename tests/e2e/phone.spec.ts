@@ -121,6 +121,19 @@ test.describe('phone details window @dashboard', () => {
     await expect(about).toBeFocused();
   });
 
+  // Tabbing back from the window reaches the map under it; Esc shows what has focus (WCAG 2.4.11, #264).
+  test('closes with Esc from the map under it, and focus stays there', async ({ page }) => {
+    await page.goto('./');
+    await expectHydrated(page);
+    await buttons(page).getByRole('link', { name: 'About', exact: true }).press('Enter');
+    await expect(details(page)).toBeFocused();
+    const node = object(page, 'node:capgemini');
+    await node.focus();
+    await page.keyboard.press('Escape');
+    await expect(details(page)).toBeHidden();
+    await expect(node).toBeFocused();
+  });
+
   test('opens from a ?run= link', async ({ page }) => {
     await page.goto('./?run=kubectl+get+nodes');
     await expect(details(page).getByRole('heading', { name: 'Experience and education' })).toBeVisible();

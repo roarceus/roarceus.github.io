@@ -22,7 +22,7 @@ const layout: SceneLayout = {
   waiting: [],
   waitingLabel: [0, 0, 0],
   markers: [{ kind: 'certificate', id: 'cka', position: [0, 0, 0], node: undefined }],
-  labels: [],
+  labels: [{ id: 'certificate/cka', text: 'CKA issued', anchor: [0, 0, 0], priority: 3 }],
 };
 
 describe('objectCommand', () => {
@@ -69,7 +69,7 @@ describe('sceneObjects', () => {
       'node mastercontrol, 1 pods',
       'node oldjob, cordoned, 0 pods',
       'control plane component kube-apiserver',
-      'certificate cka',
+      'certificate CKA issued',
       'pod asktrace, Running, on mastercontrol',
       'pod later, Pending, unscheduled',
     ]);
