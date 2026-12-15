@@ -178,14 +178,14 @@ from `main` once #278 (Task 2b) merges, since it builds on the FailedScheduling 
 plane, or beside it on upright screens. At the concept's spot eight cubes hid mastercontrol's pods and ran
 off a phone's right edge. The 2D map shows the same grid.
 
-- [ ] **Step 1:** Overlay state: the count asked for, and a per-node queue of waiting replicas. TDD.
-- [ ] **Step 2:** Steps: queue on a full node, place the oldest when room frees (with the Scheduled
+- [x] **Step 1:** Overlay state: the count asked for, and a per-node queue of waiting replicas. TDD.
+- [x] **Step 2:** Steps: queue on a full node, place the oldest when room frees (with the Scheduled
       line), drop waiting pods first on scale down. TDD in `steps.test.ts`.
-- [ ] **Step 3:** Commands: `get pods`, `get deploy`, `describe pod`, `exec`; Break something and
+- [x] **Step 3:** Commands: `get pods`, `get deploy`, `describe pod`, `exec`; Break something and
       Self-heal skip waiting pods. TDD.
-- [ ] **Step 4:** Scene: the 4-per-row grid behind the scheduler, a cap of 8, the `+N pending` label.
+- [x] **Step 4:** Scene: the 4-per-row grid (placement above), a cap of 8, the `+N pending` label.
       `layout.test.ts`; check 320 to 2560.
-- [ ] **Step 5:** E2e at 1280 and axe, README, budgets.
+- [x] **Step 5:** E2e at 1280 and axe, README, budgets (game chunk re-baselined to 4022).
 
 ### Task 3: Low-fps fallback catches 1 fps and slower (#235)
 

@@ -14,7 +14,7 @@ the corner's `namespace: projects`, and ADR 0012. Task 2: #273 (b23325f6, closed
 `delete po --field-selector=status.phase=Failed` and heals crashed pods in crash order; `delete pod a b c`.
 Task 2b: #278 (d21a98ee, closed #274 to #277, #279, and #281): a FailedScheduling line per replica on a
 full node, Tab for configmaps, secrets, services, and `--replicas`, and `get secrets` no longer an egg.
-In progress: Task 2c (#280, Pending pods). Release PR #271 (0.8.0) stays open until Task 7. Issues #263 to #268 cover Tasks 4 to 7.
+In review: Task 2c (#280, Pending pods), its PR `feat(game): keep replicas that don't fit as pending pods`. Release PR #271 (0.8.0) stays open until Task 7. Issues #263 to #268 cover Tasks 4 to 7.
 
 **Stage 6 (Game layer): done and in production as v0.7.0** (#255 merged as 30eb3c3c, release PR #240
 merged as 6c75d995 on 2026-12-13). The sign-off (#255, #231) removed the `chaosMode` and `analytics`
@@ -46,7 +46,7 @@ flags, so the game and GoatCounter ship in production. Milestone closed 2026-12-
 
 ## Next steps
 
-1. Stage 7 (hardening, 0.8.0), per `plans/stage-7.md`: Task 2c (#280, Pending pods), then Task 3 (#235,
+1. Stage 7 (hardening, 0.8.0), per `plans/stage-7.md`: merge Task 2c (#280), then Task 3 (#235,
    low-fps fallback), Task 4 (privacy page, #134), Task 4b (#282, sohanpatil.dev), the audits, the content review, and the 0.8.0
    sign-off. Dependabot triage comes later.
 2. Stage 8: UI refresh (concept first, no feature changes), then Missions (9) and Incidents (10).
@@ -154,6 +154,11 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   Self-heal (#256): `chaos start` notes each crash in `lib/game/crashes.ts` (game state keeps phases,
   not when they changed), and the field selector heals in that order; one failing pod heals exactly as
   `delete pod` does. The chip deletes nothing on a healthy cluster, so `delete pod` e2e types it.
+  Pending pods (#280): `GameState.waiting` is the queue, oldest first; `withGame` moves those clones to
+  `unscheduled` with no `node`, so check `node`, not `cloneOf`, before treating a replica as running. In
+  `steps.ts` the `queue` step comes before `replicas`, or the clone flashes on the full node. The queue is
+  only ever non-empty while its node is full. `withClones` hands back the layout's own positions, and
+  Scene3D compares them by reference to know what moved. `WAITING` in `layout.ts` places the grid.
   Tab (#275 to #277): a flag already on the line is never offered again (`run.ts` `candidates`);
   a pod's configmaps, secrets, and services live in `commands/pod-objects.ts`, and outside a pod `run.ts`
   routes them to the interior chunk, which answers NotFound with an exec hint. `get secrets` is no
@@ -177,10 +182,10 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 - **Budget:** at the sign-off (#231): island 33466, startup 103331, plain/index.html 3553 (re-baselined
   to 3908 for the page view). Island 36120 (re-baselined in #228 for the badges); startup 110628 (measured 101195,
   startup was re-baselined: calling `play` brought in the sequencer; game code still goes in the lazy
-  chunk, nothing in `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 3619 (measured
-  3290 with Self-heal, re-baselined in #256; before that 2578 with the easter eggs, #229; island measured 33028 with their verb names;
+  chunk, nothing in `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 4022 (measured 3656 with
+  the queue, re-baselined in #280; 3290 with Self-heal, #256; before that 2578 with the easter eggs, #229; island measured 33028 with their verb names;
   GoatCounter, #230: island 33416 with its loader); 3D scene 160046 (measured
-  159022 with the clones, raised in #249 to measured plus 1 KB; design decision 2 allows about 3 KB in
+  159337 with the waiting grid, #280; 159022 with the clones, raised in #249 to measured plus 1 KB; design decision 2 allows about 3 KB in
   all, 1326 bytes of it used); 3D room 1180
   (measured 1076). Three.js classes the room uses count in the scene chunk, so it avoids new ones.
   One interior loader only (`registry.ts` `interior`): Vite adds preload bytes per call site. Scene-only
