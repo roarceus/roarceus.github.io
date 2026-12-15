@@ -83,8 +83,12 @@ describe('DetailPanel inside a pod', () => {
     setup();
     await run('describe pod asktrace');
     screen.getByRole('link', { name: 'Step inside' }).focus();
-    // `detail` is 0 for a click from the keyboard.
-    await click('Step inside');
+    // Firefox gives a link pressed with Enter a click count of 1, as a mouse click has.
+    const count = $terminal.get().entries.length;
+    fireEvent.click(screen.getByRole('link', { name: 'Step inside' }), { detail: 1 });
+    await waitFor(() => {
+      expect($terminal.get().entries.length).toBe(count + 1);
+    });
     await waitFor(() => {
       expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Details' }));
     });

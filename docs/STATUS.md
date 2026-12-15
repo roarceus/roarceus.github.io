@@ -207,7 +207,7 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 - **Accessibility (#264):** `$reducedMotion` is the system setting or the scene's Pause motion button
   (`$motionPaused`). `expectNoSeriousA11yViolations` fails on any WCAG A or AA rule; pass `targetSize` for
   2.5.8, which axe leaves off. `RunLink` moves focus to its box only after a keyboard press
-  (`event.detail` 0). At 400% zoom a 320px wide page counts as landscape. One tab that loads `/` about 25
+  (`:focus-visible`; `event.detail` 0 works for buttons, but not for links in Firefox). At 400% zoom a 320px wide page counts as landscape. One tab that loads `/` about 25
   times crashes headless Chromium, so an audit script needs a page per target.
 - **GoatCounter:** it shows a path of a slash, three dots, and a backtick that our pages never send (checked
   live on 2026-12-15: such a page counts as `/404`). Likely a bot; ignore it.
@@ -265,6 +265,9 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 
 - The dashboard's page view waits for the terminal island (`client:idle`), so a visit that leaves `/`
   before it hydrates isn't counted (#231, accepted).
+- "closes with the browser Back button" (`phone.spec.ts`, webkit-iphone-se-375) failed once on #289's first
+  run and passed on retry: the details window hadn't opened 5 s after Enter on a node. 40 local runs passed;
+  cause unknown.
 - Locally, WebKit's process rarely dies in no-JS tests (#176). Real iOS Safari is untested.
 - Dependabot reports 7 alerts on main (2026-12-10), not triaged yet. Alert 2 (critical, dev only) is
   cross-spawn; Renovate's #138 fixes it.

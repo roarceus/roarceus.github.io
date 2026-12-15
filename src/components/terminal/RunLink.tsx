@@ -25,8 +25,10 @@ export function RunLink({ run, base, source, className = 'link', leave = false, 
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     const link = event.currentTarget;
-    // A click from the keyboard has no pointer, so no click count.
-    const box = event.detail === 0 ? link.closest<HTMLElement>('[data-details], [role="log"]') : null;
+    // Pressed from the keyboard. The click count can't tell: Firefox counts Enter on a link as 1.
+    const box = link.matches(':focus-visible')
+      ? link.closest<HTMLElement>('[data-details], [role="log"]')
+      : null;
     void runCommand(run, source, { leave }).then(() => {
       // The result took the link's place: focus stays in its box instead of falling back to the page
       // (WCAG 2.4.3). The terminal only hides an older result, so a hidden link counts too. Focus the
