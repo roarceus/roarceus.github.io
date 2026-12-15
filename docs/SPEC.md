@@ -631,7 +631,7 @@ The project follows a full company-style lifecycle. Every phase below has an own
 
 ### Review and improve
 - **Stage sign-off:** at the end of each stage, a short demo summary (what shipped, screenshots, preview/production
-  links), plus a brief retrospective in `docs/STATUS.md`: what went well, what didn't, and what to change next stage.
+  links), plus a brief retrospective in the stage's plan, linked from `docs/STATUS.md`: what went well, what didn't, and what to change next stage.
 
 ### Launch (with Stage 7's release)
 - Privacy note page (analytics and contact form data handling), favicon and OG images verified, Google Search
