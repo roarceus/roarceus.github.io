@@ -4,7 +4,7 @@ _Last updated: 2026-12-14_
 
 ## Current stage
 
-**Stage 7 (Hardening, 0.8.0): Tasks 1 and 2 done; Task 2b in progress.** Design and plan approved
+**Stage 7 (Hardening, 0.8.0): Tasks 1, 2, and 2b done; Task 2c in progress.** Design and plan approved
 2026-12-13 and merged in #269 (0edb6b89, closed #262): [`plans/stage-7-design.md`](plans/stage-7-design.md),
 [`plans/stage-7.md`](plans/stage-7.md), run natively. Task 1 shipped in two PRs: #270 (9f4bf8af, closed
 #257 to #259): scale-down one replica at a time, `delete badges --all` and the badges link at every
@@ -12,9 +12,9 @@ percent, pod errors that keep you in the pod, and kubectl formats for `get secre
 #272 (1e7d11f1, closed #260 and #261): `get ns`, `describe namespace`, `get deploy`, `describe deploy`,
 the corner's `namespace: projects`, and ADR 0012. Task 2: #273 (b23325f6, closed #256): Self-heal runs
 `delete po --field-selector=status.phase=Failed` and heals crashed pods in crash order; `delete pod a b c`.
-In progress: Task 2b (draft PR), four bugs I found (#274 full node on scale, #275 configmap, secret, and service
-completion, #276 `--replicas` completion, #277 `--all` repeating), one PR. Release PR #271 (0.8.0) stays
-open until Task 7. Issues #263 to #268 cover Tasks 4 to 7.
+Task 2b: #278 (d21a98ee, closed #274 to #277, #279, and #281): a FailedScheduling line per replica on a
+full node, Tab for configmaps, secrets, services, and `--replicas`, and `get secrets` no longer an egg.
+In progress: Task 2c (#280, Pending pods). Release PR #271 (0.8.0) stays open until Task 7. Issues #263 to #268 cover Tasks 4 to 7.
 
 **Stage 6 (Game layer): done and in production as v0.7.0** (#255 merged as 30eb3c3c, release PR #240
 merged as 6c75d995 on 2026-12-13). The sign-off (#255, #231) removed the `chaosMode` and `analytics`
@@ -46,8 +46,8 @@ flags, so the game and GoatCounter ship in production. Milestone closed 2026-12-
 
 ## Next steps
 
-1. Stage 7 (hardening, 0.8.0), per `plans/stage-7.md`: Task 2b (#274 to #277, #279), then Task 2c (#280, Pending pods), then Task 3 (#235,
-   low-fps fallback), Task 4 (privacy page, #134), the audits, the content review, and the 0.8.0
+1. Stage 7 (hardening, 0.8.0), per `plans/stage-7.md`: Task 2c (#280, Pending pods), then Task 3 (#235,
+   low-fps fallback), Task 4 (privacy page, #134), Task 4b (#282, sohanpatil.dev), the audits, the content review, and the 0.8.0
    sign-off. Dependabot triage comes later.
 2. Stage 8: UI refresh (concept first, no feature changes), then Missions (9) and Incidents (10).
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123), link check (#134).
@@ -61,6 +61,10 @@ FailedScheduling line per replica that doesn't fit (#274, option A). Then those 
 Pending pods (#280): they queue per node, oldest first, and are placed when room frees; the scene
 shows at most 8 behind the scheduler (4 per row) plus a `+N pending` label. Only northeastern can
 overflow today (5 projects x 4 = 20 asked, 12 fit, so 8 wait). The design is in the issue.
+Two changes when I approved the plan: waiting pods stand on the open ground behind the control plane
+(beside it on upright screens), not at the concept's spot, where eight cubes hid mastercontrol's pods and
+ran off a phone's edge. The switch to `sohanpatil.dev` (bought 2026-12-14, DNS untouched) is Task 4b,
+before the audits, so they check the final address.
 
 ## Decisions (2026-12-12; the stage numbers here are superseded by 2026-12-14's)
 
