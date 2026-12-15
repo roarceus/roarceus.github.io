@@ -204,8 +204,8 @@ passes "hidden since the last frame" to its draw: by the first frame after the t
       motion; gaps of 1 to 3 s fall back; one 1 to 2 s stall among 60 fps frames does not; 30 fps holds;
       a hidden gap never counts, and 1 fps after showing again still falls back (Review Focus 5);
       reduced motion and idle frames never count. Run, implement, run.
-- [ ] **Step 2:** `scene3d.spec.ts` passes unchanged; scene budget holds or is re-baselined with a
-      reason; `pnpm check`, commit, draft PR.
+- [x] **Step 2:** `scene3d.spec.ts` passes unchanged; scene budget holds or is re-baselined with a
+      reason; `pnpm check`, commit, draft PR (#284, merged as 526d84b7).
 
 ### Task 4: Privacy page and launch code (#263, #134)
 
@@ -217,14 +217,18 @@ in the content config, Google's verification file in `public/` (if I have it); m
 `src/components/cluster/ContactManifest.tsx`, the dead link's content file (#134), README. Tests: the
 schema test, `ContactManifest.test.tsx`, a new `tests/e2e/privacy.spec.ts`, `a11y.spec.ts`.
 
-- [ ] **Step 1:** Check the copy's GoatCounter and Web3Forms sentences against both privacy pages;
-      note any difference for the PR.
+- [x] **Step 1:** Check the copy's GoatCounter and Web3Forms sentences against both privacy pages;
+      note any difference for the PR. Found 2026-12-14: our beacon sends only the path, so GoatCounter never
+      gets the screen size or the linking site; it keeps the address in memory for up to 8 hours and may
+      store a state or region. Web3Forms stores messages for up to three years and may pass the sender's
+      IP and email address to its spam filters. New wording waits for my approval.
 - [ ] **Step 2: Failing tests:** the schema accepts the entry and rejects one without sections; the
       contact forms show the privacy line with a link to `url('privacy/')`. Run, implement, run.
 - [ ] **Step 3: E2e:** the footer link from `/plain/`, a project page, an update, and `/contact/thanks/`
       opens `/privacy/`; no horizontal scroll at 320, 768, 1280, 2560; axe in `a11y.spec.ts`; the page is
       in the built sitemap.
-- [ ] **Step 4 (#134):** read the failing lychee output; use an archived copy, else keep the text and
+- [ ] **Step 4 (#134):** No link is dead (read 2026-12-14): Web3Forms' endpoint only takes POST (405) and
+      LeetCode refuses automated requests (403). Excluding them needs my OK. As first planned: read the failing lychee output; use an archived copy, else keep the text and
       drop the link; say which in the PR; run `scheduled.yml` by hand after merge.
 - [ ] **Step 5:** README, `pnpm check`, commit, draft PR (body lists any copy differences).
 
