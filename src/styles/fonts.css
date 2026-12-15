@@ -3,17 +3,17 @@
 
 /* Local fonts resized to match Inter and JetBrains Mono, so the text barely moves when the web fonts
    replace them (#286). size-adjust starts from our font's width over the local font's. Arial's was then
-   picked by measuring the shift on four pages at 50 widths: at 107.5% none passed 0.1, and 106% or 108%
-   did worse. The overrides are our font's ascent and descent divided by size-adjust. Other monospace
-   fonts (Menlo, Courier New) already match JetBrains Mono's width. Where none of these fonts exists,
-   the next font in the token is used as it is. */
+   picked by measuring the shift on four pages at 50 widths: at 106.5% the worst was 0.058, and 106%
+   and 107% came close to 0.1. The overrides are our font's ascent and descent divided by size-adjust.
+   Other monospace fonts (Menlo, Courier New) already match JetBrains Mono's width. Where none of these
+   fonts exists, the next font in the token is used as it is. */
 @font-face {
   font-family: 'Inter Fallback';
   font-weight: 100 500;
   src: local('Arial'), local('ArialMT'), local('Liberation Sans');
-  size-adjust: 107.5%;
-  ascent-override: 90.1%;
-  descent-override: 22.4%;
+  size-adjust: 106.5%;
+  ascent-override: 91%;
+  descent-override: 22.6%;
   line-gap-override: 0%;
 }
 

@@ -197,6 +197,8 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
 - **Fonts (#286):** Lighthouse keeps the best of three runs for layout shift, so one lucky run hides a real one.
   The e2e fixtures' fixed clock fakes `performance.getEntries` (always empty): use a `PerformanceObserver`.
   Chromium also counts inline text sliding sideways, so a shift doesn't always mean a line was added.
+  Use `max-w-reading` (41em) for text columns, not Tailwind's `max-w-prose`: that is 65ch, and `ch` changes
+  with the font, so the column resized at the swap (CI's Linux fonts caught it).
 - **Prettier:** it loops on a markdown list item whose inline code span breaks across two lines (each
   `--write` changes the indent back). Keep code spans on one line.
 - **Builds:** `dist` is production, dashboard included; `@dashboard` e2e needs `PUBLIC_ENABLED_FLAGS=fixtures`

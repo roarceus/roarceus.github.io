@@ -56,4 +56,22 @@ test.describe('font swap', () => {
       });
     }
   }
+
+  test('the text column keeps its width', async ({ page }) => {
+    const { promise: measured, resolve: release } = Promise.withResolvers<undefined>();
+    await page.route('**/*.woff2', async (route) => {
+      await measured;
+      await route.continue();
+    });
+    await page.goto('./privacy/', { waitUntil: 'domcontentloaded' });
+    const column = page.locator('main p.prose').first();
+    const fallback = await column.boundingBox();
+    release(undefined);
+    await expect
+      .poll(() => page.evaluate(() => document.fonts.check('16px "Inter Variable"')), { timeout: 10_000 })
+      .toBe(true);
+    const ours = await column.boundingBox();
+    expect(fallback?.width).toBeGreaterThan(0);
+    expect(ours?.width).toBe(fallback?.width);
+  });
 });
