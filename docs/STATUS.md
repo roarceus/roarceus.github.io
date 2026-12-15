@@ -24,8 +24,10 @@ fallback fonts to match ours. Task 4b: #288 (a57a3fb8, closed #282): the site mo
 https://sohanpatil.dev/ (ADR 0013), and `www` and the old address redirect with their paths kept. Release
 0.8.0 (#271, 62874867) followed on 2026-12-15; its smoke test, all 31 sitemap pages, a GoatCounter view, and a
 real contact message were checked on production. Only the social image is left of 4b (plan Step 6).
-In progress: Task 5 Step 1 (#264, accessibility audit) on `fix/stage-7-accessibility-audit`. Then #265,
-#266, the content review (#267), and the sign-off (#268); fixes ship as 0.8.x.
+Task 5 Step 1 (#264, accessibility audit) is in review on `fix/stage-7-accessibility-audit`: eight WCAG
+failures fixed, with the report and my NVDA and VoiceOver checklists in
+[`audits/accessibility.md`](audits/accessibility.md). Then #265, #266, the content review (#267), and the
+sign-off (#268); fixes ship as 0.8.x.
 
 **Stage 6 (Game layer): done and in production as v0.7.0** (#255 merged as 30eb3c3c, release PR #240
 merged as 6c75d995 on 2026-12-13). The sign-off (#255, #231) removed the `chaosMode` and `analytics`
@@ -87,6 +89,8 @@ cluster view" stage is gone, so Missions is Stage 8 (v1.1.0, milestone 10) and I
 (v1.2.0, milestone 11). SPEC §11 and the README follow; ADRs and old plans stay as written.
 
 ## Open questions
+
+Whether pods that don't match a skill filter may stay dimmed below 3:1 (`audits/accessibility.md`, #264).
 
 Which stage ships 1.0.0 (SPEC §11 `TODO(sohan)`): the UI refresh (Stage 8), or later.
 
@@ -200,6 +204,11 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   checks `CNAME`, the workflows, and the link checker against `site.url`, and looks for the old address in
   every file git tracks, so `git add` first. ESLint's `--fix` can turn a regex test into `includes()`, so
   rerun `pnpm check` after it.
+- **Accessibility (#264):** `$reducedMotion` is the system setting or the scene's Pause motion button
+  (`$motionPaused`). `expectNoSeriousA11yViolations` fails on any WCAG A or AA rule; pass `targetSize` for
+  2.5.8, which axe leaves off. `RunLink` moves focus to its box only after a keyboard press
+  (`event.detail` 0). At 400% zoom a 320px wide page counts as landscape. One tab that loads `/` about 25
+  times crashes headless Chromium, so an audit script needs a page per target.
 - **GoatCounter:** it shows a path of a slash, three dots, and a backtick that our pages never send (checked
   live on 2026-12-15: such a page counts as `/404`). Likely a bot; ignore it.
 - **Fonts (#286):** Lighthouse keeps the best of three runs for layout shift, so one lucky run hides a real one.
@@ -214,7 +223,7 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   folder before `pnpm check` (Prettier scans it).
 - **E2e:** conventions and flaky-test fixes live in `tests/e2e/CLAUDE.md`. Force 2D with the `webgl: false`
   fixture; deleting `WebGL2RenderingContext` alone still loads the scene.
-- **Budget:** with the privacy line (#263): island 35682, startup 105547, scene 159378. At the sign-off (#231): island 33466, startup 103331, plain/index.html 3553 (re-baselined
+- **Budget:** with the accessibility fixes (#264): island 35813, startup 105690, scene 159545. At the sign-off (#231): island 33466, startup 103331, plain/index.html 3553 (re-baselined
   to 3908 for the page view). Island 36120 (re-baselined in #228 for the badges); startup 110628 (measured 101195,
   startup was re-baselined: calling `play` brought in the sequencer; game code still goes in the lazy
   chunk, nothing in `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 4022 (measured 3656 with

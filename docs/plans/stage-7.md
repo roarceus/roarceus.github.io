@@ -270,9 +270,10 @@ untested), and one PR per audit with its batched fixes. Bar (design §9): every 
 budget or Lighthouse category under threshold, and every browser-only break of a flow or layout is
 fixed; cosmetic items are listed.
 
-- [ ] **Step 1 (#264):** axe matrix covers `/privacy/` and the new views; keyboard-only pass of every
+- [x] **Step 1 (#264):** axe matrix covers `/privacy/` and the new views; keyboard-only pass of every
       flow; NVDA with Chrome and Firefox; 200% zoom at 1280, reflow at 320; motion on and off; contrast
-      of every token pair. Report, fixes with tests, PR `fix(a11y): ...`.
+      of every token pair. Report, fixes with tests, PR `fix(a11y): ...`. NVDA and VoiceOver are
+      mine to run, with the checklists in the report.
 - [ ] **Step 2 (#265):** Lighthouse mobile on production for `/`, `/plain/`, one project, one update,
       `/privacy/`; bundle report against STATUS Budget. Report, fixes, PR `perf(perf): ...` (or report
       only, as `docs(docs): ...`, if nothing fails).
