@@ -317,10 +317,15 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const limits = hook ? window.__fpsWatch : {};
       const fps = limits && watchFps(onSlow, limits);
       let wasMoving = false;
-      const loop = startLoop((now) => {
+      const loop = startLoop((now, hidden) => {
         fps?.frame(
           now,
-          countsFrame({ moved: wasMoving, booted: bootTime >= BOOT_DONE, reduced: $reducedMotion.get() }),
+          countsFrame({
+            moved: wasMoving,
+            booted: bootTime >= BOOT_DONE,
+            reduced: $reducedMotion.get(),
+            hidden,
+          }),
         );
         const gliding = clock.step(now);
         const turning = roomMoves(now);

@@ -61,13 +61,13 @@ describe('watchFps', () => {
     expect(onLow).toHaveBeenCalledTimes(1);
   });
 
-  it('skips a gap over a second (a hidden tab), so it is no frame time', () => {
+  it('skips the gap a hidden tab leaves, so it is no frame time', () => {
     const onLow = vi.fn();
     const watch = watchFps(onLow, { below: 30, forMs: 3000 });
     let at = feed(watch, 0, 1000 / 60, 100);
     for (let i = 0; i < 5; i++) {
       at += 5000;
-      watch.frame(at, true);
+      watch.frame(at, false);
       at = feed(watch, at, 1000 / 60, 60);
     }
     expect(onLow).not.toHaveBeenCalled();
@@ -122,16 +122,98 @@ describe('watchFps', () => {
     feed(watch, 0, 400, 40);
     expect(onLow).toHaveBeenCalledTimes(1);
   });
+
+  it('falls back within 5 s at a steady 1 fps, even right after fast frames', () => {
+    for (const fast of [0, 600]) {
+      const onLow = vi.fn();
+      const watch = watchFps(onLow);
+      const at = feed(watch, 0, 1000 / 60, fast);
+      // The first frame has no gap before it.
+      if (fast === 0) watch.frame(0, true);
+      feed(watch, at, 1000, 5);
+      expect(onLow).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it.each([1000, 1500, 2000, 3000])('falls back when every gap is %i ms', (every) => {
+    const onLow = vi.fn();
+    const watch = watchFps(onLow);
+    watch.frame(0, true);
+    feed(watch, 0, every, 5);
+    expect(onLow).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [60, 1000],
+    [60, 2000],
+    [30, 1000],
+    [30, 2000],
+  ])('stays in 3D at %i fps with one stall of %i ms', (rate, stall) => {
+    const onLow = vi.fn();
+    const watch = watchFps(onLow);
+    let at = feed(watch, 0, 1000 / rate, 300);
+    at = feed(watch, at, stall, 1);
+    feed(watch, at, 1000 / rate, 300);
+    expect(onLow).not.toHaveBeenCalled();
+  });
+
+  it('stays in 3D after two stalls in a row among fast frames', () => {
+    const onLow = vi.fn();
+    const watch = watchFps(onLow);
+    let at = feed(watch, 0, 1000 / 60, 300);
+    at = feed(watch, at, 2000, 2);
+    feed(watch, at, 1000 / 60, 300);
+    expect(onLow).not.toHaveBeenCalled();
+  });
+
+  it('forgets earlier stalls once a fast frame comes between', () => {
+    const onLow = vi.fn();
+    const watch = watchFps(onLow);
+    let at = feed(watch, 0, 1000 / 60, 300);
+    for (let i = 0; i < 4; i++) {
+      at = feed(watch, at, 2000, 1);
+      at = feed(watch, at, 1000 / 60, 30);
+    }
+    expect(onLow).not.toHaveBeenCalled();
+  });
+
+  it('never counts a hidden gap among slow frames, and falls back once 1 fps goes on', () => {
+    const onLow = vi.fn();
+    const watch = watchFps(onLow);
+    watch.frame(0, true);
+    let at = feed(watch, 0, 1000, 3);
+    // Hidden for a minute: longer than the whole window.
+    at += 60_000;
+    watch.frame(at, false);
+    expect(onLow).not.toHaveBeenCalled();
+    feed(watch, at, 1000, 5);
+    expect(onLow).toHaveBeenCalledTimes(1);
+  });
+
+  it('adds up 1 fps motion that comes a frame or two at a time', () => {
+    const onLow = vi.fn();
+    const watch = watchFps(onLow);
+    let at = 0;
+    for (let burst = 0; burst < 3; burst++) {
+      at += 4300;
+      watch.frame(at, false);
+      at = feed(watch, at, 1000, 2);
+    }
+    expect(onLow).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('countsFrame', () => {
+  const moving = { moved: true, booted: true, reduced: false, hidden: false };
+
   it('counts a frame that follows motion after the boot', () => {
-    expect(countsFrame({ moved: true, booted: true, reduced: false })).toBe(true);
+    expect(countsFrame(moving)).toBe(true);
   });
 
-  it('never counts render on demand, the boot, or reduced motion', () => {
-    expect(countsFrame({ moved: false, booted: true, reduced: false })).toBe(false);
-    expect(countsFrame({ moved: true, booted: false, reduced: false })).toBe(false);
-    expect(countsFrame({ moved: true, booted: true, reduced: true })).toBe(false);
+  it('never counts render on demand, the boot, reduced motion, or a hidden tab', () => {
+    expect(countsFrame({ ...moving, moved: false })).toBe(false);
+    expect(countsFrame({ ...moving, booted: false })).toBe(false);
+    expect(countsFrame({ ...moving, reduced: true })).toBe(false);
+    expect(countsFrame({ ...moving, hidden: true })).toBe(false);
   });
 });

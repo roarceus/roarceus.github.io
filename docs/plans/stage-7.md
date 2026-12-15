@@ -185,20 +185,22 @@ off a phone's right edge. The 2D map shows the same grid.
       Self-heal skip waiting pods. TDD.
 - [x] **Step 4:** Scene: the 4-per-row grid (placement above), a cap of 8, the `+N pending` label.
       `layout.test.ts`; check 320 to 2560.
-- [x] **Step 5:** E2e at 1280 and axe, README, budgets (game chunk re-baselined to 4022).
+- [x] **Step 5:** E2e at 1280 and axe, README, budgets (game chunk re-baselined to 4022) (#283, merged as d801ea9e).
 
 ### Task 3: Low-fps fallback catches 1 fps and slower (#235)
 
 PR title: `perf(cluster): fall back from 3d at 1 fps or slower`. The issue's acceptance criteria and
 test approach stand; option 1 only (design §2).
 
-**Files:** modify `src/components/cluster/scene3d/fps.ts`; test `fps.test.ts`; a dated line in
-`docs/plans/stage-4-design.md` §10.
+**Files:** modify `src/components/cluster/scene3d/fps.ts`, `loop.ts`, and `Scene3D.tsx`; test
+`fps.test.ts` and `loop.test.ts`; a dated line in `docs/plans/stage-4-design.md` §10.
 
 **Interfaces:** `watchFps(onLow, { below, forMs })` keeps its signature; `countsFrame` gains the
-document's hidden state as an input instead of relying on `MAX_GAP`.
+document's hidden state as an input instead of relying on `MAX_GAP`. As approved 2026-12-14, the loop
+passes "hidden since the last frame" to its draw: by the first frame after the tab shows,
+`document.hidden` is already false.
 
-- [ ] **Step 1: Failing tests** feeding frame times: steady 1 fps falls back within about 5 s of
+- [x] **Step 1: Failing tests** feeding frame times: steady 1 fps falls back within about 5 s of
       motion; gaps of 1 to 3 s fall back; one 1 to 2 s stall among 60 fps frames does not; 30 fps holds;
       a hidden gap never counts, and 1 fps after showing again still falls back (Review Focus 5);
       reduced motion and idle frames never count. Run, implement, run.
