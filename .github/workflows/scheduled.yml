@@ -82,10 +82,11 @@ jobs:
           args: --config lychee.toml --root-dir ${{ github.workspace }}/dist --no-progress 'dist/**/*.html'
           fail: true
 
+      # `?count=off` keeps these runs out of GoatCounter (tests/static/production-counts.test.ts).
       - name: Lighthouse (production, mobile budgets)
         id: lighthouse
         continue-on-error: true
-        run: pnpm exec lhci autorun --collect.url=${{ env.SITE_URL }}
+        run: pnpm exec lhci autorun --collect.url=${{ env.SITE_URL }}?count=off
       - name: Upload Lighthouse reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

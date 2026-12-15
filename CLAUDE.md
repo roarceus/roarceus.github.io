@@ -71,7 +71,9 @@ Project state lives in files, not in conversation history or remembered context.
 - **While working:** tick plan checkboxes as tasks complete. Use subagents for broad exploration,
   research, or large diffs, and keep only conclusions in the main context.
 - **End of every session (or before `/compact`):** rewrite `docs/STATUS.md` (current stage, done, in progress,
-  next steps, open questions, known issues; keep it under ~60 lines) and update the plan file.
+  next steps, open questions, known issues; keep it under ~90 lines) and update the plan file.
+  A gotcha for one area goes in that folder's `CLAUDE.md`, and STATUS keeps only what applies everywhere.
+  History, past decisions, and retrospectives go in the stage's plan.
   These updates go in the current PR. Post-merge STATUS and plan updates go in the next PR's first
   commit; a separate `docs(docs): update status` PR only when no next PR is coming soon.
 - **Folder-specific conventions** go in a short nested `CLAUDE.md` in that folder (e.g. `src/lib/commands/`),
@@ -106,7 +108,7 @@ and all quality gates stay exactly as they are.
   8. Known issues and risks carried forward, or "none".
 
   Everything in the handoff must also be in STATUS.md, the plan, an ADR, or an issue: it summarizes and is
-  never the only place something is written (gotchas go in STATUS.md too). Point to files and sections
+  never the only place something is written (gotchas go in the folder's `CLAUDE.md`, or STATUS.md if they apply everywhere). Point to files and sections
   instead of copying large content.
 
 ## Skills and plugins
@@ -148,7 +150,7 @@ Use installed skills deliberately. At the start of each stage, say which skills 
   New dependencies need a reason in the PR (what it does, size, license, alternatives considered).
 - **Production problems:** rollback first (redeploy the previous tag via `release.yml`), then hotfix through a normal PR,
   then write a postmortem in `docs/postmortems/`.
-- **End of each stage:** sign-off summary (what shipped, screenshots, links) and a short retrospective in `docs/STATUS.md`.
+- **End of each stage:** sign-off summary (what shipped, screenshots, links) and a short retrospective in the stage's plan, linked from `docs/STATUS.md`.
 - Keep runbooks in `docs/runbooks/` accurate whenever a process they describe changes.
 
 ## README and CHANGELOG

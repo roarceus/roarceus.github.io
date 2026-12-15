@@ -274,9 +274,10 @@ fixed; cosmetic items are listed.
       flow; NVDA with Chrome and Firefox; 200% zoom at 1280, reflow at 320; motion on and off; contrast
       of every token pair. Report, fixes with tests, PR `fix(a11y): ...`. NVDA in Chrome
       passed; NVDA in Firefox and VoiceOver are still to run, with the checklists in the report.
-- [ ] **Step 2 (#265):** Lighthouse mobile on production for `/`, `/plain/`, one project, one update,
+- [x] **Step 2 (#265):** Lighthouse mobile on production for `/`, `/plain/`, one project, one update,
       `/privacy/`; bundle report against STATUS Budget. Report, fixes, PR `perf(perf): ...` (or report
-      only, as `docs(docs): ...`, if nothing fails).
+      only, as `docs(docs): ...`, if nothing fails). Report in `docs/audits/performance.md`: no site code
+      changed; `/` falls under 90 in some runs on a computer with a GPU, which I accepted as a known limit (2026-12-15).
 - [ ] **Step 3 (#266):** Chrome, Edge, Firefox, Playwright WebKit at 320, 768, 1280, 2560 with the
       flow checklist; I run the same checklist on my iPhone. Report, fixes with e2e, PR `fix(ui): ...`.
 
@@ -300,3 +301,52 @@ fixed; cosmetic items are listed.
 
 Task 1 (one PR, or two past 500 lines), Task 2, Task 2b, Task 2c, Task 3, Task 4, Task 4b, Task 5 (three PRs), Task 6, Task 7.
 Task 6 can run any time I'm available; it only touches content.
+
+## Shipped so far
+
+Moved from `docs/STATUS.md` in #265, as of 2026-12-15.
+
+**Stage 7 (Hardening): Tasks 1 to 4b done and live in 0.8.1; Task 5 (audits) in progress.** Design and plan approved
+2026-12-13 and merged in #269 (0edb6b89, closed #262): [`stage-7-design.md`](stage-7-design.md),
+[`stage-7.md`](stage-7.md), run natively. Task 1 shipped in two PRs: #270 (9f4bf8af, closed
+#257 to #259): scale-down one replica at a time, `delete badges --all` and the badges link at every
+percent, pod errors that keep you in the pod, and kubectl formats for `get secret`, `cm`, and `svc`;
+#272 (1e7d11f1, closed #260 and #261): `get ns`, `describe namespace`, `get deploy`, `describe deploy`,
+the corner's `namespace: projects`, and ADR 0012. Task 2: #273 (b23325f6, closed #256): Self-heal runs
+`delete po --field-selector=status.phase=Failed` and heals crashed pods in crash order; `delete pod a b c`.
+Task 2b: #278 (d21a98ee, closed #274 to #277, #279, and #281): a FailedScheduling line per replica on a
+full node, Tab for configmaps, secrets, services, and `--replicas`, and `get secrets` no longer an egg.
+Task 2c: #283 (d801ea9e, closed #280): replicas a full node can't hold queue as Pending pods, oldest
+first, and move in when room frees. Task 3: #284 (526d84b7, closed #235): the 3D scene falls back to the
+2D map at 1 fps or slower. Task 4: #285 (d52e4d2b, closed #263): `/privacy/`, linked from
+every footer and both contact forms; the weekly check passed by hand (run 49473758220) and closed #134.
+Then #287 (80ebc15a, closed #286; #285 had turned main's CI red):
+`/privacy/` shifted by 0.178 (budget 0.1) when the web fonts loaded, so `src/styles/fonts.css` sizes local
+fallback fonts to match ours. Task 4b: #288 (a57a3fb8, closed #282): the site moved to
+https://sohanpatil.dev/ (ADR 0013), and `www` and the old address redirect with their paths kept. Release
+0.8.0 (#271, 62874867) followed on 2026-12-15; its smoke test, all 31 sitemap pages, a GoatCounter view, and a
+real contact message were checked on production. Only the social image is left of 4b (plan Step 6).
+Task 5 Step 1: #289 (a9ecd55b, closed #264), the accessibility audit: eight WCAG failures fixed and a Pause
+motion button, with the report in [`audits/accessibility.md`](../audits/accessibility.md). NVDA passed in
+Chrome; NVDA in Firefox and VoiceOver haven't been run. Release 0.8.1 (#290, a6099f36) followed on
+2026-12-15: smoke passed, and the button was checked on production at 320, 768, and 1280. Step 2 (#265, the
+performance audit) is in progress. Then #266, the content review (#267), and the sign-off (#268); fixes ship
+as 0.8.x.
+
+## Decisions (2026-12-14)
+
+Moved from `docs/STATUS.md` in #265.
+
+Stage 7 releases 0.8.0 (release PR #271 as it is), not 1.0.0; the launch items stay in Stage 7. A new
+Stage 8 refreshes the main UI (a concept first, no feature changes), so Missions is Stage 9 (milestone 10) and Incidents Stage 10 (milestone 11). SPEC §11, the README, and the Stage 7 plan and design follow.
+Self-heal's chip shows `po` (one chip row at 1920). Full-node scale: kubectl's accepted scale plus a
+FailedScheduling line per replica that doesn't fit (#274, option A). Then those replicas stay as
+Pending pods (#280): they queue per node, oldest first, and are placed when room frees; the scene
+shows at most 8 behind the scheduler (4 per row) plus a `+N pending` label. Only northeastern can
+overflow today (5 projects x 4 = 20 asked, 12 fit, so 8 wait). The design is in the issue.
+Two changes when I approved the plan: waiting pods stand on the open ground behind the control plane
+(beside it on upright screens), not at the concept's spot, where eight cubes hid mastercontrol's pods and
+ran off a phone's edge. The switch to `sohanpatil.dev` (bought 2026-12-14, DNS untouched) is Task 4b,
+before the audits, so they check the final address. The repo keeps its name, `roarceus.github.io`:
+GitHub serves https://roarceus.github.io/ only from a repo with that name, so renaming it would break the
+old address's redirect.

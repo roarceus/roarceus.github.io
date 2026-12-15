@@ -38,3 +38,57 @@
   (`{ below, forMs }`); `{ below: 1000, forMs: 200 }` makes any motion after the boot fall back.
 - Screenshots: 1280x800 and 1024x700, scripts under `test-results/` (an e2e run wipes it); `addStyleTag`
   needs `bypassCSP: true`; software WebGL needs `--use-angle=swiftshader`.
+
+## Browser and tool quirks
+
+- WebKit doesn't focus a button on a mouse click: test focus moves with the keyboard (#205).
+- CI's headless Firefox has no WebGL2: a 3D e2e test skips when `getContext('webgl2')` is null (#219).
+  Check WebGL2 before resizing a loading page (CI Firefox hung in `setViewportSize`, #221).
+- `__scene3d` exists only in the fixtures build (#207):
+  scene checks are `@dashboard` tests.
+- Navigation timing entries came back empty under our fixtures: count loads in sessionStorage.
+  The e2e fixtures' fixed clock fakes `performance.getEntries` (always empty): use a `PerformanceObserver`.
+- Chromium also counts inline text sliding sideways, so a shift doesn't always mean a line was added.
+- Reading `pagereveal`'s `viewTransition` makes its promises observable: catch `ready` and `finished`.
+- The global reduced-motion rule clamps durations to 0.01ms, so tests
+  read "none" as under 1ms.
+- Force 2D with the `webgl: false`
+  fixture; deleting `WebGL2RenderingContext` alone still loads the scene.
+- The page axe matrix (#211, `a11y.spec.ts`) runs only in the `*-1280` projects and sets its own
+  viewports. A reload runs no page transition, so its motion-on pass checks pages as they load; on
+  `/` it skips the boot and runs a command so the fades run, then waits for every animation that ends
+  (endless ones excluded) before axe, so contrast is never read mid-fade. It reads project and update slugs from `dist/`.
+- `expectNoSeriousA11yViolations` fails on any WCAG A or AA rule; pass `targetSize` for
+  2.5.8, which axe leaves off. One tab that loads `/` about 25
+  times crashes headless Chromium, so an audit script needs a page per target.
+
+## Known flakes
+
+- A flake
+  that CI shows rarely reproduces here with `--repeat-each=40 --workers=8 --retries=0`: compare main the
+  same way before blaming a change. A CI-only flake can
+  be caught with a temporary CI step that repeats the test with `--retries=0` (#234).
+- On CI's WebKit, software 3D at 2560 holds the page so long that new CSS transitions stay pending
+  for 17 to 30 s (2D map: under 500 ms), so `settle()` waits up to 60 s (#233).
+- On CI's WebKit (no GPU), animation frames can stop arriving while the scene moves (#233, #235), so a
+  Playwright `click()` there can time out waiting for "stable": transitions' `leave()` presses Enter
+  instead (mid-glide flaked in 3 of 30 runs, two on #278). The pod room test (`scene3d.spec.ts:1150`,
+  leaves by a crumb) flaked in 3 of the same 30 runs, none on #278; not fixed yet.
+- "closes with the browser Back button" (`phone.spec.ts`, webkit-iphone-se-375) failed once on #289's first
+  run and passed on retry: the details window hadn't opened 5 s after Enter on a node. 40 local runs passed;
+  cause unknown.
+- On #253's CI, scene3d's "skips with the Skip boot button, and keyboard focus moves to the object
+  list" was flaky at webkit-1280 (passed on retry). Another dashboard WebKit flake: a known issue, not
+  worked on.
+- Transitions "mid-glide" failed all 3 tries once on CI webkit-1920 (#225; passed on rerun, never on
+  main). On #234's run, dashboard WebKit had 4 flaky (passed on retry): "mid-boot" at 1280 and 1920,
+  "mid-glide" at 1920, and scene3d's "adds one watch line every 400ms" at 1280. They may share #233's
+  cause (software 3D holding WebKit up); not investigated, and left as a known issue (2026-12-12).
+- CI's WebKit rarely reveals a page without its transition ("comes back" at 320 and "mid-boot" at
+  1280 retried once on #222). Locally under load: 2 of 360 here, 0 of 330 on main, same reveal timing;
+  none of #222's fades run then. Left as is (2026-12-09); relaxing the WebKit check is the fallback.
+  "comes back to /" was flaky once at webkit-1920 on #255's CI (passed 40 of 40 locally with
+  `--retries=0`), and again on #284's: 2 of the last 25 CI runs.
+- CI's WebKit can skip laying out a second `setViewportSize`, so e2e resizes once per page and polls
+  frame state (tests/e2e/CLAUDE.md).
+- Locally, WebKit's process rarely dies in no-JS tests (#176).

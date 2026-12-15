@@ -379,3 +379,45 @@ map, since software 3D on CI's WebKit can hold fades longer than Terminating las
 6a (Task 1, then Task 2), 6b (Task 3, then Task 4), 6c (Task 5), 6d (Task 6), 6e (Task 7, after the
 copy approval), 6f (Task 8, when the site code exists), 6g (Task 9). One PR per task; Task 1 splits into
 two PRs (overlay and sequencer; rendering and pill) if it passes about 500 lines.
+
+## Sign-off and retrospective
+
+Moved from `docs/STATUS.md` in #265 (Stage 7).
+
+**Stage 6 (Game layer): done and in production as v0.7.0** (#255 merged as 30eb3c3c, release PR #240
+merged as 6c75d995 on 2026-12-13). The sign-off (#255, #231) removed the `chaosMode` and `analytics`
+flags, so the game and GoatCounter ship in production. Milestone closed 2026-12-13. Plan: [`stage-6.md`](stage-6.md); design:
+[`stage-6-design.md`](stage-6-design.md);
+[milestone](https://github.com/roarceus/roarceus.github.io/milestone/7). Flags: `fixtures` only (off).
+
+- **Shipped (16 merged PRs, #232 to #254 except release PR #240, and this sign-off):** #232 design and
+  plan. Test and runner fixes outside the tasks: #234 (WebKit settle flake, #233), #237 (empty
+  `ubuntu.sources`, #236). 6a: #239 overlay, sequencer, ADR 0011 (#227); #242 game state in the scene
+  and 2D map (#238); #243 health pill, `__game`, `game.spec.ts` (#241); #245 and #246 `delete pod`
+  (#152, #244). 6b: #247 `chaos start` (#154); #248 `rollout restart` (#155). 6c: #250 and #251
+  `scale` (#153, #249). 6d: #252 badges and cluster explored (#228). 6e: #253 easter eggs (#229). 6f:
+  #254 GoatCounter (#230). 6g: this PR (#231): flags removed, `plain/index.html` budget re-baselined,
+  axe on `/` mid-sequence and after (320, 768, 1280; motion off and on), README and this file.
+- **Sign-off:** links: [milestone](https://github.com/roarceus/roarceus.github.io/milestone/7), release
+  PR #240, #255's preview (screenshots in its description). After the release (2026-12-13): the
+  Release workflow's deploy and production smoke (10 of 10) passed, and I saw the first real page view
+  and command at https://roarceus.goatcounter.com and checked `?count=off` in my browsers. Not verified: real iOS Safari, a slow GPU, 3D speed on a real phone.
+- **Retrospective:** the overlay (ADR 0011) paid off: one `$liveSnapshot` fed the terminal, panel,
+  both maps, and the scene, so every command after `delete pod` was mostly steps and lines. Splitting a
+  task in two PRs whenever it passed 500 lines (Tasks 1, 2, and 5) kept reviews small. The costs were
+  budgets (the island grew twice; one stray import of `layout.ts` cost 3.3 KB) and timing: sequences
+  under reduced motion, a hover caching pick targets, and pod sizes read from shrunk meshes each hid a
+  bug that only a test caught. Keeping the whole stage behind `chaosMode` let every PR merge without a
+  release, but it doubled each gate test (on and off); next stage, flag only what can sit half done. The
+  dashboard WebKit flakes are still open and go to Stage 7. Stage 5's sign-off and retrospective moved
+  to [`stage-5.md`](stage-5.md).
+
+## Decisions (2026-12-12; the stage numbers here are superseded by 2026-12-14's)
+
+2026-12-14's are in [`stage-7.md`](stage-7.md).
+
+Design §7's egg lines approved as drafted. The GoatCounter account exists, so 6f stays in Stage 6 (a
+per-browser opt-out is weighed in Task 8). #235 is for Stage 7; the dashboard WebKit flakes stay a
+known issue, not worked on. Milestones: Stages 4 and 5 closed, all named "Stage N: Name"; the "3D
+cluster view" stage is gone, so Missions is Stage 8 (v1.1.0, milestone 10) and Incidents Stage 9
+(v1.2.0, milestone 11). SPEC §11 and the README follow; ADRs and old plans stay as written.
