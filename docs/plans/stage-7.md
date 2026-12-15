@@ -277,7 +277,7 @@ fixed; cosmetic items are listed.
 - [x] **Step 2 (#265):** Lighthouse mobile on production for `/`, `/plain/`, one project, one update,
       `/privacy/`; bundle report against STATUS Budget. Report, fixes, PR `perf(perf): ...` (or report
       only, as `docs(docs): ...`, if nothing fails). Report in `docs/audits/performance.md`: no site code
-      changed; `/` falls under 90 in some runs on a computer with a GPU, which is mine to accept or not.
+      changed; `/` falls under 90 in some runs on a computer with a GPU, which I accepted as a known limit (2026-12-15).
 - [ ] **Step 3 (#266):** Chrome, Edge, Firefox, Playwright WebKit at 320, 768, 1280, 2560 with the
       flow checklist; I run the same checklist on my iPhone. Report, fixes with e2e, PR `fix(ui): ...`.
 

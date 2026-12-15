@@ -19,9 +19,6 @@ _Last updated: 2026-12-15_
 
 ## Open questions
 
-Whether to accept that `/` scores under 90 in some Lighthouse runs on a computer with a GPU
-(`audits/performance.md`, #265): Chrome's own pipeline compile holds up the 3D scene's start.
-
 Whether pods that don't match a skill filter may stay dimmed below 3:1 (`audits/accessibility.md`, #264).
 
 Which stage ships 1.0.0 (SPEC §11 `TODO(sohan)`): the UI refresh (Stage 8), or later.
@@ -75,6 +72,8 @@ only what applies everywhere goes below.
 
 ## Known issues
 
+- `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
+  the 3D scene's start. Accepted on 2026-12-15 (`audits/performance.md`, #265).
 - Test flakes: `tests/e2e/CLAUDE.md`.
 - Tight budgets (as of #265): island 35823 of 36120, 3D scene 159548 of 160046, startup 105688 of 110628.
 - https://roarceus.github.io/portfolio/ answers 404 (seen 2026-12-14) though its repo's Pages says built. The

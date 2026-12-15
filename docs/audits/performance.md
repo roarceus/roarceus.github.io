@@ -7,7 +7,7 @@ practices, and SEO, layout shift at most 0.1, and every bundle under its budget.
 **Result:** four of the five pages pass, and so does every bundle. `/` passes on CI but not reliably on a
 computer with a GPU: its median there was 99 in one set of runs and 86 in the next. The cause is Chrome
 compiling its own painting code in a fresh profile, not the site's code, so nothing in the site was changed.
-**Whether to accept that is my call to confirm** ([below](#the-home-page-with-a-gpu)).
+I accepted that as a known limit on 2026-12-15 ([why](#the-home-page-with-a-gpu)).
 
 ## What was checked
 
