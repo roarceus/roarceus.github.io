@@ -590,4 +590,37 @@ describe('connectScene clones (#249)', () => {
     clone(link);
     expect(link.state().selected).toBe('pod:api-r2');
   });
+
+  it('slides a clone to a new place, and puts it there at once under reduced motion (#280)', () => {
+    const { link } = setup({ pending: false });
+    const mesh = clone(link);
+    link.step(0, true);
+    link.move('api-r2', [10, 2, -4]);
+    link.step(50, false);
+    expect(link.step(100, false)).toBe(true);
+    expect(mesh.position.x).toBeGreaterThan(0);
+    expect(mesh.position.x).toBeLessThan(10);
+    for (let now = 150; now < 4000; now += 50) link.step(now, false);
+    expect(mesh.position.toArray()).toEqual([10, 2, -4]);
+    expect(link.step(4050, false)).toBe(false);
+    link.move('api-r2', [0, 1, 0]);
+    link.step(4100, true);
+    expect(mesh.position.toArray()).toEqual([0, 1, 0]);
+    link.move('nothing', [0, 0, 0]);
+  });
+
+  it("floats a waiting clone, and leaves its pod's node unlit while it's selected (#280)", () => {
+    const { game, selection, link, node } = setup({ pending: false });
+    const bare = bodyOf(node('acme').children[0] as Mesh);
+    game.set({ pods: {}, replicas: { api: 2 }, waiting: ['api-r2'] });
+    clone(link);
+    selection.set({ kind: 'pod', name: 'api-r2' });
+    expect(bodyOf(node('acme').children[0] as Mesh)).toBe(bare);
+    for (let now = 0; now < 3000; now += 50) link.step(now, false);
+    // It bobs like any pod with no node, so the scene keeps drawing.
+    expect(link.step(3000, false)).toBe(true);
+    // Placed: its node lights up as for any selected pod.
+    game.set({ pods: {}, replicas: { api: 2 }, waiting: [] });
+    expect(hex(bodyOf(node('acme').children[0] as Mesh).color)).toBe(SELECTED);
+  });
 });

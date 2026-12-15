@@ -2,7 +2,7 @@ import { COMPONENTS } from '@/lib/commands/kube-system';
 import type { PodPhase } from '@/lib/content/cluster';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 
-import { NODE_PODS, type ClonePlaces } from './clones';
+import { NODE_PODS, WAITING_SHOWN, waitingText, type ClonePlaces } from './clones';
 
 /**
  * Where everything in the cluster sits (design doc stage-4 §5): pure math shared by the 2D map and the 3D
@@ -40,6 +40,9 @@ export interface SceneLayout {
     /** A game clone's pod (#249): `withClones` adds them. */
     cloneOf?: string;
   }[];
+  /** Where pods with no node stand, the next one to be placed first (#280), and the name of the place. */
+  waiting: Vec3[];
+  waitingLabel: Vec3;
   /** `node` is where an achievement was earned; certificates sit on the control plane. */
   markers: { kind: 'certificate' | 'achievement'; id: string; position: Vec3; node: string | undefined }[];
   /** Priority: 0 selection (set at runtime), 1 nodes, 2 pods, 3 components and markers. */
@@ -100,11 +103,16 @@ const SPOTS: Record<Arrangement, Record<'live' | 'personal' | 'past', readonly S
 const SPOT_GAP = 1.5;
 /** The back left corner, where no component hides it from the home view. */
 const CONTROL_PLANE_KUBELET: Vec3 = [-3.5, 0.6, -2];
-/** The first unscheduled pod and the step to the next: the concept's, or beside the upright control plane. */
-const UNSCHEDULED = {
-  wide: { at: [5.2, 3.2, -4.8], step: [1.5, -0.4] },
-  upright: { at: [6.2, 3.2, 0.6], step: [1.5, -0.4] },
+/**
+ * Pods with no node float in rows of 4 on open ground (#280): behind the control plane, or beside it on an
+ * upright phone. Not at the concept's spot by the scheduler, which is over the back right platform: two
+ * rows there hid its pods. `at` is the front left pod, `step` the next one across and the next row back.
+ */
+const WAITING = {
+  wide: { at: [-2.1, 1.9, -6.8], step: [1.4, -2.3], label: [0, 3.6, -9.6] },
+  upright: { at: [5.3, 1.6, 0.2], step: [1.2, -1.7], label: [7.1, 1, 2.5] },
 } as const;
+const WAITING_ROW = 4;
 /** The rings: the most recent node to the right and behind, past eras to the left. */
 const FIRST_ANGLE = -50;
 const CORDONED_ANGLE = -165;
@@ -296,7 +304,27 @@ function onRings(plates: Plate[]): Placed[] {
   ];
 }
 
+/** A pod's name, floating over it. */
+const podLabel = (slug: string, [x, y, z]: Vec3, size: number): SceneLayout['labels'][number] => ({
+  id: `pod/${slug}`,
+  text: slug,
+  anchor: vec(x, y + size, z),
+  priority: 2,
+});
+
+/** The name of the place where `count` pods wait. */
+const rowLabel = (
+  { waitingLabel }: Pick<SceneLayout, 'waitingLabel'>,
+  count: number,
+): SceneLayout['labels'][number] => ({
+  id: 'unscheduled',
+  text: waitingText(count),
+  anchor: waitingLabel,
+  priority: 1,
+});
+
 export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement = 'wide'): SceneLayout {
+  const { at, step, label: waitingLabel } = WAITING[arrangement];
   const plates = snapshot.nodes.map((node) => ({ node, ...platform(node.pods.length, node.cordoned) }));
   const placed = onSpots(plates, arrangement) ?? onRings(plates);
 
@@ -309,6 +337,10 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement 
       components: [],
     },
     pods: [],
+    waiting: Array.from({ length: WAITING_SHOWN }, (_, i) =>
+      vec(at[0] + (i % WAITING_ROW) * step[0], at[1], at[2] + Math.floor(i / WAITING_ROW) * step[1]),
+    ),
+    waitingLabel,
     markers: [],
     labels: [
       {
@@ -351,12 +383,7 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement 
         phase: pod.phase,
         faded: node.cordoned,
       });
-      layout.labels.push({
-        id: `pod/${pod.slug}`,
-        text: pod.slug,
-        anchor: vec(x + dx, position[1] + size, z + dz),
-        priority: 2,
-      });
+      layout.labels.push(podLabel(pod.slug, position, size));
     });
   }
 
@@ -374,28 +401,14 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement 
     });
   }
 
-  // Pending pods float in a row behind the scheduler, waiting for a node.
-  const [ux, uy, uz] = UNSCHEDULED[arrangement].at;
-  const [dx, dz] = UNSCHEDULED[arrangement].step;
-  snapshot.unscheduled.forEach((pod, i) => {
-    const position = vec(ux + i * dx, uy, uz + i * dz);
+  // Pending pods wait for a node; the game's waiting replicas join them (`withClones`).
+  layout.waiting.forEach((position, i) => {
+    const pod = snapshot.unscheduled[i];
+    if (!pod) return;
     layout.pods.push({ slug: pod.slug, node: undefined, position, size: 1, phase: pod.phase, faded: false });
-    layout.labels.push({
-      id: `pod/${pod.slug}`,
-      text: pod.slug,
-      anchor: vec(position[0], 4.2, position[2]),
-      priority: 2,
-    });
+    layout.labels.push(podLabel(pod.slug, position, 1));
   });
-  if (snapshot.unscheduled.length > 0) {
-    const middle = (snapshot.unscheduled.length - 1) / 2;
-    layout.labels.push({
-      id: 'unscheduled',
-      text: 'unscheduled',
-      anchor: vec(ux + middle * dx, 4.6, uz + middle * dz),
-      priority: 1,
-    });
-  }
+  if (snapshot.unscheduled.length > 0) layout.labels.push(rowLabel(layout, snapshot.unscheduled.length));
 
   // Certificates: badges along the control plane rim, front right (cert-manager style).
   snapshot.certifications.forEach((cert, i) => {
@@ -441,29 +454,29 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement 
 
 /**
  * The layout with the game's clones (stage-6 #249): each on its node's slot (`cloneSlots`), after its
- * pod and the clones before it, with its pod's size and looks and a label like its pod's. The 3D scene
- * draws from it; the static layout never changes, so no pod moves.
+ * pod and the clones before it, with its pod's size and looks and a label like its pod's. One waiting for
+ * room stands with the `unscheduled` pods instead, Pending (#280); that's how many there are in all. The
+ * 3D scene draws from it; the static layout never changes, so no pod moves.
  */
-export function withClones(layout: SceneLayout, places: ClonePlaces): SceneLayout {
+export function withClones(layout: SceneLayout, places: ClonePlaces, unscheduled = 0): SceneLayout {
   if (places.size === 0) return layout;
-  const labels = [...layout.labels];
+  const labels = layout.labels.filter(({ id }) => unscheduled === 0 || id !== 'unscheduled');
   const pods = layout.pods.flatMap((pod) => [
     pod,
     ...[...places]
       .filter(([, place]) => place.cloneOf === pod.slug)
       .sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }))
       .flatMap(([slug, { node, slot }]) => {
-        const at = layout.nodes.find((each) => each.name === node)?.slots[slot];
-        if (!at) return [];
-        labels.push({
-          id: `pod/${slug}`,
-          text: slug,
-          anchor: vec(at[0], at[1] + pod.size, at[2]),
-          priority: 2,
-        });
-        return [{ ...pod, slug, cloneOf: pod.slug, position: at }];
+        const spots =
+          node === undefined ? layout.waiting : layout.nodes.find((each) => each.name === node)?.slots;
+        const position = spots?.[slot];
+        if (!position) return [];
+        labels.push(podLabel(slug, position, pod.size));
+        const clone = { ...pod, slug, cloneOf: pod.slug, position };
+        return [node === undefined ? { ...clone, node, phase: 'Pending' as const } : clone];
       }),
   ]);
+  if (unscheduled > 0) labels.push(rowLabel(layout, unscheduled));
   return { ...layout, pods, labels };
 }
 

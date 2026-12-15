@@ -98,12 +98,19 @@ function apply(step: Exclude<Step, { kind: 'wait' | 'select' }>, entryId?: numbe
       // Clones are `<slug>-r<i>` (overlay.ts), and no content slug takes that shape. Clones scaled away leave no state behind, so one scaled back starts fresh.
       const game = $game.get();
       const clone = `${step.slug}-r`;
-      const pods = Object.fromEntries(
-        Object.entries(game.pods).filter(
-          ([slug]) => !(slug.startsWith(clone) && Number(slug.slice(clone.length)) > step.count),
-        ),
-      );
-      $game.set({ pods, replicas: { ...game.replicas, [step.slug]: step.count } });
+      const stays = (slug: string) =>
+        !(slug.startsWith(clone) && Number(slug.slice(clone.length)) > step.count);
+      $game.set({
+        pods: Object.fromEntries(Object.entries(game.pods).filter(([slug]) => stays(slug))),
+        replicas: { ...game.replicas, [step.slug]: step.count },
+        waiting: game.waiting?.filter(stays),
+      });
+      return;
+    }
+    case 'queue': {
+      const game = $game.get();
+      const others = (game.waiting ?? []).filter((slug) => slug !== step.slug);
+      $game.set({ ...game, waiting: step.waiting ? [...others, step.slug] : others });
       return;
     }
     case 'route':

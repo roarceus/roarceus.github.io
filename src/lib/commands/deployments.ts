@@ -8,8 +8,9 @@ import type { ClusterSnapshot } from '@/lib/content/snapshot';
 
 type Project = ClusterSnapshot['projects'][number];
 
-/** Phases the game holds a pod down in (ADR 0011): READY 0/1, as the concept prints in CrashLoopBackOff. */
+/** Phases a pod isn't up in: Pending (#280), and the game's (ADR 0011), as the concept prints in CrashLoopBackOff. */
 export const NOT_READY: ReadonlySet<PodPhase> = new Set<PodPhase>([
+  'Pending',
   'ContainerCreating',
   'Terminating',
   'CrashLoopBackOff',
@@ -17,7 +18,10 @@ export const NOT_READY: ReadonlySet<PodPhase> = new Set<PodPhase>([
 
 interface Deployment {
   project: Project;
-  /** Every replica that exists, Terminating ones included until they're gone (UP-TO-DATE, design §9). */
+  /**
+   * Every replica asked for (UP-TO-DATE, design §9): Terminating ones until they're gone, and those
+   * waiting for room (#280).
+   */
   replicas: number;
   /** The replicas that are up (READY and AVAILABLE). */
   ready: number;

@@ -316,7 +316,7 @@ view in the panel, and a real command.
   `cluster: false`: they appear as faded, cordoned nodes at the edge (`Ready,SchedulingDisabled`), with
   their projects on them. A built-in `personal` node (`role=personal`) holds side projects.
 - **Pods** = projects, scheduled on the node where they were built. Pod status mirrors project status.
-  Only planned projects have no node: they wait as Pending pods next to the scheduler ("unscheduled"), and
+  Only planned projects have no node: they wait as Pending pods behind the control plane ("unscheduled"), and
   `describe` shows them on `Node: <none>`.
 - **Inside a pod** (`kubectl exec -it <pod> -- sh`): the container (name, purpose), a ConfigMap (the tech
   stack), a Secret (the project write-up, base64 until decoded), a Service (links as ports), and Events
@@ -387,6 +387,7 @@ As in the concept (inventory §6), behind `chaosMode` until it ships:
 - **Chaos:** the `Break something` chip (`chaos start`) puts a random pod in `CrashLoopBackOff`; the health
   pill turns red; `rollout restart deploy/<slug>` fixes it.
 - **Scale:** `scale deploy/<slug> --replicas=1..4` adds or removes replica pods on the same node.
+  A node holds 12 pods; a replica that doesn't fit waits as `Pending`, and the oldest is placed when room frees.
 - **Badges:** unlock for exploring (first command, viewed all nodes, survived chaos, found an easter egg). Show "cluster explored: N%". Persist in `localStorage` (wrapped in try/catch).
 - **Easter eggs:** `sudo` (polite refusal), `rm -rf /` (admission webhook denies it), `vim` (the exit joke), `k9s`, `whoami`.
 - Keep the humor light. The content is the point; the game is the garnish.

@@ -80,6 +80,18 @@ describe('chaos', () => {
     ]);
   });
 
+  it('never breaks a replica waiting for room (#280)', () => {
+    const live = withGame(SNAPSHOT, {
+      pods: {
+        asktrace: { phase: 'CrashLoopBackOff', size: 1 },
+        'deployment-gating-bot': { phase: 'CrashLoopBackOff', size: 1 },
+      },
+      replicas: { asktrace: 2 },
+      waiting: ['asktrace-r2'],
+    });
+    expect(run('kubectl chaos start', live).kind).toBe('error');
+  });
+
   it('changes nothing when every pod is already failing', () => {
     const live = withGame(SNAPSHOT, {
       ...emptyGame(),

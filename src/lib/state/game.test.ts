@@ -94,6 +94,27 @@ describe('play', () => {
     expect(Object.keys($game.get().pods)).toEqual(['asktrace-r2', 'asktrace']);
   });
 
+  it('queues a replica and takes it off the queue, oldest first (#280)', async () => {
+    await play([
+      { kind: 'queue', slug: 'asktrace-r3', waiting: true },
+      { kind: 'queue', slug: 'asktrace-r4', waiting: true },
+      { kind: 'replicas', slug: 'asktrace', count: 4 },
+    ]);
+    expect($game.get().waiting).toEqual(['asktrace-r3', 'asktrace-r4']);
+    await play([{ kind: 'queue', slug: 'asktrace-r3', waiting: false }]);
+    expect($game.get().waiting).toEqual(['asktrace-r4']);
+  });
+
+  it('takes a replica scaled away off the queue (#280)', async () => {
+    await play([
+      { kind: 'queue', slug: 'asktrace-r2', waiting: true },
+      { kind: 'queue', slug: 'asktrace-r3', waiting: true },
+      { kind: 'replicas', slug: 'asktrace', count: 3 },
+      { kind: 'replicas', slug: 'asktrace', count: 2 },
+    ]);
+    expect($game.get().waiting).toEqual(['asktrace-r2']);
+  });
+
   it('sends routes to the scene', async () => {
     const route = { dots: [], pulses: [{ key: 'pod:asktrace', after: 0 }] };
     await play([{ kind: 'route', route }]);

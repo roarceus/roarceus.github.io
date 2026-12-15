@@ -30,9 +30,31 @@ describe('cloneSlots', () => {
     ]);
   });
 
-  it('places nothing without clones, and no clone of a pod waiting for a node', () => {
-    expect(cloneSlots(live([pod('a'), pod('b')])).size).toBe(0);
-    expect(cloneSlots(live([pod('a')], [pod('h'), pod('h-r2', 'h')])).size).toBe(0);
+  it('places nothing without clones', () => {
+    expect(cloneSlots(live([pod('a'), pod('b')], [pod('h')])).size).toBe(0);
+  });
+
+  it('gives a waiting clone its place in the queue, after the projects with no node (#280)', () => {
+    const slots = cloneSlots(live([pod('a')], [pod('h'), pod('a-r3', 'a'), pod('a-r4', 'a')]));
+    expect([...slots]).toEqual([
+      ['a-r3', { node: undefined, slot: 1, cloneOf: 'a' }],
+      ['a-r4', { node: undefined, slot: 2, cloneOf: 'a' }],
+    ]);
+  });
+
+  it('shows only the first 8 that wait (#280)', () => {
+    const queue = Array.from({ length: 10 }, (_, i) => pod(`a-r${String(i + 2)}`, 'a'));
+    const slots = cloneSlots(live([pod('a')], queue));
+    expect(slots.size).toBe(8);
+    expect(slots.has('a-r10')).toBe(false);
+  });
+
+  it('moves the queue up, and a placed clone to the free slot on its node (#280)', () => {
+    const queue = [pod('a-r2', 'a'), pod('a-r3', 'a')];
+    const first = cloneSlots(live([pod('a')], queue));
+    const then = cloneSlots(live([pod('a'), pod('a-r2', 'a')], queue.slice(1)), first);
+    expect(then.get('a-r2')).toEqual({ node: 'work', slot: 1, cloneOf: 'a' });
+    expect(then.get('a-r3')).toEqual({ node: undefined, slot: 0, cloneOf: 'a' });
   });
 
   it('keeps a placed clone on its slot, and gives a new one the lowest free slot', () => {

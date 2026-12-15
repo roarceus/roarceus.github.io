@@ -8,6 +8,7 @@
 // the terminal is inside, drawn in place of the cluster.
 import { plainHref } from '@/lib/commands/fallback';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
+import { waitingText } from '@/lib/scene/clones';
 import { sceneLayout, type Arrangement, type Vec3 } from '@/lib/scene/layout';
 import { sceneObjects } from '@/lib/scene/objects';
 import { roomParts } from '@/lib/scene/room';
@@ -71,6 +72,12 @@ const link = (key: string, hint = '') => {
   const label = hint === '' ? object?.label : object?.label.replace(', ', `, ${hint}, `);
   return { href: plainHref(run, base), 'data-run': run, 'data-object': key, 'aria-label': label };
 };
+const spots = (list: Vec3[]) =>
+  list
+    .map(at)
+    .map(({ x, y }) => `${String(x)},${String(y)}`)
+    .join(' ');
+const waitingName = at(layout.waitingLabel);
 const podY = (size: number) => size * 0.75;
 const short = (name: string) => name.replace(/-control-plane$/, '');
 
@@ -109,6 +116,7 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
   data-cluster-map={arrangement}
   viewBox={viewBox}
   data-view={viewBox}
+  data-waiting={spots(layout.waiting)}
   preserveAspectRatio="xMidYMid meet"
   role="group"
   aria-label="Nodes, pods, and the control plane"
@@ -132,12 +140,7 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
       <a
         {...link(`node:${node.name}`, node.cordoned ? 'SchedulingDisabled' : '')}
         class:list={['node', { cordoned: node.cordoned }]}
-        data-slots={node.slots
-          .map((slot) => {
-            const spot = at(slot);
-            return `${String(spot.x)},${String(spot.y)}`;
-          })
-          .join(' ')}
+        data-slots={spots(node.slots)}
       >
         <polygon class="platform" points={hex(node.position, node.radius)} />
         <polygon class="kubelet" points={hex(node.kubelet, 0.35)} />
@@ -209,6 +212,18 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
       </a>
     );
   })}
+
+  {/* Over the pods with no node; map-sync fills it as replicas wait for room (#280). */}
+  <text
+    class="hint"
+    x={waitingName.x}
+    y={waitingName.y}
+    text-anchor="middle"
+    aria-hidden="true"
+    data-waiting-label
+  >
+    {snapshot.unscheduled.length > 0 ? waitingText(snapshot.unscheduled.length) : ''}
+  </text>
 
   {layout.pods.map((pod) => {
     const project = projects.get(pod.slug);

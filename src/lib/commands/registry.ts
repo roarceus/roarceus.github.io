@@ -105,11 +105,23 @@ const getWithBadges: Command = {
   ],
 };
 
+/** `describe`, plus why a replica waits for room (#280), which loads the game chunk. */
+const describeWithEvents: Command = {
+  ...describe,
+  run: async (cmd: ParsedCommand, ctx: DataContext) => {
+    const result = await describe.run(cmd, ctx);
+    if (result.kind !== 'detail' || result.target.kind !== 'pod') return result;
+    const { name } = result.target;
+    if (!ctx.snapshot.unscheduled.some(({ slug, cloneOf }) => slug === name && cloneOf)) return result;
+    return { ...result, lines: [...result.lines, ...(await game()).pendingEvents(ctx.snapshot, name)] };
+  },
+};
+
 /** Every command by verb (SPEC §7). */
 export const registry: ReadonlyMap<string, Command> = new Map(
   [
     getWithBadges,
-    describe,
+    describeWithEvents,
     top,
     logs,
     apply,

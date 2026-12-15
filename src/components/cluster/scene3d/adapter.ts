@@ -3,6 +3,7 @@ import { LineBasicMaterial, LineDashedMaterial, LineSegments, Mesh, MeshStandard
 import type { Selection } from '@/lib/commands/types';
 import type { PodPhase } from '@/lib/content/cluster';
 import type { GameState } from '@/lib/game/overlay';
+import type { Vec3 } from '@/lib/scene/layout';
 import { podBobs, podOffset } from '@/lib/scene/motion';
 import { $game } from '@/lib/state/game';
 import { $sceneFilter } from '@/lib/state/scene';
@@ -46,6 +47,8 @@ interface Target {
   home: Material;
   /** A pod's size now, eased toward the game's, as a share of its own scale. */
   size: number;
+  /** Where a clone slides to (#280), until it's there. */
+  to?: Vec3 | undefined;
 }
 
 interface Stores {
@@ -90,6 +93,8 @@ export interface SceneLink {
    * unless `grow` is false (a rebuilt scene, where it was already there).
    */
   add: (slug: string, body: Mesh, cloneOf: string, grow?: boolean) => void;
+  /** Slides a clone to `to` (#280): up the queue, or from it to its node. */
+  move: (slug: string, to: Vec3) => void;
   /** Forgets a clone the game removed; the caller takes its mesh out of the scene. */
   remove: (slug: string) => void;
   /** Puts every pod at its height for a frame's time; returns whether one keeps moving. */
@@ -157,6 +162,7 @@ export function connectScene(
   let dimmed = new Set<string>();
   let lit = new Set<string>();
   let pods: GameState['pods'] = {};
+  let waiting: readonly string[] = [];
   let last: number | undefined;
   /** Each clone's pod, whose node and skills it shares. */
   const origins = new Map<string, string>();
@@ -238,9 +244,12 @@ export function connectScene(
     target.body.castShadow = target.base.castShadow && !dim;
   }
 
+  /** The node a pod runs on; a clone waiting for room has none. */
+  const runsOn = (slug: string) => (waiting.includes(slug) ? undefined : podNodes.get(own(slug)));
+
   /** The key of the node a pod key runs on. */
   function nodeOf(key: string | undefined): string | undefined {
-    const node = key?.startsWith('pod:') ? podNodes.get(own(key.slice('pod:'.length))) : undefined;
+    const node = key?.startsWith('pod:') ? runsOn(key.slice('pod:'.length)) : undefined;
     return node === undefined ? undefined : `node:${node}`;
   }
 
@@ -280,6 +289,10 @@ export function connectScene(
   /** A pod takes its game phase's material, or its own once the game lets it go. */
   const play = (state: GameState) => {
     pods = state.pods;
+    const node = nodeOf(selected);
+    waiting = state.waiting ?? [];
+    // A selected clone that got its node lights it up.
+    if (nodeOf(selected) !== node) repaint(selected);
     for (const [key, target] of all) {
       if (target.kind !== 'pod') continue;
       const slug = key.slice('pod:'.length);
@@ -315,6 +328,11 @@ export function connectScene(
       select(stores.selection.get());
       filter(stores.filter.get());
       play(game.get());
+    },
+    move: (slug, to) => {
+      const clone = all.get(`pod:${slug}`);
+      if (clone) clone.to = to;
+      invalidate();
     },
     remove: (slug) => {
       const key = `pod:${slug}`;
@@ -352,6 +370,17 @@ export function connectScene(
         if (Math.abs(size - target.size) < SETTLED) target.size = size;
         else moving = true;
         body.scale.setScalar(base.scale * target.size);
+        if (target.to) {
+          const [x, y, z] = target.to;
+          const part = reduced ? 1 : Math.min(1, dt * EASE);
+          const left = Math.hypot(x - body.position.x, y - base.y, z - body.position.z) * (1 - part);
+          const share = left < SETTLED ? 1 : part;
+          body.position.x += (x - body.position.x) * share;
+          body.position.z += (z - body.position.z) * share;
+          base.y += (y - base.y) * share;
+          if (share === 1) target.to = undefined;
+          else moving = true;
+        }
         const rocks = state?.phase === 'CrashLoopBackOff' && !reduced;
         body.rotation.z = rocks ? Math.sin(now / ROCK.period) * ROCK.angle : 0;
         moving ||= rocks;
@@ -359,7 +388,7 @@ export function connectScene(
           selected: key === selected,
           hovered: key === focused,
           lit: lit.has(slug),
-          pending: podNodes.get(own(slug)) === undefined,
+          pending: runsOn(slug) === undefined,
         };
         body.position.y = base.y + podOffset(looks, { now, x: body.position.x, y: base.y, reduced });
         moving ||= !reduced && podBobs(looks);

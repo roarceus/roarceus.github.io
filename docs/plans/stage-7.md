@@ -174,14 +174,18 @@ criteria are in the issues (approved in chat on 2026-12-14).
 Approved in chat on 2026-12-14; the design and acceptance criteria are in #280. Starts on a new branch
 from `main` once #278 (Task 2b) merges, since it builds on the FailedScheduling line.
 
-- [ ] **Step 1:** Overlay state: the count asked for, and a per-node queue of waiting replicas. TDD.
-- [ ] **Step 2:** Steps: queue on a full node, place the oldest when room frees (with the Scheduled
+**Placement (2026-12-14, changed from the issue):** the grid stands on the open ground behind the control
+plane, or beside it on upright screens. At the concept's spot eight cubes hid mastercontrol's pods and ran
+off a phone's right edge. The 2D map shows the same grid.
+
+- [x] **Step 1:** Overlay state: the count asked for, and a per-node queue of waiting replicas. TDD.
+- [x] **Step 2:** Steps: queue on a full node, place the oldest when room frees (with the Scheduled
       line), drop waiting pods first on scale down. TDD in `steps.test.ts`.
-- [ ] **Step 3:** Commands: `get pods`, `get deploy`, `describe pod`, `exec`; Break something and
+- [x] **Step 3:** Commands: `get pods`, `get deploy`, `describe pod`, `exec`; Break something and
       Self-heal skip waiting pods. TDD.
-- [ ] **Step 4:** Scene: the 4-per-row grid behind the scheduler, a cap of 8, the `+N pending` label.
+- [x] **Step 4:** Scene: the 4-per-row grid (placement above), a cap of 8, the `+N pending` label.
       `layout.test.ts`; check 320 to 2560.
-- [ ] **Step 5:** E2e at 1280 and axe, README, budgets.
+- [x] **Step 5:** E2e at 1280 and axe, README, budgets (game chunk re-baselined to 4022).
 
 ### Task 3: Low-fps fallback catches 1 fps and slower (#235)
 
@@ -222,6 +226,15 @@ schema test, `ContactManifest.test.tsx`, a new `tests/e2e/privacy.spec.ts`, `a11
       drop the link; say which in the PR; run `scheduled.yml` by hand after merge.
 - [ ] **Step 5:** README, `pnpm check`, commit, draft PR (body lists any copy differences).
 
+### Task 4b: Switch to sohanpatil.dev (#282)
+
+Scope, my manual steps (DNS, domain verification, HTTPS), and acceptance criteria are in the issue. Before
+Task 5, so the audits, Search Console, and uptime checks run on the final address (decided 2026-12-14).
+
+- [ ] **Step 1:** Failing tests for the new address, then the config, workflows, and `public/CNAME`.
+- [ ] **Step 2:** ADR, README, SECURITY, runbooks, SPEC.
+- [ ] **Step 3:** DNS and Pages settings with me, then check redirects, HTTPS, smoke, and GoatCounter.
+
 ### Task 5: Audits (#264 accessibility, #265 performance, #266 cross-browser)
 
 One report in `docs/audits/` per audit (what was checked, widths, browsers, findings, fixes,
@@ -256,5 +269,5 @@ fixed; cosmetic items are listed.
 
 ## PR order
 
-Task 1 (one PR, or two past 500 lines), Task 2, Task 2b, Task 2c, Task 3, Task 4, Task 5 (three PRs), Task 6, Task 7.
+Task 1 (one PR, or two past 500 lines), Task 2, Task 2b, Task 2c, Task 3, Task 4, Task 4b, Task 5 (three PRs), Task 6, Task 7.
 Task 6 can run any time I'm available; it only touches content.

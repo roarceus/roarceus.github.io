@@ -317,12 +317,23 @@ describe('scaleSteps', () => {
     join: true,
   });
 
-  it('stops adding once the node holds 12 pods, after the packet that found it full, with a line per replica left out (#274)', () => {
+  /** The packet for a replica with no room: the scheduler finds no node, so it never reaches a kubelet. */
+  const refusedPacket: Step = {
+    kind: 'route',
+    route: { dots: [{ stops: ['apiserver', 'scheduler', 'apiserver'], after: 0 }], pulses: [] },
+  };
+  const queued = (clone: string, count: number): Step[] => [
+    { kind: 'queue', slug: clone, waiting: true },
+    { kind: 'replicas', slug: 'asktrace', count },
+    unscheduled(clone),
+  ];
+
+  it('keeps each replica that does not fit as a waiting one, with its line (#274, #280)', () => {
     expect(scaleSteps(crowded(11), 'asktrace', 2)).toEqual([
       ...request,
-      ...packet('northeastern'),
-      { kind: 'wait', ms: 3 * HOP_MS },
-      unscheduled('asktrace-r2'),
+      refusedPacket,
+      { kind: 'wait', ms: 2 * HOP_MS },
+      ...queued('asktrace-r2', 2),
       node,
     ]);
     expect(scaleSteps(crowded(10), 'asktrace', 4)).toEqual([
@@ -331,14 +342,121 @@ describe('scaleSteps', () => {
       { kind: 'wait', ms: 3 * HOP_MS },
       { kind: 'phase', slug: 'asktrace-r2', phase: 'ContainerCreating' },
       { kind: 'replicas', slug: 'asktrace', count: 2 },
-      ...packet('northeastern'),
+      refusedPacket,
       { kind: 'wait', ms: 700 },
       { kind: 'phase', slug: 'asktrace-r2', phase: 'Running' },
-      { kind: 'wait', ms: 3 * HOP_MS - 700 },
-      unscheduled('asktrace-r3'),
-      unscheduled('asktrace-r4'),
+      { kind: 'wait', ms: 2 * HOP_MS - 700 },
+      ...queued('asktrace-r3', 3),
+      refusedPacket,
+      { kind: 'wait', ms: 2 * HOP_MS },
+      ...queued('asktrace-r4', 4),
       node,
     ]);
+  });
+
+  describe('with replicas waiting (#280)', () => {
+    /** A second deployment beside asktrace, and the node full: asktrace runs 3, web runs `web - waiting`. */
+    const full = (web: number, waiting: string[], asktrace = 3) => {
+      const base = crowded(0);
+      const [project] = base.projects;
+      const pod = { slug: 'web', name: 'web', phase: 'Running' as const };
+      const onNode = asktrace + web - waiting.length;
+      const filler = Array.from({ length: 12 - onNode }, (_, i) => ({ ...pod, slug: `filler-${String(i)}` }));
+      return withGame(
+        {
+          ...base,
+          nodes: base.nodes.map((each) =>
+            each.name === 'northeastern' ? { ...each, pods: [...each.pods, pod, ...filler] } : each,
+          ),
+          projects: project ? [...base.projects, { ...project, ...pod }] : [],
+        },
+        { pods: {}, replicas: { asktrace, web }, waiting },
+      );
+    };
+    const changes = (steps: Step[]) =>
+      steps.flatMap((step) =>
+        step.kind === 'replicas'
+          ? [`${step.slug}=${String(step.count)}`]
+          : step.kind === 'queue'
+            ? [`${step.slug} ${step.waiting ? 'waits' : 'placed'}`]
+            : step.kind === 'print'
+              ? step.lines.map((line) => line.text)
+              : [],
+      );
+
+    it('places the oldest waiting replica once a pod goes, with its packet and the Scheduled line', () => {
+      const steps = scaleSteps(full(3, ['web-r2', 'web-r3']), 'asktrace', 2);
+      expect(steps).toEqual([
+        ...request,
+        node,
+        ...going('asktrace-r3', 2),
+        ...packet('northeastern'),
+        { kind: 'wait', ms: 3 * HOP_MS },
+        { kind: 'phase', slug: 'web-r2', phase: 'ContainerCreating' },
+        { kind: 'queue', slug: 'web-r2', waiting: false },
+        {
+          kind: 'print',
+          lines: [
+            {
+              text: 'Normal  Scheduled  pod/web-r2  Successfully assigned projects/web-r2 to northeastern',
+              tone: 'ok',
+            },
+          ],
+          join: true,
+        },
+        { kind: 'wait', ms: 700 },
+        { kind: 'phase', slug: 'web-r2', phase: 'Running' },
+      ]);
+    });
+
+    it('places as many as pods went, oldest first, and no more than wait', () => {
+      const placed = (steps: Step[]) =>
+        steps.flatMap((step) => (step.kind === 'queue' && !step.waiting ? [step.slug] : []));
+      expect(placed(scaleSteps(full(3, ['web-r2', 'web-r3']), 'asktrace', 1))).toEqual(['web-r2', 'web-r3']);
+      expect(placed(scaleSteps(full(2, ['web-r2']), 'asktrace', 1))).toEqual(['web-r2']);
+    });
+
+    it("takes the deployment's own waiting replicas first, which frees no room", () => {
+      expect(changes(scaleSteps(full(4, ['web-r3', 'web-r4']), 'web', 2))).toEqual([
+        'web=3',
+        'pod "web-r4" deleted',
+        'web=2',
+        'pod "web-r3" deleted',
+      ]);
+    });
+
+    it('frees a slot for another deployment only once its own waiting replicas are gone', () => {
+      expect(changes(scaleSteps(full(3, ['web-r3', 'asktrace-r3']), 'web', 1))).toEqual([
+        'web=2',
+        'pod "web-r3" deleted',
+        'web=1',
+        'pod "web-r2" deleted',
+        'asktrace-r3 placed',
+        'Normal  Scheduled  pod/asktrace-r3  Successfully assigned projects/asktrace-r3 to northeastern',
+      ]);
+    });
+
+    it('never places a replica that waits for another node', () => {
+      const live = withGame(SNAPSHOT, {
+        pods: {},
+        replicas: { asktrace: 2, 'deployment-gating-bot': 2 },
+        waiting: ['deployment-gating-bot-r2'],
+      });
+      expect(scaleSteps(live, 'asktrace', 1).some((step) => step.kind === 'queue')).toBe(false);
+    });
+
+    it('adds a replica after the ones that wait already, with a line only for the new one', () => {
+      expect(changes(scaleSteps(full(2, ['web-r2']), 'web', 3))).toEqual([
+        'web-r3 waits',
+        'web=3',
+        expect.stringMatching(/^Warning {2}FailedScheduling {2}pod\/web-r3 /),
+      ]);
+    });
+
+    it('leaves waiting replicas alone on a restart', () => {
+      const steps = restartSteps(full(2, ['web-r2']), 'web');
+      expect(steps.some((step) => 'slug' in step && step.slug === 'web-r2')).toBe(false);
+    });
   });
 
   it('counts a cordoned node as unschedulable, as the scheduler does', () => {

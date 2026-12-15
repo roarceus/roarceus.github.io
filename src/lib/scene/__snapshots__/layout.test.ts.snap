@@ -65,9 +65,9 @@ exports[`sceneLayout > pins today's arrangement 2`] = `
   "node": undefined,
   "phase": "Pending",
   "position": [
-    5.2,
-    3.2,
-    -4.8,
+    -2.1,
+    1.9,
+    -6.8,
   ],
   "size": 1,
   "slug": "homelab",

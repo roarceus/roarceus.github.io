@@ -98,6 +98,8 @@ export type Step =
   | { kind: 'phase'; slug: string; phase: PodPhase }
   | { kind: 'size'; slug: string; size: number }
   | { kind: 'replicas'; slug: string; count: number }
+  /** A replica starts or stops waiting for room on its node (#280). */
+  | { kind: 'queue'; slug: string; waiting: boolean }
   /** Packets through the scene; dropped under reduced motion. */
   | { kind: 'route'; route: Route }
   /** 0 under reduced motion. */

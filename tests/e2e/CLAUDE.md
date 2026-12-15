@@ -5,7 +5,7 @@
 - `@dashboard` needs the fixtures build, `PUBLIC_ENABLED_FLAGS=fixtures` (`pnpm check` rebuilds
   without it). The game ships in production since the Stage 6 sign-off, so both builds show the
   concept's ten chips. Untagged specs run on the production build, which has the dashboard on `/` too. Only one `astro preview` at a time (`pnpm exec astro preview stop`).
-- Game state (#241): `window.__game.set({ pods, replicas })` replaces the game's state (what it leaves
+- Game state (#241): `window.__game.set({ pods, replicas, waiting })` replaces the game's state (what it leaves
   out is empty) and `__game.state()` reads it, in the fixtures build only. Wait for the hook first: it
   comes with the island. Read phases from `data-phase`, the pill's `data-health`, and the terminal.
 - Scope terminal text to `getByRole('log', { name: 'Terminal output' })`: the sr-only live region

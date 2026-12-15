@@ -188,6 +188,23 @@ describe('get pods', () => {
     },
   );
 
+  it('shows a replica waiting for room as 0/1 Pending with no node (#280)', async () => {
+    const snapshot = withGame(SNAPSHOT, {
+      pods: {},
+      replicas: { asktrace: 2 },
+      waiting: ['asktrace-r2'],
+    });
+    const { rows } = as(await exec('kubectl get pods', { snapshot }), 'table');
+    expect(rows[1]).toEqual({
+      name: { text: 'asktrace-r2', run: 'kubectl describe pod asktrace-r2' },
+      ready: '0/1',
+      status: 'Pending',
+      node: '<none>',
+    });
+    const { rows: nodes } = as(await exec('kubectl get nodes', { snapshot }), 'table');
+    expect(nodes[1]).toMatchObject({ pods: '1' });
+  });
+
   it('treats get projects and -n projects as the same table', async () => {
     const rows = as(await exec('kubectl get pods'), 'table').rows;
     expect(as(await exec('kubectl get projects'), 'table').rows).toEqual(rows);
@@ -565,6 +582,12 @@ describe('get deployments (#261)', () => {
       );
     },
   );
+
+  it('counts a waiting replica as asked for, not as up (#280)', async () => {
+    expect(await asktrace({ pods: {}, replicas: { asktrace: 2 }, waiting: ['asktrace-r2'] })).toEqual(
+      row('asktrace', '1/2', '2', '1', '694d'),
+    );
+  });
 
   it('reads the live snapshot mid-scale (design §9)', async () => {
     // Scaling up: the new replica is still ContainerCreating.

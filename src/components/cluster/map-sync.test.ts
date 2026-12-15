@@ -327,6 +327,44 @@ describe('startMapSync game state (#238)', () => {
     stop();
   });
 
+  it('lines waiting clones up, then moves one to its node once it has room (#280)', () => {
+    const root = gameMap();
+    root.setAttribute('data-waiting', '10,1 11,1 12,1');
+    const name = document.createElement('text');
+    name.dataset.waitingLabel = '';
+    root.append(name);
+    const stop = startMapSync(root);
+    const clone = (slug: string) => root.querySelector<HTMLElement>(`[data-object="pod:${slug}"]`);
+    // The snapshot has one unscheduled project, so the clones stand after it.
+    $game.set(game({ replicas: { asktrace: 3 }, waiting: ['asktrace-r2', 'asktrace-r3'] }));
+    const [x, y] = (root.querySelector<HTMLElement>('[data-object="pod:asktrace"]')?.dataset.at ?? '')
+      .split(',')
+      .map(Number);
+    const to = (tx: number, ty: number) => `translate(${String(tx - (x ?? 0))} ${String(ty - (y ?? 0))})`;
+    expect([at(root, 'asktrace-r2'), at(root, 'asktrace-r3')]).toEqual([to(11, 1), to(12, 1)]);
+    expect(clone('asktrace-r2')?.dataset.phase).toBe('pending');
+    expect(clone('asktrace-r2')?.getAttribute('aria-label')).toBe(
+      'pod asktrace-r2, go, asktrace-cli, Pending, unscheduled',
+    );
+    expect(name.textContent).toBe('unscheduled');
+
+    const first = clone('asktrace-r2');
+    $game.set(
+      game({
+        replicas: { asktrace: 3 },
+        waiting: ['asktrace-r3'],
+        pods: { 'asktrace-r2': { phase: 'ContainerCreating', size: 1 } },
+      }),
+    );
+    // The same link, so keyboard focus on it stays.
+    expect(clone('asktrace-r2')).toBe(first);
+    expect([at(root, 'asktrace-r2'), at(root, 'asktrace-r3')]).toEqual(['translate(2 2)', to(11, 1)]);
+    expect(first?.getAttribute('aria-label')).toBe(
+      'pod asktrace-r2, go, asktrace-cli, ContainerCreating, on northeastern',
+    );
+    stop();
+  });
+
   it('recolors the room when the pod it shows changes phase', () => {
     const root = mapWithRoom();
     const pod = root.querySelector<HTMLElement>('[data-object="pod:asktrace"]');

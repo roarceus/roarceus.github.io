@@ -49,7 +49,7 @@ Stages 9 and 10 each ship behind a feature flag until approved ([ADR 0002](docs/
 
 - **The scene:** node platforms (my jobs and schools) around the control plane, each with its project
   pods, plus certificate and award markers. Past eras sit faded and cordoned at the back left; Pending
-  pods wait behind the scheduler. three.js loads lazily, at every window size with WebGL2
+  pods wait behind the control plane (beside it on phones). three.js loads lazily, at every window size with WebGL2
   ([ADR 0008](docs/adr/0008-3d-at-every-size.md)).
 - **Clicking:** every object runs its `describe` in place. Dragging orbits the camera, which stays above
   the ground and near the cluster; selecting an object glides the camera to it, and Esc or the About chip
@@ -81,7 +81,7 @@ Stages 9 and 10 each ship behind a feature flag until approved ([ADR 0002](docs/
   `kube-system` hold pods, and their rows list them. The stage's corner names `projects` (or
   `kube-system` for a control plane component, and no namespace for a node, which is cluster-scoped;
   [ADR 0012](docs/adr/0012-self-heal-and-namespace-corner.md)). `get deployments` lists each scheduled
-  project with its live replicas (READY `3/3` after `scale`, `0/1` while its pod is down), and
+  project with its live replicas (READY `3/3` after `scale`, `0/1` while its pod is down, `1/2` while a replica waits for room), and
   `describe deploy/<pod>` shows the replicas, the selector, and the image.
 - **Typing:** Tab completes commands, flags (never one already typed, like `--all` or `--replicas`),
   and names, a pod's `configmaps`, `secrets`, and `services` included; Up and Down walk the history;
@@ -122,8 +122,14 @@ the terminal, the panel, both maps, and the 3D scene all show; pod states reset 
 - **`scale deploy/<pod> --replicas=1..4`** adds replicas (`<pod>-r2` and up) on the pod's node, each
   after a packet through the scheduler to the kubelet, then opens the node's panel. Scaling down opens
   the node's panel first, then takes the newest replicas down one at a time: each goes Terminating and
-  shrinks, then is deleted, adding a `pod "<pod>-rN" deleted` line under the command's output. A node holds at most 12 pods: each replica that doesn't fit gets kubectl's `FailedScheduling` line instead. A replica can't be entered. The pod panel's `scale to 3`
-  button runs it; a replica's panel is its pod's, without those buttons.
+  shrinks, then is deleted, adding a `pod "<pod>-rN" deleted` line under the command's output.
+  A replica can't be entered. The pod panel's `scale to 3` button runs it; a replica's panel is its
+  pod's, without those buttons.
+- **Pending pods:** a node holds at most 12 pods. Each replica that doesn't fit gets kubectl's
+  `FailedScheduling` line and waits as `Pending`, oldest first, behind the control plane (at most 8 cubes,
+  then a `+N pending` label; `get pods` lists them all). `describe pod` shows why it waits. When another
+  deployment on that node scales down, the oldest one moves in, with kubectl's `Scheduled` line. Scaling
+  its own deployment down takes the waiting ones first. `Break something` and `Self-heal` skip them.
 - **Badges:** four unlock as you go (first command, viewing every node, a restart, an easter egg), each
   printing one line under the command that earned it. `get badges` lists them with the share of the
   cluster you've explored (every node, pod, certificate, and achievement, the updates, and a pod's

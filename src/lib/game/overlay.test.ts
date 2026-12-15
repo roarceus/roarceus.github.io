@@ -41,6 +41,51 @@ describe('withGame', () => {
     expect(live.unscheduled.map((pod) => pod.slug)).toEqual(['roarceus-github-io', 'roarceus-github-io-r2']);
   });
 
+  it('keeps a replica that waits for room off its node: Pending, with no node (#280)', () => {
+    const live = withGame(SNAPSHOT, game({ replicas: { asktrace: 3 }, waiting: ['asktrace-r3'] }));
+    expect(live.nodes[0]?.pods.map((pod) => pod.slug)).toEqual(['asktrace', 'asktrace-r2']);
+    // Still listed after its pod, so `get pods` shows it where its replicas are.
+    expect(live.projects.slice(0, 3).map((p) => p.slug)).toEqual(['asktrace', 'asktrace-r2', 'asktrace-r3']);
+    expect(live.projects[2]).toMatchObject({ phase: 'Pending', node: undefined, cloneOf: 'asktrace' });
+    expect(live.unscheduled.map((pod) => pod.slug)).toEqual(['roarceus-github-io', 'asktrace-r3']);
+    expect(live.unscheduled[1]).toEqual({
+      slug: 'asktrace-r3',
+      name: 'askTRACE',
+      phase: 'Pending',
+      cloneOf: 'asktrace',
+    });
+  });
+
+  it('lists waiting replicas in the order they came, whatever their pod (#280)', () => {
+    const live = withGame(
+      SNAPSHOT,
+      game({
+        replicas: { asktrace: 2, 'deployment-gating-bot': 2 },
+        waiting: ['deployment-gating-bot-r2', 'asktrace-r2'],
+      }),
+    );
+    expect(live.unscheduled.slice(1).map((pod) => pod.slug)).toEqual([
+      'deployment-gating-bot-r2',
+      'asktrace-r2',
+    ]);
+  });
+
+  it('shows a waiting replica going down as Terminating', () => {
+    const live = withGame(
+      SNAPSHOT,
+      game({
+        replicas: { asktrace: 2 },
+        waiting: ['asktrace-r2'],
+        pods: { 'asktrace-r2': { phase: 'Terminating', size: 0.05 } },
+      }),
+    );
+    expect(live.unscheduled[1]?.phase).toBe('Terminating');
+  });
+
+  it('ignores a waiting name with no replica yet', () => {
+    expect(withGame(SNAPSHOT, game({ waiting: ['asktrace-r2'] }))).toEqual(SNAPSHOT);
+  });
+
   it('gives a clone its own phase override', () => {
     const live = withGame(
       SNAPSHOT,

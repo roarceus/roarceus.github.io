@@ -29,7 +29,7 @@ is written down in [`concept-behavior-inventory.md`](../plans/concept-behavior-i
 today against it, and the PR that closes each gap, is in
 [`concept-gap-audit.md`](../plans/concept-gap-audit.md).
 
-Exceptions, and only these (6 to 8 were decided after review, the same day; 9 later):
+Exceptions, and only these (6 to 8 were decided after review, the same day; 9 and 10 later):
 
 1. **The `personal` node stays.** Side projects need a home, and it's already in the content model. It
    takes the free spot at the back left; the other nodes stand where the concept puts them.
@@ -58,6 +58,10 @@ Exceptions, and only these (6 to 8 were decided after review, the same day; 9 la
 9. **Scene motion** (decided 2026-12-03, #150): the home view pulls back in a narrow or portrait window, so
    every node shows; the scheduler doesn't spin, so the scene can stop drawing when nothing moves; and the
    kubelets heartbeat in turn instead of at random.
+10. **Pending pods stand on open ground** (decided 2026-12-14, #280), behind the control plane, or beside it
+    on an upright phone. The concept floats them by the scheduler, over the back right platform. With the
+    replicas a full node has no room for there can be 8, which hid that node's pods and ran off a phone's
+    right edge.
 
 ## Alternatives considered
 
