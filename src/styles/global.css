@@ -1,6 +1,5 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/inter';
-@import '@fontsource-variable/jetbrains-mono';
+@import './fonts.css';
 @import './tokens.css';
 
 /* Expose the tokens as Tailwind utilities (bg-bg, text-text-muted, font-mono, ...). */
@@ -40,6 +39,7 @@
   --ease-standard: var(--ease-standard);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
+  --container-reading: var(--reading-width);
   --text-panel-title: var(--fs-panel-title);
   --text-panel-title--line-height: 1.3;
   --text-panel: var(--fs-panel);
@@ -215,7 +215,7 @@
 
   /* Rendered Markdown bodies (about, project descriptions, update posts). */
   .prose {
-    max-width: 65ch;
+    max-width: var(--reading-width);
     color: var(--text-muted);
     line-height: 1.7;
   }

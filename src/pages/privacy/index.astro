@@ -14,12 +14,12 @@ const { data } = await getPrivacy();
       <h1 class="text-[length:var(--text-display-fluid)] leading-tight font-semibold tracking-tight text-text">
         {data.title}
       </h1>
-      <p class="max-w-prose text-text-muted">{data.intro}</p>
+      <p class="max-w-reading text-text-muted">{data.intro}</p>
     </div>
     {data.sections.map((section) => (
       <section class="flex flex-col gap-2">
         <h2 class="text-lg font-semibold text-text">{section.heading}</h2>
-        <p class="prose max-w-prose text-text-muted">
+        <p class="prose max-w-reading text-text-muted">
           {splitCode(section.body).map((part) => (part.code ? <code>{part.text}</code> : part.text))}
         </p>
       </section>
