@@ -19,6 +19,10 @@
 - `lychee.toml` skips Web3Forms'
   endpoint (405) and my LeetCode profile (403): both work, but the weekly check no longer watches them.
 - **Lighthouse (#286):** Lighthouse keeps the best of three runs for layout shift, so one lucky run hides a real one.
+- CI's machines have no GPU, so Lighthouse there measures `/` with the 2D map, never the 3D scene. With a GPU,
+  fresh profiles make some runs score under 90 (`docs/audits/performance.md`, #265).
+- A check that opens production opts out of GoatCounter: `?count=off`, or the stored key as
+  `playwright.smoke.config.ts` does (#265).
 - lhci software graphics: `--settings.chromeFlags="--use-angle=swiftshader --enable-unsafe-swiftshader"`.
 - **Domain switch (#282):** merging doesn't deploy: only a release puts `public/CNAME` and the new URLs on
   `gh-pages`. A rollback to a tag without `public/CNAME` keeps the domain: the pinned deploy action (v4.9.0,

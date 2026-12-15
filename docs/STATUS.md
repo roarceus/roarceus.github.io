@@ -7,16 +7,20 @@ _Last updated: 2026-12-15_
 **Stage 7 (Hardening): Tasks 1 to 4b done and live in 0.8.1; Task 5 (audits) in progress.** Design:
 [`plans/stage-7-design.md`](plans/stage-7-design.md); plan, what shipped, and decisions:
 [`plans/stage-7.md`](plans/stage-7.md). Only the social image is left of 4b (plan Step 6). Task 5 Step 1
-(#264, accessibility) shipped in 0.8.1; Step 2 (#265, performance) is in progress. Flags: `fixtures` only (off).
+(#264, accessibility) shipped in 0.8.1; Step 2 (#265, performance) is in review:
+[`audits/performance.md`](audits/performance.md). Flags: `fixtures` only (off).
 
 ## Next steps
 
-1. Stage 7 (hardening), per `plans/stage-7.md`: the audits (#265, then #266, one PR each), the content
+1. Stage 7 (hardening), per `plans/stage-7.md`: the cross-browser audit (#266), the content
    review (#267), and the sign-off (#268), all 0.8.x. Dependabot triage comes later.
 2. Stage 8: UI refresh (concept first, no feature changes), then Missions (9) and Incidents (10).
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123).
 
 ## Open questions
+
+Whether to accept that `/` scores under 90 in some Lighthouse runs on a computer with a GPU
+(`audits/performance.md`, #265): Chrome's own pipeline compile holds up the 3D scene's start.
 
 Whether pods that don't match a skill filter may stay dimmed below 3:1 (`audits/accessibility.md`, #264).
 
@@ -72,7 +76,7 @@ only what applies everywhere goes below.
 ## Known issues
 
 - Test flakes: `tests/e2e/CLAUDE.md`.
-- Tight budgets (as of #264): island 35813 of 36120, 3D scene 159545 of 160046, startup 105690 of 110628.
+- Tight budgets (as of #265): island 35823 of 36120, 3D scene 159548 of 160046, startup 105688 of 110628.
 - https://roarceus.github.io/portfolio/ answers 404 (seen 2026-12-14) though its repo's Pages says built. The
   launch update links that repo instead (#288); redirecting the old site is Task 7.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many

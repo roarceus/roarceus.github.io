@@ -274,9 +274,10 @@ fixed; cosmetic items are listed.
       flow; NVDA with Chrome and Firefox; 200% zoom at 1280, reflow at 320; motion on and off; contrast
       of every token pair. Report, fixes with tests, PR `fix(a11y): ...`. NVDA in Chrome
       passed; NVDA in Firefox and VoiceOver are still to run, with the checklists in the report.
-- [ ] **Step 2 (#265):** Lighthouse mobile on production for `/`, `/plain/`, one project, one update,
+- [x] **Step 2 (#265):** Lighthouse mobile on production for `/`, `/plain/`, one project, one update,
       `/privacy/`; bundle report against STATUS Budget. Report, fixes, PR `perf(perf): ...` (or report
-      only, as `docs(docs): ...`, if nothing fails).
+      only, as `docs(docs): ...`, if nothing fails). Report in `docs/audits/performance.md`: no site code
+      changed; `/` falls under 90 in some runs on a computer with a GPU, which is mine to accept or not.
 - [ ] **Step 3 (#266):** Chrome, Edge, Firefox, Playwright WebKit at 320, 768, 1280, 2560 with the
       flow checklist; I run the same checklist on my iPhone. Report, fixes with e2e, PR `fix(ui): ...`.
 
