@@ -4,10 +4,12 @@ import { useId, useRef, useState, type SubmitEvent } from 'react';
 import { button, focusRing, inputBorder } from '@/components/ui/recipes';
 import { site } from '@/config/site';
 import type { Line } from '@/lib/commands/types';
+import { CONTACT_NOTICE } from '@/lib/contact/notice';
 import { contactPayload, sendContact, toSubmitResult, type SubmitResult } from '@/lib/contact/submit';
 import { validateContact, type ContactField, type ContactMessage } from '@/lib/contact/validate';
 import { printToTerminal } from '@/lib/state/run';
 import { $terminal } from '@/lib/state/terminal';
+import { url } from '@/lib/utils/url';
 
 /**
  * The contact manifest (`kubectl apply -f contact.yaml`, ADR 0005, inventory §3): the concept's YAML form.
@@ -207,6 +209,14 @@ export function ContactManifest({ email }: Props) {
         {sending ? 'Applying...' : 'kubectl apply'}
       </button>
       {invalid === undefined && <Printed id={printedId} sending={sending} />}
+      {/* A new tab, so a half-written message isn't lost. Inline, so it stays off the panel's left edge,
+          which would clip its focus ring; the padding makes it 44px tall on phones. */}
+      <p className="mt-2.5 font-sans leading-normal text-text-muted">
+        {CONTACT_NOTICE}{' '}
+        <a href={url('privacy/')} target="_blank" rel="noopener" className={`link phone:py-4 ${focusRing}`}>
+          Privacy<span className="sr-only"> (opens in a new tab)</span>
+        </a>
+      </p>
     </form>
   );
 }

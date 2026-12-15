@@ -9,7 +9,7 @@ import { expect, test } from '../support/fixtures';
 import type { Page } from '@playwright/test';
 
 const ORIGIN = 'https://roarceus.github.io';
-const PAGES = ['', 'plain/', 'updates/', 'projects/asktrace/', 'contact/thanks/'];
+const PAGES = ['', 'plain/', 'updates/', 'projects/asktrace/', 'privacy/', 'contact/thanks/'];
 // Each page's share card (Task 10, #210): projects and updates have their own, the rest use home's.
 const CARDS: Record<string, string> = {
   '': 'og/home.png',
@@ -112,7 +112,7 @@ test.describe('sitemap and robots.txt', () => {
     expect(index).toContain(`${ORIGIN}/sitemap-0.xml`);
     const sitemap = await (await request.get('./sitemap-0.xml')).text();
     const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
-    for (const path of ['', 'plain/', 'updates/', 'projects/asktrace/']) {
+    for (const path of ['', 'plain/', 'updates/', 'projects/asktrace/', 'privacy/']) {
       expect(locs).toContain(`${ORIGIN}/${path}`);
     }
     expect(locs.length).toBeGreaterThan(20);

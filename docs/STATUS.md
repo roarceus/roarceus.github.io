@@ -125,6 +125,10 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   viewports. A reload runs no page transition, so its motion-on pass checks pages as they load; on
   `/` it skips the boot and runs a command so the fades run, then waits for every animation that ends
   (endless ones excluded) before axe, so contrast is never read mid-fade. It reads project and update slugs from `dist/`.
+  Privacy (#263): the copy must match what we send, so `privacy.yaml` changes with `lib/analytics/` and the
+  contact code. `/` has no footer at any width: its contact form is what links `/privacy/` there. The
+  `plain/index.html` budget counts JavaScript only, so markup never moves it. `lychee.toml` skips Web3Forms'
+  endpoint (405) and my LeetCode profile (403): both work, but the weekly check no longer watches them.
 - **Game (ADR 0011):** read pods through `$liveSnapshot` (snapshot plus game overlay), never `$snapshot`.
   Startup code must not import `lib/scene/layout.ts` (the scene and the build's): one import put it in
   a shared startup chunk, +3.3 KB on the island (#238). Clone slots live in `lib/scene/clones.ts`.
@@ -184,7 +188,7 @@ Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://
   folder before `pnpm check` (Prettier scans it).
 - **E2e:** conventions and flaky-test fixes live in `tests/e2e/CLAUDE.md`. Force 2D with the `webgl: false`
   fixture; deleting `WebGL2RenderingContext` alone still loads the scene.
-- **Budget:** at the sign-off (#231): island 33466, startup 103331, plain/index.html 3553 (re-baselined
+- **Budget:** with the privacy line (#263): island 35682, startup 105547, scene 159378. At the sign-off (#231): island 33466, startup 103331, plain/index.html 3553 (re-baselined
   to 3908 for the page view). Island 36120 (re-baselined in #228 for the badges); startup 110628 (measured 101195,
   startup was re-baselined: calling `play` brought in the sequencer; game code still goes in the lazy
   chunk, nothing in `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 4022 (measured 3656 with

@@ -5,6 +5,7 @@ import {
   certificationSchema,
   educationSchema,
   experienceSchema,
+  privacySchema,
   profileSchema,
   projectSchema,
   skillCategorySchema,
@@ -226,5 +227,27 @@ describe('updateSchema', () => {
   it('rejects an invalid date and non-kebab tags', () => {
     expect(updateSchema.safeParse({ ...update, date: 'yesterday' }).success).toBe(false);
     expect(updateSchema.safeParse({ ...update, tags: ['Big News'] }).success).toBe(false);
+  });
+});
+
+describe('privacySchema', () => {
+  const privacy = {
+    title: 'Privacy',
+    description: 'What this site counts.',
+    intro: 'No cookies.',
+    sections: [{ heading: 'Visits', body: 'I count page views.' }],
+    contact: { text: 'Questions?', link: 'Send me a message' },
+  };
+
+  it('accepts an entry with sections', () => {
+    expect(privacySchema.parse(privacy)).toEqual(privacy);
+  });
+
+  it('rejects an entry without sections, or with an empty one', () => {
+    expect(privacySchema.safeParse({ ...privacy, sections: undefined }).success).toBe(false);
+    expect(privacySchema.safeParse({ ...privacy, sections: [] }).success).toBe(false);
+    expect(
+      privacySchema.safeParse({ ...privacy, sections: [{ heading: 'Visits', body: ' ' }] }).success,
+    ).toBe(false);
   });
 });

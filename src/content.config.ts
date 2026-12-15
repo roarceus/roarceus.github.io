@@ -7,6 +7,7 @@ import {
   certificationSchema,
   educationSchema,
   experienceSchema,
+  privacySchema,
   profileSchema,
   projectSchema,
   skillCategorySchema,
@@ -46,6 +47,11 @@ export const collections = {
   achievements: defineCollection({
     loader: file(dir('achievements.yaml')),
     schema: achievementSchema,
+  }),
+  /** One entry: the privacy page. */
+  privacy: defineCollection({
+    loader: glob({ pattern: 'privacy.yaml', base: './src/content' }),
+    schema: privacySchema,
   }),
   /** Test pages built only with the `fixtures` flag (src/pages/fixtures/). Not portfolio content. */
   fixtures: defineCollection({

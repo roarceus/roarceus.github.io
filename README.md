@@ -183,7 +183,8 @@ A plain portfolio (`/plain/`) for a quick read: experience, projects, skills, ed
 certifications, awards, updates, and the contact form. Each project has its own page, updates have an RSS
 feed, and every page has share metadata with its own 1200x630 share card: each project and update
 gets a card with its title, and every other page the home card. The top bar's view switch moves between
-the two views.
+the two views. [`/privacy/`](https://roarceus.github.io/privacy/) says what the site counts and where
+contact messages go: every footer links it, and so do both contact forms (the dashboard has no footer).
 
 ### Accessibility
 
@@ -320,7 +321,7 @@ variable can only turn flags on, and an unknown flag name fails the build.
 | `pnpm test:e2e`                            | Playwright + axe on the built site; one engine: `--project="chromium-*"`; `@dashboard` specs need a `fixtures` build and `--grep @dashboard`                                                                                                                                   |
 | `pnpm test:visual`                         | Visual regression (baselines revisited in Stage 7)                                                                                                                                                                                                                             |
 | `pnpm test:smoke`                          | Smoke tests against a deployed URL: `SMOKE_BASE_URL=https://roarceus.github.io/ pnpm test:smoke`                                                                                                                                                                               |
-| `pnpm lhci`                                | Lighthouse CI against `dist/` (the dashboard home, plain view, a project, updates, 404) with the mobile budgets                                                                                                                                                                |
+| `pnpm lhci`                                | Lighthouse CI against `dist/` (the dashboard home, plain view, a project, updates, privacy, 404) with the mobile budgets                                                                                                                                                       |
 | `pnpm og`                                  | Renders the 1200x630 share cards (home, each project, each update) into `public/og/` with Playwright's Chromium and writes `public/og/manifest.json`; run it after changing a project, an update, the profile, or the card template (a static test fails when a card is stale) |
 | `pnpm check`                               | Format check, lint, typecheck, knip, depcruise, tests with coverage, build                                                                                                                                                                                                     |
 
@@ -346,7 +347,7 @@ src/
                 game/ holds the game commands, a lazy chunk like the pod interior
   lib/analytics/ GoatCounter counts with no third-party script: page views, and command events as verb
                 and resource only (`cmd/get-pods`); never from previews, fixtures, or an opted-out browser
-  lib/contact/  contact form validation and submission (Web3Forms)
+  lib/contact/  contact form validation and submission (Web3Forms), and the line under both forms
   lib/content/  Zod schemas, query helpers, integrity check, cluster data, and the terminal's content
                 snapshot (served as cluster.<hash>.json)
   lib/game/     the game layer, pure: the snapshot overlay (withGame), each command's steps, seeded random

@@ -169,6 +169,7 @@ const PAGES = [
   { name: 'a project', path: 'projects/deployment-gating-bot/' },
   { name: 'an update', path: 'updates/launched-asktrace/' },
   { name: 'contact thanks', path: 'contact/thanks/' },
+  { name: 'privacy', path: 'privacy/' },
   { name: 'not found', path: 'no/such/page/' },
 ];
 

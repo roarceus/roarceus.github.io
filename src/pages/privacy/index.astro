@@ -1,0 +1,34 @@
+---
+import { site } from '@/config/site';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { splitCode } from '@/lib/content/inline-code';
+import { getPrivacy } from '@/lib/content/queries';
+import { url } from '@/lib/utils/url';
+
+const { data } = await getPrivacy();
+---
+
+<BaseLayout title={`${data.title} | ${site.name}`} description={data.description}>
+  <main id="main" class="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-16 sm:px-8">
+    <div class="flex flex-col gap-5">
+      <h1 class="text-[length:var(--text-display-fluid)] leading-tight font-semibold tracking-tight text-text">
+        {data.title}
+      </h1>
+      <p class="max-w-prose text-text-muted">{data.intro}</p>
+    </div>
+    {data.sections.map((section) => (
+      <section class="flex flex-col gap-2">
+        <h2 class="text-lg font-semibold text-text">{section.heading}</h2>
+        <p class="prose max-w-prose text-text-muted">
+          {splitCode(section.body).map((part) => (part.code ? <code>{part.text}</code> : part.text))}
+        </p>
+      </section>
+    ))}
+    <p class="flex flex-wrap items-center gap-x-2 text-text-muted">
+      {data.contact.text}
+      <a href={url('plain/#contact')} class="link inline-flex min-h-11 items-center">
+        {data.contact.link}
+      </a>
+    </p>
+  </main>
+</BaseLayout>

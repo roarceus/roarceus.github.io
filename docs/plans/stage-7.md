@@ -221,16 +221,16 @@ schema test, `ContactManifest.test.tsx`, a new `tests/e2e/privacy.spec.ts`, `a11
       note any difference for the PR. Found 2026-12-14: our beacon sends only the path, so GoatCounter never
       gets the screen size or the linking site; it keeps the address in memory for up to 8 hours and may
       store a state or region. Web3Forms stores messages for up to three years and may pass the sender's
-      IP and email address to its spam filters. New wording waits for my approval.
-- [ ] **Step 2: Failing tests:** the schema accepts the entry and rejects one without sections; the
+      IP and email address to its spam filters. I approved new wording that day, plus a Hosting part (GitHub logs IP addresses).
+- [x] **Step 2: Failing tests:** the schema accepts the entry and rejects one without sections; the
       contact forms show the privacy line with a link to `url('privacy/')`. Run, implement, run.
-- [ ] **Step 3: E2e:** the footer link from `/plain/`, a project page, an update, and `/contact/thanks/`
+- [x] **Step 3: E2e:** the footer link from `/plain/`, a project page, an update, and `/contact/thanks/`
       opens `/privacy/`; no horizontal scroll at 320, 768, 1280, 2560; axe in `a11y.spec.ts`; the page is
       in the built sitemap.
-- [ ] **Step 4 (#134):** No link is dead (read 2026-12-14): Web3Forms' endpoint only takes POST (405) and
-      LeetCode refuses automated requests (403). Excluding them needs my OK. As first planned: read the failing lychee output; use an archived copy, else keep the text and
+- [x] **Step 4 (#134):** No link is dead (read 2026-12-14): Web3Forms' endpoint only takes POST (405) and
+      LeetCode refuses automated requests (403). I approved excluding both in `lychee.toml`. As first planned: read the failing lychee output; use an archived copy, else keep the text and
       drop the link; say which in the PR; run `scheduled.yml` by hand after merge.
-- [ ] **Step 5:** README, `pnpm check`, commit, draft PR (body lists any copy differences).
+- [x] **Step 5:** README, `pnpm check`, commit, draft PR (body lists any copy differences).
 
 ### Task 4b: Switch to sohanpatil.dev (#282)
 
