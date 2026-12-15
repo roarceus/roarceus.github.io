@@ -1,0 +1,49 @@
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+
+/* Local fonts resized to match Inter and JetBrains Mono, so the text barely moves when the web fonts
+   replace them (#286). size-adjust starts from our font's width over the local font's. Arial's was then
+   picked by measuring the shift on four pages at 50 widths: at 107.5% none passed 0.1, and 106% or 108%
+   did worse. The overrides are our font's ascent and descent divided by size-adjust. Other monospace
+   fonts (Menlo, Courier New) already match JetBrains Mono's width. Where none of these fonts exists,
+   the next font in the token is used as it is. */
+@font-face {
+  font-family: 'Inter Fallback';
+  font-weight: 100 500;
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans');
+  size-adjust: 107.5%;
+  ascent-override: 90.1%;
+  descent-override: 22.4%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Inter Fallback';
+  font-weight: 600 900;
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold');
+  size-adjust: 101%;
+  ascent-override: 95.9%;
+  descent-override: 23.9%;
+  line-gap-override: 0%;
+}
+
+/* Android has Roboto and no Arial. */
+@font-face {
+  font-family: 'Inter Fallback Android';
+  font-weight: 100 900;
+  src: local('Roboto');
+  size-adjust: 107.5%;
+  ascent-override: 90.1%;
+  descent-override: 22.4%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono Fallback';
+  font-weight: 100 800;
+  src: local('Consolas');
+  size-adjust: 109.13%;
+  ascent-override: 93.5%;
+  descent-override: 27.5%;
+  line-gap-override: 0%;
+}

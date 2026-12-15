@@ -1,6 +1,5 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/inter';
-@import '@fontsource-variable/jetbrains-mono';
+@import './fonts.css';
 @import './tokens.css';
 
 /* Expose the tokens as Tailwind utilities (bg-bg, text-text-muted, font-mono, ...). */
