@@ -1,0 +1,1 @@
+import{t as e}from"./goatcounter.BzZ_3Tn8.js";var t=document.querySelector(`[data-count-path]`)?.dataset.countPath;e(t??location.pathname,{event:!1});
