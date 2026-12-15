@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.8.0](https://github.com/roarceus/roarceus.github.io/compare/v0.7.0...v0.8.0) (2026-12-15)
+
+
+### Features
+
+* **commands:** add get namespaces and deployments ([#272](https://github.com/roarceus/roarceus.github.io/issues/272)) ([1e7d11f](https://github.com/roarceus/roarceus.github.io/commit/1e7d11f15d404c1cc5b8518726387c41a81ed9d9))
+* **config:** move the site to sohanpatil.dev ([#288](https://github.com/roarceus/roarceus.github.io/issues/288)) ([a57a3fb](https://github.com/roarceus/roarceus.github.io/commit/a57a3fb8e0ccec752269763557fc0a3661f7a3a7))
+* **game:** keep replicas that don't fit as pending pods ([#283](https://github.com/roarceus/roarceus.github.io/issues/283)) ([d801ea9](https://github.com/roarceus/roarceus.github.io/commit/d801ea9eabcc25be64bcdae21f55c0d247c229be))
+* **game:** make self-heal heal what break something broke ([#273](https://github.com/roarceus/roarceus.github.io/issues/273)) ([b23325f](https://github.com/roarceus/roarceus.github.io/commit/b23325f6ded5232af56d956effb687003d991b4f))
+* **plain:** add a privacy page ([#285](https://github.com/roarceus/roarceus.github.io/issues/285)) ([d52e4d2](https://github.com/roarceus/roarceus.github.io/commit/d52e4d2b5e095c1b5989559965739f58363bb969))
+
+
+### Bug Fixes
+
+* **commands:** warn on a full node and fix tab completion ([#278](https://github.com/roarceus/roarceus.github.io/issues/278)) ([d21a98e](https://github.com/roarceus/roarceus.github.io/commit/d21a98ee0aa2b4c7443312d0dca8e8ee67041d27))
+* **game:** fix scale-down, badges, and pod errors ([#270](https://github.com/roarceus/roarceus.github.io/issues/270)) ([9f4bf8a](https://github.com/roarceus/roarceus.github.io/commit/9f4bf8aff60bfb2e68f5f9b53970b68eef46147e))
+* **plain:** keep text in place when the web fonts load ([#287](https://github.com/roarceus/roarceus.github.io/issues/287)) ([80ebc15](https://github.com/roarceus/roarceus.github.io/commit/80ebc15a915d714f2ace4c40eaf3a7cc6cb2abe2))
+
+
+### Performance
+
+* **cluster:** fall back from 3d at 1 fps or slower ([#284](https://github.com/roarceus/roarceus.github.io/issues/284)) ([526d84b](https://github.com/roarceus/roarceus.github.io/commit/526d84b7cc9dd37e9f1be66fd976510795353733))
+
 ## [0.7.0](https://github.com/roarceus/roarceus.github.io/compare/v0.6.0...v0.7.0) (2026-12-13)
 
 
