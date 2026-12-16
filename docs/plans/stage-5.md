@@ -282,7 +282,7 @@ Moved from `docs/STATUS.md` at the Stage 6 sign-off.
 
 **Stage 5 (Polish, v0.6.0): done and in production.** #225 (sign-off, closed #211) merged, then
 release PR #216 released v0.6.0 on 2026-12-10; release, deploy, and production smoke all passed.
-Plan: [`plans/stage-5.md`](plans/stage-5.md);
+Plan: [`plans/stage-5.md`](stage-5.md);
 [milestone](https://github.com/roarceus/roarceus.github.io/milestone/6). Stage 4 (3D cluster) is live
 as v0.5.0 (#201, ADR 0009, release PR #112). Flags: `fixtures` and `chaosMode`, both off.
 
@@ -304,4 +304,4 @@ as v0.5.0 (#201, ADR 0009, release PR #112). Flags: `fixtures` and `chaosMode`, 
   an external opt-in, a fade on `/` stalling WebKit), so next time prototype browser features on a
   preview before writing the tests. axe had only ever run with reduced motion until 5f; new UI work
   should test motion on from the start. Stage 4's retrospective moved to
-  [`plans/stage-4.md`](plans/stage-4.md).
+  [`plans/stage-4.md`](stage-4.md).

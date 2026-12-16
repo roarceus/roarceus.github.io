@@ -1,3 +1,3 @@
-# Visual regression specs land here in Stage 2 (decision D4).
+# Visual regression specs
 
-# Baselines are generated in CI (Linux) and committed under **screenshots**/.
+None yet: we decide after Stage 8 (`docs/runbooks/updating-visual-baselines.md`).

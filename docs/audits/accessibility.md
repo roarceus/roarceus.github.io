@@ -54,7 +54,7 @@ results, ten command views run at four sizes, and `tokens.test.ts` covers the ma
 
 - **Pods that don't match a skill filter** dim to 25% (2D) and 12% (3D). The dimming is the message, it
   lasts until Esc, and the panel lists the matches at full contrast. A strict reading of 1.4.11 could ask
-  for 3:1 here too, which would make the filter hard to see. **My call to confirm.**
+  for 3:1 here too, which would make the filter hard to see. I kept the dimming (2026-12-16).
 - The pause lasts until the page reloads. A saved choice would need `localStorage`. If the scene falls back
   to the 2D map while paused, the button goes with it; nothing on that map starts by itself.
 - With the widest text spacing at 1280, the role in the top bar is cut with an ellipsis; the panel shows
