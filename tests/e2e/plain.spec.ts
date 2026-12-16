@@ -127,6 +127,17 @@ test.describe('plain view', () => {
     await expectNoSeriousA11yViolations(page);
   });
 
+  // Links print with their address, which WebKit didn't wrap in a flex link: 848px on a 700px page (#266).
+  test('prints link addresses inside the page', async ({ page }) => {
+    test.skip(!test.info().project.name.endsWith('-1280'), 'runs in the 1280px project');
+    // About the printed width of A4 and Letter.
+    await page.setViewportSize({ width: 700, height: 900 });
+    await page.goto('plain/');
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.getByRole('banner')).toBeHidden();
+    await expectNoHorizontalOverflow(page);
+  });
+
   test('prints without the header and on-this-page navigation', async ({ page }) => {
     await page.emulateMedia({ media: 'print' });
     await expect(page.getByRole('banner')).toBeHidden();
