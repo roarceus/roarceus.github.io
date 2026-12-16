@@ -35,7 +35,8 @@ ask before deviating. Record any significant deviation as an ADR in `docs/adr/`.
   keeps its name.
 - Production lives at the root of the `gh-pages` branch.
 - PR previews live at `https://sohanpatil.dev/pr-preview/pr-<N>/` on the same branch.
-- The old site (`roarceus/portfolio`, served at `/portfolio/`) is a separate repo and is left untouched.
+- The old site (`roarceus/portfolio`, served at `/portfolio/`) is a separate repo. Its address redirects
+  to the new site (Launch, section 10b).
 
 **Base path rule (critical):** builds read `BASE_PATH` from the environment (default `/`).
 Preview builds set it to `/pr-preview/pr-<N>/`. Every internal link, asset, font, image, and
@@ -54,15 +55,15 @@ Package manager: **pnpm**. Node: current **LTS**, pinned in `.nvmrc` and `packag
 | Framework | Astro (static output) | Pre-rendered pages; interactive parts as React islands |
 | Interactive UI | React + TypeScript (strict) | Islands only: terminal, cluster map, game layer |
 | Styling | Tailwind CSS + CSS variables | Design tokens as CSS variables (section 5) |
-| Animation | Motion (Framer Motion successor) | Respect `prefers-reduced-motion` everywhere |
-| Cluster map | Custom SVG + Motion | Fallback to React Flow only if layout gets unmanageable (write an ADR) |
+| Animation | CSS, and our own scene code in 3D | Respect `prefers-reduced-motion` everywhere |
+| Cluster | Plain three.js ([ADR 0006](adr/0006-plain-three-js.md)), and a server-drawn SVG map from the same layout | Lazy-loaded; the 2D map is the fallback |
 | Terminal | Custom React component | Not xterm.js: we need clickable output, links, and accessibility |
-| State (islands) | Zustand (or React context if it stays small) | Shared state between terminal, map, and detail panel |
+| State (islands) | nanostores ([ADR 0003](adr/0003-nanostores-for-island-state.md)) | Shared state between terminal, map, and detail panel |
 | Content | Astro content collections, YAML + Markdown, Zod schemas | Build fails on invalid content |
 | Fonts | JetBrains Mono (system/terminal), Inter (reading), self-hosted via Fontsource | No external font requests |
-| Contact form | Web3Forms (or Formspree) | Access key is public-safe; keep it in config, not hardcoded in components |
+| Contact form | Web3Forms | Access key is public-safe; keep it in config, not hardcoded in components |
 | Analytics | GoatCounter | Privacy-friendly, no cookies. Track page views plus command usage as events |
-| OG images | Generated at build (e.g. Satori-based Astro integration) | One per page/project |
+| OG images | Made by `pnpm og` with Playwright and committed ([runbook](runbooks/share-image.md)) | One per project and update; other pages use the home card |
 | RSS | `@astrojs/rss` for updates | |
 | Sitemap | `@astrojs/sitemap` | Exclude `pr-preview/` |
 
@@ -72,7 +73,7 @@ Production-grade layout. New top-level folders or changes to this structure need
 ```
 .
 ├── .github/
-│   ├── workflows/              # ci, pr-title, preview, release, codeql
+│   ├── workflows/              # see section 10, GitHub Actions workflows
 │   ├── ISSUE_TEMPLATE/
 │   ├── pull_request_template.md
 │   ├── CODEOWNERS
@@ -80,36 +81,42 @@ Production-grade layout. New top-level folders or changes to this structure need
 ├── .claude/settings.json       # shared Claude Code permissions (committed)
 ├── .husky/                     # pre-commit, commit-msg
 ├── docs/
-│   ├── SPEC.md  STATUS.md  content-guide.md
+│   ├── SPEC.md  STATUS.md  architecture.md  content-guide.md
 │   ├── plans/                  # stage-N.md
 │   ├── adr/                    # NNNN-title.md
+│   ├── runbooks/  audits/  postmortems/  concepts/
 │   └── github/rulesets/        # exported ruleset JSON
 ├── public/                     # resume.pdf, favicon, og/ share cards (served as-is)
 ├── src/
-│   ├── assets/                 # images processed by astro:assets
 │   ├── components/
-│   │   ├── ui/                 # primitives: Button, Badge, StatusPill, Panel, Table
-│   │   ├── layout/             # TopBar, Footer, Shell
+│   │   ├── ui/                 # buttons, chips, panels, tables; shared class recipes in recipes.ts
+│   │   ├── layout/             # top bar, footer, SEO head tags
 │   │   ├── plain/              # plain-view sections (Astro components)
-│   │   ├── cluster/            # React island: map, nodes, pods, detail panel
-│   │   ├── terminal/           # React island: input, output renderer, chips
-│   │   └── game/               # React island: chaos mode, badges, easter eggs
-│   ├── config/                 # site.ts: metadata, links, public keys (Web3Forms, GoatCounter)
+│   │   ├── cluster/            # the stage, 2D map, detail panel island, contact manifest
+│   │   │   └── scene3d/        # the lazy three.js scene; adapter.ts is its only bridge to the stores
+│   │   └── terminal/           # React island: input, output renderer, chips
+│   ├── config/                 # site metadata, public keys, build info, feature flags, chips
 │   ├── content/                # content entries (YAML + Markdown); registered in src/content.config.ts
 │   ├── layouts/                # Astro page layouts
 │   ├── lib/                    # framework-agnostic TypeScript (no React, no DOM)
-│   │   ├── commands/           # registry + one module per command
+│   │   ├── analytics/          # GoatCounter counts, with no third-party script
+│   │   ├── commands/           # registry + one module per command; game/ is a lazy chunk
+│   │   ├── contact/            # contact form validation and submission
 │   │   ├── parser/             # command parser
 │   │   ├── content/            # Zod schemas + query helpers (the only way components read content)
-│   │   ├── state/              # stores shared by islands
+│   │   ├── game/               # the game layer, pure: overlay and each command's steps
+│   │   ├── markdown/  perf/  seo/
+│   │   ├── scene/              # layout and behavior for both maps, with no three.js
+│   │   ├── state/              # stores shared by islands, the one run path, ?run= links
 │   │   └── utils/              # url()/base path, dates, formatting
 │   ├── pages/                  # routes
-│   ├── styles/                 # tokens.css, global.css
-│   └── types/
+│   └── styles/                 # tokens.css, global.css
 ├── tests/
 │   ├── e2e/                    # Playwright specs
-│   ├── visual/                 # screenshot baselines
-│   └── fixtures/
+│   ├── smoke/                  # checks against a live URL
+│   ├── static/                 # repo-wide checks (root paths, tokens, share cards)
+│   ├── visual/                 # empty until we decide after Stage 8
+│   └── fixtures/  support/
 ├── astro.config.mjs  tsconfig.json  playwright.config.ts  vitest.config.ts
 ├── eslint, prettier, commitlint, lighthouserc, knip, dependency-cruiser configs
 ├── release-please-config.json  .release-please-manifest.json  renovate.json
@@ -121,7 +128,7 @@ Production-grade layout. New top-level folders or changes to this structure need
 - Components: `PascalCase.tsx` / `PascalCase.astro`. Everything else: `kebab-case.ts`.
 - Unit tests sit next to the code (`parser.test.ts`); e2e and visual tests live in `tests/`.
 - Path aliases (`@/components`, `@/lib`, `@/config`, ...); no deep `../../../` imports.
-- **Dependency direction:** `pages` → `layouts`/`components` → `lib` → `types`. `lib/` never imports from
+- **Dependency direction:** `pages` → `layouts`/`components` → `lib`. `lib/` never imports from
   `components/`, React, or the DOM, so all logic is unit-testable. Components read content only through `lib/content`.
 - No barrel files that re-export whole folders (they hurt tree-shaking); small, explicit exports.
 - One component or module per file; files stay focused (split anything growing past ~250 lines).
@@ -213,7 +220,7 @@ WCAG AA and why. Dark only. A real tool look (think Lens, Grafana, k9s), not hac
 
 **The UI is the tool, the cluster is the game** ([ADR 0002](adr/0002-design-direction-tool-and-game.md)).
 The chrome (top bar, panel, terminal, plain view, forms, content pages) has no glow and no gradients.
-Flair lives only in the scene (`src/components/cluster/`, `src/components/game/`): motion, 3D, packets, and
+Flair lives only in the scene (`src/components/cluster/`): motion, 3D, packets, and
 game mechanics, using the `--scene-*` tokens, and a test keeps those out of everything else.
 
 **Palette** (the concept's `:root`; our token names; every text pair passes AA):
@@ -299,7 +306,7 @@ Collections (adjust fields as needed, but keep this shape):
 - **Northeastern University**: Master's (focus on DevOps and application development). Graduated spring 2026.
 - **MasterControl**: DevOps Engineer co-op. Projects there include an AI agent framework for Gradle rollouts (LangGraph + Claude Code) and a GitOps deployment bot (GitHub App / Probot).
 - **Teaching assistant** for a cloud computing course at Northeastern for one semester (after the co-op).
-- Currently: based in the San Francisco Bay Area (moved August 2026; shown as "San Francisco Bay Area", not a city), job searching, and studying for the **CKA** and **CKAD** (both in progress).
+- Currently: based in the San Francisco Bay Area (moved August 2026; shown as "San Francisco Bay Area", not a city), job searching, **CKA** certified (December 2026), and studying for the **CKAD**.
 - Notable projects to include (details from the old repo, project READMEs, and me): **askTRACE** (Kafka / GKE / RAG, GCP Terraform, Jenkins CI), **AWS infrastructure automation with Terraform** (webapp + serverless, CI/CD), a **GitOps deployment-gating bot** and an **AI agent framework for large-scale code migrations** (both internal to MasterControl: never use their internal names publicly), **SafeHaven** (MERN refugee portal).
 - Exact dates, metrics, links, and contact details not listed here: `TODO(sohan)`.
 
@@ -319,14 +326,15 @@ view in the panel, and a real command.
   `cluster: false`: they appear as faded, cordoned nodes at the edge (`Ready,SchedulingDisabled`), with
   their projects on them. A built-in `personal` node (`role=personal`) holds side projects.
 - **Pods** = projects, scheduled on the node where they were built. Pod status mirrors project status.
-  Only planned projects have no node: they wait as Pending pods behind the control plane ("unscheduled"), and
+  Only planned projects (none today) and replicas a full node can't hold have no node: they wait as Pending pods behind the control plane ("unscheduled"), and
   `describe` shows them on `Node: <none>`.
 - **Inside a pod** (`kubectl exec -it <pod> -- sh`): the container (name, purpose), a ConfigMap (the tech
   stack), a Secret (the project write-up, base64 until decoded), a Service (links as ports), and Events
   (dates and related updates).
 - **Skills** = labels: `get pods -l skill=<name>` lights up every pod that used it.
 - **Certifications** = badges on the control plane, like cert-manager certificates.
-- **Namespaces** = sections: `career`, `projects`, `skills`, `updates`.
+- **Namespaces** = a real cluster's five; only `projects` and `kube-system` hold pods
+  ([ADR 0012](adr/0012-self-heal-and-namespace-corner.md)).
 - Real achievements = `achievements` resource, shown as markers on their node. Game unlocks = **badges**
   (different word on purpose).
 
@@ -343,14 +351,16 @@ effect on the scene, panel, camera, and packets, is the
 | `get pods -n projects`, `get projects` | Pods table; panel: projects |
 | `get pods -l skill=<name>` | Matching pods; the scene lights them; panel: the skill |
 | `top skills` | Top 12 skills with `#` bars; panel: skills with bars |
-| `get certificates`, `describe certificate <id>` | Certifications (CKA and CKAD `in-progress`) |
+| `get certificates`, `describe certificate <id>` | Certifications (CKA issued, CKAD `in-progress`) |
 | `get achievements`, `describe achievement <id>` | Achievements; their nodes pulse |
 | `logs updates`, `get events` | Updates, newest first; their nodes pulse |
 | `describe node <name>`, `describe pod <slug or component>` | One line in the terminal, details in the panel |
 | `apply -f contact.yaml` | Contact form as a YAML manifest in the panel (it really sends) |
+| `get namespaces`, `describe namespace <name>` | The five namespaces; the two that hold pods link to them |
+| `get deployments`, `describe deploy/<pod>` | Each scheduled project with its live replicas |
 | `config use-context plain` | Goes to `/plain/` |
 | `exec -it <pod> -- sh`, `exit`, and inside: `get configmap`, `get secret`, `decode <slug>`, `describe svc`, `get events` | The pod interior ("Inside a pod" above) |
-| `delete pod`, `scale deploy/<pod> --replicas=1..4`, `chaos start`, `rollout restart deploy/<pod>` | Game commands (section 8) |
+| `delete pod`, `scale deploy/<pod> --replicas=1..4`, `chaos start`, `rollout restart deploy/<pod>`, `get badges`, `delete badges --all` | Game commands (section 8) |
 | `clear`, Ctrl+L | Clear the terminal |
 
 Unknown commands print `error: unknown command "<words>"` and `Did you mean this? kubectl <closest>`.
@@ -363,7 +373,7 @@ Commands we shipped before ADR 0007 that the concept lacks (`version`, `port-for
 - History (Up/Down); Tab completion stays as an extra.
 - Ten two-line chips under the input (About, Experience, Projects, Skills, Certifications, Achievements,
   Updates, Step inside a pod, Break something, Self-heal), each showing its `kubectl` command; clicking runs
-  it visibly. A chip whose feature hasn't shipped stays hidden behind its flag.
+  it visibly.
 - Clicking anything in the scene runs its command in the terminal, glides the camera to it, and shows a
   floating label on a selected pod. A double click on a pod steps inside it. Esc leaves a pod, else clears
   the skill filter, else goes back to the about view.
@@ -383,16 +393,22 @@ Commands we shipped before ADR 0007 that the concept lacks (`version`, `port-for
 
 ## 8. Game layer (Stage 6)
 
-As in the concept (inventory §6), behind `chaosMode` until it ships:
+As in the concept (inventory §6), except where [ADR 0012](adr/0012-self-heal-and-namespace-corner.md) says. Game
+state is an overlay on the content ([ADR 0011](adr/0011-game-state-overlay.md)), and pod states reset on reload:
 - **Self-healing:** `delete pod <slug>` on a Ready node: the pod terminates and shrinks, the request goes
   through the controller-manager, the scheduler, and the kubelet, and it comes back
-  (`Terminating` → `ContainerCreating` → `Running`).
+  (`Terminating` → `ContainerCreating` → `Running`). Several pods come back one after another. The `Self-heal`
+  chip (`delete po --field-selector=status.phase=Failed`) heals every crashed pod in the order it crashed.
 - **Chaos:** the `Break something` chip (`chaos start`) puts a random pod in `CrashLoopBackOff`; the health
   pill turns red; `rollout restart deploy/<slug>` fixes it.
-- **Scale:** `scale deploy/<slug> --replicas=1..4` adds or removes replica pods on the same node.
+- **Scale:** `scale deploy/<slug> --replicas=1..4` adds or removes replica pods on the same node,
+  the newest removed first.
   A node holds 12 pods; a replica that doesn't fit waits as `Pending`, and the oldest is placed when room frees.
-- **Badges:** unlock for exploring (first command, viewed all nodes, survived chaos, found an easter egg). Show "cluster explored: N%". Persist in `localStorage` (wrapped in try/catch).
+  The scene shows at most 8 waiting cubes, then a `+N pending` label.
+  A replica can't be entered, and its panel is its pod's, without the game buttons.
+- **Badges:** unlock for exploring (first command, viewed all nodes, survived chaos, found an easter egg). Show "cluster explored: N%". Persist in `localStorage` (wrapped in try/catch). `delete badges --all` clears both; the next command then earns `first command` again.
 - **Easter eggs:** `sudo` (polite refusal), `rm -rf /` (admission webhook denies it), `vim` (the exit joke), `k9s`, `whoami`.
+- On phones the window shows a game command's lines, not the pod panel it opens.
 - Keep the humor light. The content is the point; the game is the garnish.
 
 ---
@@ -420,7 +436,7 @@ the same session (gap audit §8).
 - The branch ruleset must target `main` only. `gh-pages` is written by workflows (production and PR previews),
   so it must not require PRs or status checks, and must not be auto-deleted.
 - **Conventional Commits** everywhere. PRs are squash-merged, so the **PR title** must be a valid conventional commit (enforced in CI).
-- Docs: `README.md` (overview, architecture diagram in Mermaid, local dev, deploy flow), `CONTRIBUTING.md`, `CHANGELOG.md` (generated), `docs/adr/` (one ADR per major decision, starting with the stack choice), `docs/content-guide.md` (how to add an update/project).
+- Docs: `README.md` (short, about 120 lines at most: what a visitor needs, with links to the rest; the sections are in `CLAUDE.md`), `docs/architecture.md` (Mermaid diagrams), `CONTRIBUTING.md`, `CHANGELOG.md` (generated), `docs/adr/` (one ADR per major decision, starting with the stack choice), `docs/content-guide.md` (how to add an update/project).
 - License: MIT for code; content (text, images, resume) all rights reserved. State this in the README.
 
 ### Commit and PR format
@@ -481,15 +497,15 @@ the same session (gap audit §8).
 
 ### Tests
 - **Vitest**: command parser, command registry, content helpers, base-path helper.
-- **Playwright**: plain view renders all sections; top-bar controls work; terminal runs core commands; clicking a node updates the panel; mobile viewport defaults to plain layout; 404 page.
+- **Playwright**: plain view renders all sections; top-bar controls work; terminal runs core commands; clicking a node updates the panel; phones show the full-screen cluster; 404 page.
   - **Browser and device matrix** (Playwright projects, run in CI on every PR): Chromium, Firefox, and WebKit
     on desktop (1280×800 and 1920×1080), plus emulated iPhone SE (320/375 wide), iPhone 15, Pixel 7, and iPad,
     in portrait and at least one landscape case.
   - **Responsive assertions on every key page and width:** no horizontal overflow
     (`document.documentElement.scrollWidth <= window.innerWidth`), top-bar controls visible and tappable,
     no overlapping or clipped interactive elements.
-  - **Visual regression:** Playwright screenshot comparisons for key pages at mobile, tablet, and desktop widths,
-    with baselines committed. Intentional UI changes update baselines in the same PR.
+  - **Visual regression:** none yet. We decide after Stage 8, since the UI refresh would replace every baseline
+    ([runbook](runbooks/updating-visual-baselines.md)).
   - **Runtime errors fail tests:** every e2e test fails on any uncaught exception or `console.error`.
 - **Component tests**: Vitest + React Testing Library (happy-dom) for the islands: terminal input, history, autocomplete,
   output rendering, chips, map selection, detail panel, contact form validation and error states.
@@ -515,38 +531,31 @@ the same session (gap audit §8).
 ### GitHub Actions workflows
 Pin every third-party action to a full commit SHA (with the version in a comment). Use least-privilege `permissions:` per job. Use concurrency groups.
 
-1. **`ci.yml`** (pull_request, push to main): install (cached pnpm), lint, typecheck, unit tests, build, Playwright + axe, Lighthouse CI, link check. These are the required status checks.
-2. **`pr-title.yml`**: validate PR title as a conventional commit.
+1. **`ci.yml`** (pull_request, push to main): install (cached pnpm), lint, typecheck, knip, dependency rules, unit tests with coverage, `pnpm audit`, build, CSP and JavaScript budgets (`.github/budgets.json`), Playwright + axe on three engines, Lighthouse CI, link check, dependency review. Playwright runs the production build, and the `@dashboard` specs on a second build with the `fixtures` flag. The `ci-ok` job passes only if all of them do; `ci-ok` and `validate` (`pr-title.yml`) are the required status checks.
+2. **`pr-title.yml`**: validate PR title as a conventional commit, and label the PR from it.
 3. **`preview.yml`** (pull_request opened/synchronize/reopened/closed): build with `BASE_PATH=/pr-preview/pr-<N>/` and deploy with `rossjrw/pr-preview-action` to `gh-pages` under `pr-preview/`. It comments the URL on the PR and removes the preview when the PR closes. Skip for PRs from forks.
 4. **`release.yml`** (push to main): run **release-please** (manifest mode). It maintains a release PR with the changelog and version bump. When that PR is merged, it creates the tag and GitHub Release, and **the same workflow then builds and deploys production** in a job conditioned on `release_created`.
    - Important: releases created with `GITHUB_TOKEN` do not trigger other workflows, so the deploy must live in this workflow, not in a separate `on: release` workflow.
    - Production deploy writes to the root of `gh-pages` (e.g. `JamesIves/github-pages-deploy-action` with `clean-exclude: pr-preview/`) so it never wipes previews. Use the `github-pages` environment for the deploy job.
    - Inject the version and commit SHA at build time (used by `kubectl version` and the footer).
-5. **`codeql.yml`**: CodeQL for JavaScript/TypeScript.
-6. Optional: **OpenSSF Scorecard** workflow with badge.
+5. **`codeql.yml`**: CodeQL for JavaScript/TypeScript, also weekly.
+6. **`scorecard.yml`**: OpenSSF Scorecard, with the README badge.
+7. **`scheduled.yml`**: weekly checks on production and the quarterly content review issue (section 10b).
+8. **`labels.yml`**: syncs labels from `.github/labels.yml`.
 
 ### Versioning
 - SemVer via release-please. Each stage ships as a minor release (`0.1.0`, `0.2.0`, ...). Stage 7 ships `0.8.0`,
   right after the move to `sohanpatil.dev`, and its later fixes as `0.8.x`;
-  the release that ships `1.0.0` uses a `Release-As: 1.0.0` commit footer. TODO(sohan): which stage ships `1.0.0`.
+  Stage 8 ships `1.0.0`, with a `Release-As: 1.0.0` commit footer.
 - Production only changes when a release PR is merged. That merge is the promotion step.
 
 ### Dependencies and security
-- **Renovate** (`renovate.json`): grouped minor/patch updates, weekly schedule, automerge for dev-dependency patches only if CI passes, pin action digests.
+- **Renovate** (`renovate.json`): grouped minor/patch updates, weekly on Monday mornings (security fixes at any time), automerge for dev-dependency patches only if CI passes, pin action digests.
 - Dependabot security alerts on. No secrets in the repo. Public keys (Web3Forms, GoatCounter site code) live in a config file.
 
-### Manual setup I do in GitHub (list these in the README; Claude Code cannot do them all)
-- Create the public repo `roarceus.github.io`.
-- Custom domain: verify it in the GitHub account, add the DNS records, set it in the repo's Pages settings,
-  and enforce HTTPS ([runbook](runbooks/custom-domain.md)).
-- Settings → Pages → Source: **Deploy from a branch**, branch `gh-pages`, folder `/`.
-- Settings → Actions → General → Workflow permissions: read and write; allow GitHub Actions to create and approve pull requests (needed by release-please).
-- Branch ruleset on `main`: require PRs, require status checks from `ci.yml` and `pr-title.yml`, require linear history, squash merge only, block force pushes.
-- Install the Renovate GitHub App on the repo (after Stage 0 adds `renovate.json`).
-- Settings → Security: enable secret scanning with push protection, Dependabot alerts, and private vulnerability reporting.
-- Create a free uptime monitor (e.g. UptimeRobot) for `https://sohanpatil.dev/` once production is live.
-- Create accounts and add keys: Web3Forms, GoatCounter.
-- Add `public/resume.pdf`.
+### Manual setup I do in GitHub and other accounts
+The list is in [`docs/runbooks/github-setup.md`](runbooks/github-setup.md): repo settings, rulesets, apps, Pages, the
+domain, and the accounts for analytics, the contact form, search, and uptime. Claude Code can't do them all.
 
 ---
 
@@ -567,7 +576,7 @@ The project follows a full company-style lifecycle. Every phase below has an own
   states, mobile/tablet/desktop behavior, and a quick static mockup or screenshots in the PR or issue) and get
   approval before full implementation.
 - **Feature flags:** unfinished or experimental features ship behind build-time flags in `src/config/features.ts`
-  (e.g. `chaosMode`), default off in production until approved. Flags are removed once a feature is stable.
+  (today only `fixtures`, for tests), default off in production until approved. Flags are removed once a feature is stable.
 
 ### Build
 - Branching, commits, and PRs: `CLAUDE.md` rules. Small PRs, drafts while in progress.
@@ -625,8 +634,8 @@ The project follows a full company-style lifecycle. Every phase below has an own
 
 ### Document
 - `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md` (generated), `LICENSE`.
-- `docs/`: `SPEC.md`, `STATUS.md`, `plans/`, `adr/`, `postmortems/`, `content-guide.md`, and **runbooks** in
-  `docs/runbooks/`: local setup, adding content (update, project, role), releasing, rolling back, hotfixing,
+- `docs/`: `SPEC.md`, `STATUS.md`, `architecture.md`, `audits/`, `plans/`, `adr/`, `postmortems/`, `content-guide.md`, and **runbooks** in
+  `docs/runbooks/`: local setup, GitHub setup, adding content (update, project, role), share cards, releasing, rolling back, hotfixing,
   rotating public keys, the custom domain, and updating visual baselines.
 
 ### Review and improve
@@ -701,7 +710,7 @@ Full accessibility audit, performance pass, cross-browser check (Chrome, Firefox
 final content review together, docs pass, the launch items. `0.8.0` ships right
 after the move to `sohanpatil.dev`; the audits' fixes and the sign-off ship as `0.8.x`.
 
-### Stage 8: UI refresh → TODO(sohan): version
+### Stage 8: UI refresh → v1.0.0
 A new concept for the main UI first, then the UI changes it shows. No feature changes.
 
 ### Later stages ([ADR 0002](adr/0002-design-direction-tool-and-game.md))
@@ -721,6 +730,10 @@ effects (off by default).
 
 ## Changelog
 
+- **2026-12-16** (Stage 7 docs pass, #268): the README is short (about 120 lines at most), and manual setup moved
+  to a runbook. Stage 8 ships `1.0.0`. Visual regression tests wait until after Stage 8. Brought up to date with
+  what we built: the stack table, the folder tree, the workflow list, namespaces, deployments, Self-heal, and
+  the facts about my CKA.
 - **2026-12-15** ([ADR 0013](adr/0013-custom-domain.md)): the site's address is `https://sohanpatil.dev/`.
   Stage 7 releases `0.8.0` right after the move, and its later fixes as `0.8.x`.
 - **2026-12-14**: Stage 7 ships `0.8.0`, not `1.0.0`, with the launch items. A new Stage 8 (UI refresh,

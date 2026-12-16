@@ -42,7 +42,8 @@ pages when you do.
   under PR preview paths. External links must be `https://`.
 - A project's `order` sets its position everywhere; `featured: true` puts it in the highlights (needs a
   body). `node` is the org it was built at (`capgemini`, `mastercontrol`, `northeastern`, `mumbai`,
-  `sparks-foundation`); leave it out for unscheduled work like this site.
+  `sparks-foundation`), or `personal` for side projects like this site. Leave it out only for a planned
+  project, which then waits as a Pending pod.
 
 How to add an update, a project, or a role, step by step:
 [`docs/runbooks/adding-content.md`](runbooks/adding-content.md).

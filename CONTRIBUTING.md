@@ -61,7 +61,7 @@ it describe the whole PR. Use `!` (`feat(content)!: ...`) for breaking changes.
 
 - Internal URLs go through `url()` from `src/lib/utils/url.ts`, without a leading slash: `url('plain/')`.
 - Dark theme only; design tokens, never raw hex in components.
-- Portfolio content lives in `src/content/` (from Stage 1); components never hardcode it.
+- Portfolio content lives in `src/content/`; components never hardcode it.
 - `src/lib/` stays free of React, Astro, and the DOM so it's unit-testable.
 - Tests at the right level: unit for `lib/`, component tests for islands, e2e for user flows. Reproduce a
   bug with a failing test before fixing it. Never weaken a test to get green.
