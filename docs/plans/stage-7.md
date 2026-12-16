@@ -281,8 +281,9 @@ fixed; cosmetic items are listed.
 - [x] **Found after Step 2 (#293):** About inside a pod moved the camera, and leaving with nothing selected
       could leave it stuck above the pod. #294 (7e04a6c2, closed #293), in release PR #295 (0.8.2, on hold).
 - [ ] **Flaky test traces (#292):** CI keeps a trace of the first failed try, to find the phone Back button flake.
-- [ ] **Step 3 (#266):** Chrome, Edge, Firefox, Playwright WebKit at 320, 768, 1280, 2560 with the
+- [x] **Step 3 (#266):** Chrome, Edge, Firefox, Playwright WebKit at 320, 768, 1280, 2560 with the
       flow checklist; I run the same checklist on my iPhone. Report, fixes with e2e, PR `fix(ui): ...`.
+      #296: four breaks fixed, report in `docs/audits/cross-browser.md`; only my iPhone run is left.
 
 ### Task 6: Content review together (#267)
 

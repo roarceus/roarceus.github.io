@@ -44,6 +44,8 @@
 - Playwright's Firefox failed here with `spawn UNKNOWN` only because the Claude app installed it: the app keeps its own
   copy of `%LOCALAPPDATA%`, which Windows' loader can't see. Copy `ms-playwright/firefox-*/firefox` to
   `node_modules/.cache/` and pass its `firefox.exe` as `executablePath`: it runs, with the GPU and WebGL2 (#266).
+- With WebGL2 (a local run with the GPU), Firefox fails three dashboard tests CI skips, none a site bug: see
+  `docs/audits/cross-browser.md`. WebKit logs a CSP error for each Playwright screenshot.
 - WebKit doesn't focus a button on a mouse click: test focus moves with the keyboard (#205).
 - CI's headless Firefox has no WebGL2: a 3D e2e test skips when `getContext('webgl2')` is null (#219).
   Check WebGL2 before resizing a loading page (CI Firefox hung in `setViewportSize`, #221).
@@ -78,8 +80,9 @@
   instead (mid-glide flaked in 3 of 30 runs, two on #278). The pod room test (`scene3d.spec.ts:1150`,
   leaves by a crumb) flaked in 3 of the same 30 runs, none on #278; not fixed yet.
 - "closes with the browser Back button" (`phone.spec.ts`, webkit-iphone-se-375) failed once on #289's first
-  run and passed on retry: the details window hadn't opened 5 s after Enter on a node. 40 local runs passed;
-  cause unknown.
+  run and passed on retry: the details window hadn't opened 5 s after Enter on a node. Caught here at 768 under load
+  (10 workers, #266): the focused map link loses focus to the body about 230 ms after the prompt attaches, before the
+  key arrives, so Enter reaches nothing. What takes the focus isn't known yet (#292).
 - On #253's CI, scene3d's "skips with the Skip boot button, and keyboard focus moves to the object
   list" was flaky at webkit-1280 (passed on retry). Another dashboard WebKit flake: a known issue, not
   worked on.
