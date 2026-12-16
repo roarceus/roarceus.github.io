@@ -5,7 +5,8 @@ Stage 7, Task 5 Step 3 ([#266](https://github.com/roarceus/roarceus.github.io/is
 that browser, and cosmetic differences are only listed.
 
 **Result:** four breaks found, all fixed. Every flow now works in Chrome, Edge, Firefox, and WebKit at all four sizes.
-I also ran the [checklist](#safari-on-my-iphone) in Safari on my iPhone (2026-12-15) and found no problems.
+I also ran the [checklist](#safari-on-my-iphone) in Safari on my iPhone (2026-12-15) and found one more problem, also
+fixed: sideways inside a pod, the Leave button covered the room's objects in every browser (`scene3d.spec.ts`).
 
 ## What was checked
 
@@ -76,7 +77,8 @@ Sizes: 320x568 and 768x1024 with touch, 1280x800 and 2560x1440 with a mouse. Thr
 
 ## Safari on my iPhone
 
-On the PR's preview, upright unless it says otherwise. Run on 2026-12-15: everything passed (I didn't note the model or iOS version).
+On the PR's preview, upright unless it says otherwise. Run on 2026-12-15: everything passed except the Leave button
+sideways (fixed, see the top; I didn't note the model or iOS version).
 
 1. **Load:** the cluster appears in 3D and the boot plays. Reload and press Skip boot. Nothing sits under the notch or
    the home indicator.

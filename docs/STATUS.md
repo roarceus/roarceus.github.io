@@ -10,7 +10,7 @@ _Last updated: 2026-12-15_
 (#264, accessibility) shipped in 0.8.1; Step 2 (#265, performance) merged in #291:
 [`audits/performance.md`](audits/performance.md). #294 (About inside a pod moved the camera, #293) is merged and waits in
 release PR #295 (0.8.2), which I'm holding. Step 3 (#266, cross-browser) is in review (#296):
-[`audits/cross-browser.md`](audits/cross-browser.md) (my iPhone run passed). Flags: `fixtures` only (off).
+[`audits/cross-browser.md`](audits/cross-browser.md) (my iPhone run is done). Flags: `fixtures` only (off).
 
 ## Next steps
 

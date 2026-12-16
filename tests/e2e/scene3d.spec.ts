@@ -1369,6 +1369,41 @@ test.describe('3D scene loader @dashboard', () => {
       await context.close();
     });
 
+    // Found on my iPhone (#266): sideways, the button sat on the container.
+    for (const [width, height] of [
+      [752, 290],
+      [568, 320],
+    ] as const) {
+      test(`keeps Leave off the room's objects on a phone sideways at ${String(width)}px`, async ({
+        page,
+      }) => {
+        await drawn(page, { width, height });
+        const pod = await screenOf(page, 'pod:neu-grade-calculator');
+        await page.mouse.click(pod.x, pod.y);
+        await details(page).getByRole('link', { name: 'Step inside', exact: true }).press('Enter');
+        await expect.poll(() => roomOf(page)).toBe('neu-grade-calculator');
+        const leave = page.getByRole('button', { name: 'Leave pod/neu-grade-calculator' });
+        const clear = async () => {
+          const box = await leave.boundingBox();
+          const stage = await page.getByRole('region', { name: 'Cluster map' }).boundingBox();
+          if (!box || !stage) throw new Error('no box');
+          expect(box.height).toBeGreaterThanOrEqual(MIN_TARGET);
+          // The room's objects start about a third of the way down.
+          expect(box.y + box.height).toBeLessThanOrEqual(stage.y + stage.height * 0.35);
+          const container = await screenOf(page, 'room:container');
+          expect(container.y).toBeGreaterThan(box.y + box.height);
+        };
+        await expect(details(page)).toBeVisible();
+        await clear();
+        await details(page).getByRole('button', { name: 'Close' }).press('Enter');
+        await expect(details(page)).toBeHidden();
+        await clear();
+        await expect(page.getByRole('heading', { level: 1, name: 'Sohan Patil' })).toBeVisible();
+        await leave.press('Enter');
+        await expect.poll(() => roomOf(page)).toBeUndefined();
+      });
+    }
+
     test('fills a phone with the room; a tap opens its details, and Leave goes back', async ({ page }) => {
       await drawn(page, { width: 375, height: 667 });
       const pod = await screenOf(page, 'pod:asktrace');
