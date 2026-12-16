@@ -304,11 +304,12 @@ fixed; cosmetic items are listed.
       `docs/architecture.md`, and the rules in `CLAUDE.md` and SPEC keep it short.
 - [x] **Step 1b:** The rest of the docs pass: CONTRIBUTING, SECURITY, the runbooks, SPEC accuracy,
       `content-guide.md`.
-- [ ] **Step 2:** Launch checks with me: favicon and OG images on production; Search Console verified
-      (a Domain property with a TXT record, not the HTML file the design planned) and sitemap submitted; UptimeRobot emailing me. Mine are done (2026-12-16): Google read the sitemap, and the monitor checks every 5 minutes. Left: the favicon and share cards, checked on production after 0.8.2.
+- [x] **Step 2:** Launch checks with me: favicon and OG images on production; Search Console verified
+      (a Domain property with a TXT record, not the HTML file the design planned) and sitemap submitted; UptimeRobot emailing me. Mine are done (2026-12-16): Google read the sitemap, and the monitor checks every 5 minutes. The favicon and share cards were checked on production after 0.8.2.
 - [x] **Step 3:** STATUS sign-off and retrospective (below); PR `docs(docs): sign off stage 7`.
-- [ ] **Step 4:** Merge the open 0.8.x release PR (0.8.0, #271, went out after Task 4b;
+- [x] **Step 4:** Merge the open 0.8.x release PR (0.8.0, #271, went out after Task 4b;
       `docs/runbooks/releasing.md`) on my approval; Release, deploy, and production smoke pass.
+      #299 (649c85b8), then 0.8.2 (#295, 417052b2), merged 2026-12-16; #268 and the milestone are closed.
 
 ## PR order
 
