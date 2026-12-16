@@ -306,7 +306,7 @@ fixed; cosmetic items are listed.
 - [x] **Step 1b:** The rest of the docs pass: CONTRIBUTING, SECURITY, the runbooks, SPEC accuracy,
       `content-guide.md`.
 - [ ] **Step 2:** Launch checks with me: favicon and OG images on production; Search Console verified
-      (a Domain property with a TXT record, not the HTML file the design planned) and sitemap submitted; `/portfolio` redirect live; UptimeRobot emailing me. All confirmed.
+      (a Domain property with a TXT record, not the HTML file the design planned) and sitemap submitted; UptimeRobot emailing me. All confirmed.
 - [x] **Step 3:** STATUS sign-off and retrospective (below); PR `docs(docs): sign off stage 7`.
 - [ ] **Step 4:** Merge the open 0.8.x release PR (0.8.0, #271, went out after Task 4b;
       `docs/runbooks/releasing.md`) on my approval; Release, deploy, and production smoke pass.
@@ -372,6 +372,7 @@ old address's redirect.
 - Pods that don't match a skill filter stay dimmed below 3:1, since the dimming is the filter's message (#264).
 - After `delete badges --all`, the next command earns `first command` again, as design §6.1 of Stage 6 says (#258).
 - No visual regression tests for now: the UI refresh would replace every baseline, so we decide after Stage 8.
+- No redirect from the old `/portfolio/` address: I took that site down, so its launch item is dropped.
 - The README's title is `sohan-cluster`. The repo keeps its name, or the old address stops redirecting (ADR 0013).
 
 ## Sign-off (2026-12-16)

@@ -11,8 +11,7 @@ which I merge last. Flags: `fixtures` only (off).
 
 ## Next steps
 
-1. Launch items, all mine: Search Console and the sitemap, the `/portfolio` redirect (my other repo), the
-   uptime monitor, and the social image ([GitHub setup](runbooks/github-setup.md), items 9 to 11).
+1. Launch items, all mine: Search Console and the sitemap, the uptime monitor, and the social image ([GitHub setup](runbooks/github-setup.md), items 9 to 11).
 2. Merge #295 on my approval, check Release, deploy, smoke, and every share card on production, close #268.
 3. Stage 8: UI refresh (concept first, no feature changes), which ships 1.0.0. Then Missions (9) and
    Incidents (10).
@@ -68,8 +67,6 @@ only what applies everywhere goes below.
   the 3D scene's start. Accepted on 2026-12-15 (`audits/performance.md`, #265).
 - Test flakes: `tests/e2e/CLAUDE.md`. CI's WebKit dashboard job has a 900 s limit and has taken up to 835 s.
 - Tight budgets (as of #265): island 35823 of 36120, 3D scene 159555 of 160046, startup 105688 of 110628.
-- The old `/portfolio/` address answers 404 until its repo publishes again (#268). The launch update links the
-  repo instead (#288).
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback moves a steady 1 fps to the 2D map within 5 s of motion (#235); it's unit
   tested only, with no real slow GPU tried.

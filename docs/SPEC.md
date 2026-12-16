@@ -35,8 +35,8 @@ ask before deviating. Record any significant deviation as an ADR in `docs/adr/`.
   keeps its name.
 - Production lives at the root of the `gh-pages` branch.
 - PR previews live at `https://sohanpatil.dev/pr-preview/pr-<N>/` on the same branch.
-- The old site (`roarceus/portfolio`, served at `/portfolio/`) is a separate repo. Its address will
-  redirect to the new site (a launch item, section 10b).
+- The old site (`roarceus/portfolio`, served at `/portfolio/`) is a separate repo. I took the
+  site down in 2026, so `/portfolio/` answers 404, and no redirect is needed.
 
 **Base path rule (critical):** builds read `BASE_PATH` from the environment (default `/`).
 Preview builds set it to `/pr-preview/pr-<N>/`. Every internal link, asset, font, image, and
@@ -644,7 +644,7 @@ The project follows a full company-style lifecycle. Every phase below has an own
 
 ### Launch (with Stage 7's release)
 - Privacy note page (analytics and contact form data handling), favicon and OG images verified, Google Search
-  Console verified and sitemap submitted, old `/portfolio` site redirected to the new one, README screenshot/GIF updated.
+  Console verified and sitemap submitted, README screenshot/GIF updated.
 
 ---
 
