@@ -293,9 +293,9 @@ fixed; cosmetic items are listed.
 
 ### Task 6: Content review together (#267)
 
-- [ ] **Step 1:** Walk me through the three open items in `docs/content-review.md` in one
+- [x] **Step 1:** Walk me through the three open items in `docs/content-review.md` in one
       message (`src/` has no `TODO(sohan)` left, checked 2026-12-16); apply my answers; leave and list what I can't answer.
-- [ ] **Step 2:** `pnpm og` if a project or the profile changed; `pnpm check`; PR `fix(content): ...`.
+- [x] **Step 2:** `pnpm og` if a project or the profile changed; `pnpm check`; PR `fix(content): ...`.
 
 ### Task 7: Docs pass, launch checks, sign-off, 0.8.x (#268)
 

@@ -8,42 +8,46 @@ my answers (2026-11-25). Nothing is invented: unknowns stay `TODO(sohan)` or are
 
 ## Open
 
-- [ ] **Older project dates and eras:** no dates for Kounsellor, both Meeting Notes apps, Maps Clone,
-      Travel Website, Analog Clock, and Book Review System ("older than 2024"). Six of them sit on the
-      `mumbai` node (assumed Bachelor's era); Meeting Notes (React) is on `personal`.
-      Fine as is, or do you know any of them?
+Nothing. Two unknowns stay as they are: the end months of Meeting Notes and Travel Website.
 
-- [ ] **Capgemini project dates (TODO(sohan)):** "OCT imaging dashboard" and "OCT data API" start in
-      2021; the content uses 2021-05 (when the Capgemini role started) and leaves the end out until you
-      confirm both months.
-- [ ] **Project names:** each project has one display name (prose, project pages, the plain view) and
-      one slug (its URL `/projects/<slug>/` and its name in `kubectl get pods`). Check the names against
-      your resume. Changing a slug changes the project's URL, so slugs stay unless you say otherwise.
+## Answered (2026-12-16)
 
-      | Display name                     | Slug                       | Node              |
-      | -------------------------------- | -------------------------- | ----------------- |
-      | AI migration agent framework     | `ai-migration-agents`      | mastercontrol     |
-      | Deployment gating bot            | `deployment-gating-bot`    | mastercontrol     |
-      | OCT imaging dashboard            | `oct-imaging-dashboard`    | capgemini         |
-      | OCT data API                     | `oct-data-api`             | capgemini         |
-      | askTRACE                         | `asktrace`                 | northeastern      |
-      | AWS infrastructure for a web app | `aws-iaas`                 | northeastern      |
-      | HuskyHub                         | `huskyhub`                 | northeastern      |
-      | Grade Calculator                 | `neu-grade-calculator`     | northeastern      |
-      | SafeHaven                        | `safehaven`                | northeastern      |
-      | This portfolio                   | `roarceus-github-io`       | personal          |
-      | Book Review System               | `book-review-system`       | mumbai            |
-      | Meeting Notes (React)            | `meeting-notes-react`      | personal          |
-      | Credit Management System         | `credit-management-system` | sparks-foundation |
-      | Analog Clock                     | `analog-clock`             | mumbai            |
-      | Kounsellor                       | `kounsellor`               | mumbai            |
-      | Maps Clone                       | `google-maps-clone`        | mumbai            |
-      | Meeting Notes                    | `meeting-notes`            | mumbai            |
-      | Travel Website                   | `travel-website`           | mumbai            |
+- [x] **Older project dates:** Kounsellor 2020-08, Book Review System 2020-11, Analog Clock and Maps Clone
+      2020-12, Meeting Notes (React) 2024-06, each a single month taken from its repo's first upload. Meeting
+      Notes and Travel Website started in 2024-03. All keep their nodes, so those two and the late 2020
+      projects stay on `mumbai` though the Bachelor's ended in 2020-10.
+- [x] **Capgemini project dates:** both OCT projects ran for the whole role, 2021-05 to 2023-10.
+- [x] **Project names:** "AWS infrastructure for a web app" is now "AWS infrastructure automation with
+      Terraform", close to the resume's title. Every other name and every slug stays.
+- [x] **MasterControl migration numbers:** the site keeps its own (about 55 services, 63 repos, 100+ merged
+      PRs); the resume counts 60+ repos.
+- [x] **Phone number:** fine in the resume PDF, never on the site.
 
-      Names that read differently from their slug: "Maps Clone" (`google-maps-clone`), "AWS
-      infrastructure for a web app" (`aws-iaas`), "Grade Calculator" (`neu-grade-calculator`), and "This
-      portfolio" (`roarceus-github-io`). The MasterControl names stay generic (answered 2026-11-26).
+Each project has one display name (prose, project pages, the plain view) and one slug (its URL
+`/projects/<slug>/` and its name in `kubectl get pods`). Changing a slug changes the project's URL.
+
+| Display name                                 | Slug                       | Node              |
+| -------------------------------------------- | -------------------------- | ----------------- |
+| AI migration agent framework                 | `ai-migration-agents`      | mastercontrol     |
+| Deployment gating bot                        | `deployment-gating-bot`    | mastercontrol     |
+| OCT imaging dashboard                        | `oct-imaging-dashboard`    | capgemini         |
+| OCT data API                                 | `oct-data-api`             | capgemini         |
+| askTRACE                                     | `asktrace`                 | northeastern      |
+| AWS infrastructure automation with Terraform | `aws-iaas`                 | northeastern      |
+| HuskyHub                                     | `huskyhub`                 | northeastern      |
+| Grade Calculator                             | `neu-grade-calculator`     | northeastern      |
+| SafeHaven                                    | `safehaven`                | northeastern      |
+| This portfolio                               | `roarceus-github-io`       | personal          |
+| Book Review System                           | `book-review-system`       | mumbai            |
+| Meeting Notes (React)                        | `meeting-notes-react`      | personal          |
+| Credit Management System                     | `credit-management-system` | sparks-foundation |
+| Analog Clock                                 | `analog-clock`             | mumbai            |
+| Kounsellor                                   | `kounsellor`               | mumbai            |
+| Maps Clone                                   | `google-maps-clone`        | mumbai            |
+| Meeting Notes                                | `meeting-notes`            | mumbai            |
+| Travel Website                               | `travel-website`           | mumbai            |
+
+The MasterControl names stay generic (answered 2026-11-26).
 
 ## Answered (2026-11-25)
 

@@ -28,7 +28,7 @@ Which stage ships 1.0.0 (SPEC §11 `TODO(sohan)`): the UI refresh (Stage 8), or 
 
 #258's acceptance criteria say every badge is locked after a reset, but design §6.1 re-earns
 `first command` on the next command; I kept §6.1 (2026-12-13), to confirm.
-Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://`.
+Global `~/.npmrc` uses `http://`.
 
 ## Where things live
 

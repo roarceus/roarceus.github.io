@@ -7,6 +7,7 @@ tech: [React, TypeScript]
 featured: false
 order: 17
 start: 2021-05
+end: 2023-10
 ---
 
 React dashboards for an OCT (optical coherence tomography) medical imaging system used in heart procedures.

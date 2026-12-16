@@ -1,5 +1,5 @@
 ---
-title: 'Completed AWS infrastructure for a web app'
+title: 'Completed AWS infrastructure automation with Terraform'
 date: 2024-12-15
 tags: [projects, aws, terraform]
 project: aws-iaas
