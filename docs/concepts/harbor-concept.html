@@ -229,7 +229,7 @@ const D = {"projects":{"ai-migration-agents":{"name":"AI migration agent framewo
 
 /* ---------- small helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const ym = (s) => { if (!s) return 'now'; const [y, m] = String(s).split('-'); return m ? `${MON[+m - 1]} ${y}` : y; };
 const b64 = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
@@ -413,7 +413,8 @@ function openTerm(open) {
 }
 function print(lines) { lastLines = lines; if (!termOpen()) return; tpages = chunk(lines, lines.length > 6 ? 5 : 6); tAt = 0; showTerm(); }
 function showTerm() {
-  out.innerHTML = (tpages[tAt] ?? []).map(([t, c]) => `<div class="${c || ''}">${esc(t) || '&nbsp;'}</div>`).join('') + (tpages.length > 1 ? `<div><button type="button" id="more">-- more (${tAt + 1}/${tpages.length}) -- next page</button></div>` : '');
+  out.replaceChildren(...(tpages[tAt] ?? []).map(([t, c]) => { const row = document.createElement('div'); row.className = c || ''; row.textContent = t || '\u00a0'; return row; }));
+  if (tpages.length > 1) { const row = document.createElement('div'), more = document.createElement('button'); more.type = 'button'; more.id = 'more'; more.textContent = `-- more (${tAt + 1}/${tpages.length}) -- next page`; row.append(more); out.append(row); }
   const m = $('#more'); if (m) m.onclick = () => { tAt = (tAt + 1) % tpages.length; showTerm(); $('#more').focus(); };
 }
 $('#tog').onclick = () => openTerm(!termOpen());
