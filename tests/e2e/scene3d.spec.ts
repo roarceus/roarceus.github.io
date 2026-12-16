@@ -1297,6 +1297,57 @@ test.describe('3D scene loader @dashboard', () => {
       await expect(echo(page, 'kubectl describe pod asktrace')).toHaveCount(1);
     });
 
+    // The details window opens under the finger: at 320 its Close button lands on the Secret, and its
+    // links on the Service. The tap's own click must not reach them.
+    test('a tap never presses what its details window put under the finger (#266)', async ({ browser }) => {
+      const context = await browser.newContext({
+        viewport: { width: 320, height: 568 },
+        hasTouch: true,
+        reducedMotion: 'reduce',
+      });
+      const page = await context.newPage();
+      await page.addInitScript(() => {
+        window.__software3d = true;
+        const clicks: string[] = [];
+        Object.assign(window, { clicksInWindow: clicks });
+        window.addEventListener(
+          'click',
+          ({ target }) => {
+            if (target instanceof Element && target.closest('[data-details]')) clicks.push(target.tagName);
+          },
+          true,
+        );
+      });
+      await drawn(page, { width: 320, height: 568 }, './?run=kubectl+describe+pod+asktrace');
+      await details(page).getByRole('link', { name: 'Step inside', exact: true }).press('Enter');
+      await expect.poll(() => roomOf(page)).toBe('asktrace');
+      for (const key of ['room:configmap', 'room:secret', 'room:service', 'room:events']) {
+        await details(page).getByRole('button', { name: 'Close' }).press('Enter');
+        await expect(details(page)).toBeHidden();
+        // Closing refits the scene a frame later: tap once the object has stopped moving.
+        await expect(async () => {
+          const last = await screenOf(page, key);
+          await page.evaluate(() => new Promise((done) => setTimeout(done, 100)));
+          const now = await screenOf(page, key);
+          expect(Math.hypot(now.x - last.x, now.y - last.y)).toBeLessThan(0.5);
+        }).toPass();
+        const at = await screenOf(page, key);
+        await page.evaluate(() => {
+          (window as Window & { clicksInWindow?: string[] }).clicksInWindow?.splice(0);
+        });
+        await page.touchscreen.tap(at.x, at.y);
+        await expect(details(page)).toBeVisible();
+        // Past the click a browser sends after a tap, one task later.
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 50))));
+        expect(
+          await page.evaluate(() => (window as Window & { clicksInWindow?: string[] }).clicksInWindow),
+          key,
+        ).toEqual([]);
+        await expect(details(page)).toBeVisible();
+      }
+      await context.close();
+    });
+
     test('fills a phone with the room; a tap opens its details, and Leave goes back', async ({ page }) => {
       await drawn(page, { width: 375, height: 667 });
       const pod = await screenOf(page, 'pod:asktrace');

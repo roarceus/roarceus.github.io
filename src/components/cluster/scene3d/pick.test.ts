@@ -155,6 +155,19 @@ describe('startPicking', () => {
     expect(onPick).not.toHaveBeenCalled();
   });
 
+  // The pick opens the phone's details window under the finger, and the tap's own click would land on it.
+  it("cancels a tap's click, which would land on what the pick opened (#266)", () => {
+    const { surface, stop } = setup();
+    const end = () => {
+      const event = new Event('touchend', { cancelable: true });
+      surface.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(end()).toBe(true);
+    stop();
+    expect(end()).toBe(false);
+  });
+
   it('stops listening when stopped', () => {
     const { surface, onPick, stop } = setup();
     stop();

@@ -121,12 +121,20 @@ export function startPicking(
     hover(undefined);
   };
 
+  // A pick can open the phone's details window under the finger. Without this, the click a browser sends
+  // after the tap lands on that window, and pressed its Close button or a link (#266).
+  const cancelClick = (event: Event) => {
+    event.preventDefault();
+  };
+
   surface.addEventListener('pointerdown', onDown);
   surface.addEventListener('pointerup', onUp);
   surface.addEventListener('pointermove', onMove);
   surface.addEventListener('pointerleave', onLeave);
   surface.addEventListener('pointercancel', onCancel);
+  surface.addEventListener('touchend', cancelClick);
   return () => {
+    surface.removeEventListener('touchend', cancelClick);
     surface.removeEventListener('pointercancel', onCancel);
     surface.removeEventListener('pointerdown', onDown);
     surface.removeEventListener('pointerup', onUp);
