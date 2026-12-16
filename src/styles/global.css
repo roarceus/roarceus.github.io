@@ -373,6 +373,12 @@
     color: var(--print-muted) !important;
   }
 
+  /* Inline, so the printed address wraps: in a flex link, WebKit runs it past the page edge (#266). */
+  a[href^='http'],
+  a[href^='mailto:'] {
+    display: inline;
+  }
+
   a[href^='http']::after,
   a[href^='mailto:']::after {
     content: ' (' attr(href) ')';

@@ -33,10 +33,11 @@ const LEGEND = [
   data-renderer="svg"
   class:list={['relative flex min-h-0 flex-col bg-(--scene-bg) print:min-h-96', className]}
 >
-  <!-- The concept's crumbs and filter line (on phones my name and title), over the map's corner in 2D and 3D. -->
+  <!-- The concept's crumbs and filter line (on phones my name and title), over the map's corner in 2D and 3D.
+       Inside a pod on a phone sideways, Leave moves beside my name, off the room's objects (#266). -->
   <div
     data-scene-overlay
-    class="pointer-events-none absolute top-3 left-3.5 z-sticky font-mono text-panel text-text-muted scene-text"
+    class="group/overlay pointer-events-none absolute top-3 left-3.5 z-sticky font-mono text-panel text-text-muted scene-text phone:landscape:has-[[data-leave-pod]:not([hidden])]:flex phone:landscape:has-[[data-leave-pod]:not([hidden])]:items-center phone:landscape:has-[[data-leave-pod]:not([hidden])]:gap-3"
   >
     <!-- Takes focus when the phone's details window closes and what opened it can't (useWindowFocus). -->
     <h1
@@ -46,7 +47,9 @@ const LEGEND = [
     >
       {person.name}
     </h1>
-    <p class="font-sans text-panel desk:hidden">{person.title}</p>
+    <p class="font-sans text-panel desk:hidden phone:landscape:group-has-[[data-leave-pod]:not([hidden])]/overlay:hidden">
+      {person.title}
+    </p>
     <h2 data-crumbs-cluster tabindex="-1" class="text-panel font-normal phone:hidden">
       <span class="font-medium text-text">sohan-cluster</span>
       <span data-crumbs-ns> namespace: projects</span>
@@ -90,10 +93,17 @@ const LEGEND = [
       type="button"
       data-leave-pod
       hidden
-      class:list={[button('secondary'), 'pointer-events-auto mt-2 bg-surface-1 font-mono desk:hidden']}
+      class:list={[
+        button('secondary'),
+        'pointer-events-auto mt-2 bg-surface-1 font-mono desk:hidden phone:landscape:mt-0',
+      ]}
     >
       <span>
-        Leave pod/<span data-crumb-pod></span>
+        Leave
+        <span class="phone:landscape:sr-only">
+          {' '}
+          pod/<span data-crumb-pod></span>
+        </span>
       </span>
     </button>
   </div>

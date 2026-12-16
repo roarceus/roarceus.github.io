@@ -84,7 +84,8 @@ export function usePager(
       const el = content.current;
       if (!el?.contains(control)) return -1;
       const top = control.getBoundingClientRect().top - el.getBoundingClientRect().top;
-      return starts.current.findLastIndex((start) => start <= top);
+      // Page starts are whole pixels, and a control can sit a fraction above its own (Firefox, #266).
+      return starts.current.findLastIndex((start) => start <= top + 1);
     },
     [content],
   );

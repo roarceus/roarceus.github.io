@@ -8,11 +8,13 @@ _Last updated: 2026-12-15_
 [`plans/stage-7-design.md`](plans/stage-7-design.md); plan, what shipped, and decisions:
 [`plans/stage-7.md`](plans/stage-7.md). Only the social image is left of 4b (plan Step 6). Task 5 Step 1
 (#264, accessibility) shipped in 0.8.1; Step 2 (#265, performance) merged in #291:
-[`audits/performance.md`](audits/performance.md). #293 (About inside a pod moved the camera) is in review. Flags: `fixtures` only (off).
+[`audits/performance.md`](audits/performance.md). #294 (About inside a pod moved the camera, #293) is merged and waits in
+release PR #295 (0.8.2), which I'm holding. Step 3 (#266, cross-browser) is in review (#296):
+[`audits/cross-browser.md`](audits/cross-browser.md) (my iPhone run is done). Flags: `fixtures` only (off).
 
 ## Next steps
 
-1. Stage 7 (hardening), per `plans/stage-7.md`: the cross-browser audit (#266), the flaky test traces (#292), the content
+1. Stage 7 (hardening), per `plans/stage-7.md`: the flaky test traces (#292), the content
    review (#267), and the sign-off (#268), all 0.8.x. Dependabot triage comes later.
 2. Stage 8: UI refresh (concept first, no feature changes), then Missions (9) and Incidents (10).
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123).
@@ -84,7 +86,6 @@ only what applies everywhere goes below.
   motion and slower scenes do too (#235). Unit tested with fed frame times; no real slow GPU was tried.
 - The dashboard's page view waits for the terminal island (`client:idle`), so a visit that leaves `/`
   before it hydrates isn't counted (#231, accepted).
-- Real iOS Safari is untested.
 - Dependabot reports 7 alerts on main (2026-12-10), not triaged yet. Alert 2 (critical, dev only) is
   cross-spawn; Renovate's #138 fixes it.
 - In one earlier check, a `?run=describe node` deep link on a preview didn't open the view (typing
@@ -98,4 +99,4 @@ only what applies everywhere goes below.
 - Concept gap (#244): once `delete pod`'s final lines print, the terminal shows them without the
   `$ kubectl delete pod` line above, which the concept keeps.
 - PR previews serve only the root `404.html`. Scorecard: 8 expected findings. Eight chips make two rows
-  at 1280 and 1024, as the concept's ten do. Firefox doesn't launch locally (`spawn UNKNOWN`); CI runs it.
+  at 1280 and 1024, as the concept's ten do. Local Firefox: `tests/e2e/CLAUDE.md`.

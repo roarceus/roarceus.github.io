@@ -273,16 +273,18 @@ fixed; cosmetic items are listed.
 - [x] **Step 1 (#264):** axe matrix covers `/privacy/` and the new views; keyboard-only pass of every
       flow; NVDA with Chrome and Firefox; 200% zoom at 1280, reflow at 320; motion on and off; contrast
       of every token pair. Report, fixes with tests, PR `fix(a11y): ...`. NVDA in Chrome
-      passed; NVDA in Firefox and VoiceOver are still to run, with the checklists in the report.
+      passed; NVDA in Firefox and VoiceOver: not run, by choice (2026-12-15).
 - [x] **Step 2 (#265):** Lighthouse mobile on production for `/`, `/plain/`, one project, one update,
       `/privacy/`; bundle report against STATUS Budget. Report, fixes, PR `perf(perf): ...` (or report
       only, as `docs(docs): ...`, if nothing fails). Report in `docs/audits/performance.md`: no site code
       changed; `/` falls under 90 in some runs on a computer with a GPU, which I accepted as a known limit (2026-12-15). #291 (a400e1de, closed #265).
 - [x] **Found after Step 2 (#293):** About inside a pod moved the camera, and leaving with nothing selected
-      could leave it stuck above the pod. PR `fix(cluster): ...`.
+      could leave it stuck above the pod. #294 (7e04a6c2, closed #293), in release PR #295 (0.8.2, on hold).
 - [ ] **Flaky test traces (#292):** CI keeps a trace of the first failed try, to find the phone Back button flake.
-- [ ] **Step 3 (#266):** Chrome, Edge, Firefox, Playwright WebKit at 320, 768, 1280, 2560 with the
+- [x] **Step 3 (#266):** Chrome, Edge, Firefox, Playwright WebKit at 320, 768, 1280, 2560 with the
       flow checklist; I run the same checklist on my iPhone. Report, fixes with e2e, PR `fix(ui): ...`.
+      #296: four breaks fixed, report in `docs/audits/cross-browser.md`; my iPhone run
+      (2026-12-15) found one more, the Leave button sideways, fixed too.
 
 ### Task 6: Content review together (#267)
 
@@ -331,9 +333,10 @@ https://sohanpatil.dev/ (ADR 0013), and `www` and the old address redirect with 
 real contact message were checked on production. Only the social image is left of 4b (plan Step 6).
 Task 5 Step 1: #289 (a9ecd55b, closed #264), the accessibility audit: eight WCAG failures fixed and a Pause
 motion button, with the report in [`audits/accessibility.md`](../audits/accessibility.md). NVDA passed in
-Chrome; NVDA in Firefox and VoiceOver haven't been run. Release 0.8.1 (#290, a6099f36) followed on
-2026-12-15: smoke passed, and the button was checked on production at 320, 768, and 1280. Step 2 (#265, the
-performance audit) is in progress. Then #266, the content review (#267), and the sign-off (#268); fixes ship
+Chrome; NVDA in Firefox and VoiceOver weren't run, by choice. Release 0.8.1 (#290, a6099f36) followed on
+2026-12-15: smoke passed, and the button was checked on production at 320, 768, and 1280. Step 2: #291
+(a400e1de, closed #265), the performance audit: report only. #294 (7e04a6c2, closed #293): About keeps the pod
+room, and leaving a pod always ends at what the command shows or the whole cluster. Next: #266, the content review (#267), and the sign-off (#268); fixes ship
 as 0.8.x.
 
 ## Decisions (2026-12-14)
