@@ -1,0 +1,387 @@
+# Stage 8: UI refresh Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or
+> superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Release 1.0.0 with the harbor: the cluster fills the screen, the details and the terminal fold away, and
+every feature of 0.8.2 still works.
+
+**Architecture:** The scene's parts are replaced in place, one PR at a time. Positions and rules stay pure in
+`src/lib/scene/` and serve both the 3D scene and the flat map. Stores, commands, packet routes, picking, labels, and
+the keyboard list stay. New 3D code goes in `src/components/cluster/scene3d/`, one file per thing in the harbor.
+
+**Tech Stack:** Astro 7, React 19 islands, nanostores, TypeScript 6, Tailwind 4 tokens, three `0.187.0`, Vitest 5,
+Playwright 1.65 + axe.
+
+**Spec:** [`stage-8-design.md`](stage-8-design.md), [`harbor-gap-audit.md`](harbor-gap-audit.md),
+[ADR 0014](../adr/0014-the-harbor-is-the-design.md), and the concept, `docs/concepts/harbor-concept.html`. "As the
+concept" below means its numbers: positions, sizes, colors, and timings, read from that file.
+[Milestone: Stage 8](https://github.com/roarceus/roarceus.github.io/milestone/12), one issue per task.
+
+**Execution:** to pick when this plan is approved.
+
+**Skills:** superpowers (test-driven-development, requesting-code-review, verification-before-completion),
+frontend-design and ui-ux-pro-max for Tasks 2, 3, 10, and 12.
+
+## Global Constraints
+
+- No feature changes. Every command, its output, every button, and every link of 0.8.2 still works.
+- No release until Task 14: the release-please PR stays open. Rollback target meanwhile: `v0.8.2`.
+- Every PR leaves a complete, working site at every size. No feature flag (design §3).
+- No new runtime or dev dependencies. No new external addresses. CSP stays `'self'`; an inline script that changes
+  gets its new hash through `astro.config.mjs`.
+- Budgets: measure each PR with `check-budgets.mjs`. A PR that crosses one sets it to measured plus 10% (scene:
+  measured plus 1 KB) with the reason in `$comment`. **Past 180,000 scene bytes, stop and ask.**
+- `/` stays free of module scripts (#231). No raw hex in components: scene colors are `--scene-*` tokens read by
+  `palette.ts`. No `innerHTML`.
+- Reduced motion and `Pause motion`: every change lands at once; no arrival, sailing, cranes, sea, beam, or lights.
+- Red, yellow, and green only mean pod status. Orange only means the visitor, the selection, or the main button.
+- Copy: no em or en dashes, middle dots, or curly quotes; first person in docs.
+- WCAG AA, 44px targets, 320 to 2560 with no sideways scroll. Contrast over the scene is checked from screenshots.
+- Existing tests change only where the layout or look they check changed; the PR lists each one and why.
+- Each UI PR: side by side with the concept at 1280x800 and 375x812, and checked at 320, 768, 1024, 1920, and 2560.
+
+## Review Focus
+
+1. **A chip whose command only prints text, with the terminal folded** (Self-heal, `version`): the answer is visible.
+   Test: Task 2 Step 1.
+2. **Deleting a ground container that has one on top:** the top one never floats, and the new pod lands on the
+   ground. Test: Task 6 Step 2.
+3. **A slow computer that the idle sea keeps busy:** it still falls back to the flat map, and a healthy one capped at
+   30 frames a second never does. Test: Task 5 Step 2.
+4. **Loading fails or stalls during the arrival** (offline, no data file, 6 s): the overlay goes, the map shows, and
+   nothing stays hidden or unreachable. Test: Task 10 Step 2.
+5. **Turning a phone or resizing across 900px** with the details open, a ship at sea, or a crane mid-lift: islands,
+   ship, and containers land in the new layout, and nothing is stuck or lost. Test: Task 8 Step 2.
+
+## Tasks
+
+| Task | Issue | PR title                                                                | After |
+| ---- | ----- | ----------------------------------------------------------------------- | ----- |
+| 1    | #303  | `feat(design): switch the palette to the harbor colors`                 |       |
+| 2    | #304  | `feat(ui): fill the screen with the cluster and fold the cards`         | 1     |
+| 3    | #305  | `feat(ui): float the header and buttons over the scene`                 | 2     |
+| 4    | #306  | `feat(cluster): place nodes as islands and stack pods two high`         | 2     |
+| 5    | #307  | `feat(cluster): turn the nodes into islands at dusk`                    | 4     |
+| 6    | #308  | `feat(cluster): turn the pods into containers moved by cranes`          | 5     |
+| 7    | #309  | `feat(cluster): build the control plane as a lighthouse island`         | 5     |
+| 8    | #310  | `feat(cluster): send requests from a ship that sails to the selection`  | 7     |
+| 9    | #311  | `feat(cluster): step inside a container`                                | 6     |
+| 10   | #312  | `feat(boot): start inside a container while the cluster loads`          | 3, 8  |
+| 11   | #313  | `feat(cluster): draw the flat map as the harbor`                        | 8     |
+| 12   | #314  | `feat(plain): put the harbor picture on the plain view and share cards` | 9, 10 |
+| 13   | #315  | `fix(a11y): ...` and others, one PR per audit's findings                | 12    |
+| 14   | #316  | `docs(docs): sign off stage 8`, then the 1.0.0 release                  | 13    |
+
+---
+
+### Task 1: Harbor colors (#303)
+
+**Files:** modify `src/styles/tokens.css`, `tokens.test.ts`, `src/config/site.ts` (`themeColor`), SPEC §5. No component
+changes except where a token's meaning moved.
+
+**Interfaces:** produces `--card` (`rgb(7 19 27 / 94%)`), `--chip` (`#12262f`), and the values of gap audit §1.
+
+- [ ] **Step 1: failing tests in `tokens.test.ts`:** each token has the gap audit's value; `--text`, `--text-muted`,
+      `--accent-soft`, and every status and kind color pass 4.5 on `--bg`, `--surface-1`, `--chip`, and `--surface-2`;
+      `--on-accent` passes 4.5 on `--primary` and `--primary-hover`; `--border-input` passes 3 on all four.
+- [ ] **Step 2: set the values.** Soft fills: running `#10301f`, pending `#2e2610`, failed `#3a1a1a`, completed
+      `#182a36`, `--accent-fill` `#3a2012`. Pill text uses the status color, so `--status-running-pill` and
+      `--status-failed-pill` go. Scene: `--scene-bg` `#0b212b`, `--scene-packet` `#9fdcff`, selection tokens orange.
+      Run: `pnpm vitest run src/styles`, expected: pass.
+- [ ] **Step 3: look at every page** (`/`, `/plain/`, a project, updates, privacy, contact, 404) at 375 and 1280, and
+      run the axe e2e. Fix by token only.
+- [ ] **Step 4: update SPEC §5's palette**, run `pnpm check`, commit, open the PR.
+
+### Task 2: Full-screen scene and folding cards (#304)
+
+Split at about 500 lines: the layout and folding first, then the camera insets.
+
+**Files:**
+
+- Modify `src/pages/index.astro`, `ClusterStage.astro`, `DetailPanel.tsx`, `Terminal.tsx`, `scene-keys.ts`,
+  `src/lib/state/panel.ts`, `terminal.ts`, `run.ts`, `scene3d/camera.ts`, `Scene3D.tsx`, SPEC §4.
+- Create `src/lib/scene/insets.ts` and its test.
+
+**Interfaces:**
+
+- Produces `$terminalOpen: WritableAtom<boolean>` (`terminal.ts`, starts `false`) and `hideDetails(): void`
+  (`panel.ts`: sets only `$panelOpen` to false). `$panelOpen` now counts at every size.
+- Produces `interface Insets { top: number; right: number; bottom: number; left: number }` and
+  `freeArea(box: { width: number; height: number }, insets: Insets): { width: number; height: number; cx: number; cy: number }`
+  (never under 120px a side).
+- Changes `homeView(extent, aspect)` to `homeView(extent, box, insets)`.
+
+- [ ] **Step 1: failing tests in `run.test.ts`** (Review Focus 1):
+  - a run with a panel view opens the details and leaves the terminal folded, from a chip, a link, or the scene;
+  - a run typed in the prompt opens the terminal, and the details too when it has a view;
+  - a run with no view (`version` or Self-heal from a chip) opens the terminal and leaves the details as they were;
+  - `clear` opens nothing; a deep link follows the same rules.
+- [ ] **Step 2: failing component tests:** both cards start folded with `hidden`, not only out of sight;
+      `Show details`, `Hide`, `Show terminal`, and `Hide terminal` carry `aria-expanded` and `aria-controls`; focus goes
+      to the other button of the pair when its own hides; `Hide` keeps `$selection`; on a phone `Close` clears it; a run
+      while folded still reaches the live region; the pager measures again on opening.
+- [ ] **Step 3: build the layout:** the stage fills the window; the details card is 372px at 92px from the top and
+      24px from the right; the bottom card holds the output (124px), the prompt, and the buttons. Under 900px as today,
+      with the card's look. Under 560px high at desk sizes the page scrolls.
+- [ ] **Step 4: failing tests for `freeArea` and `homeView`,** then the camera. The home view, worked out with whatever
+      cards are open, puts every point of `extent` inside the free area at 320x568, 375x812, 812x375, 1024x700,
+      1280x800, and 2560x1440. Folding or opening a card alone only slides the picture, over 300ms (at once with
+      reduced motion); the distance changes on the next glide.
+- [ ] **Step 5: e2e (`dashboard`, `phone`, `scene3d`):** update for the folded start, and add tests for folding and
+      unfolding both cards by keyboard, for Self-heal answering while the terminal is folded, for the cluster staying
+      centered beside the details, and for print still showing the about view.
+- [ ] **Step 6:** measure budgets (island headroom is 307 bytes), update SPEC §4, `pnpm check`, commit, open the PR.
+
+### Task 3: Header, crumbs, buttons, and legend (#305)
+
+**Files:** modify `TopBar.astro`, `BaseLayout.astro`, `SiteFooter.astro` (not on `/`), `ClusterStage.astro`,
+`crumbs.ts`, `Terminal.tsx`, `src/config/chips.ts`, `DetailPanel.tsx` (privacy link), `ContactManifest.tsx`,
+`tests/static/scene-scope.test.ts` only if a rule needs the one allowed shade, SPEC §4.
+
+**Interfaces:** `CommandChip` gains `acts?: true` (the three outlined buttons). Produces
+`crumbsFor(selection: Selection | undefined, pod: string | undefined, filter: string | undefined, snapshot: ClusterSnapshot): { label: string; run?: string }[]`
+in `crumbs.ts`; empty at home.
+
+- [ ] **Step 1: failing tests for `crumbsFor`:** nothing selected gives `[]`; a node gives `sohan-cluster`,
+      `projects`, `<node>`; a pod adds its node as a link that runs `kubectl describe node <node>`; a control plane
+      part gives `kube-system`; inside a pod the last crumb is `pod/<slug>`; a filter gives `skill=<skill>`.
+- [ ] **Step 2: build the header** over the scene: name 26px (32px from 1800px), role, tagline and `Open to work`
+      from the content (`openToWork: false` drops the pill), or the crumbs. Health, version, and the three buttons on
+      the right, `Contact` in orange. Other pages keep their bar. Exactly one `h1` is shown at every size.
+- [ ] **Step 3: the buttons show names only,** with `title="kubectl <command>"`; the three that act are outlined. The
+      legend, `Pause motion`, and `Show details` sit over the bottom card.
+- [ ] **Step 4: phones:** name and role, then the three buttons, then the harbor. Contact may cover the header. At
+      320x568 nothing overlaps the header but the contact window.
+- [ ] **Step 5: e2e:** `top-bar`, `home`, and `phone` updated; a new test that the privacy link and `Plain view` are
+      reachable by keyboard on `/`. Contrast of header, legend, and crumbs from screenshots at 375 and 1280.
+- [ ] **Step 6:** SPEC §4, `pnpm check`, commit, open the PR.
+
+### Task 4: Island places, two levels, and barges (#306)
+
+The old platforms move to the new places, so the site works before the islands are drawn.
+
+**Files:** modify `src/lib/scene/layout.ts` (split: `places.ts` for the tables), `clones.ts`, `labels.ts`, their tests
+and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapter.ts`, `camera.ts` (limits, lens 42).
+
+**Interfaces:**
+
+- `SceneLayout` nodes gain `ground: number`, `pier: { angle: number; at: Vec3 } | undefined`, and
+  `barge: { angle: number; at: Vec3; slots: Vec3[] } | undefined`. `waiting` now only holds projects with no
+  node (none today): a raft behind the lighthouse. The layout gains
+  `ship: Vec3` and `docks: Record<string, Vec3>`.
+- `GROUND_PLACES = 7`, `NODE_PODS = 12`, `WAITING_SHOWN = 8` a barge.
+- `ClonePlaces` values become `{ node: string; slot: number; waiting: boolean; cloneOf: string }`.
+- Produces `placeUnder(slot: number, ground: number): number | undefined`: the ground slot under a second-level one.
+
+- [ ] **Step 1: failing layout tests** with the concept's `LAYOUTS` for `wide` and `upright`: no two islands, piers,
+      barges, or docks overlap; every dock is in open water; slots 0 to 6 are on the ground and 7 to 11 rest exactly on
+      slots 1, 2, 3, 4, 0; an island whose own pods pass 7 grows so that all of them stand on the ground; too many
+      nodes still go to the rings.
+- [ ] **Step 2: failing `cloneSlots` tests:** clones fill the free ground first, then the second level; when a ground
+      clone goes, the second-level clone over it moves down, else the last one; a clone never sits over an empty
+      place; nothing else moves; a waiting clone is on its own node's barge, oldest first; the ninth is counted in the
+      barge's label, `+1 pending`.
+- [ ] **Step 3: implement,** then move both maps to it. The 2D map draws a second-level pod shifted up, with its own
+      24px target.
+- [ ] **Step 4: e2e:** scale `asktrace`, `huskyhub`, and `aws-iaas` to 4 each. `northeastern` has 5 projects of its
+      own, so 12 stand on the island and 2 wait on its barge: `get pods`, the map, the object list, and the barge
+      agree. Scaling back to 1 brings the waiting ones in first and leaves no replica behind.
+- [ ] **Step 5:** budgets, the cluster `CLAUDE.md`, `pnpm check`, commit, open the PR.
+
+### Task 5: Islands, sea, and dusk (#307)
+
+**Files:** create `scene3d/geometry.ts` (the merge helper), `islands.ts`, `sea.ts`; modify `build.ts`, `palette.ts`,
+`tokens.css`, `loop.ts`, `fps.ts`, `Scene3D.tsx`, `packets.ts` (heartbeats light the hut).
+
+**Interfaces:**
+
+- `merged(parts: { geometry: BufferGeometry; color: string; at?: Vec3; turn?: Vec3; scale?: number }[]): BufferGeometry`
+  (flat faces, colors per vertex; frees its inputs).
+- `startLoop`'s `draw` returns `'still' | 'ambient' | 'moving'` instead of a boolean. `ambient` draws at most every
+  33ms. The loop calls `onTick(now, wasHidden)` on every animation frame, drawn or not, and `watchFps` reads that.
+- `SceneObjects` keeps its shape, so the adapter, picking, and labels don't change. It gains
+  `ambient(seconds: number): void` (sea, hut lights).
+
+- [ ] **Step 1: failing `geometry` and `islands` tests:** one mesh per island's scenery; picking any part of an
+      island gives its node; a cordoned island has buoys and no crane or pier; `dispose` frees everything (the memory
+      e2e returns to its baseline).
+- [ ] **Step 2: failing loop and fps tests** (Review Focus 3): ambient at 60 and 144 ticks a second draws at most 31
+      a second; a moving draw draws every tick; ticks at 60 with ambient draws never fire `onLow`; ticks at 10 a
+      second for 3 s fire it once; hidden time never counts; `__scene3d.moving()` is false while only ambient runs.
+- [ ] **Step 3: build the sea, sky, light, haze, islands, cranes (parked), piers, huts, and buoys** as the concept.
+      Shadows only on the `high` tier, drawn again only when something that casts one moved.
+- [ ] **Step 4: check** draw calls (at most 140), triangles (at most 80,000), and frame rate on the GPU here;
+      reduced motion and `Pause motion` stop the sea with a picture that still looks right.
+- [ ] **Step 5:** budgets, SPEC §7's table, the cluster `CLAUDE.md`, `pnpm check`, commit, open the PR.
+
+### Task 6: Containers and cranes (#308)
+
+Split at about 500 lines: the containers first, then the cranes.
+
+**Files:** create `src/lib/scene/crane.ts` and its test, `scene3d/containers.ts`, `cranes.ts`; modify `adapter.ts`,
+`build.ts`, `src/lib/game/steps.ts` (lift times).
+
+**Interfaces:**
+
+- `LIFT_MS = { out: number; in: number }`: the sums of the concept's crane legs. `steps.ts` waits for them in place of
+  `SHRINK_MS` and its grow wait.
+- `cranePath(dir: 'in' | 'out', crane: { x: number; z: number }, yard: Vec3, slot: Vec3): CraneKey[]` and
+  `craneAt(path: CraneKey[], ms: number): { angle: number; reach: number; height: number; carrying: boolean }`.
+- `restHeight(slot: number, occupied: ReadonlySet<number>, ground: number): number`: the second level when the place
+  under it is taken, else the ground.
+
+- [ ] **Step 1: failing crane tests:** the path starts and ends parked, never swings the long way round, and holds the
+      container from the first touch to the place; `craneAt` at the end of each leg matches its key.
+- [ ] **Step 2: failing tests for stacks** (Review Focus 2): while the ground pod under slot 8 is out, slot 8 rests on
+      the ground; as the new pod lands it goes back up; two deletes on one island run one after the other; a scale
+      during a delete ends with every container on its place.
+- [ ] **Step 3: containers:** status colors from the tokens, yellow while creating, gray-blue when completed, red with
+      smoke in CrashLoopBackOff; faded on cordoned islands; the filter dims the rest to 14%. Selected: the orange edge,
+      and a lift of 1.5 only when nothing is on it. Names on hover, focus, and selection, so color is never alone.
+- [ ] **Step 4: cranes carry** on `delete`, `rollout restart`, `scale`, Self-heal, and from the barge. An interrupted
+      lift lands at once. Cordoned islands have no crane, and their pods can't be changed, as today.
+- [ ] **Step 5: e2e:** `game` and `scene3d` pass with the new times; the terminal's line and the container's phase
+      agree; reduced motion ends in the same state.
+- [ ] **Step 6:** budgets, SPEC §7 and §8, `pnpm check`, commit, open the PR.
+
+### Task 7: The lighthouse island (#309)
+
+**Files:** create `scene3d/control-plane.ts`, `flags.ts`; modify `build.ts`, `layout.ts` (part and flag places),
+`labels.ts`, `palette.ts`, `tokens.css`.
+
+**Interfaces:** `SceneObjects.components` keeps its keys (`kube-apiserver` and the rest), `markers` keeps
+`certificate:<id>` and `achievement:<id>`. `SceneObjects` gains `spinScheduler(): void`.
+
+- [ ] **Step 1: failing tests:** each of the four parts and every certificate and award has a pick target at least
+      44px across at 1280x800 and 375x812 home; no two flags overlap; an `in-progress` certificate's flag sits at 0.56
+      of the pole and an `issued` one at the top; an award is on its own island.
+- [ ] **Step 2: build** the lighthouse with its beam, tanks, mast, ring, and the control plane's kubelet hut as the
+      concept; beam and ring move in `ambient`. The stripes are cream and teal.
+- [ ] **Step 3: the arrow spins** once when a route passes the scheduler.
+- [ ] **Step 4: labels:** part names show on the desk, and on phones once the control plane or a part is selected.
+- [ ] **Step 5:** e2e for picking and the keyboard list, budgets, SPEC §7, `pnpm check`, commit, open the PR.
+
+### Task 8: The ship and its requests (#310)
+
+**Files:** create `src/lib/scene/sail.ts` and its test, `scene3d/ship.ts`; modify `packets.ts` (both), `motion.ts`,
+`Scene3D.tsx`, `labels.ts`.
+
+**Interfaces:**
+
+- `sailPath(from: Vec3, to: Vec3, islands: { at: Vec3; radius: number }[]): Vec3[]` (26 points) and
+  `sailMs(length: number): number` (`min(3600, 900 + 38 * length)`).
+- `kubectlPoint(layout)` becomes `kubectlPoint(ship: Vec3): Vec3`: 5 above the ship, wherever it is.
+
+- [ ] **Step 1: failing `sail` tests:** for every pair of docks in both arrangements the path stays outside every
+      island's radius times 1.62 and the lighthouse's 15, and turns no sharper than the concept's.
+- [ ] **Step 2: failing tests for interruptions** (Review Focus 5): a new selection mid-sail leaves from where the
+      ship is; crossing 900px or turning a phone puts ship, containers, and cranes in the new layout at once; leaving a
+      pod or going home sends it back to its berth.
+- [ ] **Step 3: build** the ship, its wake, its `you` label, and the light strings; packets and heartbeats use the
+      routes we have with the new end points. A packet that started keeps its start when the ship moves.
+- [ ] **Step 4:** the route table test (`packets.test.ts`) passes unchanged but for `kubectl`'s place. Budgets, SPEC
+      §7, `pnpm check`, commit, open the PR.
+
+### Task 9: Inside a container (#311)
+
+**Files:** modify `src/lib/scene/room.ts`, `scene3d/room.ts`, `ClusterMap.astro` (the 2D room), `palette.ts`,
+`tokens.css`.
+
+**Interfaces:** `roomParts`, `roomObjects`, and `roomLabels` keep their signatures and keys.
+
+- [ ] **Step 1: failing `room.test.ts`:** the same objects and commands as today at the concept's places; no two
+      labels overlap at 320x568, 375x812, 812x375, and 1280x800.
+- [ ] **Step 2: build** the container's walls, doors, and floor, the app box in the pod's status color, the board, the
+      safe, the life ring, and the barrel with its logbook, with links to the app box. Redraw the 2D room to match.
+- [ ] **Step 3:** the interior e2e passes, with `exec`, Esc, the crumbs, and `Leave` on phones. The room stays its own
+      chunk (budget 1,180: set it to measured plus 10%). `pnpm check`, commit, open the PR.
+
+### Task 10: The arrival (#312)
+
+**Files:**
+
+- Create `src/lib/scene/arrival.ts`, `src/lib/state/arrival.ts`, `src/components/cluster/Arrival.astro`,
+  `scene3d/arrival.ts` (its own chunk), and tests.
+- Remove `lib/scene/boot.ts`, `lib/state/boot.ts`, `scene3d/boot.ts`, and their tests.
+- Modify `hold.ts`, `load.ts`, `Scene3D.tsx`, `index.astro`, `crumbs.ts`, SPEC §9.
+
+**Interfaces:**
+
+- `shouldArrive({ webgl, reduced, run, seen }: { webgl: boolean; reduced: boolean; run: boolean; seen: boolean }): boolean`.
+- `$arrival: WritableAtom<'off' | 'loading' | 'opening' | 'done'>`, `arrivalEvent(reason: EventReason, message: string): void`
+  (`Scheduled`, `Pulling`, `Pulled`, `Created`, or `Started`), `endArrival(): void` (safe to call at any point, twice too).
+- The session key is `arrived`. Storage that throws counts as not seen.
+
+- [ ] **Step 1: failing tests:** `shouldArrive` is true only with WebGL2, motion on, no `?run=`, and not seen. The
+      events are real: `Pulling` when the scene chunk is asked for, `Pulled` with the measured milliseconds, `Created`
+      when the snapshot and scene are built, `Started` at the first frame. They print once each, in order.
+- [ ] **Step 2: failing tests for trouble** (Review Focus 4): a failed chunk, a failed data file, a lost context, and
+      the 6 s hold each end the arrival and show the map with its notice; Skip, Esc, and any run end it at any phase; a
+      hidden tab ends it on return; focus on `Skip` moves to the first button.
+- [ ] **Step 3: the overlay** is in the page's HTML, hidden, and the head script shows it before the first paint, so
+      there is no flash of the map. Name, role, `Plain view`, and `Resume` stay visible and usable. The events are a
+      polite log.
+- [ ] **Step 4: the flight:** doors 1,000ms, camera 3,000ms, as the concept, starting on the first drawn frame. Then the
+      terminal holds `$ kubectl cluster-info` and `Kubernetes control plane is running`, with one hint line.
+- [ ] **Step 5: e2e** (the old boot tests move here): first visit, reload, `?run=`, reduced motion, no WebGL, Skip by
+      mouse and keyboard, offline chunk, and axe on the overlay. Lighthouse: LCP and CLS no worse than `main`.
+- [ ] **Step 6:** budgets, the CSP hash, SPEC §9, the old boot out of every doc, `pnpm check`, commit, open the PR.
+
+### Task 11: The flat harbor (#313)
+
+**Files:** modify `ClusterMap.astro` (split: `FlatIsland.astro`, `FlatControlPlane.astro`), `map-sync.ts`, their
+tests.
+
+- [ ] **Step 1: failing tests:** the map draws every node, pod, part, and flag from `sceneLayout`, each a real link
+      with a name; phases, stacks, barges, filter, selection, and the ship's dock follow the stores.
+- [ ] **Step 2: draw it** as the concept's flat map for both arrangements: sea, islands, yards, containers, lighthouse
+      island, light strings, ship, and names. It fits the free area beside open cards.
+- [ ] **Step 3: check** without JavaScript, with WebGL off, after a lost context, and in print. Targets at least 24px
+      with room around them (WCAG 2.5.8).
+- [ ] **Step 4:** e2e on CI's GPU-less browsers (they see this map), `pnpm check`, commit, open the PR.
+
+### Task 12: Plain view, share cards, and icon (#314)
+
+**Files:** create `.github/scripts/harbor-picture.mjs` (beside `og-cards.mjs`), `src/assets/harbor.webp`,
+`src/components/plain/HarborPicture.astro`; modify `src/pages/plain/index.astro`, the share card template, `public/og/`,
+`public/favicon.svg`, `SiteMark.astro`, the README picture, SPEC §3 (the `assets` folder) and §5.
+
+- [ ] **Step 1: the script** opens the fixtures build on a GPU, hides the cards and names, and saves the harbor at
+      2400x900. The file is committed. Running it again gives the same picture.
+- [ ] **Step 2: the plain view** shows it on top through `astro:assets` with width and height, sizes for 320 to 2560,
+      at most 60 KB on a phone and 160 KB on a desk, `alt="The cluster drawn as a harbor at dusk"`, and not in print.
+      Failing e2e first: the picture has a size before it loads, `/plain/` still runs no scene code.
+- [ ] **Step 3: share cards and icon:** orange hexagon, the harbor in place of the hex strip. `pnpm og`.
+- [ ] **Step 4:** Lighthouse on `/plain/` at 90 or more on mobile, `pnpm check`, commit, open the PR.
+
+### Task 13: Checks on the finished site (#315)
+
+One PR per audit that finds something, as in Stage 7. Reports go in `docs/audits/`.
+
+- [ ] **Step 1: accessibility:** axe on every page and state; a keyboard-only pass of arrival, buttons, map, cards,
+      prompt, room, contact, plain view; contrast from screenshots in every state at 375 and 1280; 200% and 400% zoom;
+      reduced motion. Screen readers passed in Stage 7 and aren't repeated.
+- [ ] **Step 2: performance:** Lighthouse mobile at 90 or more, frame rate, draw calls, and memory on this machine's GPU
+      and with software graphics, battery use idle against v0.8.2, and the fallback on a slowed GPU.
+- [ ] **Step 3: browsers:** Chrome, Firefox, and WebKit at phone, tablet, and desk sizes, and a real phone if I can.
+      What isn't tested is written down.
+- [ ] **Step 4: fix** what they find, each with a test. Cosmetic leftovers are listed, not fixed.
+
+### Task 14: Docs, sign-off, and 1.0.0 (#316)
+
+- [ ] **Step 1: docs:** README (short, new picture), `architecture.md`, SPEC read through against the site, the cluster
+      and CI `CLAUDE.md` files without gotchas that no longer apply, runbooks, STATUS, this plan's retrospective.
+- [ ] **Step 2: visual regression tests:** decide with numbers (SPEC §10).
+- [ ] **Step 3: sign-off summary** with screenshots at 320, 768, 1280, and 1920, and what is untested.
+- [ ] **Step 4: release:** `"release-as": "1.0.0"` in `release-please-config.json`, since our commits alone would make
+      0.9.0. I merge the release PR; then check the live site and take the setting out in the next PR.
+
+## Risks
+
+- **Download size.** See design §6: stop and ask past 180,000 bytes.
+- **CI's WebKit dashboard job runs near its 900 s limit.** New e2e tests may push it over. We ask before raising the
+  limit or splitting the job.
+- **A mixed look on `main` until Task 12.** A production problem means rolling back to `v0.8.2` first.
+- **Weak graphics.** A scene that never rests may send more machines to the flat map. Task 5 measures it early, and
+  Task 13 again.

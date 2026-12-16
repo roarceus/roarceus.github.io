@@ -1,6 +1,6 @@
 # 0007. The concept is the design
 
-- **Status:** accepted
+- **Status:** superseded by [0014](0014-the-harbor-is-the-design.md), which keeps the exceptions that still apply
 - **Date:** 2026-12-01
 - **Deciders:** Sohan Patil
 

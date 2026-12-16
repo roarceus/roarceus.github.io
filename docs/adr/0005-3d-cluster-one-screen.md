@@ -1,6 +1,6 @@
 # 0005. A 3D cluster in v1.0, on one fixed screen
 
-- **Status:** accepted; the library choice in point 1 is superseded by [0006](0006-plain-three-js.md) (plain three.js), the size rules by [0008](0008-3d-at-every-size.md)
+- **Status:** accepted; the library choice in point 1 is superseded by [0006](0006-plain-three-js.md) (plain three.js), the size rules by [0008](0008-3d-at-every-size.md); amended by [0014](0014-the-harbor-is-the-design.md) (the fixed three-pane layout goes)
 - **Date:** 2026-11-26
 - **Deciders:** Sohan Patil
 

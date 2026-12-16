@@ -1,0 +1,71 @@
+# 0014. The harbor is the design
+
+- **Status:** accepted
+- **Date:** 2026-12-16
+- **Deciders:** Sohan Patil
+
+## Context
+
+[ADR 0007](0007-concept-is-the-design.md) made the first concept the design: a dashboard with the 3D cluster in one
+pane, a details panel beside it, and a terminal under it. It works, but it looks like a tool with a 3D picture in it.
+For 1.0.0 I want visitors to feel dropped into a cluster (SPEC §11, Stage 8).
+
+We compared directions, built a clickable concept of the one I picked, and I approved it on 2026-12-16:
+`docs/concepts/harbor-concept.html` (issue #300, PR #301).
+
+## Decision
+
+**The harbor concept is the design.** The cluster is a harbor at dusk that fills the screen. Islands are nodes,
+containers are pods, a lighthouse island is the control plane, and the visitor has a ship. The details and the
+terminal float over it and fold away. Where an older concept, design doc, ADR, or SPEC text differs in look or
+layout, the harbor wins. What differs today is in the [gap audit](../plans/harbor-gap-audit.md), and the choices
+behind it are in the [Stage 8 design](../plans/stage-8-design.md).
+
+This supersedes ADR 0007, and changes parts of others:
+
+- **[ADR 0002](0002-design-direction-tool-and-game.md):** the accent is orange, not blue. The scene no longer has to
+  look like Mini Metro. The chrome still has no glow. It may use one gradient: the shade behind the header, which
+  keeps text readable over the scene.
+- **[ADR 0005](0005-3d-cluster-one-screen.md):** one screen stays. The fixed three-pane grid goes.
+- **[ADR 0008](0008-3d-at-every-size.md):** 3D at every size, the 900px breakpoint, and the phone page stay. The
+  panel beside the scene becomes a floating card.
+- **[ADR 0012](0012-self-heal-and-namespace-corner.md):** Self-heal stays. The namespace moves from the corner text
+  into the crumbs.
+
+These rules carry over from ADR 0007 or replace its exceptions:
+
+1. **WCAG AA and 44px targets.** Where a concept value fails, we change only that value, as little as possible.
+2. **Fake things are real here.** The version, the contact form, the plain view, and the arrival's events, which
+   report the page's actual loading.
+3. **Engineering rules stay.** three.js from npm, no CDN, no `innerHTML`, content through `lib/content`, base-path
+   URLs, React. The concept's code is a picture to match, not code to paste.
+4. **Our commands and their output stay** exactly as they are. The concept shortens some.
+5. **Packets follow real Kubernetes, per command** (ADR 0007, exception 6). `kubectl` is the ship.
+6. **The control plane has a kubelet, kubelets heartbeat in turn, and a cordoned node's kubelet still reports,
+   fainter** (exceptions 7 and 9). Past islands show it as a dim light on a post.
+7. **A node holds 12 pods:** seven on the ground, then five on a second level. My projects always stand on the ground.
+   Extra replicas wait on their island's barge. This replaces exception 10.
+8. **The arrival replaces the boot** (exception 8): once per session, skippable, never longer than the loading plus
+   its own short flight, and none with reduced motion, `?run=`, or the flat map.
+9. **Pause motion stays** (exception 11) and now covers the sea, the beam, and the ring too. When only those move, the
+   scene draws at most 30 frames a second.
+10. **No trademarks:** no Docker whale, no Kubernetes wheel (SPEC §5).
+
+## Alternatives considered
+
+- **Keep the dashboard and restyle it:** cheapest, but the 3D stays a picture in a pane.
+- **A cluster-first scene without the harbor, or a blend of both:** I tried mockups of each. The harbor was the one I
+  wanted to click on.
+- **A world you drive around in, like bruno-simon.com:** fun, but a recruiter would have to learn to drive before
+  reading anything. A drivable ship may come with Missions.
+- **Build it behind a flag and switch once:** both scenes would ship to every visitor until then (design §3).
+
+## Consequences
+
+- The scene's parts are replaced one PR at a time on `main`. Each PR works by itself, but the look is mixed until the
+  last one, so nothing is released between 0.8.2 and 1.0.0.
+- The 3D download grows. I expect 165 to 180 KB against 159.5 KB today. Past 180,000 bytes we stop and decide.
+- The scene never stands still by itself, so it uses more battery than today's. The 30 frames a second cap, pausing
+  in hidden tabs, and `Pause motion` limit that.
+- `docs/concepts/cluster-3d-concept.html` and its audit stay as a record.
+- Every UI PR is compared with the harbor concept side by side at 1280x800 and 375x812, and lists what differs.
