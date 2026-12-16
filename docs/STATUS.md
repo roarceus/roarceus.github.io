@@ -10,8 +10,9 @@ Live: 0.8.2 (#295), checked on production. Stage 7's decisions and retrospective
 
 ## Next steps
 
-1. Stage 8's concept: agree on a direction, build a clickable prototype in `docs/concepts/`, and approve it. Then
-   the plan, gap audit, ADR, and issues. No feature changes; the stage ships 1.0.0.
+1. Stage 8's concept (#300): the direction is a harbor, where islands are nodes and containers are pods. The
+   clickable prototype is `docs/concepts/harbor-concept.html`, waiting for approval. Then the plan, gap audit,
+   ADR, and issues. No feature changes; the stage ships 1.0.0.
 2. Then Missions (9) and Incidents (10).
 3. Later: Dependabot triage, TypeScript 7 (#123), visual regression tests (decided after Stage 8), and the config
    leftovers listed at the end of the Stage 7 plan.
