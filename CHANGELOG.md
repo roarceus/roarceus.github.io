@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.8.2](https://github.com/roarceus/roarceus.github.io/compare/v0.8.1...v0.8.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* **cluster:** keep the room on about and always leave for home ([#294](https://github.com/roarceus/roarceus.github.io/issues/294)) ([7e04a6c](https://github.com/roarceus/roarceus.github.io/commit/7e04a6c2009bb39b599e3fb03ac63527d69337ad))
+* **content:** add project dates and match the resume's AWS name ([#298](https://github.com/roarceus/roarceus.github.io/issues/298)) ([2285787](https://github.com/roarceus/roarceus.github.io/commit/228578714e2ff0794be08fd92e883b0ae7ef2861))
+* **ui:** fix what the cross-browser audit found ([#296](https://github.com/roarceus/roarceus.github.io/issues/296)) ([47407c5](https://github.com/roarceus/roarceus.github.io/commit/47407c5b66be7b2721c361603ea4e6cb9e021aa5))
+* **ui:** land reduced-motion changes at once and keep flaky traces ([#297](https://github.com/roarceus/roarceus.github.io/issues/297)) ([6f79edf](https://github.com/roarceus/roarceus.github.io/commit/6f79edff4f62f0a2d3ccab12f752fe2160953780))
+
 ## [0.8.1](https://github.com/roarceus/roarceus.github.io/compare/v0.8.0...v0.8.1) (2026-12-15)
 
 
