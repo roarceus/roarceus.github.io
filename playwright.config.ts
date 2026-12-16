@@ -19,7 +19,9 @@ export default defineConfig({
   reporter: isCI ? [['github'], ['html', { open: 'never' }]] : [['list']],
   use: {
     baseURL: `http://localhost:${PORT}/`,
-    trace: 'on-first-retry',
+    // The first try, kept only if it fails, so a flaky test leaves the trace of its failure (#292).
+    // No screenshots: they doubled the cost on WebKit's 3D tests (about 20% slower, against 10%).
+    trace: { mode: 'retain-on-first-failure', screenshots: false },
     contextOptions: { reducedMotion: 'reduce' },
   },
   expect: {

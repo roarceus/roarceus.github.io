@@ -1269,6 +1269,7 @@ test.describe('badges @dashboard', () => {
         },
         JSON.stringify({ badges: ['first-command'], seen }),
       );
+      await finishLoading(page);
       await page.reload();
       await expectHydrated(page);
       if (viewport.width < 768) await chip(page, 'About').click();
@@ -1302,6 +1303,7 @@ test.describe('badges @dashboard', () => {
         JSON.stringify({ badges: ['first-command', 'all-nodes'], seen: ['node/northeastern'] }),
       );
     });
+    await finishLoading(page);
     await page.reload();
     await expectHydrated(page);
     await expect(details(page).getByText(/^cluster explored: [1-9]\d*%/)).toBeVisible();

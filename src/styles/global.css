@@ -170,13 +170,15 @@
     outline-offset: 2px;
   }
 
+  /* Transitions last 0s, not a token 0.01ms: any length makes every change on every element a transition,
+     and an inherited one (a shown map's `visibility`) then reaches its links a frame late per level (#292). */
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
+      transition-duration: 0s !important;
       scroll-behavior: auto !important;
     }
   }

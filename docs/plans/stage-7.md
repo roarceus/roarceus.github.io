@@ -280,11 +280,15 @@ fixed; cosmetic items are listed.
       changed; `/` falls under 90 in some runs on a computer with a GPU, which I accepted as a known limit (2026-12-15). #291 (a400e1de, closed #265).
 - [x] **Found after Step 2 (#293):** About inside a pod moved the camera, and leaving with nothing selected
       could leave it stuck above the pod. #294 (7e04a6c2, closed #293), in release PR #295 (0.8.2, on hold).
-- [ ] **Flaky test traces (#292):** CI keeps a trace of the first failed try, to find the phone Back button flake.
+- [x] **Flaky test traces (#292):** CI keeps and uploads the trace of a failed first try, flaky tests included.
+      The phone Back button flake was a site bug: under reduced motion every element had a 0.01ms
+      transition, so when the 3D hold ended, the map's links stayed hidden for some frames after the map
+      showed, and took no focus. The earlier note that the link lost its focus was wrong: it never got it.
 - [x] **Step 3 (#266):** Chrome, Edge, Firefox, Playwright WebKit at 320, 768, 1280, 2560 with the
       flow checklist; I run the same checklist on my iPhone. Report, fixes with e2e, PR `fix(ui): ...`.
       #296: four breaks fixed, report in `docs/audits/cross-browser.md`; my iPhone run
-      (2026-12-15) found one more, the Leave button sideways, fixed too.
+      (2026-12-15) found one more, the Leave button sideways, fixed too. Merged as 47407c5b (closed #266),
+      in release PR #295 (0.8.2, on hold).
 
 ### Task 6: Content review together (#267)
 

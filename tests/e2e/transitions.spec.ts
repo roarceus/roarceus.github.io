@@ -165,8 +165,8 @@ test('steps through ?run= history in place, never as a page load', async ({ page
 });
 
 // Stage 5 Task 8 (#208): the panel's view, the phone's details window, and a new terminal result fade in
-// (CSS `@starting-style`). Reduced motion lands each at once: the global reduced-motion rule clamps every
-// transition to 0.01ms, so "no transition" reads as a duration under 1ms, not `0s`.
+// (CSS `@starting-style`). Reduced motion lands each at once: the global reduced-motion rule sets every
+// transition to 0s.
 test.describe('in-page transitions', () => {
   test.use({ webgl: false });
 
@@ -201,7 +201,7 @@ test.describe('in-page transitions', () => {
       await expect(details(page)).toBeFocused({ timeout: 100 });
       const motion = await motionOf(details(page));
       if (reducedMotion === 'reduce') {
-        expect(motion.longest).toBeLessThan(1);
+        expect(motion.longest).toBe(0);
         expect(motion.opacity).toBe('1');
       } else expect(motion.longest).toBe(200);
       await expect.poll(async () => (await motionOf(details(page))).opacity).toBe('1');
@@ -228,12 +228,33 @@ test.describe('in-page transitions', () => {
       const result = page.getByRole('log', { name: 'Terminal output' }).locator(':scope > div > div').last();
       for (const element of [view, result]) {
         const motion = await motionOf(element);
-        if (reducedMotion === 'reduce') expect(motion.longest).toBeLessThan(1);
+        if (reducedMotion === 'reduce') expect(motion.longest).toBe(0);
         else expect(motion.longest).toBe(150);
         await expect.poll(async () => (await motionOf(element)).opacity).toBe('1');
       }
     });
   }
+
+  // #292: a transition of any length, on every element, made an inherited change reach a link one frame per
+  // level late. Until then the link counted as hidden, so it took no focus and the Enter after it was lost.
+  test('shows the map and its links at once when the 3D hold ends (motion: reduce)', async ({ page }) => {
+    await open(page, 'reduce');
+    const link = page.locator('[data-object="node:mastercontrol"]:visible');
+    // Found while it shows: the locator can't find it once it's hidden.
+    const handle = await link.elementHandle();
+    const visibility = () => handle.evaluate((element) => getComputedStyle(element).visibility);
+    await page.evaluate(() => {
+      document.documentElement.setAttribute('data-hold3d', '');
+    });
+    await expect.poll(visibility).toBe('hidden');
+    const shown = await handle.evaluate((element) => {
+      document.documentElement.removeAttribute('data-hold3d');
+      const { visibility: now } = getComputedStyle(element);
+      (element as SVGAElement).focus();
+      return { visibility: now, focused: document.activeElement === element };
+    });
+    expect(shown).toEqual({ visibility: 'visible', focused: true });
+  });
 });
 
 // #208 flake: on CI's WebKit, a fade running on `/` while a page transition captured it stalled the
