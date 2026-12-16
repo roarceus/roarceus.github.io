@@ -17,6 +17,8 @@
 - **Room:** `lib/scene/room.ts` serves both maps; `__scene3d.room()` says when 3D shows it; the 2D map
   sets `data-inside` and swaps its viewBox for the room's.
 - **Scene:** OrbitControls ends a press after our click handler, so `onPick` ends the drag itself.
+- Inside a pod only the room moves the camera: anything that glides it checks `inside` first. Leaving puts it just
+  over the pod, so something must glide on from there: the selection, or home when nothing is selected (#293).
 - `describe node` doesn't move the camera; `describe pod asktrace`
   glides it.
 - A tab that runs no animation frames (hidden or in the background) never draws 3D, so the map shows
