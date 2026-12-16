@@ -126,6 +126,26 @@ test.describe('contact manifest when the server fails @dashboard', () => {
     await expectNoSeriousA11yViolations(page);
   });
 
+  // Firefox places the button a fraction of a pixel above its page's start, so pressing it turned back to
+  // page 1 and hid what the form printed (#266).
+  test('stays on the page of the pressed button, with the error in view, at 320px', async ({ page }) => {
+    test.skip(!test.info().project.name.endsWith('-1280'), 'runs in the 1280px project');
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.route(ENDPOINT, (route) => route.fulfill({ status: 500, body: '' }));
+    const manifest = await open(page);
+    await manifest.getByLabel('name:').fill('Ada Lovelace');
+    await manifest.getByLabel('email:').fill('ada@example.com');
+    await manifest.getByLabel('message:').fill('Hello there, nice cluster!');
+    const details = page.getByRole('region', { name: 'Details' });
+    await details.getByRole('button', { name: 'Next' }).press('Enter');
+    await expect(details.getByText('2 / 2', { exact: true })).toBeVisible();
+    await apply(manifest);
+    await expect(
+      printed(page, 'Error from server (InternalError): something went wrong on my end.'),
+    ).toBeInViewport({ ratio: 1 });
+    await expect(details.getByText('2 / 2', { exact: true })).toBeVisible();
+  });
+
   test('shows a control focused before the panel counts its pages', async ({ page }) => {
     test.skip(!test.info().project.name.endsWith('-1280'), 'runs in the 1280px project');
     await page.setViewportSize({ width: 1024, height: 700 });
