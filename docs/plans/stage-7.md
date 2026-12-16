@@ -296,11 +296,15 @@ fixed; cosmetic items are listed.
 - [x] **Step 1:** Walk me through the three open items in `docs/content-review.md` in one
       message (`src/` has no `TODO(sohan)` left, checked 2026-12-16); apply my answers; leave and list what I can't answer.
 - [x] **Step 2:** `pnpm og` if a project or the profile changed; `pnpm check`; PR `fix(content): ...`.
+      #298 (22857871, closed #267), in release PR #295 (0.8.2, on hold).
 
 ### Task 7: Docs pass, launch checks, sign-off, 0.8.x (#268)
 
-- [ ] **Step 1:** Docs pass: README (new screenshot or GIF, status 0.8.x), CONTRIBUTING, SECURITY, the
-      runbooks, SPEC accuracy, `content-guide.md`.
+- [ ] **Step 1a (my request, 2026-12-16):** Shorten the README from 447 lines to about 120, Mermaid included:
+      just enough for a visitor, titled `sohan-cluster`. What only the README held moves to a runbook or
+      `docs/architecture.md`, and the rules in `CLAUDE.md` and SPEC keep it short.
+- [ ] **Step 1b:** The rest of the docs pass: CONTRIBUTING, SECURITY, the runbooks, SPEC accuracy,
+      `content-guide.md`.
 - [ ] **Step 2:** Launch checks with me: favicon and OG images on production; Search Console verified
       and sitemap submitted; `/portfolio` redirect live; UptimeRobot emailing me. All confirmed.
 - [ ] **Step 3:** STATUS sign-off and retrospective; PR `docs(docs): sign off stage 7`.

@@ -4,19 +4,18 @@ _Last updated: 2026-12-16_
 
 ## Current stage
 
-**Stage 7 (Hardening): Tasks 1 to 5 done; Task 6 (content review, #267) in progress.** Design:
+**Stage 7 (Hardening): Tasks 1 to 6 done; Task 7 (docs pass and sign-off, #268) in progress.** Design:
 [`plans/stage-7-design.md`](plans/stage-7-design.md); plan, what shipped, and decisions:
 [`plans/stage-7.md`](plans/stage-7.md). Only the social image is left of 4b (plan Step 6). Task 5 Step 1
 (#264, accessibility) shipped in 0.8.1; Step 2 (#265, performance) merged in #291:
 [`audits/performance.md`](audits/performance.md). Step 3 (#266, cross-browser) merged in #296:
 [`audits/cross-browser.md`](audits/cross-browser.md). The phone Back button flake (#292), a reduced-motion bug on the
-site, merged in #297 with the flaky test traces. #294 (About inside a pod moved the camera, #293), #296, and #297 wait
-in release PR #295 (0.8.2), which I'm holding. Live: 0.8.1. Flags: `fixtures` only (off).
+site, merged in #297 with the flaky test traces. The content review (#267) merged in #298.
+#294 (About inside a pod moved the camera, #293), #296, #297, and #298 wait in release PR #295 (0.8.2), which I'm holding. Live: 0.8.1. Flags: `fixtures` only (off).
 
 ## Next steps
 
-1. Stage 7 (hardening), per `plans/stage-7.md`: the content review (#267) and the sign-off (#268),
-   all 0.8.x. Dependabot triage comes later.
+1. Stage 7 (hardening), per `plans/stage-7.md`: the sign-off (#268), 0.8.x. Dependabot triage comes later.
 2. Stage 8: UI refresh (concept first, no feature changes), then Missions (9) and Incidents (10).
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123).
 
@@ -29,6 +28,8 @@ Which stage ships 1.0.0 (SPEC §11 `TODO(sohan)`): the UI refresh (Stage 8), or 
 #258's acceptance criteria say every badge is locked after a reset, but design §6.1 re-earns
 `first command` on the next command; I kept §6.1 (2026-12-13), to confirm.
 Global `~/.npmrc` uses `http://`.
+
+An old key in one of my other repos: I check whether it was real and revoke it (from #267's review).
 
 ## Where things live
 
