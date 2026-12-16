@@ -10,11 +10,11 @@ _Last updated: 2026-12-15_
 (#264, accessibility) shipped in 0.8.1; Step 2 (#265, performance) merged in #291:
 [`audits/performance.md`](audits/performance.md). #294 (About inside a pod moved the camera, #293) is merged and waits in
 release PR #295 (0.8.2), which I'm holding. Step 3 (#266, cross-browser) is in review (#296):
-[`audits/cross-browser.md`](audits/cross-browser.md), with my iPhone checklist still to run. Flags: `fixtures` only (off).
+[`audits/cross-browser.md`](audits/cross-browser.md) (my iPhone run passed). Flags: `fixtures` only (off).
 
 ## Next steps
 
-1. Stage 7 (hardening), per `plans/stage-7.md`: my iPhone checklist (`audits/cross-browser.md`), the flaky test traces (#292), the content
+1. Stage 7 (hardening), per `plans/stage-7.md`: the flaky test traces (#292), the content
    review (#267), and the sign-off (#268), all 0.8.x. Dependabot triage comes later.
 2. Stage 8: UI refresh (concept first, no feature changes), then Missions (9) and Incidents (10).
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123).
@@ -86,7 +86,6 @@ only what applies everywhere goes below.
   motion and slower scenes do too (#235). Unit tested with fed frame times; no real slow GPU was tried.
 - The dashboard's page view waits for the terminal island (`client:idle`), so a visit that leaves `/`
   before it hydrates isn't counted (#231, accepted).
-- Real iOS Safari is untested.
 - Dependabot reports 7 alerts on main (2026-12-10), not triaged yet. Alert 2 (critical, dev only) is
   cross-spawn; Renovate's #138 fixes it.
 - In one earlier check, a `?run=describe node` deep link on a preview didn't open the view (typing

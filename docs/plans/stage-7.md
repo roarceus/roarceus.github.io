@@ -283,7 +283,7 @@ fixed; cosmetic items are listed.
 - [ ] **Flaky test traces (#292):** CI keeps a trace of the first failed try, to find the phone Back button flake.
 - [x] **Step 3 (#266):** Chrome, Edge, Firefox, Playwright WebKit at 320, 768, 1280, 2560 with the
       flow checklist; I run the same checklist on my iPhone. Report, fixes with e2e, PR `fix(ui): ...`.
-      #296: four breaks fixed, report in `docs/audits/cross-browser.md`; only my iPhone run is left.
+      #296: four breaks fixed, report in `docs/audits/cross-browser.md`; my iPhone run passed (2026-12-15).
 
 ### Task 6: Content review together (#267)
 

@@ -5,7 +5,7 @@ Stage 7, Task 5 Step 3 ([#266](https://github.com/roarceus/roarceus.github.io/is
 that browser, and cosmetic differences are only listed.
 
 **Result:** four breaks found, all fixed. Every flow now works in Chrome, Edge, Firefox, and WebKit at all four sizes.
-Safari on my iPhone is still open: its [checklist](#safari-on-my-iphone) is at the end.
+I also ran the [checklist](#safari-on-my-iphone) in Safari on my iPhone (2026-12-15) and found no problems.
 
 ## What was checked
 
@@ -70,14 +70,13 @@ Sizes: 320x568 and 768x1024 with touch, 1280x800 and 2560x1440 with a mouse. Thr
 
 ## Not tested
 
-- Safari itself, on iOS or macOS: the checklist below. WebKit on Windows has no Safari toolbars, on-screen keyboard,
-  notch, or a phone's speed.
+- Safari on macOS, and on iPhones and iPads other than mine.
 - The regular Firefox release, Firefox on Android, and Chrome on a real Android phone.
 - Printing on paper (the print layout was checked at 320, 480, 600, 640, 700, and 740px wide).
 
 ## Safari on my iPhone
 
-On the PR's preview, upright unless it says otherwise. Note the iPhone model and iOS version.
+On the PR's preview, upright unless it says otherwise. Run on 2026-12-15: everything passed (I didn't note the model or iOS version).
 
 1. **Load:** the cluster appears in 3D and the boot plays. Reload and press Skip boot. Nothing sits under the notch or
    the home indicator.
