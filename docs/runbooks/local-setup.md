@@ -22,17 +22,19 @@ For e2e tests, install browsers once: `pnpm exec playwright install chromium fir
 
 ## Everyday commands
 
-| Task                            | Command                                              |
-| ------------------------------- | ---------------------------------------------------- |
-| Everything CI checks except e2e | `pnpm check`                                         |
-| Unit tests (watch)              | `pnpm test:watch`                                    |
-| E2E on one engine               | `pnpm build && pnpm test:e2e --project="chromium-*"` |
-| Lighthouse budgets              | `pnpm build && pnpm lhci`                            |
-| Build as a PR preview           | `BASE_PATH=/pr-preview/pr-0/ pnpm build`             |
+| Task                   | Command                                              |
+| ---------------------- | ---------------------------------------------------- |
+| Most of what CI checks | `pnpm check`                                         |
+| Unit tests (watch)     | `pnpm test:watch`                                    |
+| E2E on one engine      | `pnpm build && pnpm test:e2e --project="chromium-*"` |
+| Lighthouse budgets     | `pnpm build && pnpm lhci`                            |
+| Build as a PR preview  | `BASE_PATH=/pr-preview/pr-0/ pnpm build`             |
 
 ## Every script
 
 `pnpm check` runs the format check, lint, typecheck, knip, depcruise, tests with coverage, and the build.
+CI also runs the browser tests, Lighthouse, `pnpm audit`, the CSP check, the JavaScript budgets
+([how to run them](../../.github/CLAUDE.md)), the link check, and dependency review.
 
 | Script                                               | What it does                                                                                                     |
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |

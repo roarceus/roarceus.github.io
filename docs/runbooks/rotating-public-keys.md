@@ -21,8 +21,8 @@ by design: it only lets a page send messages to my inbox. So is the GoatCounter 
 (analytics), in the same file. Keys live in `src/config/`, never in components. Rotating one:
 
 1. Create the new key in the provider's dashboard.
-2. Update it in `src/config/site.ts` in a `fix(config): rotate <provider> key` PR; check the preview
-   (form submits, analytics event appears).
+2. Update it in `src/config/site.ts` in a `fix(config): rotate <provider> key` PR; check that the form
+   submits on the preview. GoatCounter counts nothing on previews, so check it on production after the release.
 3. Merge and release, then revoke the old key in the provider's dashboard.
 
 If a provider's endpoint or domain changes, update `cspDirectives()` in `src/lib/seo/csp.ts` in the

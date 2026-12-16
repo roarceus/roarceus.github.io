@@ -55,7 +55,7 @@ You need the Node version in [`.nvmrc`](.nvmrc) and pnpm.
 ```sh
 pnpm install    # also installs the git hooks
 pnpm dev        # http://localhost:4321
-pnpm check      # what CI runs, except the browser tests
+pnpm check      # most of what CI runs
 ```
 
 Every script, feature flags, and Windows notes: [local setup](docs/runbooks/local-setup.md).

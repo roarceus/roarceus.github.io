@@ -35,8 +35,8 @@ ask before deviating. Record any significant deviation as an ADR in `docs/adr/`.
   keeps its name.
 - Production lives at the root of the `gh-pages` branch.
 - PR previews live at `https://sohanpatil.dev/pr-preview/pr-<N>/` on the same branch.
-- The old site (`roarceus/portfolio`, served at `/portfolio/`) is a separate repo. Its address redirects
-  to the new site (Launch, section 10b).
+- The old site (`roarceus/portfolio`, served at `/portfolio/`) is a separate repo. Its address will
+  redirect to the new site (a launch item, section 10b).
 
 **Base path rule (critical):** builds read `BASE_PATH` from the environment (default `/`).
 Preview builds set it to `/pr-preview/pr-<N>/`. Every internal link, asset, font, image, and
@@ -53,7 +53,7 @@ Package manager: **pnpm**. Node: current **LTS**, pinned in `.nvmrc` and `packag
 | Concern | Choice | Notes |
 |---|---|---|
 | Framework | Astro (static output) | Pre-rendered pages; interactive parts as React islands |
-| Interactive UI | React + TypeScript (strict) | Islands only: terminal, cluster map, game layer |
+| Interactive UI | React + TypeScript (strict) | Islands only: terminal and detail panel |
 | Styling | Tailwind CSS + CSS variables | Design tokens as CSS variables (section 5) |
 | Animation | CSS, and our own scene code in 3D | Respect `prefers-reduced-motion` everywhere |
 | Cluster | Plain three.js ([ADR 0006](adr/0006-plain-three-js.md)), and a server-drawn SVG map from the same layout | Lazy-loaded; the 2D map is the fallback |
@@ -532,7 +532,7 @@ the same session (gap audit §8).
 Pin every third-party action to a full commit SHA (with the version in a comment). Use least-privilege `permissions:` per job. Use concurrency groups.
 
 1. **`ci.yml`** (pull_request, push to main): install (cached pnpm), lint, typecheck, knip, dependency rules, unit tests with coverage, `pnpm audit`, build, CSP and JavaScript budgets (`.github/budgets.json`), Playwright + axe on three engines, Lighthouse CI, link check, dependency review. Playwright runs the production build, and the `@dashboard` specs on a second build with the `fixtures` flag. The `ci-ok` job passes only if all of them do; `ci-ok` and `validate` (`pr-title.yml`) are the required status checks.
-2. **`pr-title.yml`**: validate PR title as a conventional commit, and label the PR from it.
+2. **`pr-title.yml`**: validate PR title as a conventional commit, and label the PR from its title and changed paths.
 3. **`preview.yml`** (pull_request opened/synchronize/reopened/closed): build with `BASE_PATH=/pr-preview/pr-<N>/` and deploy with `rossjrw/pr-preview-action` to `gh-pages` under `pr-preview/`. It comments the URL on the PR and removes the preview when the PR closes. Skip for PRs from forks.
 4. **`release.yml`** (push to main): run **release-please** (manifest mode). It maintains a release PR with the changelog and version bump. When that PR is merged, it creates the tag and GitHub Release, and **the same workflow then builds and deploys production** in a job conditioned on `release_created`.
    - Important: releases created with `GITHUB_TOKEN` do not trigger other workflows, so the deploy must live in this workflow, not in a separate `on: release` workflow.
@@ -564,7 +564,7 @@ domain, and the accounts for analytics, the contact form, search, and uptime. Cl
 The project follows a full company-style lifecycle. Every phase below has an owner artifact in the repo.
 
 ### Plan
-- **Backlog:** GitHub issues from templates, grouped by stage milestones, tracked on a free GitHub Projects board
+- **Backlog:** GitHub issues from templates, grouped by stage milestones, tracked on a free [GitHub Projects board](https://github.com/users/roarceus/projects/1)
   (columns: Backlog → Ready → In progress → In review → Done). Labels for type, area, and priority (`p0`–`p2`).
 - **Definition of Ready** (before an issue is worked on): clear problem statement, acceptance criteria as
   checkboxes, scope and out-of-scope, affected areas, and a test approach. Issue templates prompt for these.
@@ -597,7 +597,7 @@ The project follows a full company-style lifecycle. Every phase below has an own
   self-hosted scripts, styles, and fonts only, plus the analytics and contact-form endpoints. No inline event handlers.
   Astro writes the tag with a hash for each inline script and style it emits, never `'unsafe-inline'`
   ([ADR 0004](adr/0004-astro-hashed-csp.md)); CI audits every built page.
-- External links open in a new tab with `rel="noopener noreferrer"`. No third-party scripts beyond analytics.
+- External links open in a new tab with `rel="noopener noreferrer"`. No third-party scripts.
 - `SECURITY.md` explaining how to report a vulnerability.
 
 ### Release

@@ -4,7 +4,7 @@ All portfolio content lives in `src/content/` as YAML and Markdown, validated by
 `src/lib/content/schemas/collections.ts` and registered in `src/content.config.ts`. Both the plain view and
 the cluster view render from the same data, so updating content never means touching components. An invalid
 entry fails the build, and the error names the file and field. Cross-entry rules (one profile, kebab-case
-ids, every project `node` declared by an experience or education entry, featured projects have a
+ids, every project `node` declared by an experience or education entry, or `personal`, featured projects have a
 description) are checked whenever a page loads content (`src/lib/content/integrity.ts`).
 
 | Collection       | Where                                   | What it holds                                                                                                     |
@@ -42,8 +42,8 @@ pages when you do.
   under PR preview paths. External links must be `https://`.
 - A project's `order` sets its position everywhere; `featured: true` puts it in the highlights (needs a
   body). `node` is the org it was built at (`capgemini`, `mastercontrol`, `northeastern`, `mumbai`,
-  `sparks-foundation`), or `personal` for side projects like this site. Leave it out only for a planned
-  project, which then waits as a Pending pod.
+  `sparks-foundation`), or `personal` for side projects like this site. Leave it out only for a
+  `pending` project, which then waits as a Pending pod.
 
 How to add an update, a project, or a role, step by step:
 [`docs/runbooks/adding-content.md`](runbooks/adding-content.md).

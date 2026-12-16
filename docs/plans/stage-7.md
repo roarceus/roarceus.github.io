@@ -393,3 +393,8 @@ moved to the docs (7). Releases 0.8.0 and 0.8.1 are out, and 0.8.2 (#295) is the
   drifted: the README reached 447 lines, and SPEC still named libraries, folders, and namespaces we never shipped.
 - **Next stage:** correct SPEC in the PR that departs from it. Keep the README to what a visitor needs. Raise the
   WebKit job's time limit or split it before the UI refresh adds tests.
+
+**Left for later:** config still names two folders that are gone, `src/types/` and `src/components/game/`.
+`.github/labeler.yml`'s `area: game` never matches (the game is in `src/lib/game/` and `src/lib/commands/game/`),
+`tsconfig.json` keeps the `@/types` alias, and comments or patterns in `.dependency-cruiser.cjs`,
+`src/styles/tokens.css`, and `tests/static/scene-scope.test.ts` mention them.

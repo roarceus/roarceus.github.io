@@ -16,11 +16,12 @@ which I merge last. Flags: `fixtures` only (off).
 2. Merge #295 on my approval, check Release, deploy, smoke, and every share card on production, close #268.
 3. Stage 8: UI refresh (concept first, no feature changes), which ships 1.0.0. Then Missions (9) and
    Incidents (10).
-4. Later: Dependabot triage, TypeScript 7 (#123), visual regression tests (decided after Stage 8).
+4. Later: Dependabot triage, TypeScript 7 (#123), visual regression tests (decided after Stage 8), and the config
+   leftovers listed at the end of the Stage 7 plan.
 
 ## Open questions
 
-None on the project. Two chores of mine: global `~/.npmrc` uses `http://`, and an old key in one of my other repos may need revoking.
+None on the project. A chore of mine: global `~/.npmrc` uses `http://`.
 
 ## Where things live
 

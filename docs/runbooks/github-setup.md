@@ -26,4 +26,4 @@ The settings the repo can't hold, done once by hand. If I ever rebuild the repo,
     Namecheap, with `https://sohanpatil.dev/sitemap-index.xml` submitted.
 11. **Uptime monitor:** UptimeRobot, an HTTPS monitor on https://sohanpatil.dev/ that emails me.
 
-Items 9 to 11 are confirmed in the Stage 7 launch checks ([#268](https://github.com/roarceus/roarceus.github.io/issues/268)).
+Items 9 to 11 aren't all done yet: they're launch checks in Stage 7 ([#268](https://github.com/roarceus/roarceus.github.io/issues/268)).
