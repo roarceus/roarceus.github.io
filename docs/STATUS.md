@@ -8,7 +8,8 @@ _Last updated: 2026-12-15_
 [`plans/stage-7-design.md`](plans/stage-7-design.md); plan, what shipped, and decisions:
 [`plans/stage-7.md`](plans/stage-7.md). Only the social image is left of 4b (plan Step 6). Task 5 Step 1
 (#264, accessibility) shipped in 0.8.1; Step 2 (#265, performance) merged in #291:
-[`audits/performance.md`](audits/performance.md). #293 (About inside a pod moved the camera) is in review. Flags: `fixtures` only (off).
+[`audits/performance.md`](audits/performance.md). #294 (About inside a pod moved the camera, #293) is merged and waits in
+release PR #295 (0.8.2), which I'm holding. Step 3 (#266, cross-browser) is in progress. Flags: `fixtures` only (off).
 
 ## Next steps
 
@@ -98,4 +99,4 @@ only what applies everywhere goes below.
 - Concept gap (#244): once `delete pod`'s final lines print, the terminal shows them without the
   `$ kubectl delete pod` line above, which the concept keeps.
 - PR previews serve only the root `404.html`. Scorecard: 8 expected findings. Eight chips make two rows
-  at 1280 and 1024, as the concept's ten do. Firefox doesn't launch locally (`spawn UNKNOWN`); CI runs it.
+  at 1280 and 1024, as the concept's ten do. Local Firefox: `tests/e2e/CLAUDE.md`.

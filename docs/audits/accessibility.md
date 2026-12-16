@@ -5,8 +5,8 @@ Stage 7, Task 5 Step 1 ([#264](https://github.com/roarceus/roarceus.github.io/is
 cosmetic items are only listed.
 
 **Result:** eight failures found, all fixed. I ran the NVDA checklist in Chrome on the PR's preview
-(2026-12-15) and found no problems. NVDA with Firefox and VoiceOver are still open: the
-[checklists](#screen-reader-checklists) are at the end.
+(2026-12-15) and found no problems. NVDA with Firefox and VoiceOver were not run, by choice: the
+[checklists](#screen-reader-checklists) at the end are kept for reference.
 
 ## What was checked
 
@@ -65,13 +65,13 @@ results, ten command views run at four sizes, and `tokens.test.ts` covers the ma
 
 ## Not tested
 
-- NVDA with Firefox, and VoiceOver on iOS: the checklists below.
+- NVDA with Firefox, and VoiceOver on iOS: not run, by choice (2026-12-15).
 - Real browser zoom (the sizes above stand in for it), Windows high contrast mode, and speech input.
-- Firefox by hand: it doesn't start locally, so only CI's tests cover it.
+- Firefox by hand: it didn't start locally then, so only CI's tests covered it. #266 covers it by hand.
 
 ## Screen reader checklists
 
-### NVDA on Windows, in Chrome and then Firefox
+### NVDA on Windows (run in Chrome)
 
 Insert is the NVDA key. Start on https://sohanpatil.dev/ (or the PR preview) at full size.
 
@@ -90,7 +90,7 @@ Insert is the NVDA key. Start on https://sohanpatil.dev/ (or the PR preview) at 
 10. Open `/plain/` and read from the top: the headings are in order, links say where they go, and nothing
     decorative is read.
 
-### VoiceOver on iPhone (optional)
+### VoiceOver on iPhone (not run, by choice)
 
 1. Open the site and swipe through: my name, the map's objects, and the row of buttons, in that order.
 2. Double tap a pod: the details window opens, and focus is in it. Close it: focus is back on the pod.

@@ -41,6 +41,9 @@
 
 ## Browser and tool quirks
 
+- Playwright's Firefox failed here with `spawn UNKNOWN` only because the Claude app installed it: the app keeps its own
+  copy of `%LOCALAPPDATA%`, which Windows' loader can't see. Copy `ms-playwright/firefox-*/firefox` to
+  `node_modules/.cache/` and pass its `firefox.exe` as `executablePath`: it runs, with the GPU and WebGL2 (#266).
 - WebKit doesn't focus a button on a mouse click: test focus moves with the keyboard (#205).
 - CI's headless Firefox has no WebGL2: a 3D e2e test skips when `getContext('webgl2')` is null (#219).
   Check WebGL2 before resizing a loading page (CI Firefox hung in `setViewportSize`, #221).
