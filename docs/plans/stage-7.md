@@ -284,7 +284,8 @@ fixed; cosmetic items are listed.
 - [x] **Step 3 (#266):** Chrome, Edge, Firefox, Playwright WebKit at 320, 768, 1280, 2560 with the
       flow checklist; I run the same checklist on my iPhone. Report, fixes with e2e, PR `fix(ui): ...`.
       #296: four breaks fixed, report in `docs/audits/cross-browser.md`; my iPhone run
-      (2026-12-15) found one more, the Leave button sideways, fixed too.
+      (2026-12-15) found one more, the Leave button sideways, fixed too. Merged as 47407c5b (closed #266),
+      in release PR #295 (0.8.2, on hold).
 
 ### Task 6: Content review together (#267)
 

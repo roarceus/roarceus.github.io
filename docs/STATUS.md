@@ -8,9 +8,9 @@ _Last updated: 2026-12-15_
 [`plans/stage-7-design.md`](plans/stage-7-design.md); plan, what shipped, and decisions:
 [`plans/stage-7.md`](plans/stage-7.md). Only the social image is left of 4b (plan Step 6). Task 5 Step 1
 (#264, accessibility) shipped in 0.8.1; Step 2 (#265, performance) merged in #291:
-[`audits/performance.md`](audits/performance.md). #294 (About inside a pod moved the camera, #293) is merged and waits in
-release PR #295 (0.8.2), which I'm holding. Step 3 (#266, cross-browser) is in review (#296):
-[`audits/cross-browser.md`](audits/cross-browser.md) (my iPhone run is done). Flags: `fixtures` only (off).
+[`audits/performance.md`](audits/performance.md). Step 3 (#266, cross-browser) merged in #296:
+[`audits/cross-browser.md`](audits/cross-browser.md). It and #294 (About inside a pod moved the camera, #293) wait in
+release PR #295 (0.8.2), which I'm holding. In progress: the flaky test traces (#292). Flags: `fixtures` only (off).
 
 ## Next steps
 
