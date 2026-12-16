@@ -19,7 +19,8 @@ export default defineConfig({
   reporter: isCI ? [['github'], ['html', { open: 'never' }]] : [['list']],
   use: {
     baseURL: `http://localhost:${PORT}/`,
-    trace: 'on-first-retry',
+    // The first try, kept only if it fails, so a flaky test leaves the trace of its failure (#292).
+    trace: 'retain-on-first-failure',
     contextOptions: { reducedMotion: 'reduce' },
   },
   expect: {

@@ -174,8 +174,9 @@ jobs:
         # in e2e-dashboard.
         run: pnpm exec playwright test tests/e2e --project="${{ matrix.engine }}-*" --grep-invert @dashboard
 
+      # Also when a flaky test passed on retry: only a failed first try leaves a trace (#292).
       - name: Upload report
-        if: failure()
+        if: failure() || hashFiles('test-results/**/trace.zip') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report-${{ matrix.engine }}
@@ -230,8 +231,9 @@ jobs:
       - name: Playwright + axe (dashboard)
         run: pnpm exec playwright test tests/e2e --project="${{ matrix.engine }}-*" --grep @dashboard
 
+      # Also when a flaky test passed on retry: only a failed first try leaves a trace (#292).
       - name: Upload report
-        if: failure()
+        if: failure() || hashFiles('test-results/**/trace.zip') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report-dashboard-${{ matrix.engine }}
