@@ -1348,6 +1348,27 @@ test.describe('3D scene loader @dashboard', () => {
       await context.close();
     });
 
+    // Cancelling the tap's click must not cancel this too: a tablet's keyboard closes as the prompt blurs.
+    test('a tap on the scene takes focus from the prompt, as a tap anywhere does (#266)', async ({
+      browser,
+    }) => {
+      const context = await browser.newContext({
+        viewport: { width: 1180, height: 820 },
+        hasTouch: true,
+        reducedMotion: 'reduce',
+      });
+      const page = await context.newPage();
+      await drawn(page, { width: 1180, height: 820 });
+      const input = page.getByRole('textbox', { name: 'Command' });
+      await input.tap();
+      await expect(input).toBeFocused();
+      const at = await screenOf(page, 'pod:asktrace');
+      await page.touchscreen.tap(at.x, at.y);
+      await expect(details(page).getByText('describe pod/asktrace')).toBeVisible();
+      await expect(input).not.toBeFocused();
+      await context.close();
+    });
+
     test('fills a phone with the room; a tap opens its details, and Leave goes back', async ({ page }) => {
       await drawn(page, { width: 375, height: 667 });
       const pod = await screenOf(page, 'pod:asktrace');

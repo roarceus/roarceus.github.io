@@ -125,6 +125,8 @@ export function startPicking(
   // after the tap lands on that window, and pressed its Close button or a link (#266).
   const cancelClick = (event: Event) => {
     event.preventDefault();
+    // That also stops a tap from taking focus from the prompt, which closes a tablet's keyboard.
+    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
   };
 
   surface.addEventListener('pointerdown', onDown);
