@@ -9,8 +9,8 @@ my answers (2026-11-25). Nothing is invented: unknowns stay `TODO(sohan)` or are
 ## Open
 
 - [ ] **Older project dates and eras:** no dates for Kounsellor, both Meeting Notes apps, Maps Clone,
-      Travel Website, Analog Clock, and Book Review System ("older than 2024"). Five of them sit on the
-      `mumbai` node (assumed Bachelor's era); Book Review System and Meeting Notes (React) have no node.
+      Travel Website, Analog Clock, and Book Review System ("older than 2024"). Six of them sit on the
+      `mumbai` node (assumed Bachelor's era); Meeting Notes (React) is on `personal`.
       Fine as is, or do you know any of them?
 
 - [ ] **Capgemini project dates (TODO(sohan)):** "OCT imaging dashboard" and "OCT data API" start in
@@ -31,9 +31,9 @@ my answers (2026-11-25). Nothing is invented: unknowns stay `TODO(sohan)` or are
       | HuskyHub                         | `huskyhub`                 | northeastern      |
       | Grade Calculator                 | `neu-grade-calculator`     | northeastern      |
       | SafeHaven                        | `safehaven`                | northeastern      |
-      | This portfolio                   | `roarceus-github-io`       | unscheduled       |
-      | Book Review System               | `book-review-system`       | unscheduled       |
-      | Meeting Notes (React)            | `meeting-notes-react`      | unscheduled       |
+      | This portfolio                   | `roarceus-github-io`       | personal          |
+      | Book Review System               | `book-review-system`       | mumbai            |
+      | Meeting Notes (React)            | `meeting-notes-react`      | personal          |
       | Credit Management System         | `credit-management-system` | sparks-foundation |
       | Analog Clock                     | `analog-clock`             | mumbai            |
       | Kounsellor                       | `kounsellor`               | mumbai            |
