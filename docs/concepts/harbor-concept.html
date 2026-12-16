@@ -330,7 +330,9 @@ function sendContact(e) {
   view.request(['etcd']); print([line, ['contactmessage.v1/sohan created', 'ok'], ['concept only: nothing was sent', 'warn']]);
 }
 
-const kv = (rows) => `<dl class="kv">${rows.filter(Boolean).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v?.html ?? esc(v)}</dd>`).join('')}</dl>`;
+/** One line of a details table: `row` takes text, `cell` takes markup that is already escaped. */
+const cell = (k, html) => `<dt>${esc(k)}</dt><dd>${html}</dd>`, row = (k, text) => cell(k, esc(text));
+const kv = (rows) => `<dl class="kv">${rows.filter(Boolean).join('')}</dl>`;
 const head = (sub, title) => `<h2 class="title">${esc(title)}</h2><div class="sub">${esc(sub)}</div>`;
 const link = (cmd, text) => `<button type="button" data-run="${esc(cmd)}">${esc(text)}</button>`;
 /** Several blocks on a phone, so a long list can continue on the next page. */
@@ -343,13 +345,13 @@ const updates = () => D.updates.slice().sort((a, b) => (b.date > a.date ? 1 : -1
 
 const panels = {
   home: () => [head('cluster-info', D.profile.name), `<p class="prose">${esc(D.profile.tagline)} ${esc(D.profile.title)}, ${esc(D.profile.location)}.</p>`,
-    kv([['Status', D.profile.openToWork ? 'Open to work' : 'Not looking'], ['Nodes', `${NAMES.filter((n) => !NODES[n].cordoned).length} Ready, ${NAMES.filter((n) => NODES[n].cordoned).length} cordoned`], ['Pods', `${Object.keys(D.projects).length} projects`], ['GitHub', { html: outLink(D.profile.links.github, 'github.com/roarceus') }], ['LinkedIn', { html: outLink(D.profile.links.linkedin, 'linkedin.com/in/sohanpatil98') }]]),
+    kv([row('Status', D.profile.openToWork ? 'Open to work' : 'Not looking'), row('Nodes', `${NAMES.filter((n) => !NODES[n].cordoned).length} Ready, ${NAMES.filter((n) => NODES[n].cordoned).length} cordoned`), row('Pods', `${Object.keys(D.projects).length} projects`), cell('GitHub', outLink(D.profile.links.github, 'github.com/roarceus')), cell('LinkedIn', outLink(D.profile.links.linkedin, 'linkedin.com/in/sohanpatil98'))]),
     '<p class="prose">Islands are nodes: places I worked and studied. Containers are pods: my projects. Pick one, or step inside it to see its config, secrets, and endpoints. The orange ship is you.</p>',
     `<div class="row"><span>cluster explored: ${explored()}%</span>${link('get badges', 'get badges')}</div>`],
   node: (name) => {
     const n = NODES[name], awards = D.achievements.filter((a) => AWARD_NODE[a.org] === name);
     return [head(`describe node/${name}`, n.entries[0]?.org ?? 'Side projects'),
-      kv([['Status', n.status], ['Role', n.role], n.cordoned && ['Taints', 'an earlier era, nothing new lands here'], ['Pods', `${on(name).length} of ${FULL}`], waiting(name).length && ['Waiting', `${waiting(name).length} on the barge`]]),
+      kv([row('Status', n.status), row('Role', n.role), n.cordoned && row('Taints', 'an earlier era, nothing new lands here'), row('Pods', `${on(name).length} of ${FULL}`), waiting(name).length && row('Waiting', `${waiting(name).length} on the barge`)]),
       ...n.entries.flatMap((e) => [`<div style="font-weight:600">${esc(e.title)}</div><div class="sub">${ym(e.start)} - ${ym(e.end)}, ${esc(e.location)}</div>`, e.summary && `<p class="prose">${esc(e.summary)}</p>`, ...e.highlights.map((h) => `<p class="prose">- ${esc(h)}</p>`)]),
       ...awards.map((a) => `<div class="row">${link(`describe achievement ${a.id}`, a.title)}<span class="muted">${ym(a.date)}</span></div>`),
       ...[...on(name), ...waiting(name)].map(podRow)];
@@ -357,15 +359,15 @@ const panels = {
   pod: (p) => {
     const j = p.proj, live = !NODES[p.node].cordoned, base = p.of ?? p.slug;
     return [head(`describe pod/${p.slug}`, j.name), `<p class="prose">${esc(j.tagline)}</p>`,
-      kv([['Node', p.at === null ? '<none>' : p.node], ['Status', { html: status(p.status) }], ['Started', ym(j.start)], ['Finished', j.status === 'running' ? 'still running' : ym(j.end)], Object.keys(j.links).length && ['Links', { html: Object.entries(j.links).map(([k, u]) => outLink(u, linkName(k))).join(' &nbsp; ') }]]),
+      kv([row('Node', p.at === null ? '<none>' : p.node), cell('Status', status(p.status)), row('Started', ym(j.start)), row('Finished', j.status === 'running' ? 'still running' : ym(j.end)), Object.keys(j.links).length && cell('Links', Object.entries(j.links).map(([k, u]) => outLink(u, linkName(k))).join(' &nbsp; '))]),
       ...skillChips(j.tech),
       `<div class="wrap"><button class="btn main" type="button" data-run="exec -it ${esc(base)} -- sh">Step inside</button>${live ? `<button class="btn" type="button" data-run="delete pod ${esc(p.slug)}">delete pod</button><button class="btn" type="button" data-run="scale deploy/${esc(base)} --replicas=3">scale to 3</button>` : ''}</div>`];
   },
-  control: () => [head('describe node/control-plane', 'Control plane'), kv([['Status', 'Ready'], ['Role', 'control-plane']]), ...Object.entries(COMPONENTS).map(([n, t]) => `<div class="row">${link(`describe pod ${n}`, n)}<span class="s-Running">Running</span></div><p class="prose">${esc(t)}</p>`)],
-  component: (name) => [head(`describe pod/${name} -n kube-system`, name), kv([['Namespace', 'kube-system'], ['Node', 'control-plane'], ['Status', { html: status('Running') }]]), `<p class="prose">${esc(COMPONENTS[name])}</p>`],
-  cert: (c) => [head(`describe certificate/${c.id}`, c.name), kv([['Issuer', c.issuer], ['Ready', c.status === 'issued' ? 'True' : 'False'], ['Status', c.status], c.date && ['Issued', ym(c.date)], c.credentialUrl && ['Link', { html: outLink(c.credentialUrl, 'Credential') }]]), `<p class="prose">${c.status === 'issued' ? 'Its gold flag flies at the top of its pole, next to the lighthouse.' : 'Its gold flag is halfway up its pole, next to the lighthouse, until I pass.'}</p>`],
+  control: () => [head('describe node/control-plane', 'Control plane'), kv([row('Status', 'Ready'), row('Role', 'control-plane')]), ...Object.entries(COMPONENTS).map(([n, t]) => `<div class="row">${link(`describe pod ${n}`, n)}<span class="s-Running">Running</span></div><p class="prose">${esc(t)}</p>`)],
+  component: (name) => [head(`describe pod/${name} -n kube-system`, name), kv([row('Namespace', 'kube-system'), row('Node', 'control-plane'), cell('Status', status('Running'))]), `<p class="prose">${esc(COMPONENTS[name])}</p>`],
+  cert: (c) => [head(`describe certificate/${c.id}`, c.name), kv([row('Issuer', c.issuer), row('Ready', c.status === 'issued' ? 'True' : 'False'), row('Status', c.status), c.date && row('Issued', ym(c.date)), c.credentialUrl && cell('Link', outLink(c.credentialUrl, 'Credential'))]), `<p class="prose">${c.status === 'issued' ? 'Its gold flag flies at the top of its pole, next to the lighthouse.' : 'Its gold flag is halfway up its pole, next to the lighthouse, until I pass.'}</p>`],
   certs: () => [head('get certificates', 'Certifications'), ...D.certifications.map((c) => `<div class="row">${link(`describe certificate ${c.id}`, c.name)}<span>${esc(c.status)}</span></div>`)],
-  award: (a) => [head(`describe achievement/${a.id}`, a.title), kv([['Org', a.org], ['Date', ym(a.date)], ['Node', AWARD_NODE[a.org] ?? '<none>'], a.link && ['Link', { html: outLink(a.link, 'Project') }]]), `<p class="prose">${esc(a.description)}</p>`],
+  award: (a) => [head(`describe achievement/${a.id}`, a.title), kv([row('Org', a.org), row('Date', ym(a.date)), row('Node', AWARD_NODE[a.org] ?? '<none>'), a.link && cell('Link', outLink(a.link, 'Project'))]), `<p class="prose">${esc(a.description)}</p>`],
   awards: () => [head('get achievements', 'Achievements'), ...D.achievements.map((a) => `<div class="row">${link(`describe achievement ${a.id}`, a.title)}<span class="muted">${esc(a.org)}, ${ym(a.date)}</span></div>`)],
   skills: () => [head('top skills', 'Skills'), '<p class="prose">Pick a skill to light up every project that used it.</p>', ...D.skills.flatMap((g) => [`<div class="sub">${esc(g.category)}</div>`, ...g.items.map((i) => `<button type="button" class="bar" data-run="get pods -l skill=${esc(i.name.toLowerCase())}"><span>${esc(i.name)}</span>${i.level ? `<i style="--w:${i.level * 20}%"></i><span>${i.level}/5</span>` : '<span></span><span></span>'}</button>`)])],
   projects: () => [head('get pods -n projects', 'Projects'), ...[...pods.values()].map(podRow)],
@@ -380,7 +382,7 @@ const yaml = (lines) => `<pre class="yaml">${lines.map(([k, v]) => `<span class=
 const inner = {
   container: (s) => {
     const p = pods.get(s), j = p.proj;
-    return [head(`describe pod/${s}, container main`, j.name), kv([['Image', `${s}:${j.status === 'running' ? 'latest' : (j.end || '').slice(0, 4)}`], ['State', { html: status(p.status) }]]), `<p class="prose">${esc(j.tagline)}</p>`,
+    return [head(`describe pod/${s}, container main`, j.name), kv([row('Image', `${s}:${j.status === 'running' ? 'latest' : (j.end || '').slice(0, 4)}`), cell('State', status(p.status))]), `<p class="prose">${esc(j.tagline)}</p>`,
       '<p class="prose">Four things are in here with it: a ConfigMap (the stack), a Secret (the story), a Service (where to see it), and its Events.</p>',
       '<div class="wrap"><button class="btn" type="button" data-run="get configmap">ConfigMap</button><button class="btn" type="button" data-run="get secret">Secret</button><button class="btn" type="button" data-run="describe svc">Service</button><button class="btn" type="button" data-run="get events">Events</button><button class="btn main" type="button" data-run="exit">Back to the harbor</button></div>'];
   },
@@ -395,7 +397,7 @@ const inner = {
   },
   service: (s) => {
     const links = Object.entries(pods.get(s).proj.links);
-    return [head(`describe svc ${s}`, 'Service: where to see it'), kv([['Type', links.length ? 'LoadBalancer' : 'ClusterIP'], ['Selector', `app=${s}`]]), ...(links.length ? links.map(([k, u]) => `<div class="row"><span>${esc(linkName(k))}, 443/TCP</span>${outLink(u, 'port-forward')}</div>`) : ['<p class="prose">This one has no public link.</p>'])];
+    return [head(`describe svc ${s}`, 'Service: where to see it'), kv([row('Type', links.length ? 'LoadBalancer' : 'ClusterIP'), row('Selector', `app=${s}`)]), ...(links.length ? links.map(([k, u]) => `<div class="row"><span>${esc(linkName(k))}, 443/TCP</span>${outLink(u, 'port-forward')}</div>`) : ['<p class="prose">This one has no public link.</p>'])];
   },
   events: (s) => {
     const p = pods.get(s), j = p.proj;
@@ -521,7 +523,7 @@ async function run(raw, typed) {
     ask(); const i = words.indexOf('-l');
     if (i > 0) {
       const s = words.slice(i + 1).join(' ').replace('skill=', '').toLowerCase(), sk = SKILLS.find((k) => k.name.toLowerCase() === s), hits = all.filter((p) => p.proj.tech.some((t) => t.toLowerCase() === s));
-      look(null, [head(`get pods -l skill=${s}`, sk?.name ?? s), kv([['Category', sk?.cat ?? '-'], ['Level', sk?.level ? `${sk.level}/5` : 'not rated'], ['Used in', `${hits.length} pod${hits.length === 1 ? '' : 's'}`]]), ...hits.map(podRow)], s);
+      look(null, [head(`get pods -l skill=${s}`, sk?.name ?? s), kv([row('Category', sk?.cat ?? '-'), row('Level', sk?.level ? `${sk.level}/5` : 'not rated'), row('Used in', `${hits.length} pod${hits.length === 1 ? '' : 's'}`)]), ...hits.map(podRow)], s);
       return say(...(hits.length ? table(['NAME', 'NODE', 'STATUS'], hits.map((p) => [p.slug, p.node, p.status])) : [['No resources found in projects namespace.', 'warn']]));
     }
     look(null, panels.projects()); return say(...table(['NAME', 'READY', 'STATUS', 'NODE'], all.map((p) => [p.slug, p.status === 'Running' ? '1/1' : '0/1', p.status, p.at === null ? '<none>' : p.node])));
