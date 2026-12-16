@@ -20,7 +20,8 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}/`,
     // The first try, kept only if it fails, so a flaky test leaves the trace of its failure (#292).
-    trace: 'retain-on-first-failure',
+    // No screenshots: they doubled the cost on WebKit's 3D tests (about 20% slower, against 10%).
+    trace: { mode: 'retain-on-first-failure', screenshots: false },
     contextOptions: { reducedMotion: 'reduce' },
   },
   expect: {

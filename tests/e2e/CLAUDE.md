@@ -10,7 +10,7 @@
   comes with the island. Read phases from `data-phase`, the pill's `data-health`, and the terminal.
 - Scope terminal text to `getByRole('log', { name: 'Terminal output' })`: the sr-only live region
   matches too. Playwright's `getByRole` matches substrings, so pass `exact: true`.
-- Call `finishLoading(page)` before leaving the dashboard. There are two 2D maps (wide and upright), so
+- Call `finishLoading(page)` before leaving or reloading the dashboard. There are two 2D maps (wide and upright), so
   locators need `:visible`.
 - Run axe only after `fadesDone(page)` (`game.spec.ts`) whenever new output just printed: CI's WebKit
   once read the final lines mid-fade (contrast 1.24, #246). It waits at most 10 s.
@@ -82,7 +82,8 @@
   leaves by a crumb) flaked in 3 of the same 30 runs, none on #278; not fixed yet.
 - CI keeps a trace of every failed first try, flaky tests included: download `playwright-report-<engine>` (or
   `playwright-report-dashboard-<engine>`) from the run and open its `trace.zip` with
-  `pnpm exec playwright show-trace` (#292).
+  `pnpm exec playwright show-trace`. Traces have page snapshots but no screenshots, which slowed WebKit's 3D
+  tests too much, so the 3D canvas isn't in them (#292).
 - On #253's CI, scene3d's "skips with the Skip boot button, and keyboard focus moves to the object
   list" was flaky at webkit-1280 (passed on retry). Another dashboard WebKit flake: a known issue, not
   worked on.
