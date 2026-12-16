@@ -300,14 +300,14 @@ fixed; cosmetic items are listed.
 
 ### Task 7: Docs pass, launch checks, sign-off, 0.8.x (#268)
 
-- [ ] **Step 1a (my request, 2026-12-16):** Shorten the README from 447 lines to about 120, Mermaid included:
+- [x] **Step 1a (my request, 2026-12-16):** Shorten the README from 447 lines to about 120, Mermaid included:
       just enough for a visitor, titled `sohan-cluster`. What only the README held moves to a runbook or
       `docs/architecture.md`, and the rules in `CLAUDE.md` and SPEC keep it short.
-- [ ] **Step 1b:** The rest of the docs pass: CONTRIBUTING, SECURITY, the runbooks, SPEC accuracy,
+- [x] **Step 1b:** The rest of the docs pass: CONTRIBUTING, SECURITY, the runbooks, SPEC accuracy,
       `content-guide.md`.
 - [ ] **Step 2:** Launch checks with me: favicon and OG images on production; Search Console verified
-      and sitemap submitted; `/portfolio` redirect live; UptimeRobot emailing me. All confirmed.
-- [ ] **Step 3:** STATUS sign-off and retrospective; PR `docs(docs): sign off stage 7`.
+      (a Domain property with a TXT record, not the HTML file the design planned) and sitemap submitted; `/portfolio` redirect live; UptimeRobot emailing me. All confirmed.
+- [x] **Step 3:** STATUS sign-off and retrospective (below); PR `docs(docs): sign off stage 7`.
 - [ ] **Step 4:** Merge the open 0.8.x release PR (0.8.0, #271, went out after Task 4b;
       `docs/runbooks/releasing.md`) on my approval; Release, deploy, and production smoke pass.
 
@@ -365,3 +365,31 @@ ran off a phone's edge. The switch to `sohanpatil.dev` (bought 2026-12-14, DNS u
 before the audits, so they check the final address. The repo keeps its name, `roarceus.github.io`:
 GitHub serves https://roarceus.github.io/ only from a repo with that name, so renaming it would break the
 old address's redirect.
+
+## Decisions (2026-12-16)
+
+- Stage 8, the UI refresh, ships 1.0.0. Missions (1.1.0) and Incidents (1.2.0) follow in order.
+- Pods that don't match a skill filter stay dimmed below 3:1, since the dimming is the filter's message (#264).
+- After `delete badges --all`, the next command earns `first command` again, as design §6.1 of Stage 6 says (#258).
+- No visual regression tests for now: the UI refresh would replace every baseline, so we decide after Stage 8.
+- The README's title is `sohan-cluster`. The repo keeps its name, or the old address stops redirecting (ADR 0013).
+
+## Sign-off (2026-12-16)
+
+**What shipped:** the game's fixes, namespaces and deployments, Self-heal, and Pending pods (Tasks 1 to 2c); a
+fallback for very slow machines (3); the privacy page (4); https://sohanpatil.dev/ (4b); the
+[accessibility](../audits/accessibility.md), [performance](../audits/performance.md), and
+[cross-browser](../audits/cross-browser.md) audits (5); the content review (6); and a short README with its details
+moved to the docs (7). Releases 0.8.0 and 0.8.1 are out, and 0.8.2 (#295) is the stage's last. Screenshot:
+[the dashboard](../assets/screenshot-dashboard.png). Still open: the launch items and that release.
+
+**Retrospective:**
+
+- **Went well:** the audits found real problems, not only paperwork: eight WCAG failures, four cross-browser
+  breaks, and one more on my iPhone. Moving the domain before the audits meant they checked the final
+  address. Chasing the phone Back button flake (#292) instead of retrying it found a bug visitors had.
+- **Didn't go well:** the scope grew from 7 tasks to 10, as bugs I found turned into Tasks 2b, 2c, and 4b. One
+  merge turned main's CI red (#285, a layout shift that a lucky Lighthouse run hid, fixed in #287). The docs
+  drifted: the README reached 447 lines, and SPEC still named libraries, folders, and namespaces we never shipped.
+- **Next stage:** correct SPEC in the PR that departs from it. Keep the README to what a visitor needs. Raise the
+  WebKit job's time limit or split it before the UI refresh adds tests.
