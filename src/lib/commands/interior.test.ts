@@ -357,6 +357,19 @@ describe('get events --for', () => {
     }
   });
 
+  it("doesn't pass off the start month as the finish of a pod with no known end (#267)", async () => {
+    const snapshot: ClusterSnapshot = {
+      ...RICH,
+      projects: RICH.projects.map((project) =>
+        project.slug === 'asktrace' ? { ...project, end: undefined } : project,
+      ),
+    };
+    const table = as(await exec('get events --for pod/asktrace', { snapshot }), 'table');
+    expect(table.rows.at(-1)).toMatchObject({ seen: '<unknown>', reason: 'Completed' });
+    const panel = await inside('get events', 'asktrace', snapshot);
+    expect(JSON.stringify(panel.view)).toContain('"when":"<unknown>","type":"Normal","reason":"Completed"');
+  });
+
   it('shows a pod with no node as FailedScheduling, and a running one as Started', async () => {
     const table = as(await exec('get events --for pod/roarceus-github-io'), 'table');
     expect(table.rows.map((row) => [row.type, row.reason, row.message])).toEqual([

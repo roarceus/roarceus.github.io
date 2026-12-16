@@ -155,7 +155,7 @@ function eventsView(project: Project, ctx: DataContext): InteriorView {
     message,
   });
   const month = (date: string | undefined) =>
-    date === undefined ? 'now' : formatYearMonth(date.slice(0, 7));
+    date === undefined ? '<unknown>' : formatYearMonth(date.slice(0, 7));
   return view('events', project, `get events --for pod/${slug}`, 'Events', [
     event(month(start), 'Scheduled', `assigned to ${node ?? 'no node'}`),
     ...ctx.snapshot.updates
@@ -163,7 +163,7 @@ function eventsView(project: Project, ctx: DataContext): InteriorView {
       .sort((a, b) => a.date.localeCompare(b.date))
       .map((update) => event(update.date.slice(0, 7), 'Update', update.title)),
     ...(phase === 'Running' ? [event('now', 'Started', 'still running')] : []),
-    ...(phase === 'Completed' ? [event(month(end ?? start), 'Completed', 'project finished')] : []),
+    ...(phase === 'Completed' ? [event(month(end), 'Completed', 'project finished')] : []),
   ]);
 }
 
@@ -354,7 +354,7 @@ function events(target: string, cmd: ParsedCommand, ctx: DataContext): CommandRe
       .sort((a, b) => a.date.localeCompare(b.date))
       .map((update) => row(update.date, 'Normal', 'Updated', update.title)),
     ...(phase === 'Running' ? [row(start, 'Normal', 'Started', 'Started container main')] : []),
-    ...(phase === 'Completed' ? [row(end ?? start, 'Normal', 'Completed', 'Container main completed')] : []),
+    ...(phase === 'Completed' ? [row(end, 'Normal', 'Completed', 'Container main completed')] : []),
   ];
   const table: CommandResult = stay(
     {

@@ -1,17 +1,17 @@
 # Status
 
-_Last updated: 2026-12-15_
+_Last updated: 2026-12-16_
 
 ## Current stage
 
-**Stage 7 (Hardening): Tasks 1 to 4b done and live in 0.8.1; Task 5 (audits) in progress.** Design:
+**Stage 7 (Hardening): Tasks 1 to 5 done; Task 6 (content review, #267) in progress.** Design:
 [`plans/stage-7-design.md`](plans/stage-7-design.md); plan, what shipped, and decisions:
 [`plans/stage-7.md`](plans/stage-7.md). Only the social image is left of 4b (plan Step 6). Task 5 Step 1
 (#264, accessibility) shipped in 0.8.1; Step 2 (#265, performance) merged in #291:
 [`audits/performance.md`](audits/performance.md). Step 3 (#266, cross-browser) merged in #296:
-[`audits/cross-browser.md`](audits/cross-browser.md). It and #294 (About inside a pod moved the camera, #293) wait in
-release PR #295 (0.8.2), which I'm holding. In review: the flaky test traces and the phone Back button flake (#292), a
-reduced-motion bug on the site. Flags: `fixtures` only (off).
+[`audits/cross-browser.md`](audits/cross-browser.md). The phone Back button flake (#292), a reduced-motion bug on the
+site, merged in #297 with the flaky test traces. #294 (About inside a pod moved the camera, #293), #296, and #297 wait
+in release PR #295 (0.8.2), which I'm holding. Live: 0.8.1. Flags: `fixtures` only (off).
 
 ## Next steps
 
@@ -28,7 +28,7 @@ Which stage ships 1.0.0 (SPEC §11 `TODO(sohan)`): the UI refresh (Stage 8), or 
 
 #258's acceptance criteria say every badge is locked after a reset, but design §6.1 re-earns
 `first command` on the next command; I kept §6.1 (2026-12-13), to confirm.
-Older project dates in `docs/content-review.md`; global `~/.npmrc` uses `http://`.
+Global `~/.npmrc` uses `http://`.
 
 ## Where things live
 

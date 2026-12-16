@@ -284,6 +284,7 @@ fixed; cosmetic items are listed.
       The phone Back button flake was a site bug: under reduced motion every element had a 0.01ms
       transition, so when the 3D hold ended, the map's links stayed hidden for some frames after the map
       showed, and took no focus. The earlier note that the link lost its focus was wrong: it never got it.
+      #297 (6f79edff, closed #292), in release PR #295 (0.8.2, on hold).
 - [x] **Step 3 (#266):** Chrome, Edge, Firefox, Playwright WebKit at 320, 768, 1280, 2560 with the
       flow checklist; I run the same checklist on my iPhone. Report, fixes with e2e, PR `fix(ui): ...`.
       #296: four breaks fixed, report in `docs/audits/cross-browser.md`; my iPhone run
@@ -292,9 +293,9 @@ fixed; cosmetic items are listed.
 
 ### Task 6: Content review together (#267)
 
-- [ ] **Step 1:** Walk me through the three open items in `docs/content-review.md` and the 10
-      `TODO(sohan)` in one message; apply my answers; leave and list what I can't answer.
-- [ ] **Step 2:** `pnpm og` if a project or the profile changed; `pnpm check`; PR `fix(content): ...`.
+- [x] **Step 1:** Walk me through the three open items in `docs/content-review.md` in one
+      message (`src/` has no `TODO(sohan)` left, checked 2026-12-16); apply my answers; leave and list what I can't answer.
+- [x] **Step 2:** `pnpm og` if a project or the profile changed; `pnpm check`; PR `fix(content): ...`.
 
 ### Task 7: Docs pass, launch checks, sign-off, 0.8.x (#268)
 

@@ -1,5 +1,5 @@
 ---
-name: AWS infrastructure for a web app
+name: AWS infrastructure automation with Terraform
 tagline: A Node.js app on AWS with all of its infrastructure in Terraform and email verification in a serverless function.
 status: completed
 node: northeastern

@@ -214,6 +214,7 @@ Events. Click them in the scene.`; buttons `ConfigMap`, `Secret`, `Service`, `Ev
 - Events: eyebrow `get events --for pod/<slug>`, title `Events`; lines `<when>  Normal  <reason>` with a
   message: `Scheduled` (`<Mon YYYY>`, `assigned to <node or no node>`), one `Update` per related update
   (`YYYY-MM`, title), then `Started` (`now`, `still running`) or `Completed` (`<Mon YYYY>`, `project finished`).
+  Ours shows `<unknown>` for a month the content doesn't have (#267).
 
 **Leave** by `exit`, Esc, or the `sohan-cluster` and node crumbs (they run their commands). The cluster
 comes back with the camera just above the pod, the pod selected, the pod panel shown, and a 900 ms glide
