@@ -10,12 +10,13 @@ _Last updated: 2026-12-15_
 (#264, accessibility) shipped in 0.8.1; Step 2 (#265, performance) merged in #291:
 [`audits/performance.md`](audits/performance.md). Step 3 (#266, cross-browser) merged in #296:
 [`audits/cross-browser.md`](audits/cross-browser.md). It and #294 (About inside a pod moved the camera, #293) wait in
-release PR #295 (0.8.2), which I'm holding. In progress: the flaky test traces (#292). Flags: `fixtures` only (off).
+release PR #295 (0.8.2), which I'm holding. In review: the flaky test traces and the phone Back button flake (#292), a
+reduced-motion bug on the site. Flags: `fixtures` only (off).
 
 ## Next steps
 
-1. Stage 7 (hardening), per `plans/stage-7.md`: the flaky test traces (#292), the content
-   review (#267), and the sign-off (#268), all 0.8.x. Dependabot triage comes later.
+1. Stage 7 (hardening), per `plans/stage-7.md`: the content review (#267) and the sign-off (#268),
+   all 0.8.x. Dependabot triage comes later.
 2. Stage 8: UI refresh (concept first, no feature changes), then Missions (9) and Incidents (10).
 3. Carried over: sitemap, uptime monitor (M10), TypeScript 7 (#123).
 

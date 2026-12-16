@@ -55,8 +55,9 @@
   The e2e fixtures' fixed clock fakes `performance.getEntries` (always empty): use a `PerformanceObserver`.
 - Chromium also counts inline text sliding sideways, so a shift doesn't always mean a line was added.
 - Reading `pagereveal`'s `viewTransition` makes its promises observable: catch `ready` and `finished`.
-- The global reduced-motion rule clamps durations to 0.01ms, so tests
-  read "none" as under 1ms.
+- The global reduced-motion rule sets transitions to 0s and clamps animations to 0.01ms. Never give transitions
+  a token length again: every inherited change then lands frames late, and `focus()` on a link that
+  still counts as hidden does nothing (#292).
 - Force 2D with the `webgl: false`
   fixture; deleting `WebGL2RenderingContext` alone still loads the scene.
 - The page axe matrix (#211, `a11y.spec.ts`) runs only in the `*-1280` projects and sets its own
@@ -79,10 +80,9 @@
   Playwright `click()` there can time out waiting for "stable": transitions' `leave()` presses Enter
   instead (mid-glide flaked in 3 of 30 runs, two on #278). The pod room test (`scene3d.spec.ts:1150`,
   leaves by a crumb) flaked in 3 of the same 30 runs, none on #278; not fixed yet.
-- "closes with the browser Back button" (`phone.spec.ts`, webkit-iphone-se-375) failed once on #289's first
-  run and passed on retry: the details window hadn't opened 5 s after Enter on a node. Caught here at 768 under load
-  (10 workers, #266): the focused map link loses focus to the body about 230 ms after the prompt attaches, before the
-  key arrives, so Enter reaches nothing. What takes the focus isn't known yet (#292).
+- CI keeps a trace of every failed first try, flaky tests included: download `playwright-report-<engine>` (or
+  `playwright-report-dashboard-<engine>`) from the run and open its `trace.zip` with
+  `pnpm exec playwright show-trace` (#292).
 - On #253's CI, scene3d's "skips with the Skip boot button, and keyboard focus moves to the object
   list" was flaky at webkit-1280 (passed on retry). Another dashboard WebKit flake: a known issue, not
   worked on.
@@ -97,4 +97,4 @@
   `--retries=0`), and again on #284's: 2 of the last 25 CI runs.
 - CI's WebKit can skip laying out a second `setViewportSize`, so e2e resizes once per page and polls
   frame state (tests/e2e/CLAUDE.md).
-- Locally, WebKit's process rarely dies in no-JS tests (#176).
+- Locally, WebKit's process rarely dies in no-JS tests (#176), and with 12 workers before a page opens (2 of 300, #292).
