@@ -4,18 +4,17 @@ _Last updated: 2026-12-16_
 
 ## Current stage
 
-**Stage 7 (Hardening): every task is done except the launch items and the last release (#268).** Design:
+**Stage 7 (Hardening): every task is done except the last release and its production checks (#268).** Design:
 [`plans/stage-7-design.md`](plans/stage-7-design.md). What shipped, decisions, and the retrospective:
 [`plans/stage-7.md`](plans/stage-7.md). Live: 0.8.1. #294, #296, #297, and #298 wait in release PR #295 (0.8.2),
 which I merge last. Flags: `fixtures` only (off).
 
 ## Next steps
 
-1. Launch items, all mine: Search Console and the sitemap, the uptime monitor, and the social image ([GitHub setup](runbooks/github-setup.md), items 9 to 11).
-2. Merge #295 on my approval, check Release, deploy, smoke, and every share card on production, close #268.
-3. Stage 8: UI refresh (concept first, no feature changes), which ships 1.0.0. Then Missions (9) and
+1. Merge #295 on my approval, check Release, deploy, smoke, and every share card on production, close #268.
+2. Stage 8: UI refresh (concept first, no feature changes), which ships 1.0.0. Then Missions (9) and
    Incidents (10).
-4. Later: Dependabot triage, TypeScript 7 (#123), visual regression tests (decided after Stage 8), and the config
+3. Later: Dependabot triage, TypeScript 7 (#123), visual regression tests (decided after Stage 8), and the config
    leftovers listed at the end of the Stage 7 plan.
 
 ## Open questions

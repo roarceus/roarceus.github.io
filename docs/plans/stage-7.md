@@ -257,8 +257,7 @@ site to sohanpatil.dev`, no `!`, since old links redirect. Branch `feat/stage-7-
 - [x] **Step 5: Release 0.8.0** right after the merge (later Stage 7 fixes ship as 0.8.x), then check HTTPS,
       redirects with deep links, smoke, a GoatCounter page view, and a real contact
       form message. Then open `?count=off` again in my browsers.
-- [ ] **Step 6: GitHub page** (description, topics, and website set 2026-12-15; only the social image is
-      left), after I confirm the texts: description "My portfolio as a Kubernetes cluster
+- [x] **Step 6: GitHub page** (description, topics, and website set 2026-12-15, the social image 2026-12-16), after I confirm the texts: description "My portfolio as a Kubernetes cluster
       you can explore with kubectl commands or a click."; topics portfolio, kubernetes, kubectl, astro, react,
       typescript, threejs, tailwindcss, github-pages; website https://sohanpatil.dev once it works; and a
       1280x640 social image of the 3D cluster that I upload.
@@ -306,7 +305,7 @@ fixed; cosmetic items are listed.
 - [x] **Step 1b:** The rest of the docs pass: CONTRIBUTING, SECURITY, the runbooks, SPEC accuracy,
       `content-guide.md`.
 - [ ] **Step 2:** Launch checks with me: favicon and OG images on production; Search Console verified
-      (a Domain property with a TXT record, not the HTML file the design planned) and sitemap submitted; UptimeRobot emailing me. All confirmed.
+      (a Domain property with a TXT record, not the HTML file the design planned) and sitemap submitted; UptimeRobot emailing me. Mine are done (2026-12-16): Google read the sitemap, and the monitor checks every 5 minutes. Left: the favicon and share cards, checked on production after 0.8.2.
 - [x] **Step 3:** STATUS sign-off and retrospective (below); PR `docs(docs): sign off stage 7`.
 - [ ] **Step 4:** Merge the open 0.8.x release PR (0.8.0, #271, went out after Task 4b;
       `docs/runbooks/releasing.md`) on my approval; Release, deploy, and production smoke pass.
@@ -382,7 +381,7 @@ fallback for very slow machines (3); the privacy page (4); https://sohanpatil.de
 [accessibility](../audits/accessibility.md), [performance](../audits/performance.md), and
 [cross-browser](../audits/cross-browser.md) audits (5); the content review (6); and a short README with its details
 moved to the docs (7). Releases 0.8.0 and 0.8.1 are out, and 0.8.2 (#295) is the stage's last. Screenshot:
-[the dashboard](../assets/screenshot-dashboard.png). Still open: the launch items and that release.
+[the dashboard](../assets/screenshot-dashboard.png). Still open: that release and its production checks.
 
 **Retrospective:**
 
