@@ -17,7 +17,8 @@ const fields = [
   { name: 'name', label: 'Name', type: 'text', autocomplete: 'name' },
   { name: 'email', label: 'Email', type: 'email', autocomplete: 'email' },
 ] as const;
-const inputClass = `min-h-11 w-full rounded-md ${inputBorder} bg-surface-1 px-3 py-2 text-base text-text aria-invalid:border-status-failed`;
+// The scroll margin keeps a field and its label clear of the sticky section links (as Section's does).
+const inputClass = `min-h-11 w-full scroll-mt-[calc(var(--jumpbar-h)+2.5rem)] rounded-md lg:scroll-mt-10 ${inputBorder} bg-surface-1 px-3 py-2 text-base text-text aria-invalid:border-status-failed`;
 ---
 
 <form
@@ -119,7 +120,11 @@ const inputClass = `min-h-11 w-full rounded-md ${inputBorder} bg-surface-1 px-3 
         else control(name)?.removeAttribute('aria-invalid');
       }
       const first = FIELDS.find((name) => errors[name]);
-      if (first) control(first)?.focus();
+      const field = first && control(first);
+      if (!field) return;
+      field.focus();
+      // focus() doesn't scroll to a field that is in the window but under the sticky links (#266).
+      field.scrollIntoView({ block: 'nearest' });
     }
 
     const showStatus = (result: ReturnType<typeof toSubmitResult>): void => {

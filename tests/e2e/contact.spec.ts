@@ -69,6 +69,24 @@ test.describe('contact form', () => {
     expect(requests).toBe(0);
   });
 
+  // WebKit's focus() leaves a field that is partly in view where it is, even under the sticky links (#266).
+  test('shows the field with the error clear of the sticky links', async ({ page }) => {
+    const name = form(page).getByLabel('Name');
+    await name.evaluate((field) => {
+      window.scrollBy({ top: field.getBoundingClientRect().top - 5, behavior: 'instant' });
+      (field as HTMLInputElement).form?.requestSubmit();
+    });
+    await expect(name).toBeFocused();
+    await expect
+      .poll(() =>
+        name.evaluate((field) => {
+          const { left, top, width } = field.getBoundingClientRect();
+          return document.elementFromPoint(left + width / 2, top + 2) === field;
+        }),
+      )
+      .toBe(true);
+  });
+
   test('clears a field error once the field is fixed and sent again', async ({ page }) => {
     await page.route(ENDPOINT, (route) => json(route, 200, { success: true }));
     const contact = form(page);
