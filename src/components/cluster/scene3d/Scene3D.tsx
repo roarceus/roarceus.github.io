@@ -469,8 +469,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         glideTo(home(width / height));
       };
       // Esc and `cluster-info` bring a dragged camera home; with a selection to clear, that already did.
+      // Inside a pod the room keeps the camera (#293).
       const stopHome = $homeView.listen(() => {
-        if (!atHome) goHome();
+        if (!atHome && inside === undefined) goHome();
       });
       const roots = new Map([...pickable(objects)].map(([object, key]) => [key, object]));
       const follow = (value: ReturnType<typeof $selection.get>) => {
@@ -534,7 +535,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       });
       // The pod interior (#191, the concept's dive): `exec` (its Step inside, a double click) sets the pod the
       // terminal is in. The camera glides in close, the cluster hides, the room appears, and the camera backs
-      // out to see it. Leaving puts the camera just over the pod, and the selection's glide takes it from there.
+      // out to see it. Leaving puts the camera just over the pod, and the selection's glide, or the one home,
+      // takes it from there.
       const shadows = tier === 'high';
       const pods = new Map(layout.pods.map((pod) => [pod.slug, pod]));
       let clusterKeys = pickable(objects);
@@ -577,6 +579,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         const pod = objects.pods.get(slug);
         if (!pod) return;
         inside = slug;
+        atHome = false;
         const { clientWidth: width, clientHeight: height } = canvas;
         const views = roomViews(camera.position, controls.target, pod.position, width / (height || 1));
         const arrived = new Promise<void>((resolve) => {
@@ -629,8 +632,13 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       };
       const stopInside = $insidePod.listen((slug) => {
         if (slug === inside) return;
-        if (slug === undefined) leave();
-        else enter(slug, false);
+        if (slug !== undefined) {
+          enter(slug, false);
+          return;
+        }
+        leave();
+        // With nothing selected, no change follows to move the camera on (#293).
+        if ($selection.get() === undefined) goHome();
       });
       let hovered: string | undefined;
       let listed: string | undefined;

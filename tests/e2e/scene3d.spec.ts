@@ -1147,6 +1147,8 @@ test.describe('3D scene loader @dashboard', () => {
         near: (distance: number) => poll.toBeCloseTo(distance, 1).catch(explain),
       };
     };
+    const crumb = (page: Page, name: string) =>
+      page.getByRole('navigation', { name: 'Where you are' }).getByRole('button', { name });
     const enterRoom = async (page: Page) => {
       await run(page, 'kubectl exec -it asktrace -- sh');
       await expect.poll(() => roomOf(page)).toBe('asktrace');
@@ -1187,6 +1189,70 @@ test.describe('3D scene loader @dashboard', () => {
       await page.mouse.dblclick(etcd.x, etcd.y);
       await expect(echo(page, 'kubectl describe pod etcd-control-plane -n kube-system')).toHaveCount(2);
       expect(await roomOf(page)).toBeUndefined();
+    });
+
+    for (const motion of ['no-preference', 'reduce'] as const) {
+      test(`About keeps the room, and the cluster crumb goes home after it (motion: ${motion})`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ reducedMotion: motion });
+        await drawn(page);
+        const home = (await cameraOf(page)).distance;
+        await enterRoom(page);
+        const before = await echo(page, 'kubectl cluster-info').count();
+        await page
+          .getByRole('navigation', { name: 'Commands' })
+          .getByRole('link', { name: /^About/ })
+          .click();
+        await expect(echo(page, 'kubectl cluster-info')).toHaveCount(before + 1);
+        await arrived(page);
+        expect(await roomOf(page)).toBe('asktrace');
+        expect((await cameraOf(page)).distance).toBeCloseTo(WIDE_ROOM, 1);
+        await crumb(page, 'sohan-cluster').click();
+        await expect.poll(() => roomOf(page)).toBeUndefined();
+        await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(home, 1);
+      });
+    }
+
+    test('goes home when it leaves with nothing selected', async ({ page }) => {
+      await drawn(page);
+      const home = (await cameraOf(page)).distance;
+      await enterRoom(page);
+      // A list clears the selection, so leaving changes nothing the camera could follow.
+      await run(page, 'kubectl get nodes');
+      await expect(echo(page, 'kubectl get nodes')).toHaveCount(1);
+      await page.getByRole('banner').getByRole('link', { name: 'Contact' }).click();
+      await expect.poll(() => roomOf(page)).toBeUndefined();
+      await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(home, 1);
+    });
+
+    test('goes home when the cluster crumb is pressed during the step in', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await drawn(page);
+      const home = (await cameraOf(page)).distance;
+      // The moment the crumbs show, while the camera still flies in: a Playwright click can come after it.
+      const pressed = page.evaluate(
+        () =>
+          new Promise<boolean>((resolve) => {
+            const crumbs = document.querySelector<HTMLElement>('[data-crumbs-pod]');
+            if (!crumbs) throw new Error('no crumbs');
+            new MutationObserver((_, observer) => {
+              if (crumbs.hidden) return;
+              observer.disconnect();
+              setTimeout(() => {
+                const gliding = window.__scene3d?.gliding?.() === true;
+                crumbs.querySelector<HTMLElement>('[data-leave]')?.click();
+                resolve(gliding);
+              }, 100);
+            }).observe(crumbs, { attributes: true });
+          }),
+      );
+      await run(page, 'kubectl exec -it asktrace -- sh');
+      expect(await pressed, 'pressed during the step').toBe(true);
+      await expect(crumb(page, 'sohan-cluster')).toBeHidden();
+      await arrived(page);
+      expect(await roomOf(page)).toBeUndefined();
+      expect((await cameraOf(page)).distance).toBeCloseTo(home, 1);
     });
 
     test('cuts in and out under reduced motion, with nothing turning or flowing', async ({ page }) => {
