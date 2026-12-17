@@ -102,3 +102,8 @@
 - CI's WebKit can skip laying out a second `setViewportSize`, so e2e resizes once per page and polls
   frame state (tests/e2e/CLAUDE.md).
 - Locally, WebKit's process rarely dies in no-JS tests (#176), and with 12 workers before a page opens (2 of 300, #292).
+- CI's WebKit draws 3D in software, and a full-window scene makes it slow (#304). There, don't step fake time
+  far at once (each fake frame is a real draw: let the rest run in real time), press links with Enter rather
+  than clicking (a click waits for frames), and click "nothing" at a spot clear of every object right then
+  (`emptySpot`), since the scene moves under a fixed spot. A WebKit dashboard job very rarely runs on a runner
+  so loaded that even axe times out; we leave that, and don't split the job for it (2026-12-17).

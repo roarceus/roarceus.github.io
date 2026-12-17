@@ -31,3 +31,5 @@
 - `PodPhase` has three game phases; content produces `ContentPhase` only. Sequencer tests stub `matchMedia`
   for reduced motion, and `actAsync` takes a void function, so wrap `play` as `void play(...)`.
   `actAsync` doesn't wait for a run: a component test that needs one done uses `act(() => runCommand())`.
+- `play` never rejects, but a step that throws (a store listener included) is logged with `console.error`, so
+  the e2e runtime-error check reports it instead of the game stopping halfway in silence (#304).
