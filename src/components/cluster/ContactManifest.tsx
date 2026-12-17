@@ -75,15 +75,15 @@ function resultLines(result: SubmitResult, email: string | undefined): Line[] {
 }
 
 /**
- * Phones have no terminal, so what the form printed shows in it too: under the field it's about, which may
- * be on another page than the button, or else under the button. The live region already announces it.
+ * Phones have no terminal and the desk's may be folded, so what the form printed shows in it too: under the
+ * field it's about, which may be on another page than the button, or else under the button. The live region already announces it.
  */
 function Printed({ id, sending }: { id: string; sending: boolean }) {
   const { entries } = useStore($terminal, { keys: ['entries'] });
   const last = entries.at(-1);
   const lines = !sending && last?.source === 'form' && last.result.kind === 'lines' ? last.result.lines : [];
   return (
-    <div id={id} role="status" aria-live="off" className="text-sm not-empty:mt-2.5 desk:hidden">
+    <div id={id} role="status" aria-live="off" className="text-sm not-empty:mt-2.5">
       {lines.map((line) => (
         <p
           key={line.text}

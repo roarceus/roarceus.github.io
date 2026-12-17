@@ -1,5 +1,6 @@
-import { DESK_QUERY, UPRIGHT_QUERY } from '@/components/ui/useDesk';
+import { UPRIGHT_QUERY } from '@/components/ui/useDesk';
 import type { Arrangement } from '@/lib/scene/layout';
+import { DESK_QUERY } from '@/lib/utils/screen';
 
 /** Turning a phone or resizing a window can fire several changes; act once it settles. */
 const DEBOUNCE_MS = 250;

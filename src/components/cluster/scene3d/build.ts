@@ -169,7 +169,8 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
   }
 
   // Ground and its faint hex grid (one merged line mesh, not one per cell).
-  const ground = new Mesh(own(new CircleGeometry(70, 6)), standard(palette.ground, { roughness: 1 }));
+  // Wide enough that the fog, which moves out with the camera, always hides its edge.
+  const ground = new Mesh(own(new CircleGeometry(240, 6)), standard(palette.ground, { roughness: 1 }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.6;
   ground.receiveShadow = true;

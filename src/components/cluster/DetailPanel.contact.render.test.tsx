@@ -3,11 +3,11 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { DESK_QUERY } from '@/components/ui/useDesk';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import { panelView } from '@/lib/commands/panel';
-import { $panel } from '@/lib/state/panel';
+import { $panel, $panelOpen } from '@/lib/state/panel';
 import { $snapshot } from '@/lib/state/snapshot-loader';
+import { DESK_QUERY } from '@/lib/utils/screen';
 
 import { DetailPanel } from './DetailPanel';
 
@@ -41,6 +41,7 @@ describe('DetailPanel contact form', () => {
       removeEventListener: () => undefined,
     }));
     $snapshot.set({ status: 'ready', data: SNAPSHOT });
+    $panelOpen.set(true);
     const initial = panelView(SNAPSHOT, undefined);
     if (!initial) throw new Error('no about view');
     const container = document.createElement('div');

@@ -7,6 +7,7 @@ import { focusRing } from '@/components/ui/recipes';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { advanceBoot, BOOT_DONE, shouldBoot, watchLines } from '@/lib/scene/boot';
 import { cloneSlots, type ClonePlaces } from '@/lib/scene/clones';
+import { cardInsets, freeArea } from '@/lib/scene/insets';
 import type { LabelItem } from '@/lib/scene/labels';
 import { labelItems, labelSpots } from '@/lib/scene/labels';
 import { sceneLayout, withClones, type SceneLayout, type Vec3 } from '@/lib/scene/layout';
@@ -29,7 +30,6 @@ import { riseScene } from './boot';
 import { buildScene, pickTier } from './build';
 import {
   cameraLimits,
-  clearMiddle,
   focusView,
   HOME_DISTANCE,
   homeView,
@@ -37,7 +37,6 @@ import {
   roomViews,
   setLens,
   shiftView,
-  type Shift,
 } from './camera';
 import { countsFrame, watchFps } from './fps';
 import { Labels, type LabelsHandle } from './Labels';
@@ -61,6 +60,8 @@ const DAMPING = 0.08;
 const MAX_PIXEL_RATIO = { desk: 2, phone: 1.5 };
 /** The resizes and refits the test hook keeps, newest last. */
 const FITS_KEPT = 20;
+/** The picture's slide when a card opens or folds by itself. With a glide running it takes as long as that. */
+const SLIDE_MS = 300;
 /** A selected pod's floating label sits this far above it. */
 const FLOAT = 0.7;
 
@@ -85,30 +86,32 @@ const FLOAT = 0.7;
  * does, and state lands at once.
  *
  * Phones (ADR 0008): lighter graphics, and the upright arrangement on an upright screen, so turning the phone
- * rebuilds the scene. The details window covers part of the scene, so away from the home view the picture
- * slides until what the camera looks at is in the middle of what still shows.
+ * rebuilds the scene.
+ *
+ * Cards (ADR 0014): the details and the terminal cover part of the scene, so the picture slides until what the
+ * camera looks at is in the middle of what they leave free, and the home view fits the cluster in there.
  */
 
 /**
- * The concept's `#skip`: a 36px button in mono 11px at the scene's bottom right. Not the `button()` recipe,
- * whose `relative` and sans font would win over these. The hit area grows to 44px, as the recipe's does.
+ * The scene's 36px buttons. Not the `button()` recipe, whose `relative` would win over `absolute`. The hit area
+ * grows to 44px, as the recipe's does.
  */
-const SKIP_BUTTON = [
-  'absolute right-3.5 bottom-3 z-dock inline-flex min-h-9 min-w-11 cursor-pointer items-center',
-  'rounded-md border border-border-strong bg-surface-1 px-3 font-mono text-label text-text',
+const BUTTON = [
+  'absolute z-dock inline-flex min-h-9 min-w-11 cursor-pointer items-center',
+  'rounded-md border border-border-strong bg-(--card) px-3 font-sans text-[0.8125rem] text-text',
   "hover:border-accent-soft hover:text-accent-soft after:absolute after:inset-x-0 after:-inset-y-1.25 after:content-['']",
   focusRing,
 ].join(' ');
 
-/** The scene's Step inside (#191): the concept's `#dive`, mono 12px at the top right, grown to 44px as above. */
-const STEP_BUTTON = SKIP_BUTTON.replace('bottom-3', 'top-0')
-  .replace('right-3.5', 'right-0')
-  .replace('text-label', 'text-panel');
+/** At the bottom right, above the desk's terminal card (`--dock`) and left of `Show details` while that shows. */
+const SKIP_BUTTON = `${BUTTON} right-3.5 bottom-[calc(var(--dock,0px)+0.75rem)] desk:right-6 desk:in-[main:has([data-show-details]:not([hidden]))]:right-37`;
 
 type RoomModule = typeof Interior;
 
 /** The open object list and our buttons: the labels stay off them, as they do off the crumbs and legend. */
 const OVERLAYS = '[role="toolbar"], [data-step-inside], [data-pause]';
+/** What floats over the scene from outside it: on phones the details are a window, and the rest isn't over it. */
+const CARDS = '[data-details], [data-dock]';
 /** Where the game's clones sit, kept across rebuilds (a turned phone) so none moves. */
 let clonePlaces: ClonePlaces = new Map();
 
@@ -209,11 +212,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       fit?.('canvas');
     });
     observer.observe(canvas);
-    // Beside the scene on the one-screen layout; on phones a window over it.
-    const details = document.querySelector('[data-details]');
-    let aim: (() => void) | undefined;
-    const detailsObserver = new ResizeObserver(() => aim?.());
-    if (details) detailsObserver.observe(details);
+    const cards = [...document.querySelectorAll(CARDS)];
+    let onCards: (() => void) | undefined;
+    const cardsObserver = new ResizeObserver(() => onCards?.());
+    for (const card of cards) cardsObserver.observe(card);
 
     const start = (data: ClusterSnapshot) => {
       const { phone, arrangement } = sceneScreen();
@@ -248,8 +250,18 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         rising.apply(bootTime);
         return bootTime < BOOT_DONE;
       };
-      const home = (aspect: number) =>
-        phone ? phoneHome(objects.extent, aspect, arrangement) : homeView(objects.extent, aspect);
+      const size = () => ({ width: canvas.clientWidth, height: canvas.clientHeight });
+      const readInsets = () =>
+        cardInsets(
+          canvas.getBoundingClientRect(),
+          cards.map((card) => card.getBoundingClientRect()),
+        );
+      /** What the cards cover, as last measured. */
+      let insets = readInsets();
+      const home = () =>
+        phone
+          ? phoneHome(objects.extent, size(), insets, arrangement)
+          : homeView(objects.extent, size(), insets);
       let ready = false;
       let live = true;
       let compiled = false;
@@ -273,8 +285,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         const handle = labelsRef.current;
         if (!handle) return;
         const box = canvas.getBoundingClientRect();
-        const overlays = [...(canvas.parentElement?.querySelectorAll(OVERLAYS) ?? []), ...chrome];
-        if (details) overlays.push(details);
+        const overlays = [
+          ...(canvas.parentElement?.querySelectorAll(OVERLAYS) ?? []),
+          ...chrome,
+          ...document.querySelectorAll(`[data-show-details], ${CARDS}`),
+        ];
         const reserved = overlays
           .map((element) => element.getBoundingClientRect())
           // The closed list is visually hidden: a 1px box.
@@ -287,8 +302,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           }));
         const { selected, focused } = link.state();
         handle.update({
-          width: box.width,
-          height: box.height,
+          width: box.width - insets.right,
+          height: box.height - insets.bottom,
           project: (key) =>
             anchorsOf(key, selected)?.map((anchor) => {
               point.set(...anchor).project(camera);
@@ -321,6 +336,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const fps = limits && watchFps(onSlow, limits);
       let wasMoving = false;
       const loop = startLoop((now, hidden) => {
+        refit();
         fps?.frame(
           now,
           countsFrame({
@@ -435,47 +451,89 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         );
         loop.invalidate();
       };
-      // The picture slides with its own glide: the window opens (or closes) a moment after the selection.
-      let shift: Shift = { x: 0, y: 0 };
+      // The picture slides with its own glide: a card opens (or folds) a moment after the selection.
+      let shift = { cx: 0, cy: 0 };
       let aimed = shift;
       let cancelShift: (() => void) | undefined;
       const applyShift = () => {
-        shiftView(camera, shift, canvas.clientWidth, canvas.clientHeight);
+        shiftView(camera, shift, size());
       };
-      aim = () => {
-        const to =
-          details && !atHome
-            ? clearMiddle(canvas.getBoundingClientRect(), details.getBoundingClientRect())
-            : { x: 0, y: 0 };
-        if (to.x === aimed.x && to.y === aimed.y) return;
-        aimed = to;
+      /** Reads the cards again and slides the picture to the middle of what they leave free. */
+      const aim = (ms = SLIDE_MS) => {
+        insets = readInsets();
+        canvas.parentElement?.style.setProperty('--dock', `${String(phone ? 0 : insets.bottom)}px`);
+        const { cx, cy } = freeArea(size(), insets);
+        if (cx === aimed.cx && cy === aimed.cy) return;
+        aimed = { cx, cy };
         cancelShift?.();
         const from = shift;
         cancelShift = clock.add({
-          duration: GLIDE_MS,
+          duration: ms,
           apply: (k) => {
-            shift = { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k };
+            shift = { cx: from.cx + (cx - from.cx) * k, cy: from.cy + (cy - from.cy) * k };
             applyShift();
           },
         });
         loop.invalidate();
       };
+      /** How much of the box the desk's cards leave free. A phone's window only slides a close view. */
+      const cardShare = () => {
+        const box = size();
+        const free = freeArea(box, insets);
+        return phone ? { x: 1, y: 1 } : { x: free.width / box.width, y: free.height / box.height };
+      };
+      /** The lens, the fog, and the limits go with the home view's distance. */
+      const takeHome = () => {
+        const { width, height } = size();
+        const view = home();
+        setLens(camera, width / height, view.distance);
+        if (objects.scene.fog && 'near' in objects.scene.fog) {
+          objects.scene.fog.near = (FOG.near * view.distance) / HOME_DISTANCE;
+          objects.scene.fog.far = (FOG.far * view.distance) / HOME_DISTANCE;
+        }
+        Object.assign(controls, cameraLimits(view.distance));
+        return view;
+      };
+      /** The cards the last view was worked out with. */
+      let fitted = insets;
+      const sameCards = () => fitted.right === insets.right && fitted.bottom === insets.bottom;
+      /** The glide to work out again on the next frame. */
+      let due: (() => void) | undefined;
       const goHome = () => {
-        const { clientWidth: width, clientHeight: height } = canvas;
+        const { width, height } = size();
         // Mid-drag the camera stays the visitor's, so it isn't home and a later press still works.
         if (width === 0 || height === 0 || dragging) return;
         atHome = true;
-        aim?.();
-        glideTo(home(width / height));
+        aim(GLIDE_MS);
+        fitted = insets;
+        glideTo(takeHome());
+        due = goHome;
       };
-      // Esc and `cluster-info` bring a dragged camera home; with a selection to clear, that already did.
+      // What moves the camera often folds or opens a card too, which React draws before the next frame: the view
+      // then goes with the cards as they are now.
+      const refit = () => {
+        const again = due;
+        due = undefined;
+        if (!again) return;
+        aim(GLIDE_MS);
+        if (sameCards()) return;
+        again();
+        due = undefined;
+      };
+      onCards = () => {
+        aim(heading ? GLIDE_MS : SLIDE_MS);
+        // A phone's window that closes over a home view made for what it left: back to the whole screen.
+        if (phone && atHome && insets.right + insets.bottom === 0 && !sameCards()) goHome();
+      };
+      // Esc and `cluster-info` bring the camera home, refitted if it's already there with other cards open.
       // Inside a pod the room keeps the camera (#293).
       const stopHome = $homeView.listen(() => {
-        if (!atHome && inside === undefined) goHome();
+        if (inside === undefined) goHome();
       });
       const roots = new Map([...pickable(objects)].map(([object, key]) => [key, object]));
       const follow = (value: ReturnType<typeof $selection.get>) => {
         // Inside a pod (or stepping in) the room has the camera; leaving hands it back.
+        due = undefined;
         if (inside !== undefined) return;
         // Cleared: home, unless that glide already started, or the panel's list
         // keeps the camera (`top skills`, inventory §1).
@@ -486,10 +544,21 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         const root = roots.get(`${value.kind}:${value.name}`);
         if (!root) return;
         atHome = false;
-        aim?.();
-        glideTo(focusView(camera.position, controls.target, root.position, value.kind, arrangement));
+        aim(GLIDE_MS);
+        fitted = insets;
+        glideTo(
+          focusView(camera.position, controls.target, root.position, value.kind, arrangement, cardShare().y),
+        );
+        due = () => {
+          follow(value);
+        };
       };
       const stopFollow = $selection.listen(follow);
+      // A list with nothing selected changes no selection, but it opens the details: at home, the home view is
+      // worked out again with them.
+      const stopLists = $panel.listen((panel) => {
+        if (atHome && $selection.get() === undefined && !keepsCamera(panel?.target)) goHome();
+      });
       const packets = createPackets(objects.scene, clock, palette);
       const fly = (route: Route) => {
         // Inside a pod the cluster hides, and so would its packets.
@@ -548,8 +617,13 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       let cancelStep: (() => void) | undefined;
       /** Whether the camera shows (or glides to) the room's own view, which a resize refits. */
       let roomAtView = false;
+      /** The step inside, with the room's view fitted to what the cards leave. */
+      const roomView = (pod = controls.target) => {
+        const { width, height } = size();
+        return roomViews(camera.position, controls.target, pod, width / (height || 1), cardShare());
+      };
       const canEnter = (slug: string) => pods.get(slug)?.node !== undefined;
-      const open = (module: RoomModule, slug: string, views: ReturnType<typeof roomViews>, cut: boolean) => {
+      const open = (module: RoomModule, slug: string, cut: boolean) => {
         cancelStep = undefined;
         roomAtView = true;
         room = module.buildRoom(slug, pods.get(slug)?.phase ?? 'Running', palette, shadows);
@@ -563,11 +637,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         roomSpots = spots;
         setObjects(list);
         setRoomLabels(items);
-        Object.assign(controls, cameraLimits(home(canvas.clientWidth / canvas.clientHeight).distance));
+        Object.assign(controls, cameraLimits(home().distance));
         stopGlide();
         atHome = false;
-        // On phones the room slides clear of the details window, as a selection does.
-        aim?.();
+        aim(ROOM_VIEW.ms);
+        const views = roomView();
         camera.position.copy(cut ? views.to.position : views.from.position);
         controls.target.copy(views.from.target);
         controls.update();
@@ -580,8 +654,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         if (!pod) return;
         inside = slug;
         atHome = false;
-        const { clientWidth: width, clientHeight: height } = canvas;
-        const views = roomViews(camera.position, controls.target, pod.position, width / (height || 1));
+        due = undefined;
+        const { approach } = roomView(pod.position);
         const arrived = new Promise<void>((resolve) => {
           if (cut) {
             resolve();
@@ -589,7 +663,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           }
           // In closer than the orbit allows, for the step.
           controls.minDistance = 0;
-          glideTo(views.approach, ROOM_VIEW.approach.ms);
+          glideTo(approach, ROOM_VIEW.approach.ms);
           cancelStep = clock.add({
             duration: ROOM_VIEW.approach.ms,
             apply: (k) => {
@@ -599,7 +673,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         });
         Promise.all([import('./room'), arrived])
           .then(([module]) => {
-            if (live && inside === slug && !room) open(module, slug, views, cut);
+            if (live && inside === slug && !room) open(module, slug, cut);
           })
           // Offline, or after a deploy: the cluster stays, as the 2D room would.
           .catch(() => undefined);
@@ -609,7 +683,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         cancelStep = undefined;
         const slug = inside;
         inside = undefined;
-        Object.assign(controls, cameraLimits(home(canvas.clientWidth / canvas.clientHeight).distance));
+        Object.assign(controls, cameraLimits(home().distance));
         if (!room || slug === undefined) return;
         objects.scene.remove(room.group);
         room.dispose();
@@ -668,7 +742,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       // only while the camera is home; a view the visitor or a glide chose keeps its place and just
       // takes the new shape.
       fit = (by) => {
-        const { clientWidth: width, clientHeight: height } = canvas;
+        const { width, height } = size();
         noteFit({
           at: Math.round(performance.now()),
           by,
@@ -681,12 +755,15 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         if (width === 0 || height === 0) return;
         // This clears the canvas, so not before something can be drawn.
         if (compiled) renderer.setSize(width, height, false);
-        const aspect = width / height;
-        const view = home(aspect);
-        setLens(camera, aspect, view.distance);
-        aim?.();
+        // The box changed, so the picture lands in its new middle at once.
+        cancelShift?.();
+        aim();
+        shift = aimed;
+        cancelShift?.();
+        const view = takeHome();
         applyShift();
         if (atHome) {
+          fitted = insets;
           stopGlide();
           camera.position.copy(view.position);
           controls.target.copy(view.target);
@@ -694,15 +771,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         if (room && roomAtView) {
           // The room's own view, refitted to the new box, until the visitor turns the camera.
           stopGlide();
-          const { to } = roomViews(camera.position, controls.target, controls.target, aspect);
+          const { to } = roomView();
           camera.position.copy(to.position);
           controls.target.copy(to.target);
         }
-        if (objects.scene.fog && 'near' in objects.scene.fog) {
-          objects.scene.fog.near = (FOG.near * view.distance) / HOME_DISTANCE;
-          objects.scene.fog.far = (FOG.far * view.distance) / HOME_DISTANCE;
-        }
-        Object.assign(controls, cameraLimits(view.distance));
         // Mid-step the camera goes in closer than the orbit allows.
         if (inside !== undefined && !room) controls.minDistance = 0;
         controls.update();
@@ -784,7 +856,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         hook.state = link.state;
         hook.moving = () => clock.active() || settling || bootTime < BOOT_DONE;
         hook.boot = () => bootTime;
-        hook.gliding = () => heading !== undefined || settling;
+        hook.gliding = () => heading !== undefined || settling || due !== undefined;
         hook.packets = packets.count;
         hook.room = () => (room ? inside : undefined);
         hook.screen = (key) => {
@@ -825,6 +897,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         room?.dispose();
         setRoomLabels(undefined);
         stopFollow();
+        stopLists();
         stopHome();
         stopReduced();
         stopRuns();
@@ -834,7 +907,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         packets.dispose();
         stopGlide();
         cancelShift?.();
-        aim = undefined;
+        onCards = undefined;
         controls.removeEventListener('change', moved);
         controls.removeEventListener('start', dragStart);
         controls.removeEventListener('end', dragEnd);
@@ -909,7 +982,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       canvas.removeEventListener('webglcontextrestored', restored);
       canvas.removeEventListener('pointerdown', skipOnPress);
       observer.disconnect();
-      detailsObserver.disconnect();
+      cardsObserver.disconnect();
       stop?.(true);
       renderer.dispose();
       renderer.forceContextLoss();
@@ -961,7 +1034,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         // The keyboard list opens over the crumbs, so it sits above them.
         <div
           ref={topRef}
-          className="pointer-events-none absolute inset-x-3 top-3 z-dock in-data-[renderer=svg]:hidden"
+          className="pointer-events-none absolute inset-x-3 top-3 z-dock in-data-[renderer=svg]:hidden desk:right-[max(1.5rem,var(--details-cover,0px))] desk:left-6"
         >
           <ObjectList
             objects={objects}
@@ -978,7 +1051,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
                 focusRoomRef.current = event.detail === 0;
                 void runCommand(`kubectl exec -it ${stepInto} -- sh`, 'link');
               }}
-              className={`pointer-events-auto ${STEP_BUTTON}`}
+              className={`${BUTTON} pointer-events-auto top-0 right-0`}
             >
               Step inside {stepInto}
             </button>

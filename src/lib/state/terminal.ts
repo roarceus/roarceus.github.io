@@ -1,4 +1,4 @@
-import { map } from 'nanostores';
+import { atom, map } from 'nanostores';
 
 import type { CommandResult, Line } from '@/lib/commands/types';
 
@@ -32,6 +32,9 @@ export const $terminal = map<{ entries: Entry[]; history: string[]; announcement
   /** The `aria-live` text: a short summary of the newest result only. */
   announcement: '',
 });
+
+/** Whether the terminal's output shows on the desk. It starts folded; the prompt and the buttons always show. */
+export const $terminalOpen = atom(false);
 
 let nextId = 1;
 

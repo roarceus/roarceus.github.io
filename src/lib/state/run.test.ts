@@ -10,6 +10,7 @@ import {
   clearTerminal,
   echoCancel,
   escapeScene,
+  leavePod,
   nextPod,
   printToTerminal,
   runCommand,
@@ -19,7 +20,7 @@ import {
 import { $homeView, $sceneFilter } from './scene';
 import { $selection } from './selection';
 import { $snapshot, loadSnapshot } from './snapshot-loader';
-import { $terminal, MAX_ENTRIES, summarize } from './terminal';
+import { $terminal, $terminalOpen, MAX_ENTRIES, summarize } from './terminal';
 
 const OFFLINE_ERROR = 'Unable to connect to the server: failed to load cluster data';
 
@@ -54,6 +55,72 @@ describe('escapeScene', () => {
     expect($panel.get()).toBeUndefined();
     expect($homeView.get()).toBe(home + 1);
     expect(entries()).toEqual([]);
+  });
+});
+
+describe('what a run opens', () => {
+  beforeEach(() => {
+    $panelOpen.set(false);
+    $terminalOpen.set(false);
+    $sceneFilter.set(undefined);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  const open = () => ({ details: $panelOpen.get(), terminal: $terminalOpen.get() });
+
+  it.each(['chip', 'link', 'deep-link'] as const)(
+    'a view opens only the details, from a %s',
+    async (source) => {
+      await runCommand('kubectl describe pod asktrace', source);
+      expect(open()).toEqual({ details: true, terminal: false });
+    },
+  );
+
+  it('typing opens the terminal, and the details too when there is a view', async () => {
+    await runCommand('kubectl version', 'input');
+    expect(open()).toEqual({ details: false, terminal: true });
+    $terminalOpen.set(false);
+    await runCommand('kubectl get nodes', 'input');
+    expect(open()).toEqual({ details: true, terminal: true });
+  });
+
+  it.each([
+    ['version', 'kubectl version', 'chip'],
+    ['Self-heal', 'kubectl delete pod --field-selector=status.phase!=Running', 'chip'],
+    ['an error', 'kubectl describe pod nope', 'link'],
+    ['a deep link to version', 'kubectl version', 'deep-link'],
+  ] as const)('text alone opens the terminal and leaves the details: %s', async (_, line, source) => {
+    await runCommand(line, source);
+    expect(open()).toEqual({ details: false, terminal: true });
+    $terminalOpen.set(false);
+    $panelOpen.set(true);
+    await runCommand(line, source);
+    expect(open()).toEqual({ details: true, terminal: true });
+  });
+
+  it('a game command opens both: its pod, and the lines it prints nowhere else', async () => {
+    await runCommand('kubectl delete pod asktrace', 'chip');
+    expect(open()).toEqual({ details: true, terminal: true });
+    resetGame();
+  });
+
+  it('clear opens nothing', async () => {
+    await runCommand('clear', 'input');
+    expect(open()).toEqual({ details: false, terminal: false });
+  });
+
+  it('leaving a pod with Esc or the Leave button keeps the terminal folded', async () => {
+    await runCommand('kubectl exec -it asktrace -- sh', 'link');
+    await leavePod();
+    expect(entries().at(-1)?.input).toBe('exit');
+    expect(open()).toEqual({ details: true, terminal: false });
+  });
+
+  it('on phones every run opens the window, which shows the output too', async () => {
+    vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
+    await runCommand('kubectl version', 'chip');
+    expect($panelOpen.get()).toBe(true);
   });
 });
 

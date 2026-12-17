@@ -2,7 +2,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { DESK_QUERY } from '@/components/ui/useDesk';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import type { CommandResult } from '@/lib/commands/types';
 import { emptyGame } from '@/lib/game/overlay';
@@ -10,7 +9,8 @@ import { $game, play, resetGame } from '@/lib/state/game';
 import { $insidePod } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
-import { $terminal } from '@/lib/state/terminal';
+import { $terminal, $terminalOpen } from '@/lib/state/terminal';
+import { DESK_QUERY } from '@/lib/utils/screen';
 
 import { Terminal } from './Terminal';
 import { actAsync } from './test-utils';
@@ -30,6 +30,8 @@ beforeEach(() => {
   // Runs write ?run= into the URL (deep links); every test starts from a clean one.
   history.replaceState(null, '', BASE);
   $terminal.set({ entries: [], history: [], announcement: '' });
+  // Open, as after a first typed command; the folding tests start folded.
+  $terminalOpen.set(true);
   $selection.set(undefined);
   $snapshot.set({ status: 'ready', data: SNAPSHOT });
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -126,6 +128,52 @@ describe('Terminal', () => {
     });
     cleanup();
     expect($game.get()).toEqual(emptyGame());
+  });
+
+  describe('folding', () => {
+    beforeEach(() => {
+      $terminalOpen.set(false);
+    });
+    const output = () => screen.queryByRole('log', { name: 'Terminal output' });
+    const toggle = (name: string) => screen.getByRole('button', { name });
+    const box = (button: HTMLElement) => document.getElementById(button.getAttribute('aria-controls') ?? '');
+
+    it('starts folded, hidden and not only out of sight', () => {
+      setup();
+      const button = toggle('Show terminal');
+      expect(button.getAttribute('aria-expanded')).toBe('false');
+      expect(box(button)?.hidden).toBe(true);
+      expect(output()).toBeNull();
+    });
+
+    it('unfolds and folds with its button, which keeps focus', () => {
+      setup();
+      const button = toggle('Show terminal');
+      button.focus();
+      fireEvent.click(button);
+      expect(output()).toBeTruthy();
+      expect(document.activeElement).toBe(toggle('Hide terminal'));
+      expect(toggle('Hide terminal').getAttribute('aria-expanded')).toBe('true');
+      fireEvent.click(toggle('Hide terminal'));
+      expect(output()).toBeNull();
+      expect(document.activeElement).toBe(toggle('Show terminal'));
+    });
+
+    it('opens for a typed command', async () => {
+      await type(setup(), 'kubectl version');
+      expect(output()).toBeTruthy();
+    });
+
+    it('stays folded for a chip with a view, and still says its result', async () => {
+      setup();
+      await actAsync(() => {
+        fireEvent.click(screen.getByRole('link', { name: 'Skills kubectl top skills' }));
+      });
+      expect(output()).toBeNull();
+      expect($terminal.get().announcement).not.toBe('');
+      const live = screen.getAllByRole('status').map((region) => region.textContent);
+      expect(live).toContain($terminal.get().announcement);
+    });
   });
 
   it('runs a command on Enter and empties the line', async () => {
@@ -515,7 +563,7 @@ describe('Terminal', () => {
       setup();
       const log = screen.getByRole('log');
       const frame = log.parentElement;
-      expect(frame?.className).toContain('desk:h-30');
+      expect(frame?.className).toContain('desk:h-31');
       expect(log.className).toContain('desk:h-25');
     });
   });

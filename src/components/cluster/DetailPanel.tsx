@@ -1,6 +1,6 @@
 import { useStore } from '@nanostores/react';
 import { atom } from 'nanostores';
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 
 import { ResultView } from '@/components/terminal/ResultView';
 import { RunLink } from '@/components/terminal/RunLink';
@@ -14,9 +14,9 @@ import type { PodPhase } from '@/lib/content/cluster';
 import { explored } from '@/lib/game/badges';
 import { echoOf } from '@/lib/parser/parse';
 import { $liveSnapshot } from '@/lib/state/game';
-import { $panel, $panelOpen, closePanel } from '@/lib/state/panel';
+import { $panel, $panelOpen, closePanel, hideDetails } from '@/lib/state/panel';
 import { $progress } from '@/lib/state/progress';
-import { $terminal } from '@/lib/state/terminal';
+import { $terminal, $terminalOpen } from '@/lib/state/terminal';
 
 import { useWindowFocus } from './useWindowFocus';
 
@@ -69,6 +69,9 @@ const rowLink = `link inline-flex min-h-11 items-center text-left desk:min-h-6 $
 const rowClass = 'flex items-baseline justify-between gap-2.5 font-mono text-panel';
 // The concept's pager button: 12px, 32px drawn, a 44px hit area (`::after` 7px out, past the 1px border).
 const pagerButton = `relative inline-flex min-h-8 cursor-pointer items-center justify-center whitespace-nowrap rounded-md border border-border-strong px-2.5 py-1 font-mono text-panel text-text hover:border-accent-soft hover:text-accent-soft after:absolute after:inset-x-0 after:-inset-y-1.75 after:content-[''] ${focusRing}`;
+
+// `Show details` and `Hide`, over the scene and on the card.
+const foldButton = `${button('secondary', 'concept')} bg-(--card) phone:hidden print:hidden`;
 
 /** A pod's phase color, as the concept's `.st-<phase>`. */
 const PHASE_TONE: Record<PodPhase, string> = {
@@ -544,9 +547,15 @@ export function DetailPanel({ initial, base }: Props) {
   const { entries } = useStore($terminal, { keys: ['entries'] });
   const desk = useDesk();
   const open = useStore($panelOpen);
+  const terminalOpen = useStore($terminalOpen);
   const panelRef = useRef<HTMLElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const panelId = useId();
+  const showRef = useRef<HTMLButtonElement>(null);
+  const hideRef = useRef<HTMLButtonElement>(null);
+  /** The focused control of the card, `Show details` included. Kept when hiding it drops the focus. */
+  const focusedRef = useRef<Element>(null);
 
   // Until hydrated, exactly the server view: a deep link may already have run in the terminal island.
   const hydrated = useHydrated();
@@ -577,18 +586,27 @@ export function DetailPanel({ initial, base }: Props) {
     // `cluster-info` shows the about view itself, not its lines.
     !(last.result.kind === 'lines' && last.result.about);
   const result = hydrated && !desk && shown ? last : undefined;
-  // Phones: a badge's unlock line prints once, so when the window shows the run's view instead of
-  // its output, the line goes above the view (design §6.1: a new visitor sees it once).
-  const unlocked = hydrated && !desk && !result && !contact ? last?.unlocked : undefined;
+  // A badge's unlock line prints once, so when its output isn't on screen (phones, or a folded terminal),
+  // the line goes above the run's view (design §6.1: a new visitor sees it once).
+  const unlocked = hydrated && !(desk && terminalOpen) && !result && !contact ? last?.unlocked : undefined;
   // The unlock lines change what a page holds, so the pager measures again with them.
   const key = result
     ? `run-${String(result.id)}`
     : contact
       ? 'contact'
       : `${selected.run}${unlocked ? `-${String(last?.id)}` : ''}`;
-  const pager = usePager(boxRef, contentRef, true, key);
   // Closed in the server's HTML, and until hydration.
   const windowOpen = hydrated && open;
+  // The desk's card hides or shows around the focused control: focus goes to the other button of the pair.
+  // Browsers drop the focus of what hid or left before this runs, and React sends no blur while it commits,
+  // so `focusedRef` still holds it.
+  useLayoutEffect(() => {
+    const from = focusedRef.current;
+    if (!desk || !from) return;
+    if (!windowOpen) showRef.current?.focus();
+    else if (from === showRef.current) hideRef.current?.focus();
+  }, [desk, windowOpen]);
+  const pager = usePager(boxRef, contentRef, windowOpen, key);
   useWindowFocus(panelRef, { phone: hydrated && !desk, open: windowOpen, runId: lastRun?.id });
   const paging = pager.pages > 1 && (
     <>
@@ -604,25 +622,49 @@ export function DetailPanel({ initial, base }: Props) {
   // A contact form gets the whole height of the map, so it fits on one page on most phones.
   const height = contact && !result ? 'phone:self-stretch' : 'phone:h-[min(52dvh,21.25rem)] phone:self-end';
 
-  return (
+  const forgetFocus = () => {
+    focusedRef.current = null;
+  };
+  const details = (
     // Paging keys on the focusable panel, the way the arrow keys scroll a scroll box.
     // eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions
     <section
       ref={panelRef}
+      id={panelId}
+      hidden={!windowOpen}
       aria-label="Details"
       data-details
+      data-fold
       // Takes focus so Space and Page Up/Down page it (WCAG 2.1.1), and as the phone's window opens.
       // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex
       tabIndex={0}
       onKeyDown={pager.onKeyDown}
-      onFocus={pager.onFocus}
-      className={`relative flex min-h-0 flex-1 flex-col bg-surface-1 ${focusRing} focus-visible:-outline-offset-2 phone:z-sheet phone:col-start-1 phone:row-start-1 phone:m-2 phone:overflow-hidden phone:rounded-2xl phone:border phone:border-border-strong phone:landscape:h-auto phone:landscape:self-stretch phone:landscape:min-[30rem]:w-1/2 phone:landscape:min-[30rem]:justify-self-end ${height} ${windowOpen ? '' : 'phone:hidden'}`}
+      onFocus={(event) => {
+        focusedRef.current = event.target;
+        pager.onFocus(event);
+      }}
+      onBlur={forgetFocus}
+      className={`relative z-sheet col-start-1 row-start-1 flex min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-(--card) ${focusRing} focus-visible:-outline-offset-2 print:max-h-none print:overflow-visible desk:mt-9 desk:mr-6 desk:max-h-[calc(100%-5.75rem)] desk:w-(--details) desk:self-start desk:justify-self-end phone:m-2 phone:border-border-strong phone:landscape:h-auto phone:landscape:self-stretch phone:landscape:min-[30rem]:w-1/2 phone:landscape:min-[30rem]:justify-self-end ${height}`}
     >
       {!desk && (
         <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 font-mono text-panel text-text-muted print:hidden desk:hidden">
           {paging}
           <button type="button" onClick={closePanel} className={`${pagerButton} ml-auto`}>
             Close
+          </button>
+        </div>
+      )}
+      {hydrated && desk && (
+        <div className="absolute top-2.5 right-2.5 z-sticky">
+          <button
+            ref={hideRef}
+            type="button"
+            aria-expanded={windowOpen}
+            aria-controls={panelId}
+            onClick={hideDetails}
+            className={foldButton}
+          >
+            Hide
           </button>
         </div>
       )}
@@ -635,8 +677,9 @@ export function DetailPanel({ initial, base }: Props) {
           data-motion={hydrated || undefined}
           className="min-h-0 flex-1 overflow-hidden print:overflow-visible"
         >
-          {/* Keyed so each view is a new element that fades in (global.css, #208). */}
-          <div key={key} ref={contentRef} className="flex flex-col gap-2.5">
+          {/* Keyed so each view is a new element that fades in (global.css, #208). The box clips, so the foot
+              leaves room for a last button's hit area. */}
+          <div key={key} ref={contentRef} className="flex flex-col gap-2.5 pb-1.5 desk:*:first:pr-16">
             {result ? (
               <>
                 <p className="font-mono text-sm break-all text-text">{`$ ${echoOf(result.input)}`}</p>
@@ -690,5 +733,31 @@ export function DetailPanel({ initial, base }: Props) {
         </div>
       )}
     </section>
+  );
+
+  return (
+    <>
+      {hydrated && desk && (
+        <button
+          ref={showRef}
+          type="button"
+          data-show-details
+          hidden={windowOpen}
+          aria-expanded={windowOpen}
+          aria-controls={panelId}
+          onClick={() => {
+            $panelOpen.set(true);
+          }}
+          onFocus={(event) => {
+            focusedRef.current = event.target;
+          }}
+          onBlur={forgetFocus}
+          className={`${foldButton} z-dock col-start-1 row-start-1 mr-6 mb-3 w-29 self-end justify-self-end`}
+        >
+          Show details
+        </button>
+      )}
+      {details}
+    </>
   );
 }

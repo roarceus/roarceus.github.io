@@ -136,6 +136,33 @@
     body[data-shell='fill'] > footer {
       display: none;
     }
+
+    /* How much of the scene's right side the open details card covers, its margin and a gap included. */
+    main:has([data-details]:not([hidden])) {
+      --details-cover: calc(var(--details) + 2.25rem);
+    }
+  }
+
+  /* Printed, or without JavaScript, nothing can unfold the folded cards, so they show. `!important` in this
+     layer, where Tailwind hides `[hidden]` the same way. */
+  @media print {
+    [data-fold][hidden] {
+      display: flex !important;
+    }
+  }
+
+  @media (scripting: none) {
+    [data-fold][hidden] {
+      display: flex !important;
+
+      @variant phone {
+        display: none !important;
+      }
+    }
+
+    main {
+      --details-cover: calc(var(--details) + 2.25rem);
+    }
   }
 
   html {

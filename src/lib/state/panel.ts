@@ -13,8 +13,8 @@ import { $selection } from './selection';
 export const $panel = atom<{ target: PanelTarget; id: number } | undefined>(undefined);
 
 /**
- * Whether the details window is open on phones (ADR 0008), where the panel covers part of the map. Its own
- * state, because `$panel` undefined is the about view. Any run opens it; only phones look at it.
+ * Whether the details are open: the card on the desk, the window on phones (ADR 0008). Its own state, because
+ * `$panel` undefined is the about view. They start folded.
  */
 export const $panelOpen = atom(false);
 
@@ -23,6 +23,11 @@ export function closePanel(): void {
   $panelOpen.set(false);
   $panel.set(undefined);
   $selection.set(undefined);
+}
+
+/** Folds the details card; what's selected stays selected. */
+export function hideDetails(): void {
+  $panelOpen.set(false);
 }
 
 /** `top skills` keeps the camera where it is (inventory §1: "No Home"); other lists glide home. */

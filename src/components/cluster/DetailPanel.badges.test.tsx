@@ -3,7 +3,6 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { actAsync } from '@/components/terminal/test-utils';
-import { DESK_QUERY } from '@/components/ui/useDesk';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import { panelView, type PanelView } from '@/lib/commands/panel';
 import { exploredKeys } from '@/lib/game/badges';
@@ -11,7 +10,8 @@ import { $panel, $panelOpen } from '@/lib/state/panel';
 import { $progress } from '@/lib/state/progress';
 import { runCommand, setRunContext } from '@/lib/state/run';
 import { $snapshot } from '@/lib/state/snapshot-loader';
-import { $terminal } from '@/lib/state/terminal';
+import { $terminal, $terminalOpen } from '@/lib/state/terminal';
+import { DESK_QUERY } from '@/lib/utils/screen';
 
 import { DetailPanel } from './DetailPanel';
 
@@ -26,7 +26,7 @@ beforeEach(() => {
   $terminal.set({ entries: [], history: [], announcement: '' });
   $panel.set(undefined);
   $snapshot.set({ status: 'ready', data: SNAPSHOT });
-  $panelOpen.set(false);
+  $panelOpen.set(true);
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: query === DESK_QUERY,
     media: query,
@@ -85,6 +85,29 @@ describe('DetailPanel explored line (design §6.2)', () => {
     expect(screen.getByText('all-nodes').nextElementSibling?.textContent).toBe('Locked');
     expect(screen.getByText('not every command is kubectl')).toBeTruthy();
     expect(screen.getByText('cluster explored: 100%')).toBeTruthy();
+  });
+});
+
+describe('DetailPanel card and badges (#304)', () => {
+  afterEach(() => {
+    $terminalOpen.set(false);
+  });
+
+  it('shows the unlock line above the view while the terminal is folded, and only then', async () => {
+    render(<DetailPanel initial={INITIAL} base={BASE} />);
+    // A blank line waits for any run an earlier test left queued (runs go one at a time).
+    await act(() => runCommand('', 'input'));
+    act(() => {
+      $progress.set({ badges: [], seen: [] });
+      $terminalOpen.set(false);
+    });
+    await act(() => runCommand('kubectl describe node northeastern', 'link'));
+    expect($terminalOpen.get()).toBe(false);
+    expect(screen.getByText('badge unlocked: first command')).toBeTruthy();
+    act(() => {
+      $terminalOpen.set(true);
+    });
+    expect(screen.queryByText('badge unlocked: first command')).toBeNull();
   });
 });
 

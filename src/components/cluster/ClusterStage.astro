@@ -31,13 +31,17 @@ const LEGEND = [
 <section
   aria-label="Cluster map"
   data-renderer="svg"
-  class:list={['relative flex min-h-0 flex-col bg-(--scene-bg) print:min-h-96', className]}
+  class:list={[
+    // On desk it spans the page's two rows: the scene fills both, the 2D map and the legend stay in the first.
+    'relative isolate flex min-h-0 flex-col bg-(--scene-bg) desk:grid desk:grid-rows-subgrid print:min-h-96',
+    className,
+  ]}
 >
   <!-- The concept's crumbs and filter line (on phones my name and title), over the map's corner in 2D and 3D.
        Inside a pod on a phone sideways, Leave moves beside my name, off the room's objects (#266). -->
   <div
     data-scene-overlay
-    class="group/overlay pointer-events-none absolute top-3 left-3.5 z-sticky font-mono text-panel text-text-muted scene-text phone:landscape:has-[[data-leave-pod]:not([hidden])]:flex phone:landscape:has-[[data-leave-pod]:not([hidden])]:items-center phone:landscape:has-[[data-leave-pod]:not([hidden])]:gap-3"
+    class="group/overlay pointer-events-none absolute top-3 left-3.5 z-sticky desk:left-6 font-mono text-panel text-text-muted scene-text phone:landscape:has-[[data-leave-pod]:not([hidden])]:flex phone:landscape:has-[[data-leave-pod]:not([hidden])]:items-center phone:landscape:has-[[data-leave-pod]:not([hidden])]:gap-3"
   >
     <!-- Takes focus when the phone's details window closes and what opened it can't (useWindowFocus). -->
     <h1
@@ -109,7 +113,10 @@ const LEGEND = [
   </div>
 
   <!-- The 3D scene mounts in this slot under the map (stage-4 Task 6, scene3d/load.ts). -->
-  <div data-scene-slot class="relative min-h-0 flex-1 upright:mt-14">
+  <div
+    data-scene-slot
+    class="relative min-h-0 flex-1 desk:col-start-1 desk:row-span-2 desk:row-start-1 desk:grid desk:grid-rows-subgrid upright:mt-14"
+  >
     <ClusterMap snapshot={snapshot} arrangement="wide" />
     <ClusterMap snapshot={snapshot} arrangement="upright" />
     <!--
@@ -128,12 +135,12 @@ const LEGEND = [
     </div>
   </div>
 
-  <!-- On the one-screen layout the legend floats over the scene's corner, as in the concept. -->
+  <!-- On the one-screen layout the legend floats over the scene, above the terminal. -->
   <ul
     role="list"
     aria-label="Legend"
     data-scene-overlay
-    class="flex flex-wrap gap-x-3 gap-y-1 border-t border-border px-4 py-3 font-mono text-label text-text-muted scene-text desk:pointer-events-none desk:absolute desk:bottom-2 desk:left-2.5 desk:border-0 desk:px-1 desk:py-0.5 phone:hidden"
+    class="flex flex-wrap gap-x-3 gap-y-1 border-t border-border px-4 py-3 font-mono text-label text-text-muted scene-text desk:pointer-events-none desk:z-sticky desk:col-start-1 desk:row-start-1 desk:mr-72 desk:mb-3 desk:ml-6 desk:self-end desk:border-0 desk:p-0 phone:hidden"
   >
     {LEGEND.map(([label, color]) => (
       <li class="inline-flex items-center gap-1.25">

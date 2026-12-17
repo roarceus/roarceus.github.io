@@ -1,12 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-/**
- * The one-screen desktop layout (ADR 0005, ADR 0008): a screen at least 900px wide that isn't a phone on
- * its side. The `desk` variant in src/styles/global.css is the same query; every other screen gets the
- * phone page (`phone`).
- */
-export const DESK_QUERY =
-  'screen and (min-width: 56.25rem) and ((min-width: 64rem) or (min-height: 30.0625rem) or (pointer: fine))';
+import { DESK_QUERY } from '@/lib/utils/screen';
 
 /**
  * Phones and tablets held upright, where the cluster's nodes stand in two columns (ADR 0008). The same query

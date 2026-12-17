@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { $panel, $panelOpen, closePanel, keepsCamera } from './panel';
+import { $panel, $panelOpen, closePanel, hideDetails, keepsCamera } from './panel';
 import { $sceneFilter } from './scene';
 import { $selection } from './selection';
 
@@ -16,6 +16,18 @@ describe('closePanel', () => {
     expect($selection.get()).toBeUndefined();
     expect($sceneFilter.get()).toEqual({ skill: 'go' });
     $sceneFilter.set(undefined);
+  });
+});
+
+describe('hideDetails', () => {
+  it('folds the card and keeps the selection and its view', () => {
+    $panelOpen.set(true);
+    $panel.set({ target: { kind: 'pod', name: 'asktrace' }, id: 1 });
+    $selection.set({ kind: 'pod', name: 'asktrace' });
+    hideDetails();
+    expect($panelOpen.get()).toBe(false);
+    expect($panel.get()?.target).toEqual({ kind: 'pod', name: 'asktrace' });
+    expect($selection.get()).toEqual({ kind: 'pod', name: 'asktrace' });
   });
 });
 

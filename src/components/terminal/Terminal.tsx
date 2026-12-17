@@ -18,7 +18,7 @@ import { echoOf } from '@/lib/parser/parse';
 import { resetGame } from '@/lib/state/game';
 import { seedTerminal, setRunContext } from '@/lib/state/run';
 import { $snapshot, loadSnapshot } from '@/lib/state/snapshot-loader';
-import { $terminal, pageRows } from '@/lib/state/terminal';
+import { $terminal, $terminalOpen, pageRows } from '@/lib/state/terminal';
 
 import { startGameHook } from './game-hook';
 import { LiveRegion } from './LiveRegion';
@@ -102,6 +102,7 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
   const hydrated = useHydrated();
   const lastId = entries.at(-1)?.id;
   const outputId = useId();
+  const open = useStore($terminalOpen) && hydrated;
   const frameRef = useRef<HTMLDivElement>(null);
   const outputRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -115,7 +116,7 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
   // `desk` is false until hydration, so the pager waits for it.
   const desk = useDesk();
   const last = entries.at(-1);
-  const pager = usePager(outputRef, contentRef, desk, lastId);
+  const pager = usePager(outputRef, contentRef, desk && open, lastId);
   const pagerRef = useRef(pager);
   pagerRef.current = pager;
 
@@ -177,19 +178,20 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
   }, []);
 
   // The concept's page size (inventory §8): the output box less one line for `-- more --`, never under
-  // three lines. CSS draws the same (desk:h-25 in the desk:h-30 box) for the server render; this keeps
+  // three lines. CSS draws the same (desk:h-25 in the desk:h-31 box) for the server render; this keeps
   // it right when the box or the line height differ (a larger default text size).
   useLayoutEffect(() => {
     const frame = frameRef.current;
     const log = outputRef.current;
-    if (!frame || !log) return;
+    // Folded, it has no height to measure.
+    if (!frame || !log || !open) return;
     if (!desk) {
       log.style.height = '';
       return;
     }
     const line = Number.parseFloat(getComputedStyle(log).lineHeight) || 20;
     log.style.height = `${String(pageRows(frame.clientHeight, line) * line)}px`;
-  }, [desk]);
+  }, [desk, open]);
 
   // Space pages the output from anywhere but a control, as the concept does (inventory §2).
   useEffect(() => {
@@ -212,26 +214,29 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
     <section
       ref={sectionRef}
       aria-label="Terminal"
-      className="flex flex-col gap-2 border-t border-border bg-surface-1 px-4 pt-2.5 pb-3 phone:px-2 phone:py-2"
+      className="flex flex-col gap-2 border border-border desk:rounded-2xl desk:bg-(--card) desk:p-2 phone:border-x-0 phone:border-b-0 phone:bg-surface-1 phone:px-2 phone:py-2"
     >
       {/* On phones only the buttons show; the details window has the output. On the
-          one-screen layout this is the concept's 120px box: the latest result, its echo first, and a
-          last line for `-- more (i/n) -- Space for next page`. It keeps that height whatever it holds,
-          so running a command never resizes the scene above. CSS (`desk:`) switches the layout, so the
-          server-rendered page and the hydrated one match. */}
+          one-screen layout this is the concept's 124px box, folded until it's needed: the latest result, its
+          echo first, and a last line for `-- more (i/n) -- Space for next page`. Open, it keeps that height
+          whatever it holds. CSS (`desk:`) switches the layout, so the server-rendered page and the hydrated
+          one match. */}
       {/* A tap or click on a paged output shows the next page, so touch screens at desk sizes (an iPad
           in landscape) page it without a keyboard; links in it and a text selection keep theirs. The
           keyboard has Space and the paging button. */}
       {/* eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions */}
       <div
         ref={frameRef}
+        id={`${outputId}-box`}
+        data-fold
+        hidden={!open}
         onClick={(event) => {
           if (!desk || pager.pages < 2) return;
           if (event.target instanceof Element && event.target.closest(SPACE_KEEPERS)) return;
           if (window.getSelection()?.isCollapsed === false) return;
           pager.advance();
         }}
-        className={`desk:flex desk:h-30 desk:flex-col phone:hidden ${desk && pager.pages > 1 ? 'desk:cursor-pointer' : ''}`}
+        className={`desk:flex desk:h-31 desk:flex-col desk:px-2 desk:pt-1 phone:hidden ${desk && pager.pages > 1 ? 'desk:cursor-pointer' : ''}`}
       >
         {/* Paging keys on the focusable log, the way the arrow keys scroll a scroll box. */}
         {/* eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions */}
@@ -302,8 +307,27 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
           </div>
         )}
       </div>
-      {/* The concept's prompt row: `$` and a full-width input, nothing else. */}
-      <div className="min-h-11 phone:hidden">{hydrated && <TerminalInput build={build} base={base} />}</div>
+      {/* The prompt row: `$`, the input, and the button that folds the output. */}
+      <div className="flex min-h-11 gap-2 desk:pl-2 phone:hidden">
+        {hydrated && (
+          <>
+            <div className="min-w-0 flex-1">
+              <TerminalInput build={build} base={base} />
+            </div>
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={`${outputId}-box`}
+              onClick={() => {
+                $terminalOpen.set(!open);
+              }}
+              className={`${button('secondary')} w-32 print:hidden`}
+            >
+              {open ? 'Hide terminal' : 'Show terminal'}
+            </button>
+          </>
+        )}
+      </div>
       <nav aria-label="Commands" className={failed ? 'phone:hidden' : undefined}>
         <ul
           role="list"

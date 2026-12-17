@@ -4,6 +4,7 @@ import {
   expectNoSeriousA11yViolations,
   expectTappable,
   finishLoading,
+  unfold,
 } from '../support/checks';
 import { expect, test } from '../support/fixtures';
 
@@ -275,6 +276,8 @@ test.describe('delete pod @dashboard', () => {
     await expectHydrated(page);
     await type(page, 'kubectl describe pod safehaven');
     const details = page.getByRole('region', { name: 'Details' });
+    // With the terminal folded the pod fits on one page, its buttons at the foot.
+    await page.getByRole('button', { name: 'Hide terminal', exact: true }).click();
     await expectTappable(details, 'delete pod');
     const button = details.getByRole('link', { name: 'delete pod', exact: true });
     if (browserName === 'webkit') {
@@ -356,6 +359,7 @@ test.describe('chaos start @dashboard', () => {
       await expectHydrated(page);
       await seed(page);
       await breakSomething(page).click();
+      // A game command opens both cards, from a chip too: its lines show nowhere else.
 
       await expect(log(page).getByText(CHAOS[1] ?? '', { exact: true })).toBeVisible();
       indexOfGroup(await lines(page), CHAOS);
@@ -451,7 +455,13 @@ test.describe('Self-heal @dashboard', () => {
       await expect(mapPod(page, SEEDED)).toHaveAttribute('data-phase', 'crashloopbackoff');
       await expect(pill(page)).toHaveText('1 pod failing');
 
+      // Self-heal answers in the terminal even when it was folded (#304).
+      if (viewport.width > 320) {
+        await page.getByRole('button', { name: 'Hide terminal', exact: true }).click();
+        await expect(log(page)).toBeHidden();
+      }
       await selfHeal(page).click();
+      if (viewport.width > 320) await expect(log(page)).toBeVisible();
       // Phones show the lines in their window; the terminal's DOM holds them at every size.
       const output = page.locator('[aria-label="Terminal output"]');
       await expect(output).toContainText(firstLines(SEEDED)[1] ?? '');
@@ -1178,6 +1188,9 @@ test.describe('badges @dashboard', () => {
     await page.goto('./');
     await expectHydrated(page);
     await chip(page, 'Experience').click();
+    // The terminal is folded, so the line shows above the view; unfolded, it's under its output.
+    await expect(details(page).getByText(UNLOCKED, { exact: true })).toBeVisible();
+    await unfold(page, 'terminal');
     await expect(log(page).getByText(UNLOCKED, { exact: true })).toBeVisible();
     // Under the command's own output, in its entry.
     const all = await lines(page);
@@ -1212,12 +1225,12 @@ test.describe('badges @dashboard', () => {
       await page.setViewportSize(viewport);
       await page.goto('./');
       await expectHydrated(page);
-      // Phones show the about view in the window once About runs; the desk shows it from the start.
+      // Phones show the about view in the window once About runs; the desk once its details unfold.
       if (viewport.width < 768) {
         await chip(page, 'About').click();
         // The window shows the view, not the output, so the unlock line sits above it.
         await expect(details(page).getByText(UNLOCKED, { exact: true })).toBeVisible();
-      }
+      } else await unfold(page, 'details');
       const line = details(page).getByText(/^cluster explored: \d+%/);
       await expect(line).toHaveText(/^cluster explored: 0%\s+get badges$/);
       if (viewport.width < 768) {
@@ -1273,6 +1286,7 @@ test.describe('badges @dashboard', () => {
       await page.reload();
       await expectHydrated(page);
       if (viewport.width < 768) await chip(page, 'About').click();
+      else await unfold(page, 'details');
       const line = details(page).getByText(/^cluster explored: \d+%/);
       await expect(line).toHaveText(/^cluster explored: 100%\s+get badges$/);
       if (viewport.width < 768) {
@@ -1306,6 +1320,7 @@ test.describe('badges @dashboard', () => {
     await finishLoading(page);
     await page.reload();
     await expectHydrated(page);
+    await unfold(page, 'details');
     await expect(details(page).getByText(/^cluster explored: [1-9]\d*%/)).toBeVisible();
     await type(page, 'kubectl delete badges --all');
     await expect(log(page).getByText('badge "all-nodes" deleted', { exact: true })).toBeVisible();
@@ -1320,6 +1335,7 @@ test.describe('badges @dashboard', () => {
     expect(await page.evaluate(() => localStorage.getItem('roarceus.game.v1'))).toBe(
       JSON.stringify({ badges: [], seen: [] }),
     );
+    await unfold(page, 'details');
     await expect(details(page).getByText(/^cluster explored: 0%/)).toBeVisible();
     await type(page, 'kubectl get badges');
     await expect(badgeStatus(page, 'all-nodes')).toHaveText('Locked');
@@ -1338,7 +1354,7 @@ test.describe('badges @dashboard', () => {
     await page.goto('./');
     await expectHydrated(page);
     await chip(page, 'Experience').click();
-    await expect(log(page).getByText(UNLOCKED, { exact: true })).toBeVisible();
+    await expect(details(page).getByText(UNLOCKED, { exact: true })).toBeVisible();
     await type(page, 'kubectl get badges');
     await expect(badgeStatus(page, 'first-command')).toHaveText('Unlocked');
     // The fixtures fail the test on any console error or page error.

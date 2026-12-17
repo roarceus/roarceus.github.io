@@ -1,5 +1,5 @@
 import { readRunParam } from '@/lib/state/deep-link';
-import { $panelOpen, closePanel } from '@/lib/state/panel';
+import { $panel, $panelOpen, closePanel } from '@/lib/state/panel';
 import { runCommand } from '@/lib/state/run';
 import { $terminal } from '@/lib/state/terminal';
 
@@ -9,6 +9,7 @@ import { $terminal } from '@/lib/state/terminal';
  * - Every run updates the URL: a `describe` adds a history entry (so Back steps through views),
  *   other read-only commands replace it, and anything a link must not run drops `run`. So does closing
  *   the details (`clear`, Esc, the phone window's close button): nothing on screen is left to link to.
+ *   Folding them (`Hide`) keeps it: the selection still shows.
  * - Back and Forward run the command in the URL without adding history; a URL without `run` goes
  *   back to the about panel.
  * Returns a function that stops all of it.
@@ -23,6 +24,11 @@ function urlWith(run: string | undefined): string {
   return `${window.location.pathname}${query === '' ? '' : `?${query}`}${window.location.hash}`;
 }
 
+function drop(): void {
+  if (new URLSearchParams(window.location.search).has('run'))
+    window.history.replaceState(window.history.state, '', urlWith(undefined));
+}
+
 const linkable = (input: string): string | undefined =>
   readRunParam(`?${new URLSearchParams({ run: input }).toString()}`);
 
@@ -33,20 +39,26 @@ export function startDeepLinks(): () => void {
     const last = entries.at(-1);
     if (last?.id === seen) return;
     seen = last?.id;
-    if (!last) return;
+    if (!last) {
+      drop();
+      return;
+    }
     // A deep link or Back/Forward ran it, so the URL already says this; the page's own entry and
     // what the contact form prints aren't runs.
     if (last.source === 'deep-link' || last.source === 'page' || last.source === 'form') return;
     const run = linkable(last.input);
-    if (run === undefined) window.history.replaceState(window.history.state, '', urlWith(undefined));
+    if (run === undefined) drop();
     else if (last.result.kind === 'detail') window.history.pushState(null, '', urlWith(run));
     else window.history.replaceState(window.history.state, '', urlWith(run));
   });
 
-  const unlistenOpen = $panelOpen.listen((open) => {
-    if (!open && new URLSearchParams(window.location.search).has('run'))
-      window.history.replaceState(window.history.state, '', urlWith(undefined));
-  });
+  // Closed with no view left, whichever of the two went last. A run that shows the about view opens the
+  // details before it sets the view, so it isn't caught here.
+  const closed = () => {
+    if (!$panelOpen.get() && $panel.get() === undefined) drop();
+  };
+  const unlistenOpen = $panelOpen.listen(closed);
+  const unlistenPanel = $panel.listen(closed);
 
   const onPopState = () => {
     const run = readRunParam(window.location.search);
@@ -64,6 +76,7 @@ export function startDeepLinks(): () => void {
   return () => {
     unlisten();
     unlistenOpen();
+    unlistenPanel();
     window.removeEventListener('popstate', onPopState);
   };
 }

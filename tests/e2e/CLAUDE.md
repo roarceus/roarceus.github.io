@@ -8,6 +8,9 @@
 - Game state (#241): `window.__game.set({ pods, replicas, waiting })` replaces the game's state (what it leaves
   out is empty) and `__game.state()` reads it, in the fixtures build only. Wait for the hook first: it
   comes with the island. Read phases from `data-phase`, the pill's `data-health`, and the terminal.
+- The desk's cards start folded (#304): `unfold(page, 'details', 'terminal')`. A typed command opens the terminal
+  and any view's details; a chip or a click opens the details only. `getByRole` skips what's folded, so read a
+  folded log with a CSS locator (`echo` in `scene3d.spec.ts`). Camera distances depend on the open cards.
 - Scope terminal text to `getByRole('log', { name: 'Terminal output' })`: the sr-only live region
   matches too. Playwright's `getByRole` matches substrings, so pass `exact: true`.
 - Call `finishLoading(page)` before leaving or reloading the dashboard. There are two 2D maps (wide and upright), so

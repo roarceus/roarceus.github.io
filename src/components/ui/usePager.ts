@@ -32,6 +32,8 @@ export function pageBreaks(blocks: Block[], height: number, scrollHeight: number
     // is taller than the box: step through it.
     const across = blocks.find(({ top, bottom }) => top < end && bottom > end);
     const below = across ? undefined : blocks.find(({ top }) => top >= end);
+    // Less than a line with no block in it: a button's hit area, which reaches past its edge.
+    if (!across && !below && scrollHeight - end < line) break;
     const cut = across ?? below;
     const next = cut && cut.top > start ? cut.top : start + step;
     starts.push(next);

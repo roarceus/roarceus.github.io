@@ -3,6 +3,7 @@ import {
   finishLoading,
   expectNoSeriousA11yViolations,
   MIN_TARGET,
+  unfold,
 } from '../support/checks';
 import { expect, test } from '../support/fixtures';
 
@@ -442,10 +443,10 @@ test.describe('3D scene loader @dashboard', () => {
    * time, until the scene has drawn. Whatever runs on the clock (the boot's watch) has then barely
    * started, however long a slow runner took to draw, and no pause has to race a busy page.
    */
-  async function drawnOnPausedClock(page: Page) {
+  async function drawnOnPausedClock(page: Page, viewport = { width: 1280, height: 800 }) {
     await page.clock.install({ time: 0 });
     await page.clock.pauseAt(1000);
-    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.setViewportSize(viewport);
     await page.goto('./');
     const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
     test.skip(!webgl2, 'this browser has no WebGL2 here');
@@ -472,6 +473,40 @@ test.describe('3D scene loader @dashboard', () => {
     if (!camera) throw new Error('no camera');
     return camera;
   };
+  /**
+   * The share of the scene's height the bottom card leaves free: a close view stands back by it, so its object
+   * fits above the card (#304).
+   */
+  const freeShare = (page: Page) =>
+    page.evaluate(() => {
+      const scene = document.querySelector('[data-scene3d] canvas')?.getBoundingClientRect();
+      const dock = document.querySelector('[data-dock]')?.getBoundingClientRect();
+      return scene && dock ? (dock.top - scene.top) / scene.height : 1;
+    });
+  /** Bare ground at the scene's left edge, clear of the cards and of every object. */
+  const bareGround = async (page: Page) => {
+    const box = await page.locator('[data-scene3d] canvas').boundingBox();
+    if (!box) throw new Error('no canvas');
+    return { x: box.x + 12, y: box.y + box.height / 2 };
+  };
+  /** The home view with the terminal open and the details folded, as Esc leaves it after a typed command. */
+  const homeAboveTerminal = async (page: Page) => {
+    const start = (await cameraOf(page)).distance;
+    await unfold(page, 'terminal');
+    // Opening a card only slides the view; going home works it out again.
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => (await cameraOf(page)).distance).toBeGreaterThan(start);
+    await arrived(page);
+    return cameraOf(page);
+  };
+  /** The home view's distance with both cards open, as a typed command leaves them. */
+  const homeBesideCards = async (page: Page) => {
+    const start = (await cameraOf(page)).distance;
+    await run(page, 'kubectl cluster-info');
+    await expect.poll(async () => (await cameraOf(page)).distance).toBeGreaterThan(start);
+    await arrived(page);
+    return (await cameraOf(page)).distance;
+  };
   /** Heartbeats fly about half the time: checked often, or every check could land on one. */
   const OFTEN = { intervals: [50], timeout: 10_000 };
   /** Waits until nothing moves, between two heartbeats. */
@@ -480,9 +515,9 @@ test.describe('3D scene loader @dashboard', () => {
   /** Waits for the camera to arrive, whatever else moves. */
   const arrived = (page: Page) =>
     expect.poll(() => page.evaluate(() => window.__scene3d?.gliding?.() ?? false)).toBe(false);
-  /** The terminal log's echo of `command` (in the DOM at every width; desk shows only the latest). */
+  /** The terminal log's echo of `command` (in the DOM at every width, folded or not; desk shows only the latest). */
   const echo = (page: Page, command: string) =>
-    page.getByRole('log', { name: 'Terminal output' }).getByText(`$ ${command}`, { exact: true });
+    page.locator('[role="log"][aria-label="Terminal output"]').getByText(`$ ${command}`, { exact: true });
 
   for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     test(`takes clicks from the map the moment it takes over (motion: ${reducedMotion})`, async ({
@@ -534,15 +569,15 @@ test.describe('3D scene loader @dashboard', () => {
     await expect(echo(page, command)).toHaveCount(1);
     await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
     // A click brings the camera to the pod, as the typed command does.
-    await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(19, 1);
+    const near = 19 / (await freeShare(page));
+    await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(near, 1);
   });
 
   test('still refits the home view after a click on nothing', async ({ page }) => {
-    const stage = await drawn(page);
+    await drawn(page);
     const home = await cameraOf(page);
-    const box = await stage.locator('[data-scene3d] canvas').boundingBox();
-    if (!box) throw new Error('no canvas');
-    await page.mouse.click(box.x + box.width - 20, box.y + box.height - 20);
+    const ground = await bareGround(page);
+    await page.mouse.click(ground.x, ground.y);
     // A portrait window is too narrow for the home view's distance, so it pulls back.
     await page.setViewportSize({ width: 1024, height: 1366 });
     await expect.poll(async () => (await cameraOf(page)).distance).toBeGreaterThan(home.distance + 5);
@@ -550,15 +585,14 @@ test.describe('3D scene loader @dashboard', () => {
 
   test('finishes a glide that a click on nothing interrupts', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    const stage = await drawn(page);
-    const box = await stage.locator('[data-scene3d] canvas').boundingBox();
-    if (!box) throw new Error('no canvas');
+    await drawn(page);
+    const ground = await bareGround(page);
     await run(page, 'kubectl describe node mastercontrol');
     await expect.poll(async () => (await sceneState(page))?.selected, OFTEN).toBe('node:mastercontrol');
-    await page.mouse.click(box.x + box.width - 20, box.y + box.height - 20);
+    await page.mouse.click(ground.x, ground.y);
     await arrived(page);
-    // A glide ends 24 away from a node; stopped partway, it is further.
-    expect((await cameraOf(page)).distance).toBeCloseTo(24, 0);
+    // A glide ends 24 away from a node (further with less room); stopped partway, it is further still.
+    expect((await cameraOf(page)).distance).toBeCloseTo(24 / (await freeShare(page)), 0);
   });
 
   test('shows a clicked control plane component in the details', async ({ page }) => {
@@ -576,19 +610,18 @@ test.describe('3D scene loader @dashboard', () => {
     const stage = await drawn(page);
     const details = page.getByRole('region', { name: 'Details' });
     const about = details.getByText('cluster-info', { exact: true });
-    await expect(about).toBeVisible();
-    const box = await stage.locator('[data-scene3d] canvas').boundingBox();
-    if (!box) throw new Error('no canvas');
+    const ground = await bareGround(page);
     await run(page, 'kubectl describe pod asktrace');
     await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
     await arrived(page);
     const close = await cameraOf(page);
-    // The bottom right corner of the view: nothing stands there.
-    await page.mouse.click(box.x + box.width - 20, box.y + box.height - 20);
+    await page.mouse.click(ground.x, ground.y);
     await expect(details.getByText('describe pod/asktrace', { exact: true })).toBeVisible();
     expect((await sceneState(page))?.selected).toBe('pod:asktrace');
     expect((await cameraOf(page)).position).toEqual(close.position);
     await page.keyboard.press('Escape');
+    await expect(details).toBeHidden();
+    await unfold(page, 'details');
     await expect(about).toBeVisible();
     await expect.poll(async () => (await sceneState(page))?.selected).toBeUndefined();
     await expect(stage.locator('[data-cluster-map="wide"] [data-object][data-selected]')).toHaveCount(0);
@@ -666,6 +699,42 @@ test.describe('3D scene loader @dashboard', () => {
     expect(back.target).toEqual(home.target);
   });
 
+  // The cluster centers in what the cards leave free (#304, ADR 0014).
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 1024, height: 700 },
+  ]) {
+    test(`keeps the whole cluster clear of the open cards at ${String(viewport.width)}x${String(viewport.height)}`, async ({
+      page,
+    }) => {
+      const stage = await drawn(page, viewport);
+      // Opening the details alone slides the cluster toward the middle of what is left.
+      const before = await screenOf(page, 'component:etcd-control-plane');
+      const { distance } = await cameraOf(page);
+      await unfold(page, 'details');
+      await expect
+        .poll(async () => (await screenOf(page, 'component:etcd-control-plane')).x)
+        .toBeLessThan(before.x - 100);
+      expect((await cameraOf(page)).distance, 'a slide, not a zoom').toBeCloseTo(distance, 3);
+      // A command home works the view out again: every object stands left of the details, above the terminal.
+      await homeBesideCards(page);
+      const box = await stage.boundingBox();
+      const card = await details(page).boundingBox();
+      const dock = await page.locator('[data-dock]').boundingBox();
+      if (!box || !card || !dock) throw new Error('no box');
+      const keys = await stage
+        .locator('[data-cluster-map="wide"] [data-object]')
+        .evaluateAll((els) => els.map((el) => el.getAttribute('data-object') ?? ''));
+      const points = await Promise.all(keys.map((key) => screenOf(page, key)));
+      for (const [i, { x, y }] of points.entries()) {
+        expect(x, `${String(keys[i])} in from the left`).toBeGreaterThan(box.x);
+        expect(x, `${String(keys[i])} left of the details`).toBeLessThan(card.x);
+        expect(y, `${String(keys[i])} under the top bar`).toBeGreaterThan(box.y);
+        expect(y, `${String(keys[i])} above the terminal`).toBeLessThan(dock.y);
+      }
+    });
+  }
+
   /** Starts counting the frames on which the motion clock runs. */
   const countMotion = (page: Page) =>
     page.evaluate(() => {
@@ -684,7 +753,7 @@ test.describe('3D scene loader @dashboard', () => {
     // The config emulates reduced motion everywhere; this test needs the motion.
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     const stage = await drawn(page);
-    const home = await cameraOf(page);
+    const home = await homeAboveTerminal(page);
     await countMotion(page);
     await run(page, 'kubectl describe pod asktrace');
     await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
@@ -692,12 +761,16 @@ test.describe('3D scene loader @dashboard', () => {
     expect(await movingFrames(page)).toBeGreaterThan(5);
     const close = await cameraOf(page);
     // Closer in, at the same angle, looking at the pod.
-    expect(close.distance).toBeCloseTo(19, 1);
+    expect(close.distance).toBeCloseTo(19 / (await freeShare(page)), 1);
     expect(close.polar).toBeCloseTo(home.polar, 3);
     const pod = await screenOf(page, 'pod:asktrace');
     const box = await stage.locator('[data-scene3d] canvas').boundingBox();
     if (!box) throw new Error('no canvas');
-    expect(Math.abs(pod.x - (box.x + box.width / 2))).toBeLessThan(box.width * 0.1);
+    // In the middle of what the cards leave free: left of the details, above the terminal.
+    const right = (await details(page).boundingBox())?.x ?? box.x + box.width;
+    expect(Math.abs(pod.x - (box.x + right) / 2)).toBeLessThan(box.width * 0.05);
+    const dock = (await page.locator('[data-dock]').boundingBox())?.y ?? 0;
+    expect(Math.abs(pod.y - (box.y + dock) / 2)).toBeLessThan(box.height * 0.05);
     await page.keyboard.press('Escape');
     await arrived(page);
     const back = await cameraOf(page);
@@ -709,7 +782,7 @@ test.describe('3D scene loader @dashboard', () => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     const stage = await drawn(page, { width: 1024, height: 700 });
     const canvas = stage.locator('[data-scene3d] canvas');
-    const home = await cameraOf(page);
+    const home = { distance: await homeBesideCards(page) };
     const height = async () => (await canvas.boundingBox())?.height ?? 0;
     const before = await height();
     // Resized mid-glide: the glide still lands on the pod.
@@ -729,10 +802,11 @@ test.describe('3D scene loader @dashboard', () => {
     // The config's default, said here so the test reads on its own.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await drawn(page);
-    const home = await cameraOf(page);
+    const home = await homeAboveTerminal(page);
     await countMotion(page);
     await run(page, 'kubectl describe pod asktrace');
-    await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(19, 1);
+    const near = 19 / (await freeShare(page));
+    await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(near, 1);
     await page.keyboard.press('Escape');
     await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(home.distance, 3);
     expect(await movingFrames(page)).toBe(0);
@@ -1016,16 +1090,18 @@ test.describe('3D scene loader @dashboard', () => {
 
   test('brings a dragged camera home from the About chip, with nothing selected', async ({ page }) => {
     const stage = await drawn(page);
+    const about = page.getByRole('navigation', { name: 'Commands' }).getByRole('link', { name: /^About/ });
+    const start = (await cameraOf(page)).distance;
+    // The first press opens the details, and the home view stands further back to fit beside them.
+    await about.click();
+    await expect.poll(async () => (await cameraOf(page)).distance).toBeGreaterThan(start);
     const home = await cameraOf(page);
     const box = await stage.locator('[data-scene3d] canvas').boundingBox();
     if (!box) throw new Error('no canvas');
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.move(box.x + box.width / 3, box.y + box.height / 2);
     for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -400);
     await expect.poll(async () => (await cameraOf(page)).distance).toBeLessThan(home.distance);
-    await page
-      .getByRole('navigation', { name: 'Commands' })
-      .getByRole('link', { name: /^About/ })
-      .click();
+    await about.click();
     await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(home.distance, 3);
   });
 
@@ -1072,6 +1148,11 @@ test.describe('3D scene loader @dashboard', () => {
   test.describe('the pod room (#191)', () => {
     const roomOf = (page: Page) => page.evaluate(() => window.__scene3d?.room?.());
     const labels = (page: Page) => page.locator('[data-scene-labels] [data-label]:not([data-hidden])');
+    /** Where the room's view stands: the concept's 0, 10, 15, back from its target by the free height. */
+    const roomPosition = async (page: Page) => {
+      const share = await freeShare(page);
+      return [0, 1.3 + (10 - 1.3) / share, 15 / share].map((n) => Math.round(n * 10) / 10);
+    };
     const ROOM = {
       'room:container': 'kubectl describe pod asktrace',
       'room:configmap': 'kubectl get configmap asktrace-config -o yaml',
@@ -1092,7 +1173,7 @@ test.describe('3D scene loader @dashboard', () => {
       await expect.poll(() => roomOf(page)).toBe('asktrace');
       await arrived(page);
       const camera = await cameraOf(page);
-      expect(camera.position.map((n) => Math.round(n * 10) / 10)).toEqual([0, 10, 15]);
+      expect(camera.position.map((n) => Math.round(n * 10) / 10)).toEqual(await roomPosition(page));
       expect(camera.target.map((n) => Math.round(n * 10) / 10)).toEqual([0, 1.3, 0]);
       // No button inside, every object labelled, and the keyboard list is the room's.
       await expect(stage.getByRole('button', { name: /^Step inside/ })).toHaveCount(0);
@@ -1125,14 +1206,14 @@ test.describe('3D scene loader @dashboard', () => {
       await expect.poll(() => roomOf(page)).toBeUndefined();
       await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
       await arrived(page);
-      expect((await cameraOf(page)).distance).toBeCloseTo(19, 1);
+      expect((await cameraOf(page)).distance).toBeCloseTo(19 / (await freeShare(page)), 1);
       await expect(labels(page).filter({ hasText: 'northeastern' })).toHaveCount(1);
     });
 
     // The room's view refits to the box, one resize per page: on CI, WebKit has taken a second resize (back
     // from a tall box) without laying the page out again, so no resize reached the page (tests/e2e/CLAUDE.md).
-    /** The room's view at 1280x800 (its position and target, as the test above checks). */
-    const WIDE_ROOM = Math.hypot(10 - 1.3, 15);
+    /** The room's distance in a box wide enough for it (its position and target, as the test above checks). */
+    const wideRoom = async (page: Page) => Math.hypot(10 - 1.3, 15) / (await freeShare(page));
     /** Polls the camera's distance; a failure says which resizes and refits the page saw. */
     const roomDistance = (page: Page) => {
       const poll = expect.poll(async () => (await cameraOf(page)).distance);
@@ -1161,7 +1242,7 @@ test.describe('3D scene loader @dashboard', () => {
       await drawn(page);
       await enterRoom(page);
       const wide = (await cameraOf(page)).distance;
-      expect(wide).toBeCloseTo(WIDE_ROOM, 1);
+      expect(wide).toBeCloseTo(await wideRoom(page), 1);
       await page.setViewportSize({ width: 1024, height: 1366 });
       await roomDistance(page).above(wide + 2);
     });
@@ -1169,9 +1250,10 @@ test.describe('3D scene loader @dashboard', () => {
     test("brings the room's view back in when the box widens", async ({ page }) => {
       await drawn(page, { width: 1024, height: 1366 });
       await enterRoom(page);
-      expect((await cameraOf(page)).distance).toBeGreaterThan(WIDE_ROOM + 2);
+      expect((await cameraOf(page)).distance).toBeGreaterThan((await wideRoom(page)) + 2);
       await page.setViewportSize({ width: 1280, height: 800 });
-      await roomDistance(page).near(WIDE_ROOM);
+      await expect.poll(() => freeShare(page)).toBeLessThan(0.65);
+      await roomDistance(page).near(await wideRoom(page));
     });
 
     test('steps inside on a double click on a pod, not on a control plane component', async ({ page }) => {
@@ -1182,12 +1264,13 @@ test.describe('3D scene loader @dashboard', () => {
       await expect.poll(() => roomOf(page)).toBe('huskyhub');
       await run(page, 'exit');
       await expect.poll(() => roomOf(page)).toBeUndefined();
-      // A control plane component is no project pod: two clicks describe it twice.
+      // A control plane component is no project pod: it's described. (The first click moves the camera, so the
+      // second can land beside it.)
       await page.keyboard.press('Escape');
       await arrived(page);
       const etcd = await screenOf(page, 'component:etcd-control-plane');
       await page.mouse.dblclick(etcd.x, etcd.y);
-      await expect(echo(page, 'kubectl describe pod etcd-control-plane -n kube-system')).toHaveCount(2);
+      await expect(echo(page, 'kubectl describe pod etcd-control-plane -n kube-system')).not.toHaveCount(0);
       expect(await roomOf(page)).toBeUndefined();
     });
 
@@ -1197,7 +1280,7 @@ test.describe('3D scene loader @dashboard', () => {
       }) => {
         await page.emulateMedia({ reducedMotion: motion });
         await drawn(page);
-        const home = (await cameraOf(page)).distance;
+        const home = await homeBesideCards(page);
         await enterRoom(page);
         const before = await echo(page, 'kubectl cluster-info').count();
         await page
@@ -1207,7 +1290,7 @@ test.describe('3D scene loader @dashboard', () => {
         await expect(echo(page, 'kubectl cluster-info')).toHaveCount(before + 1);
         await arrived(page);
         expect(await roomOf(page)).toBe('asktrace');
-        expect((await cameraOf(page)).distance).toBeCloseTo(WIDE_ROOM, 1);
+        expect((await cameraOf(page)).distance).toBeCloseTo(await wideRoom(page), 1);
         await crumb(page, 'sohan-cluster').click();
         await expect.poll(() => roomOf(page)).toBeUndefined();
         await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(home, 1);
@@ -1216,7 +1299,7 @@ test.describe('3D scene loader @dashboard', () => {
 
     test('goes home when it leaves with nothing selected', async ({ page }) => {
       await drawn(page);
-      const home = (await cameraOf(page)).distance;
+      const home = await homeBesideCards(page);
       await enterRoom(page);
       // A list clears the selection, so leaving changes nothing the camera could follow.
       await run(page, 'kubectl get nodes');
@@ -1229,7 +1312,7 @@ test.describe('3D scene loader @dashboard', () => {
     test('goes home when the cluster crumb is pressed during the step in', async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       await drawn(page);
-      const home = (await cameraOf(page)).distance;
+      const home = await homeBesideCards(page);
       // The moment the crumbs show, while the camera still flies in: a Playwright click can come after it.
       const pressed = page.evaluate(
         () =>
@@ -1261,12 +1344,15 @@ test.describe('3D scene loader @dashboard', () => {
       await countMotion(page);
       await run(page, 'kubectl exec -it asktrace -- sh');
       await expect.poll(() => roomOf(page)).toBe('asktrace');
-      expect((await cameraOf(page)).position.map((n) => Math.round(n * 10) / 10)).toEqual([0, 10, 15]);
+      expect((await cameraOf(page)).position.map((n) => Math.round(n * 10) / 10)).toEqual(
+        await roomPosition(page),
+      );
       await run(page, 'kubectl get configmap asktrace-config -o yaml');
       await expect(echo(page, 'kubectl get configmap asktrace-config -o yaml')).toHaveCount(1);
       await run(page, 'exit');
       await expect.poll(() => roomOf(page)).toBeUndefined();
-      await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(19, 1);
+      const near = 19 / (await freeShare(page));
+      await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(near, 1);
       expect(await movingFrames(page)).toBe(0);
     });
 
@@ -1451,7 +1537,9 @@ test.describe('3D scene loader @dashboard', () => {
     const log = (page: Page) => page.getByRole('log', { name: 'Terminal output' });
     const skip = (page: Page) => page.getByRole('button', { name: 'Skip boot' });
     const closing = (page: Page) =>
-      log(page).getByText('Kubernetes control plane is running', { exact: true });
+      page
+        .locator('[role="log"][aria-label="Terminal output"]')
+        .getByText('Kubernetes control plane is running', { exact: true });
     const bootTime = (page: Page) => page.evaluate(() => window.__scene3d?.boot?.() ?? -1);
     /** The names in the watch's lines, oldest first. */
     const watched = async (page: Page) =>
@@ -1465,21 +1553,23 @@ test.describe('3D scene loader @dashboard', () => {
     });
 
     test('rises while the terminal watches the nodes, then prints cluster-info', async ({ page }) => {
-      const stage = await drawn(page);
+      await drawn(page);
+      await unfold(page, 'terminal');
       await expect(echo(page, 'kubectl get nodes --watch')).toBeVisible();
       await expect(skip(page)).toBeVisible();
       expect(await bootTime(page)).toBeLessThan(4);
-      // At the scene's bottom right, as the concept's, in mono.
-      const button = await skip(page).boundingBox();
-      const canvas = await stage.locator('[data-scene3d] canvas').boundingBox();
-      if (!button || !canvas) throw new Error('no box');
-      expect(canvas.x + canvas.width - (button.x + button.width)).toBeCloseTo(14, 0);
-      expect(canvas.y + canvas.height - (button.y + button.height)).toBeCloseTo(12, 0);
-      expect(await skip(page).evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/mono/i);
       expect(await packetsOf(page)).toMatchObject({ heartbeats: 0 });
+      // Above the terminal, on the row of Show details and to its left.
+      const button = await skip(page).boundingBox();
+      const show = await page.getByRole('button', { name: 'Show details', exact: true }).boundingBox();
+      const dock = await page.locator('[data-dock]').boundingBox();
+      if (!button || !show || !dock) throw new Error('no box');
+      expect(show.x - (button.x + button.width)).toBeCloseTo(8, 0);
+      expect(button.y).toBeCloseTo(show.y, 0);
+      expect(dock.y - (button.y + button.height)).toBeCloseTo(12, 0);
       // The page's first entry is a cluster-info too; the boot's is the last.
       await expect(echo(page, 'kubectl cluster-info').last()).toBeVisible({ timeout: 5000 });
-      await expect(closing(page)).toBeVisible();
+      await expect(closing(page)).toBeAttached();
       await expect(
         log(page).getByText('Try a chip below, or double-click a pod to step inside it'),
       ).toBeVisible();
@@ -1490,7 +1580,9 @@ test.describe('3D scene loader @dashboard', () => {
     });
 
     test('adds one watch line every 400ms, keeping the last five', async ({ page }) => {
-      await drawnOnPausedClock(page);
+      // The scene fills the window, and this test draws many frames in software: a small one keeps it quick.
+      await drawnOnPausedClock(page, { width: 900, height: 600 });
+      await unfold(page, 'terminal');
       await expect(echo(page, 'kubectl get nodes --watch')).toBeVisible();
       // Time moves in 50ms steps, and each new line's arrival is noted (the terminal draws on the clock
       // too, a little after each tick). Only these steps move time, so the scene's frames (drawn in
@@ -1532,7 +1624,7 @@ test.describe('3D scene loader @dashboard', () => {
       // The rest of the watch, then the closing lines take its place.
       await page.clock.runFor(400 * 8);
       await page.clock.resume();
-      await expect(closing(page)).toBeVisible();
+      await expect(closing(page)).toBeAttached();
     });
 
     test('skips with the Skip boot button, and keyboard focus moves to the object list', async ({ page }) => {
@@ -1540,7 +1632,7 @@ test.describe('3D scene loader @dashboard', () => {
       await skip(page).focus();
       await page.keyboard.press('Enter');
       await expect(skip(page)).toHaveCount(0);
-      await expect(closing(page)).toBeVisible();
+      await expect(closing(page)).toBeAttached();
       // The scene finishes rising on its next frame, which on a slow runner comes after the closing lines.
       await expect.poll(() => bootTime(page)).toBe(4);
       await expect(
@@ -1554,7 +1646,7 @@ test.describe('3D scene loader @dashboard', () => {
       await drawnOnPausedClock(page);
       await skip(page).click();
       await page.clock.resume();
-      await expect(closing(page)).toBeVisible();
+      await expect(closing(page)).toBeAttached();
       const list = page.getByRole('toolbar', { name: 'Scene objects' });
       expect(await list.evaluate((el) => el.contains(document.activeElement))).toBe(false);
       expect((await sceneState(page))?.focused).toBeUndefined();
@@ -1568,7 +1660,7 @@ test.describe('3D scene loader @dashboard', () => {
       await page.mouse.down();
       await page.mouse.up();
       await expect(skip(page)).toHaveCount(0);
-      await expect(closing(page)).toBeVisible();
+      await expect(closing(page)).toBeAttached();
       await expect.poll(() => bootTime(page)).toBe(4);
     });
 
@@ -1585,7 +1677,7 @@ test.describe('3D scene loader @dashboard', () => {
 
     test('runs once a session: a reload shows the page at once', async ({ page }) => {
       await drawn(page);
-      await expect(echo(page, 'kubectl get nodes --watch')).toBeVisible();
+      await expect(echo(page, 'kubectl get nodes --watch')).toBeAttached();
       await page.reload();
       await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute(
         'data-scene3d',
@@ -1606,7 +1698,7 @@ test.describe('3D scene loader @dashboard', () => {
 
     test('does not boot with a ?run= link', async ({ page }) => {
       await drawn(page, undefined, './?run=kubectl+get+pods');
-      await expect(echo(page, 'kubectl get pods')).toBeVisible();
+      await expect(echo(page, 'kubectl get pods')).toBeAttached();
       await expect(skip(page)).toHaveCount(0);
       await expect(echo(page, 'kubectl get nodes --watch')).toHaveCount(0);
       expect(await bootTime(page)).toBe(4);
@@ -1626,7 +1718,8 @@ test.describe('3D scene loader @dashboard', () => {
       await page.mouse.click(box.x + 8, box.y + box.height / 2);
       await expect(skip(page)).toHaveCount(0);
       await expect.poll(() => bootTime(page)).toBe(4);
-      await expect(echo(page, 'kubectl cluster-info')).toHaveCount(0);
+      // Only the page's own first entry: the boot prints nothing on a phone.
+      await expect(echo(page, 'kubectl cluster-info')).toHaveCount(1);
     });
   });
 

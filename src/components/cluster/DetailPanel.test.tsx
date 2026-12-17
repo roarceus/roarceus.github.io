@@ -5,16 +5,17 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { actAsync } from '@/components/terminal/test-utils';
-import { DESK_QUERY } from '@/components/ui/useDesk';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import { panelView, type PanelView } from '@/lib/commands/panel';
 import type { PanelTarget } from '@/lib/commands/types';
 import { chaosSteps } from '@/lib/game/steps';
 import { play, resetGame } from '@/lib/state/game';
-import { $panel, $panelOpen } from '@/lib/state/panel';
+import { $panel, $panelOpen, closePanel } from '@/lib/state/panel';
 import { printToTerminal, runCommand, seedTerminal, setRunContext } from '@/lib/state/run';
+import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 import { $terminal } from '@/lib/state/terminal';
+import { DESK_QUERY } from '@/lib/utils/screen';
 
 import { DetailPanel } from './DetailPanel';
 
@@ -45,7 +46,8 @@ beforeEach(() => {
   $terminal.set({ entries: [], history: [], announcement: '' });
   $panel.set(undefined);
   $snapshot.set({ status: 'ready', data: SNAPSHOT });
-  $panelOpen.set(false);
+  // Open, as after a first selection; the folding tests start folded.
+  $panelOpen.set(true);
   media({ desk: true });
 });
 
@@ -460,11 +462,90 @@ describe('DetailPanel', () => {
     });
   });
 
+  describe('folding on the desk', () => {
+    beforeEach(() => {
+      $panelOpen.set(false);
+      $selection.set(undefined);
+    });
+    afterEach(() => {
+      document.body.replaceChildren();
+    });
+
+    const card = () => document.querySelector<HTMLElement>('[data-details]');
+    const showButton = () => screen.getByRole('button', { name: 'Show details' });
+    const hideButton = () => screen.getByRole('button', { name: 'Hide' });
+
+    it('starts folded, hidden and not only out of sight, with a button that says so', () => {
+      setup();
+      expect(card()?.hidden).toBe(true);
+      expect(showButton().getAttribute('aria-expanded')).toBe('false');
+      expect(showButton().getAttribute('aria-controls')).toBe(card()?.id);
+      expect(renderToString(<DetailPanel initial={INITIAL} base={BASE} />)).toMatch(
+        /<section[^>]* hidden=""/,
+      );
+    });
+
+    it('unfolds and folds with its buttons, and focus goes from one to the other', () => {
+      setup();
+      showButton().focus();
+      fireEvent.click(showButton());
+      expect(card()?.hidden).toBe(false);
+      expect(screen.queryByRole('button', { name: 'Show details' })).toBeNull();
+      expect(hideButton().getAttribute('aria-expanded')).toBe('true');
+      expect(hideButton().getAttribute('aria-controls')).toBe(card()?.id);
+      expect(document.activeElement).toBe(hideButton());
+      fireEvent.click(hideButton());
+      expect(card()?.hidden).toBe(true);
+      expect(document.activeElement).toBe(showButton());
+    });
+
+    it('opens for a selection without taking focus', async () => {
+      setup();
+      const prompt = document.body.appendChild(document.createElement('input'));
+      prompt.focus();
+      await run('kubectl describe pod asktrace');
+      expect(screen.getByRole('heading', { name: 'askTRACE' })).toBeTruthy();
+      expect(document.activeElement).toBe(prompt);
+    });
+
+    it('keeps the selection and its view on Hide', async () => {
+      setup();
+      await run('kubectl describe pod asktrace');
+      fireEvent.click(hideButton());
+      expect($selection.get()).toEqual({ kind: 'pod', name: 'asktrace' });
+      fireEvent.click(showButton());
+      expect(screen.getByRole('heading', { name: 'askTRACE' })).toBeTruthy();
+    });
+
+    it('keeps focus when something else closes it around the focused control', async () => {
+      setup();
+      await run('kubectl describe pod asktrace');
+      screen.getAllByRole('link')[0]?.focus();
+      act(() => {
+        closePanel();
+      });
+      expect(document.activeElement).toBe(showButton());
+    });
+
+    it('measures its pages again when it opens', () => {
+      setup();
+      const box = screen.getByTestId('panel-pages');
+      size(box, 100);
+      fireEvent.click(showButton());
+      expect(screen.queryByText('1 / 3')).toBeNull();
+      fireEvent.click(hideButton());
+      size(box, 250);
+      fireEvent.click(showButton());
+      expect(screen.getByText('1 / 3')).toBeTruthy();
+    });
+  });
+
   describe('on phones, in its window', () => {
     let opener: HTMLButtonElement;
 
     beforeEach(() => {
       media({ desk: false });
+      $panelOpen.set(false);
       opener = document.createElement('button');
       const heading = document.createElement('h1');
       heading.id = 'cluster-heading';
@@ -513,19 +594,28 @@ describe('DetailPanel', () => {
       expect(document.activeElement).not.toBe(details());
     });
 
-    it('pages long details', () => {
+    it('pages long details', async () => {
       setup();
       size(screen.getByTestId('panel-pages'), 250);
-      select('pod', 'asktrace');
+      await run('kubectl describe pod asktrace');
       expect(screen.getByText('1 / 3')).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Next' }));
       expect(screen.getByText('2 / 3')).toBeTruthy();
     });
 
+    it('clears the selection on Close, and has no Show or Hide button', async () => {
+      setup();
+      await run('kubectl describe pod asktrace');
+      expect(screen.queryByRole('button', { name: 'Hide' })).toBeNull();
+      close();
+      expect($selection.get()).toBeUndefined();
+      expect(screen.queryByRole('button', { name: 'Show details' })).toBeNull();
+    });
+
     it('keeps the about view until a command runs, then shows the latest result', async () => {
       seedTerminal('kubectl cluster-info', { kind: 'lines', about: true, lines: [{ text: 'seeded' }] });
       setup();
-      expect(screen.getByRole('heading', { name: 'Sohan Patil' })).toBeTruthy();
+      expect(screen.getByRole('heading', { name: 'Sohan Patil', hidden: true })).toBeTruthy();
       await run('kubectl get componentstatuses');
       expect(screen.getByText('$ kubectl get componentstatuses')).toBeTruthy();
       expect(screen.getByRole('table', { name: 'kubectl get componentstatuses' })).toBeTruthy();

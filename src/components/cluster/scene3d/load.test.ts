@@ -2,11 +2,11 @@
 import { createElement, useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { DESK_QUERY } from '@/components/ui/useDesk';
 import { $sceneMode } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 import { $terminal } from '@/lib/state/terminal';
+import { DESK_QUERY } from '@/lib/utils/screen';
 
 import { canUse3d, mountScene, NOTICE, startScene3d, startScene3dWithHook } from './load';
 

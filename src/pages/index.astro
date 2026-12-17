@@ -1,9 +1,8 @@
 ---
 // `/` (SPEC §4, design doc §4.6): the cluster dashboard (live from v0.5.0, ADR 0009).
-// - From 900px wide (the `desk` variant, ADR 0008): one screen, no page scroll, the concept's grid
-//   (inventory §8): the scene beside a 360px panel, the terminal full width underneath; the footer becomes a status
-//   line under the panel. The panes form one full-bleed grid split by 1px lines (#141): no gaps, no
-//   rounded corners, no outer padding. The name and role move into the top bar, as in the concept.
+// - From 900px wide (the `desk` variant, ADR 0008): one screen, no page scroll. The scene fills everything under
+//   the top bar, and two cards float over it (ADR 0014): the details at the right, folded until something is
+//   selected, and the terminal along the bottom. The name and role sit in the top bar.
 // - Every other screen (the `phone` variant): the map full screen, my name over it, and a row of buttons, with
 //   no page scroll. The panel is a window over the map, closed until something is tapped.
 import ClusterStage from '@/components/cluster/ClusterStage.astro';
@@ -39,24 +38,18 @@ const panel = panelView(terminal.snapshot, undefined);
     </p>
   </div>
   <main id="main" class="flex flex-col">
-    <div class="grid min-h-0 flex-1 grid-cols-1 desk:grid-cols-[minmax(0,1fr)_22.5rem] desk:grid-rows-[minmax(0,1fr)_auto] phone:grid-rows-[minmax(0,1fr)_auto]">
+    <!-- On desk the scene covers both rows; the terminal's height sets the second, so the details and the scene's
+         own buttons stay above it. With the details open the first row keeps room for them, and a short window
+         scrolls (WCAG 1.4.10). -->
+    <div class="grid min-h-0 flex-1 grid-cols-1 desk:grid-rows-[minmax(0,1fr)_auto] desk:has-[[data-details]:not([hidden])]:grid-rows-[minmax(17rem,1fr)_auto] phone:grid-rows-[minmax(0,1fr)_auto]">
       <ClusterStage
         snapshot={terminal.snapshot}
         person={profile}
-        class="desk:col-start-1 desk:row-start-1 phone:col-start-1 phone:row-start-1"
+        class="desk:col-start-1 desk:row-span-2 desk:row-start-1 phone:col-start-1 phone:row-start-1"
       />
-      <!-- On desk the panel sits beside the scene, above the full-width terminal (the concept's grid). On
-           phones it is a window in the map's own cell. -->
-      <div
-        data-panel-column
-        class:list={[
-          'desk:col-start-2 desk:row-start-1 desk:flex desk:min-h-0 desk:flex-col desk:border-l desk:border-border phone:contents',
-          !panel && 'hidden',
-        ]}
-      >
-        {panel && <DetailPanel view={panel} />}
-      </div>
-      <div class="min-w-0 desk:col-span-2 desk:col-start-1 desk:row-start-2">
+      <!-- Its button and its card are items of this grid. On phones the card is a window in the map's own cell. -->
+      {panel && <DetailPanel view={panel} />}
+      <div data-dock class="min-w-0 desk:z-dock desk:col-start-1 desk:row-start-2 desk:mx-6 desk:mb-4.5">
         <TerminalDock snapshot={terminal.snapshot} snapshotHref={snapshotHref} />
       </div>
     </div>
