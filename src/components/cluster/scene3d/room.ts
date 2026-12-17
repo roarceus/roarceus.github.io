@@ -42,7 +42,7 @@ export type RoomPalette = Pick<
   | 'pending'
   | 'cfg'
   | 'sec'
-  | 'edgeSelected'
+  | 'packet'
   | 'events'
   | 'link'
   | 'roomFloor'
@@ -95,7 +95,7 @@ export function buildRoom(slug: string, phase: PodPhase, palette: RoomPalette, s
     container: [() => new BoxGeometry(ROOM.container, ROOM.container, ROOM.container), container],
     configmap: [() => new BoxGeometry(1.8, 0.25, 2.3), palette.cfg],
     secret: [() => new BoxGeometry(1.4, 1.4, 1.4), palette.sec],
-    service: [() => new TorusGeometry(0.9, 0.22, 10, 6), palette.edgeSelected],
+    service: [() => new TorusGeometry(0.9, 0.22, 10, 6), palette.packet],
     events: [() => new CylinderGeometry(0.8, 0.8, 0.9, 6), palette.events],
   };
   const link = own(new LineDashedMaterial({ color: palette.link, dashSize: 0.3, gapSize: 0.25 }));

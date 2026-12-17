@@ -277,7 +277,7 @@ function listRows(view: PanelView, base: string) {
               <span>{item.name}</span>
               <span aria-hidden="true" className="h-2 overflow-hidden rounded-xs bg-surface-2">
                 <span
-                  className="block h-full bg-accent"
+                  className="block h-full bg-cfg"
                   style={{ width: `${String((item.level ?? 0) * 20)}%` }}
                 />
               </span>

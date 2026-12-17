@@ -172,4 +172,15 @@ describe('Labels', () => {
       expect(x).toBeLessThanOrEqual(400 - 160);
     });
   });
+
+  it('keeps orange text for the selection: control plane and Service labels use none (ADR 0014)', () => {
+    const items: LabelItem[] = [
+      { key: 'component:etcd', text: 'etcd', tone: 'component', rank: 1, phase: undefined },
+      { key: 'room:service', text: 'Service asktrace', tone: 'svc', rank: 1, phase: undefined },
+    ];
+    const { container } = render(<Labels items={items} ref={createRef<LabelsHandle>()} />);
+    const labels = [...container.querySelectorAll('[data-label]')];
+    expect(labels).toHaveLength(2);
+    for (const label of labels) expect(label.classList).not.toContain('text-accent-soft');
+  });
 });

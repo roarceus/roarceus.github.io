@@ -447,21 +447,21 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
   }
   .node[data-selected] .platform {
     fill: var(--scene-platform-selected);
-    stroke: var(--accent-soft);
+    stroke: var(--scene-edge-selected);
     stroke-width: 0.16;
   }
   .component .shape {
-    fill: var(--accent);
-    stroke: var(--accent-soft);
+    fill: var(--scene-component);
+    stroke: var(--scene-packet);
     stroke-width: 0.08;
   }
   .component .shape.ring {
     fill: none;
-    stroke: var(--accent-soft);
+    stroke: var(--scene-packet);
     stroke-width: 0.24;
   }
   .marker .shape {
-    fill: var(--status-pending);
+    fill: var(--gold);
   }
   /* Colors follow `data-phase`, which map-sync changes as the game plays (#238); `--size` is the
      game's size target, eased as the concept eases its pods. */
@@ -575,7 +575,7 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
   }
   .service .shape.ring {
     fill: none;
-    stroke: var(--scene-edge-selected);
+    stroke: var(--scene-packet);
     stroke-width: 0.3;
   }
   .events .shape {
@@ -607,7 +607,7 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
     display: inline;
   }
   .cluster-map a[data-selected] .shape {
-    stroke: var(--accent-soft);
+    stroke: var(--scene-edge-selected);
     stroke-width: 0.16;
   }
   .cluster-map a:focus-visible .shape,

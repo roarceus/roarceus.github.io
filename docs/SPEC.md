@@ -3,9 +3,9 @@
 My portfolio (I'm **Sohan Patil**, software engineer: DevOps / cloud / full stack).
 Theme: an interactive Kubernetes cluster. Visitors explore my career with `kubectl`-style
 commands or by clicking a live 3D cluster ([ADR 0005](adr/0005-3d-cluster-one-screen.md)). A plain, recruiter-friendly view is always one click away.
-The cluster view's look and behavior come from the concept, `docs/concepts/cluster-3d-concept.html`
-([ADR 0007](adr/0007-concept-is-the-design.md)); where this spec and the concept differ, the concept wins
-except for the ADR's listed exceptions. Changes to this spec are logged at the end (Changelog).
+The cluster view's look comes from the harbor concept, `docs/concepts/harbor-concept.html`
+([ADR 0014](adr/0014-the-harbor-is-the-design.md)); where this spec and the concept differ in look or layout, the
+concept wins except for the ADR's rules. Stage 8 builds it one task at a time. Changes to this spec are logged at the end (Changelog).
 
 This document is the source of truth. If something here conflicts with a quick instruction in chat,
 ask before deviating. Record any significant deviation as an ADR in `docs/adr/`.
@@ -214,41 +214,49 @@ Mobile is a first-class target, not an afterthought. Build mobile-first and scal
 
 ## 5. Design system
 
-**The concept is the design** ([ADR 0007](adr/0007-concept-is-the-design.md)). Its colors, type, sizes, and
-proportions are the spec; the [gap audit](plans/concept-gap-audit.md) lists the few values we change to pass
-WCAG AA and why. Dark only. A real tool look (think Lens, Grafana, k9s), not hacker-movie neon.
+**The harbor is the design** ([ADR 0014](adr/0014-the-harbor-is-the-design.md)). Its concept,
+`docs/concepts/harbor-concept.html`, sets the colors, type, sizes, and proportions; the
+[harbor gap audit](plans/harbor-gap-audit.md) lists what differs from the site, and which Stage 8 task closes it.
+Dark only, always dusk: deep sea blue-greens with one warm accent.
 
 **The UI is the tool, the cluster is the game** ([ADR 0002](adr/0002-design-direction-tool-and-game.md)).
-The chrome (top bar, panel, terminal, plain view, forms, content pages) has no glow and no gradients.
-Flair lives only in the scene (`src/components/cluster/`): motion, 3D, packets, and
-game mechanics, using the `--scene-*` tokens, and a test keeps those out of everything else.
+The chrome (top bar, panel, terminal, plain view, forms, content pages) has no glow and no gradients,
+except the shade behind the floating header (ADR 0014, from Task 3). Flair lives only in the scene (`src/components/cluster/`): motion, 3D, packets,
+and game mechanics, using the `--scene-*` tokens, and a test keeps those out of everything else.
 
-**Palette** (the concept's `:root`; our token names; every text pair passes AA):
+**Palette** (the concept's `:root`; our token names; every text and control pair passes AA):
 
 | Token | Concept name | Value | Use |
 |---|---|---|---|
-| `--bg` | `--bg` | `#0A0E14` | Page background, inputs |
-| `--surface-1` | `--surface` | `#111823` | Panel, terminal, top bar |
-| `--surface-2` | `--surface-2` | `#162030` | Hover, floating label |
-| `--border` | `--line` | `#243145` | Hairlines between areas |
-| `--border-strong` | `--line-2` | `#33435C` | Button and chip outlines (inputs use `#606C80`, AA) |
-| `--text` | `--text` | `#E7EDF5` | Primary text |
-| `--text-muted` | `--muted` | `#97A5B8` | Secondary text, echo lines |
-| `--accent` | `--accent` | `#3D7BFF` | Mark, bars, borders (primary button fill `#3870E8`, AA) |
-| `--accent-soft` | `--accent-soft` | `#8FB3FF` | Links, row buttons, prompt, focus ring |
-| `--status-running` | `--ok` | `#3FB950` | Running, success |
-| `--status-pending` | `--warn` | `#E3A12F` | Creating, Pending, hints |
-| `--status-failed` | `--bad` | `#F2554B` | CrashLoopBackOff, Terminating, errors |
-| `--status-completed` | `--done` | `#9AABC3` | Completed |
-| `--cfg` | `--cfg` | `#2FBF8F` | ConfigMaps, skill selectors |
-| `--sec` | `--sec` | `#A594F9` | Secrets, decoded text |
-| `--gold` | `--gold` | `#D9B85C` | Certificates and awards |
+| `--bg` | `--bg` | `#07131B` | Page background, inputs |
+| `--surface-1` | none | `#0D1F28` | Panel, terminal, top bar |
+| `--surface-2` | `--lift` | `#13303C` | Hover, floating label |
+| `--chip` | none | `#12262F` | Command chip fill (from Task 3) |
+| `--card` | `--card` | `rgb(7 19 27 / 94%)` | Cards that float over the scene (from Task 2) |
+| `--border` | `--line` | `#2B4C59` | Hairlines between areas |
+| `--border-strong` | `--line-2` | `#5D8290` | Button and chip outlines |
+| `--border-input` | none | `#60808C` | Input edges |
+| `--text` | `--text` | `#EEF5F6` | Primary text |
+| `--text-muted` | `--muted` | `#A9BFC6` | Secondary text, echo lines |
+| `--accent`, `--primary` | `--accent` | `#FF8A4C` | The selection, the main button (hover `#FF9D68`) |
+| `--on-accent` | `--on-accent` | `#1F0D04` | Text on the main button |
+| `--accent-soft` | `--link` | `#FFB48F` | Links, row buttons, prompt, focus ring |
+| `--accent-fill` | none | `#3A2012` | The current section's chip |
+| `--status-running` | `--ok` | `#62D977` | Running, success |
+| `--status-pending` | `--warn` | `#F2C14B` | Creating, Pending, hints |
+| `--status-failed` | `--bad` | `#FF8078` | CrashLoopBackOff, Terminating, errors |
+| `--status-completed` | `--done` | `#A9C4E6` | Completed |
+| `--cfg` | `--cfg` | `#55D3A8` | ConfigMaps, skill selectors and bars |
+| `--sec` | `--sec` | `#BBAEFF` | Secrets, decoded text |
+| `--gold` | `--gold` | `#EBCB6D` | Certificates and awards |
+| `--scene-packet` | `--req` | `#9FDCFF` | Requests, Services, control plane outlines |
 
-AA fixes have their own tokens, so the concept values above stay exact: `--border-input` `#606C80`
-(input edges), `--primary` `#3870E8` with `--primary-hover` `#2F6AEA` (primary button fills, white
-text). Pills: ok `--status-running-pill` `#7FE29D` on `--status-running-soft` `#11301C`, bad
-`--status-failed-pill` `#FF9A92` on `--status-failed-soft` `#3A1414`. Scene colors (`--scene-*`): the
-[behavior inventory](plans/concept-behavior-inventory.md) §4.
+Pills and alerts put the status color on its own dark fill: running `#10301F`, pending `#2E2610`, failed `#3A1A1A`,
+completed `#182A36`. The other scene colors are in `src/styles/tokens.css`.
+
+**Orange is the visitor: the ship, the selection, and the main button** (links and focus rings use its soft shade).
+**Red, yellow, and green mean health:** pod status, the green kubelet heartbeats, and the amber edge of a cordoned
+node. Awards are gold.
 
 **Status colors are the site's state language.** Use them consistently: project status, cluster health,
 chaos, form validation.
@@ -755,3 +763,5 @@ effects (off by default).
   concept), section 8 (the concept's game commands), section 9 (the concept's boot), the phone and
   responsive rules in section 4 (the concept's stack replaces plain-first phones and the bottom sheet),
   and the Stage 4 to 6 scope in section 11.
+- **2026-12-16** ([ADR 0014](adr/0014-the-harbor-is-the-design.md)): the harbor concept became the design. Section 5
+  has its palette and color rules. Sections 4, 7, and 9 follow with the Stage 8 tasks that change them.

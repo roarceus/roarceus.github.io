@@ -180,14 +180,15 @@ describe('connectScene selection', () => {
     expect(hex(lineOf(node('oldco')).color)).toBe(EDGE_SELECTED);
   });
 
-  it("lights a component with the concept's selected glow and a marker with the accent", () => {
+  it('fills a selected component and a selected marker with orange', () => {
     const { selection, mesh, materials } = setup();
     selection.set({ kind: 'component', name: 'etcd' });
-    expect(hex(bodyOf(mesh('components', 'etcd')).emissive)).toBe(COMPONENT_SELECTED);
+    // A fill, not a glow: orange light on teal adds up to pink, and on gold to cream.
+    expect(hex(bodyOf(mesh('components', 'etcd')).color)).toBe(COMPONENT_SELECTED);
     expect(bodyOf(mesh('markers', 'certificate:cka'))).toBe(materials.glow);
     selection.set({ kind: 'certificate', name: 'cka' });
     expect(bodyOf(mesh('components', 'etcd'))).toBe(materials.glow);
-    expect(hex(bodyOf(mesh('markers', 'certificate:cka')).emissive)).toBe(ACCENT);
+    expect(hex(bodyOf(mesh('markers', 'certificate:cka')).color)).toBe(COMPONENT_SELECTED);
   });
 
   it('highlights nothing for home, contact, or an unknown name', () => {
@@ -310,11 +311,11 @@ describe('connectScene focus', () => {
     expect(hex(lineOf(node('acme')).color)).toBe(ACCENT);
   });
 
-  it('gives components and markers a softer glow than the selection', () => {
+  it('gives focused components and markers a soft glow in their own color', () => {
     const { mesh, link, selection } = setup();
     link.focus('component:etcd');
     const focused = bodyOf(mesh('components', 'etcd'));
-    expect(hex(focused.emissive)).toBe(ACCENT);
+    expect(hex(focused.emissive)).toBe(hex(focused.color));
     selection.set({ kind: 'component', name: 'etcd' });
     expect(bodyOf(mesh('components', 'etcd')).emissiveIntensity).toBeGreaterThan(focused.emissiveIntensity);
   });

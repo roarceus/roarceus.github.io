@@ -26,8 +26,6 @@
   --color-status-pending-soft: var(--status-pending-soft);
   --color-status-failed-soft: var(--status-failed-soft);
   --color-status-completed-soft: var(--status-completed-soft);
-  --color-status-running-pill: var(--status-running-pill);
-  --color-status-failed-pill: var(--status-failed-pill);
   --color-cfg: var(--cfg);
   --color-sec: var(--sec);
   --color-gold: var(--gold);

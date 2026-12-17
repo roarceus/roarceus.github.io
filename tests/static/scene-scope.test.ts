@@ -71,7 +71,7 @@ describe('scene scope (ADR 0002)', () => {
 
   it('allows resets and the scene folders', () => {
     expect(findSceneLeaks('src/styles/global.css', 'box-shadow: none !important;')).toEqual([]);
-    expect(findSceneLeaks('src/components/cluster/Pod.tsx', 'var(--scene-glow-running)')).toEqual([]);
+    expect(findSceneLeaks('src/components/cluster/Pod.tsx', 'var(--scene-packet)')).toEqual([]);
     expect(findSceneLeaks('src/components/game/Chaos.tsx', 'text-shadow: 0 0 4px red;')).toEqual([]);
     expect(findSceneLeaks('src/pages/fixtures/og/[...card].astro', 'fill-(--scene-gold)')).toEqual([]);
   });

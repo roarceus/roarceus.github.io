@@ -24,5 +24,5 @@ export const site = {
   },
   locale: 'en',
   /** Browser UI color; must match the --bg token (meta tags can't read CSS variables). */
-  themeColor: '#0a0e14',
+  themeColor: '#07131b',
 } as const;

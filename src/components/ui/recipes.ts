@@ -33,7 +33,7 @@ const BUTTON_SIZES = {
 } as const;
 
 const BUTTON_VARIANTS = {
-  // --primary, not --accent: white on --accent is 3.84:1 (gap audit §6). Hover darkens, as the concept.
+  // Dark text on orange. Hover lightens, as in the concept.
   primary: 'bg-primary text-on-accent hover:bg-primary-hover',
   secondary: 'border border-border-strong text-text hover:border-accent-soft hover:text-accent-soft',
   ghost: 'text-text hover:text-accent-soft',
@@ -45,7 +45,7 @@ export function button(variant: ButtonVariant, size: keyof typeof BUTTON_SIZES =
   return `${BUTTON_BASE} ${BUTTON_SIZES[size]} ${BUTTON_VARIANTS[variant]}`;
 }
 
-/** Text input edge: an input is identified by its boundary, so it needs 3:1 (gap audit §6). */
+/** Text input edge: an input is identified by its boundary, so it needs 3:1. */
 export const inputBorder = 'border border-border-input';
 
 /** Command chip: runs (or, until Stage 3, links to) a kubectl command. */
@@ -89,11 +89,11 @@ export const STATUS_LABELS: Record<Status, string> = {
 };
 
 export const STATUS_LOOK: Record<Status, { shape: StatusShape; color: string; fill: string }> = {
-  running: { shape: 'filled', color: 'text-status-running-pill', fill: 'bg-status-running-soft' },
-  issued: { shape: 'filled', color: 'text-status-running-pill', fill: 'bg-status-running-soft' },
+  running: { shape: 'filled', color: 'text-status-running', fill: 'bg-status-running-soft' },
+  issued: { shape: 'filled', color: 'text-status-running', fill: 'bg-status-running-soft' },
   pending: { shape: 'half', color: 'text-status-pending', fill: 'bg-status-pending-soft' },
   'in-progress': { shape: 'half', color: 'text-status-pending', fill: 'bg-status-pending-soft' },
-  failed: { shape: 'cross', color: 'text-status-failed-pill', fill: 'bg-status-failed-soft' },
+  failed: { shape: 'cross', color: 'text-status-failed', fill: 'bg-status-failed-soft' },
   completed: { shape: 'ring', color: 'text-status-completed', fill: 'bg-status-completed-soft' },
 };
 

@@ -15,13 +15,13 @@ import {
 const classes = (recipe: string): string[] => recipe.split(/\s+/).filter(Boolean);
 
 describe('ui recipes', () => {
-  it('fills primary buttons with --primary, not --accent (white on --accent fails AA)', () => {
+  it('fills primary buttons with --primary, with its dark text', () => {
     const primary = classes(button('primary'));
     expect(primary).toEqual(expect.arrayContaining(['bg-primary', 'text-on-accent']));
     expect(primary).not.toContain('bg-accent');
   });
 
-  it('darkens the primary fill on hover, as the concept does', () => {
+  it('lightens the primary fill on hover, as the concept does', () => {
     const primary = classes(button('primary'));
     expect(primary.filter((c) => c.startsWith('hover:bg-'))).toEqual(['hover:bg-primary-hover']);
   });
@@ -30,10 +30,10 @@ describe('ui recipes', () => {
     expect(classes(inputBorder)).toEqual(['border', 'border-border-input']);
   });
 
-  it('sets pills in mono 500, with the concept pill text on running and failed', () => {
+  it('sets pills in mono 500, with the status color as pill text', () => {
     expect(classes(STATUS_PILL)).toEqual(expect.arrayContaining(['font-mono', 'font-medium', 'text-xs']));
-    expect(STATUS_LOOK.running.color).toBe('text-status-running-pill');
-    expect(STATUS_LOOK.failed.color).toBe('text-status-failed-pill');
+    expect(STATUS_LOOK.running.color).toBe('text-status-running');
+    expect(STATUS_LOOK.failed.color).toBe('text-status-failed');
   });
 
   it('outlines secondary buttons with the concept control border', () => {
