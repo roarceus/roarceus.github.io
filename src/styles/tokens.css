@@ -1,58 +1,58 @@
 /*
- * Design tokens (SPEC §5, ADR 0002, ADR 0007). Dark only. Components use these variables (or the
- * Tailwind theme mapped from them in global.css), never raw hex values. Values are the concept's
- * (docs/concepts/cluster-3d-concept.html) under our names; where a concept value fails WCAG AA, a
- * separate token carries the smallest fix (gap audit §6). src/styles/tokens.test.ts pins the
- * concept values and checks every text and control pairing.
+ * Design tokens (SPEC §5, ADR 0002, ADR 0014). Dark only. Components use these variables (or the
+ * Tailwind theme mapped from them in global.css), never raw hex values. Values are the harbor
+ * concept's (docs/concepts/harbor-concept.html) under our names, listed in the harbor gap audit §1.
+ * src/styles/tokens.test.ts pins them and checks every text and control pairing.
+ *
+ * Orange is the visitor, the selection, and the main button. Red, yellow, and green are pod status.
  */
 :root {
   color-scheme: dark;
 
   /* Surfaces */
-  --bg: #0a0e14;
-  --surface-1: #111823;
-  --surface-2: #162030;
+  --bg: #07131b;
+  --surface-1: #0d1f28;
+  --surface-2: #13303c;
+  /* Command chips, and the see-through cards that float over the scene. */
+  --chip: #12262f;
+  --card: rgb(7 19 27 / 94%);
   /* Decorative hairlines (dividers, panel edges). */
-  --border: #243145;
-  /* Edges of controls identified by their text (buttons, chips, labels): the concept's --line-2. */
-  --border-strong: #33435c;
-  /* Edges of inputs, which their boundary identifies: 3:1 on every surface (AA fix for --line-2). */
-  --border-input: #606c80;
+  --border: #2b4c59;
+  /* Edges of controls identified by their text (buttons, chips, labels). */
+  --border-strong: #5d8290;
+  /* Edges of inputs, which their boundary identifies: 3:1 on every surface. */
+  --border-input: #60808c;
 
   /* Text */
-  --text: #e7edf5;
-  --text-muted: #97a5b8;
+  --text: #eef5f6;
+  --text-muted: #a9bfc6;
 
   /* Accent */
-  /* The mark, bars, and borders. White on it is 3.84:1, so primary buttons fill with --primary. */
-  --accent: #3d7bff;
-  --accent-soft: #8fb3ff;
-  /* Primary button fill: the nearest darker shade of --accent where white passes AA (4.52:1). */
-  --primary: #3870e8;
-  --primary-hover: #2f6aea;
-  /* Text on a --primary fill. */
-  --on-accent: #ffffff;
+  /* The selection. Links, the prompt, and focus rings use the soft shade. */
+  --accent: #ff8a4c;
+  --accent-soft: #ffb48f;
+  /* The main button's fill, and the dark text on it. */
+  --primary: #ff8a4c;
+  --primary-hover: #ff9d68;
+  --on-accent: #1f0d04;
   /* Selected rows and the selected node card. */
-  --accent-fill: #0e2350;
+  --accent-fill: #3a2012;
 
   /* Status language */
-  --status-running: #3fb950;
-  --status-pending: #e3a12f;
-  --status-failed: #f2554b;
-  --status-completed: #9aabc3;
-  /* Tinted fills behind status text (pills, alerts). */
-  --status-running-soft: #11301c;
-  --status-pending-soft: #2b2108;
-  --status-failed-soft: #3a1414;
-  --status-completed-soft: #1a212c;
-  /* Pill text on the running and failed fills (the health pill, Running and Failed pills). */
-  --status-running-pill: #7fe29d;
-  --status-failed-pill: #ff9a92;
+  --status-running: #62d977;
+  --status-pending: #f2c14b;
+  --status-failed: #ff8078;
+  --status-completed: #a9c4e6;
+  /* Tinted fills behind status text (pills, alerts), which uses the status color itself. */
+  --status-running-soft: #10301f;
+  --status-pending-soft: #2e2610;
+  --status-failed-soft: #3a1a1a;
+  --status-completed-soft: #182a36;
 
   /* Kinds: config (ConfigMaps, the filter line), secrets, and awards (certificates, achievements). */
-  --cfg: #2fbf8f;
-  --sec: #a594f9;
-  --gold: #d9b85c;
+  --cfg: #55d3a8;
+  --sec: #bbaeff;
+  --gold: #ebcb6d;
 
   /* Typography */
   /* The "Fallback" fonts are local ones sized to match, in fonts.css. */
@@ -115,45 +115,40 @@
   --shell-wide: 120rem;
 
   /*
-   * Cluster scene (ADR 0002): flat, Mini Metro-like colors and the only place glow is allowed.
+   * Cluster scene (ADR 0002, ADR 0014): the harbor at dusk, and the only place glow is allowed.
    * Used only by src/components/cluster/ and src/components/game/ (tests/static/scene-scope.test.ts).
    */
-  --scene-bg: #0d121a;
-  --scene-platform: #1c2533;
-  --scene-platform-edge: #34445e;
-  --scene-platform-selected: #0f2a5c;
-  --scene-edge-selected: #5b8fff;
-  --scene-link: #3a475c;
+  --scene-bg: #0b212b;
+  --scene-platform: #1b3843;
+  --scene-platform-edge: #4a7382;
+  --scene-platform-selected: #4a2614;
+  --scene-edge-selected: #ff8a4c;
+  --scene-link: #42636f;
   /* The 3D scene (stage-4 Task 7): ground, grid, control plane, components, kubelets, markers, lights. */
-  --scene-ground: #0e141d;
-  --scene-grid: #18212f;
-  --scene-control-plane: #182033;
-  --scene-component: #2b4f99;
-  --scene-component-glow: #0a1a40;
-  --scene-component-selected: #2a55c8;
-  --scene-kubelet: #3a4d6e;
-  --scene-gold: #d9b85c;
+  --scene-ground: #0a2029;
+  --scene-grid: #17343f;
+  --scene-control-plane: #17323d;
+  --scene-component: #2f93a3;
+  --scene-component-glow: #06262d;
+  --scene-component-selected: #ff8a4c;
+  --scene-kubelet: #4a6b78;
+  --scene-gold: #ebcb6d;
   --scene-gold-glow: #2a1e00;
   --scene-cordoned-edge: #8a6a2a;
-  --scene-pod-edge: #0b0f15;
-  --scene-light-sky: #bcd2ff;
+  --scene-pod-edge: #07131b;
+  --scene-light-sky: #a6d6e2;
   --scene-light-sun: #ffffff;
-  --scene-packet: #7aa7ff;
+  --scene-packet: #9fdcff;
   --scene-heartbeat: #3f6e52;
-  --scene-lit: #0f5a3e;
+  --scene-lit: #1d7a5c;
   /* Label edges: control plane components and certificates. */
-  --scene-tag-component: #22365c;
+  --scene-tag-component: #2b6371;
   --scene-tag-gold: #5b4c22;
   /* The pod interior's room (#191): its tags, floor, walls, and Events. */
   --scene-tag-cfg: #1d5a45;
   --scene-tag-sec: #3f3a7a;
-  --scene-room-floor: #121a27;
-  --scene-room-wall: #2b3c58;
-  --scene-events: #8fa1bb;
-  --scene-lock: #d8d2ff;
-  --scene-glow-running: rgb(63 185 80 / 35%);
-  --scene-glow-pending: rgb(227 161 47 / 35%);
-  --scene-glow-failed: rgb(242 85 75 / 45%);
-  --scene-duration-packet: 1600ms;
-  --scene-duration-pulse: 2400ms;
+  --scene-room-floor: #0f2833;
+  --scene-room-wall: #3a6170;
+  --scene-events: #a9bfc6;
+  --scene-lock: #e6e0ff;
 }

@@ -7,6 +7,8 @@
   --color-bg: var(--bg);
   --color-surface-1: var(--surface-1);
   --color-surface-2: var(--surface-2);
+  --color-chip: var(--chip);
+  --color-card: var(--card);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
   --color-border-input: var(--border-input);
@@ -26,8 +28,6 @@
   --color-status-pending-soft: var(--status-pending-soft);
   --color-status-failed-soft: var(--status-failed-soft);
   --color-status-completed-soft: var(--status-completed-soft);
-  --color-status-running-pill: var(--status-running-pill);
-  --color-status-failed-pill: var(--status-failed-pill);
   --color-cfg: var(--cfg);
   --color-sec: var(--sec);
   --color-gold: var(--gold);

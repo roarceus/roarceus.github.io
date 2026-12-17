@@ -11,7 +11,7 @@ const palette: RoomPalette = {
   pending: '#000003',
   cfg: '#000004',
   sec: '#000005',
-  edgeSelected: '#000006',
+  packet: '#000006',
   events: '#000007',
   link: '#000008',
   roomFloor: '#000009',
@@ -46,7 +46,7 @@ describe('buildRoom', () => {
     expect(colorOf(roots.get('room:container'))).toBe(palette.completed);
     expect(colorOf(roots.get('room:configmap'))).toBe(palette.cfg);
     expect(colorOf(roots.get('room:secret'))).toBe(palette.sec);
-    expect(colorOf(roots.get('room:service'))).toBe(palette.edgeSelected);
+    expect(colorOf(roots.get('room:service'))).toBe(palette.packet);
     expect(colorOf(roots.get('room:events'))).toBe(palette.events);
     expect(colorOf(byKey(buildRoom('x', 'Running', palette, false).keys).get('room:container'))).toBe(
       palette.running,

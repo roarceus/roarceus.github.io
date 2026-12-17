@@ -348,6 +348,8 @@ describe('DetailPanel', () => {
       expect(screen.getByText('Cloud')).toBeTruthy();
       expect(screen.getByText('4/5')).toBeTruthy();
       const aws = screen.getByRole('link', { name: 'AWS 4/5' });
+      // Skills are config, so their bars are its color: orange is only the visitor's (ADR 0014).
+      expect(aws.querySelector('[style]')?.classList).toContain('bg-cfg');
       await actAsync(() => {
         fireEvent.click(aws);
       });

@@ -188,13 +188,15 @@ export function connectScene(
       part === 'edge' &&
       (found instanceof LineBasicMaterial || found instanceof LineDashedMaterial)
     ) {
-      // The concept's selected edge is its own blue; a focus outline keeps the accent.
+      // A selected edge is the full orange; a focus outline is the softer accent.
       found.color.set(look === 'selected' ? palette.edgeSelected : palette.accent);
       if (kind === 'pod') found.opacity = 1;
     }
     if (look === 'selected' && part === 'body' && found instanceof MeshStandardMaterial) {
       if (kind === 'node') found.color.set(palette.selected);
-      else found.emissive.set(kind === 'component' ? palette.componentSelected : palette.accent);
+      // A fill, not a glow: orange light on a teal component adds up to pink, which reads as failing.
+      else if (kind === 'component') found.color.set(palette.componentSelected);
+      else found.emissive.set(palette.accent);
     }
     // Nodes and pods have edges to outline; components and markers glow a little instead.
     if (

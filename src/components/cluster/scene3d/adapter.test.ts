@@ -180,10 +180,11 @@ describe('connectScene selection', () => {
     expect(hex(lineOf(node('oldco')).color)).toBe(EDGE_SELECTED);
   });
 
-  it("lights a component with the concept's selected glow and a marker with the accent", () => {
+  it('fills a selected component with orange and lights a marker with the accent', () => {
     const { selection, mesh, materials } = setup();
     selection.set({ kind: 'component', name: 'etcd' });
-    expect(hex(bodyOf(mesh('components', 'etcd')).emissive)).toBe(COMPONENT_SELECTED);
+    // A fill, not a glow: orange light on the teal body adds up to pink, which reads as failing.
+    expect(hex(bodyOf(mesh('components', 'etcd')).color)).toBe(COMPONENT_SELECTED);
     expect(bodyOf(mesh('markers', 'certificate:cka'))).toBe(materials.glow);
     selection.set({ kind: 'certificate', name: 'cka' });
     expect(bodyOf(mesh('components', 'etcd'))).toBe(materials.glow);

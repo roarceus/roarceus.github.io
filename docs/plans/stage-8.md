@@ -83,16 +83,22 @@ changes except where a token's meaning moved.
 
 **Interfaces:** produces `--card` (`rgb(7 19 27 / 94%)`), `--chip` (`#12262f`), and the values of gap audit §1.
 
-- [ ] **Step 1: failing tests in `tokens.test.ts`:** each token has the gap audit's value; `--text`, `--text-muted`,
+- [x] **Step 1: failing tests in `tokens.test.ts`:** each token has the gap audit's value; `--text`, `--text-muted`,
       `--accent-soft`, and every status and kind color pass 4.5 on `--bg`, `--surface-1`, `--chip`, and `--surface-2`;
       `--on-accent` passes 4.5 on `--primary` and `--primary-hover`; `--border-input` passes 3 on all four.
-- [ ] **Step 2: set the values.** Soft fills: running `#10301f`, pending `#2e2610`, failed `#3a1a1a`, completed
+- [x] **Step 2: set the values.** Soft fills: running `#10301f`, pending `#2e2610`, failed `#3a1a1a`, completed
       `#182a36`, `--accent-fill` `#3a2012`. Pill text uses the status color, so `--status-running-pill` and
       `--status-failed-pill` go. Scene: `--scene-bg` `#0b212b`, `--scene-packet` `#9fdcff`, selection tokens orange.
       Run: `pnpm vitest run src/styles`, expected: pass.
-- [ ] **Step 3: look at every page** (`/`, `/plain/`, a project, updates, privacy, contact, 404) at 375 and 1280, and
+- [x] **Step 3: look at every page** (`/`, `/plain/`, a project, updates, privacy, contact, 404) at 375 and 1280, and
       run the axe e2e. Fix by token only.
-- [ ] **Step 4: update SPEC §5's palette**, run `pnpm check`, commit, open the PR.
+- [x] **Step 4: update SPEC §5's palette**, run `pnpm check`, commit, open the PR.
+
+**Done differently:** orange left some parts whose color means something else, so five small component changes came
+along. Control plane parts are teal with a request blue edge, the Service ring and label are request blue, skill bars
+use `--cfg`, awards on the flat map use `--gold`, and a selected control plane part is filled with orange (an orange
+glow on teal turned pink, like a failing pod). The unused `--scene-glow-*` and `--scene-duration-*` tokens are gone.
+The share cards and the favicon keep the old colors until Task 12: nothing is released before then.
 
 ### Task 2: Full-screen scene and folding cards (#304)
 
