@@ -1579,7 +1579,8 @@ test.describe('3D scene loader @dashboard', () => {
     });
 
     test('rises while the terminal watches the nodes, then prints cluster-info', async ({ page }) => {
-      await drawn(page);
+      // On a paused clock: a slow runner can draw the first frame after the watch already ended.
+      await drawnOnPausedClock(page);
       await unfold(page, 'terminal');
       await expect(echo(page, 'kubectl get nodes --watch')).toBeVisible();
       await expect(skip(page)).toBeVisible();
@@ -1593,6 +1594,7 @@ test.describe('3D scene loader @dashboard', () => {
       expect(show.x - (button.x + button.width)).toBeCloseTo(8, 0);
       expect(button.y).toBeCloseTo(show.y, 0);
       expect(dock.y - (button.y + button.height)).toBeCloseTo(12, 0);
+      await page.clock.resume();
       // The page's first entry is a cluster-info too; the boot's is the last.
       await expect(echo(page, 'kubectl cluster-info').last()).toBeVisible({ timeout: 5000 });
       await expect(closing(page)).toBeAttached();
