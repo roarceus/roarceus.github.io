@@ -489,6 +489,27 @@ test.describe('3D scene loader @dashboard', () => {
     if (!box) throw new Error('no canvas');
     return { x: box.x + 12, y: box.y + box.height / 2 };
   };
+  /**
+   * The free spot farthest from every object right now: mid-glide the scene moves, so a fixed spot can have a
+   * pod pass under it.
+   */
+  const emptySpot = async (page: Page) => {
+    const box = await page.locator('[data-scene3d] canvas').boundingBox();
+    if (!box) throw new Error('no canvas');
+    const keys = await page
+      .locator('[data-cluster-map="wide"] [data-object]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('data-object') ?? ''));
+    const points = await Promise.all(keys.map((key) => screenOf(page, key)));
+    let best = { x: box.x + 12, y: box.y + box.height / 2, room: -1 };
+    for (let i = 1; i < 10; i++)
+      for (let j = 1; j < 10; j++) {
+        const x = box.x + (box.width * i) / 20;
+        const y = box.y + (box.height * j) / 16;
+        const room = Math.min(...points.map((p) => Math.hypot(p.x - x, p.y - y)));
+        if (room > best.room) best = { x, y, room };
+      }
+    return best;
+  };
   /** The home view with the terminal open and the details folded, as Esc leaves it after a typed command. */
   const homeAboveTerminal = async (page: Page) => {
     const start = (await cameraOf(page)).distance;
@@ -586,11 +607,12 @@ test.describe('3D scene loader @dashboard', () => {
   test('finishes a glide that a click on nothing interrupts', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await drawn(page);
-    const ground = await bareGround(page);
     await run(page, 'kubectl describe node mastercontrol');
     await expect.poll(async () => (await sceneState(page))?.selected, OFTEN).toBe('node:mastercontrol');
+    const ground = await emptySpot(page);
     await page.mouse.click(ground.x, ground.y);
     await arrived(page);
+    expect((await sceneState(page))?.selected, 'the click hit nothing').toBe('node:mastercontrol');
     // A glide ends 24 away from a node (further with less room); stopped partway, it is further still.
     expect((await cameraOf(page)).distance).toBeCloseTo(24 / (await freeShare(page)), 0);
   });

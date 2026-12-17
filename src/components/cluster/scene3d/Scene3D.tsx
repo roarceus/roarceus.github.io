@@ -417,9 +417,12 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         const to = heading;
         if (to) {
           const home = atHome;
+          // Still waiting for its cards, it keeps waiting once it picks up again.
+          const waiting = late;
           resumeGlide = () => {
             atHome = home;
             glideTo(to);
+            late = waiting;
           };
           // Stopped partway, a glide home isn't home.
           atHome = false;
