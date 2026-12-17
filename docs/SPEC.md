@@ -711,7 +711,10 @@ final content review together, docs pass, the launch items. `0.8.0` ships right
 after the move to `sohanpatil.dev`; the audits' fixes and the sign-off ship as `0.8.x`.
 
 ### Stage 8: UI refresh → v1.0.0
-A new concept for the main UI first, then the UI changes it shows. No feature changes.
+The cluster becomes a harbor at dusk that fills the screen ([ADR 0014](adr/0014-the-harbor-is-the-design.md),
+[design](plans/stage-8-design.md), [plan](plans/stage-8.md)): islands are nodes, containers are pods, a lighthouse
+island is the control plane, and the details and the terminal fold away. No feature changes. Sections 4, 5, 7, and 9
+describe the site as it is now; each task updates its own part as it ships. Nothing is released until `1.0.0`.
 
 ### Later stages ([ADR 0002](adr/0002-design-direction-tool-and-game.md))
 Each ships behind a feature flag, off in production until approved. The old "3D cluster view" stage
@@ -730,6 +733,8 @@ effects (off by default).
 
 ## Changelog
 
+- **2026-12-16** ([ADR 0014](adr/0014-the-harbor-is-the-design.md)): the harbor concept is the design for Stage 8.
+  Changed Stage 8 in section 11; the other sections follow with the tasks.
 - **2026-12-16** (Stage 7 docs pass, #268): the README is short (about 120 lines at most), and manual setup moved
   to a runbook. Stage 8 ships `1.0.0`. Visual regression tests wait until after Stage 8. Brought up to date with
   what we built: the stack table, the folder tree, the workflow list, namespaces, deployments, Self-heal, and

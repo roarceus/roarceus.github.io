@@ -1,6 +1,6 @@
 # 0012. Self-heal and the namespace corner leave the concept
 
-- **Status:** accepted
+- **Status:** accepted; amended by [0014](0014-the-harbor-is-the-design.md) (the namespace moves into the crumbs)
 - **Date:** 2026-12-13
 - **Deciders:** Sohan Patil
 

@@ -1,6 +1,6 @@
 # 0008. 3D at every size, and phones show only the cluster
 
-- **Status:** accepted
+- **Status:** accepted; amended by [0014](0014-the-harbor-is-the-design.md) (the side panel becomes a floating card)
 - **Date:** 2026-12-04
 - **Deciders:** Sohan Patil
 
