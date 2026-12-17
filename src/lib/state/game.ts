@@ -167,7 +167,10 @@ async function sequence(steps: readonly Step[], started: number, entry?: number)
  * terminal entry of the command that started it, which a panel its select steps open belongs to.
  */
 export function play(steps: readonly Step[], entry?: number): Promise<void> {
-  const run = sequence(steps, generation, entry).catch(() => undefined);
+  // A step that throws (a listener that broke) ends the sequence; said out loud, never swallowed.
+  const run = sequence(steps, generation, entry).catch((error: unknown) => {
+    console.error(error);
+  });
   playing.add(run);
   void run.finally(() => playing.delete(run));
   return run;

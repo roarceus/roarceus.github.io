@@ -345,3 +345,21 @@ describe('$liveSnapshot', () => {
     expect($liveSnapshot.get()).toBeUndefined();
   });
 });
+
+describe('play when a step fails', () => {
+  afterEach(() => {
+    resetGame();
+    vi.restoreAllMocks();
+  });
+
+  it('reports the error instead of swallowing it, and still resolves', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const boom = new Error('a listener broke');
+    const stop = $game.listen(() => {
+      throw boom;
+    });
+    await expect(play([{ kind: 'phase', slug: 'asktrace', phase: 'Terminating' }])).resolves.toBeUndefined();
+    stop();
+    expect(error).toHaveBeenCalledWith(boom);
+  });
+});

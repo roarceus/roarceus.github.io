@@ -1077,7 +1077,21 @@ test.describe('scale in 3D @dashboard', () => {
     await expect
       .poll(() => page.locator('[data-label="pod:asktrace-r3"]').textContent(), { intervals: [50] })
       .toContain('Terminating');
-    await expect.poll(() => screenOf(page, 'pod:asktrace-r2')).toBeNull();
+    try {
+      await expect.poll(() => screenOf(page, 'pod:asktrace-r2')).toBeNull();
+    } catch (error) {
+      // Says why it stayed: a timer that came late, a tab that counted as hidden, or where the game stopped.
+      const why = await page.evaluate(async () => {
+        const asked = performance.now();
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        return JSON.stringify({
+          timer100: Math.round(performance.now() - asked),
+          visibility: document.visibilityState,
+          log: document.querySelector('[role="log"][aria-label="Terminal output"]')?.textContent.slice(-160),
+        });
+      });
+      throw new Error(`${String(error)}\n${why}`, { cause: error });
+    }
     expect(await screenOf(page, 'pod:asktrace-r3')).toBeNull();
     await expect(listed(page)).toHaveCount(0);
     await expect(page.locator('[data-label="pod:asktrace-r2"]')).toHaveCount(0);
