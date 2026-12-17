@@ -18,7 +18,8 @@ Playwright 1.65 + axe.
 concept" below means its numbers: positions, sizes, colors, and timings, read from that file.
 [Milestone: Stage 8](https://github.com/roarceus/roarceus.github.io/milestone/12), one issue per task.
 
-**Execution:** to pick when this plan is approved.
+**Execution:** native (chosen 2026-12-16): one task per session, implemented in-session, then one fresh reviewer
+checks each PR's branch before it is marked ready. Plan approved 2026-12-16.
 
 **Skills:** superpowers (test-driven-development, requesting-code-review, verification-before-completion),
 frontend-design and ui-ux-pro-max for Tasks 2, 3, 10, and 12.

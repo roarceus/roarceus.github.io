@@ -1,6 +1,6 @@
 # Stage 8: UI refresh design
 
-_Written 2026-12-16. Status: the concept is approved (2026-12-16); this document and the plan wait for review._
+_Written 2026-12-16. Status: approved 2026-12-16, with the concept and the plan._
 
 Stage 8 gives the main page a new look and ships 1.0.0 (SPEC §11). No feature changes: every command, button, and
 link we have today still works. The concept is `docs/concepts/harbor-concept.html` (PR #301): open it in a browser
