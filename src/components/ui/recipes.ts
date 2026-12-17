@@ -45,7 +45,7 @@ export function button(variant: ButtonVariant, size: keyof typeof BUTTON_SIZES =
   return `${BUTTON_BASE} ${BUTTON_SIZES[size]} ${BUTTON_VARIANTS[variant]}`;
 }
 
-/** Text input edge: an input is identified by its boundary, so it needs 3:1 (gap audit §6). */
+/** Text input edge: an input is identified by its boundary, so it needs 3:1. */
 export const inputBorder = 'border border-border-input';
 
 /** Command chip: runs (or, until Stage 3, links to) a kubectl command. */

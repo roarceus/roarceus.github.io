@@ -3,9 +3,9 @@
 My portfolio (I'm **Sohan Patil**, software engineer: DevOps / cloud / full stack).
 Theme: an interactive Kubernetes cluster. Visitors explore my career with `kubectl`-style
 commands or by clicking a live 3D cluster ([ADR 0005](adr/0005-3d-cluster-one-screen.md)). A plain, recruiter-friendly view is always one click away.
-The cluster view's look and behavior come from the concept, `docs/concepts/cluster-3d-concept.html`
-([ADR 0007](adr/0007-concept-is-the-design.md)); where this spec and the concept differ, the concept wins
-except for the ADR's listed exceptions. Changes to this spec are logged at the end (Changelog).
+The cluster view's look comes from the harbor concept, `docs/concepts/harbor-concept.html`
+([ADR 0014](adr/0014-the-harbor-is-the-design.md)); where this spec and the concept differ in look or layout, the
+concept wins except for the ADR's rules. Stage 8 builds it one task at a time. Changes to this spec are logged at the end (Changelog).
 
 This document is the source of truth. If something here conflicts with a quick instruction in chat,
 ask before deviating. Record any significant deviation as an ADR in `docs/adr/`.
@@ -220,8 +220,8 @@ Mobile is a first-class target, not an afterthought. Build mobile-first and scal
 Dark only, always dusk: deep sea blue-greens with one warm accent.
 
 **The UI is the tool, the cluster is the game** ([ADR 0002](adr/0002-design-direction-tool-and-game.md)).
-The chrome (top bar, panel, terminal, plain view, forms, content pages) has no glow, and its only gradient is the
-shade behind the header (ADR 0014). Flair lives only in the scene (`src/components/cluster/`): motion, 3D, packets,
+The chrome (top bar, panel, terminal, plain view, forms, content pages) has no glow and no gradients,
+except the shade behind the floating header (ADR 0014, from Task 3). Flair lives only in the scene (`src/components/cluster/`): motion, 3D, packets,
 and game mechanics, using the `--scene-*` tokens, and a test keeps those out of everything else.
 
 **Palette** (the concept's `:root`; our token names; every text and control pair passes AA):
@@ -231,8 +231,8 @@ and game mechanics, using the `--scene-*` tokens, and a test keeps those out of 
 | `--bg` | `--bg` | `#07131B` | Page background, inputs |
 | `--surface-1` | none | `#0D1F28` | Panel, terminal, top bar |
 | `--surface-2` | `--lift` | `#13303C` | Hover, floating label |
-| `--chip` | none | `#12262F` | Command chip fill |
-| `--card` | `--card` | `rgb(7 19 27 / 94%)` | Cards that float over the scene |
+| `--chip` | none | `#12262F` | Command chip fill (from Task 3) |
+| `--card` | `--card` | `rgb(7 19 27 / 94%)` | Cards that float over the scene (from Task 2) |
 | `--border` | `--line` | `#2B4C59` | Hairlines between areas |
 | `--border-strong` | `--line-2` | `#5D8290` | Button and chip outlines |
 | `--border-input` | none | `#60808C` | Input edges |
@@ -255,7 +255,8 @@ Pills and alerts put the status color on its own dark fill: running `#10301F`, p
 completed `#182A36`. The other scene colors are in `src/styles/tokens.css`.
 
 **Orange is the visitor: the ship, the selection, and the main button** (links and focus rings use its soft shade).
-**Red, yellow, and green mean pod status and nothing else in the scene.**
+**Red, yellow, and green mean health:** pod status, the green kubelet heartbeats, and the amber edge of a cordoned
+node. Awards are gold.
 
 **Status colors are the site's state language.** Use them consistently: project status, cluster health,
 chaos, form validation.
@@ -762,3 +763,5 @@ effects (off by default).
   concept), section 8 (the concept's game commands), section 9 (the concept's boot), the phone and
   responsive rules in section 4 (the concept's stack replaces plain-first phones and the bottom sheet),
   and the Stage 4 to 6 scope in section 11.
+- **2026-12-16** ([ADR 0014](adr/0014-the-harbor-is-the-design.md)): the harbor concept became the design. Section 5
+  has its palette and color rules. Sections 4, 7, and 9 follow with the Stage 8 tasks that change them.

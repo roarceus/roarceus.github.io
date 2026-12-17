@@ -10,18 +10,18 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 - The look to match: [`harbor-concept.html`](concepts/harbor-concept.html),
   [ADR 0014](adr/0014-the-harbor-is-the-design.md). Tasks: [`plans/stage-8.md`](plans/stage-8.md), one per session.
 - **No release until Task 14:** leave the release-please PR open. If production breaks, roll back to `v0.8.2`.
-  The look on `main` is mixed until Task 12.
+  The look on `main` is mixed until Task 12, which also redoes the favicon and share cards (old colors until then).
 
 ## Next steps
 
 1. Task 1, the harbor colors (#303): in progress. Then Task 2, the full-screen scene and folding cards (#304).
-2. Then Missions (9) and Incidents (10).
-3. Later: Dependabot triage, TypeScript 7 (#123), visual regression tests (decided after Stage 8), and the config
-   leftovers listed at the end of the [Stage 7 plan](plans/stage-7.md).
+2. After Stage 8: Missions (9) and Incidents (10).
+3. Later: Dependabot triage, TypeScript 7 (#123), visual regression tests, and the config leftovers in the
+   [Stage 7 plan](plans/stage-7.md).
 
 ## Open questions
 
-None on the project. A chore of mine: global `~/.npmrc` uses `http://`.
+None. A chore of mine: global `~/.npmrc` uses `http://`.
 
 ## Where things live
 
@@ -53,9 +53,8 @@ only what applies everywhere goes below.
   `.test.ts` under `src/pages` needs a `_` prefix (else it's a route); the layout reads `getProfile`, so stub it
   (#220). Type-aware lint sees `.astro` imports as error types: cast to unknown.
 - **CI:** Before calling CI green, read the "flaky" lines in every e2e job log.
-- **CodeQL** scans `docs/concepts/*.html` too. It can't follow an escape done through a lookup table, or a helper
-  that takes both text and markup in one argument, and reports XSS: escape with plain `replace` calls, and keep
-  text and markup apart.
+- **CodeQL** scans `docs/concepts/*.html` too, and reports XSS when an escape uses a lookup table or one argument
+  takes both text and markup: escape with plain `replace` calls.
 - **Static tests:** `site-address.test.ts` looks for the old address in every file git tracks, so `git add` first. ESLint's `--fix` can turn a regex test into `includes()`, so
   rerun `pnpm check` after it.
 - **Static safety:** `tests/static/no-raw-html.test.ts` allowlists `set:html` and `new Function`. Inline

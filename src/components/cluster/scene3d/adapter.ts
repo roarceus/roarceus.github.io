@@ -16,7 +16,7 @@ import type { Group, Material } from 'three';
 
 /**
  * The one bridge from the stores to the scene (stage-4 design doc §6), with the concept's looks: a
- * selected node (or a selected pod's node) takes the selection blue, a selected pod lifts, and a skill
+ * selected node (or a selected pod's node) takes the selection orange, a selected pod lifts, and a skill
  * filter lights the pods with that skill and fades the rest. The game (#238) recolors a pod by its phase,
  * eases it toward its size, and rocks a crashing one, as the concept does. Only the objects whose look changes move
  * off their shared material, onto variants made here and freed by `stop`. Nothing else touches three.js
@@ -194,18 +194,18 @@ export function connectScene(
     }
     if (look === 'selected' && part === 'body' && found instanceof MeshStandardMaterial) {
       if (kind === 'node') found.color.set(palette.selected);
-      // A fill, not a glow: orange light on a teal component adds up to pink, which reads as failing.
-      else if (kind === 'component') found.color.set(palette.componentSelected);
+      // A fill, not a glow: orange light on teal adds up to pink, which reads as failing, and on gold to cream.
+      else if (kind === 'component' || kind === 'marker') found.color.set(palette.componentSelected);
       else found.emissive.set(palette.accent);
     }
-    // Nodes and pods have edges to outline; components and markers glow a little instead.
+    // Nodes and pods have edges to outline; components and markers glow a little in their own color.
     if (
       look === 'focused' &&
       part === 'body' &&
       (kind === 'component' || kind === 'marker') &&
       found instanceof MeshStandardMaterial
     ) {
-      found.emissive.set(palette.accent);
+      found.emissive.copy(found.color);
       found.emissiveIntensity = FOCUS_GLOW;
     }
     if (glow && found instanceof MeshStandardMaterial) {

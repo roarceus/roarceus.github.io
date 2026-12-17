@@ -35,7 +35,7 @@
   --primary: #ff8a4c;
   --primary-hover: #ff9d68;
   --on-accent: #1f0d04;
-  /* Selected rows and the selected node card. */
+  /* The plain view's current section. */
   --accent-fill: #3a2012;
 
   /* Status language */

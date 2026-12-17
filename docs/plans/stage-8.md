@@ -94,10 +94,10 @@ changes except where a token's meaning moved.
       run the axe e2e. Fix by token only.
 - [x] **Step 4: update SPEC §5's palette**, run `pnpm check`, commit, open the PR.
 
-**Done differently:** orange left some parts whose color means something else, so five small component changes came
-along. Control plane parts are teal with a request blue edge, the Service ring and label are request blue, skill bars
-use `--cfg`, awards on the flat map use `--gold`, and a selected control plane part is filled with orange (an orange
-glow on teal turned pink, like a failing pod). The unused `--scene-glow-*` and `--scene-duration-*` tokens are gone.
+**Done differently:** orange left some parts whose color means something else, so a few small component changes came
+along. Control plane parts are teal with a request blue edge and plain labels, the Service ring and label are request blue, skill bars
+use `--cfg`, awards on the flat map use `--gold`, and a selected control plane part or award is filled with orange (an
+orange glow on teal turned pink, like a failing pod). The unused `--scene-glow-*` and `--scene-duration-*` tokens are gone.
 The share cards and the favicon keep the old colors until Task 12: nothing is released before then.
 
 ### Task 2: Full-screen scene and folding cards (#304)

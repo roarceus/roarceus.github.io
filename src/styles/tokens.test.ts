@@ -129,6 +129,9 @@ const HARBOR: [string, string][] = [
   ['scene-bg', '#0b212b'],
   ['scene-gold', '#ebcb6d'],
   ['scene-packet', '#9fdcff'],
+  ['scene-platform-edge', '#4a7382'],
+  ['scene-platform-selected', '#4a2614'],
+  ['scene-component', '#2f93a3'],
   ['scene-edge-selected', '#ff8a4c'],
   ['scene-component-selected', '#ff8a4c'],
   ['scene-light-sky', '#a6d6e2'],
@@ -222,6 +225,13 @@ describe('design tokens', () => {
     },
   );
 
+  it.each(['.node[data-selected] .platform', '.cluster-map a[data-selected] .shape'])(
+    'outlines %s on the map in the orange of the selection',
+    (selector) => {
+      expect(mapRule(selector)).toContain('stroke: var(--scene-edge-selected);');
+    },
+  );
+
   it('keeps z-index layers in order', () => {
     const layers = ['z-sticky', 'z-dock', 'z-sheet', 'z-overlay', 'z-skip'].map((name) =>
       Number(tokens.get(name)),
@@ -235,6 +245,14 @@ describe('design tokens', () => {
     const referenced = [...theme.matchAll(/var\(--([\w-]+)\)/g)].map(([, name = '']) => name);
     expect(referenced.length).toBeGreaterThan(0);
     expect(referenced.filter((name) => !tokens.has(name))).toEqual([]);
+  });
+
+  it('never gives a color and a font size the same Tailwind name, since both make text-<name>', () => {
+    const names = (kind: string) =>
+      [...globalCss.matchAll(new RegExp(`^  --${kind}-([a-z0-9-]+):`, 'gm'))].map(([, name]) => name);
+    const sizes = names('text').filter((name) => !name?.includes('--'));
+    expect(sizes).toContain('chip');
+    expect(names('color').filter((name) => sizes.includes(name))).toEqual([]);
   });
 
   it('keeps scene tokens out of the Tailwind theme (ADR 0002)', () => {
