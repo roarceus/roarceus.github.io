@@ -237,6 +237,27 @@ describe('startLoop when the browser drops a frame', () => {
     expect(draw).toHaveBeenCalledTimes(3);
   });
 
+  it("marks a frame it drew without the browser, and the next, as after a pause: they're no frame rate", () => {
+    vi.useFakeTimers();
+    const calls: boolean[] = [];
+    const frames: FrameRequestCallback[] = [];
+    const doc = { hidden: false, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+    startLoop(
+      (_now, paused) => {
+        calls.push(paused);
+        return calls.length < 3;
+      },
+      { doc, raf: (fn) => frames.push(fn), caf: vi.fn() },
+    );
+    // The browser holds the first frame back (a covered window): drawn late, and the browser's is dropped.
+    vi.advanceTimersByTime(500);
+    expect(frames).toHaveLength(2);
+    // Then it sends frames again.
+    frames[1]?.(1016);
+    frames[2]?.(1032);
+    expect(calls).toEqual([true, true, false]);
+  });
+
   it('waits for no frame while the tab is hidden', () => {
     vi.useFakeTimers();
     const draw = vi.fn(() => false);

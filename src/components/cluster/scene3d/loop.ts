@@ -68,7 +68,11 @@ export function startLoop(
     late = setTimeout(() => {
       if (frame === undefined || doc.hidden) return;
       caf(frame);
+      // Drawn without the browser, this frame and the next are no frame rate: the browser held them back
+      // (a covered window), and the low frame rate check must not take that for a slow device.
+      wasHidden = true;
       run(performance.now());
+      wasHidden = true;
     }, LATE_MS);
   };
   const cancel = () => {
