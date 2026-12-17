@@ -1,0 +1,1110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sohan Patil: harbor concept</title>
+<meta name="description" content="A clickable concept for Stage 8: the cluster as a harbor. Not the live site.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l8.66 5v10L12 22l-8.66-5V7z' fill='%2307131b' stroke='%23ff8a4c' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js","https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.min.js","three/orbit":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/controls/OrbitControls.js"},
+"integrity":{"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js":"sha384-9bdc/m98xZLhaPIxVG2gNC2aYWzhRmURsrQYkzArHqsLSVeeqWmrumq2FsPRnJEB","https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.min.js":"sha384-3j9YQEXY3lwfCB0T8j+4Y3dnA7/9TTX6SzmSRyT9wMgAxNYsftvmGtTZt1QQVmyH","https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/controls/OrbitControls.js":"sha384-ZVBN/wmVxgX0mUGjFJXakzzdZrAF4g4aHfKyusbjoF0WsVXSoGpeM/qRaVnXtaFo"}}
+</script>
+<style>
+/* The harbor fills the screen. Everything else floats over it and folds away.
+   Orange means you, what you selected, and the main button. Red, yellow, and green are pod status only. */
+:root{
+  --bg:#07131b;--card:rgba(7,19,27,.94);--lift:#13303c;--line:#2b4c59;--line-2:#5d8290;
+  --text:#eef5f6;--muted:#a9bfc6;--accent:#ff8a4c;--on-accent:#1f0d04;--link:#ffb48f;
+  --ok:#62d977;--warn:#f2c14b;--bad:#ff8078;--done:#a9c4e6;--cfg:#55d3a8;--sec:#bbaeff;--gold:#ebcb6d;--req:#9fdcff;
+  --sans:"Inter",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  --gap:24px;--dock:110px;color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.5 var(--sans);overflow:hidden}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--link)}
+:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+h1,h2,h3,p,dl,ul{margin:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.mono{font-family:var(--mono)}
+.muted{color:var(--muted)}
+
+#app{position:fixed;inset:0;overflow:hidden}
+#stage,#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#stage canvas{cursor:grab;touch-action:none}
+#stage svg{position:absolute;inset:0;width:100%;height:100%}
+.fade{transition:opacity .35s}
+.arriving .fade{opacity:0;pointer-events:none;visibility:hidden}
+
+/* top */
+#top{position:absolute;left:0;right:0;top:0;padding:max(20px,env(safe-area-inset-top)) var(--gap) 56px;display:flex;align-items:flex-start;gap:10px;pointer-events:none;background:linear-gradient(rgba(7,19,27,.94),rgba(7,19,27,.72) 55%,transparent)}
+#top>*{pointer-events:auto}
+#who{min-width:0}
+#who h1{font:650 26px/1.1 var(--sans);letter-spacing:-.02em}
+#who p{margin-top:4px;color:var(--muted)}
+#intro{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin-top:8px}
+#crumbs{display:flex;flex-wrap:wrap;gap:0 6px;margin-top:8px;font:12.5px var(--mono);color:var(--muted)}
+#crumbs button{background:none;border:0;padding:4px 0;margin:-4px 0;color:var(--link);text-decoration:underline;text-underline-offset:3px}
+#crumbs b{color:var(--text);font-weight:500}
+#intro,#crumbs{width:fit-content;max-width:100%;margin-left:-10px;padding:4px 10px;border-radius:8px;background:rgba(7,19,27,.84)}
+@media (min-width:900px){#intro,#crumbs{flex-wrap:nowrap;white-space:nowrap;max-width:none}}
+.sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:7px;font:500 12.5px var(--mono);white-space:nowrap}
+.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.pill.ok{color:var(--ok)}.pill.bad{color:var(--bad)}
+#state{display:flex;gap:14px;align-items:center;min-height:44px;padding-right:8px;font:12.5px var(--mono);color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 15px;border:1px solid var(--line-2);border-radius:10px;background:var(--card);font:500 13.5px var(--sans);text-decoration:none;color:var(--text);white-space:nowrap}
+.btn:hover{background:var(--lift)}
+.btn.main{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.btn.main:hover{background:#ff9d68}
+.btn.small{min-height:36px;padding:5px 12px;font-size:13px;position:relative}
+.btn.small::after{content:"";position:absolute;inset:-4px 0}
+
+/* names in the water */
+.tag{position:absolute;left:0;top:0;border:0;background:rgba(7,19,27,.88);border-radius:7px;padding:3px 8px;font:600 12.5px/1.3 var(--mono);white-space:nowrap;text-align:center;will-change:transform}
+.tag::after{content:"";position:absolute;inset:-6px}
+.tag small{display:block;font:500 11px/1.3 var(--mono);color:var(--muted)}
+.tag:hover{background:var(--lift)}
+.tag.on{background:var(--accent);color:var(--on-accent)}.tag.on small{color:var(--on-accent)}
+.tag.part{font-size:11.5px;font-weight:500}
+.tag.still{pointer-events:none}
+.tag.you{background:none;color:var(--link);text-shadow:0 0 5px #000,0 0 3px #000;pointer-events:none}
+.tag.cfg{color:var(--cfg)}.tag.sec{color:var(--sec)}.tag.svc{color:var(--req)}
+#pin{background:var(--accent);color:var(--on-accent);pointer-events:none;padding:6px 11px;border-radius:8px}
+
+/* bottom: legend, then one card with the terminal and the buttons */
+#bottom{position:absolute;left:var(--gap);right:var(--gap);bottom:max(18px,env(safe-area-inset-bottom));display:grid;gap:8px;pointer-events:none}
+#bottom>*{pointer-events:auto}
+#over{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;pointer-events:none}
+#over>*{pointer-events:auto}
+#legend{margin:0 auto 0 0;display:flex;flex-wrap:wrap;gap:4px 14px;font:11.5px var(--mono);color:var(--text);background:rgba(7,19,27,.8);border-radius:8px;padding:6px 11px;list-style:none}
+#legend li::before{content:"";display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:2px;background:var(--c)}
+#term{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;display:grid;gap:8px}
+#out{height:124px;overflow:hidden;font:13px/1.55 var(--mono);white-space:pre;padding:6px 10px 0}
+#out .cmd{color:var(--muted)}#out .ok{color:var(--ok)}#out .bad{color:var(--bad)}#out .warn{color:var(--warn)}
+#out button{background:none;border:0;padding:0;color:var(--link);text-decoration:underline;font:inherit}
+#pform{display:flex;gap:8px;align-items:center}
+#pform>span{font:500 14px var(--mono);color:var(--link);padding-left:10px}
+#cmd{flex:1;min-width:0;min-height:44px;border:1px solid #60808c;border-radius:10px;background:var(--bg);padding:8px 12px;font:14px var(--mono)}
+#cmd::placeholder{color:var(--muted);opacity:1}
+#chips{display:flex;gap:6px;flex-wrap:wrap}
+.chipb{flex:1 1 auto;min-height:44px;padding:8px 10px;border:1px solid transparent;border-radius:10px;background:#12262f;font:500 13px var(--sans);white-space:nowrap}
+.chipb:hover{background:var(--lift)}
+.chipb.do{border-color:var(--line-2);background:none}
+.chipb.do:hover{background:var(--lift)}
+
+/* details */
+#panel{position:absolute;right:var(--gap);top:92px;width:372px;max-height:calc(100% - 92px - var(--dock) - 34px);display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+#panel .fold{position:absolute;right:10px;top:10px;z-index:1}
+#page{padding:18px 20px;display:flex;flex-direction:column;gap:11px;overflow:hidden;min-height:0}
+#pager{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-top:1px solid var(--line);font:12px var(--mono);color:var(--muted)}
+.title{font:650 22px/1.2 var(--sans);letter-spacing:-.015em;text-wrap:balance}
+#page>div:first-child{padding-right:66px}#page>div:has(form){padding-right:0}
+.sub{font:12px var(--mono);color:var(--muted)}
+.title+.sub{margin-top:4px}
+.prose{color:var(--muted);font-size:13.5px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font:12.5px var(--mono)}
+.kv dt{color:var(--muted)}.kv dd{margin:0;overflow-wrap:anywhere}
+.wrap{display:flex;flex-wrap:wrap;gap:7px}
+.skill{font:12px var(--mono);min-height:28px;padding:3px 9px;border-radius:7px;background:#12262f;border:1px solid var(--line)}
+.skill:hover{border-color:var(--cfg);color:var(--cfg)}
+.row{display:flex;justify-content:space-between;gap:10px;font:12.5px var(--mono);align-items:baseline}
+.row button,.row a{background:none;border:0;padding:3px 0;color:var(--link);text-decoration:underline;text-underline-offset:3px;text-align:left;font:inherit}
+.bar{display:grid;grid-template-columns:120px 1fr 28px;gap:8px;align-items:center;width:100%;border:0;background:none;padding:3px 0;font:12.5px var(--mono);text-align:left}
+.bar i{height:8px;border-radius:2px;background:linear-gradient(90deg,var(--cfg) var(--w),#1b3540 var(--w))}
+.bar:hover{color:var(--link)}
+.yaml{margin:0;font:12.5px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.yaml .k{color:var(--link)}
+.decoded{border-left:2px solid var(--sec);padding-left:11px}
+.s-Completed{color:var(--done)}.s-Running{color:var(--ok)}.s-CrashLoopBackOff,.s-Terminating{color:var(--bad)}.s-ContainerCreating,.s-Pending{color:var(--warn)}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;align-items:center;font:12.5px var(--mono)}
+.form label{display:grid;gap:4px}.form .all{grid-column:1/-1}.form .btn{justify-self:end}
+.form input,.form textarea{width:100%;min-height:44px;border:1px solid #60808c;border-radius:8px;background:var(--bg);padding:8px 10px;font:14px var(--mono);resize:none}
+
+/* arrival */
+#arrive{position:absolute;left:var(--gap);right:var(--gap);bottom:max(20px,env(safe-area-inset-bottom));display:flex;align-items:flex-end;justify-content:space-between;gap:12px;pointer-events:none}
+#arrive>*{pointer-events:auto}
+#events{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 17px;font:12.5px/1.75 var(--mono);min-width:0}
+#events div{white-space:pre-wrap}
+
+/* plain view */
+#plain{position:fixed;inset:0;overflow:auto;background:var(--bg)}
+#plain .hero{position:relative;height:clamp(200px,34vw,360px);background:#12303b center/cover;border-bottom:1px solid var(--line)}
+#plain nav{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center;padding:10px max(20px,calc(50% - 480px));background:var(--bg);border-bottom:1px solid var(--line)}
+#plain nav b{margin-right:auto;font:600 15px var(--sans)}
+#plain article{max-width:1000px;margin:auto;padding:32px 20px 80px;display:grid;grid-template-columns:170px minmax(0,1fr);gap:0 40px}
+#plain .toc{position:sticky;top:96px;align-self:start;display:grid;font:13px var(--mono)}
+#plain .body p a{display:inline-block;padding:10px 0;margin:-6px 0}
+#plain .toc a{min-height:44px;display:flex;align-items:center;color:var(--muted);text-decoration:none}
+#plain .toc a:hover{color:var(--link)}
+#plain .body{max-width:72ch;display:grid;gap:14px;font-size:16px;line-height:1.65;color:#c5d5da}
+#plain h1{font:650 clamp(34px,6vw,52px)/1.05 var(--sans);letter-spacing:-.03em;color:var(--text)}
+#plain h2{font:600 22px var(--sans);color:var(--text);border-top:1px solid var(--line);padding-top:26px;margin-top:20px;scroll-margin-top:70px}
+#plain h3{font:600 17px/1.35 var(--sans);color:var(--text);margin-top:8px}
+#plain ul{padding-left:20px;display:grid;gap:5px}
+#plain li::marker{color:var(--accent)}
+#plain .meta{font:13px var(--mono);color:var(--muted)}
+
+/* phones and upright tablets: only the harbor, a row of buttons, and a window for details */
+@media (max-width:899px){
+  :root{--gap:12px}
+  #top{padding:max(12px,env(safe-area-inset-top)) 12px 40px;flex-wrap:wrap;gap:8px}
+  #who{flex:1 1 100%}
+  #who h1{font-size:21px}#who p{font-size:13px;margin-top:2px}
+  #tag{display:none}
+  #state,#top .sp,#pform,#out,#legend,#showp{display:none!important}
+  #top .btn{padding:8px 12px}
+  #bottom{left:0;right:0;bottom:0}
+  #over{justify-content:flex-end;padding-right:12px}
+  #term{border-width:1px 0 0;border-radius:0;padding:8px 0 max(8px,env(safe-area-inset-bottom))}
+  #chips{flex-wrap:nowrap;overflow-x:auto;padding:0 12px;scrollbar-width:none}
+  .chipb{flex:none;padding:8px 14px}
+  #panel{left:12px;right:12px;top:auto;bottom:calc(var(--dock) + 10px);width:auto;max-height:46%;max-width:560px;margin:auto}
+  #page{padding:14px 16px;gap:9px}
+  .title{font-size:19px}
+  .tag{font-size:11.5px;padding:2px 6px}.tag small{font-size:10.5px}
+  #plain nav b{display:none}
+  #plain article{grid-template-columns:minmax(0,1fr)}
+  #plain .toc{display:none}
+}
+@media (max-width:899px) and (max-height:500px){
+  #who{flex:1 1 auto}#intro{display:none}
+  #who{max-width:calc(100% - 392px)}
+  #panel{left:auto;width:360px;top:62px;bottom:auto;margin:0}#panel:has(form){top:8px;width:440px}
+  #page{padding:10px 14px;gap:7px}#pager{padding:4px 10px}
+}
+@media (max-width:899px) and (max-height:680px){#stage .tag small{display:none}#stage .tag{font-size:11px;padding:2px 4px}}
+@media (min-width:900px) and (max-width:1180px){.chipb{padding:8px 6px;font-size:12px}#chips{gap:4px}}
+@media (min-width:1800px){#who h1{font-size:32px}#panel{width:420px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{#app{display:none}#plain{position:static;display:block!important;color:#000;background:#fff}}
+</style>
+</head>
+<body>
+<div id="app" class="arriving">
+  <div id="stage" role="group" aria-label="Harbor map of the cluster. The buttons below reach everything on it."></div>
+  <header id="top">
+    <div id="who">
+      <h1>Sohan Patil</h1>
+      <p>Software Engineer (DevOps, Cloud, Full Stack)</p>
+      <div id="intro" class="fade"><span id="tag" class="muted"></span><span class="pill ok">Open to work</span></div>
+      <nav id="crumbs" aria-label="Where you are" hidden></nav>
+    </div>
+    <div class="sp"></div>
+    <div id="state" class="fade"><span id="health" class="pill ok" role="status">All pods healthy</span><span id="ver"></span></div>
+    <button class="btn" type="button" data-plain>Plain view</button>
+    <a class="btn" href="https://sohanpatil.dev/resume.pdf" target="_blank" rel="noopener noreferrer">Resume</a>
+    <button class="btn main fade" type="button" data-run="apply -f contact.yaml">Contact</button>
+  </header>
+  <aside id="panel" class="fade" aria-label="Details" hidden>
+    <button class="btn small fold" type="button" id="hidep">Hide</button>
+    <div id="page"></div>
+    <div id="pager" hidden><button class="btn small" type="button" id="prev">Previous</button><span id="pnum"></span><button class="btn small" type="button" id="next">Next</button></div>
+  </aside>
+  <div id="bottom" class="fade">
+    <div id="over">
+      <ul id="legend" aria-label="Colors"><li style="--c:var(--done)">Completed</li><li style="--c:var(--ok)">Running</li><li style="--c:var(--warn)">Creating</li><li style="--c:var(--bad)">Failing</li><li style="--c:var(--gold)">Award, cert</li><li style="--c:var(--req)">Request</li></ul>
+      <button id="pause" class="btn small" type="button">Pause motion</button>
+      <button id="showp" class="btn small" type="button" aria-controls="panel" aria-expanded="false">Show details</button>
+    </div>
+    <section id="term" aria-label="Terminal and shortcuts">
+      <div id="out" role="log" aria-live="polite" hidden></div>
+      <form id="pform" autocomplete="off"><span aria-hidden="true">$</span><label class="sr" for="cmd">Command</label><input id="cmd" spellcheck="false" autocapitalize="off" placeholder="kubectl get nodes"><button id="tog" class="btn" type="button" aria-controls="out" aria-expanded="false">Show terminal</button></form>
+      <div id="chips"></div>
+    </section>
+  </div>
+  <div id="arrive"><div id="events" role="log" aria-live="polite"><div class="muted">Events for pod/visitor:</div></div><button id="skip" class="btn" type="button">Skip</button></div>
+</div>
+<main id="plain" hidden></main>
+<script type="module">
+/* Real content, copied from src/content on 2026-12-16. */
+const D = {"projects":{"ai-migration-agents":{"name":"AI migration agent framework","tagline":"LangGraph and Claude Code agents that migrated about 55 Java services and got 100+ PRs merged.","status":"completed","node":"mastercontrol","tech":["LangGraph","Claude Code","Java","Gradle","GitHub","Slack"],"links":{},"start":"2025-06","end":"2025-12","story":["The platform team wanted about 55 Java/Gradle services on their standard Gradle plugins (base Java setup, static analysis, and Sonar). By hand that meant a lot of near-identical PRs, so I built agents to do it.","Over three rollouts it made 100 to 150 repo changes and got over 100 PRs merged, from about 350 agent sessions in 63 repos. People only reviewed PRs that were already green. It's internal to MasterControl, so the code isn't public."],"bullets":["LangGraph runs a fixed, auditable workflow for each repo: clone it, check whether it needs the update, make the change, open a draft PR, wait for CI, retry with the CI feedback, and post to Slack.","Claude Code makes the actual edits inside each repo.","I wrote the prompts (a manager agent plus subagents, 17 to 50 KB each) and revised them about 20 times, turning each repo that failed into a new rule.","I also wrote scripts to promote passing PRs and track rollout status for the handoff."]},"analog-clock":{"name":"Analog Clock","tagline":"Vanilla JS analog clock with light and dark modes.","status":"completed","node":"mumbai","tech":["JavaScript","HTML","CSS"],"links":{"repo":"https://github.com/roarceus/analog-clock"},"start":"2020-12","end":"2020-12","story":["An analog clock in vanilla JavaScript, with light and dark modes and a background that changes with the time of day."],"bullets":[]},"asktrace":{"name":"askTRACE","tagline":"Pulls insights out of Northeastern's course evaluation surveys with Kafka, GKE, and RAG.","status":"completed","node":"northeastern","tech":["Go","Python","Kafka","Kubernetes","Helm","GKE","GCP","Terraform","Jenkins","RAG"],"links":{"repo":"https://github.com/trace-survey-analysis","demo":"https://www.youtube.com/watch?v=VntctukuTwA"},"start":"2025-01","end":"2025-04","story":["askTRACE processes Northeastern's TRACE (Teacher Rating And Course Evaluation) survey data and answers questions about it using retrieval-augmented generation (RAG).","We were a team of two for CSYE 7125, and I worked on almost all of the 13 repos:","The demo video walks through it end to end."],"bullets":["Go and Python services talking over Kafka, running on Google Kubernetes Engine.","GCP infrastructure in Terraform.","Helm charts for the services, plus a Kubernetes operator for backups.","Jenkins CI for the whole system."]},"aws-iaas":{"name":"AWS infrastructure automation with Terraform","tagline":"A Node.js app on AWS with all of its infrastructure in Terraform and email verification in a serverless function.","status":"completed","node":"northeastern","tech":["Terraform","AWS","Node.js","GitHub Actions"],"links":{"repo":"https://github.com/user-profile-terraform-iac"},"start":"2024-09","end":"2024-12","story":["I built this on my own for CSYE 6225 (Network Structures and Cloud Computing) at Northeastern. It's three repos:","CI/CD runs on GitHub Actions."],"bullets":["tf-aws-infra: the AWS infrastructure, all in Terraform.","webapp: a Node.js back end for user profiles.","serverless: a serverless function that verifies new users by email."]},"book-review-system":{"name":"Book Review System","tagline":"Python web app to find, rate, and review books, with Goodreads integration.","status":"completed","node":"mumbai","tech":["Python","MySQL","Heroku"],"links":{"repo":"https://github.com/roarceus/book-reviews-system-cloud-computing"},"start":"2020-11","end":"2020-11","story":["A book review web app built with Python: find books, rate them, and write reviews. It used the Goodreads API for cross-platform ratings and reviews."],"bullets":[]},"credit-management-system":{"name":"Credit Management System","tagline":"CRUD app that simulates a credit management system.","status":"completed","node":"sparks-foundation","tech":["PHP","MySQL","CSS"],"links":{"repo":"https://github.com/roarceus/php-credit-management"},"start":"2020-08","end":"2020-09","story":["A CRUD application that simulates a credit management system, built with PHP and MySQL during my web development internship at The Sparks Foundation."],"bullets":[]},"deployment-gating-bot":{"name":"Deployment gating bot","tagline":"A GitHub App that pauses merges or deployments across 60+ GitOps repos with one switch per repo.","status":"completed","node":"mastercontrol","tech":["TypeScript","Probot","GitHub Apps","Kubernetes","Helm","Argo CD","Vitest","cosign"],"links":{},"start":"2025-06","end":"2025-12","story":["Release managers needed a way to freeze merges to main before a release, or stop dev deployments during an incident. Before this, that meant editing workflows or branch protection in every repo. This GitHub App gives them one switch per repo for two gates, merges to main and dev deployments, across 60+ GitOps-deployed repos.","How it works:","I designed and built it end to end during my co-op at MasterControl: the gates, a token-authenticated control API, a 15-test Vitest suite, and a CI pipeline that publishes cosign-signed images. I also wrote the design for extending it to staging and release branches. It's an internal tool, so the code isn't public."],"bullets":["Written in TypeScript on Probot. It hooks into GitHub deployment protection rules and the Checks API.","Gate state lives in repo custom properties, so there's no database. The bot is stateless, so restarts and rollbacks lose nothing.","It fails open. If the bot is down, teams can still ship.","Runs on Kubernetes from a Helm chart deployed by Argo CD."]},"google-maps-clone":{"name":"Maps Clone","tagline":"Front-end map app built on the Mapbox API.","status":"completed","node":"mumbai","tech":["JavaScript","HTML","Mapbox"],"links":{"repo":"https://github.com/roarceus/google-maps-clone"},"start":"2020-12","end":"2020-12","story":["A simple front-end map application, modeled on Google Maps, built with the Mapbox API."],"bullets":[]},"huskyhub":{"name":"HuskyHub","tagline":"Java Swing app supporting student housing and well-being.","status":"completed","node":"northeastern","tech":["Java","Java Swing","DB4O"],"links":{"repo":"https://github.com/roarceus/HuskyHub"},"start":"2024-01","end":"2024-04","story":["A Java Swing application backed by DB4O, built as a collaborative system that supports students' well-being at a university and helps them find housing."],"bullets":[]},"kounsellor":{"name":"Kounsellor","tagline":"Counselling website with user management.","status":"completed","node":"mumbai","tech":["PHP","HTML","CSS"],"links":{"repo":"https://github.com/roarceus/kounsellor-counselling-website"},"start":"2020-08","end":"2020-08","story":["A counselling website built with PHP, with a user management system."],"bullets":[]},"meeting-notes-react":{"name":"Meeting Notes (React)","tagline":"MERN app to create and browse meeting notes.","status":"completed","node":"personal","tech":["TypeScript","React","Node.js","Express.js","MongoDB"],"links":{"repo":"https://github.com/roarceus/meeting-notes-react"},"start":"2024-06","end":"2024-06","story":["A dynamic meeting notes app on the MERN stack with TypeScript: create new notes or browse existing ones."],"bullets":[]},"meeting-notes":{"name":"Meeting Notes","tagline":"Static meeting notes app.","status":"completed","node":"mumbai","tech":["JavaScript","Sass","HTML"],"links":{"repo":"https://github.com/roarceus/meeting-notes"},"start":"2024-03","story":["A static meeting notes app: create new notes or view existing ones."],"bullets":[]},"neu-grade-calculator":{"name":"Grade Calculator","tagline":"JavaFX app for engineering students to track and analyze their grades.","status":"completed","node":"northeastern","tech":["Java","JavaFX","SQLite"],"links":{"repo":"https://github.com/roarceus/NEUGradeCalculator"},"start":"2025-01","end":"2025-04","story":["A JavaFX application for Northeastern University College of Engineering students to track, calculate, and analyze their academic performance."],"bullets":[]},"oct-data-api":{"name":"OCT data API","tagline":"Node.js APIs serving the OCT imaging dashboards, with large images in object storage.","status":"completed","node":"capgemini","tech":["Node.js","PostgreSQL","Redis"],"links":{},"start":"2021-05","end":"2023-10","story":["Node.js APIs that served the OCT imaging dashboards. Large images lived in object storage, and the database held their metadata and pointers to them.","I built them at Capgemini with Node.js, PostgreSQL, and Redis. The code isn't public."],"bullets":["About 40% faster data retrieval, from Redis caching and PostgreSQL indexes tuned with EXPLAIN ANALYZE.","About 25% lower API latency, by returning only new readings and sending smaller payloads per update."]},"oct-imaging-dashboard":{"name":"OCT imaging dashboard","tagline":"React dashboards for an OCT medical imaging system used in heart procedures.","status":"completed","node":"capgemini","tech":["React","TypeScript"],"links":{},"start":"2021-05","end":"2023-10","story":["React dashboards for an OCT (optical coherence tomography) medical imaging system used in heart procedures. They showed patient and physician data, heart imaging data, and DICOM images, with filtering. A real-time monitoring dashboard was used by internal and testing teams.","I built them at Capgemini in React and TypeScript, on top of the Node.js APIs in the OCT data API project. The code isn't public."],"bullets":[]},"roarceus-github-io":{"name":"This portfolio","tagline":"This site: my career as a Kubernetes cluster you can explore with kubectl or a click.","status":"running","node":"personal","tech":["Astro","React","TypeScript","Tailwind CSS","GitHub Actions","Playwright","Vitest"],"links":{"repo":"https://github.com/roarceus/roarceus.github.io","demo":"https://sohanpatil.dev/"},"start":"2026-11","story":["The site you're on. My career is modeled as a Kubernetes cluster: organizations are nodes, projects are pods, and you can explore it with kubectl-style commands, a clickable cluster map, or a plain view."],"bullets":["Static Astro site with React islands; content is YAML and Markdown validated by Zod schemas.","Every pull request gets a preview deployment; releases are versioned by release-please.","CI runs lint, type checks, unit and end-to-end tests on three browser engines, accessibility checks, Lighthouse budgets, and link checks."]},"safehaven":{"name":"SafeHaven","tagline":"MERN web portal that helps refugees find suitable camps and the resources they need.","status":"completed","node":"northeastern","tech":["MongoDB","Express.js","React","Node.js"],"links":{"repo":"https://github.com/roarceus/SafeHaven"},"start":"2024-03","end":"2024-04","story":["SafeHaven is a MERN-stack refugee assistance portal that helps refugees find suitable camps and access necessary resources, with a RESTful back end.","Built for INFO 6150 at Northeastern University."],"bullets":[]},"travel-website":{"name":"Travel Website","tagline":"Front-end travel site for browsing destinations.","status":"completed","node":"mumbai","tech":["HTML","CSS","Sass"],"links":{"repo":"https://github.com/roarceus/travel-website"},"start":"2024-03","story":["A front-end travel website where visitors browse and choose destinations."],"bullets":[]}},"experience":{"experience/capgemini":{"org":"Capgemini","title":"Software Engineer","location":"Mumbai, India","start":"2021-05","end":"2023-10","summary":"Built the web side of an OCT (optical coherence tomography) imaging system used in heart procedures: Node.js APIs and React dashboards for patient and physician data, heart imaging data, and DICOM images, including a real-time monitoring dashboard. Internal and testing teams used it, and physicians used it to look at data away from the lab.","node":"capgemini","cordoned":false,"type":"work","highlights":["Sped up data retrieval with Redis caching and PostgreSQL indexing. (40% faster)","Cut API latency by sending only new readings in smaller updates. (25% lower)","Kept terabytes of patient imaging data in object storage, with metadata and pointers in the database.","Set up CI/CD with Jenkins, Git, and Terraform for Dockerized services.","Automated infrastructure and test work with Bash, Python, and Cypress."]},"experience/mastercontrol":{"org":"MasterControl","title":"DevOps Engineer (Co-op)","location":"Salt Lake City, UT (remote)","start":"2025-06","end":"2025-12","summary":"DevOps and platform work for teams shipping services through GitOps: CI/CD pipelines, Kubernetes environments, and internal tools that took manual work out of releases and deployments.","node":"mastercontrol","cordoned":false,"type":"work","highlights":["Built a GitHub App that lets release managers pause merges to main or dev deployments with one switch per repo, instead of editing every repo's workflows during freezes and incidents. (60+ repos)","Built an AI agent framework on LangGraph and Claude Code that moved Java/Gradle services onto the platform team's standard Gradle plugins, opening PRs and retrying on CI failures. (~55 services, 100+ merged PRs)","Maintained CI/CD pipelines and Kubernetes environments used by several development teams."]},"experience/northeastern-ta":{"org":"Northeastern University","title":"Teaching Assistant, Network Structures & Cloud Computing (CSYE 6225)","location":"Boston, MA","start":"2026-01","end":"2026-04","summary":"Supported course instruction and guided students through cloud architectures, networking fundamentals, and hands-on AWS assignments.","node":"northeastern","cordoned":false,"type":"teaching","highlights":[]},"experience/sparks-foundation":{"org":"The Sparks Foundation","title":"Web Development Intern","location":"Remote (Mumbai, India)","start":"2020-08","end":"2020-09","summary":"Worked on the front end and back end of a credit management system, integrating third-party services and moving data processing into cloud functions.","node":"sparks-foundation","cordoned":true,"type":"work","highlights":[]},"education/mumbai":{"org":"University of Mumbai","title":"Bachelor of Engineering, Computer Engineering","location":"Mumbai, India","start":"2016-08","end":"2020-10","node":"mumbai","cordoned":true,"type":"education","highlights":["Coursework in web development, data structures and algorithms, object-oriented programming, machine learning, and NLP."]},"education/northeastern":{"org":"Northeastern University","title":"Master of Science, Information Systems","location":"Boston, MA","start":"2024-01","end":"2026-04","node":"northeastern","cordoned":false,"type":"education","highlights":["Focus on DevOps and application development.","Coursework in web application development, cloud computing and infrastructure, and data structures and algorithms."]}},"skills":[{"category":"Languages","items":[{"name":"TypeScript","level":4},{"name":"Python","level":4},{"name":"JavaScript","level":4},{"name":"Java"},{"name":"Go","level":3},{"name":"Bash","level":3},{"name":"SQL","level":3}]},{"category":"Cloud and DevOps","items":[{"name":"Kubernetes","level":4},{"name":"Docker","level":4},{"name":"Helm","level":4},{"name":"Argo CD","level":3},{"name":"Terraform","level":4},{"name":"AWS","level":4},{"name":"GCP","level":3},{"name":"Jenkins","level":3},{"name":"GitHub Actions","level":4},{"name":"Artifactory"},{"name":"Gradle"},{"name":"Kafka","level":3}]},{"category":"Back end and data","items":[{"name":"Node.js","level":4},{"name":"Express.js"},{"name":"PostgreSQL","level":3},{"name":"Redis"},{"name":"MySQL"},{"name":"MongoDB"},{"name":"PHP"}]},{"category":"Front end","items":[{"name":"React","level":3},{"name":"Next.js"},{"name":"HTML"},{"name":"CSS"},{"name":"Sass"},{"name":"Tailwind CSS"},{"name":"Bootstrap"}]},{"category":"AI and tooling","items":[{"name":"LangGraph","level":3},{"name":"Claude Code","level":4},{"name":"RAG"},{"name":"Git"},{"name":"Cypress"}]}],"certifications":[{"id":"cka","name":"Certified Kubernetes Administrator (CKA)","issuer":"The Linux Foundation","status":"issued","date":"2026-12","credentialUrl":"https://www.credly.com/badges/e3e96d7a-9466-4004-89ff-5f09cad49583/public_url"},{"id":"ckad","name":"Certified Kubernetes Application Developer (CKAD)","issuer":"The Linux Foundation","status":"in-progress"}],"achievements":[{"id":"labs-intern-award","title":"Labs Intern Award","org":"MasterControl","date":"2025-12","description":"Recognized for outstanding contributions and performance during my DevOps co-op."},{"id":"star-award","title":"Star Award","org":"Capgemini","date":"2022-05","description":"Recognized for innovative work optimizing front-end and back-end systems."},{"id":"best-final-year-project","title":"Best Final Year Project","org":"University of Mumbai","date":"2020-10","description":"A machine learning model for price prediction with blockchain-based payments.","link":"https://github.com/roarceus/nayamandi"},{"id":"sciencefest-first-place","title":"1st Place, ScienceFest","org":"University of Mumbai","date":"2017-02","description":"Built a heartbeat monitor that took first place at the undergraduate science fest."}],"updates":[{"title":"Completed AWS infrastructure automation with Terraform","date":"2024-12-15","project":"aws-iaas"},{"title":"Completed SafeHaven","date":"2024-04-22","project":"safehaven"},{"title":"Joined MasterControl as a DevOps co-op","date":"2025-06-26","node":"mastercontrol"},{"title":"Launched askTRACE","date":"2025-04-26","project":"asktrace"},{"title":"Launched my design portfolio","date":"2024-11-20"},{"title":"Launched my first personal website","date":"2025-01-22","project":"roarceus-github-io"},{"title":"Moved to the US for my Master's","date":"2023-12-29","node":"northeastern"},{"title":"Started my LeetCode practice","date":"2024-05-01"},{"title":"Started a teaching assistantship in cloud computing","date":"2026-01-01","node":"northeastern"}],"profile":{"name":"Sohan Patil","title":"Software Engineer (DevOps, Cloud, Full Stack)","location":"San Francisco Bay Area","tagline":"I build backend services, CI/CD pipelines, and Kubernetes tooling.","openToWork":true,"links":{"github":"https://github.com/roarceus","linkedin":"https://www.linkedin.com/in/sohanpatil98/"},"about":["I'm a software engineer with about three years of experience. I mostly write TypeScript and Python, some Java, and React on the front end.","I started at Capgemini in Mumbai, building Node.js APIs and React dashboards for a medical imaging system used in heart procedures. In 2024 I moved to Boston for a Master's in Information Systems at Northeastern, where I focused on DevOps and cloud. During the Master's I did a DevOps co-op at MasterControl, building deployment tooling and an AI agent setup that migrated dozens of services. After that I was a TA for Northeastern's cloud computing course.","I'm in the San Francisco Bay Area now. I'm looking for my next role and studying for the CKAD."]},"version":"0.8.2"};
+
+/* ---------- small helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const ym = (s) => { if (!s) return 'now'; const [y, m] = String(s).split('-'); return m ? `${MON[+m - 1]} ${y}` : y; };
+const b64 = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
+const chunk = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
+const query = new URLSearchParams(location.search);
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const phone = matchMedia('(max-width:899px)');
+let paused = false;
+/** True when nothing may move: the visitor's system setting, or Pause motion. */
+const still = () => reducedMotion.matches || paused;
+const wait = (ms) => new Promise((r) => setTimeout(r, still() ? 0 : ms));
+const app = $('#app');
+
+/* ---------- the cluster: islands are nodes, containers are pods ---------- */
+const NODES = {};
+for (const e of Object.values(D.experience)) {
+  const n = (NODES[e.node] ||= { name: e.node, entries: [], cordoned: e.cordoned });
+  n.entries.push(e);
+}
+NODES.personal = { name: 'personal', entries: [], cordoned: false };
+for (const n of Object.values(NODES)) {
+  n.entries.sort((a, b) => (b.start > a.start ? 1 : -1));
+  n.role = [...new Set(n.entries.map((e) => e.type))].sort().join(',') || 'personal';
+  n.status = n.cordoned ? 'Ready,SchedulingDisabled' : 'Ready';
+}
+const NAMES = ['northeastern', 'mastercontrol', 'capgemini', 'personal', 'mumbai', 'sparks-foundation'].filter((n) => NODES[n]);
+const COMPONENTS = {
+  'kube-apiserver': 'The lighthouse. Every command on this page goes to it first, and it answers from etcd.',
+  etcd: 'Where the cluster state lives. Here it holds the whole portfolio as one content snapshot.',
+  'kube-scheduler': 'Picks a place for each new pod. Watch it work when you scale a deployment.',
+  'kube-controller-manager': 'Runs the reconciliation loops. Delete a pod and it brings it back.',
+};
+const AWARD_NODE = { MasterControl: 'mastercontrol', Capgemini: 'capgemini', 'University of Mumbai': 'mumbai' };
+const SKILLS = D.skills.flatMap((g) => g.items.map((i) => ({ ...i, cat: g.category })));
+
+/** Every pod, originals first. `at` is its place on the island (0 to 6 on the ground, 7 to 11 on the second level), or null while it waits. */
+const pods = new Map();
+const GROUND = 7, FULL = 12;
+for (const [slug, proj] of Object.entries(D.projects)) {
+  const at = [...pods.values()].filter((p) => p.node === proj.node).length;
+  pods.set(slug, { slug, proj, node: proj.node, at, status: proj.status === 'running' ? 'Running' : 'Completed' });
+}
+const on = (node) => [...pods.values()].filter((p) => p.node === node && p.at !== null);
+const waiting = (node) => [...pods.values()].filter((p) => p.node === node && p.at === null);
+const freePlace = (node) => { const used = new Set(on(node).map((p) => p.at)); for (let i = 0; i < FULL; i++) if (!used.has(i)) return i; return null; };
+
+let level = 'cluster', selected = null, inside = null, filter = null;
+/** The 3D scene once it's up, or the flat map. Both answer the same calls. */
+let view = null;
+
+/* ---------- badges and "cluster explored", for this visit only ---------- */
+const BADGES = [['first-command', 'run any command'], ['all-nodes', 'describe every node'], ['survived-chaos', 'restart a deployment'], ['easter-egg', 'not every command is kubectl']];
+const BADGE_TEXT = { 'first-command': 'first command', 'all-nodes': 'viewed all nodes', 'survived-chaos': 'survived chaos', 'easter-egg': 'found an easter egg' };
+const earned = new Set(), seen = new Set();
+const keyCount = NAMES.length + pods.size + D.certifications.length + D.achievements.length + 2;
+const explored = () => Math.floor((100 * seen.size) / keyCount);
+function earn(name) { if (earned.has(name)) return []; earned.add(name); return [[`badge unlocked: ${BADGE_TEXT[name]}`, 'warn']]; }
+
+/* ---------- details: long content turns into pages, it never scrolls ---------- */
+const panel = $('#panel'), page = $('#page'), pager = $('#pager');
+let pages = [], pageAt = 0, blocksNow = [];
+const panelOpen = () => !panel.hidden;
+function openPanel(open) {
+  panel.hidden = !open; $('#showp').hidden = open; $('#showp').setAttribute('aria-expanded', String(open));
+  if (open) layoutPages(); view?.insets();
+}
+function setPanel(blocks) { blocksNow = blocks.filter(Boolean); openPanel(true); }
+/** The tallest the details may get: down to the buttons, or 46% of a phone. */
+function panelMax() {
+  const low = $('#bottom').offsetHeight;
+  if (phone.matches && blocksNow[0]?.includes('<form')) return innerHeight - low - 18;
+  if (phone.matches) return innerHeight < 500 ? innerHeight - 70 - low : innerHeight * 0.46;
+  return innerHeight - 92 - low - 34;
+}
+function layoutPages(keep = 0) {
+  const max = panelMax(), result = [[]]; panel.style.maxHeight = `${max}px`; pager.hidden = false; $('#pnum').textContent = '1 / 1';
+  for (const html of blocksNow) {
+    result.at(-1).push(html); page.innerHTML = result.at(-1).map((h) => `<div>${h}</div>`).join('');
+    if (page.scrollHeight + pager.offsetHeight + 2 > max && result.at(-1).length > 1) { result.at(-1).pop(); result.push([html]); }
+  }
+  pages = result; showPage(Math.min(keep, pages.length - 1));
+}
+function showPage(i) {
+  pageAt = Math.max(0, Math.min(pages.length - 1, i)); page.innerHTML = pages[pageAt].map((h) => `<div>${h}</div>`).join('');
+  pager.hidden = pages.length < 2; $('#pnum').textContent = `${pageAt + 1} / ${pages.length}`;
+  $('#prev').disabled = pageAt === 0; $('#next').disabled = pageAt === pages.length - 1;
+  const f = $('form', page); if (f) f.onsubmit = sendContact;
+}
+$('#prev').onclick = () => showPage(pageAt - 1); $('#next').onclick = () => showPage(pageAt + 1);
+$('#hidep').onclick = () => { openPanel(false); (phone.matches ? $('#chips button') : $('#showp')).focus(); };
+$('#showp').onclick = () => { openPanel(true); $('#hidep').focus(); };
+function sendContact(e) {
+  e.preventDefault(); const v = (id) => $(id, page).value.trim();
+  const err = !v('#cname') ? 'spec.name: required' : !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('#cmail')) ? 'spec.email: invalid' : !v('#cmsg') ? 'spec.message: required' : '';
+  const line = ['$ kubectl apply -f contact.yaml', 'cmd'];
+  $('#cnote', page).textContent = err || 'Created. This is a concept, so nothing was sent.';
+  if (err) return print([line, [`error: validation failed: ${err}`, 'bad']]);
+  view.request(['etcd']); print([line, ['contactmessage.v1/sohan created', 'ok'], ['concept only: nothing was sent', 'warn']]);
+}
+
+/** One line of a details table: `row` takes text, `cell` takes markup that is already escaped. */
+const cell = (k, html) => `<dt>${esc(k)}</dt><dd>${html}</dd>`, row = (k, text) => cell(k, esc(text));
+const kv = (rows) => `<dl class="kv">${rows.filter(Boolean).join('')}</dl>`;
+const head = (sub, title) => `<h2 class="title">${esc(title)}</h2><div class="sub">${esc(sub)}</div>`;
+const link = (cmd, text) => `<button type="button" data-run="${esc(cmd)}">${esc(text)}</button>`;
+/** Several blocks on a phone, so a long list can continue on the next page. */
+const skillChips = (tech) => chunk(tech, phone.matches ? 4 : 99).map((part) => `<div class="wrap">${part.map((t) => `<button class="skill" type="button" data-run="get pods -l skill=${esc(t.toLowerCase())}">skill=${esc(t.toLowerCase())}</button>`).join('')}</div>`);
+const status = (s) => `<span class="s-${esc(s)}">${esc(s)}</span>`;
+const podRow = (p) => `<div class="row">${link(`describe pod ${p.slug}`, p.slug)}${status(p.status)}</div>`;
+const outLink = (u, t) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>`;
+const linkName = (k) => ({ repo: 'Source on GitHub', demo: 'Demo' })[k] ?? k;
+const updates = () => D.updates.slice().sort((a, b) => (b.date > a.date ? 1 : -1));
+
+const panels = {
+  home: () => [head('cluster-info', D.profile.name), `<p class="prose">${esc(D.profile.tagline)} ${esc(D.profile.title)}, ${esc(D.profile.location)}.</p>`,
+    kv([row('Status', D.profile.openToWork ? 'Open to work' : 'Not looking'), row('Nodes', `${NAMES.filter((n) => !NODES[n].cordoned).length} Ready, ${NAMES.filter((n) => NODES[n].cordoned).length} cordoned`), row('Pods', `${Object.keys(D.projects).length} projects`), cell('GitHub', outLink(D.profile.links.github, 'github.com/roarceus')), cell('LinkedIn', outLink(D.profile.links.linkedin, 'linkedin.com/in/sohanpatil98'))]),
+    '<p class="prose">Islands are nodes: places I worked and studied. Containers are pods: my projects. Pick one, or step inside it to see its config, secrets, and endpoints. The orange ship is you.</p>',
+    `<div class="row"><span>cluster explored: ${explored()}%</span>${link('get badges', 'get badges')}</div>`],
+  node: (name) => {
+    const n = NODES[name], awards = D.achievements.filter((a) => AWARD_NODE[a.org] === name);
+    return [head(`describe node/${name}`, n.entries[0]?.org ?? 'Side projects'),
+      kv([row('Status', n.status), row('Role', n.role), n.cordoned && row('Taints', 'an earlier era, nothing new lands here'), row('Pods', `${on(name).length} of ${FULL}`), waiting(name).length && row('Waiting', `${waiting(name).length} on the barge`)]),
+      ...n.entries.flatMap((e) => [`<div style="font-weight:600">${esc(e.title)}</div><div class="sub">${ym(e.start)} - ${ym(e.end)}, ${esc(e.location)}</div>`, e.summary && `<p class="prose">${esc(e.summary)}</p>`, ...e.highlights.map((h) => `<p class="prose">- ${esc(h)}</p>`)]),
+      ...awards.map((a) => `<div class="row">${link(`describe achievement ${a.id}`, a.title)}<span class="muted">${ym(a.date)}</span></div>`),
+      ...[...on(name), ...waiting(name)].map(podRow)];
+  },
+  pod: (p) => {
+    const j = p.proj, live = !NODES[p.node].cordoned, base = p.of ?? p.slug;
+    return [head(`describe pod/${p.slug}`, j.name), `<p class="prose">${esc(j.tagline)}</p>`,
+      kv([row('Node', p.at === null ? '<none>' : p.node), cell('Status', status(p.status)), row('Started', ym(j.start)), row('Finished', j.status === 'running' ? 'still running' : ym(j.end)), Object.keys(j.links).length && cell('Links', Object.entries(j.links).map(([k, u]) => outLink(u, linkName(k))).join(' &nbsp; '))]),
+      ...skillChips(j.tech),
+      `<div class="wrap"><button class="btn main" type="button" data-run="exec -it ${esc(base)} -- sh">Step inside</button>${live ? `<button class="btn" type="button" data-run="delete pod ${esc(p.slug)}">delete pod</button><button class="btn" type="button" data-run="scale deploy/${esc(base)} --replicas=3">scale to 3</button>` : ''}</div>`];
+  },
+  control: () => [head('describe node/control-plane', 'Control plane'), kv([row('Status', 'Ready'), row('Role', 'control-plane')]), ...Object.entries(COMPONENTS).map(([n, t]) => `<div class="row">${link(`describe pod ${n}`, n)}<span class="s-Running">Running</span></div><p class="prose">${esc(t)}</p>`)],
+  component: (name) => [head(`describe pod/${name} -n kube-system`, name), kv([row('Namespace', 'kube-system'), row('Node', 'control-plane'), cell('Status', status('Running'))]), `<p class="prose">${esc(COMPONENTS[name])}</p>`],
+  cert: (c) => [head(`describe certificate/${c.id}`, c.name), kv([row('Issuer', c.issuer), row('Ready', c.status === 'issued' ? 'True' : 'False'), row('Status', c.status), c.date && row('Issued', ym(c.date)), c.credentialUrl && cell('Link', outLink(c.credentialUrl, 'Credential'))]), `<p class="prose">${c.status === 'issued' ? 'Its gold flag flies at the top of its pole, next to the lighthouse.' : 'Its gold flag is halfway up its pole, next to the lighthouse, until I pass.'}</p>`],
+  certs: () => [head('get certificates', 'Certifications'), ...D.certifications.map((c) => `<div class="row">${link(`describe certificate ${c.id}`, c.name)}<span>${esc(c.status)}</span></div>`)],
+  award: (a) => [head(`describe achievement/${a.id}`, a.title), kv([row('Org', a.org), row('Date', ym(a.date)), row('Node', AWARD_NODE[a.org] ?? '<none>'), a.link && cell('Link', outLink(a.link, 'Project'))]), `<p class="prose">${esc(a.description)}</p>`],
+  awards: () => [head('get achievements', 'Achievements'), ...D.achievements.map((a) => `<div class="row">${link(`describe achievement ${a.id}`, a.title)}<span class="muted">${esc(a.org)}, ${ym(a.date)}</span></div>`)],
+  skills: () => [head('top skills', 'Skills'), '<p class="prose">Pick a skill to light up every project that used it.</p>', ...D.skills.flatMap((g) => [`<div class="sub">${esc(g.category)}</div>`, ...g.items.map((i) => `<button type="button" class="bar" data-run="get pods -l skill=${esc(i.name.toLowerCase())}"><span>${esc(i.name)}</span>${i.level ? `<i style="--w:${i.level * 20}%"></i><span>${i.level}/5</span>` : '<span></span><span></span>'}</button>`)])],
+  projects: () => [head('get pods -n projects', 'Projects'), ...[...pods.values()].map(podRow)],
+  experience: () => [head('get nodes', 'Experience and education'), ...NAMES.flatMap((n) => NODES[n].entries).sort((a, b) => (b.start > a.start ? 1 : -1)).map((e) => `<div class="row">${link(`describe node ${e.node}`, e.title)}</div><div class="sub">${esc(e.org)}, ${ym(e.start)} - ${ym(e.end)}</div>`), `<div class="row">${link('describe node control-plane', 'control-plane')}<span class="muted">runs the cluster</span></div>`],
+  updates: () => [head('logs updates', 'Updates'), ...updates().map((u) => `<div class="sub">${esc(u.date)}</div><div>${esc(u.title)}</div>`)],
+  badges: () => [head('get badges', 'Badges'), `<p class="prose">cluster explored: ${explored()}%</p>`, ...BADGES.map(([n, hint]) => `<div class="row"><span>${n}</span><span class="${earned.has(n) ? 's-Running' : 'muted'}">${earned.has(n) ? 'earned' : hint}</span></div>`)],
+  contact: () => [`${head('apply -f contact.yaml', 'Send a message')}<form class="form" novalidate><label>name<input id="cname" autocomplete="name"></label><label>email<input id="cmail" type="email" autocomplete="email"></label><label class="all">message<textarea id="cmsg" rows="2"></textarea></label><div id="cnote" class="muted" role="status"></div><button class="btn main">Apply</button></form>`],
+};
+
+/* inside a pod */
+const yaml = (lines) => `<pre class="yaml">${lines.map(([k, v]) => `<span class="k">${esc(k)}</span>${v !== undefined ? ' ' + esc(v) : ''}`).join('\n')}</pre>`;
+const inner = {
+  container: (s) => {
+    const p = pods.get(s), j = p.proj;
+    return [head(`describe pod/${s}, container main`, j.name), kv([row('Image', `${s}:${j.status === 'running' ? 'latest' : (j.end || '').slice(0, 4)}`), cell('State', status(p.status))]), `<p class="prose">${esc(j.tagline)}</p>`,
+      '<p class="prose">Four things are in here with it: a ConfigMap (the stack), a Secret (the story), a Service (where to see it), and its Events.</p>',
+      '<div class="wrap"><button class="btn" type="button" data-run="get configmap">ConfigMap</button><button class="btn" type="button" data-run="get secret">Secret</button><button class="btn" type="button" data-run="describe svc">Service</button><button class="btn" type="button" data-run="get events">Events</button><button class="btn main" type="button" data-run="exit">Back to the harbor</button></div>'];
+  },
+  configmap: (s) => {
+    const j = pods.get(s).proj;
+    return [head(`get configmap ${s}-config -o yaml`, 'ConfigMap: the stack'), ...chunk([['kind:', 'ConfigMap'], ['data:'], ...j.tech.map((t) => [`  ${t.toLowerCase().replace(/[^a-z0-9]+/g, '-')}:`, '"true"'])], phone.matches ? 4 : 99).map(yaml), ...skillChips(j.tech)];
+  },
+  secret: (s, decoded) => {
+    const j = pods.get(s).proj, text = [...j.story, ...j.bullets.map((b) => `- ${b}`)];
+    if (decoded) return [head(`get secret ${s}-story | base64 -d`, j.name), ...text.map((t) => `<p class="prose decoded">${esc(t)}</p>`)];
+    return [head(`get secret ${s}-story -o yaml`, 'Secret: the story'), yaml([['kind:', 'Secret'], ['type:', 'Opaque'], ['data:'], ['  story:', `${b64(text.join('\n')).slice(0, 96)}...`]]), `<button class="btn main" type="button" data-run="decode ${esc(s)}">Decode (base64 -d)</button>`];
+  },
+  service: (s) => {
+    const links = Object.entries(pods.get(s).proj.links);
+    return [head(`describe svc ${s}`, 'Service: where to see it'), kv([row('Type', links.length ? 'LoadBalancer' : 'ClusterIP'), row('Selector', `app=${s}`)]), ...(links.length ? links.map(([k, u]) => `<div class="row"><span>${esc(linkName(k))}, 443/TCP</span>${outLink(u, 'port-forward')}</div>`) : ['<p class="prose">This one has no public link.</p>'])];
+  },
+  events: (s) => {
+    const p = pods.get(s), j = p.proj;
+    const rows = [[ym(j.start), 'Scheduled', `assigned to ${p.node}`], ...D.updates.filter((u) => u.project === s).map((u) => [ym(u.date.slice(0, 7)), 'Update', u.title]), j.status === 'running' ? ['now', 'Started', 'still running'] : [ym(j.end), 'Completed', 'finished']];
+    return [head(`get events --for pod/${s}`, 'Events'), ...rows.map(([w, r, m]) => `<div class="mono"><span class="muted">${esc(w)}</span> &nbsp;<span class="s-Running">Normal</span> &nbsp;${esc(r)}</div><p class="prose">${esc(m)}</p>`)];
+  },
+};
+
+/* ---------- terminal: the latest result, in pages ---------- */
+const out = $('#out'); let tpages = [], tAt = 0, lastLines = [];
+const termOpen = () => !out.hidden;
+function openTerm(open) {
+  out.hidden = !open; $('#tog').textContent = open ? 'Hide terminal' : 'Show terminal'; $('#tog').setAttribute('aria-expanded', String(open));
+  if (open) print(lastLines); measure();
+}
+function print(lines) { lastLines = lines; if (!termOpen()) return; tpages = chunk(lines, lines.length > 6 ? 5 : 6); tAt = 0; showTerm(); }
+function showTerm() {
+  out.replaceChildren(...(tpages[tAt] ?? []).map(([t, c]) => { const row = document.createElement('div'); row.className = c || ''; row.textContent = t || '\u00a0'; return row; }));
+  if (tpages.length > 1) { const row = document.createElement('div'), more = document.createElement('button'); more.type = 'button'; more.id = 'more'; more.textContent = `-- more (${tAt + 1}/${tpages.length}) -- next page`; row.append(more); out.append(row); }
+  const m = $('#more'); if (m) m.onclick = () => { tAt = (tAt + 1) % tpages.length; showTerm(); $('#more').focus(); };
+}
+$('#tog').onclick = () => openTerm(!termOpen());
+const table = (cols, rows) => { const w = cols.map((h, i) => Math.max(h.length, ...rows.map((r) => String(r[i]).length)) + 3); const f = (r) => r.map((c, i) => String(c).padEnd(w[i])).join('').trimEnd(); return [[f(cols), 'cmd'], ...rows.map((r) => [f(r)])]; };
+
+/* ---------- state changes the scene shows ---------- */
+function health() { const bad = [...pods.values()].filter((p) => p.status === 'CrashLoopBackOff').length; const h = $('#health'); h.className = `pill ${bad ? 'bad' : 'ok'}`; h.textContent = bad ? `${bad} pod${bad > 1 ? 's' : ''} failing` : 'All pods healthy'; }
+const isOn = (p) => level === 'cluster' && selected?.kind === 'pod' && selected.name === p.slug;
+function setStatus(p, s) { p.status = s; health(); view.status(p); pin(); if (isOn(p) && panelOpen()) { blocksNow = panels.pod(p); layoutPages(pageAt); } }
+const pinEl = Object.assign(document.createElement('div'), { id: 'pin', className: 'tag', hidden: true });
+function pin() { const p = level === 'cluster' && selected?.kind === 'pod' && pods.get(selected.name); pinEl.hidden = !p; if (p) pinEl.textContent = `pod/${p.slug} ${p.status}`; }
+function crumbs() {
+  const c = $('#crumbs'), home = '<button type="button" data-run="cluster-info">sohan-cluster</button>'; let t = '';
+  if (level === 'pod') { const p = pods.get(inside); t = `${home} / <button type="button" data-run="describe node ${p.node}">${p.node}</button> / <b>pod/${esc(inside)}</b> <button type="button" data-run="exit">exit</button>`; }
+  else if (filter) t = `${home} / <b>skill=${esc(filter)}</b>`;
+  else if (selected?.kind === 'pod') { const p = pods.get(selected.name); t = `${home} / <button type="button" data-run="describe node ${p.node}">${p.node}</button> / <b>pod/${esc(p.slug)}</b>`; }
+  else if (selected) t = `${home} / <b>${esc(selected.name)}</b>`;
+  c.innerHTML = t; c.hidden = !t; $('#intro').hidden = !!t;
+}
+function look(sel, blocks, skill = null) {
+  selected = sel; filter = skill;
+  if (sel && ['node', 'pod', 'cert', 'award'].includes(sel.kind) && sel.name !== 'control-plane') seen.add(`${sel.kind}/${pods.get(sel.name)?.of ?? sel.name}`);
+  setPanel(blocks); crumbs(); pin(); view.paint(); return view.focus(sel);
+}
+let queue = Promise.resolve();
+/** Changes to the cluster run one at a time, so the cranes and the scheduler never race. */
+const change = (job) => (queue = queue.then(job, job));
+
+async function recreate(p) {
+  setStatus(p, 'Terminating'); await view.request(['ctrl', 'api']); await view.lift(p, 'out');
+  setStatus(p, 'ContainerCreating'); await view.request(['sched', 'api', p.node], false); await view.lift(p, 'in'); await wait(350); setStatus(p, 'Running');
+}
+/** After a pod leaves: fill the ground before the second level, then call in the first one waiting on the barge. */
+async function settle(node) {
+  for (;;) {
+    const free = freePlace(node); if (free === null) return;
+    const tops = on(node).filter((p) => p.at >= GROUND).sort((a, b) => a.at - b.at);
+    if (free < GROUND && tops.length) { const p = tops.find((t) => under(t.at) === free) ?? tops.at(-1); p.at = free; await view.move(p); continue; }
+    const next = waiting(node)[0]; if (!next) return;
+    next.at = free; waiting(node).forEach((p) => view.move(p)); setStatus(next, 'ContainerCreating'); await view.lift(next, 'in'); setStatus(next, 'Running');
+  }
+}
+async function scaleTo(base, n) {
+  const src = pods.get(base), mine = () => [...pods.values()].filter((p) => p.slug === base || p.of === base);
+  while (mine().length < n) {
+    const slug = `${base}-r${mine().length + 1}`, at = waiting(src.node).length ? null : freePlace(src.node);
+    const p = { slug, of: base, proj: src.proj, node: src.node, at, status: at === null ? 'Pending' : 'ContainerCreating' };
+    pods.set(slug, p); await view.request(at === null ? ['sched', 'api'] : ['sched', 'api', src.node], false); view.create(p);
+    if (at !== null) { await view.lift(p, 'in'); setStatus(p, 'Running'); }
+  }
+  while (mine().length > n) {
+    const p = mine().at(-1), placed = p.at !== null; setStatus(p, 'Terminating'); if (placed) await view.lift(p, 'out');
+    view.remove(p); pods.delete(p.slug); if (selected?.name === p.slug) selected = { kind: 'pod', name: base }; await settle(src.node);
+  }
+  pin(); crumbs(); view.paint();
+}
+
+/* ---------- commands ---------- */
+const past = []; let pastAt = 0;
+const EGGS = { ls: 'projects  experience  skills  contact.yaml', whoami: 'pod/visitor, on an orange ship', sudo: 'visitor is not in the sudoers file. This incident will be reported.', vim: 'One container is enough to be stuck in.' };
+async function run(raw, typed) {
+  const line = raw.trim(); if (!line) return; skipArrival();
+  if (typed && !termOpen()) openTerm(true);
+  past.push(line); pastAt = past.length;
+  const words = line.replace(/^(kubectl|k)\s+/, '').split(/\s+/), [verb, a = '', b = ''] = words;
+  if (Object.hasOwn(EGGS, verb)) return print([[`$ ${line}`, 'cmd'], [EGGS[verb]], ...earn('easter-egg')]);
+  const cmd = [`$ kubectl ${words.join(' ')}`, 'cmd'], say = (...l) => print([cmd, ...l, ...earn('first-command')]);
+  const missing = (kind, name) => print([cmd, [`Error from server (NotFound): ${kind} "${name}" not found`, 'bad']]);
+  const obj = (s) => s.replace(/^(pods?|po|deploy|deployment|nodes?|no)\//, '');
+  const ask = (path = ['etcd']) => view.request(path);
+
+  if (verb === 'decode') {
+    if (level !== 'pod' || a !== inside) return missing('secrets', `${a}-story`);
+    setPanel(inner.secret(a, true)); return print([[`$ kubectl get secret ${a}-story -o jsonpath='{.data.story}' | base64 -d`, 'cmd'], ['decoded the story behind this project', 'ok']]);
+  }
+  if (verb === 'exit') { if (level === 'pod') { const s = inside; leave(); look({ kind: 'pod', name: s }, panels.pod(pods.get(s))); } return say(['exit']); }
+  if (verb === 'exec') {
+    const slug = words.slice(1).map(obj).find((w) => pods.has(w)); if (!slug) return missing('pods', words.slice(1).find((w) => !w.startsWith('-')) ?? '');
+    const s = pods.get(slug).of ?? slug; if (level === 'pod') leave();
+    selected = { kind: 'pod', name: s }; filter = null; view.paint(); pin(); await view.enter(s);
+    level = 'pod'; inside = s; seen.add(`pod/${s}`); seen.add('interior'); pin(); crumbs(); setPanel(inner.container(s));
+    return print([cmd, [`Defaulted container "main" in pod "${s}"`, 'cmd'], ['you are inside the container. Pick its ConfigMap, Secret, Service, or Events.', 'ok'], ['Esc or "exit" goes back to the harbor']]);
+  }
+  if (level === 'pod' && (verb === 'get' || verb === 'describe')) {
+    const s = inside, p = pods.get(s), show = (part, ...l) => { setPanel(inner[part](s)); view.part(part); return say(...l); };
+    if (a === 'configmap' || a === 'cm') return show('configmap', [`configmap/${s}-config   ${p.proj.tech.length} keys`]);
+    if (a === 'secret') return show('secret', [`secret/${s}-story   Opaque   1 key`], ['hint: press Decode to read it', 'warn']);
+    if (a === 'svc' || a === 'service') return show('service', [`service/${s}   ${Object.keys(p.proj.links).length} ports`]);
+    if (a === 'events') return show('events', ['the events are in the details']);
+    if (a === 'pod' && obj(b) === s) return show('container', [`Name: ${s}   Containers: main   Volumes: ${s}-config, ${s}-story`]);
+  }
+  if (verb === 'help') return say(['cluster-info | get nodes | get pods | top skills | get certificates'], ['get achievements | logs updates | describe node|pod <name>'], ['exec -it <pod> -- sh   step inside a pod', 'ok'], ['get pods -l skill=<name> | delete pod | scale | rollout restart | chaos start'], ['apply -f contact.yaml | get badges | clear']);
+  if (verb === 'clear') return print([]);
+  if (verb === 'config') { showPlain(true); return say(['Switched to context "plain".']); }
+  if (level === 'pod') leave();
+
+  const all = [...pods.values()];
+  if (verb === 'about' || verb === 'cluster-info') { ask(); look(null, panels.home()); return say(['Kubernetes control plane is running at https://sohanpatil.dev', 'ok'], [D.profile.tagline]); }
+  if (verb === 'get' && /^(nodes?|no)$/.test(a)) {
+    ask(); look(null, panels.experience());
+    return say(...table(['NAME', 'STATUS', 'ROLES', 'PODS'], [['control-plane', 'Ready', 'control-plane', 4], ...NAMES.map((n) => [n, NODES[n].status, NODES[n].role, on(n).length])]));
+  }
+  if (verb === 'get' && /^(pods?|po|projects)$/.test(a)) {
+    ask(); const i = words.indexOf('-l');
+    if (i > 0) {
+      const s = words.slice(i + 1).join(' ').replace('skill=', '').toLowerCase(), sk = SKILLS.find((k) => k.name.toLowerCase() === s), hits = all.filter((p) => p.proj.tech.some((t) => t.toLowerCase() === s));
+      look(null, [head(`get pods -l skill=${s}`, sk?.name ?? s), kv([row('Category', sk?.cat ?? '-'), row('Level', sk?.level ? `${sk.level}/5` : 'not rated'), row('Used in', `${hits.length} pod${hits.length === 1 ? '' : 's'}`)]), ...hits.map(podRow)], s);
+      return say(...(hits.length ? table(['NAME', 'NODE', 'STATUS'], hits.map((p) => [p.slug, p.node, p.status])) : [['No resources found in projects namespace.', 'warn']]));
+    }
+    look(null, panels.projects()); return say(...table(['NAME', 'READY', 'STATUS', 'NODE'], all.map((p) => [p.slug, p.status === 'Running' ? '1/1' : '0/1', p.status, p.at === null ? '<none>' : p.node])));
+  }
+  if (verb === 'top') { ask(); look(null, panels.skills()); return say(...table(['SKILL', 'LEVEL'], SKILLS.filter((s) => s.level).sort((x, y) => y.level - x.level).map((s) => [s.name, `${'#'.repeat(s.level * 2).padEnd(10, '.')} ${s.level}/5`]))); }
+  if (verb === 'get' && /^cert/.test(a)) { ask(); look({ kind: 'certs', name: 'certificates' }, panels.certs()); return say(...table(['NAME', 'READY', 'STATUS'], D.certifications.map((c) => [c.id, c.status === 'issued' ? 'True' : 'False', c.status]))); }
+  if (verb === 'get' && /^achievements?$/.test(a)) { ask(); look(null, panels.awards()); D.achievements.forEach((x) => view.pulse(AWARD_NODE[x.org])); return say(...table(['NAME', 'ORG', 'DATE'], D.achievements.map((x) => [x.id, x.org, x.date]))); }
+  if (verb === 'get' && /^badges?$/.test(a)) { setPanel(panels.badges()); return say(...table(['NAME', 'STATUS'], BADGES.map(([n]) => [n, earned.has(n) ? 'Earned' : 'Locked']))); }
+  if ((verb === 'logs' && a === 'updates') || (verb === 'get' && a === 'events')) { ask(); seen.add('updates'); look(null, panels.updates()); return say(...updates().map((u) => [`${u.date}  ${u.title}`])); }
+  if (verb === 'describe') {
+    const kind = a.split('/')[0], name = obj(b || a);
+    if (/^cert/.test(kind)) { const c = D.certifications.find((x) => x.id === b); if (!c) return missing('certificates', b); ask(); look({ kind: 'cert', name: b }, panels.cert(c)); return say([`Name: ${b}   Issuer: ${c.issuer}   Status: ${c.status}`]); }
+    if (/^achievement/.test(kind)) { const x = D.achievements.find((y) => y.id === b); if (!x) return missing('achievements', b); ask(); look({ kind: 'award', name: b, node: AWARD_NODE[x.org] }, panels.award(x)); view.pulse(AWARD_NODE[x.org]); return say([`${x.title}, ${x.org}, ${ym(x.date)}`]); }
+    if (/^(nodes?|no)$/.test(kind)) {
+      if (name === 'control-plane') { ask(); look({ kind: 'node', name }, panels.control()); return say(['Name: control-plane   Roles: control-plane   Pods: 4']); }
+      if (!Object.hasOwn(NODES, name)) return missing('nodes', name); ask(); look({ kind: 'node', name }, panels.node(name));
+      return say([`Name: ${name}   Roles: ${NODES[name].role}   Status: ${NODES[name].status}   Pods: ${on(name).length}`], ...(NAMES.every((n) => seen.has(`node/${n}`)) ? earn('all-nodes') : []));
+    }
+    if (Object.hasOwn(COMPONENTS, name)) { ask(); look({ kind: 'component', name }, panels.component(name)); return say([`Name: ${name}   Namespace: kube-system   Status: Running`]); }
+    const p = pods.get(name); if (!p) return missing('pods', name); ask(); look({ kind: 'pod', name }, panels.pod(p));
+    return say([`Name: ${name}   Node: ${p.at === null ? '<none>' : p.node}   Status: ${p.status}`], [`hint: kubectl exec -it ${p.of ?? name} -- sh to step inside`, 'warn']);
+  }
+  if (verb === 'apply' && /contact/.test(line)) { selected = null; filter = null; crumbs(); pin(); view.paint(); setPanel(panels.contact()); if (!phone.matches) $('#cname')?.focus(); return say(['contact.yaml is open in the details']); }
+  if (verb === 'delete' && /field-selector=status\.phase=failed/i.test(line)) {
+    const bad = all.filter((p) => p.status === 'CrashLoopBackOff'); if (!bad.length) return say(['No resources found', 'warn'], ['hint: kubectl chaos start breaks one first', 'warn']);
+    const gone = bad.map((p) => [`pod "${p.slug}" deleted`, 'warn']); say(...gone); ask(['etcd', 'api']);
+    for (const p of bad) { look({ kind: 'pod', name: p.slug }, panels.pod(p)); await change(() => recreate(p)); }
+    return say(...gone, ['the controller replaced it: self-healing', 'ok']);
+  }
+  if (verb === 'delete' && /^(pods?|po)$/.test(a)) {
+    const p = pods.get(b); if (!p) return missing('pods', b);
+    if (NODES[p.node].cordoned) return say([`error: ${p.node} is cordoned, so a new pod could not land there`, 'bad']);
+    if (p.at === null) return say(['error: that pod is still waiting on the barge', 'bad']);
+    look({ kind: 'pod', name: b }, panels.pod(p)); say([`pod "${b}" deleted`, 'warn'], ['controller-manager: replicaset wants 1, has 0', 'cmd']); ask(['etcd', 'api']);
+    await change(() => recreate(p)); return say([`pod "${b}" deleted`, 'warn'], [`${b}   Terminating > ContainerCreating > Running`, 'ok'], ['the controller replaced it: self-healing', 'cmd']);
+  }
+  if (verb === 'chaos') {
+    const live = all.filter((p) => !p.of && !NODES[p.node].cordoned && p.status !== 'CrashLoopBackOff'); if (!live.length) return say(['chaos: everything is already broken', 'bad']);
+    const p = live.find((x) => x.slug === query.get('chaos')) ?? live[Math.floor(Math.random() * live.length)];
+    setStatus(p, 'CrashLoopBackOff'); look({ kind: 'pod', name: p.slug }, panels.pod(p)); return say([`chaos: ${p.slug} is in CrashLoopBackOff`, 'bad'], [`hint: kubectl rollout restart deploy/${p.slug}`, 'warn']);
+  }
+  if (verb === 'rollout') {
+    const n = obj(b), p = pods.get(n); if (!p || NODES[p.node].cordoned || p.at === null) return missing('deployments.apps', n);
+    look({ kind: 'pod', name: n }, panels.pod(p)); say([`deployment.apps/${n} restarted`, 'ok']); ask(['etcd', 'api']);
+    await change(() => recreate(p)); return say([`deployment.apps/${n} restarted`, 'ok'], [`${n}   1/1   Running`, 'ok'], ...earn('survived-chaos'));
+  }
+  if (verb === 'scale') {
+    const base = obj(a.includes('/') ? a : b), n = +(line.match(/--replicas=(\d+)/)?.[1] ?? 0), src = pods.get(base);
+    if (!src || src.of) return missing('deployments.apps', base); if (NODES[src.node].cordoned || n < 1 || n > 4) return say(['error: try 1 to 4 replicas, on a Ready node', 'bad']);
+    look({ kind: 'node', name: src.node }, panels.node(src.node)); say([`deployment.apps/${base} scaled`, 'ok']); ask(['etcd', 'api']);
+    await change(() => scaleTo(base, n)); if (selected?.name === src.node) { blocksNow = panels.node(src.node).filter(Boolean); if (panelOpen()) layoutPages(); }
+    const w = waiting(src.node); return say([`deployment.apps/${base} scaled`, 'ok'], ...(w.length ? [[`${src.node} is full: ${w.length} Pending on the barge`, 'warn']] : []));
+  }
+  const known = ['cluster-info', 'get nodes', 'get pods', 'top skills', 'exec -it asktrace -- sh', 'logs updates', 'help'];
+  return print([cmd, [`error: unknown command "${words.join(' ')}"`, 'bad'], [`Did you mean this? kubectl ${known.find((w) => w.startsWith(verb)) ?? 'help'}`, 'warn']]);
+}
+function leave() { level = 'cluster'; inside = null; view.leave(); crumbs(); }
+function goHome() { if (level === 'pod') return run('exit'); selected = null; filter = null; crumbs(); pin(); view.paint(); openPanel(false); view.focus(null); }
+
+/* ---------- buttons and keys ---------- */
+const CHIPS = [['About', 'cluster-info'], ['Experience', 'get nodes'], ['Projects', 'get pods -n projects'], ['Skills', 'top skills'], ['Certifications', 'get certificates'], ['Achievements', 'get achievements'], ['Updates', 'logs updates'], ['Step inside a pod', 'exec -it asktrace -- sh', 1], ['Break something', 'chaos start', 1], ['Self-heal', 'delete po --field-selector=status.phase=Failed', 1]];
+$('#chips').innerHTML = CHIPS.map(([l, c, d]) => `<button class="chipb${d ? ' do' : ''}" type="button" data-run="${c}" title="kubectl ${c}">${l}</button>`).join('');
+const input = $('#cmd');
+for (const ev of ['pointerover', 'focusin']) $('#chips').addEventListener(ev, (e) => { const c = e.target.closest('[data-run]'); if (c) input.placeholder = `kubectl ${c.dataset.run}`; });
+document.addEventListener('click', (e) => {
+  const r = e.target.closest('[data-run]'); if (r) { run(r.dataset.run); return; }
+  const p = e.target.closest('[data-plain]'); if (p) showPlain(p.dataset.plain !== 'off');
+});
+$('#pform').onsubmit = (e) => { e.preventDefault(); const v = input.value; input.value = ''; run(v, true); };
+input.onkeydown = (e) => { if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return; e.preventDefault(); pastAt = Math.max(0, Math.min(past.length, pastAt + (e.key === 'ArrowUp' ? -1 : 1))); input.value = past[pastAt] ?? ''; };
+document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (app.classList.contains('arriving')) skipArrival(); else if (!$('#plain').hidden) showPlain(false); else goHome(); });
+$('#pause').onclick = () => { paused = !paused; $('#pause').textContent = paused ? 'Resume motion' : 'Pause motion'; view.wake(); };
+$('#pause').hidden = reducedMotion.matches;
+$('#tag').textContent = D.profile.tagline; $('#ver').textContent = `v${D.version}`;
+/** The bottom card's height drives where the details end and where the harbor centers. */
+function measure() { document.documentElement.style.setProperty('--dock', `${$('#term').offsetHeight}px`); if (panelOpen()) layoutPages(pageAt); view?.insets(); }
+addEventListener('resize', () => { measure(); view?.resize(); });
+
+/* ---------- plain view ---------- */
+let plainFrom = null;
+function plainHtml() {
+  const jobs = NAMES.flatMap((n) => NODES[n].entries).sort((a, b) => (b.start > a.start ? 1 : -1));
+  const entry = (e) => `<h3>${esc(e.title)}</h3><p class="meta">${esc(e.org)}, ${esc(e.location)}. ${ym(e.start)} to ${ym(e.end)}</p>${e.summary ? `<p>${esc(e.summary)}</p>` : ''}${e.highlights.length ? `<ul>${e.highlights.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}`;
+  const project = (p) => `<h3>${esc(p.name)}</h3><p>${esc(p.tagline)}</p><p class="meta">${esc(p.tech.join(', '))}</p>${Object.keys(p.links).length ? `<p>${Object.entries(p.links).map(([k, u]) => outLink(u, `${linkName(k)}: ${p.name}`)).join(' &nbsp; ')}</p>` : ''}`;
+  const list = (items) => `<ul>${items.map((i) => `<li>${i}</li>`).join('')}</ul>`;
+  const parts = {
+    Experience: jobs.filter((e) => e.type !== 'education').map(entry).join(''),
+    Projects: Object.values(D.projects).sort((a, b) => (b.start > a.start ? 1 : -1)).map(project).join(''),
+    Skills: D.skills.map((g) => `<h3>${esc(g.category)}</h3><p>${esc(g.items.map((i) => i.name).join(', '))}</p>`).join(''),
+    Education: jobs.filter((e) => e.type === 'education').map(entry).join(''),
+    Certifications: list(D.certifications.map((c) => `${esc(c.name)}, ${esc(c.issuer)}: ${esc(c.status)}`)),
+    Awards: list(D.achievements.map((a) => `${esc(a.title)}, ${esc(a.org)}, ${ym(a.date)}. ${esc(a.description)}`)),
+    Updates: list(updates().map((u) => `<span class="meta">${esc(u.date)}</span> ${esc(u.title)}`)),
+    Contact: `<p>${outLink(D.profile.links.linkedin, 'LinkedIn')} &nbsp; ${outLink(D.profile.links.github, 'GitHub')}</p><p>The live site keeps its contact form here.</p>`,
+  };
+  return `<nav aria-label="Page"><b>Sohan Patil</b><button class="btn" type="button" data-plain="off">Harbor view</button><a class="btn" href="https://sohanpatil.dev/resume.pdf" target="_blank" rel="noopener noreferrer">Resume</a><a class="btn main" href="#p-contact">Contact</a></nav>
+<div class="hero" role="img" aria-label="The harbor: islands with containers around a lighthouse, and an orange ship"></div>
+<article><div class="toc">${Object.keys(parts).map((t) => `<a href="#p-${t.toLowerCase()}">${t}</a>`).join('')}</div>
+<div class="body"><h1>${esc(D.profile.name)}</h1><p>${esc(D.profile.title)}</p><p class="meta">${esc(D.profile.location)} &nbsp; <span class="pill ok">Open to work</span></p>${D.profile.about.map((p) => `<p>${esc(p)}</p>`).join('')}
+${Object.entries(parts).map(([t, h]) => `<h2 id="p-${t.toLowerCase()}">${t}</h2>${h}`).join('\n')}</div></article>`;
+}
+function showPlain(open) {
+  const el = $('#plain'); if (open === !el.hidden) return;
+  if (open) {
+    skipArrival(); plainFrom = document.activeElement;
+    if (!el.innerHTML) { el.innerHTML = plainHtml(); const pic = view?.picture(); if (pic) $('.hero', el).style.backgroundImage = `url("${pic}")`; }
+  }
+  el.hidden = !open; app.hidden = open;
+  if (open) { el.scrollTop = 0; $('[data-plain]', el).focus(); } else { measure(); view?.resize(); (plainFrom?.offsetParent ? plainFrom : $('[data-plain]')).focus(); }
+}
+
+/* ---------- where things stand: one layout for wide screens, one for upright ones ---------- */
+const SLOTS = [[-2.3, -3.9], [2.3, -3.9], [-4.6, 0], [0, 0], [4.6, 0], [-2.3, 3.9], [2.3, 3.9]];
+const ORDER = [3, 0, 1, 2, 4, 5, 6]; // the ground fills from the middle
+const SECOND = [0, 1, 2, 4, 3]; // the second level fills from the back, so it hides less
+/** The ground place under a second-level place. */
+const under = (at) => ORDER.indexOf(SECOND[at - GROUND]);
+const RADIUS = { mumbai: 10.5 };
+const LAYOUTS = {
+  wide: {
+    at: { northeastern: [-32, 8], capgemini: [32, 8], personal: [-29, -45], mastercontrol: [29, -45], mumbai: [-66, -84], 'sparks-foundation': [66, -84] },
+    pier: { northeastern: 0.95, capgemini: -0.95, personal: 0.5, mastercontrol: -0.5 },
+    barge: { northeastern: 2.6, capgemini: -2.6, personal: 1.6, mastercontrol: -1.6 },
+    cp: [0, -6], ship: [7, 25], lean: 0.41,
+  },
+  tall: {
+    at: { northeastern: [-16, 47], capgemini: [16, 47], personal: [-16, -38], mastercontrol: [16, -38], mumbai: [-18, -84], 'sparks-foundation': [18, -84] },
+    pier: { northeastern: 2.68, capgemini: -2.68, personal: 0.5, mastercontrol: -0.5 },
+    barge: { northeastern: -2.75, capgemini: 2.75, personal: -0.36, mastercontrol: 0.36 },
+    cp: [0, -2], ship: [6, 25], lean: 0.92,
+  },
+};
+const layoutNow = () => (innerWidth / innerHeight < 1 ? 'tall' : 'wide');
+
+/* ---------- the harbor in 3D ---------- */
+function makeHarbor(T, OrbitControls) {
+  const stage = $('#stage'), V = (x, y, z) => new T.Vector3(x, y, z), hexa = (c) => new T.Color(c);
+  const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, phone.matches ? 1.75 : 2));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
+  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.3;
+  renderer.domElement.setAttribute('aria-hidden', 'true'); stage.append(renderer.domElement);
+  const scene = new T.Scene(); scene.background = new T.Color(0x0b212b); const camera = new T.PerspectiveCamera(42, 1, 0.05, 900);
+  scene.fog = new T.Fog(0x1a3b46, 110, 320);
+  const world = new T.Group(), room = new T.Group(); scene.add(world, room); room.visible = false;
+  scene.add(new T.HemisphereLight(0xa6d6e2, 0x12303a, 1.55));
+  const sun = new T.DirectionalLight(0xffcba4, 2.4); sun.position.set(-40, 38, 4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0008;
+  Object.assign(sun.shadow.camera, { left: -62, right: 62, top: 62, bottom: -62, near: 1, far: 190 }); scene.add(sun, sun.target);
+  const lamp = new T.PointLight(0xffb070, 0, 30, 1.4); scene.add(lamp);
+  let dirty = true, shadows = true; const touch = (sh) => { dirty = true; if (sh) shadows = true; };
+
+  /* Static scenery is merged into one mesh per island, colored per vertex: few draw calls, flat low-poly faces. */
+  const painted = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
+  const _m = new T.Matrix4(), _q = new T.Quaternion(), _e = new T.Euler();
+  function build() {
+    const pos = [], col = [], b = {
+      add(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) {
+        const g = geo.index ? geo.toNonIndexed() : geo; g.applyMatrix4(_m.compose(V(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), V(s, s, s)));
+        const p = g.attributes.position, c = hexa(color); for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); col.push(c.r, c.g, c.b); } g.dispose(); return b;
+      },
+      mesh(mat = painted) {
+        const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+        const m = new T.Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m;
+      },
+    }; return b;
+  }
+  const box = (x, y, z) => new T.BoxGeometry(x, y, z), cyl = (a, b, h, n = 6) => new T.CylinderGeometry(a, b, h, n), cone = (r, h, n = 6) => new T.ConeGeometry(r, h, n);
+  /** A shore: a cylinder whose edge wanders, the same way for every ring of one island. */
+  function shore(top, low, h, seed) {
+    const g = cyl(top, low, h, 22).toNonIndexed(), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getX(i), p.getZ(i)), w = 1 + 0.055 * Math.sin(a * 3 + seed) + 0.035 * Math.sin(a * 7 + seed * 2); p.setX(i, p.getX(i) * w); p.setZ(i, p.getZ(i) * w); } return g;
+  }
+  const lit = (c, k = 1) => new T.MeshBasicMaterial({ color: hexa(c).multiplyScalar(k) });
+  const soft = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,.4)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
+  function halo(color, size, parent, x, y, z, opacity = 0.7) { const s = new T.Sprite(new T.SpriteMaterial({ map: soft, color, transparent: true, opacity, blending: T.AdditiveBlending, depthWrite: false })); s.scale.setScalar(size); s.position.set(x, y, z); parent.add(s); return s; }
+
+  /* sky and sea */
+  let dome;
+  {
+    const c = document.createElement('canvas'); c.width = 4; c.height = 512; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 512);
+    for (const [o, k] of [[0, '#06131d'], [0.38, '#0c2430'], [0.45, '#21404b'], [0.49, '#6b5558'], [0.515, '#c9775a'], [0.54, '#ec9a6c'], [0.56, '#1a3b46']]) g.addColorStop(o, k);
+    x.fillStyle = g; x.fillRect(0, 0, 4, 512); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace;
+    dome = new T.Mesh(new T.SphereGeometry(600, 24, 48), new T.MeshBasicMaterial({ map: t, side: T.BackSide, fog: false, toneMapped: false })); scene.add(dome);
+  }
+  const tide = { value: 0 };
+  const seaMat = new T.MeshStandardMaterial({ color: 0x1a5563, roughness: 0.3, metalness: 0.3, flatShading: true });
+  seaMat.onBeforeCompile = (s) => { s.uniforms.tide = tide; s.vertexShader = `uniform float tide;\n${s.vertexShader}`.replace('#include <begin_vertex>', 'vec3 transformed = position; transformed.y += .2*sin(position.x*.55+position.z*.3+tide) + .17*sin(position.z*.8-position.x*.25+tide*1.3) + .12*sin(position.x*1.7+position.z*1.3);'); };
+  /* a round sea, so the sunset shows past its edge from above */
+  const seaGeo = new T.PlaneGeometry(340, 340, 130, 130).rotateX(-Math.PI / 2); { const p = seaGeo.attributes.position, i = seaGeo.index.array, keep = []; for (let k = 0; k < i.length; k += 3) if (Math.hypot(p.getX(i[k]), p.getZ(i[k])) < 168) keep.push(i[k], i[k + 1], i[k + 2]); seaGeo.setIndex(keep); }
+  const sea = new T.Mesh(seaGeo, seaMat); sea.position.set(0, -0.55, -12); sea.receiveShadow = true; world.add(sea);
+
+  /* a container: gray so each pod's own material gives it its status color */
+  const crate = (() => { const b = build(); b.add(box(3, 1.9, 1.9), 0xffffff, 0, 1, 0).add(box(3.1, 0.14, 2), 0x8a8a8a, 0, 0.07, 0); for (let i = -4; i <= 4; i++) b.add(box(0.1, 1.6, 2), 0xa8a8a8, i * 0.32, 1, 0); for (const s of [-0.62, -0.22, 0.22, 0.62]) b.add(box(0.06, 1.65, 0.08), 0xdedede, 1.53, 1, s); for (const s of [-0.3, 0.3]) b.add(box(2.7, 0.03, 0.1), 0xbdbdbd, 0, 1.97, s * 2); return b; })();
+  const crateGeo = crate.mesh().geometry;
+  const HUE = { Completed: 0x9cbce6, Running: 0x43d968, ContainerCreating: 0xf2c14b, Pending: 0xf2c14b, CrashLoopBackOff: 0xe8483f, Terminating: 0xe8483f };
+  const LEVEL = 2.32, DECK = 2.2, JIB = 13.4;
+
+  /* ---------- islands ---------- */
+  const isles = {}, pick = [], tags = [], objs = new Map();
+  const tag = (o) => { const el = document.createElement(o.run ? 'button' : 'div'); if (o.run) { el.type = 'button'; el.dataset.run = o.run; } el.className = `tag ${o.cls ?? ''}`; el.innerHTML = o.html; stage.append(el); const t = { el, level: 'cluster', ...o }; tags.push(t); return t; };
+  const tree = (b, a, r, k) => { const x = Math.sin(a) * r, z = Math.cos(a) * r; b.add(cyl(0.14, 0.2, 1.1, 5), 0x6b4a30, x, 2.3, z, 0, 0, 0, k).add(cone(0.95, 1.9), 0x2c7758, x, 2 + 1.5 * k, z, 0, a, 0, k).add(cone(0.7, 1.5), 0x38906a, x, 2 + 2.5 * k, z, 0, a * 2, 0, k); };
+  NAMES.forEach((name, i) => {
+    const R = RADIUS[name] ?? 9.5, dim = NODES[name].cordoned, g = new T.Group(), b = build(), seed = i * 1.7; world.add(g);
+    b.add(shore(R * 1.4, R * 1.48, 0.12, seed), dim ? 0x46666c : 0x86c3c4, 0, -0.02, 0).add(shore(R * 1.24, R * 1.38, 0.7, seed), dim ? 0x707c79 : 0xe2c592, 0, 0.14, 0).add(shore(R * 1.1, R * 1.2, 1.5, seed), dim ? 0x4c5c5e : 0x80705f, 0, 0.95, 0).add(shore(R * 1.08, R * 1.1, 0.3, seed), dim ? 0x566a62 : 0x4c9468, 0, 1.8, 0);
+    b.add(cyl(R * 0.97, R * 0.97, 0.3), dim ? 0x66736f : 0xbdb6a8, 0, 2.02, 0).add(cyl(R * 0.91, R * 0.91, 0.32), dim ? 0x77837f : 0xe0dacd, 0, 2.03, 0);
+    const u = R / 9.5, paint = dim ? 0x55625f : 0x5f7fb8;
+    for (const [x, z] of SLOTS) for (const [w, d, dx, dz] of [[4, 0.12, 0, 1.35], [4, 0.12, 0, -1.35], [0.12, 2.7, 1.95, 0], [0.12, 2.7, -1.95, 0]]) b.add(box(w * u, 0.03, d * u), paint, (x + dx) * u, 2.21, (z + dz) * u);
+    for (const [a, r, t] of [[0.2, 1.24, 0.9], [-2.2, 1.22, 1.1], [2.1, 1.22, 0.8], [-1.3, 1.24, 0.7]]) b.add(new T.DodecahedronGeometry(t), dim ? 0x59666a : 0x8d7d6c, Math.sin(a) * R * r, 0.8, Math.cos(a) * R * r, a, a, 0);
+    const isle = isles[name] = { name, g, R, u, dim, seed, crane: null, pier: new T.Group(), barge: new T.Group() };
+    if (!dim) {
+      for (const [a, t, d] of [[2.5, 1.2, 1], [2.75, 0.9, 1.03], [3, 1.35, 1], [3.35, 1, 1.03], [3.6, 1.25, 1], [3.9, 0.85, 1.02], [-1.75, 0.9, 1.03], [1.75, 1, 1.03]]) tree(b, a, R * d, t);
+      const gx = -R * 0.8, gz = -R * 0.34, cr = build(); for (const w of [-0.5, 0.5]) b.add(box(0.28, JIB - 2, 0.28), 0xe9a23b, gx + w, 2 + (JIB - 2) / 2, gz); for (let y = 3; y < JIB; y += 1.4) b.add(box(1.2, 0.12, 0.12), 0xe9a23b, gx, y, gz);
+      cr.add(box(15.4, 0.42, 0.5), 0xf2a93e, 6.2, 0, 0).add(box(1.4, 1.2, 1.4), 0xf6efe4, 0, -0.9, 0).add(box(1.6, 1, 1), 0x56666c, -1.6, -0.3, 0);
+      const jib = new T.Group(); jib.position.set(gx, JIB, gz); jib.add(cr.mesh()); const cable = new T.Mesh(box(0.07, 1, 0.07), new T.MeshStandardMaterial({ color: 0x20343c })), hook = build().add(box(1.4, 0.18, 0.9), 0x2b3a41).mesh(); jib.add(cable, hook); g.add(jib);
+      isle.crane = { jib, cable, hook, x: gx, z: gz, a: 0, d: 9, h: JIB - 3 };
+      /* the pier, its lamps, and the kubelet's hut */
+      const p = build(), L = R * 0.72; p.add(box(2.1, 0.22, L), 0xa37650, 0, 1.15, R * 1.14 + L / 2); for (let q = 0; q < 4; q++) for (const e of [-0.95, 0.95]) p.add(cyl(0.13, 0.13, 2.4), 0x6b4a30, e, 0.5, R * 1.22 + q * L * 0.29);
+      p.add(box(2, 1.7, 1.8), 0xf0e7d8, 3, 2.1, R * 1.06).add(cone(1.8, 1.1, 4), 0x2b6f86, 3, 3.5, R * 1.06, 0, Math.PI / 4).add(box(0.6, 1.05, 0.1), 0x2b4c59, 3, 1.8, R * 1.06 + 0.92);
+      isle.pier.add(p.mesh()); for (const e of [-0.95, 0.95]) halo(0xffb468, 2.6, isle.pier, e, 2, R * 1.14 + L - 0.4, 0.8);
+      const eye = new T.Mesh(new T.SphereGeometry(0.2, 8, 8), lit(0x62f58a)); eye.position.set(3, 4.2, R * 1.06); isle.pier.add(eye); isle.eye = halo(0x62f58a, 2.2, isle.pier, 3, 4.2, R * 1.06, 0.8); g.add(isle.pier);
+      const bg = build().add(box(17, 1.1, 6.4), 0x3c5964, 0, 0.4, 0).add(box(16.4, 0.16, 5.8), 0x8b9ea4, 0, 1, 0); isle.barge.add(bg.mesh()); isle.barge.visible = false; g.add(isle.barge);
+    } else for (let q = 0; q < 10; q++) { const a = (q * Math.PI) / 5; b.add(cone(0.62, 1.3, 8), 0xe8a23a, Math.sin(a) * R * 1.78, 0.5, Math.cos(a) * R * 1.78); }
+    const body = b.mesh(); body.userData = { run: `describe node ${name}` }; g.add(body); pick.push(body);
+    isle.tag = tag({ html: '', run: `describe node ${name}`, at: () => V(g.position.x, 0, g.position.z + R * (dim ? 2.05 : 1.62)), node: name });
+  });
+  const count = (n) => { const t = isles[n].tag, k = on(n).length; t.w = t.h = null; t.el.innerHTML = `${n}<small>${NODES[n].cordoned ? (phone.matches ? 'cordoned' : 'Ready,SchedulingDisabled') : `Ready, ${k} pod${k === 1 ? '' : 's'}`}</small>`; };
+
+  /* gold flags: awards on the island where I earned them, certificates by the lighthouse */
+  const gold = new T.MeshStandardMaterial({ color: 0xe9c35a, roughness: 0.35, metalness: 0.35, emissive: 0x6b4a08, side: T.DoubleSide }), flags = [];
+  function flag(parent, x, z, y, run, part = 1) {
+    const h = 5.4, g = new T.Group(); g.position.set(x, y, z); parent.add(g); g.add(build().add(cyl(0.07, 0.09, h), 0xf3ecdf, 0, h / 2, 0).add(new T.SphereGeometry(0.16, 8, 6), 0xe9c35a, 0, h, 0).mesh());
+    const s = new T.Shape(); s.moveTo(0, 0); s.lineTo(2.1, 0.55); s.lineTo(0, 1.1); const f = new T.Mesh(new T.ShapeGeometry(s), gold); f.position.y = h * part - 1.2; g.add(f); flags.push(f);
+    const hit = new T.Mesh(box(2.6, h, 1.6), new T.MeshBasicMaterial({ visible: false })); hit.position.set(0.9, h / 2, 0); hit.userData = { run }; g.add(hit); pick.push(hit); return g;
+  }
+  const flagAt = {}, perNode = {};
+  for (const a of D.achievements) { const n = AWARD_NODE[a.org], i = isles[n]; if (!i) continue; const k = (perNode[n] = (perNode[n] ?? 0) + 1), w = -0.75 - k * 0.32; flagAt[a.id] = flag(i.g, Math.sin(w) * i.R * 1.02, Math.cos(w) * i.R * 1.02, 2, `describe achievement ${a.id}`); }
+
+  /* ---------- the control plane: a lighthouse island ---------- */
+  const cp = new T.Group(); world.add(cp); const gears = {}, parts = {};
+  {
+    const b = build(); b.add(shore(13.2, 13.8, 0.12, 4), 0x86c3c4, 0, -0.02, 0).add(shore(11, 12.3, 2.4, 4), 0x76858a, 0, 0.9, 0).add(cyl(10, 10, 0.3), 0xc9c2b4, 0, 2.1, 0).add(cyl(9.5, 9.5, 0.32), 0xe6e0d4, 0, 2.12, 0);
+    const base = b.mesh(); base.userData = { run: 'describe node control-plane' }; cp.add(base); pick.push(base);
+    const part = (name, mesh, x, z, top) => { const g = new T.Group(); g.position.set(x, 2.25, z); g.add(mesh); mesh.traverse((m) => { m.userData = { run: `describe pod ${name}` }; }); pick.push(mesh); cp.add(g); parts[name] = { g, top }; return g; };
+    const l = build(); for (let i = 0; i < 5; i++) l.add(cyl(2.02 - i * 0.2, 2.22 - i * 0.2, 2.9, 14), i % 2 ? 0x24708c : 0xf6efe4, 0, 1.45 + i * 2.9, 0);
+    l.add(cyl(2.1, 2.1, 0.35, 14), 0x1f3540, 0, 14.6, 0).add(cone(1.75, 1.5, 14), 0x24708c, 0, 17.6, 0).add(new T.SphereGeometry(0.2, 8, 6), 0xe9c35a, 0, 18.5, 0).add(box(1, 1.9, 0.3), 0x1f3540, 0, 0.95, 2.1);
+    const light = part('kube-apiserver', l.mesh(), 0, -1.6, 18.6), glass = new T.Mesh(cyl(1.15, 1.15, 2.1, 12), lit(0xfff0c8, 1.6)); glass.position.y = 15.8; light.add(glass); halo(0xffd890, 17, light, 0, 15.8, 0.5, 0.75);
+    /* the beam fades out along its length through vertex colors */
+    const cg = new T.ConeGeometry(5.5, 46, 20, 1, true).rotateZ(Math.PI / 2).translate(-23, 0, 0), n = cg.attributes.position, cc = []; for (let i = 0; i < n.count; i++) { const k = n.getX(i) > -1 ? 0.05 : 0; cc.push(k, k * 0.86, k * 0.58); } cg.setAttribute('color', new T.Float32BufferAttribute(cc, 3));
+    gears.beam = new T.Group(); gears.beam.position.y = 15.8; gears.beam.rotation.y = 0.5; for (const s of [0, Math.PI]) { const m = new T.Mesh(cg, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false })); m.rotation.y = s; gears.beam.add(m); } light.add(gears.beam);
+    /* etcd: a stack of storage tanks */
+    const e = build(); for (let i = 0; i < 3; i++) e.add(cyl(2, 2, 1.25, 18), 0x2f93a3, 0, 0.65 + i * 1.5, 0).add(cyl(2.12, 2.12, 0.22, 18), 0xe8f3f2, 0, 1.38 + i * 1.5, 0); e.add(box(0.5, 4.4, 0.16), 0x1f3540, 0, 2.2, 2.1).add(cyl(0.5, 0.5, 0.5, 10), 0x1f3540, 0.8, 4.7, 0); part('etcd', e.mesh(), -6, 1.2, 5.2);
+    /* the scheduler: a signal mast whose arrow points at a place for each pod */
+    const s = build().add(box(2.6, 1.5, 2.6), 0xf0e7d8, 0, 0.75, 0).add(box(2.9, 0.22, 2.9), 0x24708c, 0, 1.6, 0).add(cyl(0.2, 0.3, 3.6), 0x1f3540, 0, 3.4, 0).mesh(), sg = part('kube-scheduler', s, 6, 1.2, 6.6);
+    gears.arrow = build().add(box(3.2, 0.3, 0.3), 0x9fdcff, 0, 0, 0).add(cone(0.65, 1.2, 4), 0x9fdcff, 2, 0, 0, 0, 0, -Math.PI / 2).add(box(0.9, 0.9, 0.14), 0x9fdcff, -1.5, 0, 0).mesh(); gears.arrow.position.y = 5.3; sg.add(gears.arrow);
+    /* the controller manager: a control loop, so a ring that keeps turning */
+    const c = build().add(box(0.4, 2.6, 0.5), 0x1f3540, -1.75, 1.3, 0).add(box(0.4, 2.6, 0.5), 0x1f3540, 1.75, 1.3, 0).add(box(4.4, 0.35, 1.6), 0xf0e7d8, 0, 0.18, 0).mesh(), mg = part('kube-controller-manager', c, 0, 6, 4.6);
+    const w = build().add(new T.TorusGeometry(1.25, 0.26, 8, 20), 0x55d3a8); for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; w.add(box(0.5, 0.5, 0.45), 0x55d3a8, Math.cos(a) * 1.6, Math.sin(a) * 1.6, 0, 0, 0, a); } for (let i = 0; i < 2; i++) w.add(box(2.4, 0.2, 0.2), 0xe8f3f2, 0, 0, 0, 0, 0, (i * Math.PI) / 2); gears.wheel = w.mesh(); gears.wheel.position.y = 2.5; mg.add(gears.wheel);
+    D.certifications.forEach((k, i) => { flagAt[k.id] = flag(cp, 4.2 + i * 2.6, 5.6 - i * 2, 2.2, `describe certificate ${k.id}`, k.status === 'issued' ? 1 : 0.56); });
+    for (const [name, text] of [['kube-apiserver', 'apiserver'], ['etcd', 'etcd'], ['kube-scheduler', 'scheduler'], ['kube-controller-manager', 'controller-manager']]) tag({ html: name === 'kube-apiserver' ? `${text}<small>control-plane</small>` : text, cls: 'part', run: `describe pod ${name}`, part: name, at: () => (name === 'kube-controller-manager' ? V(cp.position.x - 1, 0.4, cp.position.z + 12.6) : V(cp.position.x + parts[name].g.position.x, 2.2 + parts[name].top + 1, cp.position.z + parts[name].g.position.z)) });
+    tag({ html: 'control-plane<small>Ready</small>', run: 'describe node control-plane', node: 'control-plane', at: () => V(cp.position.x, 0, cp.position.z + 14.5), small: true });
+  }
+
+  /* ---------- your ship ---------- */
+  const ship = new T.Group(), hull = new T.Group(); world.add(ship); ship.add(hull); let wake = [];
+  {
+    const s = new T.Shape(); s.moveTo(-5, -1.9); s.lineTo(2.6, -1.9); s.quadraticCurveTo(5, -1.2, 6, 0); s.quadraticCurveTo(5, 1.2, 2.6, 1.9); s.lineTo(-5, 1.9);
+    const b = build(), layer = (h, c, y, k) => { const g = new T.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 6 }).rotateX(-Math.PI / 2); g.scale(k, 1, k); b.add(g, c, 0, y, 0); };
+    layer(0.8, 0x1f2f3a, -0.5, 0.94); layer(1.4, 0xff7a3d, 0.2, 1); layer(0.2, 0xf6efe4, 1.6, 1.02); b.add(box(2, 2.4, 2.6), 0xf6efe4, -3.2, 3, 0).add(box(2.15, 0.65, 2.75), 0xffdf9e, -3.2, 3.6, 0).add(box(2.4, 0.2, 3), 0x1f2f3a, -3.2, 4.3, 0).add(cyl(0.35, 0.4, 1.3, 10), 0xff7a3d, -3.8, 5, 0);
+    hull.add(b.mesh()); halo(0xffc27a, 4, hull, -2, 3.6, 0, 0.35);
+    for (let i = 0; i < 12; i++) { const m = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: soft, color: 0xcfeef0, transparent: true, opacity: 0, depthWrite: false })); world.add(m); wake.push({ m, t: 9 }); }
+  }
+  const box1 = new T.Mesh(crateGeo, new T.MeshStandardMaterial({ vertexColors: true, color: 0xff9a5c, roughness: 0.6 })); box1.position.set(1, 1.8, 0); box1.castShadow = true; hull.add(box1);
+  tag({ html: 'you', cls: 'you', at: () => ship.position.clone().setY(6.6), you: true });
+  let sail = null, heading = 0;
+  const obstacles = () => [...Object.values(isles).map((i) => [i.g.position, i.R * 1.62]), [cp.position, 15]];
+  /** A path over open water: pushed out of every island, then smoothed. */
+  function route(from, to) {
+    const n = 26, p = Array.from({ length: n }, (_, i) => from.clone().lerp(to, i / (n - 1))), obs = obstacles();
+    for (let k = 0; k < 90; k++) for (let i = 1; i < n - 1; i++) {
+      p[i].lerp(p[i - 1].clone().add(p[i + 1]).multiplyScalar(0.5), 0.5);
+      for (const [c, r] of obs) { const dx = p[i].x - c.x, dz = p[i].z - c.z, d = Math.hypot(dx, dz) || 0.01; if (d < r) { p[i].x = c.x + (dx / d) * r; p[i].z = c.z + (dz / d) * r; } }
+    } return new T.CatmullRomCurve3(p);
+  }
+  function dock(name) {
+    const L = LAYOUTS[mode]; if (!name || !isles[name]) return V(L.ship[0], 0, L.ship[1]);
+    const i = isles[name], c = i.g.position, a = i.dim ? Math.atan2(cp.position.x - c.x, cp.position.z - c.z) : L.pier[name], d = i.R * (i.dim ? 2.2 : 2.1); return V(c.x + Math.sin(a) * d, 0, c.z + Math.cos(a) * d);
+  }
+  let port = null;
+  function sailTo(name) {
+    if (port === name) return; port = name; const to = dock(name), curve = route(ship.position.clone(), to), len = curve.getLength(); if (len < 0.5) return;
+    const end = curve.getTangentAt(1); if (still()) { ship.position.copy(to); heading = Math.atan2(-end.z, end.x); ship.rotation.y = heading; touch(true); return; }
+    sail = { curve, t: 0, ms: Math.min(3600, 900 + len * 38) };
+  }
+
+  /* ---------- pods ---------- */
+  function placeOf(p) {
+    const i = isles[p.node], k = i.u;
+    if (p.at === null) { const j = waiting(p.node).indexOf(p), b = i.barge, v = V(-6 + (j % 4) * 4, 1.1, j < 4 ? -1.4 : 1.4).applyEuler(b.rotation).add(b.position); return { v, r: b.rotation.y }; }
+    const s = p.at < GROUND ? ORDER[p.at] : SECOND[p.at - GROUND]; return { v: V(SLOTS[s][0] * k, DECK + (p.at < GROUND ? 0 : LEVEL * k), SLOTS[s][1] * k), r: 0 };
+  }
+  function create(p) {
+    const i = isles[p.node], mat = new T.MeshStandardMaterial({ vertexColors: true, color: HUE[p.status], roughness: 0.55, transparent: true }), m = new T.Mesh(crateGeo, mat); m.castShadow = m.receiveShadow = true; m.userData = { run: `describe pod ${p.slug}`, pod: p.slug };
+    const o = { m, mat, p, busy: false, lift: 0, smoke: null }; objs.set(p.slug, o); i.g.add(m); pick.push(m); m.scale.setScalar(1.12 * i.u); settlePod(o); if (p.at === null) i.barge.visible = true; status(p); count(p.node); return o;
+  }
+  function settlePod(o) { const { v, r } = placeOf(o.p); o.home = v; o.m.position.copy(v); o.m.position.y += o.lift; o.m.rotation.y = r; }
+  function remove(p) { const o = objs.get(p.slug); if (!o) return; o.m.removeFromParent(); pick.splice(pick.indexOf(o.m), 1); o.mat.dispose(); smoke(o, false); objs.delete(p.slug); queueMicrotask(() => { count(p.node); isles[p.node].barge.visible = waiting(p.node).length > 0; touch(true); }); }
+  const puffGeo = new T.IcosahedronGeometry(0.42, 0);
+  function smoke(o, yes) {
+    if (!yes) { o.smoke?.g.removeFromParent(); o.smoke = null; return; } if (o.smoke) return;
+    const g = new T.Group(), puffs = Array.from({ length: 7 }, (_, k) => { const s = new T.Mesh(puffGeo, new T.MeshStandardMaterial({ color: 0xa9b4b8, flatShading: true, transparent: true, opacity: 0.8 })); s.userData.t = k / 7; g.add(s); return s; });
+    const red = halo(0xff4a3d, 7, g, 0, 1.6, 0, 0.85); o.m.add(g); o.smoke = { g, puffs, red };
+  }
+  function status(p) { const o = objs.get(p.slug); if (!o) return; paintPod(o); smoke(o, p.status === 'CrashLoopBackOff'); touch(); }
+  function paintPod(o) {
+    const c = hexa(HUE[o.p.status]), dim = isles[o.p.node].dim; if (dim) c.lerp(hexa(0x5b6d72), 0.45); const hit = !filter || o.p.proj.tech.some((t) => t.toLowerCase() === filter);
+    o.mat.color.copy(c); o.mat.opacity = hit ? 1 : 0.14; o.mat.depthWrite = hit; o.mat.emissive.copy(filter && hit ? hexa(0x1d7a5c) : c.multiplyScalar(0.09)); o.match = !!filter && hit;
+  }
+
+  /* what's selected: an orange edge on its island, and the container lifted if nothing stands on it */
+  const halo6 = new T.Mesh(new T.TorusGeometry(1, 0.018, 6, 6), new T.MeshBasicMaterial({ color: 0xff8a4c, toneMapped: false })); halo6.rotation.set(Math.PI / 2, 0, Math.PI / 6); halo6.visible = false; world.add(halo6);
+  const shaft = new T.Mesh(cyl(1.7, 2.1, 1.6, 4), new T.MeshBasicMaterial({ color: 0xff8a4c, transparent: true, opacity: 0.4, toneMapped: false, side: T.DoubleSide, depthWrite: false })); shaft.visible = false;
+  function paint() {
+    for (const o of objs.values()) paintPod(o);
+    const p = selected?.kind === 'pod' ? pods.get(selected.name) : null, n = p ? p.node : selected?.kind === 'award' ? selected.node : selected?.kind === 'node' ? selected.name : selected ? 'control-plane' : null;
+    halo6.visible = !!n; if (n === 'control-plane') { halo6.position.copy(cp.position).setY(2.35); halo6.scale.setScalar(10); } else if (n) { halo6.position.copy(isles[n].g.position).setY(2.3); halo6.scale.setScalar(isles[n].R * 0.98); }
+    for (const t of tags) t.el.classList.toggle('on', (!!t.node && t.node === n) || (!!t.part && selected?.kind === 'component' && t.part === selected.name)); touch(true);
+  }
+  const raised = (o) => (selected?.kind === 'pod' && selected.name === o.p.slug && o.p.at !== null && !on(o.p.node).some((q) => q.at >= GROUND && under(q.at) === o.p.at) ? 1.5 : o.match && !isles[o.p.node].dim ? 0.7 : 0);
+
+  /* ---------- motion helpers ---------- */
+  const tweens = new Set(), ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+  const tween = (ms, fn) => new Promise((done) => { if (still()) { fn(1); touch(true); done(); return; } tweens.add({ t: 0, ms, fn, done }); });
+  function setHook(c, a, d, h) { c.a = a; c.d = d; c.h = h; c.jib.rotation.y = a; c.hook.position.set(d, h - JIB, 0); const L = JIB - h; c.cable.position.set(d, -L / 2, 0); c.cable.scale.y = Math.max(0.1, L); }
+  const aim = (c, x, z) => ({ a: Math.atan2(-(z - c.z), x - c.x), d: Math.min(13.6, Math.hypot(x - c.x, z - c.z)) });
+  const hookAt = (c) => V(c.x + Math.cos(c.a) * c.d, c.h, c.z - Math.sin(c.a) * c.d);
+  Object.values(isles).forEach((i) => i.crane && setHook(i.crane, -0.1, 9, JIB - 3));
+  /** The crane swings to a place and carries a container there, or away from it. */
+  async function lift(p, dir) {
+    const o = objs.get(p.slug), i = isles[p.node], c = i?.crane; if (!o) return; const { v } = placeOf(p);
+    if (!c || still()) { o.busy = false; o.m.visible = dir === 'in'; o.m.scale.setScalar(1.12 * i.u); settlePod(o); touch(true); return; }
+    o.busy = true; const H = 2.3 * i.u, up = JIB - 1.2, full = 1.12 * i.u, yard = aim(c, Math.sin(i.pier.rotation.y) * i.R * 0.8, Math.cos(i.pier.rotation.y) * i.R * 0.8), slot = aim(c, v.x, v.z);
+    const go = (ms, a, d, h, carry, size) => { const f = { a: c.a, d: c.d, h: c.h }; let da = a - f.a; da = Math.atan2(Math.sin(da), Math.cos(da)); return tween(ms, (k) => { const e = ease(k); setHook(c, f.a + da * e, f.d + (d - f.d) * e, f.h + (h - f.h) * e); if (carry) { o.m.position.copy(hookAt(c)); o.m.position.y -= H; if (size) o.m.scale.setScalar(full * size(e)); } shadows = true; }); };
+    if (dir === 'in') { await go(300, yard.a, yard.d, up); o.m.visible = true; o.m.rotation.y = 0; await go(200, yard.a, yard.d, up, true, (e) => Math.max(0.01, e)); await go(550, slot.a, slot.d, up, true); await go(480, slot.a, slot.d, v.y + H, true); o.lift = 0; o.home = v; o.busy = false; await go(220, slot.a, slot.d, up); }
+    else { await go(380, slot.a, slot.d, up); await go(300, slot.a, slot.d, o.m.position.y + H); await go(380, slot.a, slot.d, up, true); await go(480, yard.a, yard.d, up, true); await go(220, yard.a, yard.d, up, true, (e) => Math.max(0.01, 1 - e)); o.m.visible = false; }
+  }
+  async function move(p) { const o = objs.get(p.slug); if (!o) return; const a = o.m.position.clone(), { v, r } = placeOf(p), hop = p.at !== null ? 2.4 : 0; o.busy = true; await tween(520, (k) => { o.m.position.lerpVectors(a, v, ease(k)); o.m.position.y += Math.sin(k * Math.PI) * hop; shadows = true; }); o.m.rotation.y = r; o.home = v; o.busy = false; isles[p.node].barge.visible = waiting(p.node).length > 0; count(p.node); }
+
+  /* requests: a light that leaves your ship, goes to the lighthouse, and on from there */
+  const orb = new T.SphereGeometry(0.34, 10, 10), orbMat = lit(0x9fdcff, 1.5), orbs = new Set();
+  const spot = (k) => k === 'you' ? ship.position.clone().setY(5) : k === 'api' ? V(cp.position.x, 18, cp.position.z - 1.6) : k === 'etcd' ? V(cp.position.x - 6, 7.6, cp.position.z + 1.2) : k === 'sched' ? V(cp.position.x + 6, 7.8, cp.position.z + 1.2) : k === 'ctrl' ? V(cp.position.x, 5, cp.position.z + 6) : isles[k].pier.localToWorld(V(3, 4.4, isles[k].R * 1.06));
+  function request(stops, fromYou = true) {
+    if (still() || level !== 'cluster' || app.classList.contains('arriving')) return Promise.resolve();
+    const p = (fromYou ? ['you', 'api', ...stops, ...(stops.at(-1) === 'api' ? [] : ['api', 'you'])] : ['api', ...stops]).map(spot), curves = p.slice(1).map((b, i) => { const m = p[i].clone().lerp(b, 0.5); m.y += 1.5 + p[i].distanceTo(b) * 0.12; return new T.QuadraticBezierCurve3(p[i], m, b); });
+    const g = new T.Group(); g.add(new T.Mesh(orb, orbMat)); halo(0x9fdcff, 3.4, g, 0, 0, 0, 0.9); world.add(g); if (stops.includes('sched')) arrowSpin = 1;
+    return new Promise((done) => orbs.add({ g, curves, t: 0, done }));
+  }
+  let arrowSpin = 0, beat = 0, beatAt = 0;
+  const rings = new Set();
+  function pulse(name) { if (still() || !isles[name]) return; const m = new T.Mesh(new T.RingGeometry(0.94, 1, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xebcb6d, transparent: true, side: T.DoubleSide, depthWrite: false })); m.position.copy(isles[name].g.position).setY(2.5); world.add(m); rings.add({ m, t: 0, r: isles[name].R }); }
+
+  /* strings of lights between the control plane and each island, one draw call */
+  const bulbs = new T.InstancedMesh(new T.SphereGeometry(0.24, 8, 8), new T.MeshBasicMaterial(), 80), glowPts = new T.Points(new T.BufferGeometry(), new T.PointsMaterial({ map: soft, size: 2.8, color: 0xffa860, transparent: true, opacity: 0.6, blending: T.AdditiveBlending, depthWrite: false })); world.add(bulbs, glowPts);
+
+  /* ---------- layout ---------- */
+  let mode = null;
+  function arrange() {
+    const next = layoutNow(); if (next === mode) return; mode = next; const L = LAYOUTS[mode];
+    cp.position.set(L.cp[0], 0, L.cp[1]);
+    for (const i of Object.values(isles)) {
+      const [x, z] = L.at[i.name]; i.g.position.set(x, 0, z); if (i.dim) continue; i.pier.rotation.y = L.pier[i.name]; const a = L.barge[i.name]; i.barge.position.set(Math.sin(a) * i.R * 2.05, 0, Math.cos(a) * i.R * 2.05); i.barge.rotation.y = a; i.g.updateMatrixWorld(true);
+    }
+    for (const o of objs.values()) if (!o.busy) settlePod(o);
+    port = null; sail = null; ship.position.set(L.ship[0], 0, L.ship[1]); heading = Math.atan2(-(L.cp[1] - L.ship[1]), L.cp[0] - L.ship[0]); ship.rotation.y = heading; wake.forEach((w) => (w.t = 9));
+    let n = 0; const pts = [], warm = hexa(0xffc28a).multiplyScalar(1.5);
+    for (const i of Object.values(isles)) if (!i.dim) { const b = i.pier.localToWorld(V(1.5, 0, i.R * 1.3)), a = cp.position, m = a.clone().lerp(b, 0.5); for (let k = 1; k < 24; k++) { const t = k / 24, q = a.clone().lerp(m, t).lerp(m.clone().lerp(b, t), t); if (Math.hypot(q.x - a.x, q.z - a.z) < 14.2 || Math.hypot(q.x - i.g.position.x, q.z - i.g.position.z) < i.R * 1.5) continue; if (k % 2 && a.distanceTo(b) < 45) continue; _m.makeTranslation(q.x, 0.55, q.z); bulbs.setMatrixAt(n, _m); bulbs.setColorAt(n++, warm); pts.push(q.x, 0.6, q.z); } }
+    bulbs.count = n; bulbs.instanceMatrix.needsUpdate = true; if (bulbs.instanceColor) bulbs.instanceColor.needsUpdate = true; bulbs.computeBoundingSphere(); glowPts.geometry.setAttribute('position', new T.Float32BufferAttribute(pts, 3)); glowPts.geometry.computeBoundingSphere();
+    NAMES.forEach(count); paint();
+  }
+
+  /* ---------- camera: the harbor always centers in the space the cards leave free ---------- */
+  const controls = new OrbitControls(camera, renderer.domElement); Object.assign(controls, { enablePan: false, enableDamping: true, dampingFactor: 0.09, minDistance: 10, maxDistance: 420, maxPolarAngle: 1.42 }); controls.addEventListener('change', () => touch());
+  const inset = { l: 0, r: 0, t: 0, b: 0 }, want = { l: 0, r: 0, t: 0, b: 0 }; let glide = null, size = [1, 1], legendTop = 0;
+  function insets(now) {
+    const H = innerHeight, box = panel.hidden ? null : panel.getBoundingClientRect(); want.t = $('#top').offsetHeight - (phone.matches ? 30 : 34); want.b = app.classList.contains('arriving') ? 0 : $('#bottom').offsetHeight + (phone.matches ? 24 : innerHeight < 760 ? 12 : -20); want.r = 0;
+    if (box && !app.classList.contains('arriving')) { if (box.width > innerWidth * 0.6 || (phone.matches && innerHeight > 500)) want.b = H - box.top + 6; else want.r = innerWidth - box.left + 8; }
+    legendTop = $('#bottom').offsetHeight + 18;
+    if (now || still()) Object.assign(inset, want); touch();
+  }
+  const applyInset = () => { const [w, h] = size; camera.setViewOffset(w, h, (inset.r - inset.l) / 2, (inset.b - inset.t) / 2, w, h); };
+  const free = () => [Math.max(120, size[0] - want.l - want.r), Math.max(120, size[1] - want.t - want.b)];
+  /** How far back to stand so something this wide fits the free space. */
+  const back = (r, tall = 0.8) => { const [w, h] = free(); return r / (Math.tan((42 * Math.PI) / 360) * (Math.min(w, h / tall) / size[1])); };
+  const tmp = new T.PerspectiveCamera();
+  function homeView() {
+    const L = LAYOUTS[mode], dir = V(0, Math.sin(L.lean), Math.cos(L.lean)), pts = []; for (const i of Object.values(isles)) { const c = i.g.position, r = i.R * 1.45; pts.push(V(c.x - r, 0, c.z), V(c.x + r, 0, c.z), V(c.x, 0, c.z + i.R * (mode === 'tall' ? 2.15 : 1.8)), V(c.x, i.dim ? 2 : 6, c.z - r)); } pts.push(V(ship.position.x, 0, L.ship[1] + (mode === 'wide' ? 6 : 0)));
+    const [w, h] = free(), target = V(0, 0, -10); let d = 120; Object.assign(tmp, { fov: camera.fov, aspect: size[0] / size[1], near: 1, far: 1000 }); tmp.updateProjectionMatrix();
+    for (let k = 0; k < 30; k++) {
+      tmp.position.copy(target).addScaledVector(dir, d); tmp.lookAt(target); tmp.updateMatrixWorld(true); let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const p of pts) { const q = p.clone().project(tmp); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
+      const s = Math.max((x1 - x0) / 2 / (w / size[0]), (y1 - y0) / 2 / (h / size[1])), half = d * Math.tan((camera.fov * Math.PI) / 360); target.z -= ((y1 + y0) / 2) * half / Math.sin(L.lean) * 0.6; target.x += ((x1 + x0) / 2) * half * tmp.aspect * 0.6; d *= 1 + (s * 1.02 - 1) * 0.7;
+    } return { target, pos: target.clone().addScaledVector(dir, d), d };
+  }
+  function glideTo(target, pos, ms = 1100) {
+    if (still()) { controls.target.copy(target); camera.position.copy(pos); glide = null; touch(); return Promise.resolve(); }
+    glide?.done(); return new Promise((done) => { glide = { t: 0, ms, p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: target, done }; });
+  }
+  function focus(sel) {
+    insets(); if (level !== 'cluster') return Promise.resolve();
+    if (!sel) { sailTo(null); const h = homeView(); return glideTo(h.target, h.pos); }
+    const p = sel.kind === 'pod' ? pods.get(sel.name) : null, n = p?.node ?? (sel.kind === 'node' ? sel.name : sel.kind === 'award' ? sel.node : null), i = isles[n]; let target, d;
+    if (i) { target = i.g.position.clone(); d = back(p || sel.kind === 'award' ? 16.5 : 19); const a = i.pier.rotation.y, lean2 = i.dim ? 0 : 4; if (p) target.add(placeOf(p).v.clone().multiplyScalar(0.4)); target.x += Math.sin(a) * lean2; target.z += Math.cos(a) * lean2 + 2.5; target.y = 3; sailTo(n); } else { target = cp.position.clone().setY(sel.kind === 'component' || sel.kind === 'node' ? 7 : 4); d = back(sel.kind === 'certs' || sel.kind === 'cert' ? 11 : 15); if (sel.kind[0] === 'c' && sel.kind !== 'component') target.add(V(5, 1, 4)); sailTo(null); }
+    const L = LAYOUTS[mode], lean = Math.min(0.75, L.lean + 0.06), turn = Math.max(-0.45, Math.min(0.45, (target.x - 0) / 90)); return glideTo(target, target.clone().add(V(Math.sin(turn) * Math.cos(lean), Math.sin(lean), Math.cos(turn) * Math.cos(lean)).multiplyScalar(d)));
+  }
+
+  /* ---------- inside a container ---------- */
+  const things = {}, flows = []; let core = null, coreEye = null;
+  {
+    const b = build(); b.add(box(13, 0.3, 13), 0x3a2b20, 0, -0.16, 0); for (let i = -6; i <= 6; i++) b.add(box(0.94, 0.06, 13), i % 2 ? 0x8a6240 : 0x94694a, i, 0.02, 0);
+    for (const s of [-1, 1]) { b.add(box(0.2, 7, 13), 0x2f6a80, s * 6.6, 3.5, 0); for (let i = 0; i < 17; i++) b.add(box(0.26, 6.8, 0.34), 0x24566a, s * 6.4, 3.5, -6.2 + i * 0.77); b.add(box(3.4, 7, 0.2), 0x2f6a80, s * 4.9, 3.5, -6.5); for (let i = 0; i < 4; i++) b.add(box(0.4, 6.8, 0.2), 0x24566a, s * (3.6 + i * 0.85), 3.5, -6.36); b.add(box(0.35, 7, 0.4), 0xff8a4c, s * 3.1, 3.5, -6.4); }
+    b.add(box(13.4, 0.3, 0.5), 0xff8a4c, 0, 7, -6.4).add(box(6, 0.12, 0.5), 0xff8a4c, 0, 0.08, -6.4); room.add(b.mesh());
+    const thing = (name, mesh, x, y, z, label, cls, run, up) => { mesh.position.set(x, y, z); mesh.userData = { run }; room.add(mesh); things[name] = mesh; tag({ html: label, cls, run, level: 'pod', at: () => V(x, y + up, z) });
+      if (name === 'container') return; const c = new T.QuadraticBezierCurve3(V(x, y + 0.6, z), V(x * 0.5, 3.6, z * 0.5), V(0, 2, 0)); const ln = new T.Line(new T.BufferGeometry().setFromPoints(c.getPoints(30)), new T.LineDashedMaterial({ color: 0xbfd6dc, dashSize: 0.3, gapSize: 0.22 })); ln.computeLineDistances(); room.add(ln); const dot = new T.Mesh(new T.SphereGeometry(0.13, 8, 8), lit({ configmap: 0x55d3a8, secret: 0xbbaeff, service: 0x9fdcff, events: 0xf6efe4 }[name], 1.3)); room.add(dot); flows.push({ c, dot, t: flows.length / 4 }); };
+    const cb = build().add(box(3, 0.35, 3), 0x8a6a48, 0, -1.2, 0).add(box(2.5, 2.1, 2.5), 0xffffff, 0, 0, 0); for (let i = -3; i <= 3; i++) cb.add(box(0.12, 1.8, 2.6), 0xa0a0a0, i * 0.36, 0, 0); core = cb.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 })); thing('container', core, 0, 1.4, 0, 'container: main', 'part', 'get pod', 1.9);
+    const m = build().add(box(0.14, 3.2, 0.14), 0x6b4a30, -1, 0, 0).add(box(0.14, 3.2, 0.14), 0x6b4a30, 1, 0, 0).add(box(2.8, 1.9, 0.14), 0x1d6b55, 0, 0.8, 0.12); for (let i = 0; i < 4; i++) m.add(box(1 + ((i * 7) % 4) * 0.3, 0.14, 0.04), 0xa8f0d6, -0.4, 1.4 - i * 0.4, 0.22); const bd = m.mesh(); bd.rotation.y = 0.5; thing('configmap', bd, -4.3, 1.6, -2, 'ConfigMap', 'cfg', 'get configmap', 2.6);
+    const sf = build().add(box(2.2, 2.2, 2), 0x6d5cc9, 0, 0, 0).add(box(1.8, 1.8, 0.14), 0x8675e0, 0, 0, 1.03).add(cyl(0.42, 0.42, 0.2, 16), 0xe6e0ff, 0, 0, 1.15, Math.PI / 2).add(box(0.9, 0.12, 0.12), 0xe6e0ff, 0, 0, 1.3).add(box(0.12, 0.9, 0.12), 0xe6e0ff, 0, 0, 1.3).mesh(); sf.rotation.y = -0.45; thing('secret', sf, 4.2, 1.15, -3.4, 'Secret', 'sec', 'get secret', 2);
+    const sv = build().add(new T.TorusGeometry(1.15, 0.3, 10, 24), 0xf6efe4); for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2 + 0.78; sv.add(box(0.5, 0.68, 0.68), 0x3f9fd0, Math.cos(a) * 1.15, Math.sin(a) * 1.15, 0, 0, 0, a); } thing('service', sv.mesh(), 0, 4.4, -6, 'Service', 'svc', 'describe svc', 2.1);
+    const ev = build().add(cyl(0.85, 0.95, 1.5, 12), 0x8a6240, 0, 0, 0).add(cyl(0.98, 0.98, 0.16, 12), 0x1f3540, 0, 0.4, 0).add(box(1.2, 0.1, 0.9), 0x1f3540, 0, 0.82, 0, 0.25).add(box(1.1, 0.12, 0.8), 0xf6efe4, 0, 0.9, 0.02, 0.25).mesh(); thing('events', ev, 4.4, 0.8, 2.4, 'Events', '', 'get events', 1.8);
+    coreEye = halo(0xffffff, 2.4, room, 0, 2.9, 1.2, 0.25);
+  }
+  async function enter(slug) {
+    const p = pods.get(slug), o = objs.get(slug); sailTo(p.node); if (!still() && o) { const c = o.m.getWorldPosition(V(0, 0, 0)).setY(4.5); insets(); await glideTo(c, c.clone().add(V(2.5, 1.5, 5)), 800); }
+    const c = hexa(HUE[p.status]); core.material.color.copy(c).multiplyScalar(0.72); coreEye.material.color.copy(c); world.visible = false; room.visible = true; level = 'pod'; scene.fog.near = 400; scene.fog.far = 900; lamp.position.set(0, 5.6, 3); lamp.intensity = 22; dome.visible = false; tags.forEach((t) => t.part || t.el.classList.remove('on'));
+    sun.position.set(-6, 14, 10); requestAnimationFrame(() => { insets(); const d = back(7.4, 0.62), t = V(0, 2.7, -1); const to = t.clone().add(V(0, Math.sin(0.3), Math.cos(0.3)).multiplyScalar(d)); if (!still()) { camera.position.set(0, 3, 7); controls.target.copy(t); } glideTo(t, to, 800); }); touch(true);
+  }
+  function leaveRoom() { level = 'cluster'; world.visible = true; room.visible = false; lamp.intensity = 0; dome.visible = true; sun.position.set(-40, 38, 4); fogFor(); paint(); if (!still()) { const s = inside ?? selected?.name, o = objs.get(s); const c = o ? o.m.getWorldPosition(V(0, 0, 0)) : cp.position.clone(); controls.target.copy(c); camera.position.copy(c).add(V(2, 5, 9)); } touch(true); }
+  function part(name) { for (const [n, m] of Object.entries(things)) m.scale.setScalar(n === name ? 1.15 : 1); touch(true); }
+  function fogFor() { const d = homeView().d; scene.fog.near = d * 1.15; scene.fog.far = d * 2.9; controls.maxDistance = d * 1.15; }
+
+  /* ---------- arrival: you start inside the container on your own ship ---------- */
+  const cell = new T.Group(), doors = []; hull.add(cell); cell.position.copy(box1.position); cell.visible = false;
+  {
+    const b = build(); for (const s of [-1, 1]) { b.add(box(3, 1.9, 0.05), 0x465f70, 0, 1, s * 0.95); for (let i = 0; i < 15; i++) b.add(box(0.09, 1.9, 0.06), 0x334a5a, -1.4 + i * 0.2, 1, s * 0.91); }
+    b.add(box(0.05, 1.9, 1.9), 0x465f70, -1.5, 1, 0).add(box(3, 0.05, 1.9), 0x334a5a, 0, 1.96, 0).add(box(3, 0.05, 1.9), 0x2b1d13, 0, 0.04, 0); for (let i = -4; i <= 4; i++) b.add(box(3, 0.03, 0.195), i % 2 ? 0x8a6240 : 0x976c4b, 0, 0.07, i * 0.21);
+    cell.add(b.mesh()); for (const s of [-1, 1]) { const d = new T.Group(), k = build().add(box(0.06, 1.86, 0.93), 0x465f70, 0, 0, -s * 0.465); for (let i = 0; i < 5; i++) k.add(box(0.07, 1.8, 0.07), 0x334a5a, -0.02, 0, -s * (0.12 + i * 0.18)); for (const z of [0.3, 0.66]) k.add(cyl(0.022, 0.022, 1.84, 8), 0xd8cfc0, -0.07, 0, -s * z); d.add(k.mesh()); d.position.set(1.5, 1, s * 0.93); cell.add(d); doors.push([d, s]); }
+  }
+  let flight = null;
+  const hullPoint = (x, y, z) => hull.localToWorld(V(x, y, z));
+  function prepareArrival() {
+    flight = {}; cell.visible = true; box1.visible = false; world.updateMatrixWorld(true); const y = box1.position.y + 1; camera.position.copy(hullPoint(-0.42, y - 0.4, 0)); camera.fov = 64; camera.updateProjectionMatrix(); controls.target.copy(hullPoint(8, y + 1.2, 0)); camera.lookAt(controls.target); lamp.position.copy(hullPoint(0.9, y + 0.1, 0)); lamp.intensity = 3.4; insets(true); tags.forEach((t) => (t.el.style.visibility = 'hidden')); touch(true);
+  }
+  async function arrive() {
+    const y = box1.position.y + 1; await tween(1000, (k) => { for (const [d, s] of doors) d.rotation.y = s * -1.95 * ease(k); lamp.intensity = 3.4 - 1.4 * k; shadows = true; }); if (!flight) return;
+    camera.fov = 42; app.classList.remove('arriving'); insets(true); const h = homeView(); app.classList.add('arriving'); insets(true); camera.fov = 64;
+    const curve = new T.CatmullRomCurve3([camera.position.clone(), hullPoint(3.2, y + 0.2, 0), hullPoint(9, y + 4, 0), hullPoint(4, 17, 4), h.pos.clone().lerp(hullPoint(0, 20, 0), 0.4), h.pos]), t0 = controls.target.clone(), mid = cp.position.clone().setY(9);
+    await tween(3000, (k) => { const e = ease(k); camera.position.copy(curve.getPoint(e)); const q = Math.min(1, e * 2); controls.target.copy(t0).lerp(mid, q).lerp(h.target, Math.max(0, e * 2 - 1)); lamp.intensity = 2 * Math.max(0, 1 - e * 4); camera.fov = 64 - 22 * Math.min(1, e * 1.6); camera.updateProjectionMatrix(); if (e > 0.42 && cell.visible) { cell.visible = false; box1.visible = true; shadows = true; } });
+  }
+  function land() { flight = null; camera.fov = 42; camera.updateProjectionMatrix(); tweens.forEach((t) => { if (!t.keep) { tweens.delete(t); t.done(); } }); cell.visible = false; box1.visible = true; lamp.intensity = 0; insets(true); const h = homeView(); camera.position.copy(h.pos); controls.target.copy(h.target); touch(true); }
+
+  /* ---------- frame ---------- */
+  function resize() { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; size = [w, h]; renderer.setSize(w, h, false); camera.aspect = w / h; arrange(); insets(true); applyInset(); NAMES.forEach(count); if (!app.classList.contains('arriving')) { const was = paused; paused = true; if (level === 'cluster') { focus(selected); fogFor(); } else { const d = back(7.4, 0.62), t = V(0, 2.7, -1); glideTo(t, t.clone().add(V(0, Math.sin(0.3), Math.cos(0.3)).multiplyScalar(d))); } paused = was; } touch(true); }
+  const v = V(0, 0, 0);
+  function labels() {
+    const [w, h] = size, small = phone.matches, order = tags.slice().sort((a, b) => b.el.classList.contains('on') - a.el.classList.contains('on') || !!b.node - !!a.node);
+    const used = [];
+    for (const t of order) {
+      let show = t.level === level; if (show && t.part) show = !small || selected?.kind === 'component' || selected?.name === 'control-plane'; if (show && t.small && !small) show = false; if (show && t.small && (selected?.kind === 'component' || selected?.name === 'control-plane')) show = false; if (show && t.you) show = !selected && !filter;
+      if (show) { v.copy(t.at()).project(camera); const x = ((v.x + 1) / 2) * w; let y = ((1 - v.y) / 2) * h; show = v.z < 1 && x > -60 && x < w + 60 && y > 0 && y < h - 10;
+        if (show) { t.w ??= t.el.offsetWidth; t.h ??= t.el.offsetHeight; const floor = h - legendTop - t.h / 2 - 6; if (t.node && y > floor && y < floor + 60) y = floor; const r = [x - t.w / 2, y - t.h / 2, x + t.w / 2, y + t.h / 2]; const roof = $('#top').clientHeight - (small ? 44 : 64); show = r[1] > roof && r[0] > 2 && r[2] < w - want.r - 2 && r[3] < h - want.b + 4 && !used.some((u) => r[0] < u[2] && r[2] > u[0] && r[1] < u[3] && r[3] > u[1]); if (show) used.push(r); }
+        if (show) t.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`; }
+      t.el.style.visibility = show ? 'visible' : 'hidden';
+    }
+    const o = !pinEl.hidden && objs.get(selected?.name); if (o && o.m.visible) { o.m.getWorldPosition(v); v.y += 3.6; v.project(camera); pinEl.style.transform = `translate(${(((v.x + 1) / 2) * w).toFixed(1)}px,${(((1 - v.y) / 2) * h).toFixed(1)}px) translate(-50%,-100%)`; pinEl.style.visibility = 'visible'; } else pinEl.style.visibility = 'hidden';
+  }
+  stage.append(pinEl);
+  let last = performance.now(), time = 0; const stats = { ms: 0 };
+  function frame(now) {
+    requestAnimationFrame(frame); if (document.hidden || app.hidden) { last = now; return; } const dt = Math.min(0.05, (now - last) / 1000); last = now; const moving = !still();
+    for (const t of tweens) { t.t = moving ? Math.min(1, t.t + (dt * 1000) / t.ms) : 1; t.fn(t.t); dirty = true; if (t.t >= 1) { tweens.delete(t); t.done(); } }
+    if (glide) { glide.t = moving ? Math.min(1, glide.t + (dt * 1000) / glide.ms) : 1; const e = ease(glide.t); camera.position.lerpVectors(glide.p0, glide.p1, e); controls.target.lerpVectors(glide.t0, glide.t1, e); dirty = true; if (glide.t >= 1) { const d = glide.done; glide = null; d(); } }
+    for (const k in inset) if (Math.abs(inset[k] - want[k]) > 0.5) { inset[k] += (want[k] - inset[k]) * (moving ? Math.min(1, dt * 7) : 1); dirty = true; }
+    for (const o of objs.values()) { const to = raised(o); if (Math.abs(o.lift - to) > 0.005) { o.lift += (to - o.lift) * (moving ? Math.min(1, dt * 8) : 1); touch(true); } if (!o.busy) { o.m.position.y = o.home.y + o.lift; } if (o.smoke) o.smoke.puffs.forEach((s) => { if (moving) s.userData.t = (s.userData.t + dt * 0.28) % 1; const t = s.userData.t; s.position.set(Math.sin(t * 5 + s.id) * 0.5 + t * 3.4, 2 + t * 6, Math.cos(t * 4 + s.id) * 0.4); s.scale.setScalar(1.4 + t * 3.6); s.rotation.y = t * 3; s.material.opacity = 0.9 * Math.min(1, t * 6) * (1 - t); }); }
+    const so = selected?.kind === 'pod' && level === 'cluster' ? objs.get(selected.name) : null; shaft.visible = !!so && so.lift > 0.3 && !so.busy; if (shaft.visible) { if (shaft.parent !== so.m.parent) so.m.parent.add(shaft); shaft.position.set(so.home.x, so.home.y + so.lift / 2, so.home.z); shaft.rotation.y = Math.PI / 4; shaft.scale.set(1, so.lift / 1.6, 0.72); }
+    if (sail) {
+      sail.t = moving ? Math.min(1, sail.t + (dt * 1000) / sail.ms) : 1; const e = ease(sail.t); ship.position.copy(sail.curve.getPointAt(e)); const g = sail.curve.getTangentAt(Math.min(0.999, e)); let da = Math.atan2(-g.z, g.x) - heading; da = Math.atan2(Math.sin(da), Math.cos(da)); heading += da * Math.min(1, dt * 5); ship.rotation.y = heading; touch(true);
+      sail.w = (sail.w ?? 0) + dt; if (sail.w > 0.09) { sail.w = 0; const w = wake.reduce((a, b) => (a.t > b.t ? a : b)); w.t = 0; w.m.position.copy(ship.localToWorld(V(-5.4, 0, 0))).setY(0.12); } if (sail.t >= 1) sail = null;
+    }
+    for (const w of wake) if (w.t < 2 || w.m.material.opacity > 0) { w.t += dt; w.m.material.opacity = moving ? Math.max(0, 0.42 * (1 - w.t / 1.3)) : 0; w.m.scale.setScalar(2.2 + w.t * 4); w.m.visible = w.m.material.opacity > 0; dirty = true; }
+    for (const o of orbs) { o.t += dt / 0.5; const s = Math.floor(o.t); dirty = true; if (s >= o.curves.length || !moving || level !== 'cluster') { o.g.removeFromParent(); orbs.delete(o); o.done(); continue; } o.g.position.copy(o.curves[s].getPoint(ease(o.t - s))); }
+    for (const r of rings) { r.t += dt; r.m.scale.setScalar(r.r * (0.9 + r.t)); r.m.material.opacity = Math.max(0, 1 - r.t / 1.4); dirty = true; if (r.t > 1.4) { r.m.removeFromParent(); rings.delete(r); } }
+    if (moving) {
+      time += dt; tide.value = time * 1.1; hull.position.y = Math.sin(time * 1.2) * 0.12; hull.rotation.z = Math.sin(time * 0.9) * 0.012; gears.beam.rotation.y = 0.5 + time * 0.22; gears.wheel.rotation.z = time * 0.6; flags.forEach((f, i) => (f.rotation.y = Math.sin(time * 2 + i) * 0.25)); if (arrowSpin > 0) { arrowSpin -= dt * 0.8; gears.arrow.rotation.y += dt * 9 * Math.max(0, arrowSpin); }
+      if (time > beatAt) { beatAt = time + 0.9; const live = Object.values(isles).filter((i) => !i.dim); beat = (beat + 1) % live.length; live.forEach((i, k) => (i.beat = k === beat ? 1 : i.beat ?? 0)); } for (const i of Object.values(isles)) if (i.eye) { i.beat = Math.max(0, (i.beat ?? 0) - dt * 1.4); i.eye.scale.setScalar(2 + i.beat * 3.5); }
+      if (level === 'pod') { for (const f of flows) { f.t = (f.t + dt * 0.4) % 1; f.dot.position.copy(f.c.getPoint(f.t)); } things.service.rotation.z = time * 0.3; } dirty = true;
+    } else if (level === 'pod') flows.forEach((f) => f.dot.position.copy(f.c.getPoint(0.35)));
+    if (!flight) controls.update(); else camera.lookAt(controls.target); if (!dirty) return; dirty = false; if (shadows) { renderer.shadowMap.needsUpdate = true; shadows = false; }
+    applyInset(); camera.updateMatrixWorld(); if (!app.classList.contains('arriving')) labels(); const t0 = performance.now(); renderer.render(scene, camera); stats.ms = performance.now() - t0;
+  }
+
+  /* ---------- picking ---------- */
+  const ray = new T.Raycaster(), mouse = new T.Vector2(); let down = null, lastTap = { at: 0, run: '' };
+  function hit(e) {
+    const r = renderer.domElement.getBoundingClientRect(); mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(mouse, camera);
+    if (level === 'pod') return ray.intersectObjects(Object.values(things), false)[0]?.object.userData; const h = ray.intersectObjects(pick, false)[0]?.object.userData; if (h?.pod) return h;
+    /* a near miss still counts: the closest container within a fingertip */
+    let best = null, bd = e.pointerType === 'touch' ? 24 : 8; for (const o of objs.values()) { if (!o.m.visible) continue; o.m.getWorldPosition(v); v.y += 1.1; v.project(camera); const d = Math.hypot(((v.x + 1) / 2) * r.width - (e.clientX - r.left), ((1 - v.y) / 2) * r.height - (e.clientY - r.top)); if (d < bd) { bd = d; best = o.m.userData; } } return best ?? h;
+  }
+  const el = renderer.domElement;
+  el.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; if (glide) { glide.done(); glide = null; } });
+  el.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && !e.buttons) el.style.cursor = hit(e) ? 'pointer' : 'grab'; });
+  el.addEventListener('pointerup', (e) => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; const h = hit(e); if (!h) return; const now = performance.now(), twice = h.pod && lastTap.run === h.run && now - lastTap.at < 400; lastTap = { at: now, run: h.run }; run(twice ? `exec -it ${h.pod} -- sh` : h.run === 'get pod' ? `get pod ${inside}` : h.run); });
+
+  for (const p of pods.values()) create(p);
+  resize(); requestAnimationFrame(frame); document.fonts.ready.then(() => { tags.forEach((t) => (t.w = t.h = null)); touch(); });
+  return {
+    kind: '3d', request, lift, move, create, remove, status, paint, focus, pulse, enter, leave: leaveRoom, part, insets: () => insets(), resize, wake: () => touch(true), prepareArrival, land, stats, renderer, isles, objs, ship,
+    arrive, projected: (slug) => { const o = objs.get(slug); o.m.getWorldPosition(v); v.y += 1.1; v.project(camera); return [((v.x + 1) / 2) * size[0], ((1 - v.y) / 2) * size[1]]; },
+    ready: () => renderer.compileAsync(scene, camera),
+    picture() {
+      const keep = { p: camera.position.clone(), q: camera.quaternion.clone(), w: world.visible, r: room.visible, s: ship.position.clone(), y: ship.rotation.y, hv: halo6.visible }; world.visible = true; room.visible = false; halo6.visible = false; camera.clearViewOffset(); renderer.setPixelRatio(1); renderer.setSize(1600, 620, false); camera.aspect = 1600 / 620; camera.fov = 30;
+      const L = LAYOUTS[mode]; ship.position.set(L.ship[0], 0, L.ship[1]); camera.position.set(0, 30, mode === 'wide' ? 98 : 150); camera.lookAt(0, 4, -14); camera.updateProjectionMatrix(); const fog = [scene.fog.near, scene.fog.far]; scene.fog.near = 120; scene.fog.far = 330; renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); const u = renderer.domElement.toDataURL('image/jpeg', 0.86);
+      [scene.fog.near, scene.fog.far] = fog; camera.fov = 42; camera.position.copy(keep.p); camera.quaternion.copy(keep.q); ship.position.copy(keep.s); world.visible = keep.w; room.visible = keep.r; halo6.visible = keep.hv; renderer.setPixelRatio(Math.min(devicePixelRatio, phone.matches ? 1.75 : 2)); renderer.setSize(size[0], size[1], false); camera.aspect = size[0] / size[1]; applyInset(); touch(true); return u;
+    },
+  };
+}
+
+/* ---------- no 3D: the same harbor as a flat map ---------- */
+function makeFlat() {
+  const stage = $('#stage'), el = document.createElement('div'); stage.append(el); stage.style.background = 'linear-gradient(#0b212b,#0d3a45)';
+  const HUE = { Completed: '#9cbce6', Running: '#43d968', ContainerCreating: '#f2c14b', Pending: '#f2c14b', CrashLoopBackOff: '#e8483f', Terminating: '#e8483f' };
+  const hexPts = (x, y, r) => Array.from({ length: 6 }, (_, i) => `${(x + r * Math.sin((i * Math.PI) / 3)).toFixed(1)},${(y + r * Math.cos((i * Math.PI) / 3)).toFixed(1)}`).join(' ');
+  const WIDE = { northeastern: [-33, 17], capgemini: [33, 17], personal: [-24, -15], mastercontrol: [24, -15], mumbai: [-56, -14], 'sparks-foundation': [56, -14] };
+  const TALL = { northeastern: [-15, 40], capgemini: [15, 40], personal: [-15, -18], mastercontrol: [15, -18], mumbai: [-15, -50], 'sparks-foundation': [15, -50] };
+  function draw() {
+    const tall = layoutNow() === 'tall', at = tall ? TALL : WIDE, top = $('#top').offsetHeight - 40, low = app.classList.contains('arriving') ? 0 : $('#bottom').offsetHeight + 20, box = panel.hidden ? null : panel.getBoundingClientRect();
+    const right = box && !phone.matches ? innerWidth - box.left : 0, cy = tall ? 10 : 4, node = level === 'pod' ? pods.get(inside).node : selected?.kind === 'pod' ? pods.get(selected.name)?.node : selected?.name;
+    const island = (n) => {
+      const [x, y] = at[n], dim = NODES[n].cordoned, sel = node === n;
+      const cells = [...on(n)].sort((a, b) => a.at - b.at).map((p) => { const s = p.at < GROUND ? ORDER[p.at] : SECOND[p.at - GROUND], up = p.at < GROUND ? 0 : 1.3, hit = !filter || p.proj.tech.some((t) => t.toLowerCase() === filter), me = selected?.name === p.slug; return `<rect data-run="describe pod ${p.slug}" x="${x + SLOTS[s][0] - 1.8}" y="${y + SLOTS[s][1] - 1.1 - up}" width="3.6" height="2.2" rx=".3" fill="${HUE[p.status]}" opacity="${hit ? (dim ? 0.6 : 1) : 0.15}" stroke="${me ? '#ff8a4c' : '#07131b'}" stroke-width="${me ? 0.6 : 0.2}" style="cursor:pointer"/>`; }).join('');
+      const wait = waiting(n).map((p, i) => `<rect x="${x + 11 + (i % 2) * 4}" y="${y - 6 + Math.floor(i / 2) * 2.8}" width="3.4" height="2" rx=".3" fill="${HUE.Pending}"/>`).join('');
+      return `<g><polygon points="${hexPts(x, y, 12.6)}" fill="${dim ? '#2b4a52' : '#4f9a9d'}"/><polygon points="${hexPts(x, y, 11.6)}" fill="${dim ? '#5c6c6a' : '#e2c592'}"/><polygon points="${hexPts(x, y, 10.5)}" fill="${dim ? '#4c5f5b' : '#4c9468'}"/><polygon points="${hexPts(x, y, 9.3)}" fill="${dim ? '#6b7875' : '#e0dacd'}" stroke="${sel ? '#ff8a4c' : 'none'}" stroke-width=".7" data-run="describe node ${n}" style="cursor:pointer"/>${SLOTS.map(([a, b]) => `<rect x="${x + a - 1.95}" y="${y + b - 1.3}" width="3.9" height="2.6" fill="none" stroke="#5f7fb8" stroke-width=".14"/>`).join('')}${cells}${wait}</g>`;
+    };
+    const live = NAMES.filter((n) => !NODES[n].cordoned), px = (n) => at[n], W = tall ? 62 : 142, H = tall ? 128 : 66, y0 = tall ? -66 : -32;
+    el.innerHTML = `<svg viewBox="${-W / 2} ${y0} ${W} ${H}" preserveAspectRatio="xMidYMid meet" style="left:0;top:${top}px;width:calc(100% - ${right}px);height:calc(100% - ${top + low}px)" role="img" aria-label="Flat map of the harbor">
+${live.map((n) => `<line x1="0" y1="${cy}" x2="${px(n)[0]}" y2="${px(n)[1]}" stroke="#ffc28a" stroke-width=".5" stroke-dasharray="0 2" stroke-linecap="round"/>`).join('')}${NAMES.map(island).join('')}
+<polygon points="${hexPts(0, cy, 9)}" fill="#4f9a9d"/><polygon points="${hexPts(0, cy, 8)}" fill="#76858a"/><polygon points="${hexPts(0, cy, 6.8)}" fill="#e6e0d4" data-run="describe node control-plane" style="cursor:pointer"/><circle cx="0" cy="${cy - 1}" r="2.6" fill="#24708c"/><circle cx="0" cy="${cy - 1}" r="1.3" fill="#fff0c8"/><circle cx="-4" cy="${cy + 1}" r="1.3" fill="#2f93a3"/><path d="M3 ${cy + 1}h2.4l-.9-.9m.9.9l-.9.9" stroke="#24708c" stroke-width=".5" fill="none"/><circle cx="0" cy="${cy + 4}" r="1.1" fill="none" stroke="#1d7a5c" stroke-width=".5"/>
+<path d="M-1.5 ${cy + 21}v-4q0-2 1.5-3.4q1.5 1.4 1.5 3.4v4z" fill="#ff7a3d"/></svg>`;
+    const svg = $('svg', el), m = svg.getScreenCTM(); if (!m) return; for (const t of tags) t.remove(); tags.length = 0;
+    for (const [n, [x, y]] of [...Object.entries(at), ['control-plane', [0, cy - 2.4]]]) { const b = document.createElement('button'); b.type = 'button'; b.className = `tag${node === n ? ' on' : ''}`; b.dataset.run = `describe node ${n}`; b.innerHTML = `${n}${NODES[n] ? `<small>${NODES[n].cordoned ? 'cordoned' : `Ready, ${on(n).length} pods`}</small>` : ''}`; b.style.transform = `translate(${m.a * x + m.e}px,${m.d * (y + 12.4) + m.f}px) translate(-50%,-50%)`; stage.append(b); tags.push(b); }
+  }
+  const tags = [], now = () => Promise.resolve(); let queued = false;
+  const soon = () => { if (queued) return now(); queued = true; requestAnimationFrame(() => { queued = false; draw(); }); return now(); };
+  return { kind: 'flat', request: now, lift: () => { soon(); return wait(250); }, move: soon, create: soon, remove: soon, status: soon, paint: soon, focus: soon, pulse() {}, enter: soon, leave: soon, part() {}, insets: soon, resize: soon, wake() {}, picture: () => null, land: soon };
+}
+
+/* ---------- arrival ---------- */
+const started = performance.now();
+function event(reason, text) { const d = document.createElement('div'); d.textContent = `Normal  ${reason.padEnd(9)}  ${text}`; $('#events').append(d); }
+let landed = false, skipped = false;
+function skipArrival() { skipped = true; if (view && !landed) finish(); }
+function finish() {
+  if (landed) return; landed = true; const held = $('#arrive').contains(document.activeElement); app.classList.remove('arriving'); $('#arrive').hidden = true;
+  try { sessionStorage.setItem('harbor-arrived', '1'); } catch { /* storage can be blocked: then the arrival plays again */ }
+  view.land(); measure(); view.resize(); if (held) $('#chips button').focus();
+}
+async function start() {
+  for (const el of [...$('#stage').children]) el.remove();
+  lastLines = [['$ kubectl cluster-info', 'cmd'], ['Kubernetes control plane is running at https://sohanpatil.dev', 'ok'], ['Pick an island or a container, or type a command. Try: kubectl get nodes']]; blocksNow = panels.home();
+  const deep = query.get('run'); let again = !!deep || query.has('skip'); try { again ||= sessionStorage.getItem('harbor-arrived') === '1'; } catch { /* storage can be blocked */ }
+  event('Scheduled', 'assigned to sohan-cluster'); measure();
+  try {
+    if (query.get('map') === 'flat') throw new Error('flat map asked for');
+    event('Pulling', 'image "harbor"'); const [T, { OrbitControls }] = await Promise.all([import('three'), import('three/orbit')]);
+    event('Pulled', `image "harbor" in ${Math.round(performance.now() - started)}ms`); view = makeHarbor(T, OrbitControls); await view.ready(); event('Created', `${NAMES.length} islands, ${pods.size} containers`);
+  } catch (e) { if (query.get('map') !== 'flat') console.warn('No 3D here, so this is the flat map:', e.message); $('#stage canvas')?.remove(); view = makeFlat(); $('#pause').hidden = true; again = true; }
+  if (!again && !skipped && !reducedMotion.matches) {
+    view.prepareArrival(); event('Started', 'opening the doors'); await wait(query.has('hold') ? 1e6 : 650); if (!landed) await view.arrive();
+  }
+  finish(); if (deep && /^(kubectl |k )?(get|describe|top|logs|version|help|cluster-info)\b/.test(deep)) run(deep); if (location.hash === '#plain') showPlain(true);
+}
+/* a small handle for the checks, not part of the design */
+window.harbor = { run, pods, get view() { return view; }, get landed() { return landed; }, state: () => ({ level, selected, filter, inside }) };
+start();
+</script>
+</body>
+</html>

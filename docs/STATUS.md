@@ -4,16 +4,16 @@ _Last updated: 2026-12-16_
 
 ## Current stage
 
-**Stage 7 (Hardening): every task is done except the last release and its production checks (#268).** Design:
-[`plans/stage-7-design.md`](plans/stage-7-design.md). What shipped, decisions, and the retrospective:
-[`plans/stage-7.md`](plans/stage-7.md). Live: 0.8.1. #294, #296, #297, and #298 wait in release PR #295 (0.8.2),
-which I merge last. Flags: `fixtures` only (off).
+**Stage 8 (UI refresh): the concept comes first.** Stages 0 to 7 are done, and the Stage 7 milestone is closed.
+Live: 0.8.2 (#295), checked on production. Stage 7's decisions and retrospective:
+[`plans/stage-7.md`](plans/stage-7.md). Flags: `fixtures` only (off).
 
 ## Next steps
 
-1. Merge #295 on my approval, check Release, deploy, smoke, and every share card on production, close #268.
-2. Stage 8: UI refresh (concept first, no feature changes), which ships 1.0.0. Then Missions (9) and
-   Incidents (10).
+1. Stage 8's concept (#300): the direction is a harbor, where islands are nodes and containers are pods. The
+   clickable prototype is `docs/concepts/harbor-concept.html`, waiting for approval. Then the plan, gap audit,
+   ADR, and issues. No feature changes; the stage ships 1.0.0.
+2. Then Missions (9) and Incidents (10).
 3. Later: Dependabot triage, TypeScript 7 (#123), visual regression tests (decided after Stage 8), and the config
    leftovers listed at the end of the Stage 7 plan.
 
