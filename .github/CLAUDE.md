@@ -1,6 +1,7 @@
 # CI, budgets, and deploy conventions
 
-- **Budget:** with the accessibility fixes (#264): island 35813, startup 105690, scene 159545. At the sign-off (#231): island 33466, startup 103331, plain/index.html 3553 (re-baselined
+- **Budget:** with the folding cards (#304): island 36407 (limit now 40048), startup 106272, scene 160068 (limit
+  now 161092; ask before 180000). Before that, with the accessibility fixes (#264): island 35813, startup 105690, scene 159545. At the sign-off (#231): island 33466, startup 103331, plain/index.html 3553 (re-baselined
   to 3908 for the page view). Island 36120 (re-baselined in #228 for the badges); startup 110628 (measured 101195,
   startup was re-baselined: calling `play` brought in the sequencer; game code still goes in the lazy
   chunk, nothing in `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 4022 (measured 3656 with

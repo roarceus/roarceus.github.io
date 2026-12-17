@@ -14,8 +14,8 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 
 ## Next steps
 
-1. Task 1, the harbor colors (PR #318): merged. Task 2, the full-screen scene and folding cards (#304): in progress.
-   Then Task 3, the floating header and buttons (#305).
+1. Task 1, the harbor colors (PR #318): merged. Task 2, the full-screen scene and folding cards (#304): its PR is
+   open. Then Task 3, the floating header and buttons (#305).
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
    Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).
@@ -29,9 +29,8 @@ None. A chore of mine: global `~/.npmrc` uses `http://`.
 Claude Code loads a folder's `CLAUDE.md` when it reads a file there. A new gotcha goes in its folder's file;
 only what applies everywhere goes below.
 
-- History, decisions, and retrospectives: each stage's plan in [`plans/`](plans/) (Stage 6:
-  [`stage-6.md`](plans/stage-6.md)). Why: [`adr/`](adr/). Audits: [`audits/`](audits/). How-to:
-  [`runbooks/`](runbooks/).
+- History, decisions, and retrospectives: each stage's plan in [`plans/`](plans/). Why: [`adr/`](adr/).
+  Audits: [`audits/`](audits/). How-to: [`runbooks/`](runbooks/).
 - E2e conventions, browser quirks, and known flakes: `tests/e2e/CLAUDE.md`.
 - Game: `src/lib/game/CLAUDE.md`. Commands: `src/lib/commands/CLAUDE.md`. Map and 3D scene:
   `src/components/cluster/CLAUDE.md`. Other components: `src/components/CLAUDE.md`. Fonts, fades, and
@@ -70,10 +69,12 @@ only what applies everywhere goes below.
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start. Accepted on 2026-12-15 (`audits/performance.md`, #265).
 - Test flakes: `tests/e2e/CLAUDE.md`. CI's WebKit dashboard job has a 900 s limit and has taken up to 835 s.
-- Tight budgets (as of #265): island 35823 of 36120, 3D scene 159555 of 160046, startup 105688 of 110628.
+- Tight budgets (as of #304): 3D scene 160068 of 161092, startup 106272 of 110628 (island 36407 of 40048).
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.
 - Not tested: Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`).
+- Until later Stage 8 tasks: at 1024x700 the chips take three rows, so with both cards open the details show
+  little per page (Task 3), and the boot's watch prints into the folded terminal (Task 10).
 - The dashboard's page view waits for the terminal island (`client:idle`), so a visit that leaves `/`
   before it hydrates isn't counted (#231, accepted).
 - Dependabot reports 7 alerts on main (2026-12-10), not triaged yet. Alert 2 (critical, dev only) is
