@@ -389,6 +389,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       let heading: View | undefined;
       /** Restarts the glide this press stopped, if the press turns out to be a click. */
       let resumeGlide: (() => void) | undefined;
+      // The cards' sizes come from a ResizeObserver, which runs after this frame's refit: a glide that started
+      // before them is kept until it lands, to be worked out again when they arrive. Any new glide drops it.
+      let late: (() => void) | undefined;
       const stopGlide = () => {
         cancelGlide?.();
         cancelGlide = undefined;
@@ -425,6 +428,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       controls.addEventListener('end', dragEnd);
       const glideTo = (to: View, ms = GLIDE_MS) => {
         stopGlide();
+        late = undefined;
         // The visitor's hand wins: a selection made mid-drag leaves the camera to them.
         if (dragging) return;
         const from = { position: camera.position.clone(), target: controls.target.clone() };
@@ -513,6 +517,15 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       };
       // What moves the camera often folds or opens a card too, which React draws before the next frame: the view
       // then goes with the cards as they are now.
+      const catchUp = () => {
+        if (!heading) late = undefined;
+        if (!late || dragging || sameCards()) return;
+        // Kept until the glide lands: a card that grows reports more than once.
+        const again = late;
+        again();
+        due = undefined;
+        late = again;
+      };
       const refit = () => {
         // A press holds it: the glide it stopped picks up again once the press ends (a click on nothing).
         if (dragging) return;
@@ -520,12 +533,16 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         due = undefined;
         if (!again) return;
         aim(GLIDE_MS);
-        if (sameCards()) return;
+        if (sameCards()) {
+          late = again;
+          return;
+        }
         again();
         due = undefined;
       };
       onCards = () => {
         aim(heading ? GLIDE_MS : SLIDE_MS);
+        catchUp();
         // A phone's window that closes over a home view made for what it left: back to the whole screen.
         if (phone && atHome && insets.right + insets.bottom === 0 && !sameCards()) goHome();
       };
@@ -535,7 +552,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         if (inside === undefined) goHome();
       });
       const roots = new Map([...pickable(objects)].map(([object, key]) => [key, object]));
-      const follow = (value: ReturnType<typeof $selection.get>) => {
+      // `from` is where the first glide to it began: one worked out again mid-glide keeps that angle.
+      const follow = (
+        value: ReturnType<typeof $selection.get>,
+        from = { position: camera.position.clone(), target: controls.target.clone() },
+      ) => {
         // Inside a pod (or stepping in) the room has the camera; leaving hands it back.
         due = undefined;
         if (inside !== undefined) return;
@@ -550,14 +571,14 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         atHome = false;
         aim(GLIDE_MS);
         fitted = insets;
-        glideTo(
-          focusView(camera.position, controls.target, root.position, value.kind, arrangement, cardShare().y),
-        );
+        glideTo(focusView(from.position, from.target, root.position, value.kind, arrangement, cardShare().y));
         due = () => {
-          follow(value);
+          follow(value, from);
         };
       };
-      const stopFollow = $selection.listen(follow);
+      const stopFollow = $selection.listen((value) => {
+        follow(value);
+      });
       // A list with nothing selected changes no selection, but it opens the details: at home, the home view is
       // worked out again with them.
       const stopLists = $panel.listen((panel) => {
@@ -727,6 +748,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           // A click is no drag; OrbitControls only says so after this, and the glide needs to know now.
           dragging = false;
           resumeGlide?.();
+          catchUp();
           // A second click on a pod steps inside it (the concept's double click), as its Step inside does.
           const double = isDouble(key, performance.now(), at);
           const pod = double?.startsWith('pod:') ? double.slice('pod:'.length) : undefined;
