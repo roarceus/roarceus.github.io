@@ -1304,6 +1304,8 @@ test.describe('3D scene loader @dashboard', () => {
       test(`About keeps the room, and the cluster crumb goes home after it (motion: ${motion})`, async ({
         page,
       }) => {
+        // Into a pod, About, and out again: CI's software WebGL in WebKit can take most of the usual 30 s.
+        test.slow();
         await page.emulateMedia({ reducedMotion: motion });
         await drawn(page);
         const home = await homeBesideCards(page);
@@ -1596,7 +1598,8 @@ test.describe('3D scene loader @dashboard', () => {
       expect(dock.y - (button.y + button.height)).toBeCloseTo(12, 0);
       await page.clock.resume();
       // The page's first entry is a cluster-info too; the boot's is the last.
-      await expect(echo(page, 'kubectl cluster-info').last()).toBeVisible({ timeout: 5000 });
+      // The rest of the watch runs in real time, slower in software WebGL.
+      await expect(echo(page, 'kubectl cluster-info').last()).toBeVisible({ timeout: 10_000 });
       await expect(closing(page)).toBeAttached();
       await expect(
         log(page).getByText('Try a chip below, or double-click a pod to step inside it'),
