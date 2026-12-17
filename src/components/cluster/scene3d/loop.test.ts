@@ -153,3 +153,59 @@ describe('startLoop', () => {
     expect(hid).toEqual([false, true, false]);
   });
 });
+
+describe('startLoop while the page leaves', () => {
+  /** A window whose events we fire by name. */
+  function leaving() {
+    const handlers = new Map<string, (event: Event) => void>();
+    const win = {
+      addEventListener: vi.fn((name: string, fn: (event: Event) => void) => handlers.set(name, fn)),
+      removeEventListener: vi.fn((name: string) => handlers.delete(name)),
+    };
+    let frames: FrameRequestCallback[] = [];
+    const draw = vi.fn(() => true);
+    const doc = { hidden: false, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+    const loop = startLoop(draw, {
+      doc,
+      win,
+      raf: (fn) => frames.push(fn),
+      caf: (id) => {
+        frames[id - 1] = () => undefined;
+      },
+    });
+    const flush = () => {
+      const due = frames;
+      frames = [];
+      due.forEach((fn) => {
+        fn(0);
+      });
+    };
+    const fire = (name: string, event: object = {}) => handlers.get(name)?.(event as Event);
+    return { loop, draw, flush, fire, handlers };
+  }
+
+  it('stops drawing once the page swaps out, so its snapshot is quick', () => {
+    const { draw, flush, fire } = leaving();
+    flush();
+    expect(draw).toHaveBeenCalledTimes(1);
+    fire('pageswap');
+    flush();
+    flush();
+    expect(draw).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws again when the page comes back from the back-forward cache', () => {
+    const { draw, flush, fire } = leaving();
+    fire('pageswap');
+    flush();
+    fire('pageshow', { persisted: true });
+    flush();
+    expect(draw).toHaveBeenCalledTimes(1);
+  });
+
+  it('removes its window listeners when disposed', () => {
+    const { loop, handlers } = leaving();
+    loop.dispose();
+    expect(handlers.size).toBe(0);
+  });
+});

@@ -56,7 +56,8 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await page.goto('./');
     // WebKit reports the terminal's data file, cut off mid-load, as a page error (checks.ts).
     await finishLoading(page);
-    await plainView(page).click();
+    // By keyboard, as `leave` below explains: a click waits for frames that software WebGL can hold up.
+    await plainView(page).press('Enter');
     await expectWorkingPlainView(page);
     const transition = await revealed(page);
     if (transition !== null) expect(transition).toBe(reducedMotion === 'no-preference');

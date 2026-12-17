@@ -1652,10 +1652,10 @@ test.describe('3D scene loader @dashboard', () => {
         expect(names.length).toBeLessThanOrEqual(5);
         if (previous.length > 0 && names.length > 0) expect(names.at(-2)).toBe(previous.at(-1));
       }
-      // The rest of the watch, then the closing lines take its place.
-      await page.clock.runFor(400 * 8);
+      // The rest of the watch, then the closing lines take its place. In real time: stepping 3 s of fake
+      // time at once draws every frame back to back, which in software WebGL ran past the test's limit.
       await page.clock.resume();
-      await expect(closing(page)).toBeAttached();
+      await expect(closing(page)).toBeAttached({ timeout: 15_000 });
     });
 
     test('skips with the Skip boot button, and keyboard focus moves to the object list', async ({ page }) => {

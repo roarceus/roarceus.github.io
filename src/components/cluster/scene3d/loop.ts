@@ -3,7 +3,8 @@
  * (and once at the start), several requests in one frame draw once, and nothing is drawn while the
  * tab is hidden. When the tab shows again, a request made while it was hidden draws then. While
  * something moves (4c's motion clock), `draw` returns true and the next frame follows; once it
- * returns false the loop is idle again.
+ * returns false the loop is idle again. Once the page swaps out for the next one, nothing draws: the
+ * browser needs a quick frame for the view transition's snapshot, and skips the transition without one.
  */
 interface Loop {
   /** Something changed: draw on the next frame. */
@@ -17,6 +18,7 @@ interface Loop {
 
 interface LoopDeps {
   doc?: Pick<Document, 'hidden' | 'addEventListener' | 'removeEventListener'>;
+  win?: Pick<Window, 'addEventListener' | 'removeEventListener'>;
   raf?: (fn: FrameRequestCallback) => number;
   caf?: (id: number) => void;
 }
@@ -29,6 +31,7 @@ export function startLoop(
   draw: (now: number, wasHidden: boolean) => boolean,
   {
     doc = document,
+    win = typeof window === 'undefined' ? undefined : window,
     raf = (fn) => requestAnimationFrame(fn),
     caf = (id) => {
       cancelAnimationFrame(id);
@@ -40,9 +43,10 @@ export function startLoop(
   let paused = false;
   let disposed = false;
   let wasHidden = false;
+  let left = false;
 
   const schedule = () => {
-    if (frame !== undefined || !dirty || paused || disposed || doc.hidden) return;
+    if (frame !== undefined || !dirty || paused || disposed || left || doc.hidden) return;
     frame = raf((now) => {
       frame = undefined;
       dirty = false;
@@ -64,7 +68,19 @@ export function startLoop(
       cancel();
     } else schedule();
   };
+  const onSwap = () => {
+    left = true;
+    cancel();
+  };
+  const onShow = (event: Event) => {
+    if (!(event as PageTransitionEvent).persisted) return;
+    left = false;
+    dirty = true;
+    schedule();
+  };
   doc.addEventListener('visibilitychange', onVisibility);
+  win?.addEventListener('pageswap', onSwap);
+  win?.addEventListener('pageshow', onShow);
   schedule();
 
   return {
@@ -84,6 +100,8 @@ export function startLoop(
       disposed = true;
       cancel();
       doc.removeEventListener('visibilitychange', onVisibility);
+      win?.removeEventListener('pageswap', onSwap);
+      win?.removeEventListener('pageshow', onShow);
     },
   };
 }
