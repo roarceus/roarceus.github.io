@@ -38,7 +38,7 @@ import {
   setLens,
   shiftView,
 } from './camera';
-import { countsFrame, watchFps } from './fps';
+import { countsFrame, sharpness, watchFps } from './fps';
 import { Labels, type LabelsHandle } from './Labels';
 import { startLoop } from './loop';
 import { GLIDE_MS, glideCamera, type View } from './motion';
@@ -335,8 +335,14 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const limits = hook ? window.__fpsWatch : {};
       const fps = limits && watchFps(onSlow, limits);
       let wasMoving = false;
+      // A slow scene (CI's software WebGL, an old laptop) draws fewer pixels: motion stays smooth.
+      const sharp = sharpness();
+      const pixelRatio = () =>
+        Math.min(window.devicePixelRatio, phone ? MAX_PIXEL_RATIO.phone : MAX_PIXEL_RATIO.desk) *
+        sharp.scale();
       const loop = startLoop((now, hidden) => {
         refit();
+        if (sharp.frame(now, wasMoving && !hidden) !== undefined) renderer.setPixelRatio(pixelRatio());
         fps?.frame(
           now,
           countsFrame({
@@ -812,8 +818,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const draw = () => {
         if (!live) return;
         compiled = true;
-        const sharpest = phone ? MAX_PIXEL_RATIO.phone : MAX_PIXEL_RATIO.desk;
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, sharpest));
+        renderer.setPixelRatio(pixelRatio());
         fit?.('draw');
       };
       // Off the main thread where the browser can. A failure shows up (or not) when the scene draws.

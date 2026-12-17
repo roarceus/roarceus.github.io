@@ -60,3 +60,31 @@ export function watchFps(onLow: () => void, { below = 25, forMs = 3000 } = {}) {
     },
   };
 }
+
+/**
+ * How sharp the scene draws (#304): a slow scene draws fewer pixels before it would fall back. After `frames`
+ * moving frames in a row each over `slowMs` apart, the pixel ratio's scale drops by a quarter, down to half.
+ * It never comes back up for that scene: going sharp again would only make it slow again.
+ */
+export function sharpness({ slowMs = 50, frames = 3, floor = 0.5, step = 0.25 } = {}) {
+  let scale = 1;
+  let slow = 0;
+  let last: number | undefined;
+  return {
+    scale: () => scale,
+    /** A frame drawn at `now`; `moving` when it follows motion. The new scale when it changes. */
+    frame(now: number, moving: boolean): number | undefined {
+      const gap = last === undefined ? undefined : now - last;
+      last = moving ? now : undefined;
+      if (gap === undefined) return undefined;
+      if (gap <= slowMs) {
+        slow = 0;
+        return undefined;
+      }
+      if (++slow < frames || scale <= floor) return undefined;
+      slow = 0;
+      scale = Math.max(floor, scale - step);
+      return scale;
+    },
+  };
+}

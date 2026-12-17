@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { countsFrame, watchFps } from './fps';
+import { countsFrame, sharpness, watchFps } from './fps';
 
 /** Feeds `count` frames `every` ms apart from `from`, each counting or not; returns the last time. */
 function feed(watch: ReturnType<typeof watchFps>, from: number, every: number, count: number, counts = true) {
@@ -215,5 +215,40 @@ describe('countsFrame', () => {
     expect(countsFrame({ ...moving, booted: false })).toBe(false);
     expect(countsFrame({ ...moving, reduced: true })).toBe(false);
     expect(countsFrame({ ...moving, hidden: true })).toBe(false);
+  });
+});
+
+describe('sharpness', () => {
+  /** Frames `gap` ms apart, all moving. */
+  const frames = (watch: ReturnType<typeof sharpness>, from: number, count: number, gap: number) => {
+    let changed: number | undefined;
+    for (let i = 0; i < count; i++) changed = watch.frame(from + i * gap, true) ?? changed;
+    return changed;
+  };
+
+  it('stays full while frames are quick', () => {
+    const watch = sharpness();
+    expect(frames(watch, 0, 60, 16)).toBeUndefined();
+    expect(watch.scale()).toBe(1);
+  });
+
+  it('draws fewer pixels after three slow frames in a row, down to half', () => {
+    const watch = sharpness();
+    expect(frames(watch, 0, 4, 80)).toBe(0.75);
+    expect(frames(watch, 1000, 4, 80)).toBe(0.5);
+    expect(frames(watch, 2000, 8, 80)).toBeUndefined();
+    expect(watch.scale()).toBe(0.5);
+  });
+
+  it('ignores one slow frame among quick ones, and the gaps between bursts of motion', () => {
+    const watch = sharpness();
+    watch.frame(0, true);
+    watch.frame(16, true);
+    watch.frame(200, true);
+    watch.frame(216, true);
+    watch.frame(232, false);
+    watch.frame(5000, true);
+    watch.frame(5016, true);
+    expect(watch.scale()).toBe(1);
   });
 });
