@@ -40,7 +40,7 @@ function setup() {
     getBoundingClientRect: () => ({ left: 10, top: 20, width: 100, height: 100 }),
     style: { cursor: '' },
   }) satisfies PickSurface;
-  const onPick = vi.fn<(key: string | undefined, at: { x: number; y: number }) => void>();
+  const onPick = vi.fn<(key: string | undefined, at: { x: number; y: number }, when: number) => void>();
   const onHover = vi.fn<(key: string | undefined) => void>();
   const targets = { keys: pickable(objects) };
   const stop = startPicking(surface, camera, () => targets.keys, { onPick, onHover });
@@ -62,26 +62,35 @@ describe('startPicking', () => {
     container.updateMatrixWorld();
     targets.keys = new Map([[container, 'room:container']]);
     click(surface, [60, 70]);
-    expect(onPick).toHaveBeenCalledExactlyOnceWith('room:container', expect.anything());
+    expect(onPick).toHaveBeenCalledExactlyOnceWith('room:container', expect.anything(), expect.any(Number));
     expect(pod.parent).toBeNull();
   });
 
   it('says where the click was, in the page', () => {
     const { surface, onPick } = setup();
     click(surface, [60, 70]);
-    expect(onPick).toHaveBeenCalledExactlyOnceWith('pod:asktrace', { x: 60, y: 70 });
+    expect(onPick).toHaveBeenCalledExactlyOnceWith('pod:asktrace', { x: 60, y: 70 }, expect.any(Number));
+  });
+
+  it('says when the click happened, not when it was handled: a busy page handles it late', () => {
+    const { surface, onPick } = setup();
+    surface.dispatchEvent(pointer('pointerdown', 60, 70));
+    const up = pointer('pointerup', 60, 70);
+    Object.defineProperty(up, 'timeStamp', { value: 1234 });
+    surface.dispatchEvent(up);
+    expect(onPick).toHaveBeenCalledExactlyOnceWith('pod:asktrace', { x: 60, y: 70 }, 1234);
   });
 
   it('picks the object under a click', () => {
     const { surface, onPick } = setup();
     click(surface, [60, 70]);
-    expect(onPick).toHaveBeenCalledExactlyOnceWith('pod:asktrace', expect.anything());
+    expect(onPick).toHaveBeenCalledExactlyOnceWith('pod:asktrace', expect.anything(), expect.any(Number));
   });
 
   it('counts a small wobble as a click', () => {
     const { surface, onPick } = setup();
     click(surface, [60, 70], [63, 73]);
-    expect(onPick).toHaveBeenCalledExactlyOnceWith('pod:asktrace', expect.anything());
+    expect(onPick).toHaveBeenCalledExactlyOnceWith('pod:asktrace', expect.anything(), expect.any(Number));
   });
 
   it('ignores a drag', () => {
@@ -93,14 +102,18 @@ describe('startPicking', () => {
   it('reports a click on empty ground as no object', () => {
     const { surface, onPick } = setup();
     click(surface, [15, 25]);
-    expect(onPick).toHaveBeenCalledExactlyOnceWith(undefined, expect.anything());
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(undefined, expect.anything(), expect.any(Number));
   });
 
   it('finds the node from its platform mesh', () => {
     const { surface, onPick } = setup();
     // x = 3 at 10 units away with a 38 degree fov sits about 87% of the way to the right edge.
     click(surface, [10 + 50 + 0.87 * 50 * 0.99, 70]);
-    expect(onPick).toHaveBeenCalledExactlyOnceWith('node:mastercontrol', expect.anything());
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(
+      'node:mastercontrol',
+      expect.anything(),
+      expect.any(Number),
+    );
   });
 
   it('ignores other buttons and a pointer up without a pointer down', () => {
@@ -138,7 +151,7 @@ describe('startPicking', () => {
     expect(onPick).not.toHaveBeenCalled();
     // The next single tap picks again.
     click(surface, [60, 70]);
-    expect(onPick).toHaveBeenCalledExactlyOnceWith('pod:asktrace', expect.anything());
+    expect(onPick).toHaveBeenCalledExactlyOnceWith('pod:asktrace', expect.anything(), expect.any(Number));
   });
 
   it('picks only on the pointer up of the pointer that went down', () => {

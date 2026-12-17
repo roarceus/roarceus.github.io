@@ -24,8 +24,11 @@ interface Point {
 }
 
 interface Handlers {
-  /** A click: the object's key, or undefined for empty ground, and where it was in the page. */
-  onPick: (key: string | undefined, at: Point) => void;
+  /**
+   * A click: the object's key, or undefined for empty ground, where it was in the page, and when it happened
+   * (the event's time: a page busy drawing handles a second click late, and it must still count as a double).
+   */
+  onPick: (key: string | undefined, at: Point, when: number) => void;
   /** The object under the pointer changed. */
   onHover: (key: string | undefined) => void;
 }
@@ -47,6 +50,7 @@ interface PointerLike {
   clientY: number;
   button?: number;
   pointerId: number;
+  timeStamp?: number;
 }
 
 /** Starts picking on `surface`; returns a function that stops it. */
@@ -107,7 +111,11 @@ export function startPicking(
     down = undefined;
     if (pointer.button !== 0) return;
     if (Math.hypot(pointer.clientX - start.x, pointer.clientY - start.y) > CLICK_SLOP) return;
-    onPick(keyAt(pointer), { x: pointer.clientX, y: pointer.clientY });
+    onPick(
+      keyAt(pointer),
+      { x: pointer.clientX, y: pointer.clientY },
+      pointer.timeStamp ?? performance.now(),
+    );
   };
   const onMove = (event: Event) => {
     hover(keyAt(event as unknown as PointerLike));
