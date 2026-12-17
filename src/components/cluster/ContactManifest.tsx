@@ -76,7 +76,8 @@ function resultLines(result: SubmitResult, email: string | undefined): Line[] {
 
 /**
  * Phones have no terminal and the desk's may be folded, so what the form printed shows in it too: under the
- * field it's about, which may be on another page than the button, or else under the button. The live region already announces it.
+ * field it's about, which may be on another page than the button, or else under the button. The live region
+ * already announces it.
  */
 function Printed({ id, sending }: { id: string; sending: boolean }) {
   const { entries } = useStore($terminal, { keys: ['entries'] });

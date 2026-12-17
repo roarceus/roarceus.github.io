@@ -1272,6 +1272,10 @@ test.describe('3D scene loader @dashboard', () => {
       await page.mouse.dblclick(etcd.x, etcd.y);
       await expect(echo(page, 'kubectl describe pod etcd-control-plane -n kube-system')).not.toHaveCount(0);
       expect(await roomOf(page)).toBeUndefined();
+      await expect(
+        page.locator('[role="log"][aria-label="Terminal output"]').getByText(/^\$ kubectl exec/),
+        'only the pod was stepped into',
+      ).toHaveCount(1);
     });
 
     for (const motion of ['no-preference', 'reduce'] as const) {

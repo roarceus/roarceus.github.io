@@ -527,6 +527,21 @@ describe('DetailPanel', () => {
       expect(document.activeElement).toBe(showButton());
     });
 
+    it('leaves focus alone once the visitor moved on from a link its view lost', async () => {
+      setup();
+      await run('kubectl get nodes');
+      screen.getAllByRole('link')[0]?.focus();
+      // The new view takes the focused link away, and no blur says so.
+      await run('kubectl describe pod asktrace');
+      const prompt = document.body.appendChild(document.createElement('input'));
+      prompt.focus();
+      act(() => {
+        closePanel();
+      });
+      expect(document.activeElement).toBe(prompt);
+      prompt.remove();
+    });
+
     it('measures its pages again when it opens', () => {
       setup();
       const box = screen.getByTestId('panel-pages');

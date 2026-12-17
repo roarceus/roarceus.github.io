@@ -491,7 +491,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           objects.scene.fog.near = (FOG.near * view.distance) / HOME_DISTANCE;
           objects.scene.fog.far = (FOG.far * view.distance) / HOME_DISTANCE;
         }
-        Object.assign(controls, cameraLimits(view.distance));
+        // A glide home from further out starts where the camera is, not at the new limit.
+        const out = camera.position.distanceTo(controls.target);
+        Object.assign(controls, cameraLimits(Math.max(view.distance, atHome ? out : 0)));
         return view;
       };
       /** The cards the last view was worked out with. */
@@ -512,6 +514,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       // What moves the camera often folds or opens a card too, which React draws before the next frame: the view
       // then goes with the cards as they are now.
       const refit = () => {
+        // A press holds it: the glide it stopped picks up again once the press ends (a click on nothing).
+        if (dragging) return;
         const again = due;
         due = undefined;
         if (!again) return;
@@ -563,7 +567,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const fly = (route: Route) => {
         // Inside a pod the cluster hides, and so would its packets.
         if ($reducedMotion.get() || room) return;
-        // kubectl is the bottom of the view, toward the terminal; with a glide running, of the view it
+        // kubectl is at the bottom of what the cards leave, toward the terminal; with a glide running, of the view it
         // ends on.
         let view: PerspectiveCamera = camera;
         if (heading) {
@@ -571,8 +575,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           view.position.copy(heading.position);
           view.lookAt(heading.target);
           view.updateMatrixWorld();
+          shiftView(view, aimed, size());
         }
-        packets.send(packetPlan(layout, route, viewBottom(view)));
+        packets.send(packetPlan(layout, route, viewBottom(view, size(), freeArea(size(), insets))));
         loop.invalidate();
       };
       // The stores fire on each new run or game route, never for the current one.

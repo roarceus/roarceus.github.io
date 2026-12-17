@@ -386,6 +386,22 @@ test.describe('cluster dashboard without JavaScript @dashboard', () => {
     await stage.locator('[data-object="pod:asktrace"]:visible').click();
     await expect(page).toHaveURL(/\/projects\/asktrace\/$/);
   });
+
+  test('shows both cards, the whole about view in reach (#304)', async ({ page }) => {
+    skipPhones(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('./');
+    await expect(page.getByRole('log', { name: 'Terminal output' })).toBeVisible();
+    const details = page.getByRole('region', { name: 'Details' });
+    const last = details.getByText(/^Nodes are places I worked and studied/);
+    await last.scrollIntoViewIfNeeded();
+    const line = await last.boundingBox();
+    const card = await details.boundingBox();
+    expect((line?.y ?? 0) + (line?.height ?? 0)).toBeLessThanOrEqual((card?.y ?? 0) + (card?.height ?? 0));
+    // A visitor has to be able to scroll to it: without a pager, a clipped box would hide the rest.
+    const box = page.getByTestId('panel-pages');
+    expect(await box.evaluate((el) => getComputedStyle(el).overflowY)).toBe('auto');
+  });
 });
 
 // The terminal island (stage-3 design §5.4): every run happens in place, through one run path.
@@ -869,13 +885,13 @@ test.describe('one-screen desktop @dashboard', () => {
     await expect(list).toBeHidden();
   });
 
-  // Two rows at 1280, as in the concept. The card's margins make it three at 1024 until the buttons show
-  // their names only (#305).
+  // Two rows at 1280, as in the concept. At 1024 the card's margins can make it three, with Windows' fonts,
+  // until the buttons show their names only (#305).
   for (const [width, height, rows] of [
     [1280, 800, 2],
     [1024, 700, 3],
   ] as const) {
-    test(`lays the chips out in ${String(rows)} row(s) at ${String(width)}x${String(height)}`, async ({
+    test(`lays the chips out in at most ${String(rows)} rows at ${String(width)}x${String(height)}`, async ({
       page,
     }) => {
       await open(page, { width, height });
@@ -887,7 +903,8 @@ test.describe('one-screen desktop @dashboard', () => {
           return { y, height };
         }),
       );
-      expect(new Set(boxes.map((box) => box.y)).size).toBe(rows);
+      expect(new Set(boxes.map((box) => box.y)).size).toBeLessThanOrEqual(rows);
+      expect(new Set(boxes.map((box) => box.y)).size).toBeGreaterThanOrEqual(2);
       for (const box of boxes) expect(box.height).toBeCloseTo(44, 0);
     });
   }

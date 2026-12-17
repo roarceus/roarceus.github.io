@@ -104,8 +104,24 @@ describe('DetailPanel card and badges (#304)', () => {
     await act(() => runCommand('kubectl describe node northeastern', 'link'));
     expect($terminalOpen.get()).toBe(false);
     expect(screen.getByText('badge unlocked: first command')).toBeTruthy();
+    const view = screen.getByTestId('panel-pages').firstElementChild;
     act(() => {
       $terminalOpen.set(true);
+    });
+    expect(screen.queryByText('badge unlocked: first command')).toBeNull();
+    // The same view, so the reader keeps their page.
+    expect(screen.getByTestId('panel-pages').firstElementChild).toBe(view);
+  });
+
+  it('keeps the line off a view its run did not open', async () => {
+    render(<DetailPanel initial={INITIAL} base={BASE} />);
+    await act(() => runCommand('', 'input'));
+    act(() => {
+      $progress.set({ badges: [], seen: [] });
+    });
+    await act(() => runCommand('kubectl version', 'input'));
+    act(() => {
+      $terminalOpen.set(false);
     });
     expect(screen.queryByText('badge unlocked: first command')).toBeNull();
   });

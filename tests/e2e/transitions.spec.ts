@@ -1,4 +1,4 @@
-import { expectHydrated, finishLoading } from '../support/checks';
+import { expectHydrated, finishLoading, unfold } from '../support/checks';
 import { expect, test } from '../support/fixtures';
 
 import type { Locator, Page } from '@playwright/test';
@@ -224,6 +224,8 @@ test.describe('in-page transitions', () => {
       await open(page, reducedMotion);
       await command(page, 'Experience').click();
       await expect(details(page).getByRole('heading', { name: 'Experience and education' })).toBeVisible();
+      // A chip opens only the details: open the terminal to see its result too.
+      await unfold(page, 'terminal');
       const view = page.getByTestId('panel-pages').locator(':scope > div');
       const result = page.getByRole('log', { name: 'Terminal output' }).locator(':scope > div > div').last();
       for (const element of [view, result]) {

@@ -1,6 +1,7 @@
-import { Mesh, PerspectiveCamera, Scene } from 'three';
+import { Mesh, PerspectiveCamera, Scene, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
+import { freeArea } from '@/lib/scene/insets';
 import { createClock } from '@/lib/scene/motion';
 import type { PacketPlan } from '@/lib/scene/packets';
 
@@ -147,8 +148,20 @@ describe('viewBottom', () => {
     return view;
   };
 
+  const box = { width: 1600, height: 1000 };
+  const whole = freeArea(box, { top: 0, right: 0, bottom: 0, left: 0 });
+
+  it('stays clear of the open cards: left of the details, above the terminal', () => {
+    const view = camera(27, 35, [0, 0, 0]);
+    const at = viewBottom(view, box, freeArea(box, { top: 0, right: 400, bottom: 300, left: 0 }));
+    if (!at) throw new Error('no point');
+    const seen = new Vector3(...at).project(view);
+    expect(((seen.x + 1) / 2) * box.width).toBeCloseTo(600, 3);
+    expect(((1 - seen.y) / 2) * box.height).toBeCloseTo(700 * 0.925, 3);
+  });
+
   it('finds the ground under the bottom middle of the view, toward the terminal', () => {
-    const at = viewBottom(camera(27, 35, [0, 0, 0]));
+    const at = viewBottom(camera(27, 35, [0, 0, 0]), box, whole);
     if (!at) throw new Error('no point');
     expect(at[0]).toBeCloseTo(0, 5);
     expect(at[1]).toBeCloseTo(0.6, 5);
@@ -158,13 +171,13 @@ describe('viewBottom', () => {
   });
 
   it('follows the camera: a view of a far node starts there, not at the front edge', () => {
-    const at = viewBottom(camera(15, -10, [8, 0, -25]));
+    const at = viewBottom(camera(15, -10, [8, 0, -25]), box, whole);
     if (!at) throw new Error('no point');
     expect(at[2]).toBeLessThan(-10);
     expect(at[0]).toBeGreaterThan(0);
   });
 
   it('gives up when the bottom of the view never meets the ground', () => {
-    expect(viewBottom(camera(1, 10, [0, 20, -10]))).toBeUndefined();
+    expect(viewBottom(camera(1, 10, [0, 20, -10]), box, whole)).toBeUndefined();
   });
 });

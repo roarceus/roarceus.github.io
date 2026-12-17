@@ -587,14 +587,10 @@ export function DetailPanel({ initial, base }: Props) {
     !(last.result.kind === 'lines' && last.result.about);
   const result = hydrated && !desk && shown ? last : undefined;
   // A badge's unlock line prints once, so when its output isn't on screen (phones, or a folded terminal),
-  // the line goes above the run's view (design §6.1: a new visitor sees it once).
-  const unlocked = hydrated && !(desk && terminalOpen) && !result && !contact ? last?.unlocked : undefined;
-  // The unlock lines change what a page holds, so the pager measures again with them.
-  const key = result
-    ? `run-${String(result.id)}`
-    : contact
-      ? 'contact'
-      : `${selected.run}${unlocked ? `-${String(last?.id)}` : ''}`;
+  // the line goes above the view that run opened (design §6.1: a new visitor sees it once). Not in the key:
+  // unfolding the terminal takes the line away, and the reader keeps their page.
+  const unlocked = hydrated && !(desk && terminalOpen) && !shown && !contact ? last?.unlocked : undefined;
+  const key = result ? `run-${String(result.id)}` : contact ? 'contact' : selected.run;
   // Closed in the server's HTML, and until hydration.
   const windowOpen = hydrated && open;
   // The desk's card hides or shows around the focused control: focus goes to the other button of the pair.
@@ -603,6 +599,17 @@ export function DetailPanel({ initial, base }: Props) {
   useLayoutEffect(() => {
     const from = focusedRef.current;
     if (!desk || !from) return;
+    // The ref can outlive its link (a new view took it): the visitor may be somewhere else by now.
+    const active = document.activeElement;
+    if (
+      active &&
+      active !== document.body &&
+      active !== showRef.current &&
+      !panelRef.current?.contains(active)
+    ) {
+      focusedRef.current = null;
+      return;
+    }
     if (!windowOpen) showRef.current?.focus();
     else if (from === showRef.current) hideRef.current?.focus();
   }, [desk, windowOpen]);
@@ -644,7 +651,7 @@ export function DetailPanel({ initial, base }: Props) {
         pager.onFocus(event);
       }}
       onBlur={forgetFocus}
-      className={`relative z-sheet col-start-1 row-start-1 flex min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-(--card) ${focusRing} focus-visible:-outline-offset-2 print:max-h-none print:overflow-visible desk:mt-9 desk:mr-6 desk:max-h-[calc(100%-5.75rem)] desk:w-(--details) desk:self-start desk:justify-self-end phone:m-2 phone:border-border-strong phone:landscape:h-auto phone:landscape:self-stretch phone:landscape:min-[30rem]:w-1/2 phone:landscape:min-[30rem]:justify-self-end ${height}`}
+      className={`relative z-sheet flex min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-(--card) desk:col-start-1 desk:row-start-1 phone:col-start-1 phone:row-start-1 ${focusRing} focus-visible:-outline-offset-2 print:max-h-none print:overflow-visible desk:mt-9 desk:mr-6 desk:max-h-[calc(100%-5.75rem)] desk:w-(--details) desk:self-start desk:justify-self-end phone:m-2 phone:border-border-strong phone:landscape:h-auto phone:landscape:self-stretch phone:landscape:min-[30rem]:w-1/2 phone:landscape:min-[30rem]:justify-self-end ${height}`}
     >
       {!desk && (
         <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 font-mono text-panel text-text-muted print:hidden desk:hidden">
