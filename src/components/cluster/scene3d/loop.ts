@@ -5,7 +5,12 @@
  * something moves (4c's motion clock), `draw` returns true and the next frame follows; once it
  * returns false the loop is idle again. Once the page swaps out for the next one, nothing draws: the
  * browser needs a quick frame for the view transition's snapshot, and skips the transition without one.
+ * A frame that never comes (CI's WebKit can drop one under software WebGL) is drawn half a second later
+ * anyway: one lost callback must not leave the scene frozen mid-motion.
  */
+/** How long a requested frame may take before it's drawn without the browser. */
+const LATE_MS = 500;
+
 interface Loop {
   /** Something changed: draw on the next frame. */
   invalidate: () => void;
@@ -44,10 +49,13 @@ export function startLoop(
   let disposed = false;
   let wasHidden = false;
   let left = false;
+  let late: ReturnType<typeof setTimeout> | undefined;
 
   const schedule = () => {
     if (frame !== undefined || !dirty || paused || disposed || left || doc.hidden) return;
-    frame = raf((now) => {
+    const run = (now: number) => {
+      clearTimeout(late);
+      late = undefined;
       frame = undefined;
       dirty = false;
       const hid = wasHidden;
@@ -55,9 +63,17 @@ export function startLoop(
       // A request made during the draw stays; a moving draw asks for the next frame itself.
       if (draw(now, hid)) dirty = true;
       schedule();
-    });
+    };
+    frame = raf(run);
+    late = setTimeout(() => {
+      if (frame === undefined || doc.hidden) return;
+      caf(frame);
+      run(performance.now());
+    }, LATE_MS);
   };
   const cancel = () => {
+    clearTimeout(late);
+    late = undefined;
     if (frame === undefined) return;
     caf(frame);
     frame = undefined;

@@ -753,13 +753,13 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       let listed: string | undefined;
       const isDouble = doubleClicks();
       const stopPicking = startPicking(canvas, camera, () => pickKeys, {
-        onPick: (key, at, when) => {
+        onPick: (key, at, when, count) => {
           // A click is no drag; OrbitControls only says so after this, and the glide needs to know now.
           dragging = false;
           resumeGlide?.();
           catchUp();
           // A second click on a pod steps inside it (the concept's double click), as its Step inside does.
-          const double = isDouble(key, when, at);
+          const double = isDouble(key, when, at, count);
           const pod = double?.startsWith('pod:') ? double.slice('pod:'.length) : undefined;
           const command =
             pod !== undefined && canEnter(pod)

@@ -209,3 +209,40 @@ describe('startLoop while the page leaves', () => {
     expect(handlers.size).toBe(0);
   });
 });
+
+describe('startLoop when the browser drops a frame', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('draws anyway half a second after a frame it asked for never came', () => {
+    vi.useFakeTimers();
+    const draw = vi.fn(() => false);
+    const doc = { hidden: false, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+    // A browser that takes the request and never calls back (CI's WebKit under software WebGL).
+    startLoop(draw, { doc, raf: () => 1, caf: vi.fn() });
+    vi.advanceTimersByTime(499);
+    expect(draw).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(draw).toHaveBeenCalledOnce();
+  });
+
+  it('keeps moving on its own while frames stay away, and stops when nothing moves', () => {
+    vi.useFakeTimers();
+    let moves = 3;
+    const draw = vi.fn(() => --moves > 0);
+    const doc = { hidden: false, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+    startLoop(draw, { doc, raf: () => 1, caf: vi.fn() });
+    vi.advanceTimersByTime(5000);
+    expect(draw).toHaveBeenCalledTimes(3);
+  });
+
+  it('waits for no frame while the tab is hidden', () => {
+    vi.useFakeTimers();
+    const draw = vi.fn(() => false);
+    const doc = { hidden: true, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+    startLoop(draw, { doc, raf: () => 1, caf: vi.fn() });
+    vi.advanceTimersByTime(5000);
+    expect(draw).not.toHaveBeenCalled();
+  });
+});
