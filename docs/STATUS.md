@@ -14,10 +14,11 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 
 ## Next steps
 
-1. Task 1, the harbor colors (#303): in progress. Then Task 2, the full-screen scene and folding cards (#304).
-2. After Stage 8: Missions (9) and Incidents (10).
-3. Later: Dependabot triage, TypeScript 7 (#123), visual regression tests, and the config leftovers in the
-   [Stage 7 plan](plans/stage-7.md).
+1. Task 1, the harbor colors (PR #318): merged. Task 2, the full-screen scene and folding cards (#304): in progress.
+   Then Task 3, the floating header and buttons (#305).
+2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
+   triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
+   Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).
 
 ## Open questions
 
@@ -55,8 +56,8 @@ only what applies everywhere goes below.
 - **CI:** Before calling CI green, read the "flaky" lines in every e2e job log.
 - **CodeQL** scans `docs/concepts/*.html` too, and reports XSS when an escape uses a lookup table or one argument
   takes both text and markup: escape with plain `replace` calls.
-- **Static tests:** `site-address.test.ts` looks for the old address in every file git tracks, so `git add` first. ESLint's `--fix` can turn a regex test into `includes()`, so
-  rerun `pnpm check` after it.
+- **Static tests:** `site-address.test.ts` looks for the old address in every file git tracks, so `git add` first. Rerun
+  `pnpm check` after ESLint's `--fix`: it can turn a regex test into `includes()`.
 - **Static safety:** `tests/static/no-raw-html.test.ts` allowlists `set:html` and `new Function`. Inline
   scripts need hashes in `astro.config.mjs`. The contact form's output (source `form`) never swaps the form.
 - **Prettier:** it loops on a markdown list item whose inline code span breaks across two lines (each
@@ -71,8 +72,7 @@ only what applies everywhere goes below.
 - Test flakes: `tests/e2e/CLAUDE.md`. CI's WebKit dashboard job has a 900 s limit and has taken up to 835 s.
 - Tight budgets (as of #265): island 35823 of 36120, 3D scene 159555 of 160046, startup 105688 of 110628.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
-  (#233). The low-fps fallback moves a steady 1 fps to the 2D map within 5 s of motion (#235); it's unit
-  tested only, with no real slow GPU tried.
+  (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.
 - Not tested: Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`).
 - The dashboard's page view waits for the terminal island (`client:idle`), so a visit that leaves `/`
   before it hydrates isn't counted (#231, accepted).

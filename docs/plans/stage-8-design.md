@@ -2,7 +2,7 @@
 
 _Written 2026-12-16. Status: approved 2026-12-16, with the concept and the plan._
 
-Stage 8 gives the main page a new look and ships 1.0.0 (SPEC §11). No feature changes: every command, button, and
+Stage 8 gives the main page a new look and ships 0.9.0 (SPEC §11). No feature changes: every command, button, and
 link we have today still works. The concept is `docs/concepts/harbor-concept.html` (PR #301): open it in a browser
 and click it. [ADR 0014](../adr/0014-the-harbor-is-the-design.md) makes it the design, and the
 [gap audit](harbor-gap-audit.md) lists what differs from the site today.
@@ -17,7 +17,7 @@ It still has to do the old job first: my name, what I do, `Plain view`, and `Res
 and an infrastructure engineer finds nothing on screen that Kubernetes wouldn't do.
 
 **Anti-goals:** copying bruno-simon.com (it was an inspiration, nothing more); new features or commands; a ship you
-drive (maybe Stage 9); making anyone wait for an animation; the Docker whale or the Kubernetes wheel (trademarks).
+drive (maybe Missions); making anyone wait for an animation; the Docker whale or the Kubernetes wheel (trademarks).
 
 ## 2. Decisions
 
@@ -153,7 +153,7 @@ until Task 13. The fallback to the flat map stays.
 ## 8. Out of scope
 
 A drivable ship, missions, sounds, weather or a day cycle, light theme, new content, Dependabot triage, TypeScript 7.
-Visual regression tests are decided after this stage, as planned.
+Visual regression tests are decided in Stage 9.
 
 ## 9. Tests
 

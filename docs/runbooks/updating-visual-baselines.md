@@ -1,7 +1,7 @@
 # Runbook: updating visual baselines
 
 > **Not in use.** We have no visual regression tests. Stage 2 put them off, since fonts render differently on
-> each system. We decide after Stage 8: its UI refresh would replace every baseline. Until then
+> each system. We decide in Stage 9: the Stage 8 UI refresh replaces every baseline. Until then
 > `pnpm test:visual` passes with no tests.
 
 If we add them, these are the rules:

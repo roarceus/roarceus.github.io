@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Release 1.0.0 with the harbor: the cluster fills the screen, the details and the terminal fold away, and
+**Goal:** Release 0.9.0 with the harbor: the cluster fills the screen, the details and the terminal fold away, and
 every feature of 0.8.2 still works.
 
 **Architecture:** The scene's parts are replaced in place, one PR at a time. Positions and rules stay pure in
@@ -72,7 +72,7 @@ frontend-design and ui-ux-pro-max for Tasks 2, 3, 10, and 12.
 | 11   | #313  | `feat(cluster): draw the flat map as the harbor`                        | 8     |
 | 12   | #314  | `feat(plain): put the harbor picture on the plain view and share cards` | 9, 10 |
 | 13   | #315  | `fix(a11y): ...` and others, one PR per audit's findings                | 12    |
-| 14   | #316  | `docs(docs): sign off stage 8`, then the 1.0.0 release                  | 13    |
+| 14   | #316  | `docs(docs): sign off stage 8`, then the 0.9.0 release                  | 13    |
 
 ---
 
@@ -375,14 +375,12 @@ One PR per audit that finds something, as in Stage 7. Reports go in `docs/audits
       What isn't tested is written down.
 - [ ] **Step 4: fix** what they find, each with a test. Cosmetic leftovers are listed, not fixed.
 
-### Task 14: Docs, sign-off, and 1.0.0 (#316)
+### Task 14: Docs, sign-off, and 0.9.0 (#316)
 
 - [ ] **Step 1: docs:** README (short, new picture), `architecture.md`, SPEC read through against the site, the cluster
       and CI `CLAUDE.md` files without gotchas that no longer apply, runbooks, STATUS, this plan's retrospective.
-- [ ] **Step 2: visual regression tests:** decide with numbers (SPEC §10).
-- [ ] **Step 3: sign-off summary** with screenshots at 320, 768, 1280, and 1920, and what is untested.
-- [ ] **Step 4: release:** `"release-as": "1.0.0"` in `release-please-config.json`, since our commits alone would make
-      0.9.0. I merge the release PR; then check the live site and take the setting out in the next PR.
+- [ ] **Step 2: sign-off summary** with screenshots at 320, 768, 1280, and 1920, and what is untested.
+- [ ] **Step 3: release:** I merge the release PR (our commits make it 0.9.0 by themselves), then check the live site.
 
 ## Risks
 

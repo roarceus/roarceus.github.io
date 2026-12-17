@@ -29,7 +29,7 @@ If `smoke` fails, production is broken: follow [rolling-back.md](rolling-back.md
 
 ## Special cases
 
-- **Releasing 1.0.0** (Stage 8 ships it, SPEC §11):
+- **Releasing 1.0.0** (Stage 9 ships it, SPEC §11):
   release-please needs a `Release-As: 1.0.0` footer in a commit on `main`.
   Squash merges keep only what's in the merge dialog, so when merging that stage's last PR, edit the
   commit message in GitHub's merge dialog and add a blank line plus `Release-As: 1.0.0` at the end.

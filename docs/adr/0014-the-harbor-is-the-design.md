@@ -8,7 +8,7 @@
 
 [ADR 0007](0007-concept-is-the-design.md) made the first concept the design: a dashboard with the 3D cluster in one
 pane, a details panel beside it, and a terminal under it. It works, but it looks like a tool with a 3D picture in it.
-For 1.0.0 I want visitors to feel dropped into a cluster (SPEC §11, Stage 8).
+Before 1.0.0 I want visitors to feel dropped into a cluster (SPEC §11, Stage 8).
 
 We compared directions, built a clickable concept of the one I picked, and I approved it on 2026-12-16:
 `docs/concepts/harbor-concept.html` (issue #300, PR #301).
@@ -63,7 +63,7 @@ These rules carry over from ADR 0007 or replace its exceptions:
 ## Consequences
 
 - The scene's parts are replaced one PR at a time on `main`. Each PR works by itself, but the look is mixed until the
-  last one, so nothing is released between 0.8.2 and 1.0.0.
+  last one, so nothing is released between 0.8.2 and 0.9.0.
 - The 3D download grows. I expect 165 to 180 KB against 159.5 KB today. Past 180,000 bytes we stop and decide.
 - The scene never stands still by itself, so it uses more battery than today's. The 30 frames a second cap, pausing
   in hidden tabs, and `Pause motion` limit that.

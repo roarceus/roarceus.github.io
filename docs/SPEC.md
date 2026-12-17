@@ -115,7 +115,7 @@ Production-grade layout. New top-level folders or changes to this structure need
 │   ├── e2e/                    # Playwright specs
 │   ├── smoke/                  # checks against a live URL
 │   ├── static/                 # repo-wide checks (root paths, tokens, share cards)
-│   ├── visual/                 # empty until we decide after Stage 8
+│   ├── visual/                 # empty until we decide in Stage 9
 │   └── fixtures/  support/
 ├── astro.config.mjs  tsconfig.json  playwright.config.ts  vitest.config.ts
 ├── eslint, prettier, commitlint, lighthouserc, knip, dependency-cruiser configs
@@ -512,7 +512,7 @@ the same session (gap audit §8).
   - **Responsive assertions on every key page and width:** no horizontal overflow
     (`document.documentElement.scrollWidth <= window.innerWidth`), top-bar controls visible and tappable,
     no overlapping or clipped interactive elements.
-  - **Visual regression:** none yet. We decide after Stage 8, since the UI refresh would replace every baseline
+  - **Visual regression:** none yet. We decide in Stage 9, since the UI refresh would replace every baseline
     ([runbook](runbooks/updating-visual-baselines.md)).
   - **Runtime errors fail tests:** every e2e test fails on any uncaught exception or `console.error`.
 - **Component tests**: Vitest + React Testing Library (happy-dom) for the islands: terminal input, history, autocomplete,
@@ -554,7 +554,7 @@ Pin every third-party action to a full commit SHA (with the version in a comment
 ### Versioning
 - SemVer via release-please. Each stage ships as a minor release (`0.1.0`, `0.2.0`, ...). Stage 7 ships `0.8.0`,
   right after the move to `sohanpatil.dev`, and its later fixes as `0.8.x`;
-  Stage 8 ships `1.0.0`, with a `Release-As: 1.0.0` commit footer.
+  Stage 8 ships `0.9.0`, and Stage 9 ships `1.0.0` with a `Release-As: 1.0.0` commit footer.
 - Production only changes when a release PR is merged. That merge is the promotion step.
 
 ### Dependencies and security
@@ -718,11 +718,16 @@ Full accessibility audit, performance pass, cross-browser check (Chrome, Firefox
 final content review together, docs pass, the launch items. `0.8.0` ships right
 after the move to `sohanpatil.dev`; the audits' fixes and the sign-off ship as `0.8.x`.
 
-### Stage 8: UI refresh → v1.0.0
+### Stage 8: UI refresh → v0.9.0
 The cluster becomes a harbor at dusk that fills the screen ([ADR 0014](adr/0014-the-harbor-is-the-design.md),
 [design](plans/stage-8-design.md), [plan](plans/stage-8.md)): islands are nodes, containers are pods, a lighthouse
 island is the control plane, and the details and the terminal fold away. No feature changes. Sections 4, 5, 7, and 9
-describe the site as it is now; each task updates its own part as it ships. Nothing is released until `1.0.0`.
+describe the site as it is now; each task updates its own part as it ships. Nothing is released until `0.9.0`.
+
+### Stage 9: 1.0.0 readiness → v1.0.0
+No new features. I use the site and collect feedback, try it on real devices, fix or accept the known issues, catch up
+on maintenance (Dependabot alerts, dependencies, config leftovers), decide on visual regression tests, and read
+everything one last time. Its plan and issues come after Stage 8.
 
 ### Later stages ([ADR 0002](adr/0002-design-direction-tool-and-game.md))
 Each ships behind a feature flag, off in production until approved. The old "3D cluster view" stage
@@ -730,10 +735,10 @@ is gone: [ADR 0005](adr/0005-3d-cluster-one-screen.md) moved it into Stages 4 to
 rules still hold (plain three.js, lazy-loaded, WebGL detection with automatic 2D fallback, low-poly
 instanced meshes, render on demand, a capped pixel ratio, paused when hidden).
 
-### Stage 9: Missions → v1.1.0
+### Stage 10: Missions → v1.1.0
 A guided tour ("Take the 60-second tour"), visitor rank (Intern to Cluster Admin), and XP.
 
-### Stage 10: Incidents → v1.2.0
+### Stage 11: Incidents → v1.2.0
 A timed incident mini-game (best time stored locally), a hidden namespace (the control plane itself is visible from Stage 4), and optional sound
 effects (off by default).
 
@@ -741,6 +746,8 @@ effects (off by default).
 
 ## Changelog
 
+- **2026-12-16**: Stage 8 ships `0.9.0`, not `1.0.0`. A new Stage 9 (1.0.0 readiness, no new features) ships `1.0.0`,
+  so Missions is Stage 10 and Incidents Stage 11. Visual regression tests are decided in Stage 9.
 - **2026-12-16** ([ADR 0014](adr/0014-the-harbor-is-the-design.md)): the harbor concept is the design for Stage 8.
   Changed Stage 8 in section 11; the other sections follow with the tasks.
 - **2026-12-16** (Stage 7 docs pass, #268): the README is short (about 120 lines at most), and manual setup moved
@@ -763,5 +770,3 @@ effects (off by default).
   concept), section 8 (the concept's game commands), section 9 (the concept's boot), the phone and
   responsive rules in section 4 (the concept's stack replaces plain-first phones and the bottom sheet),
   and the Stage 4 to 6 scope in section 11.
-- **2026-12-16** ([ADR 0014](adr/0014-the-harbor-is-the-design.md)): the harbor concept became the design. Section 5
-  has its palette and color rules. Sections 4, 7, and 9 follow with the Stage 8 tasks that change them.
