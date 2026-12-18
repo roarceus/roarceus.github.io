@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.9.0](https://github.com/roarceus/roarceus.github.io/compare/v0.8.2...v0.9.0) (2026-12-18)
+
+
+### Features
+
+* **design:** switch the palette to the harbor colors ([#318](https://github.com/roarceus/roarceus.github.io/issues/318)) ([e0c9678](https://github.com/roarceus/roarceus.github.io/commit/e0c967858a0f0fbb921cc45f5d3c7476c17a7ea2))
+* **ui:** fill the screen with the cluster and fold the cards ([#320](https://github.com/roarceus/roarceus.github.io/issues/320)) ([36b78b2](https://github.com/roarceus/roarceus.github.io/commit/36b78b2988515c5f5989d90dd858cb9086947863))
+* **ui:** float the header and buttons over the scene ([#321](https://github.com/roarceus/roarceus.github.io/issues/321)) ([5b16a84](https://github.com/roarceus/roarceus.github.io/commit/5b16a84da0b56dd52f303db81bed960ecb7b8cad))
+
+
+### Bug Fixes
+
+* **ci:** stop every webkit e2e flake and job timeout ([#323](https://github.com/roarceus/roarceus.github.io/issues/323)) ([72d6740](https://github.com/roarceus/roarceus.github.io/commit/72d674062e46be8b2b8ac93073190f605be58394))
+
 ## [0.8.2](https://github.com/roarceus/roarceus.github.io/compare/v0.8.1...v0.8.2) (2026-12-16)
 
 
