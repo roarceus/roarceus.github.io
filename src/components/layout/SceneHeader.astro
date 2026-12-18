@@ -38,7 +38,9 @@ const box = '-ml-2.5 mt-2 w-fit max-w-full rounded-lg bg-bg/84 px-2.5 py-1 desk:
     >
       {profile.name}
     </h1>
-    <p data-top-role class="mt-0.5 truncate text-[0.8125rem] text-text-muted desk:mt-1 desk:text-sm">
+    <!-- 14px on phones too, not the concept's 13px: in the first paint it must outsize the 2D map's labels,
+         which can show late (the 3D hold), or a late label is the largest paint and Lighthouse fails (#305). -->
+    <p data-top-role class="mt-0.5 truncate text-sm text-text-muted desk:mt-1">
       {profile.title}
     </p>
     <p

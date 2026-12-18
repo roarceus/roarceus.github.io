@@ -137,6 +137,31 @@ test.describe('header on /', () => {
     }
   });
 
+  // Lighthouse's largest paint (#305): the 2D map waits for 3D and can show late, so the role line, in the
+  // first paint, must outsize every map label, or the late label is the LCP and the mobile score drops.
+  test('paints a role line larger than any 2D map label on phones', async ({ page }) => {
+    // The budget is Lighthouse's mobile run; on desk the labels are larger, and the 3D scene covers them.
+    test.skip(isDesk(page), 'phones only');
+    // The labels keep their boxes while the map is hidden, held for 3D or under it.
+    await expect(page.locator('svg.cluster-map text.name').first()).toBeAttached();
+    // The area of each element's text, as the largest paint measures it: not the block, which spans the row.
+    const areas = await page.evaluate(() => {
+      const area = (el: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const box = range.getBoundingClientRect();
+        return box.width * box.height;
+      };
+      const role = document.querySelector('[data-top-role]');
+      return {
+        role: role ? area(role) : 0,
+        labels: [...document.querySelectorAll('svg.cluster-map text.name')].map(area),
+      };
+    });
+    expect(areas.labels.length).toBeGreaterThan(0);
+    expect(areas.role).toBeGreaterThan(Math.max(...areas.labels) * 1.1);
+  });
+
   test('keeps Plain view, Resume, and Contact tappable, Contact in orange', async ({ page }) => {
     const nav = page.getByRole('banner').getByRole('navigation', { name: 'Site' });
     await expectTappable(nav, 'Plain view');

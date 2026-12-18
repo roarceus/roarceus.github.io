@@ -154,7 +154,8 @@ Production-grade layout. New top-level folders or changes to this structure need
 
 **Always-visible simple controls** (on every page): name, `Plain view` / `Cluster view` toggle, `Resume`,
 `Contact`. These never hide behind interaction. Other pages show them in a top bar with a footer under the page.
-On `/` they are in a header over the scene (#305): my name (the page's one `h1`, 26px, 32px from 1800px), role,
+On `/` they are in a header over the scene (#305): my name (the page's one `h1`, 26px, 32px from 1800px), role (14px
+everywhere: it must outsize the 2D map's labels, which can paint late, to stay the largest paint),
 then the tagline and `Open to work` (only while `openToWork` is true), or the crumbs while something is selected
 (`sohan-cluster / <node> / pod/<slug>`, each step back a link that runs its command, and `exit` inside a pod).
 Health, version, and the three buttons sit on the right, `Contact` in orange. `/` has no footer: its privacy link
