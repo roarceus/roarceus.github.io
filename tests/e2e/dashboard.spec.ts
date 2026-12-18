@@ -753,6 +753,23 @@ test.describe('one-screen desktop @dashboard', () => {
     });
   }
 
+  test('the map keeps its height when it is laid out again (#322)', async ({ page }) => {
+    await open(page, { width: 1280, height: 800 });
+    await unfold(page, 'details', 'terminal');
+    // Hidden and shown, as when 3D takes over and falls back. WebKit then gave it half the window, and the
+    // jump raised a ResizeObserver error.
+    const heights = await page.locator('[data-cluster-map="wide"]').evaluate((map: SVGSVGElement) => {
+      const height = () => map.getBoundingClientRect().height;
+      const before = height();
+      map.style.display = 'none';
+      height();
+      map.style.display = '';
+      return { before, after: height() };
+    });
+    expect(heights.before).toBeGreaterThan(400);
+    expect(heights.after).toBe(heights.before);
+  });
+
   // The harbor's desk layout (#304, ADR 0014): the scene fills the window, and the header (#305), the details,
   // and the terminal float over it, the cards 24px from the window's sides and never on each other.
   for (const viewport of [

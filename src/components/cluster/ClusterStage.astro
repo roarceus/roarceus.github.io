@@ -71,8 +71,14 @@ const LEGEND = [
     data-scene-slot
     class="relative min-h-0 flex-1 desk:col-start-1 desk:row-span-2 desk:row-start-1 desk:grid desk:grid-rows-subgrid"
   >
-    <ClusterMap snapshot={snapshot} arrangement="wide" />
-    <ClusterMap snapshot={snapshot} arrangement="upright" />
+    <!--
+      The maps' own box, the room above the terminal on desk. Placed in the subgrid by themselves, WebKit gave
+      them half the window whenever they were laid out again (#322).
+    -->
+    <div class="absolute inset-0 desk:relative desk:col-start-1 desk:row-start-1 desk:min-h-0">
+      <ClusterMap snapshot={snapshot} arrangement="wide" />
+      <ClusterMap snapshot={snapshot} arrangement="upright" />
+    </div>
     <!--
       Shown when the 3D scene falls back to the map (stage-4 design doc §10); scene3d/load.ts fills it.
       Silent itself: the terminal's live region announces it once. Under the crumbs and the filter line.

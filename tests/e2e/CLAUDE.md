@@ -82,6 +82,8 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
   test that has to stop time, and keep its scene small.
 - Desktop WebKit runs at 1 pixel per CSS pixel (`playwright.config.ts`), as the other desktop projects do: at
   Playwright's own 2, a frame on CI took 200 to 600 ms, against 45 to 60 ms.
+- `ResizeObserver loop completed with undelivered notifications` means a size really jumps: find what jumps. In
+  #322 it was the 2D map (`src/components/cluster/CLAUDE.md`), and no error in most runs.
 - A glide takes 900 ms, so catch it from inside the page, not by polling (`transitions.spec.ts`, mid-glide).
 - A pager's page count comes a moment after its view: no count yet isn't "one page" (`toLastPage`).
 - A selection cuts or glides the camera, then the opening card slides the picture: read `screen()` again each try.

@@ -70,8 +70,6 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start. Accepted on 2026-12-15 (`audits/performance.md`, #265).
-- In WebKit, the 2D map stands 400px tall where Chromium gives it 536 (1280x800, after the low frame rate fallback).
-  Found in #322, not fixed: Task 11 redraws the map.
 - Tight budgets (after PR #320): 3D scene 160470 of 161092, startup 106310 of 110628 (island 36445 of 40048).
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.

@@ -122,7 +122,7 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
   aria-label="Nodes, pods, and the control plane"
   class:list={[
     // On desk it fills what the open cards leave free.
-    'cluster-map absolute inset-0 h-full w-full desk:row-start-1 desk:row-end-2 desk:w-[calc(100%-var(--details-cover,0px))]',
+    'cluster-map absolute inset-0 h-full w-full desk:w-[calc(100%-var(--details-cover,0px))]',
     arrangement === 'upright' ? 'hidden upright:block' : 'block upright:hidden',
   ]}
 >

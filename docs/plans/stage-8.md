@@ -201,6 +201,8 @@ Merged as PR #321 (2026-12-18). Its CI on main still flaked and timed out on Web
       `requestAnimationFrame` with a timer, and desktop WebKit drew four times the pixels of the other engines.
 - [x] Fix the fixture, the pixel density, and three tests that waited on the wrong thing.
 - [x] Split the WebKit dashboard job in three.
+- [x] Fix the one bug on the site behind them: in WebKit the 2D map fell to half the window's height when 3D fell
+      back to it, which also raised a `ResizeObserver` page error. Repeating the specs ten times found it.
 
 **Lesson:** when many tests flake together, look at what they share (the fixture) before any one of them.
 
