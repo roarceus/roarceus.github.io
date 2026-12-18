@@ -192,6 +192,9 @@ in `crumbs.ts`; empty at home.
       reachable by keyboard on `/`. Contrast of header, legend, and crumbs from screenshots at 375 and 1280.
 - [x] **Step 6:** SPEC §4, `pnpm check`, commit, open the PR.
 
+Merged as PR #321 (2026-12-18). Its CI on main still flaked and timed out on WebKit, so #322 (zero-flake CI) comes
+before Task 4.
+
 ### Task 4: Island places, two levels, and barges (#306)
 
 The old platforms move to the new places, so the site works before the islands are drawn.

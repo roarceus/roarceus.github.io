@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-17_
+_Last updated: 2026-12-18_
 
 ## Current stage
 
@@ -14,9 +14,9 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 
 ## Next steps
 
-1. Tasks 1 (colors, PR #318) and 2 (full-screen scene and folding cards, PR #320) are merged. Task 3, the
-   header, crumbs, buttons, and legend over the scene (#305), is in review on `feat/stage-8-floating-header`.
-   Next: Task 4 in the [plan](plans/stage-8.md).
+1. Tasks 1 (colors, PR #318), 2 (full-screen scene and folding cards, PR #320), and 3 (the header, crumbs, buttons,
+   and legend over the scene, PR #321) are merged. Zero-flake CI comes before Task 4: branch
+   `fix/ci-webkit-e2e-zero-flakes`. Then Task 4 in the [plan](plans/stage-8.md).
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
    Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).
@@ -52,8 +52,8 @@ only what applies everywhere goes below.
 - **Unit tests:** happy-dom's `innerText` includes hidden elements, so filter them by hand (#272). A
   `.test.ts` under `src/pages` needs a `_` prefix (else it's a route); the layout reads `getProfile`, so stub it
   (#220). Type-aware lint sees `.astro` imports as error types: cast to unknown.
-- **CI:** Before calling CI green, read the "flaky" lines in every e2e job log. Fix a flake only when it's a real
-  bug a visitor could hit; note runner load (CI's software-WebGL WebKit) in the PR and move on (2026-12-17).
+- **CI:** Before calling CI green, read the "flaky" lines in every e2e job log. Every flake and job timeout gets a
+  fix at its root, with evidence: never put it down to runner load, skip it, or add retries (2026-12-18).
 - **PRs:** in Stage 8, one PR per task whatever its size: no part PRs to stay under 500 lines (2026-12-17).
 - **CodeQL** scans `docs/concepts/*.html` too, and reports XSS when an escape uses a lookup table or one argument
   takes both text and markup: escape with plain `replace` calls.
