@@ -59,11 +59,15 @@ export function chip(): string {
   ].join(' ');
 }
 
-/** Two-line command chip under the prompt: a label over its command (the concept's .cbtn, 44px tall). */
-export function commandChip(): string {
+/**
+ * Command button under the prompt (the concept's .chipb, 44px tall): its name only, filled, or outlined for
+ * the three that act on the cluster (`acts`, #305). Tighter from 900 to 1180px, where ten share a row.
+ */
+export function commandChip(acts = false): string {
   return [
-    'grid content-center rounded-md border border-border-strong px-2.5 py-1 text-left whitespace-nowrap',
-    'hover:bg-surface-2',
+    'flex w-full items-center justify-center rounded-md border px-2.5 font-sans text-[0.8125rem] font-medium',
+    'whitespace-nowrap text-text hover:bg-surface-2 desk:max-[73.75rem]:px-1.5 desk:max-[73.75rem]:text-xs phone:px-3.5',
+    acts ? 'border-border-strong' : 'border-transparent bg-(--chip)',
     target,
     focusRing,
     motion,

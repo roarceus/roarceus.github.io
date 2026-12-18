@@ -3,28 +3,24 @@
 // WebGL scene (data-renderer), so swapping the renderer never moves the layout. Built from content only.
 // Scene colors (--scene-*) are allowed here (ADR 0002).
 import ClusterMap from '@/components/cluster/ClusterMap.astro';
-import { button, focusRing } from '@/components/ui/recipes';
+import { button } from '@/components/ui/recipes';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 
 interface Props {
   /** Everything on the map, cordoned eras included. */
   snapshot: ClusterSnapshot;
-  /** Named over the map on phones, in place of the crumbs. */
-  person: { name: string; title: string };
   /** Grid placement from the page. */
   class?: string;
 }
 
-const { snapshot, person, class: className } = Astro.props;
-// The concept's crumb buttons: underlined links in the soft accent, 24px tall on the desk, 44px below.
-const crumb = `inline-flex min-h-11 cursor-pointer items-center text-accent-soft underline underline-offset-3 desk:min-h-6 ${focusRing}`;
+const { snapshot, class: className } = Astro.props;
 const LEGEND = [
   ['Completed', 'bg-status-completed'],
   ['Running', 'bg-status-running'],
   ['Creating', 'bg-status-pending'],
   ['Failing', 'bg-status-failed'],
   ['Award, cert', 'bg-gold'],
-  ['request', 'bg-(--scene-packet)'],
+  ['Request', 'bg-(--scene-packet)'],
 ] as const;
 ---
 
@@ -37,70 +33,28 @@ const LEGEND = [
     className,
   ]}
 >
-  <!-- The concept's crumbs and filter line (on phones my name and title), over the map's corner in 2D and 3D.
-       Inside a pod on a phone sideways, Leave moves beside my name, off the room's objects (#266). -->
+  <!-- Phones have no crumbs (they're in the header on desk, #305): these clear a skill filter and leave a pod.
+       Inside a pod on a phone sideways, Leave is a short word, off the room's objects (#266). -->
   <div
     data-scene-overlay
-    class="group/overlay pointer-events-none absolute top-3 left-3.5 z-sticky desk:left-6 font-mono text-panel text-text-muted scene-text phone:landscape:has-[[data-leave-pod]:not([hidden])]:flex phone:landscape:has-[[data-leave-pod]:not([hidden])]:items-center phone:landscape:has-[[data-leave-pod]:not([hidden])]:gap-3"
+    class="pointer-events-none absolute top-3 left-3.5 z-sticky flex flex-col items-start gap-2 font-mono text-panel desk:hidden"
   >
-    <!-- Takes focus when the phone's details window closes and what opened it can't (useWindowFocus). -->
-    <h1
-      id="cluster-heading"
-      tabindex="-1"
-      class:list={['font-sans text-base font-semibold text-text desk:hidden', focusRing]}
-    >
-      {person.name}
-    </h1>
-    <p class="font-sans text-panel desk:hidden phone:landscape:group-has-[[data-leave-pod]:not([hidden])]/overlay:hidden">
-      {person.title}
-    </p>
-    <h2 data-crumbs-cluster tabindex="-1" class="text-panel font-normal phone:hidden">
-      <span class="font-medium text-text">sohan-cluster</span>
-      <span data-crumbs-ns> namespace: projects</span>
-    </h2>
-    <!-- Inside a pod (#107): the concept's crumbs; crumbs.ts fills them, their buttons run as links do. -->
-    <nav
-      data-crumbs-pod
-      hidden
-      aria-label="Where you are"
-      class="pointer-events-auto flex flex-wrap items-center gap-x-1.5 phone:hidden"
-    >
-      <button type="button" data-run="kubectl cluster-info" data-leave class={crumb}>
-        sohan-cluster
-      </button>
-      <span aria-hidden="true">/</span>
-      <span data-crumb-node class="contents">
-        <button type="button" data-run="" data-leave class={crumb}></button>
-        <span aria-hidden="true">/</span>
-      </span>
-      <b class="font-medium text-text">
-        pod/<span data-crumb-pod></span>
-      </b>
-      <span>(exec, Esc to leave)</span>
-    </nav>
-    <p data-map-filter hidden class="mt-2 text-cfg phone:hidden">
-      label selector: skill=<span data-map-filter-skill></span> (Esc to clear)
-    </p>
     <button
       type="button"
       data-map-filter
       data-clear-filter
       hidden
-      class:list={[button('secondary'), 'pointer-events-auto mt-2 bg-surface-1 font-mono desk:hidden']}
+      class:list={[button('secondary'), 'pointer-events-auto bg-surface-1 font-mono']}
     >
       <span>
         Clear skill=<span data-map-filter-skill></span>
       </span>
     </button>
-    <!-- Phones have no crumbs and no Esc: this leaves the pod (#107). -->
     <button
       type="button"
       data-leave-pod
       hidden
-      class:list={[
-        button('secondary'),
-        'pointer-events-auto mt-2 bg-surface-1 font-mono desk:hidden phone:landscape:mt-0',
-      ]}
+      class:list={[button('secondary'), 'pointer-events-auto bg-surface-1 font-mono']}
     >
       <span>
         Leave
@@ -115,7 +69,7 @@ const LEGEND = [
   <!-- The 3D scene mounts in this slot under the map (stage-4 Task 6, scene3d/load.ts). -->
   <div
     data-scene-slot
-    class="relative min-h-0 flex-1 desk:col-start-1 desk:row-span-2 desk:row-start-1 desk:grid desk:grid-rows-subgrid upright:mt-14"
+    class="relative min-h-0 flex-1 desk:col-start-1 desk:row-span-2 desk:row-start-1 desk:grid desk:grid-rows-subgrid"
   >
     <ClusterMap snapshot={snapshot} arrangement="wide" />
     <ClusterMap snapshot={snapshot} arrangement="upright" />
@@ -135,12 +89,12 @@ const LEGEND = [
     </div>
   </div>
 
-  <!-- On the one-screen layout the legend floats over the scene, above the terminal. -->
+  <!-- On the one-screen layout the legend floats over the scene, above the terminal, on the concept's dark box. -->
   <ul
     role="list"
     aria-label="Legend"
     data-scene-overlay
-    class="flex flex-wrap gap-x-3 gap-y-1 border-t border-border px-4 py-3 font-mono text-label text-text-muted scene-text desk:pointer-events-none desk:z-sticky desk:col-start-1 desk:row-start-1 desk:mr-72 desk:mb-3 desk:ml-6 desk:self-end desk:border-0 desk:p-0 phone:hidden"
+    class="flex flex-wrap gap-x-3.5 gap-y-1 border-t border-border px-4 py-3 font-mono text-label text-text desk:pointer-events-none desk:z-sticky desk:col-start-1 desk:row-start-1 desk:mr-72 desk:mb-3 desk:ml-6 desk:w-fit desk:self-end desk:rounded-lg desk:border-0 desk:bg-bg/80 desk:px-2.75 desk:py-1.5 phone:hidden"
   >
     {LEGEND.map(([label, color]) => (
       <li class="inline-flex items-center gap-1.25">
@@ -150,12 +104,3 @@ const LEGEND = [
     ))}
   </ul>
 </section>
-
-<style>
-  /* Readable over whatever the scene draws under it, with no box, as in the concept. */
-  .scene-text {
-    text-shadow:
-      0 0 2px var(--scene-bg),
-      0 0 4px var(--scene-bg);
-  }
-</style>

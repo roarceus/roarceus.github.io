@@ -200,16 +200,20 @@ export function ContactManifest({ email }: Props) {
         tabIndex={-1}
         autoComplete="off"
       />
-      {/* The concept's button takes the form's mono type, which makes it 39px tall. */}
-      <button
-        type="submit"
-        // Not `disabled`, which would drop keyboard focus; onSubmit ignores a second press.
-        aria-disabled={sending || undefined}
-        className={`${button('primary', 'concept')} mt-2.5 self-start py-1.75 font-mono! aria-disabled:opacity-70`}
-      >
-        {sending ? 'Applying...' : 'kubectl apply'}
-      </button>
-      {invalid === undefined && <Printed id={printedId} sending={sending} />}
+      {/* One block for the pager with what it printed, so a page break never parts them: pressing the button
+          shows its page, which then holds the error too (#305: the taller phone window broke between). */}
+      <div className="flex flex-col">
+        {/* The concept's button takes the form's mono type, which makes it 39px tall. */}
+        <button
+          type="submit"
+          // Not `disabled`, which would drop keyboard focus; onSubmit ignores a second press.
+          aria-disabled={sending || undefined}
+          className={`${button('primary', 'concept')} mt-2.5 self-start py-1.75 font-mono! aria-disabled:opacity-70`}
+        >
+          {sending ? 'Applying...' : 'kubectl apply'}
+        </button>
+        {invalid === undefined && <Printed id={printedId} sending={sending} />}
+      </div>
       {/* A new tab, so a half-written message isn't lost. Inline, so it stays off the panel's left edge,
           which would clip its focus ring; the padding makes it 44px tall on phones. */}
       <p className="mt-2.5 font-sans leading-normal text-text-muted">

@@ -90,7 +90,7 @@ Production-grade layout. New top-level folders or changes to this structure need
 ├── src/
 │   ├── components/
 │   │   ├── ui/                 # buttons, chips, panels, tables; shared class recipes in recipes.ts
-│   │   ├── layout/             # top bar, footer, SEO head tags
+│   │   ├── layout/             # header on /, top bar and footer elsewhere, SEO head tags
 │   │   ├── plain/              # plain-view sections (Astro components)
 │   │   ├── cluster/            # the stage, 2D map, detail panel island, contact manifest
 │   │   │   └── scene3d/        # the lazy three.js scene; adapter.ts is its only bridge to the stores
@@ -152,13 +152,18 @@ Production-grade layout. New top-level folders or changes to this structure need
 | `/resume.pdf` | Resume download (a file I supply in `public/`) |
 | `/404` | Themed: `Error from server (NotFound): page "<path>" not found` + links home |
 
-**Always-visible simple controls** (top bar on every page): name, `Plain view` / `Cluster view` toggle,
-`Resume`, `Contact`. These never hide behind interaction.
+**Always-visible simple controls** (on every page): name, `Plain view` / `Cluster view` toggle, `Resume`,
+`Contact`. These never hide behind interaction. Other pages show them in a top bar with a footer under the page.
+On `/` they are in a header over the scene (#305): my name (the page's one `h1`, 26px, 32px from 1800px), role,
+then the tagline and `Open to work` (only while `openToWork` is true), or the crumbs while something is selected
+(`sohan-cluster / <node> / pod/<slug>`, each step back a link that runs its command, and `exit` inside a pod).
+Health, version, and the three buttons sit on the right, `Contact` in orange. `/` has no footer: its privacy link
+is at the end of the about view, and the plain view's footer has the rest.
 
 **Phones and upright tablets (under 900px wide):** `/` is only the 3D cluster, full screen, with no page scroll
 ([ADR 0008](adr/0008-3d-at-every-size.md)). Tapping an object opens its details in a window over the scene, and
 a row of buttons along the bottom covers the rest, so typing is never needed. The plain view stays one tap away
-in the top bar.
+in the header.
 
 **No-JS:** `/` must show the 2D map, my name, and links to all sections without JavaScript.
 
@@ -173,7 +178,7 @@ viewed and links can be shared. A query string, so it never clashes with in-page
 `cluster-info`) up to 200 characters; anything else is ignored and the page loads normally. Only the `Plain view` toggle and
 `kubectl config use-context plain` go to `/plain/`, plus real outbound links (`port-forward`, project repos
 and demos, Resume), which open in a new tab. Contact runs `kubectl apply -f contact.yaml` and opens the form
-in the panel, from the chip, the terminal, and the top bar. Chips and names stay real links underneath, so
+in the panel, from the chip, the terminal, and the header. Chips and names stay real links underneath, so
 without JavaScript they still reach the plain view.
 
 ### Responsive and mobile requirements
@@ -184,9 +189,11 @@ Mobile is a first-class target, not an afterthought. Build mobile-first and scal
 - **Layouts per size** (the concept's, [ADR 0007](adr/0007-concept-is-the-design.md); 3D at every size,
   [ADR 0008](adr/0008-3d-at-every-size.md)):
   - **Desk, from 900px wide:** one fixed screen ([ADR 0005](adr/0005-3d-cluster-one-screen.md)). The 3D scene
-    (2D map without WebGL2) fills the window under the top bar, and two cards float over it
+    (2D map without WebGL2) fills the window, and the header and two cards float over it
     ([ADR 0014](adr/0014-the-harbor-is-the-design.md)): the details on the right (372px wide, 420px from 1800px),
-    and the terminal along the bottom (the prompt, the chips, and a 124px output). The details and the output
+    and the terminal along the bottom (the prompt, ten buttons, and a 124px output). The buttons show names only,
+    with the command as a tooltip; the three that act (`Step inside a pod`, `Break something`, `Self-heal`) are
+    outlined. The legend, `Pause motion`, and `Show details` sit just above the terminal. The details and the output
     start folded, each with a pair of buttons (`Show details` and `Hide`, `Show terminal` and `Hide terminal`).
     A run with a view opens the details; a typed run, a game command, or one that only prints text opens the
     output. `Hide` keeps the selection. The cluster centers in what the open cards leave free. Nothing scrolls,
@@ -194,8 +201,8 @@ Mobile is a first-class target, not an afterthought. Build mobile-first and scal
     terminal shows only the latest result and pages a long one (`-- more (1/2) -- Space for next page`). Under
     560px tall, or a little over it with both cards open, the page itself scrolls, so content is never cut off
     (WCAG 1.4.10).
-  - **Under 900px (phones, upright tablets, 200% zoom):** the top bar and the 3D scene, full screen, with no
-    page scroll, no side panel, and no terminal. Details open in a window over the lower part of the scene
+  - **Under 900px (phones, upright tablets, 200% zoom):** my name, role, and `Open to work`, then the three buttons
+    (on my name's row and with no pill when sideways), then the 3D scene, with no page scroll, no side panel, and no terminal. Details open in a window over the lower part of the scene
     and page when long; a row of buttons runs along the bottom. Nodes stand in an upright arrangement.
   - Print uses normal flow, and shows both cards unfolded. So does the desk layout without JavaScript.
 - **No horizontal page scroll at any width.** Wide content (tables, YAML, code) scrolls inside its own container.
@@ -268,9 +275,9 @@ chaos, form validation.
 
 **Typography:** JetBrains Mono for anything "system" (labels, terminal, tables, metadata, eyebrows, kv),
 Inter for reading (titles, prose, chip labels). Sizes from the concept: body 14px/1.5, panel title 600
-19px, prose 13.5px, eyebrows, kv, rows, and crumbs 12px mono, terminal output 12.5px/1.6, input 14px
-(16px on touch, so iOS doesn't zoom), buttons 13px, pills 12px, labels, legend, and skill chips 11px,
-a chip's command line 10.5px. Sizes in rem so 200% zoom works.
+19px, prose 13.5px, eyebrows, kv, and rows 12px mono, crumbs 12.5px mono, terminal output 12.5px/1.6, input 14px
+(16px on touch, so iOS doesn't zoom), buttons 13px, pills 12px, labels, legend, and skill chips 11px. My
+name in the header 26px (32px from 1800px, 21px on phones). Sizes in rem so 200% zoom works.
 
 **Targets:** every control has a 44x44px hit area. Where the concept draws it smaller, the drawn size
 stays and the hit area grows invisibly (gap audit §6).
@@ -510,12 +517,12 @@ the same session (gap audit §8).
 
 ### Tests
 - **Vitest**: command parser, command registry, content helpers, base-path helper.
-- **Playwright**: plain view renders all sections; top-bar controls work; terminal runs core commands; clicking a node updates the panel; phones show the full-screen cluster; 404 page.
+- **Playwright**: plain view renders all sections; header and top-bar controls work; terminal runs core commands; clicking a node updates the panel; phones show the full-screen cluster; 404 page.
   - **Browser and device matrix** (Playwright projects, run in CI on every PR): Chromium, Firefox, and WebKit
     on desktop (1280×800 and 1920×1080), plus emulated iPhone SE (320/375 wide), iPhone 15, Pixel 7, and iPad,
     in portrait and at least one landscape case.
   - **Responsive assertions on every key page and width:** no horizontal overflow
-    (`document.documentElement.scrollWidth <= window.innerWidth`), top-bar controls visible and tappable,
+    (`document.documentElement.scrollWidth <= window.innerWidth`), header and top-bar controls visible and tappable,
     no overlapping or clipped interactive elements.
   - **Visual regression:** none yet. We decide in Stage 9, since the UI refresh would replace every baseline
     ([runbook](runbooks/updating-visual-baselines.md)).
@@ -527,7 +534,7 @@ the same session (gap audit §8).
   experience entry, slugs are unique, dates are ordered, and all internal links resolve.
 - **Coverage thresholds** (enforced in CI, Vitest + v8): `src/lib/**` ≥ 90% lines and branches; overall ≥ 80%.
   Coverage report uploaded as a CI artifact and summarized in the PR.
-- **Keyboard and a11y e2e**: full keyboard-only flows (tab through top bar, run a command, open a node,
+- **Keyboard and a11y e2e**: full keyboard-only flows (tab through the header or top bar, run a command, open a node,
   submit contact form), visible focus, and correct focus return when panels and sheets close.
 - **Contact form**: network calls mocked in tests (success, validation error, server error, offline).
 - **Post-deploy smoke tests**: after each PR preview deploy and each production deploy, a small Playwright suite

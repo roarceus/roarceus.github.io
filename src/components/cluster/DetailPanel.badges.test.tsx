@@ -55,8 +55,9 @@ describe('DetailPanel explored line (design §6.2)', () => {
     showAbout(KEYS.slice(0, 2));
     const percent = Math.floor(200 / KEYS.length);
     expect(explored()?.textContent).toBe(`cluster explored: ${String(percent)}%  get badges`);
-    // The last block of the view.
-    expect(explored()?.parentElement?.lastElementChild).toBe(explored());
+    // The last block of the view but the privacy link, which `/` has instead of a footer (#305).
+    expect(explored()?.nextElementSibling?.textContent).toBe('Privacy');
+    expect(explored()?.nextElementSibling?.nextElementSibling).toBeNull();
     const link = screen.getByRole('link', { name: 'get badges' });
     await actAsync(() => {
       fireEvent.click(link);

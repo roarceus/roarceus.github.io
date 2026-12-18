@@ -1,4 +1,5 @@
 import {
+  expectHydrated,
   expectNoHorizontalOverflow,
   expectNoSeriousA11yViolations,
   expectTappable,
@@ -7,11 +8,11 @@ import {
 } from '../support/checks';
 import { expect, test } from '../support/fixtures';
 
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
-// SPEC §4: the simple controls never hide behind interaction. Design doc §4.5.
+// SPEC §4: the simple controls never hide behind interaction. Design doc §4.5. `/` has the header over the
+// scene instead (#305), tested below.
 const PAGES = [
-  { path: './', view: 'Plain view', viewHref: /\/plain\/$/ },
   { path: 'plain/', view: 'Cluster view', viewHref: /\/$/ },
   { path: 'projects/asktrace/', view: 'Plain view', viewHref: /\/plain\/$/ },
   { path: 'updates/', view: 'Plain view', viewHref: /\/plain\/$/ },
@@ -86,14 +87,135 @@ for (const { path, view, viewHref } of PAGES) {
 // No project is 360px wide, and it is the tightest width that isn't 320px.
 test('fits on one row at 360px @dashboard', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
-  for (const path of ['./', 'plain/']) {
-    await page.goto(path);
-    await page.evaluate(() => document.fonts.ready);
-    const nav = await page.getByRole('navigation', { name: 'Site' }).boundingBox();
-    const home = await page.getByRole('banner').getByRole('link').first().boundingBox();
-    expect(nav?.y ?? 0, path).toBeLessThan((home?.y ?? 0) + (home?.height ?? 0));
+  await page.goto('plain/');
+  await page.evaluate(() => document.fonts.ready);
+  const nav = await page.getByRole('navigation', { name: 'Site' }).boundingBox();
+  const home = await page.getByRole('banner').getByRole('link').first().boundingBox();
+  expect(nav?.y ?? 0).toBeLessThan((home?.y ?? 0) + (home?.height ?? 0));
+});
+
+/** The one-screen layout's width (ADR 0008): every project at least 900px wide is a desk here. */
+const isDesk = (page: Page): boolean => width(page) >= 900;
+
+async function boxOf(locator: Locator) {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error('no box');
+  return box;
+}
+
+// The header of `/` (#305, design §4): over the scene on desk; name, role, and buttons above it on phones.
+test.describe('header on /', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('./');
+  });
+
+  test.afterEach(async ({ page }) => {
     await finishLoading(page);
-  }
+  });
+
+  test('names me, once, with my role, then the tagline on desk and Open to work but sideways', async ({
+    page,
+  }) => {
+    const banner = page.getByRole('banner');
+    const name = banner.getByRole('heading', { level: 1, name: 'Sohan Patil' });
+    await expect(name).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect(banner.getByText('Software Engineer (DevOps, Cloud, Full Stack)')).toBeVisible();
+    const tagline = banner.getByText('I build backend services, CI/CD pipelines, and Kubernetes tooling.');
+    const open = banner.getByText('Open to work', { exact: true });
+    const size = await name.evaluate((el) => getComputedStyle(el).fontSize);
+    if (isDesk(page)) {
+      await expect(tagline).toBeVisible();
+      await expect(open).toBeVisible();
+      expect(size).toBe(width(page) >= 1800 ? '32px' : '26px');
+    } else {
+      await expect(tagline).toBeHidden();
+      // As in the concept: the pill under my role on an upright phone, and not on a phone on its side.
+      const sideways = width(page) > (page.viewportSize()?.height ?? 0);
+      await (sideways ? expect(open).toBeHidden() : expect(open).toBeVisible());
+      expect(size).toBe('21px');
+    }
+  });
+
+  test('keeps Plain view, Resume, and Contact tappable, Contact in orange', async ({ page }) => {
+    const nav = page.getByRole('banner').getByRole('navigation', { name: 'Site' });
+    await expectTappable(nav, 'Plain view');
+    await expectTappable(nav, 'Resume');
+    await expectTappable(nav, 'Contact');
+    const contact = nav.getByRole('link', { name: 'Contact', exact: true });
+    expect(await contact.getAttribute('data-run')).toBe('kubectl apply -f contact.yaml');
+    const [fill, orange] = await contact.evaluate((el) => {
+      const probe = document.createElement('span');
+      probe.style.backgroundColor = 'var(--primary)';
+      document.body.append(probe);
+      const colors = [getComputedStyle(el).backgroundColor, getComputedStyle(probe).backgroundColor];
+      probe.remove();
+      return colors;
+    });
+    expect(fill).toBe(orange);
+  });
+
+  test('shows cluster status and version on desk only', async ({ page }) => {
+    const banner = page.getByRole('banner');
+    const health = banner.getByText('All pods healthy', { exact: true });
+    const version = banner.getByText(/^v\d+\.\d+\.\d+/);
+    await (isDesk(page) ? expect(health).toBeVisible() : expect(health).toBeHidden());
+    await (isDesk(page) ? expect(version).toBeVisible() : expect(version).toBeHidden());
+  });
+
+  test('floats over the scene on desk, and sits above it on phones', async ({ page }) => {
+    await page.evaluate(() => document.fonts.ready);
+    const header = await boxOf(page.getByRole('banner'));
+    const stage = await boxOf(page.getByRole('region', { name: 'Cluster map' }));
+    if (isDesk(page)) {
+      expect(stage.y).toBe(0);
+      expect(header.y + header.height).toBeGreaterThan(stage.y);
+      return;
+    }
+    // Name, role (and the pill), the three buttons (beside them when sideways), then the harbor.
+    const name = await boxOf(page.getByRole('heading', { level: 1 }));
+    const role = await boxOf(page.locator('[data-top-role]'));
+    const nav = await boxOf(page.getByRole('banner').getByRole('navigation', { name: 'Site' }));
+    expect(name.y + name.height).toBeLessThanOrEqual(role.y + 0.5);
+    const sideways = width(page) > (page.viewportSize()?.height ?? 0);
+    if (sideways) expect(nav.x).toBeGreaterThanOrEqual(role.x + role.width - 0.5);
+    else expect(role.y + role.height).toBeLessThanOrEqual(nav.y + 0.5);
+    expect(header.y + header.height).toBeLessThanOrEqual(stage.y + 0.5);
+  });
+
+  test('has no horizontal overflow and hides in print', async ({ page }) => {
+    await expectNoHorizontalOverflow(page);
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.getByRole('banner')).toBeHidden();
+  });
+
+  // The footer moved off `/` (design §4): its privacy link is in the about view, one Show details away.
+  test('reaches Plain view and the privacy link by keyboard', async ({ page, browserName }) => {
+    test.skip(!isDesk(page), 'phones have no keyboard focus order to walk');
+    await expectHydrated(page);
+    const plain = page.getByRole('banner').getByRole('link', { name: 'Plain view' });
+    const privacy = page.getByRole('region', { name: 'Details' }).getByRole('link', { name: 'Privacy' });
+    if (browserName === 'webkit') {
+      // WebKit's Tab skips links (tests/e2e/CLAUDE.md): check they are in the order instead.
+      expect(await plain.evaluate((el: HTMLElement) => el.tabIndex)).toBe(0);
+      await page.getByRole('button', { name: 'Show details', exact: true }).press('Enter');
+      await expect(privacy).toBeVisible();
+      expect(await privacy.evaluate((el: HTMLElement) => el.tabIndex)).toBe(0);
+      return;
+    }
+    const tabTo = async (target: Locator, most: number) => {
+      for (let step = 0; step < most; step += 1) {
+        await page.keyboard.press('Tab');
+        if (await target.evaluate((el) => el === document.activeElement)) return;
+      }
+      throw new Error(`not reached in ${String(most)} presses`);
+    };
+    await tabTo(plain, 10);
+    await tabTo(page.getByRole('button', { name: 'Show details', exact: true }), 40);
+    await page.keyboard.press('Enter');
+    await tabTo(privacy, 40);
+    await expect(privacy).toBeFocused();
+  });
 });
 
 test('thickens the link underline on hover and keyboard focus', async ({ page }) => {
@@ -109,7 +231,7 @@ test('thickens the link underline on hover and keyboard focus', async ({ page })
   await expect.poll(thickness).toBe('2px');
 });
 
-test('keeps the skip link first and the top bar accessible', async ({ page }) => {
+test('keeps the skip link first and the header accessible on /', async ({ page }) => {
   await page.goto('./');
   // WebKit skips links on Tab by default (a Safari setting), so check document order instead.
   const first = await page.evaluate(() =>

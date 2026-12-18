@@ -167,7 +167,7 @@ describe('Terminal', () => {
     it('stays folded for a chip with a view, and still says its result', async () => {
       setup();
       await actAsync(() => {
-        fireEvent.click(screen.getByRole('link', { name: 'Skills kubectl top skills' }));
+        fireEvent.click(screen.getByRole('link', { name: 'Skills' }));
       });
       expect(output()).toBeNull();
       expect($terminal.get().announcement).not.toBe('');
@@ -264,7 +264,9 @@ describe('Terminal', () => {
 
   it('runs a chip instead of following its plain-view link', async () => {
     setup();
-    const chip = screen.getByRole('link', { name: 'Skills kubectl top skills' });
+    // Its name only, the command as a tooltip (#305).
+    const chip = screen.getByRole('link', { name: 'Skills' });
+    expect(chip.getAttribute('title')).toBe('kubectl top skills');
     expect(chip.getAttribute('href')).toBe('/pr-preview/pr-9/plain/#skills');
     await actAsync(() => {
       expect(fireEvent.click(chip)).toBe(false);

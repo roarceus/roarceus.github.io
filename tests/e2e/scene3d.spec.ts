@@ -474,14 +474,16 @@ test.describe('3D scene loader @dashboard', () => {
     return camera;
   };
   /**
-   * The share of the scene's height the bottom card leaves free: a close view stands back by it, so its object
-   * fits above the card (#304).
+   * The share of the scene's height the header and the bottom card leave free: a close view stands back by it, so
+   * its object fits between them (#304, #305).
    */
   const freeShare = (page: Page) =>
     page.evaluate(() => {
       const scene = document.querySelector('[data-scene3d] canvas')?.getBoundingClientRect();
       const dock = document.querySelector('[data-dock]')?.getBoundingClientRect();
-      return scene && dock ? (dock.top - scene.top) / scene.height : 1;
+      const header = document.querySelector('[data-scene-header]')?.getBoundingClientRect();
+      const top = Math.max(scene?.top ?? 0, header?.bottom ?? 0);
+      return scene && dock ? (dock.top - top) / scene.height : 1;
     });
   /** Bare ground at the scene's left edge, clear of the cards and of every object. */
   const bareGround = async (page: Page) => {
@@ -788,11 +790,13 @@ test.describe('3D scene loader @dashboard', () => {
     const pod = await screenOf(page, 'pod:asktrace');
     const box = await stage.locator('[data-scene3d] canvas').boundingBox();
     if (!box) throw new Error('no canvas');
-    // In the middle of what the cards leave free: left of the details, above the terminal.
+    // In the middle of what the cards leave free: left of the details, between the header and the terminal.
     const right = (await details(page).boundingBox())?.x ?? box.x + box.width;
     expect(Math.abs(pod.x - (box.x + right) / 2)).toBeLessThan(box.width * 0.05);
     const dock = (await page.locator('[data-dock]').boundingBox())?.y ?? 0;
-    expect(Math.abs(pod.y - (box.y + dock) / 2)).toBeLessThan(box.height * 0.05);
+    const header = await page.getByRole('banner').boundingBox();
+    const top = Math.max(box.y, (header?.y ?? 0) + (header?.height ?? 0));
+    expect(Math.abs(pod.y - (top + dock) / 2)).toBeLessThan(box.height * 0.05);
     await page.keyboard.press('Escape');
     await arrived(page);
     const back = await cameraOf(page);
@@ -1145,16 +1149,19 @@ test.describe('3D scene loader @dashboard', () => {
     await expect.poll(async () => (await cameraOf(page)).polar).toBeCloseTo(home.polar, 3);
   });
 
-  test('opens the object list over the crumbs', async ({ page }) => {
+  test('opens the object list under the header, where nothing covers it (#305)', async ({ page }) => {
     const stage = await drawn(page);
-    const crumbs = await stage.getByRole('heading', { name: /namespace: projects/ }).boundingBox();
-    if (!crumbs) throw new Error('no crumbs');
-    await stage.getByRole('toolbar', { name: 'Scene objects' }).getByRole('button').first().focus();
-    const covered = await page.evaluate(
+    const header = await page.getByRole('banner').boundingBox();
+    const toolbar = stage.getByRole('toolbar', { name: 'Scene objects' });
+    await toolbar.getByRole('button').first().focus();
+    const list = await toolbar.boundingBox();
+    if (!header || !list) throw new Error('no box');
+    expect(list.y).toBeGreaterThanOrEqual(header.y + header.height);
+    const shown = await page.evaluate(
       ({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="toolbar"]') !== null,
-      { x: crumbs.x + 8, y: crumbs.y + crumbs.height / 2 },
+      { x: list.x + 8, y: list.y + 8 },
     );
-    expect(covered).toBe(true);
+    expect(shown).toBe(true);
   });
 
   test('hides the list and the labels while the 2D map stands in', async ({ page }) => {
@@ -1163,7 +1170,7 @@ test.describe('3D scene loader @dashboard', () => {
     await context(page, 'loseContext');
     await expect(stage).toHaveAttribute('data-renderer', 'svg');
     await expect(stage.getByRole('toolbar', { name: 'Scene objects' })).toHaveCount(0);
-    await expect(stage.getByRole('heading', { name: /namespace: projects/ })).toBeVisible();
+    await expect(page.getByRole('banner').getByRole('heading', { level: 1 })).toBeVisible();
     await expect(stage.locator('[data-scene-labels]')).toHaveCount(0);
   });
 
@@ -1345,7 +1352,7 @@ test.describe('3D scene loader @dashboard', () => {
       const pressed = page.evaluate(
         () =>
           new Promise<boolean>((resolve) => {
-            const crumbs = document.querySelector<HTMLElement>('[data-crumbs-pod]');
+            const crumbs = document.querySelector<HTMLElement>('[data-crumbs]');
             if (!crumbs) throw new Error('no crumbs');
             new MutationObserver((_, observer) => {
               if (crumbs.hidden) return;
@@ -1502,8 +1509,9 @@ test.describe('3D scene loader @dashboard', () => {
           const stage = await page.getByRole('region', { name: 'Cluster map' }).boundingBox();
           if (!box || !stage) throw new Error('no box');
           expect(box.height).toBeGreaterThanOrEqual(MIN_TARGET);
-          // The room's objects start about a third of the way down.
-          expect(box.y + box.height).toBeLessThanOrEqual(stage.y + stage.height * 0.35);
+          // The room's objects start about a third of the way down (a little more since the header sits above
+          // the scene, #305).
+          expect(box.y + box.height).toBeLessThanOrEqual(stage.y + stage.height * 0.4);
           const container = await screenOf(page, 'room:container');
           expect(container.y).toBeGreaterThan(box.y + box.height);
         };

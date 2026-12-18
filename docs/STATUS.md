@@ -14,8 +14,9 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 
 ## Next steps
 
-1. Tasks 1 (colors, PR #318) and 2 (full-screen scene and folding cards, PR #320) are merged. Next: Task 3, the
-   header, crumbs, buttons, and legend over the scene (#305), on branch `feat/stage-8-floating-header`.
+1. Tasks 1 (colors, PR #318) and 2 (full-screen scene and folding cards, PR #320) are merged. Task 3, the
+   header, crumbs, buttons, and legend over the scene (#305), is in review on `feat/stage-8-floating-header`.
+   Next: Task 4 in the [plan](plans/stage-8.md).
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
    Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).
@@ -74,8 +75,8 @@ only what applies everywhere goes below.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.
 - Not tested: Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`).
-- Until later Stage 8 tasks: at 1024x700 the chips take three rows, so with both cards open the details show
-  little per page (Task 3), and the boot's watch prints into the folded terminal (Task 10).
+- Until Task 10: the boot's watch prints into the folded terminal. The 3D scene chunk has 580 bytes of
+  budget left (#305): the next scene change may need a trim first.
 - The dashboard's page view waits for the terminal island (`client:idle`), so a visit that leaves `/`
   before it hydrates isn't counted (#231, accepted).
 - Dependabot reports 7 alerts on main (2026-12-10), not triaged yet. Alert 2 (critical, dev only) is

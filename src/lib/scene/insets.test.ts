@@ -54,6 +54,16 @@ describe('cardInsets', () => {
     expect(cardInsets(box, cards)).toEqual({ ...NONE, ...cut });
   });
 
+  it('takes the top for the header that floats over the scene (#305)', () => {
+    const desk = { left: 0, top: 0, width: 1280, height: 800 };
+    const header = { left: 0, top: 0, width: 1280, height: 110 };
+    expect(cardInsets(desk, [header])).toEqual({ ...NONE, top: 110 });
+    // Phones put it above the scene, where it covers nothing.
+    expect(cardInsets({ left: 0, top: 120, width: 375, height: 692 }, [{ ...header, height: 120 }])).toEqual(
+      NONE,
+    );
+  });
+
   it("is the phone's window, over the bottom or the right half", () => {
     const upright = { left: 0, top: 110, width: 375, height: 590 };
     expect(cardInsets(upright, [{ left: 8, top: 352, width: 359, height: 340 }]).bottom).toBe(348);

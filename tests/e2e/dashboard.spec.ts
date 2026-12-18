@@ -99,21 +99,23 @@ test.describe('cluster dashboard @dashboard', () => {
     await expect(details.getByText('describe pod/asktrace')).toBeVisible();
   });
 
-  test('shows the open to work status in the about panel only', async ({ page }) => {
+  test('shows the open to work status under my name and in the about panel', async ({ page }) => {
     skipPhones(page);
     await unfold(page, 'details');
-    // The name in the top bar has no status pill, as in the concept (gap audit §8).
-    await expect(page.getByText('Open to work', { exact: true }).filter({ visible: true })).toHaveCount(1);
+    // The header has the concept's pill after the tagline (#305), and the about panel its status row.
+    await expect(page.getByText('Open to work', { exact: true }).filter({ visible: true })).toHaveCount(2);
+    await expect(page.getByRole('banner').getByText('Open to work', { exact: true })).toBeVisible();
     const details = page.getByRole('region', { name: 'Details' });
     await expect(details.getByText('Open to work', { exact: true })).toBeVisible();
   });
 
-  test('draws the nodes from content, under the crumbs', async ({ page }) => {
+  test('draws the nodes from content, with no crumbs at home', async ({ page }) => {
     skipPhones(page);
     const stage = page.getByRole('region', { name: 'Cluster map' });
     const count = await stage.locator('[data-object^="node:"]').count();
     expect(count).toBeGreaterThan(0);
-    await expect(stage.getByRole('heading', { name: 'sohan-cluster namespace: projects' })).toBeVisible();
+    // The header shows the tagline until something is selected (#305).
+    await expect(page.getByRole('navigation', { name: 'Where you are' })).toBeHidden();
     await expect(stage.getByText(/nodes ready/)).toHaveCount(0);
     // Nothing is selected at first: the panel shows the about view (#143).
     await expect(stage.locator('[data-object][aria-current]')).toHaveCount(0);
@@ -160,7 +162,9 @@ test.describe('cluster dashboard @dashboard', () => {
     const input = page.getByRole('textbox', { name: 'Command' });
     await input.fill('kubectl get pods -l skill=kafka -n projects');
     await input.press('Enter');
-    await expect(stage.getByText('label selector: skill=kafka (Esc to clear)')).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Where you are' })).toHaveText(
+      /sohan-cluster\s*\/\s*skill=kafka/,
+    );
     await expect(stage.locator('[data-object="pod:asktrace"]:visible')).not.toHaveAttribute('data-dimmed');
     await expect(stage.locator('[data-object="pod:safehaven"]:visible')).toHaveAttribute('data-dimmed', '');
   });
@@ -237,22 +241,35 @@ test.describe('cluster dashboard @dashboard', () => {
       terminal.getByText(/^Kubernetes control plane is running at /).filter({ visible: true }),
     ).toBeVisible();
     const chips = terminal.getByRole('navigation', { name: 'Commands' }).getByRole('link');
-    // The concept's ten, in its order (the game's two since Stage 6).
-    await expect(chips).toHaveText([
-      /^About\s*kubectl cluster-info$/,
-      /^Experience\s*kubectl get nodes$/,
-      /^Projects\s*kubectl get pods -n projects$/,
-      /^Skills\s*kubectl top skills$/,
-      /^Certifications\s*kubectl get certificates$/,
-      /^Achievements\s*kubectl get achievements$/,
-      /^Updates\s*kubectl logs updates$/,
-      /^Step inside a pod\s*kubectl exec -it asktrace -- sh$/,
-      /^Break something\s*kubectl chaos start$/,
-      /^Self-heal\s*kubectl delete po --field-selector=status\.phase=Failed$/,
-    ]);
-    for (const chip of await chips.all()) {
+    // The concept's ten, in its order (the game's two since Stage 6): names only, the command as a tooltip
+    // (#305), and the three that act outlined.
+    const COMMANDS = [
+      ['About', 'cluster-info'],
+      ['Experience', 'get nodes'],
+      ['Projects', 'get pods -n projects'],
+      ['Skills', 'top skills'],
+      ['Certifications', 'get certificates'],
+      ['Achievements', 'get achievements'],
+      ['Updates', 'logs updates'],
+      ['Step inside a pod', 'exec -it asktrace -- sh'],
+      ['Break something', 'chaos start'],
+      ['Self-heal', 'delete po --field-selector=status.phase=Failed'],
+    ] as const;
+    await expect(chips).toHaveText(COMMANDS.map(([label]) => label));
+    const acts = ['Step inside a pod', 'Break something', 'Self-heal'];
+    for (const [index, chip] of (await chips.all()).entries()) {
+      const [label, command] = COMMANDS[index] ?? ['', ''];
+      expect(await chip.getAttribute('title')).toBe(`kubectl ${command}`);
       const box = await chip.boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(MIN_TARGET);
+      const { border, fill } = await chip.evaluate((el) => ({
+        border: getComputedStyle(el).borderTopColor,
+        fill: getComputedStyle(el).backgroundColor,
+      }));
+      if (acts.includes(label)) {
+        expect(border, label).not.toBe('rgba(0, 0, 0, 0)');
+        expect(fill, label).toBe('rgba(0, 0, 0, 0)');
+      } else expect(border, label).toBe('rgba(0, 0, 0, 0)');
     }
   });
 
@@ -345,7 +362,7 @@ test.describe('cluster dashboard width @dashboard', () => {
     { width: 1920, height: 1080 },
     { width: 2560, height: 1440 },
   ]) {
-    test(`fills the screen edge to edge and lines up with the top bar at ${String(viewport.width)}px`, async ({
+    test(`fills the screen edge to edge under a full-width header at ${String(viewport.width)}px`, async ({
       page,
     }) => {
       // Sets its own viewport, so one desktop project per engine is enough.
@@ -358,10 +375,10 @@ test.describe('cluster dashboard width @dashboard', () => {
       expect(main.x, 'main left edge').toBe(0);
       expect(Math.abs(main.width - viewport.width), 'main width').toBeLessThanOrEqual(1);
 
-      const header = await box(page, 'header > div');
-      expect(Math.abs(header.x - main.x), 'top bar left edge').toBeLessThanOrEqual(1);
-      expect(Math.abs(header.width - main.width), 'top bar width').toBeLessThanOrEqual(1);
-      // No status line under the panel (gap audit §8.2): the version is in the top bar.
+      const header = await box(page, 'body > header');
+      expect(Math.abs(header.x - main.x), 'header left edge').toBeLessThanOrEqual(1);
+      expect(Math.abs(header.width - main.width), 'header width').toBeLessThanOrEqual(1);
+      // No status line under the panel (gap audit §8.2): the version is in the header.
       await expect(page.locator('[data-status-line]')).toHaveCount(0);
       await unfold(page, 'details');
       const details = await page.getByRole('region', { name: 'Details' }).boundingBox();
@@ -483,6 +500,7 @@ test.describe('terminal @dashboard', () => {
     await expect(details.getByText(/^describe pod\/asktrace\s+container main$/)).toBeVisible();
     await expect(crumbs).toBeVisible();
     await expect(crumbs).toContainText('pod/asktrace');
+    await expect(crumbs.getByRole('button', { name: 'exit', exact: true })).toBeVisible();
 
     await details.getByRole('link', { name: 'Secret', exact: true }).click();
     await expect(title('Secret: the story')).toBeVisible();
@@ -493,7 +511,9 @@ test.describe('terminal @dashboard', () => {
     // Esc leaves, showing the pod.
     await page.locator('body').click({ position: { x: 1, y: 1 } });
     await page.keyboard.press('Escape');
-    await expect(crumbs).toBeHidden();
+    // Out of the pod, which stays selected: its crumbs, with no exit.
+    await expect(crumbs.getByRole('button', { name: 'exit', exact: true })).toHaveCount(0);
+    await expect(crumbs).toContainText('pod/asktrace');
     await expect(details.getByText('describe pod/asktrace', { exact: true })).toBeVisible();
 
     await toLastPage(details);
@@ -505,7 +525,8 @@ test.describe('terminal @dashboard', () => {
 
     // The node's crumb leaves for its node.
     await crumbs.getByRole('button', { name: 'northeastern' }).click();
-    await expect(crumbs).toBeHidden();
+    await expect(crumbs.getByRole('button', { name: 'exit', exact: true })).toHaveCount(0);
+    await expect(crumbs).toHaveText(/^sohan-cluster\s*\/\s*northeastern$/);
     await expect(details.getByText('describe node/northeastern', { exact: true })).toBeVisible();
     await expectNoHorizontalOverflow(page);
   });
@@ -580,7 +601,8 @@ test.describe('terminal @dashboard', () => {
     const names = terminal.getByRole('table', { name: 'kubectl get experience' });
     await names.getByRole('link').first().click();
     await expect(page.getByRole('region', { name: 'Details' }).getByText(/^describe node\//)).toBeVisible();
-    await terminal.getByRole('link', { name: 'top skills' }).click();
+    // The chip shows its name only (#305).
+    await terminal.getByRole('link', { name: 'Skills', exact: true }).click();
     await expect(terminal.getByText('$ kubectl top skills').filter({ visible: true })).toBeVisible();
     for (const chip of await terminal.getByRole('navigation', { name: 'Commands' }).getByRole('link').all()) {
       await chip.click();
@@ -720,8 +742,8 @@ test.describe('one-screen desktop @dashboard', () => {
     });
   }
 
-  // The harbor's desk layout (#304, ADR 0014): the scene fills everything under the title bar, and the
-  // details and the terminal float over it as cards, 24px from the window's sides and never on each other.
+  // The harbor's desk layout (#304, ADR 0014): the scene fills the window, and the header (#305), the details,
+  // and the terminal float over it, the cards 24px from the window's sides and never on each other.
   for (const viewport of [
     { width: 900, height: 700 },
     { width: 1024, height: 700 },
@@ -760,13 +782,14 @@ test.describe('one-screen desktop @dashboard', () => {
       const { width, height } = viewport;
 
       near(stage.left, 0, 'scene left');
-      near(stage.top, top.bottom, 'scene under the top bar');
+      near(stage.top, 0, 'scene from the top');
+      near(top.top, 0, 'header over the scene');
       near(stage.right, width, 'scene right');
       near(stage.bottom, height, 'scene down to the foot');
       near(terminal.left, 24, 'terminal left');
       near(terminal.right, width - 24, 'terminal right');
       near(terminal.bottom, height - 18, 'terminal near the foot');
-      near(details.top, top.bottom + 36, 'details near the top');
+      near(details.top, 92, 'details 92px from the top');
       near(details.right, width - 24, 'details right');
       near(details.right - details.left, width >= 1800 ? 420 : 372, 'details width');
       expect(details.bottom, 'details end above the terminal').toBeLessThan(terminal.top);
@@ -782,19 +805,19 @@ test.describe('one-screen desktop @dashboard', () => {
       expect(Number.parseFloat(card.borderRadius), 'rounded corners').toBeGreaterThan(0);
       expect(await look(page.getByRole('region', { name: 'Details' }))).toEqual(card);
 
-      // The name and role sit in the top bar, as in the concept: one h1, one row, no status pill, and
-      // the role at every desk width (it ends in an ellipsis when short of room).
+      // The name, role, tagline, and pill sit in the header, as in the concept (#305): one h1, the buttons on
+      // the name's row, and the role at every desk width (it ends in an ellipsis when short of room).
       const heading = page.getByRole('heading', { level: 1, name: 'Sohan Patil' });
       await expect(heading).toBeVisible();
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
       expect(await page.locator('body > header').getByRole('heading', { level: 1 }).count()).toBe(1);
-      await expect(page.locator('body > header').getByText('Open to work', { exact: true })).toHaveCount(0);
+      await expect(page.locator('body > header').getByText('Open to work', { exact: true })).toBeVisible();
       await expect(page.locator('[data-top-role]')).toBeVisible();
       const nav = await box(page.getByRole('navigation', { name: 'Site' }));
       const name = await box(heading);
       expect(nav.top, 'nav on the same row as the name').toBeLessThan(name.bottom);
-      // The concept's 57px bar: 36px buttons, 10px padding, a 1px line.
-      near(top.bottom - top.top, 57, 'top bar height');
+      // The header ends above the details card's top edge on its right, where the buttons are.
+      expect(nav.bottom, 'buttons above the details').toBeLessThanOrEqual(details.top);
 
       // The scene keeps its size when a command runs (#137).
       await input.fill('kubectl get pods -n projects -o wide');
@@ -885,13 +908,12 @@ test.describe('one-screen desktop @dashboard', () => {
     await expect(list).toBeHidden();
   });
 
-  // Two rows at 1280, as in the concept. At 1024 the card's margins can make it three, with Windows' fonts,
-  // until the buttons show their names only (#305).
+  // One row from 1024 up, as in the concept, now that the buttons show their names only (#305).
   for (const [width, height, rows] of [
-    [1280, 800, 2],
-    [1024, 700, 3],
+    [1280, 800, 1],
+    [1024, 700, 1],
   ] as const) {
-    test(`lays the chips out in at most ${String(rows)} rows at ${String(width)}x${String(height)}`, async ({
+    test(`lays the chips out in ${String(rows)} row at ${String(width)}x${String(height)}`, async ({
       page,
     }) => {
       await open(page, { width, height });
@@ -903,19 +925,20 @@ test.describe('one-screen desktop @dashboard', () => {
           return { y, height };
         }),
       );
-      expect(new Set(boxes.map((box) => box.y)).size).toBeLessThanOrEqual(rows);
-      expect(new Set(boxes.map((box) => box.y)).size).toBeGreaterThanOrEqual(2);
+      expect(new Set(boxes.map((box) => box.y)).size).toBe(rows);
       for (const box of boxes) expect(box.height).toBeCloseTo(44, 0);
     });
   }
 
   test('clears the skill filter with Esc, then goes back to the about view', async ({ page }) => {
     const input = await open(page, { width: 1280, height: 800 });
-    const stage = page.getByRole('region', { name: 'Cluster map' });
     const details = page.getByRole('region', { name: 'Details' });
     await input.fill('kubectl get pods -l skill=kafka');
     await input.press('Enter');
-    const filter = stage.getByText('label selector: skill=kafka (Esc to clear)');
+    // The header's crumbs name the filter (#305).
+    const filter = page
+      .getByRole('navigation', { name: 'Where you are' })
+      .getByText('skill=kafka', { exact: true });
     await expect(filter).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(filter).toBeHidden();
@@ -1133,7 +1156,7 @@ test.describe('one-screen desktop @dashboard', () => {
     await expectNoHorizontalOverflow(page);
   });
 
-  test('prints in normal flow with the footer', async ({ page }) => {
+  test('prints in normal flow, with the privacy link and no footer', async ({ page }) => {
     await open(page, { width: 1280, height: 800 });
     await page.emulateMedia({ media: 'print' });
     // The one-screen layout is screen only: printed, the body flows instead of filling the window. (The
@@ -1143,7 +1166,9 @@ test.describe('one-screen desktop @dashboard', () => {
     const details = page.getByRole('region', { name: 'Details' });
     await expect(details.getByRole('heading', { name: 'Sohan Patil', exact: true })).toBeVisible();
     await expect(page.getByRole('log', { name: 'Terminal output' })).toBeVisible();
-    await expect(page.locator('body > footer')).toBeVisible();
+    // `/` has no footer (#305): the about view links the privacy page.
+    await expect(page.locator('body > footer')).toHaveCount(0);
+    await expect(details.getByRole('link', { name: 'Privacy' })).toBeVisible();
     for (const name of ['Cluster map', 'Details']) {
       const overflow = await page
         .getByRole('region', { name })

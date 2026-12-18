@@ -2,6 +2,7 @@
 import '@/styles/global.css';
 
 import PageView from '@/components/layout/PageView.astro';
+import SceneHeader from '@/components/layout/SceneHeader.astro';
 import SeoHead from '@/components/layout/SeoHead.astro';
 import SiteFooter from '@/components/layout/SiteFooter.astro';
 import TopBar from '@/components/layout/TopBar.astro';
@@ -18,10 +19,8 @@ interface Props {
   noindex?: boolean;
   /** This page's share card, from `ogCardPath` (SeoHead defaults to home's). */
   card?: string;
-  /** Which view this page is, for the top bar's view switch. */
+  /** Which view this page is, for the top bar's view switch. `cluster` (`/`) gets the header over the scene. */
   view?: 'cluster' | 'plain' | 'page';
-  /** Lets the top bar and footer grow with a full-width page (the cluster dashboard). */
-  wide?: boolean;
   /** On large screens the page fills the window instead of scrolling (the `desk` variant). */
   fill?: boolean;
   /** The path a page view counts as, when the URL may hold typed text (the 404 page). */
@@ -36,7 +35,6 @@ const {
   noindex = false,
   card,
   view = 'page',
-  wide = false,
   fill = false,
   countPath,
 } = Astro.props;
@@ -67,11 +65,9 @@ const {
     <a href="#main" class="skip-link">
       Skip to content
     </a>
-    <TopBar view={view} wide={wide}>
-      <slot name="top-bar" slot="who" />
-    </TopBar>
+    {view === 'cluster' ? <SceneHeader /> : <TopBar view={view} />}
     <slot />
-    <SiteFooter wide={wide} />
+    {view !== 'cluster' && <SiteFooter />}
     {/* `/` (the only `cluster` view) has the terminal island, which sends its page view (Terminal.tsx,
     #231). A new `cluster` page without that island would need PageView back. */}
     {view !== 'cluster' && <PageView path={countPath} />}
