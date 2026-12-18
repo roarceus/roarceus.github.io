@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { DESK_QUERY } from './useDesk';
+import { DESK_QUERY } from '@/lib/utils/screen';
 
 describe('the one-screen layout', () => {
   const css = readFileSync('src/styles/global.css', 'utf8');

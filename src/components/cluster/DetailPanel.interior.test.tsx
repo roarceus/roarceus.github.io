@@ -2,7 +2,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { DESK_QUERY } from '@/components/ui/useDesk';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import { panelView, type PanelView } from '@/lib/commands/panel';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
@@ -11,6 +10,7 @@ import { runCommand, setRunContext } from '@/lib/state/run';
 import { $insidePod } from '@/lib/state/scene';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 import { $terminal } from '@/lib/state/terminal';
+import { DESK_QUERY } from '@/lib/utils/screen';
 
 import { DetailPanel } from './DetailPanel';
 
@@ -42,7 +42,7 @@ beforeEach(() => {
   $panel.set(undefined);
   $insidePod.set(undefined);
   $snapshot.set({ status: 'ready', data: STORY });
-  $panelOpen.set(false);
+  $panelOpen.set(true);
   media({ desk: true });
 });
 

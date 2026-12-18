@@ -10,6 +10,7 @@ import {
   Vector3,
 } from 'three';
 
+import type { Box, FreeArea } from '@/lib/scene/insets';
 import type { Vec3 } from '@/lib/scene/layout';
 import type { Clock } from '@/lib/scene/motion';
 import { MAX_IN_FLIGHT, packetAt, type heartbeats, type PacketPlan } from '@/lib/scene/packets';
@@ -32,16 +33,18 @@ const RING = { inner: 0.6, outer: 0.85, ms: 1200, perMs: 6 / 1000 };
 
 const linear = (t: number) => t;
 
-/** kubectl's spot: just above the bottom edge of the view, at kubelet height. */
-const BOTTOM = { ndc: -0.85, height: 0.6, farthest: 200 };
+/** kubectl's spot: this far down what the cards leave of the view, at kubelet height. */
+const BOTTOM = { down: 0.925, height: 0.6, farthest: 200 };
 
 /**
- * Where kubectl sits for the next packet: the ground under the bottom middle of the current view, the
- * side toward the terminal, wherever the camera is. Undefined when that line never meets the ground.
+ * Where kubectl sits for the next packet: the ground under the bottom middle of the part of `box` that stays
+ * clear of the cards, the side toward the terminal, wherever the camera is. Undefined when that line never
+ * meets the ground.
  */
-export function viewBottom(camera: Camera): Vec3 | undefined {
+export function viewBottom(camera: Camera, box: Box, free: FreeArea): Vec3 | undefined {
+  const y = free.cy + free.height * (BOTTOM.down - 0.5);
   const ray = new Raycaster();
-  ray.setFromCamera(new Vector2(0, BOTTOM.ndc), camera);
+  ray.setFromCamera(new Vector2((free.cx / box.width) * 2 - 1, 1 - (y / box.height) * 2), camera);
   const hit = ray.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), -BOTTOM.height), new Vector3());
   if (!hit || hit.distanceTo(ray.ray.origin) > BOTTOM.farthest) return undefined;
   return [hit.x, hit.y, hit.z];

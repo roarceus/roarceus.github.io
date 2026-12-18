@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Release 1.0.0 with the harbor: the cluster fills the screen, the details and the terminal fold away, and
+**Goal:** Release 0.9.0 with the harbor: the cluster fills the screen, the details and the terminal fold away, and
 every feature of 0.8.2 still works.
 
 **Architecture:** The scene's parts are replaced in place, one PR at a time. Positions and rules stay pure in
@@ -72,7 +72,7 @@ frontend-design and ui-ux-pro-max for Tasks 2, 3, 10, and 12.
 | 11   | #313  | `feat(cluster): draw the flat map as the harbor`                        | 8     |
 | 12   | #314  | `feat(plain): put the harbor picture on the plain view and share cards` | 9, 10 |
 | 13   | #315  | `fix(a11y): ...` and others, one PR per audit's findings                | 12    |
-| 14   | #316  | `docs(docs): sign off stage 8`, then the 1.0.0 release                  | 13    |
+| 14   | #316  | `docs(docs): sign off stage 8`, then the 0.9.0 release                  | 13    |
 
 ---
 
@@ -119,26 +119,41 @@ Split at about 500 lines: the layout and folding first, then the camera insets.
   (never under 120px a side).
 - Changes `homeView(extent, aspect)` to `homeView(extent, box, insets)`.
 
-- [ ] **Step 1: failing tests in `run.test.ts`** (Review Focus 1):
+- [x] **Step 1: failing tests in `run.test.ts`** (Review Focus 1):
   - a run with a panel view opens the details and leaves the terminal folded, from a chip, a link, or the scene;
   - a run typed in the prompt opens the terminal, and the details too when it has a view;
   - a run with no view (`version` or Self-heal from a chip) opens the terminal and leaves the details as they were;
   - `clear` opens nothing; a deep link follows the same rules.
-- [ ] **Step 2: failing component tests:** both cards start folded with `hidden`, not only out of sight;
+- [x] **Step 2: failing component tests:** both cards start folded with `hidden`, not only out of sight;
       `Show details`, `Hide`, `Show terminal`, and `Hide terminal` carry `aria-expanded` and `aria-controls`; focus goes
       to the other button of the pair when its own hides; `Hide` keeps `$selection`; on a phone `Close` clears it; a run
       while folded still reaches the live region; the pager measures again on opening.
-- [ ] **Step 3: build the layout:** the stage fills the window; the details card is 372px at 92px from the top and
+- [x] **Step 3: build the layout:** the stage fills the window; the details card is 372px at 92px from the top and
       24px from the right; the bottom card holds the output (124px), the prompt, and the buttons. Under 900px as today,
       with the card's look. Under 560px high at desk sizes the page scrolls.
-- [ ] **Step 4: failing tests for `freeArea` and `homeView`,** then the camera. The home view, worked out with whatever
+- [x] **Step 4: failing tests for `freeArea` and `homeView`,** then the camera. The home view, worked out with whatever
       cards are open, puts every point of `extent` inside the free area at 320x568, 375x812, 812x375, 1024x700,
       1280x800, and 2560x1440. Folding or opening a card alone only slides the picture, over 300ms (at once with
       reduced motion); the distance changes on the next glide.
-- [ ] **Step 5: e2e (`dashboard`, `phone`, `scene3d`):** update for the folded start, and add tests for folding and
+- [x] **Step 5: e2e (`dashboard`, `phone`, `scene3d`):** update for the folded start, and add tests for folding and
       unfolding both cards by keyboard, for Self-heal answering while the terminal is folded, for the cluster staying
       centered beside the details, and for print still showing the about view.
-- [ ] **Step 6:** measure budgets (island headroom is 307 bytes), update SPEC §4, `pnpm check`, commit, open the PR.
+- [x] **Step 6:** measure budgets (island headroom is 307 bytes), update SPEC §4, `pnpm check`, commit, open the PR.
+
+**Done differently:**
+
+- The scene fills everything under the top bar. Task 3 floats the bar over it.
+- A game command opens the terminal too (from a chip as well), since its lines show nowhere else. A badge's unlock
+  line shows above the details while the terminal is folded.
+- A list command at home works the home view out again with the cards it opens (`top skills` still doesn't move the
+  camera). A close view and the pod room stand back by the share of the height the cards leave.
+- Esc, `clear`, and Back to the start fold the details, as the concept's home does. Esc inside a pod no longer opens
+  the terminal.
+- The contact form prints its status under its button on the desk too, where the terminal may be folded.
+- The boot still prints its watch into the terminal, which is folded, so it shows only once unfolded. Task 10's
+  arrival replaces the boot.
+- At 1024x700 the ten chips take three rows until Task 3 shows their names only.
+- One PR: the layout alone would have left the cluster behind the cards.
 
 ### Task 3: Header, crumbs, buttons, and legend (#305)
 
@@ -375,14 +390,12 @@ One PR per audit that finds something, as in Stage 7. Reports go in `docs/audits
       What isn't tested is written down.
 - [ ] **Step 4: fix** what they find, each with a test. Cosmetic leftovers are listed, not fixed.
 
-### Task 14: Docs, sign-off, and 1.0.0 (#316)
+### Task 14: Docs, sign-off, and 0.9.0 (#316)
 
 - [ ] **Step 1: docs:** README (short, new picture), `architecture.md`, SPEC read through against the site, the cluster
       and CI `CLAUDE.md` files without gotchas that no longer apply, runbooks, STATUS, this plan's retrospective.
-- [ ] **Step 2: visual regression tests:** decide with numbers (SPEC §10).
-- [ ] **Step 3: sign-off summary** with screenshots at 320, 768, 1280, and 1920, and what is untested.
-- [ ] **Step 4: release:** `"release-as": "1.0.0"` in `release-please-config.json`, since our commits alone would make
-      0.9.0. I merge the release PR; then check the live site and take the setting out in the next PR.
+- [ ] **Step 2: sign-off summary** with screenshots at 320, 768, 1280, and 1920, and what is untested.
+- [ ] **Step 3: release:** I merge the release PR (our commits make it 0.9.0 by themselves), then check the live site.
 
 ## Risks
 

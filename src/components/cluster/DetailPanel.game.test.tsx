@@ -3,7 +3,6 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { actAsync } from '@/components/terminal/test-utils';
-import { DESK_QUERY } from '@/components/ui/useDesk';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import { panelView, type PanelView } from '@/lib/commands/panel';
 import { $game, resetGame } from '@/lib/state/game';
@@ -11,6 +10,7 @@ import { $panel, $panelOpen } from '@/lib/state/panel';
 import { setRunContext } from '@/lib/state/run';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 import { $terminal } from '@/lib/state/terminal';
+import { DESK_QUERY } from '@/lib/utils/screen';
 
 import { DetailPanel } from './DetailPanel';
 
@@ -25,7 +25,7 @@ beforeEach(() => {
   $terminal.set({ entries: [], history: [], announcement: '' });
   $panel.set(undefined);
   $snapshot.set({ status: 'ready', data: SNAPSHOT });
-  $panelOpen.set(false);
+  $panelOpen.set(true);
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: query === DESK_QUERY,
     media: query,

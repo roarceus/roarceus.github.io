@@ -115,7 +115,7 @@ Production-grade layout. New top-level folders or changes to this structure need
 │   ├── e2e/                    # Playwright specs
 │   ├── smoke/                  # checks against a live URL
 │   ├── static/                 # repo-wide checks (root paths, tokens, share cards)
-│   ├── visual/                 # empty until we decide after Stage 8
+│   ├── visual/                 # empty until we decide in Stage 9
 │   └── fixtures/  support/
 ├── astro.config.mjs  tsconfig.json  playwright.config.ts  vitest.config.ts
 ├── eslint, prettier, commitlint, lighthouserc, knip, dependency-cruiser configs
@@ -183,16 +183,21 @@ Mobile is a first-class target, not an afterthought. Build mobile-first and scal
   Reference breakpoints: `sm 640`, `md 768`, `lg 1024`, `xl 1280`, `2xl 1536` (Tailwind defaults).
 - **Layouts per size** (the concept's, [ADR 0007](adr/0007-concept-is-the-design.md); 3D at every size,
   [ADR 0008](adr/0008-3d-at-every-size.md)):
-  - **Desk, from 900px wide:** one fixed screen ([ADR 0005](adr/0005-3d-cluster-one-screen.md)): the top bar;
-    the 3D scene (2D map without WebGL2) beside a 360px detail panel; the terminal full width underneath,
-    with a 120px output, the prompt, and the chips. Nothing scrolls, neither the page nor any panel: the
-    scene draws to fit its box, the panel splits long content into pages (Previous, `1 / 2`, Next), and the
-    terminal shows only the latest result and pages a long one (`-- more (1/2) -- Space for next page`).
-    Under 560px tall the page itself scrolls, so content is never cut off (WCAG 1.4.10).
+  - **Desk, from 900px wide:** one fixed screen ([ADR 0005](adr/0005-3d-cluster-one-screen.md)). The 3D scene
+    (2D map without WebGL2) fills the window under the top bar, and two cards float over it
+    ([ADR 0014](adr/0014-the-harbor-is-the-design.md)): the details on the right (372px wide, 420px from 1800px),
+    and the terminal along the bottom (the prompt, the chips, and a 124px output). The details and the output
+    start folded, each with a pair of buttons (`Show details` and `Hide`, `Show terminal` and `Hide terminal`).
+    A run with a view opens the details; a typed run, a game command, or one that only prints text opens the
+    output. `Hide` keeps the selection. The cluster centers in what the open cards leave free. Nothing scrolls,
+    neither the page nor any card: the details split long content into pages (Previous, `1 / 2`, Next), and the
+    terminal shows only the latest result and pages a long one (`-- more (1/2) -- Space for next page`). Under
+    560px tall, or a little over it with both cards open, the page itself scrolls, so content is never cut off
+    (WCAG 1.4.10).
   - **Under 900px (phones, upright tablets, 200% zoom):** the top bar and the 3D scene, full screen, with no
     page scroll, no side panel, and no terminal. Details open in a window over the lower part of the scene
     and page when long; a row of buttons runs along the bottom. Nodes stand in an upright arrangement.
-  - Print uses normal flow.
+  - Print uses normal flow, and shows both cards unfolded. So does the desk layout without JavaScript.
 - **No horizontal page scroll at any width.** Wide content (tables, YAML, code) scrolls inside its own container.
   Terminal tables reflow or switch to a stacked "card" format on narrow screens.
 - **Touch:** tap targets ≥ 44×44px with adequate spacing; nothing depends on hover (hover only enhances);
@@ -385,7 +390,7 @@ Commands we shipped before ADR 0007 that the concept lacks (`version`, `port-for
 - Clicking anything in the scene runs its command in the terminal, glides the camera to it, and shows a
   floating label on a selected pod. A double click on a pod steps inside it. Esc leaves a pod, else clears
   the skill filter, else goes back to the about view.
-- On the desk layout the output shows only the latest result; a long result pages
+- On the desk layout the output starts folded (section 4) and shows only the latest result; a long result pages
   (`-- more (1/2) -- Space for next page`; Space outside the input shows the next page).
 - Nothing in the terminal or the scene loads a new page (see "One playground" in section 4); an e2e test
   fails if clicking a chip, a row, a node, or a pod navigates away.
@@ -512,7 +517,7 @@ the same session (gap audit §8).
   - **Responsive assertions on every key page and width:** no horizontal overflow
     (`document.documentElement.scrollWidth <= window.innerWidth`), top-bar controls visible and tappable,
     no overlapping or clipped interactive elements.
-  - **Visual regression:** none yet. We decide after Stage 8, since the UI refresh would replace every baseline
+  - **Visual regression:** none yet. We decide in Stage 9, since the UI refresh would replace every baseline
     ([runbook](runbooks/updating-visual-baselines.md)).
   - **Runtime errors fail tests:** every e2e test fails on any uncaught exception or `console.error`.
 - **Component tests**: Vitest + React Testing Library (happy-dom) for the islands: terminal input, history, autocomplete,
@@ -554,7 +559,7 @@ Pin every third-party action to a full commit SHA (with the version in a comment
 ### Versioning
 - SemVer via release-please. Each stage ships as a minor release (`0.1.0`, `0.2.0`, ...). Stage 7 ships `0.8.0`,
   right after the move to `sohanpatil.dev`, and its later fixes as `0.8.x`;
-  Stage 8 ships `1.0.0`, with a `Release-As: 1.0.0` commit footer.
+  Stage 8 ships `0.9.0`, and Stage 9 ships `1.0.0` with a `Release-As: 1.0.0` commit footer.
 - Production only changes when a release PR is merged. That merge is the promotion step.
 
 ### Dependencies and security
@@ -718,11 +723,16 @@ Full accessibility audit, performance pass, cross-browser check (Chrome, Firefox
 final content review together, docs pass, the launch items. `0.8.0` ships right
 after the move to `sohanpatil.dev`; the audits' fixes and the sign-off ship as `0.8.x`.
 
-### Stage 8: UI refresh → v1.0.0
+### Stage 8: UI refresh → v0.9.0
 The cluster becomes a harbor at dusk that fills the screen ([ADR 0014](adr/0014-the-harbor-is-the-design.md),
 [design](plans/stage-8-design.md), [plan](plans/stage-8.md)): islands are nodes, containers are pods, a lighthouse
 island is the control plane, and the details and the terminal fold away. No feature changes. Sections 4, 5, 7, and 9
-describe the site as it is now; each task updates its own part as it ships. Nothing is released until `1.0.0`.
+describe the site as it is now; each task updates its own part as it ships. Nothing is released until `0.9.0`.
+
+### Stage 9: 1.0.0 readiness → v1.0.0
+No new features. I use the site and collect feedback, try it on real devices, fix or accept the known issues, catch up
+on maintenance (Dependabot alerts, dependencies, config leftovers), decide on visual regression tests, and read
+everything one last time. Its plan and issues come after Stage 8.
 
 ### Later stages ([ADR 0002](adr/0002-design-direction-tool-and-game.md))
 Each ships behind a feature flag, off in production until approved. The old "3D cluster view" stage
@@ -730,10 +740,10 @@ is gone: [ADR 0005](adr/0005-3d-cluster-one-screen.md) moved it into Stages 4 to
 rules still hold (plain three.js, lazy-loaded, WebGL detection with automatic 2D fallback, low-poly
 instanced meshes, render on demand, a capped pixel ratio, paused when hidden).
 
-### Stage 9: Missions → v1.1.0
+### Stage 10: Missions → v1.1.0
 A guided tour ("Take the 60-second tour"), visitor rank (Intern to Cluster Admin), and XP.
 
-### Stage 10: Incidents → v1.2.0
+### Stage 11: Incidents → v1.2.0
 A timed incident mini-game (best time stored locally), a hidden namespace (the control plane itself is visible from Stage 4), and optional sound
 effects (off by default).
 
@@ -741,6 +751,10 @@ effects (off by default).
 
 ## Changelog
 
+- **2026-12-16** (Stage 8 Task 2, #304): the scene fills the desk screen, and the details and the terminal output
+  float over it and start folded. Changed the layouts in section 4 and the terminal behavior in section 7.
+- **2026-12-16**: Stage 8 ships `0.9.0`, not `1.0.0`. A new Stage 9 (1.0.0 readiness, no new features) ships `1.0.0`,
+  so Missions is Stage 10 and Incidents Stage 11. Visual regression tests are decided in Stage 9.
 - **2026-12-16** ([ADR 0014](adr/0014-the-harbor-is-the-design.md)): the harbor concept is the design for Stage 8.
   Changed Stage 8 in section 11; the other sections follow with the tasks.
 - **2026-12-16** (Stage 7 docs pass, #268): the README is short (about 120 lines at most), and manual setup moved
@@ -763,5 +777,3 @@ effects (off by default).
   concept), section 8 (the concept's game commands), section 9 (the concept's boot), the phone and
   responsive rules in section 4 (the concept's stack replaces plain-first phones and the bottom sheet),
   and the Stage 4 to 6 scope in section 11.
-- **2026-12-16** ([ADR 0014](adr/0014-the-harbor-is-the-design.md)): the harbor concept became the design. Section 5
-  has its palette and color rules. Sections 4, 7, and 9 follow with the Stage 8 tasks that change them.

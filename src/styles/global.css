@@ -136,6 +136,38 @@
     body[data-shell='fill'] > footer {
       display: none;
     }
+
+    /* How much of the scene's right side the open details card covers, its margin and a gap included. */
+    main:has([data-details]:not([hidden])) {
+      --details-cover: calc(var(--details) + 2.25rem);
+    }
+  }
+
+  /* Printed, or without JavaScript, nothing can unfold the folded cards, so they show. `!important` in this
+     layer, where Tailwind hides `[hidden]` the same way. */
+  @media print {
+    [data-fold][hidden] {
+      display: flex !important;
+    }
+  }
+
+  @media (scripting: none) {
+    [data-fold][hidden] {
+      display: flex !important;
+
+      @variant phone {
+        display: none !important;
+      }
+    }
+
+    main {
+      --details-cover: calc(var(--details) + 2.25rem);
+    }
+
+    /* No pager either, so a long view scrolls. */
+    [data-testid='panel-pages'] {
+      overflow-y: auto !important;
+    }
   }
 
   html {
@@ -295,7 +327,7 @@
 }
 
 /* The terminal output's type on the one-screen layout: the concept's mono 12.5px/1.6, so a line is
-   20px and the 120px box holds five lines and the paging line (inventory §8). Here, after Tailwind's
+   20px and the 124px box holds five lines and the paging line (inventory §8). Here, after Tailwind's
    utilities, so it wins over the result views' own text-sm. */
 @layer utilities {
   @variant desk {

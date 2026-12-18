@@ -110,6 +110,8 @@
 
   /* Layout */
   --topbar-h: 3.5rem;
+  /* The details card's width on the desk (420px from 1800px wide, below). */
+  --details: 23.25rem;
   --jumpbar-h: 3.25rem;
   /* The cluster dashboard (and its top bar and footer) grows to this; text pages stay narrower. */
   --shell-wide: 120rem;
@@ -151,4 +153,10 @@
   --scene-room-wall: #3a6170;
   --scene-events: #a9bfc6;
   --scene-lock: #e6e0ff;
+}
+
+@media (min-width: 112.5rem) {
+  :root {
+    --details: 26.25rem;
+  }
 }

@@ -8,7 +8,7 @@ import { scaleSteps } from '@/lib/game/steps';
 
 import { $game, $gameRoute, $liveSnapshot, play, resetGame, sequenceDone } from './game';
 import { $reducedMotion } from './motion';
-import { $panel } from './panel';
+import { $panel, $panelOpen } from './panel';
 import { $selection } from './selection';
 import { $snapshot } from './snapshot-loader';
 import { $terminal } from './terminal';
@@ -152,9 +152,23 @@ describe('play', () => {
       ],
       7,
     );
+    $panelOpen.set(false);
     await vi.advanceTimersByTimeAsync(100);
     await done;
     expect($panel.get()).toEqual({ target: node, id: 7 });
+    expect($panelOpen.get()).toBe(true);
+  });
+
+  it('leaves a closed window closed on phones when a select step sets its panel', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    vi.stubGlobal('window', { matchMedia });
+    $panelOpen.set(false);
+    await play([{ kind: 'select', selection: { kind: 'node', name: 'northeastern' } }], 7);
+    expect($panelOpen.get()).toBe(false);
   });
 
   it('skips a late select step once another run opened a panel, with nothing selected', async () => {
@@ -329,5 +343,23 @@ describe('$liveSnapshot', () => {
   it('is undefined before the snapshot loads', () => {
     $snapshot.set({ status: 'loading' });
     expect($liveSnapshot.get()).toBeUndefined();
+  });
+});
+
+describe('play when a step fails', () => {
+  afterEach(() => {
+    resetGame();
+    vi.restoreAllMocks();
+  });
+
+  it('reports the error instead of swallowing it, and still resolves', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const boom = new Error('a listener broke');
+    const stop = $game.listen(() => {
+      throw boom;
+    });
+    await expect(play([{ kind: 'phase', slug: 'asktrace', phase: 'Terminating' }])).resolves.toBeUndefined();
+    stop();
+    expect(error).toHaveBeenCalledWith(boom);
   });
 });

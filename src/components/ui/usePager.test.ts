@@ -3,6 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { pageBreaks } from './usePager';
 
 describe('pageBreaks', () => {
+  // A pod's container view at 1280x800: the last row's buttons have a hit area past their edge.
+  it("doesn't turn a page for the few pixels a hit area reaches past the last block", () => {
+    const blocks = [
+      { top: 0, bottom: 206 },
+      { top: 215, bottom: 251 },
+    ];
+    expect(pageBreaks(blocks, 251, 255, 21)).toEqual([0]);
+  });
+
   it('starts a page at the block that crosses the bottom edge', () => {
     const blocks = [
       { top: 0, bottom: 60 },

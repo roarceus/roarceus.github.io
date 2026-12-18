@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { SNAPSHOT } from '@/lib/commands/fixtures';
-import { $panelOpen, closePanel } from '@/lib/state/panel';
+import { $panelOpen, closePanel, hideDetails } from '@/lib/state/panel';
 import { clearTerminal, printToTerminal, runCommand, setRunContext } from '@/lib/state/run';
 import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
@@ -124,6 +124,33 @@ describe('startDeepLinks', () => {
     await settle();
     closePanel();
     expect(location.search).toBe('?x=1');
+  });
+
+  it('keeps ?run= when the details only fold, and drops it once the selection goes', async () => {
+    open(`${PATH}?run=kubectl+describe+pod+asktrace`);
+    await settle();
+    hideDetails();
+    expect(run()).toBe('kubectl describe pod asktrace');
+    closePanel();
+    expect(run()).toBeNull();
+  });
+
+  it('keeps the URL of the view Back returns to, the about view included', async () => {
+    open(PATH);
+    await runCommand('kubectl describe pod asktrace', 'link');
+    hideDetails();
+    history.replaceState(null, '', `${PATH}?run=kubectl+cluster-info`);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    await settle();
+    expect(run()).toBe('kubectl cluster-info');
+  });
+
+  it('drops ?run= on clear when only the terminal showed the run', async () => {
+    open(`${PATH}?run=kubectl+version`);
+    await settle();
+    expect(run()).toBe('kubectl version');
+    clearTerminal();
+    expect(run()).toBeNull();
   });
 
   it('stops following runs once stopped', async () => {

@@ -16,6 +16,9 @@
   false; use the draw's second argument (hidden since the last frame) instead.
 - **Room:** `lib/scene/room.ts` serves both maps; `__scene3d.room()` says when 3D shows it; the 2D map
   sets `data-inside` and swaps its viewBox for the room's.
+- **Cards (#304):** `insets.ts` says what the open cards leave free. Scene3D reads every `[data-details]` and
+  `[data-dock]`, so a new floating card needs one of those. A card that folds alone only slides the picture;
+  a command's glide is worked out again on the next frame (`due`, `refit`), once React has drawn the cards.
 - **Scene:** OrbitControls ends a press after our click handler, so `onPick` ends the drag itself.
 - Inside a pod only the room moves the camera: anything that glides it checks `inside` first. Leaving puts it just
   over the pod, so something must glide on from there: the selection, or home when nothing is selected (#293).
@@ -24,3 +27,8 @@
 - A tab that runs no animation frames (hidden or in the background) never draws 3D, so the map shows
   when the 6 s hold ends; 3D takes over once the tab is shown. This was #189 (not a bug). A background
   tab can flash the map for a moment when shown; a loading-state idea for 5c if wanted.
+- **Frames (#304):** the loop (`scene3d/loop.ts`) draws a frame anyway when the browser hasn't called back
+  in 500 ms (CI's WebKit can drop one, which froze the scene mid-motion), and stops for good on `pageswap`
+  so the view transition gets a quick snapshot. The card sizes arrive after the refit frame, so a glide that
+  ran before them waits in `late` and is worked out again from where it began. A slow scene draws fewer
+  pixels (`sharpness` in `fps.ts`). A double click uses the browser's click count where it gives one.

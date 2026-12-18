@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { DESK_QUERY } from '@/components/ui/useDesk';
 import { $panel, $panelOpen } from '@/lib/state/panel';
 import { $sceneFilter } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
 import { $terminal } from '@/lib/state/terminal';
+import { DESK_QUERY } from '@/lib/utils/screen';
 
 import { startSceneKeys } from './scene-keys';
 

@@ -3,9 +3,10 @@ import { atom, computed } from 'nanostores';
 import type { PanelTarget, Selection, Step } from '@/lib/commands/types';
 import { emptyGame, withGame, type GamePod, type GameState } from '@/lib/game/overlay';
 import type { Route } from '@/lib/scene/route';
+import { onDesk } from '@/lib/utils/screen';
 
 import { $reducedMotion } from './motion';
-import { $panel } from './panel';
+import { $panel, $panelOpen } from './panel';
 import { $selection } from './selection';
 import { $snapshot } from './snapshot-loader';
 import {
@@ -148,6 +149,8 @@ async function sequence(steps: readonly Step[], started: number, entry?: number)
         // opened a first step's, so that one keeps its entry.
         if (entry !== undefined && step.selection && !same($panel.get()?.target, step.selection)) {
           $panel.set({ target: step.selection, id: entry });
+          // A window closed on a phone stays closed, over the map the visitor went back to.
+          if (onDesk()) $panelOpen.set(true);
         }
         panel = $panel.get();
         $selection.set(step.selection);
@@ -164,7 +167,10 @@ async function sequence(steps: readonly Step[], started: number, entry?: number)
  * terminal entry of the command that started it, which a panel its select steps open belongs to.
  */
 export function play(steps: readonly Step[], entry?: number): Promise<void> {
-  const run = sequence(steps, generation, entry).catch(() => undefined);
+  // A step that throws (a listener that broke) ends the sequence; said out loud, never swallowed.
+  const run = sequence(steps, generation, entry).catch((error: unknown) => {
+    console.error(error);
+  });
   playing.add(run);
   void run.finally(() => playing.delete(run));
   return run;

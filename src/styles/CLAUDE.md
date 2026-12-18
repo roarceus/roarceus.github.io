@@ -2,6 +2,8 @@
 
 - Chromium skips a page transition whose opt-in is only in an external stylesheet (into `/plain/`), so
   the opt-in is a hashed inline style (ADR 0010).
+- Tailwind hides `[hidden]` with `!important` in the base layer, so a rule that shows it (print, no JavaScript)
+  must be `!important` in that layer too. `tokens.css` is unlayered, so a token set again in a layer loses.
 - An opacity fade running on `/` as a page transition captures it stalled CI's WebKit (#208): in-page
   fades need the islands' `data-motion` (set on hydration), so the first paint never animates.
 - Use `max-w-reading` (41em) for text columns, not Tailwind's `max-w-prose`: that is 65ch, and `ch` changes

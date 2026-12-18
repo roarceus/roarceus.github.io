@@ -4,6 +4,7 @@ import {
   expectNoSeriousA11yViolations,
   finishLoading,
   MIN_TARGET,
+  unfold,
 } from '../support/checks';
 import { expect, test } from '../support/fixtures';
 
@@ -39,8 +40,9 @@ test.describe('cluster dashboard @dashboard', () => {
     await page.goto('./');
   });
 
-  test('shows the stage, details, and terminal side by side', async ({ page }) => {
+  test('fills the page with the stage and floats both cards over it', async ({ page }) => {
     skipPhones(page);
+    await unfold(page, 'details', 'terminal');
     const stage = page.getByRole('region', { name: 'Cluster map' });
     const details = page.getByRole('region', { name: 'Details' });
     const terminal = page.getByRole('region', { name: 'Terminal' });
@@ -51,11 +53,55 @@ test.describe('cluster dashboard @dashboard', () => {
 
     const s = await stage.boundingBox();
     const d = await details.boundingBox();
-    expect(d?.x ?? 0).toBeGreaterThanOrEqual((s?.x ?? 0) + (s?.width ?? 0) - 1);
+    const t = await terminal.boundingBox();
+    expect(s?.width).toBe(width(page));
+    expect((s?.y ?? 0) + (s?.height ?? 0)).toBeGreaterThanOrEqual((t?.y ?? 0) + (t?.height ?? 0));
+    expect((d?.y ?? 0) + (d?.height ?? 0), 'the cards never overlap').toBeLessThanOrEqual(t?.y ?? 0);
+  });
+
+  test('folds and unfolds each card from the keyboard, and keeps focus (#304)', async ({ page }) => {
+    skipPhones(page);
+    for (const [show, hide, region] of [
+      ['Show details', 'Hide', page.getByRole('region', { name: 'Details' })],
+      ['Show terminal', 'Hide terminal', page.getByRole('log', { name: 'Terminal output' })],
+    ] as const) {
+      const showButton = page.getByRole('button', { name: show, exact: true });
+      const hideButton = page.getByRole('button', { name: hide, exact: true });
+      await expect(showButton).toHaveAttribute('aria-expanded', 'false');
+      await expect(region).toBeHidden();
+      await showButton.press('Enter');
+      await expect(region).toBeVisible();
+      await expect(hideButton).toBeFocused();
+      await expect(hideButton).toHaveAttribute('aria-expanded', 'true');
+      await hideButton.press('Enter');
+      await expect(region).toBeHidden();
+      await expect(showButton).toBeFocused();
+    }
+  });
+
+  test('keeps the selection when the details fold, and opens them again on the next run', async ({
+    page,
+  }) => {
+    skipPhones(page);
+    await expectHydrated(page);
+    const pod = page.locator('[data-object="pod:asktrace"]:visible');
+    const details = page.getByRole('region', { name: 'Details' });
+    await pod.click();
+    await expect(details.getByText('describe pod/asktrace')).toBeVisible();
+    // A click on the map opens the details alone.
+    await expect(page.getByRole('log', { name: 'Terminal output' })).toBeHidden();
+    await details.getByRole('button', { name: 'Hide', exact: true }).click();
+    await expect(details).toBeHidden();
+    await expect(pod).toHaveAttribute('aria-current', 'true');
+    await expect(page).toHaveURL(/run=/);
+    // The selected pod's box holds its floating label too, so click the pod itself.
+    await pod.locator('.shape').click();
+    await expect(details.getByText('describe pod/asktrace')).toBeVisible();
   });
 
   test('shows the open to work status in the about panel only', async ({ page }) => {
     skipPhones(page);
+    await unfold(page, 'details');
     // The name in the top bar has no status pill, as in the concept (gap audit §8).
     await expect(page.getByText('Open to work', { exact: true }).filter({ visible: true })).toHaveCount(1);
     const details = page.getByRole('region', { name: 'Details' });
@@ -100,6 +146,7 @@ test.describe('cluster dashboard @dashboard', () => {
     await expect(page.getByRole('textbox', { name: 'Command' })).toBeVisible();
     const pod = stage.locator('[data-object="pod:asktrace"]:visible');
     await pod.click();
+    await unfold(page, 'terminal');
     await expect(page.getByRole('log', { name: 'Terminal output' })).toContainText(
       'kubectl describe pod asktrace',
     );
@@ -120,6 +167,7 @@ test.describe('cluster dashboard @dashboard', () => {
 
   test('opens the details on the about panel (cluster-info), location included', async ({ page }) => {
     skipPhones(page);
+    await unfold(page, 'details');
     const details = page.getByRole('region', { name: 'Details' });
     await expect(details.getByText('cluster-info', { exact: true })).toBeVisible();
     await expect(details.getByRole('heading', { name: 'Sohan Patil', exact: true })).toBeVisible();
@@ -154,8 +202,10 @@ test.describe('cluster dashboard @dashboard', () => {
       await expect(node).toHaveAttribute('aria-current', 'true');
       await input.fill(command);
       await input.press('Enter');
-      await expect(details.getByRole('heading', { name: 'Sohan Patil', exact: true })).toBeVisible();
       await expect(stage.locator('[data-object][aria-current]')).toHaveCount(0);
+      // `clear` folds the details (the start's way); they come back on the about view.
+      if (command === 'clear') await unfold(page, 'details');
+      await expect(details.getByRole('heading', { name: 'Sohan Patil', exact: true })).toBeVisible();
     });
   }
 
@@ -180,6 +230,7 @@ test.describe('cluster dashboard @dashboard', () => {
 
   test('prints kubectl cluster-info in the terminal with clickable chips', async ({ page }) => {
     skipPhones(page);
+    await unfold(page, 'terminal');
     const terminal = page.getByRole('region', { name: 'Terminal' });
     await expect(terminal.getByText('$ kubectl cluster-info').filter({ visible: true })).toBeVisible();
     await expect(
@@ -312,9 +363,9 @@ test.describe('cluster dashboard width @dashboard', () => {
       expect(Math.abs(header.width - main.width), 'top bar width').toBeLessThanOrEqual(1);
       // No status line under the panel (gap audit §8.2): the version is in the top bar.
       await expect(page.locator('[data-status-line]')).toHaveCount(0);
+      await unfold(page, 'details');
       const details = await page.getByRole('region', { name: 'Details' }).boundingBox();
-
-      expect(details?.width ?? 0).toBeLessThanOrEqual(viewport.width >= 1280 ? 26 * 16 + 1 : 20 * 16 + 1);
+      expect(details?.width).toBe(viewport.width >= 1800 ? 420 : 372);
       await expectNoHorizontalOverflow(page);
     });
   }
@@ -334,6 +385,22 @@ test.describe('cluster dashboard without JavaScript @dashboard', () => {
     expect(await href('component:etcd-control-plane')).toMatch(/\/plain\/$/);
     await stage.locator('[data-object="pod:asktrace"]:visible').click();
     await expect(page).toHaveURL(/\/projects\/asktrace\/$/);
+  });
+
+  test('shows both cards, the whole about view in reach (#304)', async ({ page }) => {
+    skipPhones(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('./');
+    await expect(page.getByRole('log', { name: 'Terminal output' })).toBeVisible();
+    const details = page.getByRole('region', { name: 'Details' });
+    const last = details.getByText(/^Nodes are places I worked and studied/);
+    await last.scrollIntoViewIfNeeded();
+    const line = await last.boundingBox();
+    const card = await details.boundingBox();
+    expect((line?.y ?? 0) + (line?.height ?? 0)).toBeLessThanOrEqual((card?.y ?? 0) + (card?.height ?? 0));
+    // A visitor has to be able to scroll to it: without a pager, a clipped box would hide the rest.
+    const box = page.getByTestId('panel-pages');
+    expect(await box.evaluate((el) => getComputedStyle(el).overflowY)).toBe('auto');
   });
 });
 
@@ -606,7 +673,7 @@ test.describe('one-screen desktop @dashboard', () => {
   async function tabStops(page: Page): Promise<string[]> {
     const names: string[] = [];
     await page.getByRole('link', { name: 'Skip to content' }).focus();
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 80; i++) {
       await page.keyboard.press('Tab');
       names.push(await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? ''));
     }
@@ -638,15 +705,23 @@ test.describe('one-screen desktop @dashboard', () => {
       expect(await pageScrolls(page)).toBe(false);
       await expect(page.getByRole('region', { name: 'Cluster map' })).toBeInViewport({ ratio: 1 });
       await expect(input).toBeInViewport({ ratio: 1 });
-      await expect(page.getByRole('region', { name: 'Details' })).toBeInViewport({ ratio: 1 });
       await expect(page.locator('body > footer')).toBeHidden();
+      await expectNoSeriousA11yViolations(page);
+      await unfold(page, 'details', 'terminal');
+      await expect(page.getByRole('region', { name: 'Details' })).toBeVisible();
+      // With both cards open, a window under 700px may scroll instead of squeezing them.
+      if (viewport.height >= 650) {
+        expect(await pageScrolls(page)).toBe(false);
+        await expect(page.getByRole('region', { name: 'Details' })).toBeInViewport({ ratio: 1 });
+        await expect(page.getByRole('region', { name: 'Terminal' })).toBeInViewport({ ratio: 1 });
+      }
       await expectNoHorizontalOverflow(page);
       await expectNoSeriousA11yViolations(page);
     });
   }
 
-  // The seamless desk layout (#141, the concept's frame): the title bar, scene, panel, and terminal form
-  // one full-bleed grid split by 1px lines, with no gaps, no rounded corners, and no outer padding.
+  // The harbor's desk layout (#304, ADR 0014): the scene fills everything under the title bar, and the
+  // details and the terminal float over it as cards, 24px from the window's sides and never on each other.
   for (const viewport of [
     { width: 900, height: 700 },
     { width: 1024, height: 700 },
@@ -655,10 +730,11 @@ test.describe('one-screen desktop @dashboard', () => {
     { width: 1920, height: 1080 },
     { width: 2560, height: 1440 },
   ]) {
-    test(`forms one seamless grid at ${String(viewport.width)}x${String(viewport.height)}`, async ({
+    test(`floats the cards over a full-window scene at ${String(viewport.width)}x${String(viewport.height)}`, async ({
       page,
     }) => {
       const input = await open(page, viewport);
+      await unfold(page, 'details', 'terminal');
       const box = async (locator: Locator) => {
         const b = await locator.boundingBox();
         expect(b, 'pane is laid out').not.toBeNull();
@@ -679,47 +755,32 @@ test.describe('one-screen desktop @dashboard', () => {
       const terminalRegion = page.getByRole('region', { name: 'Terminal' });
       const top = await box(page.locator('body > header'));
       const stage = await box(stageRegion);
-      const column = await box(page.locator('[data-panel-column]'));
       const details = await box(page.getByRole('region', { name: 'Details' }));
       const terminal = await box(terminalRegion);
       const { width, height } = viewport;
 
-      // The concept's grid (inventory §8): the scene beside a 360px panel, then the terminal full width
-      // down to the window's foot.
       near(stage.left, 0, 'scene left');
       near(stage.top, top.bottom, 'scene under the top bar');
-      near(stage.right, column.left, 'scene meets the panel');
-      near(column.top, top.bottom, 'panel column under the top bar');
-      near(column.right, width, 'panel column right');
-      near(column.right - column.left, 360, 'panel column width');
-      near(column.bottom, terminal.top, 'panel column ends at the terminal');
-      near(stage.bottom, terminal.top, 'terminal under the scene');
-      near(terminal.left, 0, 'terminal left');
-      near(terminal.right, width, 'terminal right');
-      near(terminal.bottom, height, 'terminal at the bottom');
-      near(details.left, column.left, 'details fill the column (left)');
-      near(details.right, column.right, 'details fill the column (right)');
+      near(stage.right, width, 'scene right');
+      near(stage.bottom, height, 'scene down to the foot');
+      near(terminal.left, 24, 'terminal left');
+      near(terminal.right, width - 24, 'terminal right');
+      near(terminal.bottom, height - 18, 'terminal near the foot');
+      near(details.top, top.bottom + 36, 'details near the top');
+      near(details.right, width - 24, 'details right');
+      near(details.right - details.left, width >= 1800 ? 420 : 372, 'details width');
+      expect(details.bottom, 'details end above the terminal').toBeLessThan(terminal.top);
 
-      // Square panes split by single lines in the border token.
-      for (const pane of [stageRegion, terminalRegion, page.getByRole('region', { name: 'Details' })])
-        expect(await pane.evaluate((el) => getComputedStyle(el).borderRadius)).toBe('0px');
-      const lines = await page.evaluate(() => {
-        const css = (selector: string) => {
-          const el = document.querySelector(selector);
-          return el ? getComputedStyle(el) : undefined;
-        };
-        const border = css('body > header')?.borderBottomColor;
-        return {
-          border,
-          column: [css('[data-panel-column]')?.borderLeftWidth, css('[data-panel-column]')?.borderLeftColor],
-          terminal: [
-            css('section[aria-label="Terminal"]')?.borderTopWidth,
-            css('section[aria-label="Terminal"]')?.borderTopColor,
-          ],
-        };
-      });
-      for (const name of ['column', 'terminal'] as const)
-        expect(lines[name], `${name} line`).toEqual(['1px', lines.border]);
+      // Both cards share one look: the same 1px line, corners, and see-through background.
+      const look = (pane: Locator) =>
+        pane.evaluate((el) => {
+          const { borderTopWidth, borderTopColor, borderRadius, backgroundColor } = getComputedStyle(el);
+          return { borderTopWidth, borderTopColor, borderRadius, backgroundColor };
+        });
+      const card = await look(terminalRegion);
+      expect(card.borderTopWidth).toBe('1px');
+      expect(Number.parseFloat(card.borderRadius), 'rounded corners').toBeGreaterThan(0);
+      expect(await look(page.getByRole('region', { name: 'Details' }))).toEqual(card);
 
       // The name and role sit in the top bar, as in the concept: one h1, one row, no status pill, and
       // the role at every desk width (it ends in an ellipsis when short of room).
@@ -745,22 +806,22 @@ test.describe('one-screen desktop @dashboard', () => {
     });
   }
 
-  // The concept's proportions (#147): the panel beside the scene and the terminal full width under
-  // both. The scene and panel share the height the 57px top bar and the terminal leave.
+  // The concept's proportions (#304): a ?run= link opens the details alone, over a scene that fills the
+  // window, with room for one pod above the prompt and the chips.
   for (const [viewport, min] of [
     [
       { width: 1024, height: 700 },
-      // Two rows of 44px chips (#149); the concept's scene is 362px here, with 40px chips.
-      { stage: 340, panel: 340, pages: 2 },
+      // Three rows of chips until they show their names only (#305).
+      { panel: 310, pages: 2 },
     ],
     [
       { width: 1280, height: 800 },
       // Two rows of chips since `Step inside a pod` (#106), as the concept's ten make.
-      { stage: 440, panel: 440, pages: 2 },
+      { panel: 400, pages: 1 },
     ],
     [
       { width: 1920, height: 1080 },
-      { stage: 770, panel: 720, pages: 1 },
+      { panel: 380, pages: 1 },
     ],
   ] as const) {
     test(`gives the scene and the panel room at ${String(viewport.width)}x${String(viewport.height)}`, async ({
@@ -774,12 +835,10 @@ test.describe('one-screen desktop @dashboard', () => {
       const stage = await page.getByRole('region', { name: 'Cluster map' }).boundingBox();
       const panel = await details.boundingBox();
       const terminal = await page.getByRole('region', { name: 'Terminal' }).boundingBox();
-      expect(stage?.height ?? 0, 'scene height').toBeGreaterThanOrEqual(min.stage);
+      expect((stage?.y ?? 0) + (stage?.height ?? 0), 'scene down to the foot').toBe(viewport.height);
+      expect(stage?.width, 'scene width').toBe(viewport.width);
       expect(panel?.height ?? 0, 'panel height').toBeGreaterThanOrEqual(min.panel);
-      // The panel sits beside the scene, and the terminal under both, full width.
-      expect(panel?.x ?? 0).toBeGreaterThanOrEqual((stage?.x ?? 0) + (stage?.width ?? 0) - 1);
       expect(terminal?.y ?? 0).toBeGreaterThanOrEqual((panel?.y ?? 0) + (panel?.height ?? 0) - 1);
-      expect(terminal?.width ?? 0).toBeGreaterThanOrEqual(viewport.width - 1);
       const count = details.getByText(/^\d+ \/ \d+$/);
       const pages =
         (await count.count()) > 0 ? Number((/\/ (\d+)$/.exec(await count.innerText()) ?? [])[1]) : 1;
@@ -796,6 +855,7 @@ test.describe('one-screen desktop @dashboard', () => {
     browserName,
   }) => {
     const input = await open(page, { width: 1024, height: 700 });
+    // The typed commands open both cards.
     await fillOutput(page, input);
     const stops = await tabStops(page);
     // The terminal output and the detail panel page instead; the map draws to fit, so it never scrolls.
@@ -825,12 +885,13 @@ test.describe('one-screen desktop @dashboard', () => {
     await expect(list).toBeHidden();
   });
 
-  // The concept's ten chips make two rows at 1280 and 1024, as there.
+  // Two rows at 1280, as in the concept. At 1024 the card's margins can make it three, with Windows' fonts,
+  // until the buttons show their names only (#305).
   for (const [width, height, rows] of [
     [1280, 800, 2],
-    [1024, 700, 2],
+    [1024, 700, 3],
   ] as const) {
-    test(`lays the chips out in ${String(rows)} row(s) at ${String(width)}x${String(height)}`, async ({
+    test(`lays the chips out in at most ${String(rows)} rows at ${String(width)}x${String(height)}`, async ({
       page,
     }) => {
       await open(page, { width, height });
@@ -842,7 +903,8 @@ test.describe('one-screen desktop @dashboard', () => {
           return { y, height };
         }),
       );
-      expect(new Set(boxes.map((box) => box.y)).size).toBe(rows);
+      expect(new Set(boxes.map((box) => box.y)).size).toBeLessThanOrEqual(rows);
+      expect(new Set(boxes.map((box) => box.y)).size).toBeGreaterThanOrEqual(2);
       for (const box of boxes) expect(box.height).toBeCloseTo(44, 0);
     });
   }
@@ -860,8 +922,11 @@ test.describe('one-screen desktop @dashboard', () => {
     await expect(details.getByText(/^get pods -l skill=kafka/)).toBeVisible();
     await expect(page).toHaveURL(/run=/);
     await page.keyboard.press('Escape');
-    await expect(details.getByText('cluster-info', { exact: true })).toBeVisible();
+    // As in the concept, going home folds the details, which hold the about view again.
+    await expect(details).toBeHidden();
     await expect(page).not.toHaveURL(/run=/);
+    await unfold(page, 'details');
+    await expect(details.getByText('cluster-info', { exact: true })).toBeVisible();
     // Nothing ran: the terminal still shows the last command.
     await expect(page.getByText('$ kubectl get pods -l skill=kafka').filter({ visible: true })).toBeVisible();
   });
@@ -925,6 +990,7 @@ test.describe('one-screen desktop @dashboard', () => {
         const [scene, term] = await Promise.all([stage.boundingBox(), terminal.boundingBox()]);
         return { scene: scene?.height, terminal: term?.height };
       };
+      await unfold(page, 'details', 'terminal');
       const before = await size();
       for (const command of [
         'kubectl describe node capgemini',
@@ -957,9 +1023,9 @@ test.describe('one-screen desktop @dashboard', () => {
       const terminal = page.getByRole('region', { name: 'Terminal' });
       await expect(terminal.getByText(/^\$ /).filter({ visible: true })).toHaveCount(1);
       expect(await log.evaluate((el) => getComputedStyle(el).overflowY)).toBe('hidden');
-      // The concept's 120px box: five lines a page and the paging line last (inventory §8).
+      // The concept's 124px box: five lines a page and the paging line last (ADR 0014).
       const frame = await log.evaluate((el) => el.parentElement?.getBoundingClientRect().height);
-      expect(frame).toBe(120);
+      expect(frame).toBe(124);
       const more = page.getByText(/^-- more \(1\/\d+\) -- Space for next page$/);
       await expect(more).toBeVisible();
       const pages = Number((/\/(\d+)\)/.exec(await more.innerText()) ?? [])[1]);
@@ -990,7 +1056,7 @@ test.describe('one-screen desktop @dashboard', () => {
       // A tap on the paging line moves on too, for touch screens without a keyboard.
       await terminal.getByRole('button', { name: label(2) }).click();
       await expect(page.getByText(label(pages > 2 ? 3 : 1))).toBeVisible();
-      // The prompt row is the input alone, as in the concept.
+      // The prompt row has no pager buttons of its own.
       for (const name of ['Previous page', 'Next page', 'Collapse'])
         await expect(terminal.getByRole('button', { name, exact: true })).toHaveCount(0);
       expect(await pageScrolls(page)).toBe(false);
@@ -1021,6 +1087,7 @@ test.describe('one-screen desktop @dashboard', () => {
   }) => {
     const input = await open(page, { width: 1280, height: 800 });
     const log = page.getByRole('log', { name: 'Terminal output' });
+    await unfold(page, 'terminal');
     const font = (locator: Locator) =>
       locator.evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight]);
     expect(await font(log.getByText('$ kubectl cluster-info'))).toEqual(['12.5px', '20px']);
@@ -1055,9 +1122,11 @@ test.describe('one-screen desktop @dashboard', () => {
     const input = await open(page, { width: 1280, height: 420 });
     expect(await pageScrolls(page)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(560);
+    // Open cards make the page longer instead of squeezing each other.
+    await unfold(page, 'details', 'terminal');
     for (const name of ['Cluster map', 'Details', 'Terminal']) {
       const box = await page.getByRole('region', { name }).boundingBox();
-      expect(box?.height ?? 0, `${name} has room`).toBeGreaterThanOrEqual(200);
+      expect(box?.height ?? 0, `${name} has room`).toBeGreaterThanOrEqual(180);
     }
     await input.click();
     await expect(input).toBeInViewport({ ratio: 1 });
@@ -1070,6 +1139,10 @@ test.describe('one-screen desktop @dashboard', () => {
     // The one-screen layout is screen only: printed, the body flows instead of filling the window. (The
     // about view and terminal can fit in 800px, so whether the page scrolls says nothing here.)
     expect(await page.evaluate(() => getComputedStyle(document.body).display)).toBe('block');
+    // The cards are folded on screen, but paper can't unfold them: the about view and the output print.
+    const details = page.getByRole('region', { name: 'Details' });
+    await expect(details.getByRole('heading', { name: 'Sohan Patil', exact: true })).toBeVisible();
+    await expect(page.getByRole('log', { name: 'Terminal output' })).toBeVisible();
     await expect(page.locator('body > footer')).toBeVisible();
     for (const name of ['Cluster map', 'Details']) {
       const overflow = await page
@@ -1246,6 +1319,7 @@ test.describe('detail panel @dashboard', () => {
     test.skip(!test.info().project.name.endsWith('-1280'), 'runs in the 1280px project');
     await page.setViewportSize({ width: 1024, height: 700 });
     const details = await open(page);
+    await unfold(page, 'details');
     const box = page.getByTestId('panel-pages');
     expect(await box.evaluate((el) => getComputedStyle(el).overflowY)).toBe('hidden');
     expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
@@ -1280,6 +1354,7 @@ test.describe('deep links @dashboard', () => {
     await page.goto('./');
     await expect(page.getByRole('textbox', { name: 'Command' })).toBeVisible();
     const about = details(page).getByText('cluster-info', { exact: true });
+    await unfold(page, 'details');
     await expect(about).toBeVisible();
 
     const node = 'mastercontrol';
@@ -1298,8 +1373,11 @@ test.describe('deep links @dashboard', () => {
     await expect(details(page).getByText(`describe node/${node}`)).toBeVisible();
     expect(run(page)).toBe(`kubectl describe node ${node}`);
     await page.goBack();
-    await expect(about).toBeVisible();
+    // The start, where the details are folded.
+    await expect(details(page)).toBeHidden();
     expect(run(page)).toBeNull();
+    await unfold(page, 'details');
+    await expect(about).toBeVisible();
     expect(new URL(page.url()).pathname).toMatch(/\/$/);
 
     await page.goForward();
@@ -1318,6 +1396,8 @@ test.describe('deep links @dashboard', () => {
         await expect(details(page)).toBeHidden();
         return;
       }
+      await expect(details(page), 'nothing opens').toBeHidden();
+      await unfold(page, 'details', 'terminal');
       await expect(details(page).getByText('cluster-info', { exact: true })).toBeVisible();
       await expect(
         page

@@ -24,8 +24,12 @@ interface Point {
 }
 
 interface Handlers {
-  /** A click: the object's key, or undefined for empty ground, and where it was in the page. */
-  onPick: (key: string | undefined, at: Point) => void;
+  /**
+   * A click: the object's key, or undefined for empty ground, where it was in the page, and when it happened
+   * (the event's time: a page busy drawing handles a second click late, and it must still count as a double),
+   * and the browser's own count of clicks there (WebKit's; Chromium says 0, and the time decides).
+   */
+  onPick: (key: string | undefined, at: Point, when: number, count: number) => void;
   /** The object under the pointer changed. */
   onHover: (key: string | undefined) => void;
 }
@@ -47,6 +51,8 @@ interface PointerLike {
   clientY: number;
   button?: number;
   pointerId: number;
+  timeStamp?: number;
+  detail?: number;
 }
 
 /** Starts picking on `surface`; returns a function that stops it. */
@@ -107,7 +113,12 @@ export function startPicking(
     down = undefined;
     if (pointer.button !== 0) return;
     if (Math.hypot(pointer.clientX - start.x, pointer.clientY - start.y) > CLICK_SLOP) return;
-    onPick(keyAt(pointer), { x: pointer.clientX, y: pointer.clientY });
+    onPick(
+      keyAt(pointer),
+      { x: pointer.clientX, y: pointer.clientY },
+      pointer.timeStamp ?? performance.now(),
+      pointer.detail ?? 0,
+    );
   };
   const onMove = (event: Event) => {
     hover(keyAt(event as unknown as PointerLike));
@@ -153,14 +164,19 @@ const DOUBLE_MS = 350;
  * Says which object each click double-clicks, if any: the first click's, so a camera that glided after it
  * (the first click selects) still steps into what was clicked. A third click starts over.
  */
-export function doubleClicks(): (key: string | undefined, now: number, at: Point) => string | undefined {
+export function doubleClicks(): (
+  key: string | undefined,
+  now: number,
+  at: Point,
+  count?: number,
+) => string | undefined {
   let last: { key: string | undefined; now: number; at: Point } | undefined;
-  return (key, now, at) => {
+  return (key, now, at, count = 0) => {
     const first = last;
+    // The browser's own count, where it gives one, knows the visitor's double-click speed; else the time decides.
+    const soon = count > 0 ? count === 2 : now - (first?.now ?? -Infinity) < DOUBLE_MS;
     const double =
-      first?.key !== undefined &&
-      now - first.now < DOUBLE_MS &&
-      Math.hypot(at.x - first.at.x, at.y - first.at.y) <= CLICK_SLOP;
+      first?.key !== undefined && soon && Math.hypot(at.x - first.at.x, at.y - first.at.y) <= CLICK_SLOP;
     last = double ? undefined : { key, now, at };
     return double ? first.key : undefined;
   };

@@ -6,6 +6,7 @@ import type { CommandContext, CommandResult, Line } from '@/lib/commands/types';
 import { resetsBadges, seenKey } from '@/lib/game/badges';
 import { parse, type ParsedCommand } from '@/lib/parser/parse';
 import type { SceneRequest } from '@/lib/scene/packets';
+import { onDesk } from '@/lib/utils/screen';
 
 import { $liveSnapshot, GAME_VERBS, gameGeneration, play, sequenceDone } from './game';
 import { $panel, $panelOpen, closePanel } from './panel';
@@ -15,6 +16,7 @@ import { $selection } from './selection';
 import { $snapshot, snapshotSettled } from './snapshot-loader';
 import {
   $terminal,
+  $terminalOpen,
   announce,
   appendEntry as append,
   newEntryId,
@@ -73,7 +75,7 @@ let leaving: Promise<void> | undefined;
  * press while that `exit` waits in the queue would find no pod and print an error.
  */
 export function leavePod(): Promise<void> {
-  leaving ??= runCommand('exit', 'input').finally(() => {
+  leaving ??= runCommand('exit', 'link').finally(() => {
     leaving = undefined;
   });
   return leaving;
@@ -214,6 +216,10 @@ async function run(input: string, source: RunSource, leave: boolean): Promise<vo
     result: unlocked.length === 0 ? result : { ...result, after: [...(result.after ?? []), ...unlocked] },
     ...(unlocked.length > 0 && { unlocked }),
   };
+  // The terminal opens for what was typed, for text with no view, and for a game command, whose lines show
+  // nowhere else: no answer lands in a folded box. Phones have no terminal: their window shows every run.
+  if (source === 'input' || !effect || result.game) $terminalOpen.set(true);
+  if (effect || !onDesk()) $panelOpen.set(true);
   if (effect) {
     // The panel first: the scene reads it when the selection clears (`top skills` keeps the camera).
     $panel.set(effect.panel && { target: effect.panel, id: entry.id });
@@ -224,7 +230,6 @@ async function run(input: string, source: RunSource, leave: boolean): Promise<vo
   }
 
   append(entry);
-  $panelOpen.set(true);
   $terminal.setKey('announcement', summarize(entry));
   // An easter egg sends no packet (design §7).
   if (command && !result.egg) $lastRun.set({ id: entry.id, request: { command, result } });

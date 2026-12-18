@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 
-import type { Rect } from '@/lib/scene/declutter';
+import { freeArea, type Box, type FreeArea, type Insets } from '@/lib/scene/insets';
 import type { Arrangement, Vec3 } from '@/lib/scene/layout';
 import { ROOM, ROOM_VIEW } from '@/lib/scene/room';
 
@@ -8,20 +8,25 @@ import type { View } from './motion';
 
 /**
  * The concept's camera (inventory §4): its home view, limits, and how close a selection brings it. Two
- * differences: in a narrow box the home view pulls back until every node shows, and phones (ADR 0008) have
- * their own home view, which fills the small screen.
+ * differences: the home view is the closest one that shows every node in what the open cards leave free (ADR 0014),
+ * and phones (ADR 0008) look down more steeply on their two long columns.
  */
 const FOV = 38;
-const HOME = { position: new Vector3(-2, 27, 33), target: new Vector3(-2, 0, -2) };
-export const HOME_DISTANCE = HOME.position.distanceTo(HOME.target);
-/** How far from the box's edge the farthest point may reach, in normalized device coordinates. */
+/** The concept's home distance, which its lens, fog, and limits go with. */
+export const HOME_DISTANCE = Math.hypot(27, 35);
+/** How far out from the middle of the free area the farthest point may reach, as a share of its half. */
 const MARGIN = 0.95;
-/**
- * A phone's home view. How steeply it looks down: the concept's angle, or steeper on the two long columns. How
- * far out the farthest point may reach: less on a phone on its side, where the back row's names need the room.
- */
-const PHONE: Record<Arrangement, { pitch: number; margin: number }> = {
-  wide: { pitch: Math.atan2(27, 35), margin: 0.85 },
+/** How steeply a home view looks down, how far out its points may reach, and whether they stand on the right. */
+interface Look {
+  pitch: number;
+  margin: number;
+  right?: boolean;
+}
+/** The concept's angle. The names over the back row need some room. */
+const DESK: Look = { pitch: Math.atan2(27, 35), margin: 0.9 };
+/** On a phone on its side my name is at the top left, so the cluster stands on the right. */
+const PHONE: Record<Arrangement, Look> = {
+  wide: { pitch: DESK.pitch, margin: 0.85, right: true },
   upright: { pitch: (52 * Math.PI) / 180, margin: MARGIN },
 };
 /** The concept's far plane, at its home distance. */
@@ -36,17 +41,15 @@ export function setLens(camera: PerspectiveCamera, aspect: number, distance: num
   camera.updateProjectionMatrix();
 }
 
-type Home = View & { distance: number };
+export type Home = View & { distance: number };
 
-/**
- * A phone's home view: the closest one that shows every point. They're in the middle, or on a phone on its
- * side to the right, since my name is at the top left.
- */
-export function phoneHome(extent: readonly Vec3[], aspect: number, arrangement: Arrangement): Home {
-  const { pitch, margin } = PHONE[arrangement];
+/** The closest view that shows every point in the free area, with them in its middle (or on its right). */
+function fitHome(extent: readonly Vec3[], box: Box, insets: Insets, { pitch, margin, right }: Look): Home {
+  const free = freeArea(box, insets);
   const back = new Vector3(0, Math.sin(pitch), Math.cos(pitch));
   const up = new Vector3(0, back.z, -back.y);
-  const tanY = Math.tan((FOV * Math.PI) / 360) * margin;
+  // The lens covers the box's height. The free area, slid to its own middle, is a share of that.
+  const perPixel = (Math.tan((FOV * Math.PI) / 360) * margin) / box.height;
   const points = extent.map((point) => new Vector3(...point));
   // How far a point may be off the middle grows with its depth, so each side's farthest is what's left
   // after that: the camera is far enough back when both sides fit, and stands halfway between them.
@@ -55,56 +58,40 @@ export function phoneHome(extent: readonly Vec3[], aspect: number, arrangement: 
     const low = Math.min(...points.map((point) => point.dot(axis) - point.dot(back) * tan));
     return { high, middle: (high + low) / 2, depth: (high - low) / (2 * tan) };
   };
-  const across = along(new Vector3(1, 0, 0), tanY * aspect);
-  const upward = along(up, tanY);
+  const tanX = perPixel * free.width;
+  const across = along(new Vector3(1, 0, 0), tanX);
+  const upward = along(up, perPixel * free.height);
   const depth = Math.max(across.depth, upward.depth);
-  const x = arrangement === 'wide' ? across.high - depth * tanY * aspect : across.middle;
+  const x = right ? across.high - depth * tanX : across.middle;
   const position = new Vector3(x, 0, 0).addScaledVector(up, upward.middle).addScaledVector(back, depth);
   // The camera turns around the spot on the ground it looks at.
   const distance = position.y / back.y;
   return { position, target: position.clone().addScaledVector(back, -distance), distance };
 }
 
-/** The home view in a box of `aspect`, at least the concept's distance away. */
-export function homeView(extent: readonly Vec3[], aspect: number): Home {
-  const back = HOME.position.clone().sub(HOME.target).normalize();
-  const right = new Vector3().crossVectors(new Vector3(0, 1, 0), back).normalize();
-  const up = new Vector3().crossVectors(back, right);
-  const tanY = Math.tan((FOV * Math.PI) / 360) * MARGIN;
-  // What each point needs: its depth toward the camera plus the room its offset takes.
-  const needed = extent.map((point) => {
-    const at = new Vector3(...point).sub(HOME.target);
-    const reach = Math.max(Math.abs(at.dot(up)) / tanY, Math.abs(at.dot(right)) / (tanY * aspect));
-    return at.dot(back) + reach;
-  });
-  const distance = Math.max(HOME_DISTANCE, ...needed);
-  return {
-    position: HOME.target.clone().addScaledVector(back, distance),
-    target: HOME.target.clone(),
-    distance,
-  };
-}
+/** The desk's home view of a scene `box` with cards over it. */
+export const homeView = (extent: readonly Vec3[], box: Box, insets: Insets): Home =>
+  fitHome(extent, box, insets, DESK);
 
-/** Where in the picture the camera's target shows, as shares of its size from the middle. */
-export interface Shift {
-  x: number;
-  y: number;
-}
+/** A phone's home view. */
+export const phoneHome = (
+  extent: readonly Vec3[],
+  box: Box,
+  insets: Insets,
+  arrangement: Arrangement,
+): Home => fitHome(extent, box, insets, PHONE[arrangement]);
 
-/** The middle of what stays visible of the scene's box when a window (the phone's details) covers part of it. */
-export function clearMiddle(box: Rect, cover: Rect): Shift {
-  const none = { x: 0, y: 0 };
-  const bottom = box.top + box.height;
-  const right = box.left + box.width;
-  if (cover.left >= right || cover.top >= bottom || cover.width === 0) return none;
-  const left = Math.max(0, cover.left - box.left) / box.width;
-  const above = Math.max(0, cover.top - box.top) / box.height;
-  return left > above ? { x: (left - 1) / 2, y: 0 } : { x: 0, y: (above - 1) / 2 };
-}
-
-/** Slides the whole picture, so the camera still turns around its target while it shows off the middle. */
-export function shiftView(camera: PerspectiveCamera, { x, y }: Shift, width: number, height: number): void {
-  camera.setViewOffset(width, height, -x * width, -y * height, width, height);
+/**
+ * Slides the whole picture until what the camera looks at shows at (`cx`, `cy`), so the camera still turns
+ * around its target while it shows off the middle.
+ */
+export function shiftView(
+  camera: PerspectiveCamera,
+  { cx, cy }: Pick<FreeArea, 'cx' | 'cy'>,
+  box: Box,
+): void {
+  const { width, height } = box;
+  camera.setViewOffset(width, height, width / 2 - cx, height / 2 - cy, width, height);
 }
 
 /** The concept's OrbitControls limits; a home view further away than 60 stays in reach. */
@@ -120,16 +107,20 @@ const FOCUS_UPRIGHT = 26;
 /** The camera ends at least this share of the distance above the object. */
 const LEAST_RISE = 0.45;
 
-/** Where a glide to an object ends: looking at it from the camera's current angle. */
+/**
+ * Where a glide to an object ends: looking at it from the camera's current angle. `share` is how much of the
+ * box's height the cards leave free.
+ */
 export function focusView(
   position: Vector3,
   target: Vector3,
   object: Vector3,
   kind: string,
   arrangement: Arrangement = 'wide',
+  share = 1,
 ): View {
   const distance = arrangement === 'upright' ? FOCUS_UPRIGHT : (FOCUS[kind] ?? FOCUS_OBJECT);
-  return lookFrom(position, target, object, distance);
+  return lookFrom(position, target, object, distance / share);
 }
 
 /** Looking at `object` from `distance` away, along the camera's current angle, and never from too low. */
@@ -142,17 +133,18 @@ function lookFrom(position: Vector3, target: Vector3, object: Vector3, distance:
 
 /**
  * A step inside a pod (#191, the concept's dive): in close to the pod, then, in the room, back from just
- * over the container to the concept's view. In a box too narrow for that view it backs out further along
- * the same line, until the whole floor fits across.
+ * over the container to the concept's view. With cards over the scene, or in a box too narrow for that view, it
+ * backs out further along the same line, until the room fits the free `share` of the box.
  */
 export function roomViews(
   position: Vector3,
   target: Vector3,
   pod: Vector3,
   aspect: number,
+  share = { x: 1, y: 1 },
 ): { approach: View; from: View; to: View } {
   const look = new Vector3(...ROOM_VIEW.target);
-  const to = new Vector3(...ROOM_VIEW.to);
+  const to = new Vector3(...ROOM_VIEW.to).sub(look).divideScalar(share.y).add(look);
   const lens = new PerspectiveCamera();
   setLens(lens, aspect, HOME_DISTANCE);
   const fits = () => {
@@ -161,7 +153,7 @@ export function roomViews(
     lens.updateMatrixWorld();
     return Array.from({ length: 6 }, (_, i) => (i * Math.PI) / 3).every((angle) => {
       const corner = new Vector3(ROOM.radius * Math.sin(angle), 0, ROOM.radius * Math.cos(angle));
-      return Math.abs(corner.project(lens).x) <= MARGIN;
+      return Math.abs(corner.project(lens).x) <= MARGIN * share.x;
     });
   };
   const step = to.clone().sub(look).normalize().multiplyScalar(0.5);

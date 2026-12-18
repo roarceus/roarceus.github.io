@@ -1,7 +1,7 @@
-import { DESK_QUERY } from '@/components/ui/useDesk';
 import { $panelOpen, closePanel } from '@/lib/state/panel';
 import { escapeScene, leavePod } from '@/lib/state/run';
 import { $sceneFilter } from '@/lib/state/scene';
+import { onDesk } from '@/lib/utils/screen';
 
 /**
  * Esc on the dashboard (concept behavior inventory §4): clears the skill filter, else goes back to the
@@ -14,7 +14,7 @@ export function startSceneKeys(): () => void {
     if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.repeat) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     if (event.target instanceof Element && event.target.closest('form')) return;
-    if ($panelOpen.get() && !window.matchMedia(DESK_QUERY).matches) closePanel();
+    if ($panelOpen.get() && !onDesk()) closePanel();
     else escapeScene();
   };
   const onClick = (event: MouseEvent) => {

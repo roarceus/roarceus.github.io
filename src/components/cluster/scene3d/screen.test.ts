@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { DESK_QUERY, UPRIGHT_QUERY } from '@/components/ui/useDesk';
+import { UPRIGHT_QUERY } from '@/components/ui/useDesk';
+import { DESK_QUERY } from '@/lib/utils/screen';
 
 import { sceneScreen, watchScreen } from './screen';
 

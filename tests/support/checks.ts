@@ -9,6 +9,11 @@ export async function expectHydrated(page: Page): Promise<void> {
   await expect(page.getByLabel('Command', { exact: true })).toBeAttached();
 }
 
+/** Unfolds the desk's cards, which start folded (SPEC §4). Phones have neither. */
+export async function unfold(page: Page, ...cards: ('details' | 'terminal')[]): Promise<void> {
+  for (const card of cards) await page.getByRole('button', { name: `Show ${card}`, exact: true }).click();
+}
+
 /**
  * Call before leaving the dashboard for another page: WebKit reports the terminal's data file, cut off
  * mid-load, as a page error ("due to access control checks").

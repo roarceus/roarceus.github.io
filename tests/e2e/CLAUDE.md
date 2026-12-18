@@ -8,6 +8,9 @@
 - Game state (#241): `window.__game.set({ pods, replicas, waiting })` replaces the game's state (what it leaves
   out is empty) and `__game.state()` reads it, in the fixtures build only. Wait for the hook first: it
   comes with the island. Read phases from `data-phase`, the pill's `data-health`, and the terminal.
+- The desk's cards start folded (#304): `unfold(page, 'details', 'terminal')`. A typed command opens the terminal
+  and any view's details; a chip or a click opens the details only. `getByRole` skips what's folded, so read a
+  folded log with a CSS locator (`echo` in `scene3d.spec.ts`). Camera distances depend on the open cards.
 - Scope terminal text to `getByRole('log', { name: 'Terminal output' })`: the sr-only live region
   matches too. Playwright's `getByRole` matches substrings, so pass `exact: true`.
 - Call `finishLoading(page)` before leaving or reloading the dashboard. There are two 2D maps (wide and upright), so
@@ -99,3 +102,8 @@
 - CI's WebKit can skip laying out a second `setViewportSize`, so e2e resizes once per page and polls
   frame state (tests/e2e/CLAUDE.md).
 - Locally, WebKit's process rarely dies in no-JS tests (#176), and with 12 workers before a page opens (2 of 300, #292).
+- CI's WebKit draws 3D in software, and a full-window scene makes it slow (#304). There, don't step fake time
+  far at once (each fake frame is a real draw: let the rest run in real time), press links with Enter rather
+  than clicking (a click waits for frames), and click "nothing" at a spot clear of every object right then
+  (`emptySpot`), since the scene moves under a fixed spot. A WebKit dashboard job very rarely runs on a runner
+  so loaded that even axe times out; we leave that, and don't split the job for it (2026-12-17).
