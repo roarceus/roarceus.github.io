@@ -19,9 +19,20 @@ test.use({ webgl: false });
 /** Turns the details to their last page: a view's buttons close it (WebKit adds a page late, so re-read). */
 async function toLastPage(details: Locator) {
   const count = details.getByText(/^\d+ \/ \d+$/);
-  // The view may still be swapping in: re-read the count, which a view that fits has none of, each try.
+  const box = details.getByTestId('panel-pages');
+  // The view may still be swapping in: re-read the count each try. Only a view that fits has none: the pager
+  // comes a moment after the view, and a check in between took a view with two pages for one (#322).
   await expect(async () => {
-    if ((await count.count()) === 0) return;
+    if ((await count.count()) === 0) {
+      // Under a line over is a last button's hit area, which adds no page (usePager).
+      const fits = await box.evaluate(
+        (el) =>
+          el.clientHeight > 0 &&
+          el.scrollHeight - el.clientHeight < parseFloat(getComputedStyle(el).lineHeight),
+      );
+      expect(fits, 'the view fits on one page').toBe(true);
+      return;
+    }
     const [at, pages] = (await count.innerText({ timeout: 500 })).split(' / ');
     if (at !== pages) await details.getByRole('button', { name: 'Next', exact: true }).click();
     expect(at).toBe(pages);
@@ -741,6 +752,23 @@ test.describe('one-screen desktop @dashboard', () => {
       await expectNoSeriousA11yViolations(page);
     });
   }
+
+  test('the map keeps its height when it is laid out again (#322)', async ({ page }) => {
+    await open(page, { width: 1280, height: 800 });
+    await unfold(page, 'details', 'terminal');
+    // Hidden and shown, as when 3D takes over and falls back. WebKit then gave it half the window, and the
+    // jump raised a ResizeObserver error.
+    const heights = await page.locator('[data-cluster-map="wide"]').evaluate((map: SVGSVGElement) => {
+      const height = () => map.getBoundingClientRect().height;
+      const before = height();
+      map.style.display = 'none';
+      height();
+      map.style.display = '';
+      return { before, after: height() };
+    });
+    expect(heights.before).toBeGreaterThan(400);
+    expect(heights.after).toBe(heights.before);
+  });
 
   // The harbor's desk layout (#304, ADR 0014): the scene fills the window, and the header (#305), the details,
   // and the terminal float over it, the cards 24px from the window's sides and never on each other.

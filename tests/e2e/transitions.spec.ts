@@ -101,6 +101,11 @@ test.describe('leaving / while the 3D scene moves @dashboard', () => {
    */
   async function leave(page: Page) {
     await plainView(page).press('Enter');
+    await expectLeft(page);
+  }
+
+  /** The plain view works, has nothing left of the scene, and came with its transition. */
+  async function expectLeft(page: Page) {
     await expectWorkingPlainView(page);
     const left = await page.evaluate(() => ({
       canvases: document.querySelectorAll('canvas').length,
@@ -127,11 +132,20 @@ test.describe('leaving / while the 3D scene moves @dashboard', () => {
     // Describing a pod glides the camera to it (a node keeps the camera where it is).
     const input = page.getByRole('textbox', { name: 'Command' });
     await input.fill('kubectl describe pod asktrace');
+    // The page leaves by itself the moment the camera is on its way: a glide takes 900 ms, so checks from here
+    // could miss it between two of them (#322), or leave once it had landed.
+    const left = page.waitForURL(/\/plain\/$/);
+    await plainView(page).evaluate((link: HTMLElement) => {
+      const start = window.__scene3d?.camera?.().distance;
+      const timer = setInterval(() => {
+        if (!window.__scene3d?.gliding?.() || window.__scene3d.camera?.().distance === start) return;
+        clearInterval(timer);
+        link.click();
+      }, 10);
+    });
     await input.press('Enter');
-    await expect
-      .poll(() => page.evaluate(() => window.__scene3d?.gliding?.() ?? false), { intervals: [16] })
-      .toBe(true);
-    await leave(page);
+    await left;
+    await expectLeft(page);
   });
 });
 

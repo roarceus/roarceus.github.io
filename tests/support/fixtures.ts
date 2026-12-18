@@ -1,7 +1,23 @@
 import { test as base, expect } from '@playwright/test';
 
-/** Fixed clock so date-dependent output is deterministic (SPEC §10 Determinism). */
-const FIXED_NOW = new Date('2026-01-15T12:00:00Z');
+/** Fixed date so date-dependent output is deterministic (SPEC §10 Determinism). */
+const FIXED_NOW = Date.parse('2026-01-15T12:00:00Z');
+
+/**
+ * Stops `Date` at `now`, and nothing else. `page.clock.setFixedTime` also swaps `requestAnimationFrame` for a
+ * 16 ms timer, so the 3D scene drew 60 frames a second however few the browser could show: on CI's WebKit
+ * (software WebGL) they piled up until the page froze for 1 to 3 s at a time (#322). A test that installs
+ * `page.clock` itself keeps that clock's dates.
+ */
+function fixDate(now: number) {
+  if ('__pwClock' in globalThis) return;
+  globalThis.Date = new Proxy(Date, {
+    construct: (target, args, newTarget) =>
+      Reflect.construct(target, args.length > 0 ? args : [now], newTarget) as Date,
+    apply: (target) => new target(now).toString(),
+    get: (target, key, receiver): unknown => (key === 'now' ? () => now : Reflect.get(target, key, receiver)),
+  });
+}
 
 /** CSP console messages differ by engine; none of them is ever expected. */
 const CSP_CONSOLE = /Content[- ]Security[- ]Policy|Refused to (?:execute|load|apply|run)/i;
@@ -69,7 +85,7 @@ export const test = base.extend<{
           );
         });
       });
-      await page.clock.setFixedTime(FIXED_NOW);
+      await page.addInitScript(fixDate, FIXED_NOW);
 
       await use(errors);
 

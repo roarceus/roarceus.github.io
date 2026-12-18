@@ -122,7 +122,7 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
   aria-label="Nodes, pods, and the control plane"
   class:list={[
     // On desk it fills what the open cards leave free.
-    'cluster-map absolute inset-0 h-full w-full desk:row-start-1 desk:row-end-2 desk:w-[calc(100%-var(--details-cover,0px))]',
+    'cluster-map absolute inset-0 h-full w-full desk:w-[calc(100%-var(--details-cover,0px))]',
     arrangement === 'upright' ? 'hidden upright:block' : 'block upright:hidden',
   ]}
 >
@@ -384,6 +384,8 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
     --label: calc(11px * var(--u, 0.07));
     font-family: var(--font-mono);
     overflow: visible;
+    /* Its box in the scene slot takes no pointer. */
+    pointer-events: auto;
   }
   /* While 3D loads, the head script holds the map back (#185): the stage shows its ground, not a flash of
      the 2D map. The loader lets it show as soon as 3D draws or can't run. */

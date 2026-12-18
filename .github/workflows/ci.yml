@@ -187,7 +187,7 @@ jobs:
 
   # The dashboard specs, on the production build plus the test-only fixtures (ADR 0004, ADR 0009).
   e2e-dashboard:
-    name: e2e dashboard (${{ matrix.engine }})
+    name: e2e dashboard (${{ matrix.part }})
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -196,7 +196,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [chromium, firefox, webkit]
+        # WebKit draws 3D in software and takes the longest, most of it in webkit-1280, so it runs in three
+        # parts (#322). `--shard` over every project would put nearly all of it in the first half.
+        # `tests/static/ci-e2e.test.ts` checks that every project runs in one part.
+        include:
+          - { part: chromium, engine: chromium, args: --project=chromium-* }
+          - { part: firefox, engine: firefox, args: --project=firefox-* }
+          - { part: webkit-1280-1, engine: webkit, args: --project=webkit-1280 --shard=1/2 }
+          - { part: webkit-1280-2, engine: webkit, args: --project=webkit-1280 --shard=2/2 }
+          - { part: webkit-rest, engine: webkit, args: --project=webkit-1920 --project=webkit-i* }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -229,14 +237,19 @@ jobs:
       - name: Install ${{ matrix.engine }}
         run: pnpm exec playwright install --with-deps ${{ matrix.engine }}
       - name: Playwright + axe (dashboard)
-        run: pnpm exec playwright test tests/e2e --project="${{ matrix.engine }}-*" --grep @dashboard
+        # Split into an array, so the shell never expands the projects' `*`.
+        env:
+          ARGS: ${{ matrix.args }}
+        run: |
+          read -ra args <<< "$ARGS"
+          pnpm exec playwright test tests/e2e "${args[@]}" --grep @dashboard
 
       # Also when a flaky test passed on retry: only a failed first try leaves a trace (#292).
       - name: Upload report
         if: failure() || hashFiles('test-results/**/trace.zip') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-dashboard-${{ matrix.engine }}
+          name: playwright-report-dashboard-${{ matrix.part }}
           path: |
             playwright-report/
             test-results/

@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-17_
+_Last updated: 2026-12-18_
 
 ## Current stage
 
@@ -14,8 +14,8 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 
 ## Next steps
 
-1. Tasks 1 (colors, PR #318) and 2 (full-screen scene and folding cards, PR #320) are merged. Task 3, the
-   header, crumbs, buttons, and legend over the scene (#305), is in review on `feat/stage-8-floating-header`.
+1. Tasks 1 (colors, PR #318), 2 (full-screen scene and folding cards, PR #320), and 3 (the header, crumbs, buttons,
+   and legend over the scene, PR #321) are merged. Zero-flake CI (#322, PR #323) is in review.
    Next: Task 4 in the [plan](plans/stage-8.md).
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
@@ -32,7 +32,7 @@ only what applies everywhere goes below.
 
 - History, decisions, and retrospectives: each stage's plan in [`plans/`](plans/). Why: [`adr/`](adr/).
   Audits: [`audits/`](audits/). How-to: [`runbooks/`](runbooks/).
-- E2e conventions, browser quirks, and known flakes: `tests/e2e/CLAUDE.md`.
+- E2e conventions, browser quirks, and flakes: `tests/e2e/CLAUDE.md`.
 - Game: `src/lib/game/CLAUDE.md`. Commands: `src/lib/commands/CLAUDE.md`. Map and 3D scene:
   `src/components/cluster/CLAUDE.md`. Other components: `src/components/CLAUDE.md`. Fonts, fades, and
   transitions: `src/styles/CLAUDE.md`. Share cards: `src/lib/seo/CLAUDE.md`. Analytics and privacy copy:
@@ -52,8 +52,8 @@ only what applies everywhere goes below.
 - **Unit tests:** happy-dom's `innerText` includes hidden elements, so filter them by hand (#272). A
   `.test.ts` under `src/pages` needs a `_` prefix (else it's a route); the layout reads `getProfile`, so stub it
   (#220). Type-aware lint sees `.astro` imports as error types: cast to unknown.
-- **CI:** Before calling CI green, read the "flaky" lines in every e2e job log. Fix a flake only when it's a real
-  bug a visitor could hit; note runner load (CI's software-WebGL WebKit) in the PR and move on (2026-12-17).
+- **CI:** Before calling CI green, read the "flaky" lines in every e2e job log. Every flake and job timeout gets a
+  fix at its root, with evidence: never put it down to runner load, skip it, or add retries (2026-12-18).
 - **PRs:** in Stage 8, one PR per task whatever its size: no part PRs to stay under 500 lines (2026-12-17).
 - **CodeQL** scans `docs/concepts/*.html` too, and reports XSS when an escape uses a lookup table or one argument
   takes both text and markup: escape with plain `replace` calls.
@@ -70,7 +70,6 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start. Accepted on 2026-12-15 (`audits/performance.md`, #265).
-- Test flakes: `tests/e2e/CLAUDE.md`. CI's WebKit dashboard job (900 s limit) took 9.7 to 12.3 min on PR #320.
 - Tight budgets (after PR #320): 3D scene 160470 of 161092, startup 106310 of 110628 (island 36445 of 40048).
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.
