@@ -192,8 +192,17 @@ in `crumbs.ts`; empty at home.
       reachable by keyboard on `/`. Contrast of header, legend, and crumbs from screenshots at 375 and 1280.
 - [x] **Step 6:** SPEC §4, `pnpm check`, commit, open the PR.
 
-Merged as PR #321 (2026-12-18). Its CI on main still flaked and timed out on WebKit, so #322 (zero-flake CI) comes
-before Task 4.
+Merged as PR #321 (2026-12-18). Its CI on main still flaked and timed out on WebKit, so #322 comes before Task 4.
+
+### Between Tasks 3 and 4: zero-flake CI (#322)
+
+- [x] List every flake of the last 14 CI runs (14 tests, all in `e2e dashboard (webkit)`; table in PR #323).
+- [x] Find the cause. It wasn't runner load, as Task 2's retrospective says: our own e2e fixture replaced
+      `requestAnimationFrame` with a timer, and desktop WebKit drew four times the pixels of the other engines.
+- [x] Fix the fixture, the pixel density, and three tests that waited on the wrong thing.
+- [x] Split the WebKit dashboard job in three.
+
+**Lesson:** when many tests flake together, look at what they share (the fixture) before any one of them.
 
 ### Task 4: Island places, two levels, and barges (#306)
 

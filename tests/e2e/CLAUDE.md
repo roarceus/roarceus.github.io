@@ -55,7 +55,7 @@
 - `__scene3d` exists only in the fixtures build (#207):
   scene checks are `@dashboard` tests.
 - Navigation timing entries came back empty under our fixtures: count loads in sessionStorage.
-  The e2e fixtures' fixed clock fakes `performance.getEntries` (always empty): use a `PerformanceObserver`.
+  With `page.clock` installed, `performance.getEntries` is always empty: use a `PerformanceObserver`.
 - Chromium also counts inline text sliding sideways, so a shift doesn't always mean a line was added.
 - Reading `pagereveal`'s `viewTransition` makes its promises observable: catch `ready` and `finished`.
 - The global reduced-motion rule sets transitions to 0s and clamps animations to 0.01ms. Never give transitions
@@ -71,39 +71,26 @@
   2.5.8, which axe leaves off. One tab that loads `/` about 25
   times crashes headless Chromium, so an audit script needs a page per target.
 
-## Known flakes
+## Flakes
 
-- A flake
-  that CI shows rarely reproduces here with `--repeat-each=40 --workers=8 --retries=0`: compare main the
-  same way before blaming a change. A CI-only flake can
-  be caught with a temporary CI step that repeats the test with `--retries=0` (#234).
-- On CI's WebKit, software 3D at 2560 holds the page so long that new CSS transitions stay pending
-  for 17 to 30 s (2D map: under 500 ms), so `settle()` waits up to 60 s (#233).
-- On CI's WebKit (no GPU), animation frames can stop arriving while the scene moves (#233, #235), so a
-  Playwright `click()` there can time out waiting for "stable": transitions' `leave()` presses Enter
-  instead (mid-glide flaked in 3 of 30 runs, two on #278). The pod room test (`scene3d.spec.ts:1150`,
-  leaves by a crumb) flaked in 3 of the same 30 runs, none on #278; not fixed yet.
+Every flake and job timeout gets a fix at its root (#322): no "runner load", no skips, no extra retries.
+
+- **Never freeze time for every test with `page.clock`.** Any `page.clock` call, `setFixedTime` too, swaps
+  `requestAnimationFrame` for a 16 ms timer. The 3D scene then draws 60 frames a second however few the browser can
+  show; on CI's WebKit (software WebGL) they piled up until the page froze for 1 to 3 s at a time. That was behind
+  most of the WebKit flakes of Stages 5 to 8. The fixture now fixes `Date` only (`fixDate`). Install the clock in a
+  test that has to stop time, and keep its scene small.
+- Desktop WebKit runs at 1 pixel per CSS pixel (`playwright.config.ts`), as the other desktop projects do: at
+  Playwright's own 2, a frame on CI took 200 to 600 ms, against 45 to 60 ms.
+- A glide takes 900 ms, so catch it from inside the page, not by polling (`transitions.spec.ts`, mid-glide).
+- A pager's page count comes a moment after its view: no count yet isn't "one page" (`toLastPage`).
+- A selection cuts or glides the camera, then the opening card slides the picture: read `screen()` again each try.
+- Reproduce a CI-only flake on CI: a temporary workflow that repeats the test with `--retries=0 --repeat-each=N` (#234).
 - CI keeps a trace of every failed first try, flaky tests included: download `playwright-report-<engine>` (or
-  `playwright-report-dashboard-<engine>`) from the run and open its `trace.zip` with
+  `playwright-report-dashboard-<part>`) from the run and open its `trace.zip` with
   `pnpm exec playwright show-trace`. Traces have page snapshots but no screenshots, which slowed WebKit's 3D
   tests too much, so the 3D canvas isn't in them (#292).
-- On #253's CI, scene3d's "skips with the Skip boot button, and keyboard focus moves to the object
-  list" was flaky at webkit-1280 (passed on retry). Another dashboard WebKit flake: a known issue, not
-  worked on.
-- Transitions "mid-glide" failed all 3 tries once on CI webkit-1920 (#225; passed on rerun, never on
-  main). On #234's run, dashboard WebKit had 4 flaky (passed on retry): "mid-boot" at 1280 and 1920,
-  "mid-glide" at 1920, and scene3d's "adds one watch line every 400ms" at 1280. They may share #233's
-  cause (software 3D holding WebKit up); not investigated, and left as a known issue (2026-12-12).
-- CI's WebKit rarely reveals a page without its transition ("comes back" at 320 and "mid-boot" at
-  1280 retried once on #222). Locally under load: 2 of 360 here, 0 of 330 on main, same reveal timing;
-  none of #222's fades run then. Left as is (2026-12-09); relaxing the WebKit check is the fallback.
-  "comes back to /" was flaky once at webkit-1920 on #255's CI (passed 40 of 40 locally with
-  `--retries=0`), and again on #284's: 2 of the last 25 CI runs.
-- CI's WebKit can skip laying out a second `setViewportSize`, so e2e resizes once per page and polls
-  frame state (tests/e2e/CLAUDE.md).
+- The WebKit dashboard specs run in three CI jobs; `tests/static/ci-e2e.test.ts` checks that none is left out.
+- CI's WebKit draws 3D in software: don't step fake time far at once (each fake frame is a real draw), and click
+  "nothing" at a spot clear of every object right then (`emptySpot`), since the scene moves under a fixed spot.
 - Locally, WebKit's process rarely dies in no-JS tests (#176), and with 12 workers before a page opens (2 of 300, #292).
-- CI's WebKit draws 3D in software, and a full-window scene makes it slow (#304). There, don't step fake time
-  far at once (each fake frame is a real draw: let the rest run in real time), press links with Enter rather
-  than clicking (a click waits for frames), and click "nothing" at a spot clear of every object right then
-  (`emptySpot`), since the scene moves under a fixed spot. A WebKit dashboard job very rarely runs on a runner
-  so loaded that even axe times out; we leave that, and don't split the job for it (2026-12-17).
