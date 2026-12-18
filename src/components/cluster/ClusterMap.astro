@@ -384,6 +384,8 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
     --label: calc(11px * var(--u, 0.07));
     font-family: var(--font-mono);
     overflow: visible;
+    /* Its box in the scene slot takes no pointer. */
+    pointer-events: auto;
   }
   /* While 3D loads, the head script holds the map back (#185): the stage shows its ground, not a flash of
      the 2D map. The loader lets it show as soon as 3D draws or can't run. */

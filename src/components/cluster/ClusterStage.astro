@@ -73,9 +73,10 @@ const LEGEND = [
   >
     <!--
       The maps' own box, the room above the terminal on desk. Placed in the subgrid by themselves, WebKit gave
-      them half the window whenever they were laid out again (#322).
+      them half the window whenever they were laid out again (#322). It lies over the 3D canvas, so only a map
+      in it takes the pointer.
     -->
-    <div class="absolute inset-0 desk:relative desk:col-start-1 desk:row-start-1 desk:min-h-0">
+    <div class="pointer-events-none absolute inset-0 desk:relative desk:col-start-1 desk:row-start-1 desk:min-h-0">
       <ClusterMap snapshot={snapshot} arrangement="wide" />
       <ClusterMap snapshot={snapshot} arrangement="upright" />
     </div>
