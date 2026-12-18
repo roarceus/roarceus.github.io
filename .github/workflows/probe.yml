@@ -1,0 +1,51 @@
+name: probe
+on:
+  push:
+    branches: [fix/ci-webkit-e2e-zero-flakes]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: PUBLIC_ENABLED_FLAGS=fixtures pnpm exec astro build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: probe-dist, path: dist/, include-hidden-files: true, retention-days: 1 }
+  run:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        dpr: [1, 2]
+        what:
+          - probe/frames.spec.ts --project=webkit-1280
+          - scene3d.spec.ts:171 scene3d.spec.ts:776 scene3d.spec.ts:847 scene3d.spec.ts:882 scene3d.spec.ts:1076 --project=webkit-1280
+          - scene3d.spec.ts:1193 scene3d.spec.ts:1304 scene3d.spec.ts:1591 --project=webkit-1280
+          - transitions.spec.ts:114 transitions.spec.ts:124 --project=webkit-1280 --project=webkit-1920
+          - game.spec.ts:302 game.spec.ts:1013 game.spec.ts:1068 dashboard.spec.ts:488 --project=webkit-1280
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: probe-dist, path: dist/ }
+      - run: pnpm exec playwright install --with-deps webkit
+      - run: pnpm exec playwright test --config=probe.config.ts --repeat-each=${{ contains(matrix.what, 'frames.spec') && 2 || 10 }} ${{ matrix.what }}
+        env:
+          PROBE_DPR: ${{ matrix.dpr }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          {
+            name: 'probe-${{ matrix.dpr }}-${{ strategy.job-index }}',
+            path: test-results/,
+            retention-days: 3,
+          }
