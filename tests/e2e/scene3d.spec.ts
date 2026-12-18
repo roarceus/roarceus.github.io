@@ -1090,9 +1090,12 @@ test.describe('3D scene loader @dashboard', () => {
     const pod = await screenOf(page, 'pod:asktrace');
     await page.mouse.click(pod.x, pod.y);
     await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
-    const etcd = await screenOf(page, 'component:etcd-control-plane');
-    await page.mouse.move(etcd.x, etcd.y);
-    await expect.poll(async () => (await sceneState(page))?.focused).toBe('component:etcd-control-plane');
+    // The camera cuts to the pod, then the picture slides as the details open: hover where etcd is now, each try.
+    await expect(async () => {
+      const etcd = await screenOf(page, 'component:etcd-control-plane');
+      await page.mouse.move(etcd.x, etcd.y);
+      expect((await sceneState(page))?.focused).toBe('component:etcd-control-plane');
+    }).toPass({ timeout: 10_000 });
     // The frame after the hover places the tag.
     await expect
       .poll(async () => (await labelBoxes(page)).labels.map((l) => l.key))

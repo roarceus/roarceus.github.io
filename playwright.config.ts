@@ -4,6 +4,13 @@ const PORT = '4321';
 const isCI = Boolean(process.env.CI);
 
 /**
+ * Desktop Safari at one pixel per CSS pixel, as the other desktop projects are. Playwright's own is at 2, so
+ * the full-window 3D scene had four times the pixels, and CI draws them in software: a frame took 200 to
+ * 600 ms (45 to 60 at 1) and held up the whole page (#322). The iPhone and iPad projects keep their density.
+ */
+const desktopSafari = { ...devices['Desktop Safari'], deviceScaleFactor: 1 };
+
+/**
  * Browser and device matrix (SPEC §10 Tests). Project names start with the engine so CI can run
  * one engine per job: `playwright test --project="webkit-*"`.
  */
@@ -40,8 +47,8 @@ export default defineConfig({
     { name: 'chromium-1920', use: { ...devices['Desktop Chrome'], viewport: { width: 1920, height: 1080 } } },
     { name: 'firefox-1280', use: { ...devices['Desktop Firefox'], viewport: { width: 1280, height: 800 } } },
     { name: 'firefox-1920', use: { ...devices['Desktop Firefox'], viewport: { width: 1920, height: 1080 } } },
-    { name: 'webkit-1280', use: { ...devices['Desktop Safari'], viewport: { width: 1280, height: 800 } } },
-    { name: 'webkit-1920', use: { ...devices['Desktop Safari'], viewport: { width: 1920, height: 1080 } } },
+    { name: 'webkit-1280', use: { ...desktopSafari, viewport: { width: 1280, height: 800 } } },
+    { name: 'webkit-1920', use: { ...desktopSafari, viewport: { width: 1920, height: 1080 } } },
     // Mobile and tablet
     { name: 'chromium-pixel-7', use: { ...devices['Pixel 7'] } },
     { name: 'webkit-iphone-se-320', use: { ...devices['iPhone SE'] } },

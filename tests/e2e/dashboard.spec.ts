@@ -19,9 +19,20 @@ test.use({ webgl: false });
 /** Turns the details to their last page: a view's buttons close it (WebKit adds a page late, so re-read). */
 async function toLastPage(details: Locator) {
   const count = details.getByText(/^\d+ \/ \d+$/);
-  // The view may still be swapping in: re-read the count, which a view that fits has none of, each try.
+  const box = details.getByTestId('panel-pages');
+  // The view may still be swapping in: re-read the count each try. Only a view that fits has none: the pager
+  // comes a moment after the view, and a check in between took a view with two pages for one (#322).
   await expect(async () => {
-    if ((await count.count()) === 0) return;
+    if ((await count.count()) === 0) {
+      // Under a line over is a last button's hit area, which adds no page (usePager).
+      const fits = await box.evaluate(
+        (el) =>
+          el.clientHeight > 0 &&
+          el.scrollHeight - el.clientHeight < parseFloat(getComputedStyle(el).lineHeight),
+      );
+      expect(fits, 'the view fits on one page').toBe(true);
+      return;
+    }
     const [at, pages] = (await count.innerText({ timeout: 500 })).split(' / ');
     if (at !== pages) await details.getByRole('button', { name: 'Next', exact: true }).click();
     expect(at).toBe(pages);
