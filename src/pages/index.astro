@@ -1,10 +1,10 @@
 ---
 // `/` (SPEC §4, design doc §4.6): the cluster dashboard (live from v0.5.0, ADR 0009).
-// - From 900px wide (the `desk` variant, ADR 0008): one screen, no page scroll. The scene fills everything under
-//   the top bar, and two cards float over it (ADR 0014): the details at the right, folded until something is
-//   selected, and the terminal along the bottom. The name and role sit in the top bar.
-// - Every other screen (the `phone` variant): the map full screen, my name over it, and a row of buttons, with
-//   no page scroll. The panel is a window over the map, closed until something is tapped.
+// - From 900px wide (the `desk` variant, ADR 0008): one screen, no page scroll. The scene fills the window, and
+//   the header (SceneHeader, #305) and two cards float over it (ADR 0014): the details at the right, folded
+//   until something is selected, and the terminal along the bottom.
+// - Every other screen (the `phone` variant): my name and role and the three buttons, then the map, and a row of
+//   buttons, with no page scroll. The panel is a window over the map, closed until something is tapped.
 import ClusterStage from '@/components/cluster/ClusterStage.astro';
 import DetailPanel from '@/components/cluster/DetailPanel.astro';
 import { HOLD_SCRIPT } from '@/components/cluster/scene3d/hold';
@@ -12,10 +12,9 @@ import TerminalDock from '@/components/terminal/TerminalDock.astro';
 import { buildInfo } from '@/config/build-info';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { panelView } from '@/lib/commands/panel';
-import { getProfile, getSnapshot } from '@/lib/content/queries';
+import { getSnapshot } from '@/lib/content/queries';
 import { url } from '@/lib/utils/url';
 
-const { data: profile } = await getProfile();
 // The terminal's data file, content-hashed (stage-3 design §5.1); preloaded so the first command
 // doesn't wait on it.
 const terminal = await getSnapshot({ version: buildInfo.version, commit: buildInfo.shortCommit });
@@ -25,26 +24,17 @@ const snapshotHref = url(`cluster.${terminal.hash}.json`);
 const panel = panelView(terminal.snapshot, undefined);
 ---
 
-<BaseLayout person view="cluster" wide fill>
+<BaseLayout person view="cluster" fill>
   <link slot="head" rel="preload" as="fetch" crossorigin="anonymous" href={snapshotHref} />
   <!-- Before the first paint: holds the 2D map back while the 3D scene loads (#185, scene3d/hold.ts). -->
   <script slot="head" is:inline set:html={HOLD_SCRIPT} />
-  <!-- The one-screen layout's title, in the top bar (#141). Only one h1 is ever displayed: this one on
-       desk, or the one over the map (ClusterStage) on phones. The role truncates to fit. -->
-  <div slot="top-bar" class="hidden min-w-0 items-center gap-3 desk:flex">
-    <h1 class="shrink-0 text-base font-semibold text-text">{profile.name}</h1>
-    <p data-top-role title={profile.title} class="min-w-0 truncate text-sm text-text-muted">
-      {profile.title}
-    </p>
-  </div>
   <main id="main" class="flex flex-col">
     <!-- On desk the scene covers both rows; the terminal's height sets the second, so the details and the scene's
-         own buttons stay above it. With the details open the first row keeps room for them, and a short window
-         scrolls (WCAG 1.4.10). -->
-    <div class="grid min-h-0 flex-1 grid-cols-1 desk:grid-rows-[minmax(0,1fr)_auto] desk:has-[[data-details]:not([hidden])]:grid-rows-[minmax(17rem,1fr)_auto] phone:grid-rows-[minmax(0,1fr)_auto]">
+         own buttons stay above it. With the details open the first row keeps room for them under the header (the
+         card starts 92px down), and a short window scrolls (WCAG 1.4.10). -->
+    <div class="grid min-h-0 flex-1 grid-cols-1 desk:grid-rows-[minmax(0,1fr)_auto] desk:has-[[data-details]:not([hidden])]:grid-rows-[minmax(20.5rem,1fr)_auto] phone:grid-rows-[minmax(0,1fr)_auto]">
       <ClusterStage
         snapshot={terminal.snapshot}
-        person={profile}
         class="desk:col-start-1 desk:row-span-2 desk:row-start-1 phone:col-start-1 phone:row-start-1"
       />
       <!-- Its button and its card are items of this grid. On phones the card is a window in the map's own cell. -->

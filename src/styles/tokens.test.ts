@@ -251,7 +251,8 @@ describe('design tokens', () => {
     const names = (kind: string) =>
       [...globalCss.matchAll(new RegExp(`^  --${kind}-([a-z0-9-]+):`, 'gm'))].map(([, name]) => name);
     const sizes = names('text').filter((name) => !name?.includes('--'));
-    expect(sizes).toContain('chip');
+    // The sizes the regex finds, so the check below can't pass on an empty list.
+    expect(sizes).toContain('panel');
     expect(names('color').filter((name) => sizes.includes(name))).toEqual([]);
   });
 

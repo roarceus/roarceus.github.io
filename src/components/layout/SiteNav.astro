@@ -1,0 +1,75 @@
+---
+// The view switch, Resume, and Contact, shared by the top bar (every other page) and the header over the
+// scene on `/` (#305). The view switch also has a symbol, which the concept lacks (ADR 0007, exception 8).
+import LayoutList from '@lucide/astro/icons/layout-list';
+import Network from '@lucide/astro/icons/network';
+
+import { button } from '@/components/ui/recipes';
+import { getProfile } from '@/lib/content/queries';
+import { url } from '@/lib/utils/url';
+
+interface Props {
+  /** Which view the page is: the cluster home, the plain view, or any other page. */
+  view: 'cluster' | 'plain' | 'page';
+}
+
+const { view } = Astro.props;
+// On the dashboard, Contact opens the manifest in place (ADR 0005); it stays a link everywhere else.
+// It's navigation, like the crumbs, so it leaves a pod the terminal is in (#259).
+const contactRun = view === 'cluster' ? 'kubectl apply -f contact.yaml' : undefined;
+const { data: profile } = await getProfile();
+
+// On the plain view the switch goes back to the cluster view on `/`. Everywhere else it goes to the
+// plain view.
+const viewLink =
+  view === 'plain'
+    ? { href: url(), full: 'Cluster view', short: 'Cluster', Icon: Network }
+    : { href: url('plain/'), full: 'Plain view', short: 'Plain', Icon: LayoutList };
+
+// Compact padding below 640px so the three controls and the name fit at 320px.
+const compact = 'max-sm:gap-1.5 max-sm:px-2.5';
+// Over the scene (#305) the buttons are the harbor concept's: 44px tall, 10px corners, `Plain view` in full (its
+// symbol drops under 375px), and the outlined ones get the card's fill, so the picture never shows through. The top bar keeps its 36px buttons with a 44px hit area.
+const scene = view === 'cluster';
+const size = scene ? 'target' : 'concept';
+const filled = scene ? 'rounded-lg! bg-(--card)' : undefined;
+---
+
+<nav aria-label="Site">
+  <ul role="list" class="flex items-center gap-1.5 sm:gap-2">
+    <li>
+      <a href={viewLink.href} class:list={[button('secondary', size), compact, filled]}>
+        {scene ? (
+          <>
+            <viewLink.Icon aria-hidden="true" class="size-4 shrink-0 max-[374px]:hidden" />
+            {viewLink.full}
+          </>
+        ) : (
+          <>
+            <viewLink.Icon aria-hidden="true" class="size-4 shrink-0" />
+            <span class="max-sm:hidden">{viewLink.full}</span>
+            <span class="sm:hidden" aria-hidden="true">
+              {viewLink.short}
+            </span>
+            <span class="sr-only sm:hidden">{viewLink.full}</span>
+          </>
+        )}
+      </a>
+    </li>
+    <li>
+      <a href={url(profile.resume)} class:list={[button('secondary', size), compact, filled]}>
+        Resume
+      </a>
+    </li>
+    <li>
+      <a
+        href={url('plain/#contact')}
+        data-run={contactRun}
+        data-leave={contactRun === undefined ? undefined : ''}
+        class:list={[button('primary', size), compact, scene && 'rounded-lg!']}
+      >
+        Contact
+      </a>
+    </li>
+  </ul>
+</nav>

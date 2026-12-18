@@ -50,6 +50,7 @@ describe('ui recipes', () => {
     ['ghost button', button('ghost')],
     ['chip', chip()],
     ['command chip', commandChip()],
+    ['acting command chip', commandChip(true)],
   ])('gives every %s a 44px target and the focus ring', (_name, recipe) => {
     expect(classes(recipe)).toEqual(expect.arrayContaining([...classes(target), ...classes(focusRing)]));
     expect(classes(target)).toEqual(expect.arrayContaining(['min-h-11', 'min-w-11']));

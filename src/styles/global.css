@@ -48,8 +48,6 @@
   --text-hint--line-height: 1.5;
   --text-label: var(--fs-label);
   --text-label--line-height: 1.5;
-  --text-chip: var(--fs-chip);
-  --text-chip--line-height: 1.25;
   --text-tag: var(--fs-tag);
   --text-tag--line-height: 1.25;
 }
@@ -103,8 +101,8 @@
 @custom-variant upright (@media (width < 56.25rem) and (orientation: portrait));
 
 @layer base {
-  /* A page that fills the window (BaseLayout `fill`): the top bar, then main takes the rest, and the
-     parts inside scroll in their own boxes. dvh follows mobile browser bars; vh is the fallback. */
+  /* A page that fills the window (BaseLayout `fill`): main takes what the header leaves (all of it on desk,
+     where the header floats over it), and the parts inside scroll in their own boxes. dvh follows mobile browser bars; vh is the fallback. */
   @media screen {
     /* The concept's body type, on the dashboard only: content pages keep 16px for reading. */
     body[data-shell='fill'] {
@@ -130,11 +128,6 @@
     body[data-shell='fill'] > main {
       flex: 1 1 0;
       min-height: 0;
-    }
-
-    /* Its content moves into the dashboard's status line. */
-    body[data-shell='fill'] > footer {
-      display: none;
     }
 
     /* How much of the scene's right side the open details card covers, its margin and a gap included. */

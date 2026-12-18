@@ -3,6 +3,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { startCrumbs } from '@/components/cluster/crumbs';
 import { startDeepLinks } from '@/components/cluster/deep-link';
+import { startHeaderSize } from '@/components/cluster/header-size';
 import { startMapSync } from '@/components/cluster/map-sync';
 import { startPageRunLinks } from '@/components/cluster/page-run-links';
 import { startSceneKeys } from '@/components/cluster/scene-keys';
@@ -144,10 +145,9 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
       resetGame();
     };
   }, []);
-  useEffect(() => {
-    const stage = document.querySelector('[data-renderer]');
-    return stage ? startCrumbs(stage) : undefined;
-  }, []);
+  // The header's crumbs and the phone's Leave button over the map (#305).
+  useEffect(() => startCrumbs(document.body), []);
+  useEffect(() => startHeaderSize(document), []);
   useEffect(() => {
     const stops = [...document.querySelectorAll('[data-cluster-map]')].map(startMapSync);
     return () => {
@@ -331,13 +331,18 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
       <nav aria-label="Commands" className={failed ? 'phone:hidden' : undefined}>
         <ul
           role="list"
-          className="flex [scrollbar-width:none] gap-1.5 overflow-x-auto desk:flex-wrap desk:overflow-visible"
+          className="flex [scrollbar-width:none] gap-1.5 overflow-x-auto desk:flex-wrap desk:overflow-visible desk:max-[73.75rem]:gap-1"
         >
-          {chips.map(({ label, command }) => (
-            <li key={command} className="shrink-0">
-              <RunLink run={`kubectl ${command}`} base={base} source="chip" className={commandChip()}>
-                <span className="font-sans text-hint leading-tight font-medium text-text">{label}</span>{' '}
-                <span className="font-mono text-chip text-text-muted phone:hidden">{`kubectl ${command}`}</span>
+          {chips.map(({ label, command, acts }) => (
+            <li key={command} className="shrink-0 desk:flex-auto">
+              <RunLink
+                run={`kubectl ${command}`}
+                base={base}
+                source="chip"
+                className={commandChip(acts)}
+                title={`kubectl ${command}`}
+              >
+                {label}
               </RunLink>
             </li>
           ))}

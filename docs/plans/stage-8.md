@@ -102,7 +102,7 @@ The share cards and the favicon keep the old colors until Task 12: nothing is re
 
 ### Task 2: Full-screen scene and folding cards (#304)
 
-Split at about 500 lines: the layout and folding first, then the camera insets.
+Shipped as one PR, #320 (merged 2026-12-17).
 
 **Files:**
 
@@ -153,7 +153,16 @@ Split at about 500 lines: the layout and folding first, then the camera insets.
 - The boot still prints its watch into the terminal, which is folded, so it shows only once unfolded. Task 10's
   arrival replaces the boot.
 - At 1024x700 the ten chips take three rows until Task 3 shows their names only.
-- One PR: the layout alone would have left the cluster behind the cards.
+- One PR: the layout alone would have left the cluster behind the cards. From here on, each task is one PR
+  whatever its size (Sohan, 2026-12-17).
+
+**Retrospective (Task 2):** the code took a session; CI's WebKit, which draws 3D in software, took over a day.
+Its flakes were mostly real bugs, fixed in the PR: a glide worked out before the cards' sizes came in, a frame
+the browser never delivered (the loop now draws one itself after 500 ms), the scene drawing on during
+`pageswap`, a double click timed by when it was handled, and game step errors swallowed. Checking the preview
+found one more: the late-frame safeguard's frames counted as slow, so a covered window fell back to 2D.
+Lessons: read a flake's trace once and decide whether it's a bug, and open the preview before marking ready.
+The rest of the WebKit flakes are runner load, noted and left (`tests/e2e/CLAUDE.md`).
 
 ### Task 3: Header, crumbs, buttons, and legend (#305)
 
@@ -165,19 +174,23 @@ Split at about 500 lines: the layout and folding first, then the camera insets.
 `crumbsFor(selection: Selection | undefined, pod: string | undefined, filter: string | undefined, snapshot: ClusterSnapshot): { label: string; run?: string }[]`
 in `crumbs.ts`; empty at home.
 
-- [ ] **Step 1: failing tests for `crumbsFor`:** nothing selected gives `[]`; a node gives `sohan-cluster`,
-      `projects`, `<node>`; a pod adds its node as a link that runs `kubectl describe node <node>`; a control plane
-      part gives `kube-system`; inside a pod the last crumb is `pod/<slug>`; a filter gives `skill=<skill>`.
-- [ ] **Step 2: build the header** over the scene: name 26px (32px from 1800px), role, tagline and `Open to work`
+- [x] **Step 1: failing tests for `crumbsFor`:** nothing selected gives `[]`; a node gives `sohan-cluster`,
+      `<node>`; a pod adds its node as a link that runs `kubectl describe node <node>`; a control plane part gives
+      `sohan-cluster`, `<name>`; inside a pod the last crumb is `pod/<slug>`, then `exit`; a filter gives
+      `skill=<skill>`. (Corrected on 2026-12-17 to match the concept: no namespace crumbs, since nodes are
+      cluster-scoped, #260.)
+- [x] **Step 2: build the header** over the scene: name 26px (32px from 1800px), role, tagline and `Open to work`
       from the content (`openToWork: false` drops the pill), or the crumbs. Health, version, and the three buttons on
       the right, `Contact` in orange. Other pages keep their bar. Exactly one `h1` is shown at every size.
-- [ ] **Step 3: the buttons show names only,** with `title="kubectl <command>"`; the three that act are outlined. The
+- [x] **Step 3: the buttons show names only,** with `title="kubectl <command>"`; the three that act are outlined. The
       legend, `Pause motion`, and `Show details` sit over the bottom card.
-- [ ] **Step 4: phones:** name and role, then the three buttons, then the harbor. Contact may cover the header. At
-      320x568 nothing overlaps the header but the contact window.
-- [ ] **Step 5: e2e:** `top-bar`, `home`, and `phone` updated; a new test that the privacy link and `Plain view` are
+- [x] **Step 4: phones:** name and role, then the three buttons, then the harbor. Contact may cover the header. At
+      320x568 nothing overlaps the header but the contact window. (Built as the concept draws it: `Open to work`
+      under the role on an upright phone, `Plain view` in full, and on a phone on its side the name and the
+      buttons on one row. The contact form covers the header by its height, `--header` from header-size.ts.)
+- [x] **Step 5: e2e:** `top-bar`, `home`, and `phone` updated; a new test that the privacy link and `Plain view` are
       reachable by keyboard on `/`. Contrast of header, legend, and crumbs from screenshots at 375 and 1280.
-- [ ] **Step 6:** SPEC §4, `pnpm check`, commit, open the PR.
+- [x] **Step 6:** SPEC §4, `pnpm check`, commit, open the PR.
 
 ### Task 4: Island places, two levels, and barges (#306)
 

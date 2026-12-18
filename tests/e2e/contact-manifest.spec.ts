@@ -137,13 +137,23 @@ test.describe('contact manifest when the server fails @dashboard', () => {
     await manifest.getByLabel('email:').fill('ada@example.com');
     await manifest.getByLabel('message:').fill('Hello there, nice cluster!');
     const details = page.getByRole('region', { name: 'Details' });
-    await details.getByRole('button', { name: 'Next' }).press('Enter');
-    await expect(details.getByText('2 / 2', { exact: true })).toBeVisible();
+    // To the last page, where kubectl apply is (two or three pages under the header, #305).
+    const count = details.getByText(/^\d+ \/ \d+$/);
+    const last = async () => {
+      const [at, of] = (await count.textContent())?.split(' / ') ?? [];
+      return at === of;
+    };
+    for (let next = 0; next < 3 && !(await last()); next += 1) {
+      await details.getByRole('button', { name: 'Next' }).press('Enter');
+    }
+    expect(await last()).toBe(true);
+    const pressedOn = (await count.textContent())?.split(' / ')[0] ?? '';
     await apply(manifest);
     await expect(
       printed(page, 'Error from server (InternalError): something went wrong on my end.'),
     ).toBeInViewport({ ratio: 1 });
-    await expect(details.getByText('2 / 2', { exact: true })).toBeVisible();
+    // Still on that page; what the form printed may add one after it.
+    await expect(count).toHaveText(new RegExp(`^${pressedOn} / \\d+$`));
   });
 
   test('shows a control focused before the panel counts its pages', async ({ page }) => {

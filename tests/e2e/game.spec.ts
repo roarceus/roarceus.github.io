@@ -1485,9 +1485,12 @@ test.describe('inside a pod @dashboard', () => {
   });
 });
 
-/** The corner's cluster line (#260): its accessible name is what shows, hidden parts left out. */
-const clusterLine = (page: Page) =>
-  page.getByRole('region', { name: 'Cluster map' }).locator('[data-crumbs-cluster]');
+/** The header's crumbs (#305), which name no namespace: nodes are cluster-scoped (#260). */
+const headerCrumbs = (page: Page) =>
+  page.getByRole('banner').getByRole('navigation', { name: 'Where you are' });
+/** The crumbs as they read, the slashes between them. */
+const crumbsText = (page: Page) =>
+  headerCrumbs(page).evaluate((nav) => [...nav.children].map((child) => child.textContent).join(' '));
 
 test.describe('namespaces and deployments @dashboard', () => {
   test.skip(
@@ -1498,19 +1501,18 @@ test.describe('namespaces and deployments @dashboard', () => {
   test.describe('on the 2D map', () => {
     test.use({ webgl: false });
 
-    test('names the namespace in the corner, none for a node, and lists namespaces (#260)', async ({
-      page,
-    }) => {
+    test('names where you are in the header, no namespace, and lists namespaces (#260)', async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto('./');
       await expectHydrated(page);
-      await expect(clusterLine(page)).toHaveAccessibleName('sohan-cluster namespace: projects');
+      await expect(headerCrumbs(page)).toBeHidden();
       await type(page, 'kubectl describe node northeastern');
-      await expect(clusterLine(page)).toHaveAccessibleName('sohan-cluster');
+      await expect.poll(() => crumbsText(page)).toBe('sohan-cluster / northeastern');
       await type(page, 'kubectl describe pod etcd -n kube-system');
-      await expect(clusterLine(page)).toHaveAccessibleName('sohan-cluster namespace: kube-system');
+      await expect.poll(() => crumbsText(page)).toMatch(/^sohan-cluster \/ etcd/);
       await type(page, 'kubectl describe pod asktrace');
-      await expect(clusterLine(page)).toHaveAccessibleName('sohan-cluster namespace: projects');
+      await expect.poll(() => crumbsText(page)).toBe('sohan-cluster / northeastern / pod/asktrace');
+      await expect(headerCrumbs(page)).not.toContainText('namespace');
 
       await type(page, 'kubectl get ns');
       const table = log(page).getByRole('table', { name: /^kubectl get ns/ });
@@ -1554,7 +1556,7 @@ test.describe('namespaces and deployments @dashboard', () => {
     });
   });
 
-  test('names projects in the corner over the 3D scene, motion on (#260)', async ({ page }) => {
+  test('names where you are in the header over the 3D scene, motion on (#260)', async ({ page }) => {
     await page.addInitScript(() => {
       window.__software3d = true;
     });
@@ -1565,20 +1567,26 @@ test.describe('namespaces and deployments @dashboard', () => {
     test.skip(!webgl2, 'this browser has no WebGL2 here');
     await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready');
     await expectHydrated(page);
-    await expect(clusterLine(page)).toHaveAccessibleName('sohan-cluster namespace: projects');
+    await expect(headerCrumbs(page)).toBeHidden();
     await type(page, 'kubectl describe node northeastern');
-    await expect(clusterLine(page)).toHaveAccessibleName('sohan-cluster');
+    await expect.poll(() => crumbsText(page)).toBe('sohan-cluster / northeastern');
   });
 
-  test('shows my name in the corner at 320, with no old namespace anywhere (#260)', async ({ page }) => {
+  test('shows my name in the header at 320, no crumbs, and no old namespace anywhere (#260)', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 320, height: 568 });
-    await page.goto('./');
+    // Phones have no prompt: a deep link selects the node.
+    await page.goto('./?run=kubectl+describe+node+northeastern');
     await expectHydrated(page);
-    const stage = page.getByRole('region', { name: 'Cluster map' });
-    await expect(stage.getByRole('heading', { level: 1, name: 'Sohan Patil' })).toBeVisible();
-    // Phones show my name there, so the cluster line stays hidden; its text is still the new one.
-    await expect(clusterLine(page)).toBeHidden();
-    await expect(clusterLine(page)).toHaveText(/namespace: projects/);
+    await expect(
+      page.getByRole('banner').getByRole('heading', { level: 1, name: 'Sohan Patil' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: 'Details' }).getByText('describe node/northeastern'),
+    ).toBeVisible();
+    // Phones have no crumbs (design §4): the details window says where you are.
+    await expect(headerCrumbs(page)).toBeHidden();
     await expect(page.getByText(/namespace: career/)).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
   });

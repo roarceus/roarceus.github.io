@@ -110,8 +110,11 @@ type RoomModule = typeof Interior;
 
 /** The open object list and our buttons: the labels stay off them, as they do off the crumbs and legend. */
 const OVERLAYS = '[role="toolbar"], [data-step-inside], [data-pause]';
-/** What floats over the scene from outside it: on phones the details are a window, and the rest isn't over it. */
-const CARDS = '[data-details], [data-dock]';
+/**
+ * What floats over the scene from outside it: on desk the header (#305), the details, and the terminal; on phones
+ * the details are a window, and the rest isn't over it.
+ */
+const CARDS = '[data-details], [data-dock], [data-scene-header]';
 /** Where the game's clones sit, kept across rebuilds (a turned phone) so none moves. */
 let clonePlaces: ClonePlaces = new Map();
 
@@ -1066,10 +1069,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         </div>
       )}
       {objects.length > 0 && (
-        // The keyboard list opens over the crumbs, so it sits above them.
+        // On desk it starts under the header over the scene (`--header`, #305).
         <div
           ref={topRef}
-          className="pointer-events-none absolute inset-x-3 top-3 z-dock in-data-[renderer=svg]:hidden desk:right-[max(1.5rem,var(--details-cover,0px))] desk:left-6"
+          className="pointer-events-none absolute inset-x-3 top-3 z-dock in-data-[renderer=svg]:hidden desk:top-[calc(var(--header,7rem)+0.75rem)] desk:right-[max(1.5rem,var(--details-cover,0px))] desk:left-6"
         >
           <ObjectList
             objects={objects}

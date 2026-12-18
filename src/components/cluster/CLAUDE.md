@@ -16,8 +16,9 @@
   false; use the draw's second argument (hidden since the last frame) instead.
 - **Room:** `lib/scene/room.ts` serves both maps; `__scene3d.room()` says when 3D shows it; the 2D map
   sets `data-inside` and swaps its viewBox for the room's.
-- **Cards (#304):** `insets.ts` says what the open cards leave free. Scene3D reads every `[data-details]` and
-  `[data-dock]`, so a new floating card needs one of those. A card that folds alone only slides the picture;
+- **Cards (#304):** `insets.ts` says what the open cards leave free. Scene3D reads every `[data-details]`,
+  `[data-dock]`, and `[data-scene-header]` (a card at the scene's top takes the top, #305), so a new floating card
+  needs one of those. `--header` on the body (header-size.ts) is the header's height: the object list starts under it. A card that folds alone only slides the picture;
   a command's glide is worked out again on the next frame (`due`, `refit`), once React has drawn the cards.
 - **Scene:** OrbitControls ends a press after our click handler, so `onPick` ends the drag itself.
 - Inside a pod only the room moves the camera: anything that glides it checks `inside` first. Leaving puts it just

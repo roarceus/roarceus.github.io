@@ -1,0 +1,79 @@
+---
+// The header of `/` (#305, design §4): on desk it floats over the scene, on a dark fade, as in the concept.
+// The fade holds its middle stop to 65% (the concept: 55%), so the role keeps 4.5:1 even over a white scene.
+// At the left my name (the page's only h1), role, then tagline and `Open to work`, or the crumbs while
+// something is selected (crumbs.ts). At the right health, version, and the three buttons. Phones show my name,
+// role, and `Open to work`, then the buttons (beside my name when sideways), above the harbor. Hidden in print, where
+// the plain view prints.
+import { buildInfo } from '@/config/build-info';
+import { getProfile } from '@/lib/content/queries';
+
+import HealthPill from './HealthPill.astro';
+import SiteNav from './SiteNav.astro';
+
+const { data: profile } = await getProfile();
+// The concept's crumb links: underlined in the soft accent, 24px tall, with a visible focus ring.
+const crumbLinks = [
+  '[&_button]:inline-flex [&_button]:min-h-6 [&_button]:cursor-pointer [&_button]:items-center',
+  '[&_button]:text-accent-soft [&_button]:underline [&_button]:underline-offset-3',
+  '[&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2',
+  '[&_button:focus-visible]:outline-accent-soft [&_b]:font-medium [&_b]:text-text',
+].join(' ');
+// The tagline and the crumbs sit on a dark box, so they read over any part of the scene.
+const box = '-ml-2.5 mt-2 w-fit max-w-full rounded-lg bg-bg/84 px-2.5 py-1 desk:max-w-none';
+---
+
+<header
+  data-scene-header
+  class="relative z-sticky flex flex-wrap items-start gap-2 px-3 pt-3 pb-2 print:hidden desk:pointer-events-none desk:absolute desk:inset-x-0 desk:top-0 desk:flex-nowrap desk:gap-2.5 desk:px-6 desk:pt-5 desk:pb-0 desk:before:absolute desk:before:inset-x-0 desk:before:top-0 desk:before:-bottom-14 desk:before:-z-10 desk:before:bg-linear-to-b desk:before:from-bg/94 desk:before:via-bg/72 desk:before:via-65% desk:before:to-transparent desk:before:content-['']"
+>
+  <!-- Sideways, a phone keeps my name and the buttons on one row, as in the concept. -->
+  <div class="min-w-0 basis-full phone:landscape:basis-0 phone:landscape:grow desk:pointer-events-auto desk:basis-auto">
+    <!-- Takes focus when the phone's details window closes and what opened it can't (useWindowFocus), and
+         when a focused crumb goes (crumbs.ts). -->
+    <h1
+      id="cluster-heading"
+      tabindex="-1"
+      class="text-[1.3125rem] leading-[1.1] font-semibold tracking-[-0.02em] text-text desk:text-[1.625rem] desk:min-[1800px]:text-[2rem] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-soft"
+    >
+      {profile.name}
+    </h1>
+    <!-- 14px on phones too, not the concept's 13px: in the first paint it must outsize the 2D map's labels,
+         which can show late (the 3D hold), or a late label is the largest paint and Lighthouse fails (#305). -->
+    <p data-top-role class="mt-0.5 truncate text-sm text-text-muted desk:mt-1">
+      {profile.title}
+    </p>
+    <p
+      data-intro
+      class:list={[
+        box,
+        'flex flex-wrap items-center gap-x-3 gap-y-1 text-sm phone:landscape:hidden desk:flex-nowrap',
+      ]}
+    >
+      <span class="text-text-muted phone:hidden">{profile.tagline}</span>
+      {profile.openToWork && (
+        <span class="inline-flex items-center gap-1.75 font-mono text-hint font-medium whitespace-nowrap text-status-running before:size-2 before:rounded-full before:bg-current before:content-['']">
+          Open to work
+        </span>
+      )}
+    </p>
+    <nav
+      data-crumbs
+      hidden
+      aria-label="Where you are"
+      class:list={[
+        box,
+        crumbLinks,
+        'flex flex-wrap items-center gap-x-1.5 font-mono text-hint text-text-muted phone:hidden desk:flex-nowrap desk:whitespace-nowrap',
+      ]}
+    ></nav>
+  </div>
+  <div class="flex-1 phone:hidden"></div>
+  <div class="flex min-h-11 shrink-0 items-center gap-3.5 pr-2 font-mono text-hint text-text-muted phone:hidden desk:pointer-events-auto">
+    <HealthPill />
+    <span>v{buildInfo.version}</span>
+  </div>
+  <div class="shrink-0 desk:pointer-events-auto desk:pt-1">
+    <SiteNav view="cluster" />
+  </div>
+</header>

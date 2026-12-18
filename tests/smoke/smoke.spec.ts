@@ -15,13 +15,15 @@ const expectVersion = process.env.SMOKE_EXPECT_VERSION?.replace(/^v/, '');
 test.describe.configure({ mode: 'serial' });
 
 test('serves the expected build', async ({ page }) => {
-  // Fresh query string each try so the Pages CDN cache can't hand us an old copy.
+  // Fresh query string each try so the Pages CDN cache can't hand us an old copy. The build stamp is in
+  // the footer, which `/` doesn't have since its header floats over the scene (#305), so read it from the
+  // plain view of the same deploy. A missing stamp fails the try in 5 s, not at the test's 12 minutes.
   await expect
     .poll(
       async () => {
-        const response = await page.goto(`./?smoke=${Date.now().toString()}`);
+        const response = await page.goto(`./plain/?smoke=${Date.now().toString()}`);
         if (!response?.ok()) return `HTTP ${String(response?.status())}`;
-        return (await page.getByTestId('build-version').textContent()) ?? '';
+        return (await page.getByTestId('build-version').textContent({ timeout: 5_000 })) ?? '';
       },
       { timeout: 10 * 60_000, intervals: [5_000, 10_000, 15_000] },
     )

@@ -76,8 +76,6 @@
   --fs-prose: 0.84375rem;
   --fs-hint: 0.78125rem;
   --fs-label: 0.6875rem;
-  /* A command chip's second line, and certificate labels in the scene. */
-  --fs-chip: 0.65625rem;
   --fs-tag: 0.625rem;
   --leading-tight: 1.2;
   --leading-body: 1.6;
@@ -113,8 +111,6 @@
   /* The details card's width on the desk (420px from 1800px wide, below). */
   --details: 23.25rem;
   --jumpbar-h: 3.25rem;
-  /* The cluster dashboard (and its top bar and footer) grows to this; text pages stay narrower. */
-  --shell-wide: 120rem;
 
   /*
    * Cluster scene (ADR 0002, ADR 0014): the harbor at dusk, and the only place glow is allowed.

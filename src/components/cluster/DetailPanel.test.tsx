@@ -99,6 +99,13 @@ describe('DetailPanel', () => {
     expect(screen.getByText(/Click one, or step inside a pod to see its config/)).toBeTruthy();
   });
 
+  it('links the privacy page from the about view, since `/` has no footer (#305)', () => {
+    setup();
+    expect(screen.getByRole('link', { name: 'Privacy' }).getAttribute('href')).toMatch(/\/privacy\/$/);
+    select('node', 'mastercontrol');
+    expect(screen.queryByRole('link', { name: 'Privacy' })).toBeNull();
+  });
+
   it('goes back to the about view when the panel clears', () => {
     setup();
     select('node', 'mastercontrol');

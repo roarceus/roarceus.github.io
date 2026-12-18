@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-16_
+_Last updated: 2026-12-17_
 
 ## Current stage
 
@@ -14,8 +14,9 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 
 ## Next steps
 
-1. Task 1, the harbor colors (PR #318): merged. Task 2, the full-screen scene and folding cards (#304): its PR is
-   open. Then Task 3, the floating header and buttons (#305).
+1. Tasks 1 (colors, PR #318) and 2 (full-screen scene and folding cards, PR #320) are merged. Task 3, the
+   header, crumbs, buttons, and legend over the scene (#305), is in review on `feat/stage-8-floating-header`.
+   Next: Task 4 in the [plan](plans/stage-8.md).
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
    Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).
@@ -47,12 +48,13 @@ only what applies everywhere goes below.
 - **Commits:** Git drops commit body lines that start with `#` (a comment): write "PR #243", not "#243". Body
   lines max 100; a body line like `milestone: #204` reads as a footer to commitlint (warning), so reword it.
   A rejected commit sweeps into the next one (check `git show --stat` after).
-- **Browser pane:** The browser pane runs no animation frames while hidden: show it before judging 3D there (#189).
-  The app's browser pane logs "Page already revealed" on page changes; real Chrome and Playwright don't.
+- **Browser pane:** runs no animation frames while hidden (#189), and logs "Page already revealed" on page changes.
 - **Unit tests:** happy-dom's `innerText` includes hidden elements, so filter them by hand (#272). A
   `.test.ts` under `src/pages` needs a `_` prefix (else it's a route); the layout reads `getProfile`, so stub it
   (#220). Type-aware lint sees `.astro` imports as error types: cast to unknown.
-- **CI:** Before calling CI green, read the "flaky" lines in every e2e job log.
+- **CI:** Before calling CI green, read the "flaky" lines in every e2e job log. Fix a flake only when it's a real
+  bug a visitor could hit; note runner load (CI's software-WebGL WebKit) in the PR and move on (2026-12-17).
+- **PRs:** in Stage 8, one PR per task whatever its size: no part PRs to stay under 500 lines (2026-12-17).
 - **CodeQL** scans `docs/concepts/*.html` too, and reports XSS when an escape uses a lookup table or one argument
   takes both text and markup: escape with plain `replace` calls.
 - **Static tests:** `site-address.test.ts` looks for the old address in every file git tracks, so `git add` first. Rerun
@@ -68,13 +70,13 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start. Accepted on 2026-12-15 (`audits/performance.md`, #265).
-- Test flakes: `tests/e2e/CLAUDE.md`. CI's WebKit dashboard job has a 900 s limit and has taken up to 835 s.
-- Tight budgets (as of #304): 3D scene 160068 of 161092, startup 106272 of 110628 (island 36407 of 40048).
+- Test flakes: `tests/e2e/CLAUDE.md`. CI's WebKit dashboard job (900 s limit) took 9.7 to 12.3 min on PR #320.
+- Tight budgets (after PR #320): 3D scene 160470 of 161092, startup 106310 of 110628 (island 36445 of 40048).
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.
 - Not tested: Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`).
-- Until later Stage 8 tasks: at 1024x700 the chips take three rows, so with both cards open the details show
-  little per page (Task 3), and the boot's watch prints into the folded terminal (Task 10).
+- Until Task 10: the boot's watch prints into the folded terminal. The 3D scene chunk has 580 bytes of
+  budget left (#305): the next scene change may need a trim first.
 - The dashboard's page view waits for the terminal island (`client:idle`), so a visit that leaves `/`
   before it hydrates isn't counted (#231, accepted).
 - Dependabot reports 7 alerts on main (2026-12-10), not triaged yet. Alert 2 (critical, dev only) is
