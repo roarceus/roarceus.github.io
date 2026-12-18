@@ -102,7 +102,7 @@ The share cards and the favicon keep the old colors until Task 12: nothing is re
 
 ### Task 2: Full-screen scene and folding cards (#304)
 
-Split at about 500 lines: the layout and folding first, then the camera insets.
+Shipped as one PR, #320 (merged 2026-12-17).
 
 **Files:**
 
@@ -153,7 +153,16 @@ Split at about 500 lines: the layout and folding first, then the camera insets.
 - The boot still prints its watch into the terminal, which is folded, so it shows only once unfolded. Task 10's
   arrival replaces the boot.
 - At 1024x700 the ten chips take three rows until Task 3 shows their names only.
-- One PR: the layout alone would have left the cluster behind the cards.
+- One PR: the layout alone would have left the cluster behind the cards. From here on, each task is one PR
+  whatever its size (Sohan, 2026-12-17).
+
+**Retrospective (Task 2):** the code took a session; CI's WebKit, which draws 3D in software, took over a day.
+Its flakes were mostly real bugs, fixed in the PR: a glide worked out before the cards' sizes came in, a frame
+the browser never delivered (the loop now draws one itself after 500 ms), the scene drawing on during
+`pageswap`, a double click timed by when it was handled, and game step errors swallowed. Checking the preview
+found one more: the late-frame safeguard's frames counted as slow, so a covered window fell back to 2D.
+Lessons: read a flake's trace once and decide whether it's a bug, and open the preview before marking ready.
+The rest of the WebKit flakes are runner load, noted and left (`tests/e2e/CLAUDE.md`).
 
 ### Task 3: Header, crumbs, buttons, and legend (#305)
 
