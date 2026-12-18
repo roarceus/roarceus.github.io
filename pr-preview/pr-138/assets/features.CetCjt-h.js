@@ -1,0 +1,1 @@
+var e=function(e,t){let n={...e},r=``.split(`,`).map(e=>e.trim()).filter(Boolean);for(let t of r){if(!Object.hasOwn(e,t))throw Error(`Unknown feature flag "${t}"`);n[t]=!0}return n}({fixtures:!1},void 0);function t(t,n=e){return n[t]}export{t};
