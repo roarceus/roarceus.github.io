@@ -1059,18 +1059,29 @@ test.describe('scale @dashboard', () => {
         expect(y, slug).toBeLessThan(viewport.height);
       }
       const under = await page.locator('[data-cluster-map]:visible').evaluate((map) => {
-        const name = map.querySelector('[data-barge][data-open] [data-waiting-label]');
+        const name = map.querySelector<SVGGraphicsElement>('[data-barge][data-open] [data-waiting-label]');
         if (!name) return ['no name'];
-        const a = name.getBoundingClientRect();
-        const hits = [...map.querySelectorAll('text, .pod .shape, .platform')]
+        // The box of what's filled: Firefox's client rect counts the stroke too, and a name's is an unseen outline.
+        const boxOf = (el: SVGGraphicsElement) => {
+          const { x, y, width, height } = el.getBBox();
+          const matrix = el.getScreenCTM() ?? undefined;
+          const [from, to] = [new DOMPoint(x, y), new DOMPoint(x + width, y + height)];
+          const { x: left, y: top } = from.matrixTransform(matrix);
+          const { x: right, y: bottom } = to.matrixTransform(matrix);
+          return { left, top, right, bottom };
+        };
+        const a = boxOf(name);
+        const hits = [...map.querySelectorAll<SVGGraphicsElement>('text, .pod .shape, .platform')]
           .filter(
             (el) =>
               el !== name &&
+              // A hidden tip isn't drawn, but still has a `getBBox()`.
               el.checkVisibility() &&
+              el.getBoundingClientRect().width > 0 &&
               (el.textContent !== '') !== el.matches('.shape, .platform'),
           )
           .filter((el) => {
-            const b = el.getBoundingClientRect();
+            const b = boxOf(el);
             return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
           })
           .map(
