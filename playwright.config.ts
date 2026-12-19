@@ -18,6 +18,8 @@ export default defineConfig({
   testDir: 'tests',
   testMatch: ['e2e/**/*.spec.ts', 'visual/**/*.spec.ts'],
   outputDir: 'test-results',
+  // Does nothing unless WARM_UP names an engine, as CI's dashboard job does.
+  globalSetup: './tests/support/warm-up.ts',
   snapshotPathTemplate: '{testDir}/visual/__screenshots__/{projectName}/{testFilePath}/{arg}{ext}',
   fullyParallel: true,
   forbidOnly: isCI,

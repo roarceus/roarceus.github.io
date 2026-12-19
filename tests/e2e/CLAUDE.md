@@ -94,6 +94,8 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
   `playwright-report-dashboard-<part>`) from the run and open its `trace.zip` with
   `pnpm exec playwright show-trace`. Traces have page snapshots but no screenshots, which slowed WebKit's 3D
   tests too much, so the 3D canvas isn't in them (#292).
+- A fresh CI runner's first 3D page takes up to 8 s in WebKit, and under 1.4 s after that, in a new browser too. So
+  the dashboard job draws the scene once before its first test (`WARM_UP`, `tests/support/warm-up.ts`, #307).
 - The WebKit dashboard specs run in three CI jobs; `tests/static/ci-e2e.test.ts` checks that none is left out.
 - CI's WebKit draws 3D in software: don't step fake time far at once (each fake frame is a real draw), and click
   "nothing" at a spot clear of every object right then (`emptySpot`), since the scene moves under a fixed spot.

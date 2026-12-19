@@ -312,6 +312,8 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
   recolored), `beat`, `rest`, and `inside` (the floor of a pod's room in place of the sea).
 - The sea makes a frame in software (CI, a computer without a GPU) nearly twice as slow as before. Two boot tests that
   depended on the runner's speed flaked in CI, so the tests changed and the sea stays as approved.
+- Then CI's first two WebKit tests missed their 5 s: a fresh runner compiles every shader for its first 3D page. CI now
+  draws the scene once before the tests (`tests/support/warm-up.ts`).
 - The heartbeats and the sea run on a second clock, so nothing idle ever counts as motion.
 - The loop's `onTick` feeds the slow computer and sharpness checks every browser tick. After a frame over 50 ms, idle
   motion waits four times as long as it took: in software rendering the sea took all the time there was, and an e2e
