@@ -306,10 +306,14 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 
 **As built:**
 
-- Measured here on an RTX 4050 at 1280x800, 1920x1080 (2x), 2560x1440, and a 375x812 phone (3x): 78 draw calls and about
-  37,500 triangles. At rest it draws 30 a second, a drag 60, and a paused scene none. A healthy computer keeps 3D.
+- Measured here on an RTX 4050 at 1280x800, 1920x1080 (2x), 2560x1440, and a 375x812 phone (3x): 93 draw calls and about
+  29,500 triangles. At rest it draws 30 a second, a drag 60, and a paused scene none. A healthy computer keeps 3D.
 - `SceneObjects` changed a little after all: `outlines` (the hex around a yard, since an island's ground isn't
   recolored), `beat`, `rest`, and `inside` (the floor of a pod's room in place of the sea).
+- The sea took most of a frame in software (CI, a computer without a GPU), and the boot draws every frame: two boot
+  tests flaked in CI. It's now a matte material, its color toned down to look the same, in 25 tiles, so those off
+  screen aren't drawn: a software frame went from 107 ms to 75, and from 56 to 41 at half sharpness. A coarser grid
+  was cheaper still, but the horizon looked jagged.
 - The heartbeats and the sea run on a second clock, so nothing idle ever counts as motion.
 - The loop's `onTick` feeds the slow computer and sharpness checks every browser tick. After a frame over 50 ms, idle
   motion waits four times as long as it took: in software rendering the sea took all the time there was, and an e2e

@@ -1665,7 +1665,8 @@ test.describe('3D scene loader @dashboard', () => {
       const arrivals: { at: number; names: string[] }[] = [];
       let shown = await watched(page);
       for (let at = 0; at <= 2000; at += 50) {
-        await page.clock.runFor(50);
+        // Like a computer that wakes up: each timer runs once, so the scene draws one frame a step, not three.
+        await page.clock.fastForward(50);
         // React renders in a real-time task (a MessageChannel the fake clock leaves alone): let the one it
         // queued run first, or a loaded runner reads the log before the new line and notes it a step late.
         await page.evaluate(
@@ -1740,9 +1741,11 @@ test.describe('3D scene loader @dashboard', () => {
     });
 
     test('skips when a command runs, which shows instead of the closing lines', async ({ page }) => {
-      await drawn(page);
+      // Time stands still while it types: on a slow runner the boot could end by itself before Enter.
+      await drawnOnPausedClock(page);
       await expect(skip(page)).toBeVisible();
       await run(page, 'kubectl get nodes');
+      await page.clock.resume();
       await expect(skip(page)).toHaveCount(0);
       await expect(echo(page, 'kubectl get nodes')).toBeVisible();
       await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 3000)));

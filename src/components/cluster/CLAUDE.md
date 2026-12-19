@@ -10,6 +10,8 @@
 - **Islands (#307):** `islands.ts` draws an island's scenery as one mesh with a color per vertex (`merged`), so it can't
   be recolored: a selected or focused node shows `objects.outlines`, the hex around its yard. `sea.ts` is the sea, whose
   waves run in the shader, and the sky. A kubelet's place in the layout is its light, so packets end there.
+- **The sea's cost (#307):** the sea is most of a frame in software, which is what CI draws with. Keep its material matte
+  (`MeshLambertMaterial`) and its tiles, and measure in software Chromium before adding to it.
 - **Idle motion (#307):** the sea, the huts' lights, and the heartbeats never rest. `draw` returns `ambient` while only
   they move, which the loop caps at 30 a second, and `__scene3d.moving()` stays false. Heartbeats run on `idleClock`:
   anything on `clock` draws every tick. The fps and sharpness checks read browser ticks (`onTick`), never draws.

@@ -1,13 +1,16 @@
 import {
+  BufferGeometry,
   Color,
   Float32BufferAttribute,
   Group,
   LatheGeometry,
   Mesh,
   MeshBasicMaterial,
-  MeshStandardMaterial,
+  MeshLambertMaterial,
   PlaneGeometry,
+  Sphere,
   Vector2,
+  Vector3,
 } from 'three';
 
 import type { Palette } from './palette';
@@ -18,6 +21,12 @@ import type { Palette } from './palette';
 export const SKY = 600;
 /** The sea: its radius at least, how far past the outermost island it goes, its grid, and its place. */
 const SEA = { least: 168, past: 45, cells: 130, y: -0.55, z: -12 };
+/** The sea is this many tiles across: those off screen aren't drawn, and it's most of a frame in software. */
+const TILES = 5;
+/** The waves' height at most, as `WAVES` adds them up. */
+const CREST = 0.5;
+/** The concept's water is 0.3 metal, which takes that much off its own color. */
+const MATTE = 0.7;
 /** How fast the waves go, as a share of time. */
 const TIDE = 1.1;
 /** Rows between two of the sky's colors, so it blends smoothly. */
@@ -87,27 +96,48 @@ export function buildSea(
   );
 
   const radius = Math.max(SEA.least, reach + SEA.past);
-  const grid = own(new PlaneGeometry(2 * radius, 2 * radius, SEA.cells, SEA.cells).rotateX(-Math.PI / 2));
-  // A round sea, so the sunset shows past its edge from above.
+  const grid = new PlaneGeometry(2 * radius, 2 * radius, SEA.cells, SEA.cells).rotateX(-Math.PI / 2);
   const position = grid.getAttribute('position');
   const index = [...(grid.index?.array ?? [])];
-  grid.setIndex(
-    index.filter((_, i) => {
-      const corner = index[i - (i % 3)] ?? 0;
-      return Math.hypot(position.getX(corner), position.getZ(corner)) < radius - 2;
-    }),
-  );
+  const tile = (2 * radius) / TILES;
+  const along = (at: number) => Math.min(TILES - 1, Math.floor((at + radius) / tile));
+  const indices = Array.from({ length: TILES * TILES }, (): number[] => []);
+  for (let i = 0; i < index.length; i += 3) {
+    const corners = index.slice(i, i + 3);
+    const x = Math.min(...corners.map((corner) => position.getX(corner)));
+    const z = Math.min(...corners.map((corner) => position.getZ(corner)));
+    const [first = 0] = corners;
+    // A round sea, so the sunset shows past its edge from above.
+    if (Math.hypot(position.getX(first), position.getZ(first)) >= radius - 2) continue;
+    indices[along(z) * TILES + along(x)]?.push(...corners);
+  }
   const tide = { value: 0 };
   const water = own(
-    new MeshStandardMaterial({ color: palette.sea, roughness: 0.3, metalness: 0.3, flatShading: true }),
+    new MeshLambertMaterial({ color: new Color(palette.sea).multiplyScalar(MATTE), flatShading: true }),
   );
   water.onBeforeCompile = (shader) => {
     shader.uniforms.tide = tide;
     shader.vertexShader = `uniform float tide;\n${shader.vertexShader.replace('#include <begin_vertex>', WAVES)}`;
   };
-  const sea = new Mesh(grid, water);
+  const sea = new Group();
   sea.position.set(0, SEA.y, SEA.z);
-  sea.receiveShadow = true;
+  // A cell can reach over its tile's edge, and the waves over its plane.
+  const bound = (tile / 2 + (2 * radius) / SEA.cells) * Math.SQRT2 + CREST;
+  indices.forEach((corners, i) => {
+    if (corners.length === 0) return;
+    // The tiles share the points, so no seam opens between two of them.
+    const geometry = own(new BufferGeometry());
+    geometry.setAttribute('position', position);
+    geometry.setIndex(corners);
+    const middle = (n: number) => (n + 0.5) * tile - radius;
+    geometry.boundingSphere = new Sphere(
+      new Vector3(middle(i % TILES), 0, middle(Math.floor(i / TILES))),
+      bound,
+    );
+    const mesh = new Mesh(geometry, water);
+    mesh.receiveShadow = true;
+    sea.add(mesh);
+  });
   group.add(sky, sea);
 
   return {
