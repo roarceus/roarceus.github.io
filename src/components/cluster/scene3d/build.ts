@@ -62,8 +62,6 @@ export interface SceneObjects {
   removePod: (slug: string) => void;
   /** Where each live node's replicas wait for room (#306): hidden until one does. */
   barges: Map<string, Group>;
-  /** Holds the projects that have no node; undefined with none. */
-  raft: Group | undefined;
   links: Line[];
   /** Points the camera must keep in view (platform corners, tops of things). */
   extent: Vec3[];
@@ -267,7 +265,7 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     }
   }
 
-  const raft = layout.pods.some((pod) => pod.node === undefined) ? addBarge(layout.raft, 0) : undefined;
+  if (layout.pods.some((pod) => pod.node === undefined)) addBarge(layout.raft, 0);
 
   const { controlPlane } = layout;
   const controlPlaneGroup = platform(
@@ -336,7 +334,6 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     controlPlane: controlPlaneGroup,
     nodes,
     barges,
-    raft,
     components,
     pods,
     markers,

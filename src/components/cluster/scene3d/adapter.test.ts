@@ -662,13 +662,14 @@ describe('connectScene stacks (#306)', () => {
     game.set({ pods: { api: { phase: 'Terminating', size: 0.05 } }, replicas: {} });
     for (let now = 50; now < 3000; now += 50) {
       link.step(now, false);
-      // It never floats: the one on top stays a pod's height over the top of the other.
-      expect(web.position.y).toBeCloseTo(api.scale.x);
+      // Both are 1 high. The lower one shrinks toward the deck, and the other stands right on it.
+      expect(api.position.y - api.scale.x / 2).toBeCloseTo(-0.5);
+      expect(web.position.y - 0.5).toBeCloseTo(api.position.y + api.scale.x / 2);
     }
     expect(web.position.y).toBeCloseTo(0.05);
     game.set(emptyGame());
     link.step(3050, true);
-    expect(web.position.y).toBe(1);
+    expect([api.position.y, web.position.y]).toEqual([0, 1]);
   });
 
   it('brings the one on top down from where it sank to, once the other is gone', () => {

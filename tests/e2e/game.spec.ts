@@ -965,6 +965,22 @@ test.describe('scale @dashboard', () => {
         );
         expect(covered.map(({ key }) => key)).toEqual([]);
       }
+      // A click just inside any corner of one picks it, not its neighbor.
+      const misses = await page.evaluate(() =>
+        [...document.querySelectorAll<SVGElement>('.pod[data-phase="pending"]')]
+          .filter((el) => el.checkVisibility())
+          .filter((el) => {
+            const box = (el.querySelector('.shape') ?? el).getBoundingClientRect();
+            const inset = box.width * 0.02;
+            return [box.left + inset, box.right - inset].some((x) =>
+              [box.top + inset, box.bottom - inset].some(
+                (y) => document.elementFromPoint(x, y)?.closest('.pod') !== el,
+              ),
+            );
+          })
+          .map((el) => el.dataset.object),
+      );
+      expect(misses).toEqual([]);
       await expectNoHorizontalOverflow(page);
       await expectNoSeriousA11yViolations(page);
     });
@@ -1324,6 +1340,7 @@ test.describe('the right side of the harbor @dashboard', () => {
   for (const viewport of [
     { width: 1280, height: 800 },
     { width: 375, height: 812 },
+    { width: 320, height: 568 },
   ]) {
     test.describe(`at ${String(viewport.width)}`, () => {
       test.describe('in 2D', () => {

@@ -197,14 +197,14 @@ describe('buildScene', () => {
   });
 
   it('moors a barge at every live node and hides it, and shows the raft for a project with no node (#306)', () => {
-    const { barges, raft, cluster } = buildScene(layout, 'high', palette);
+    const { barges, cluster } = buildScene(layout, 'high', palette);
+    const rafts = (group: typeof cluster) => group.children.filter((child) => child.position.z === -40);
     expect([...barges.keys()]).toEqual(['acme']);
     const barge = barges.get('acme');
     expect([barge?.visible, barge?.rotation.y, barge?.position.toArray()]).toEqual([false, 0.5, [30, 0, 4]]);
-    expect(raft?.position.toArray()).toEqual([0, 0, -40]);
-    expect(raft?.parent).toBe(cluster);
+    expect(rafts(cluster).map((raft) => raft.position.toArray())).toEqual([[0, 0, -40]]);
     const placed = { ...layout, pods: layout.pods.filter((each) => each.node !== undefined) };
-    expect(buildScene(placed, 'high', palette).raft).toBeUndefined();
+    expect(rafts(buildScene(placed, 'high', palette).cluster)).toEqual([]);
   });
 
   it('turns a clone with its barge (#306)', () => {

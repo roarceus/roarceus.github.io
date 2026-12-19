@@ -431,7 +431,9 @@ export function connectScene(
         };
         const under = all.get(`pod:${String(stacked.get(slug))}`);
         target.sunk = under ? (1 - under.size) * under.base.scale : 0;
-        body.position.y = base.y - target.sunk + podOffset(looks, { now, y: base.y, reduced });
+        // A pod under another shrinks toward the deck, so it doesn't end up inside the one that sinks onto it.
+        const down = looks.covered ? ((1 - target.size) * base.scale) / 2 : 0;
+        body.position.y = base.y - target.sunk - down + podOffset(looks, { now, y: base.y, reduced });
         moving ||= !reduced && podBobs(looks);
       }
       // The loop sleeps now, so the frame that wakes it starts a fresh time step.

@@ -727,11 +727,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         roomSpots = undefined;
         setObjects(sceneObjects(shown));
         setRoomLabels(undefined);
-        // Just over the pod, as the concept leaves; the selection glides out from here.
+        // Just over the pod, as the concept leaves and as near as the limits allow; the selection glides out from here.
         const pod = objects.pods.get(slug)?.position;
         if (pod) {
           stopGlide();
-          camera.position.set(pod.x, pod.y + 4.5, pod.z + 6.8);
+          camera.position.set(pod.x, pod.y + 5.6, pod.z + 8.5);
           controls.target.copy(pod);
           controls.update();
         }

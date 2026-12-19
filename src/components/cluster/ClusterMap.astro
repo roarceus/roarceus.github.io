@@ -87,7 +87,7 @@ const link = (key: string, hint = '') => {
   return { href: plainHref(run, base), 'data-run': run, 'data-object': key, 'aria-label': label };
 };
 const spots = (list: Point[]) => list.map(({ x, y }) => `${String(x)},${String(y)}`).join(' ');
-/** A pod from above and a bit in front, and its target, which meets its neighbors' halfway. */
+/** A pod from above and a bit in front, and its target, which meets its neighbors' halfway on an island. */
 const POD = { width: 1.4, height: 0.95 };
 const HIT_POD = { width: 4.4, top: 1.8, bottom: 1.1 };
 const short = (name: string) => name.replace(/-control-plane$/, '');
@@ -511,8 +511,14 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
       scale 600ms var(--ease-out),
       translate 600ms var(--ease-out);
   }
-  .pod[data-top] .foot {
+  .pod:is([data-top], [data-phase='pending']) .foot {
     display: none;
+  }
+  /* One waiting on a barge has less room than on an island: its target is its own cell (`CELL` in `flat.ts`). */
+  .pod[data-phase='pending'] .hit {
+    transform: translateY(0.35px) scale(0.84, 0.965);
+    transform-box: fill-box;
+    transform-origin: center;
   }
   .pod[data-phase='running'] .shape {
     fill: var(--status-running);
