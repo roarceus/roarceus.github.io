@@ -100,7 +100,7 @@ test.describe('plain view', () => {
               target: a.getAttribute('target'),
               rel: a.getAttribute('rel'),
             }))
-            .filter(({ href }) => /^https?:|\.pdf$/i.test(href)),
+            .filter(({ href }) => /^https?:/i.test(href) || /\.pdf$/i.test(href)),
         ),
       pages,
     );

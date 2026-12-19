@@ -40,7 +40,8 @@ export function productionUrl(origin: string, path = ''): string {
  * replace the site. Links inside the site need nothing.
  */
 export function newTab(href: string): { target?: '_blank'; rel?: string } {
-  return /^https?:|\.pdf$/i.test(href) ? { target: '_blank', rel: 'noopener noreferrer' } : {};
+  const leaves = /^https?:/i.test(href) || /\.pdf$/i.test(href);
+  return leaves ? { target: '_blank', rel: 'noopener noreferrer' } : {};
 }
 
 /** Prefixes an internal path with the site's base path (`import.meta.env.BASE_URL`). */
