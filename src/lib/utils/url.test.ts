@@ -1,6 +1,24 @@
 import { describe, expect, it } from 'vitest';
 
-import { joinBase, productionUrl, url } from './url';
+import { joinBase, newTab, productionUrl, url } from './url';
+
+describe('newTab', () => {
+  it.each([
+    'https://github.com/roarceus',
+    'HTTP://example.com',
+    '/resume.pdf',
+    '/pr-preview/pr-12/resume.pdf',
+  ])('opens %s in a new tab', (href) => {
+    expect(newTab(href)).toEqual({ target: '_blank', rel: 'noopener noreferrer' });
+  });
+
+  it.each(['/plain/', '#contact', 'mailto:me@example.com', '/updates/a-pdf/'])(
+    'keeps %s in this one',
+    (href) => {
+      expect(newTab(href)).toEqual({});
+    },
+  );
+});
 
 describe('joinBase', () => {
   it.each([

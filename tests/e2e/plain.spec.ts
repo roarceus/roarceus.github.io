@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+
 import { expectNoHorizontalOverflow, expectNoSeriousA11yViolations, expectTappable } from '../support/checks';
 import { expect, test } from '../support/fixtures';
 
@@ -80,17 +82,34 @@ test.describe('plain view', () => {
     );
   });
 
-  // The second page has a link in its Markdown body.
-  for (const path of ['./plain/', './updates/started-leetcode/']) {
-    test(`opens external links in a new tab, noopener noreferrer: ${path}`, async ({ page }) => {
-      await page.goto(path);
-      const links = await page
-        .locator('a[href^="https://"]')
-        .evaluateAll((all) => all.map((a) => [a.getAttribute('target'), a.getAttribute('rel')]));
-      expect(links.length).toBeGreaterThan(0);
-      for (const link of links) expect(link).toEqual(['_blank', 'noopener noreferrer']);
-    });
-  }
+  // Every built page, so a new one can't be missed. What the islands draw later has component tests.
+  test('opens external links and the resume in a new tab, on every page', async ({ page }) => {
+    const files = readdirSync('dist', { recursive: true, encoding: 'utf8' }).filter((file) =>
+      file.endsWith('.html'),
+    );
+    const pages = files.map(
+      (file) => [file.replaceAll('\\', '/'), readFileSync(`dist/${file}`, 'utf8')] as const,
+    );
+    const links = await page.evaluate(
+      (all) =>
+        all.flatMap(([file, html]) =>
+          [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('a[href]')]
+            .map((a) => ({
+              file,
+              href: a.getAttribute('href') ?? '',
+              target: a.getAttribute('target'),
+              rel: a.getAttribute('rel'),
+            }))
+            .filter(({ href }) => /^https?:|\.pdf$/i.test(href)),
+        ),
+      pages,
+    );
+    const resumes = links.filter(({ href }) => href.endsWith('.pdf')).map(({ file }) => file);
+    expect(resumes).toEqual(expect.arrayContaining(['index.html', 'plain/index.html']));
+    expect(links.filter(({ target, rel }) => target !== '_blank' || rel !== 'noopener noreferrer')).toEqual(
+      [],
+    );
+  });
 
   test('links a resume that serves a PDF', async ({ page }) => {
     const href = await page

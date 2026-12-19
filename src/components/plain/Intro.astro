@@ -2,7 +2,7 @@
 import ExternalLink from '@/components/ui/ExternalLink.astro';
 import StatusPill from '@/components/ui/StatusPill.astro';
 import { getProfile, renderEntry } from '@/lib/content/queries';
-import { url } from '@/lib/utils/url';
+import { newTab, url } from '@/lib/utils/url';
 
 const profile = await getProfile();
 const { Content } = await renderEntry(profile);
@@ -36,7 +36,7 @@ const { data } = profile;
       </a>
     </li>
     <li>
-      <a href={url(data.resume)} class="link inline-flex min-h-11 items-center">
+      <a href={url(data.resume)} {...newTab(data.resume)} class="link inline-flex min-h-11 items-center">
         Resume (PDF)
       </a>
     </li>
