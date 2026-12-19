@@ -6,8 +6,28 @@ import type { SceneLayout } from './layout';
 
 const layout: SceneLayout = {
   nodes: [
-    { name: 'mastercontrol', position: [0, 0, 0], radius: 4, cordoned: false, kubelet: [0, 0, 0], slots: [] },
-    { name: 'oldjob', position: [9, 0, 0], radius: 3, cordoned: true, kubelet: [9, 0, 0], slots: [] },
+    {
+      name: 'mastercontrol',
+      position: [0, 0, 0],
+      radius: 4,
+      cordoned: false,
+      kubelet: [0, 0, 0],
+      slots: [],
+      ground: 7,
+      pier: undefined,
+      barge: undefined,
+    },
+    {
+      name: 'oldjob',
+      position: [9, 0, 0],
+      radius: 3,
+      cordoned: true,
+      kubelet: [9, 0, 0],
+      slots: [],
+      ground: 7,
+      pier: undefined,
+      barge: undefined,
+    },
   ],
   controlPlane: {
     position: [0, 0, 0],
@@ -19,8 +39,10 @@ const layout: SceneLayout = {
     { slug: 'asktrace', node: 'mastercontrol', position: [0, 0, 0], size: 1, phase: 'Running', faded: false },
     { slug: 'later', node: undefined, position: [0, 0, 0], size: 1, phase: 'Pending', faded: false },
   ],
+  raft: [0, 0, 0],
   waiting: [],
-  waitingLabel: [0, 0, 0],
+  ship: [0, 0, 0],
+  docks: {},
   markers: [{ kind: 'certificate', id: 'cka', position: [0, 0, 0], node: undefined }],
   labels: [{ id: 'certificate/cka', text: 'CKA issued', anchor: [0, 0, 0], priority: 3 }],
 };

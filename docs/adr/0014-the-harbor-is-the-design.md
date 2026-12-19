@@ -50,6 +50,9 @@ These rules carry over from ADR 0007 or replace its exceptions:
 9. **Pause motion stays** (exception 11) and now covers the sea, the beam, and the ring too. When only those move, the
    scene draws at most 30 frames a second.
 10. **No trademarks:** no Docker whale, no Kubernetes wheel (SPEC §5).
+11. **The more recent job stands in front** (added 2026-12-18, #306). The concept has capgemini front right and
+    mastercontrol back right. We swap them, in both arrangements: the places go to the live nodes by recency, front
+    left, front right, then back right. Each place keeps the concept's pier and barge.
 
 ## Alternatives considered
 

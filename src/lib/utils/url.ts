@@ -35,6 +35,15 @@ export function productionUrl(origin: string, path = ''): string {
   return origin.replace(/\/+$/, '') + joinBase('/', path);
 }
 
+/**
+ * What a link needs to open in a new tab (SPEC §10b): any outside one, and the resume's PDF, which would
+ * replace the site. Links inside the site need nothing.
+ */
+export function newTab(href: string): { target?: '_blank'; rel?: string } {
+  const leaves = /^https?:/i.test(href) || /\.pdf$/i.test(href);
+  return leaves ? { target: '_blank', rel: 'noopener noreferrer' } : {};
+}
+
 /** Prefixes an internal path with the site's base path (`import.meta.env.BASE_URL`). */
 export function url(path = ''): string {
   return joinBase(import.meta.env.BASE_URL, path);

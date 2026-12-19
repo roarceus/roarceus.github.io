@@ -89,6 +89,25 @@ describe('ResultView', () => {
     expect(screen.getByRole('link', { name: 'plain' }).getAttribute('target')).toBeNull();
   });
 
+  it('does the same for links in a table', () => {
+    show({
+      kind: 'table',
+      caption: 'kubectl get updates',
+      columns: [
+        { key: 'name', label: 'NAME' },
+        { key: 'link', label: 'LINK' },
+      ],
+      rows: [
+        {
+          name: { text: 'update', href: '/updates/one/' },
+          link: { text: 'github', href: 'https://github.com/roarceus' },
+        },
+      ],
+    });
+    expect(screen.getByRole('link', { name: 'github' }).getAttribute('target')).toBe('_blank');
+    expect(screen.getByRole('link', { name: 'update' }).getAttribute('target')).toBeNull();
+  });
+
   it('lets a modified click open the plain view in a new tab', () => {
     show({ kind: 'lines', lines: [{ text: 'help', run: 'help' }] });
     expect(fireEvent.click(screen.getByRole('link', { name: 'help' }), { ctrlKey: true })).toBe(true);

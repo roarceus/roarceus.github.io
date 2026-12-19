@@ -49,6 +49,8 @@
   `node_modules/.cache/` and pass its `firefox.exe` as `executablePath`: it runs, with the GPU and WebGL2 (#266).
 - With WebGL2 (a local run with the GPU), Firefox fails three dashboard tests CI skips, none a site bug: see
   `docs/audits/cross-browser.md`. WebKit logs a CSP error for each Playwright screenshot.
+- Firefox's `getBoundingClientRect` counts an SVG shape's stroke, so a map name's box includes its outline (#306):
+  to see what touches, measure `getBBox()` through `getScreenCTM()`.
 - WebKit doesn't focus a button on a mouse click: test focus moves with the keyboard (#205).
 - CI's headless Firefox has no WebGL2: a 3D e2e test skips when `getContext('webgl2')` is null (#219).
   Check WebGL2 before resizing a loading page (CI Firefox hung in `setViewportSize`, #221).

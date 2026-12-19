@@ -5,6 +5,15 @@
   their meshes (`addPod`, `removePod`), pick targets, labels, and object list rows; the adapter's `add`
   gives a clone its pod's node, skills, and size and grows it from 0. `__scene3d.screen('pod:<clone>')`
   is null until it's drawn. The phone window pages the pod row, so its hit areas are checked at 1280.
+- **Places (#306):** `places.ts` has the islands' tables, filled in order of recency: to move a job, change the order
+  of the places, never name a node. One unit is the concept's; the first shapes are scaled up until Tasks 5 to 7.
+- **Two levels (#306):** `cloneSlots` fills the ground first and keeps nothing over an empty place; `stacks` says who
+  stands on whom. In 3D the adapter sinks an upper pod as the lower one shrinks (`link.stack`), and a covered pod never
+  lifts; in 2D `data-top` and `--under` do the same. The 2D map appends upper and waiting clones after every other
+  pod, so they paint over them: don't sort them.
+- **Barges (#306):** one per live node, always in the layout, shown only while something waits (`objects.barges`,
+  `data-barge`'s `data-open`). The raft is for projects with no node, none today.
+- **The 2D map's spots** come from `lib/scene/flat.ts`, not from the 3D ones: islands tilt, what's on them doesn't.
 - Picking caches its targets until `targets()` returns a new map: replace `clusterKeys`, never change it
   in place (a hover before `scale` left clones unclickable). The object list's Tab stop is kept by key.
 - `__scene3d.state().rocking` lists pods the

@@ -46,7 +46,7 @@ export function labelItems(
   const cordoned = new Set(layout.nodes.filter((node) => node.cordoned).map((node) => `node/${node.name}`));
   const phases = new Map(layout.pods.map((pod) => [`pod/${pod.slug}`, pod.phase]));
   const toneOf = (id: string): LabelItem['tone'] => {
-    if (id === 'unscheduled' || cordoned.has(id)) return 'cordoned';
+    if (id === 'unscheduled' || id.startsWith('barge/') || cordoned.has(id)) return 'cordoned';
     return id.slice(0, id.indexOf('/')) as LabelItem['tone'];
   };
   return layout.labels.map(({ id, text }) => {
@@ -61,29 +61,39 @@ export function labelItems(
   });
 }
 
-/** Node labels sit this high, like the layout's anchors under each platform. */
-const NODE_HEIGHT = 1.2;
 /** How far a crowded control plane label may move outward; a certificate's, then further. */
-const OUTWARD = 2.8;
-const FURTHER = 4.4;
+const OUTWARD = 5.8;
+const FURTHER = 9.2;
+/** How far from the middle of the harbor a node's name moves when its neighbor's is in the way. */
+const ASIDE = 4;
+/** How far in front of a barge's middle its name may go, whichever way the barge lies. */
+const BEFORE_BARGE = 9;
+/** Over the pods of the island in front of it, from the camera's home angle. */
+const OVER_PODS = 6;
 
 /**
- * Where each label may go in the scene, best first. A live node's name goes under its platform, else over
- * its middle, else past its far edge (which can sit beside the next platform and read as its name). A
+ * Where each label may go in the scene, best first. A live node's name goes under its platform, else a
+ * little outward, else over its middle, else past its far edge (which can sit beside the next platform and read as its name). A
  * cordoned node's is long and its platform small, so it starts past the far edge, off the pods.
  */
 export function labelSpots(layout: Pick<SceneLayout, 'nodes' | 'labels'>): Map<string, Vec3[]> {
   const nodes = new Map(layout.nodes.map((node) => [`node/${node.name}`, node]));
   return new Map(
     layout.labels.map(({ id, anchor, priority }) => {
-      const spots: Vec3[] = [anchor];
       const node = nodes.get(id);
       if (node) {
         const [x, , z] = node.position;
-        const far: Vec3 = [x, NODE_HEIGHT, z - node.radius - 0.4];
-        spots.push([x, NODE_HEIGHT, z]);
-        if (node.cordoned) spots.unshift(far);
-        else spots.push(far);
+        const [, y] = anchor;
+        // As far behind it as the first spot is in front. A past one's goes there first, so over its pods.
+        const far: Vec3 = [x, node.cordoned ? OVER_PODS : y, 2 * z - anchor[2]];
+        const over: Vec3 = [x, y, z];
+        const aside: Vec3 = [anchor[0] + (x < 0 ? -ASIDE : ASIDE), y, anchor[2]];
+        if (node.cordoned) return [labelKey(id), [far, anchor, over]];
+        return [labelKey(id), [anchor, aside, over, far]];
+      }
+      const spots: Vec3[] = [anchor];
+      if (id.startsWith('barge/')) {
+        spots.push([anchor[0], 0, anchor[2] + BEFORE_BARGE]);
       } else if (priority === 3) {
         const [x, y, z] = anchor;
         spots.push([x + (x < 0 ? -OUTWARD : OUTWARD), y, z]);

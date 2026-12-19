@@ -5,6 +5,7 @@ import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import type { ParsedCommand } from '@/lib/parser/parse';
 
 import { arcAt, type SceneLayout, type Vec3 } from './layout';
+import { DECK } from './places';
 
 import type { Component, Route, Stop } from './route';
 
@@ -148,25 +149,25 @@ export function routeOf(request: SceneRequest, snapshot: ClusterSnapshot): Route
 
 /**
  * Where kubectl sits when the view's bottom can't be found (the camera looking over the horizon): the
- * middle of the scene's front edge, a step past the nearest platform.
+ * middle of the scene's front edge, a step past the nearest island.
  */
 export function kubectlPoint(layout: SceneLayout): Vec3 {
   const front = Math.max(
     layout.controlPlane.position[2] + layout.controlPlane.radius,
     ...layout.nodes.map((node) => node.position[2] + node.radius),
   );
-  return [0, 0.6, front + 1];
+  return [0, 0.6, front + 2];
 }
 
 /** How far above a component's center a packet stops (the concept's), so the dot never hides in it. */
 const PORT: Record<Component, number> = {
-  apiserver: 1.35,
-  etcd: 0.7,
-  scheduler: 0.9,
-  'controller-manager': 0.4,
+  apiserver: 2.8,
+  etcd: 1.5,
+  scheduler: 1.9,
+  'controller-manager': 0.8,
 };
-const KUBELET_PORT = 1;
-const PULSE_HEIGHT = 0.5;
+const KUBELET_PORT = DECK + 1.4;
+const PULSE_HEIGHT = DECK + 0.3;
 
 const above = ([x, , z]: Vec3, y: number): Vec3 => [x, y, z];
 
