@@ -33,6 +33,7 @@ const EASE = 6;
 const ROCK = { period: 90, angle: 0.12 };
 /** Close enough to its size to stop easing. */
 const SETTLED = 0.001;
+const QUARTER = Math.PI / 2;
 
 type Kind = 'node' | 'component' | 'pod' | 'marker';
 /** Selected: the full look. Focused (the keyboard list or a hover): the outline only. */
@@ -47,8 +48,10 @@ interface Target {
   home: Material;
   /** A pod's size now, eased toward the game's, as a share of its own scale. */
   size: number;
-  /** Where a clone slides to (#280), until it's there. */
-  to?: Vec3 | undefined;
+  /** Where a clone slides to (#280) and how far it turns on the way, until it's there. */
+  to?: { at: Vec3; turn: number } | undefined;
+  /** How far it has sunk, as the pod under it shrank (#306). */
+  sunk: number;
 }
 
 interface Stores {
@@ -93,8 +96,10 @@ export interface SceneLink {
    * unless `grow` is false (a rebuilt scene, where it was already there).
    */
   add: (slug: string, body: Mesh, cloneOf: string, grow?: boolean) => void;
-  /** Slides a clone to `to` (#280): up the queue, or from it to its node. */
-  move: (slug: string, to: Vec3) => void;
+  /** Slides a clone to `to` (#280), turned by `turn`: up the queue, from it to its node, or down a level. */
+  move: (slug: string, to: Vec3, turn?: number) => void;
+  /** Which pod stands on which (`stacks`, #306): the lower one stays down, and the upper one on top of it. */
+  stack: (on: ReadonlyMap<string, string>) => void;
   /** Forgets a clone the game removed; the caller takes its mesh out of the scene. */
   remove: (slug: string) => void;
   /** Puts every pod at its height for a frame's time; returns whether one keeps moving. */
@@ -118,6 +123,7 @@ const target = (kind: Kind, body: Mesh, edge: LineSegments | undefined, scale = 
   },
   home: body.material as Material,
   size: 1,
+  sunk: 0,
 });
 
 function targets(
@@ -164,6 +170,8 @@ export function connectScene(
   let pods: GameState['pods'] = {};
   let waiting: readonly string[] = [];
   let last: number | undefined;
+  let stacked: ReadonlyMap<string, string> = new Map();
+  let covered = new Set<string>();
   /** Each clone's pod, whose node and skills it shares. */
   const origins = new Map<string, string>();
   const own = (slug: string) => origins.get(slug) ?? slug;
@@ -331,9 +339,28 @@ export function connectScene(
       filter(stores.filter.get());
       play(game.get());
     },
-    move: (slug, to) => {
+    move: (slug, at, turn = 0) => {
       const clone = all.get(`pod:${slug}`);
-      if (clone) clone.to = to;
+      if (!clone) return;
+      clone.to = { at, turn };
+      // A cube looks the same every quarter turn, so it starts from the nearest one.
+      const { rotation } = clone.body;
+      const ahead = rotation.y - turn;
+      rotation.y = turn + ahead - Math.round(ahead / QUARTER) * QUARTER;
+      invalidate();
+    },
+    stack: (on) => {
+      for (const [slug, under] of stacked) {
+        const upper = all.get(`pod:${slug}`);
+        if (!upper || on.get(slug) === under) continue;
+        // The one under it is gone: from here on it moves by itself, starting from where it sank to.
+        const { x, z } = upper.body.position;
+        upper.to ??= { at: [x, upper.base.y, z], turn: upper.body.rotation.y };
+        upper.base.y -= upper.sunk;
+        upper.sunk = 0;
+      }
+      stacked = new Map(on);
+      covered = new Set(on.values());
       invalidate();
     },
     remove: (slug) => {
@@ -372,27 +399,41 @@ export function connectScene(
         if (Math.abs(size - target.size) < SETTLED) target.size = size;
         else moving = true;
         body.scale.setScalar(base.scale * target.size);
+      }
+      // Every size first: a pod on top stands on however much of the other is left.
+      for (const [key, target] of all) {
+        const { kind, body, base } = target;
+        if (kind !== 'pod') continue;
+        const slug = key.slice('pod:'.length);
         if (target.to) {
-          const [x, y, z] = target.to;
+          const {
+            at: [x, y, z],
+            turn,
+          } = target.to;
           const part = reduced ? 1 : Math.min(1, dt * EASE);
           const left = Math.hypot(x - body.position.x, y - base.y, z - body.position.z) * (1 - part);
           const share = left < SETTLED ? 1 : part;
           body.position.x += (x - body.position.x) * share;
           body.position.z += (z - body.position.z) * share;
           base.y += (y - base.y) * share;
+          body.rotation.y += (turn - body.rotation.y) * share;
           if (share === 1) target.to = undefined;
           else moving = true;
         }
-        const rocks = state?.phase === 'CrashLoopBackOff' && !reduced;
+        const rocks = pods[slug]?.phase === 'CrashLoopBackOff' && !reduced;
         body.rotation.z = rocks ? Math.sin(now / ROCK.period) * ROCK.angle : 0;
         moving ||= rocks;
         const looks = {
           selected: key === selected,
           hovered: key === focused,
           lit: lit.has(slug),
-          pending: runsOn(slug) === undefined,
+          covered: covered.has(slug),
         };
-        body.position.y = base.y + podOffset(looks, { now, x: body.position.x, y: base.y, reduced });
+        const under = all.get(`pod:${String(stacked.get(slug))}`);
+        target.sunk = under ? (1 - under.size) * under.base.scale : 0;
+        // A pod under another shrinks toward the deck, so it doesn't end up inside the one that sinks onto it.
+        const down = looks.covered ? ((1 - target.size) * base.scale) / 2 : 0;
+        body.position.y = base.y - target.sunk - down + podOffset(looks, { now, y: base.y, reduced });
         moving ||= !reduced && podBobs(looks);
       }
       // The loop sleeps now, so the frame that wakes it starts a fresh time step.

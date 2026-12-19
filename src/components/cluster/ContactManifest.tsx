@@ -9,7 +9,7 @@ import { contactPayload, sendContact, toSubmitResult, type SubmitResult } from '
 import { validateContact, type ContactField, type ContactMessage } from '@/lib/contact/validate';
 import { printToTerminal } from '@/lib/state/run';
 import { $terminal } from '@/lib/state/terminal';
-import { url } from '@/lib/utils/url';
+import { newTab, url } from '@/lib/utils/url';
 
 /**
  * The contact manifest (`kubectl apply -f contact.yaml`, ADR 0005, inventory §3): the concept's YAML form.
@@ -93,7 +93,11 @@ function Printed({ id, sending }: { id: string; sending: boolean }) {
           {line.href === undefined ? (
             line.text
           ) : (
-            <a href={line.href} className={`link inline-flex min-h-11 items-center ${focusRing}`}>
+            <a
+              href={line.href}
+              {...newTab(line.href)}
+              className={`link inline-flex min-h-11 items-center ${focusRing}`}
+            >
               {line.text}
             </a>
           )}

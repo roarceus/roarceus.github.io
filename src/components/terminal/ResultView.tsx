@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import type { CommandResult, Line } from '@/lib/commands/types';
+import { newTab } from '@/lib/utils/url';
 
 import { ResultTable } from './ResultTable';
 import { RunLink } from './RunLink';
@@ -33,11 +34,7 @@ function LineView({ line, base }: { line: Line; base: string }) {
         {line.text}
       </RunLink>
     ) : line.href !== undefined ? (
-      <a
-        href={line.href}
-        className="link"
-        {...(/^https?:/i.test(line.href) && { target: '_blank', rel: 'noopener noreferrer' })}
-      >
+      <a href={line.href} className="link" {...newTab(line.href)}>
         {line.text}
       </a>
     ) : (

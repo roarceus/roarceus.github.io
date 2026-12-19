@@ -131,9 +131,9 @@ describe('linkAt', () => {
 });
 
 describe('ROOM_VIEW', () => {
-  it("keeps the concept's glides: 700 ms in to 3.2, then (0, 3, 4) back to (0, 10, 15) over 1100 ms", () => {
+  it("keeps the concept's glides: 700 ms in to 7.2, then (0, 3, 4) back to (0, 10, 15) over 1100 ms", () => {
     expect(ROOM_VIEW).toEqual({
-      approach: { distance: 3.2, ms: 700 },
+      approach: { distance: 7.2, ms: 700 },
       from: [0, 3, 4],
       to: [0, 10, 15],
       target: [0, 1.3, 0],

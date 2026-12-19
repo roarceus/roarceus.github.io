@@ -1,6 +1,13 @@
 import type { PodPhase } from '@/lib/content/cluster';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
-import { cloneSlots, waitingText, type ClonePlaces } from '@/lib/scene/clones';
+import {
+  cloneSlots,
+  stacks,
+  waitingOn,
+  waitingText,
+  type ClonePlace,
+  type ClonePlaces,
+} from '@/lib/scene/clones';
 import { $game, $liveSnapshot } from '@/lib/state/game';
 import { $insidePod, $sceneFilter } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
@@ -97,16 +104,11 @@ function phase(el: HTMLElement, next: PodPhase): void {
 
 /**
  * Moves a clone's link to its place: its node's free slot (the node's `data-slots`, in the map's units),
- * or with no node its spot among the waiting pods (the map's `data-waiting`, #280). Its name says where.
+ * or while it waits for room its spot on the node's barge (`data-waiting`, #280). Its name says where.
  */
-function moveClone(
-  root: Element,
-  clone: HTMLElement,
-  { node, slot }: { node: string | undefined; slot: number },
-): boolean {
-  const spots = node
-    ? root.querySelector<HTMLElement>(`[data-object="node:${node}"]`)?.dataset.slots
-    : (root.getAttribute('data-waiting') ?? '');
+function moveClone(root: Element, clone: HTMLElement, { node, slot, waiting }: ClonePlace): boolean {
+  const home = root.querySelector<HTMLElement>(`[data-object="node:${node}"]`);
+  const spots = waiting ? home?.dataset.waiting : home?.dataset.slots;
   const [fx = 0, fy = 0] = point(clone.dataset.at);
   const [tx, ty] = point(spots?.split(' ')[slot]);
   if (tx === undefined || ty === undefined) return false;
@@ -115,21 +117,17 @@ function moveClone(
   if (label) {
     clone.setAttribute(
       'aria-label',
-      label.replace(/, (on [^,]+|unscheduled)$/, node ? `, on ${node}` : ', unscheduled'),
+      label.replace(/, (on [^,]+|unscheduled)$/, waiting ? ', unscheduled' : `, on ${node}`),
     );
   }
   return true;
 }
 
 /**
- * A clone is a copy of its pod's link under its own name. It goes after its pod and the clones before
- * it, so tab order follows the cluster's list.
+ * A clone is a copy of its pod's link under its own name. On the ground it goes after its pod and the clones
+ * before it, so tab order follows the cluster's list; one on a pod or on a barge goes last, to show over them.
  */
-function addClone(
-  root: Element,
-  slug: string,
-  place: { node: string | undefined; slot: number; cloneOf: string },
-): boolean {
+function addClone(root: Element, slug: string, place: ClonePlace, over: boolean): boolean {
   const { cloneOf } = place;
   const pod = root.querySelector<HTMLElement>(`[data-object="pod:${cloneOf}"]`);
   if (!pod) return false;
@@ -150,11 +148,11 @@ function addClone(
   clone.dataset.clone = '';
   if (!moveClone(root, clone, place)) return false;
   const mine = (key = '') => key === `pod:${cloneOf}` || /^-r\d+$/.test(key.slice(`pod:${cloneOf}`.length));
-  const after =
-    podsOf(root)
-      .filter((el) => el.dataset.object?.startsWith(`pod:${cloneOf}`) && mine(el.dataset.object))
-      .at(-1) ?? pod;
-  after.after(clone);
+  const all = podsOf(root);
+  const last = over
+    ? all.at(-1)
+    : all.findLast((el) => el.dataset.object?.startsWith(`pod:${cloneOf}`) && mine(el.dataset.object));
+  (last ?? pod).after(clone);
   return true;
 }
 
@@ -164,6 +162,8 @@ function addClone(
  */
 function play(root: Element, live: ClusterSnapshot, places: ClonePlaces): boolean {
   const slots = cloneSlots(live, places);
+  const on = stacks(live, slots);
+  const sizes = $game.get().pods;
   let changed = false;
   for (const el of podsOf(root)) {
     const slug = el.dataset.object?.slice('pod:'.length) ?? '';
@@ -175,12 +175,16 @@ function play(root: Element, live: ClusterSnapshot, places: ClonePlaces): boolea
   for (const [slug, place] of slots) {
     const drawn = root.querySelector<HTMLElement>(`[data-object="pod:${slug}"]`);
     if (drawn) moveClone(root, drawn, place);
-    else changed = addClone(root, slug, place) || changed;
+    else changed = addClone(root, slug, place, place.waiting || on.has(slug)) || changed;
   }
-  const name = root.querySelector('[data-waiting-label]');
-  if (name) name.textContent = live.unscheduled.length > 0 ? waitingText(live.unscheduled.length) : '';
+  const queues = waitingOn(live);
+  for (const barge of root.querySelectorAll<HTMLElement>('[data-barge]')) {
+    const count = queues.get(barge.dataset.barge ?? '');
+    barge.toggleAttribute('data-open', count !== undefined);
+    const name = barge.querySelector('[data-waiting-label]');
+    if (name) name.textContent = count === undefined ? '' : waitingText(count);
+  }
   const phases = new Map(live.projects.map((project) => [project.slug, project.phase]));
-  const sizes = $game.get().pods;
   for (const el of podsOf(root)) {
     const slug = el.dataset.object?.slice('pod:'.length) ?? '';
     const next = phases.get(slug);
@@ -188,6 +192,12 @@ function play(root: Element, live: ClusterSnapshot, places: ClonePlaces): boolea
     const size = sizes[slug]?.size;
     if (size === undefined || size === 1) el.style.removeProperty('--size');
     else el.style.setProperty('--size', String(size));
+    // One on top comes down as the one under it shrinks (#306).
+    const under = on.get(slug);
+    const left = under === undefined ? 1 : (sizes[under]?.size ?? 1);
+    el.toggleAttribute('data-top', under !== undefined);
+    if (left === 1) el.style.removeProperty('--under');
+    else el.style.setProperty('--under', String(left));
   }
   // Only the clones drawn keep their slot: one that had nowhere to go gets a free one next time.
   places.clear();

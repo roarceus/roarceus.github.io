@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, DirectionalLight, LineDashedMaterial, Material, Vector3 } from 'three';
+import { Box3, BufferGeometry, Color, DirectionalLight, LineDashedMaterial, Material, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import type { PodPhase } from '@/lib/content/cluster';
@@ -47,8 +47,28 @@ const palette: Palette = {
 
 const layout: SceneLayout = {
   nodes: [
-    { name: 'acme', position: [8, 0, 0], radius: 4.2, cordoned: false, kubelet: [4.6, 0.6, 0], slots: [] },
-    { name: 'oldco', position: [-18, 0, 0], radius: 2.6, cordoned: true, kubelet: [-16, 0.6, 0], slots: [] },
+    {
+      name: 'acme',
+      position: [8, 0, 0],
+      radius: 4.2,
+      cordoned: false,
+      kubelet: [4.6, 2.75, 0],
+      slots: [],
+      ground: 7,
+      pier: undefined,
+      barge: { angle: 0.5, at: [30, 0, 4], slots: [] },
+    },
+    {
+      name: 'oldco',
+      position: [-18, 0, 0],
+      radius: 2.6,
+      cordoned: true,
+      kubelet: [-16, 0.6, 0],
+      slots: [],
+      ground: 7,
+      pier: undefined,
+      barge: undefined,
+    },
   ],
   controlPlane: {
     position: [0, 0, 0],
@@ -67,8 +87,10 @@ const layout: SceneLayout = {
     { slug: 'thesis', node: 'oldco', position: [-18, 0.75, 0], size: 0.8, phase: 'Completed', faded: true },
     { slug: 'next', node: undefined, position: [3.6, 3.2, -2.7], size: 1, phase: 'Pending', faded: false },
   ],
+  raft: [0, 0, -40],
   waiting: [],
-  waitingLabel: [0, 0, 0],
+  ship: [0, 0, 0],
+  docks: {},
   markers: [
     { kind: 'certificate', id: 'cka', position: [3.3, 1.05, 2.2], node: undefined },
     { kind: 'achievement', id: 'award', position: [6, 0.8, 2], node: 'acme' },
@@ -166,6 +188,52 @@ describe('buildScene', () => {
     expect(body('acme').opacity).toBe(1);
   });
 
+  it('stands every island on the water, its deck under its pods (#306)', () => {
+    const { nodes, controlPlane } = buildScene(layout, 'high', palette);
+    for (const group of [controlPlane, ...nodes.values()]) {
+      const deck = new Box3().setFromObject(group.children[0] as Mesh);
+      expect([deck.min.y, deck.max.y]).toEqual([expect.closeTo(0), expect.closeTo(2.2)]);
+    }
+  });
+
+  it('moors a barge at every live node and hides it, and shows the raft for a project with no node (#306)', () => {
+    const { barges, cluster } = buildScene(layout, 'high', palette);
+    const rafts = (group: typeof cluster) => group.children.filter((child) => child.position.z === -40);
+    expect([...barges.keys()]).toEqual(['acme']);
+    const barge = barges.get('acme');
+    expect([barge?.visible, barge?.rotation.y, barge?.position.toArray()]).toEqual([false, 0.5, [30, 0, 4]]);
+    expect(rafts(cluster).map((raft) => raft.position.toArray())).toEqual([[0, 0, -40]]);
+    const placed = { ...layout, pods: layout.pods.filter((each) => each.node !== undefined) };
+    expect(rafts(buildScene(placed, 'high', palette).cluster)).toEqual([]);
+  });
+
+  it('turns a clone with its barge (#306)', () => {
+    const { addPod } = buildScene(layout, 'high', palette);
+    const waiting = { slug: 'w', node: undefined, size: 1, phase: 'Pending' as const, faded: false };
+    expect(addPod({ ...waiting, position: [1, 2, 3], turn: 0.5 }).rotation.y).toBe(0.5);
+  });
+
+  it('casts shadows over every live island, wherever the layout puts them', () => {
+    const { scene } = buildScene(layout, 'high', palette);
+    const [sun] = all(scene, (o): o is DirectionalLight => o instanceof DirectionalLight);
+    if (!sun) throw new Error('no sun');
+    const { camera } = sun.shadow;
+    // As the renderer places it.
+    camera.position.setFromMatrixPosition(sun.matrixWorld.compose(sun.position, sun.quaternion, sun.scale));
+    camera.lookAt(new Vector3().setFromMatrixPosition(sun.target.matrixWorld));
+    camera.updateMatrixWorld();
+    camera.updateProjectionMatrix();
+    for (const [x, y, z] of [
+      [8 + 4.2, 4, 0],
+      [8, 4, 4.2],
+      [-4.8, 4, 0],
+      [0, 8, 0],
+    ] as const) {
+      const at = new Vector3(x, y, z).project(camera);
+      expect(Math.max(Math.abs(at.x), Math.abs(at.y), Math.abs(at.z))).toBeLessThan(1);
+    }
+  });
+
   it('links only live kubelets to the control plane', () => {
     const { links } = buildScene(layout, 'high', palette);
     expect(links).toHaveLength(1);
@@ -203,13 +271,14 @@ describe('buildScene', () => {
     expect(sun).toHaveLength(1);
   });
 
-  it('frames the whole cluster: every platform corner is in the extent', () => {
+  it('frames the whole cluster: every island and barge is in the extent', () => {
     const { extent } = buildScene(layout, 'high', palette);
     const xs = extent.map(([x]) => x);
     // three.js hexes have corners on the z axis, so their x reach is r * sin(60 degrees).
     const reach = Math.sin(Math.PI / 3);
-    expect(Math.min(...xs)).toBeCloseTo(-18 - 2.6 * reach);
-    expect(Math.max(...xs)).toBeCloseTo(8 + 4.2 * reach);
+    expect(Math.min(...xs)).toBeLessThanOrEqual(-18 - 2.6 * reach);
+    // The barge too, though it only shows once something waits on it.
+    expect(Math.max(...xs)).toBeGreaterThanOrEqual(30 + 8.5 * Math.cos(0.5));
     expect(Math.max(...extent.map(([, y]) => y))).toBeGreaterThanOrEqual(3.2);
   });
 

@@ -15,8 +15,9 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 ## Next steps
 
 1. Tasks 1 (colors, PR #318), 2 (full-screen scene and folding cards, PR #320), and 3 (the header, crumbs, buttons,
-   and legend over the scene, PR #321) are merged. Zero-flake CI (#322, PR #323) is in review.
-   Next: Task 4 in the [plan](plans/stage-8.md).
+   and legend over the scene, PR #321) are merged, and so is zero-flake CI (#322, PR #323).
+   Task 4 (places, two levels, barges, #306) is built and in review. Next: Task 5 (islands, sea, and dusk, #307) in
+   the [plan](plans/stage-8.md).
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
    Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).
@@ -70,18 +71,19 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start. Accepted on 2026-12-15 (`audits/performance.md`, #265).
-- Tight budgets (after PR #320): 3D scene 160470 of 161092, startup 106310 of 110628 (island 36445 of 40048).
+- Tight budgets (Task 4): 3D scene 162369 of 163393, startup 107265 of 110628 (island 37400 of 40048). Past 180000
+  scene bytes, stop and ask.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.
 - Not tested: Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`).
-- Until Task 10: the boot's watch prints into the folded terminal. The 3D scene chunk has 580 bytes of
-  budget left (#305): the next scene change may need a trim first.
+- Until Task 10: the boot's watch prints into the folded terminal. The 3D scene chunk has 1 KB of
+  budget left (#306): each scene task raises it to what it measures plus 1 KB, with the reason.
 - The dashboard's page view waits for the terminal island (`client:idle`), so a visit that leaves `/`
   before it hydrates isn't counted (#231, accepted).
 - Dependabot reports 7 alerts on main (2026-12-10), not triaged yet. Alert 2 (critical, dev only) is
   cross-spawn; Renovate's #138 fixes it.
-- Pods under 24px on the 2D map at 1024x700 and on phones (WCAG 2.5.8 exception). The 3D ground matches
-  the concept by eye at 1280x800 and 1024x700 (not measured).
+- Pods under 24px on the 2D map at 1024x700 and on phones (WCAG 2.5.8 exception). The 3D ground
+  becomes the sea in Task 5. Until then the old shapes stand on the harbor's places, scaled up.
 - Software-WebGL phones keep the 2D map, and CI has no GPU: 3D speed on a real phone is unmeasured.
 - Mumbai's two award markers sit on its node's back edge; on the 2D maps their triangles cross the outline.
 - Badges (#228): two open tabs keep the last tab's write (each reads storage once); a streamed `logs -f`

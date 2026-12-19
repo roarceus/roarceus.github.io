@@ -217,10 +217,10 @@ describe('packetPlan', () => {
   it("stops above each component, where the concept's packets do", async () => {
     const { flights } = packetPlan(layout, await route('kubectl get cs'), kubectl);
     expect(flights.map((flight) => flight.hops[0]?.to)).toEqual([
-      [0, 2.9, 0],
-      [2.4, 2.2, -1.3],
-      [0, 1.4, 2.5],
-      [-2.4, 1.7, -1.3],
+      [0, 7.5, -6],
+      [5, 6.08, -8.71],
+      [0, 4.35, -0.79],
+      [-5, 5.05, -8.71],
       kubectl,
     ]);
   });
@@ -228,13 +228,13 @@ describe('packetPlan', () => {
   it('reaches the kubelets, the control plane one included', async () => {
     const { flights } = packetPlan(layout, await route('kubectl logs updates'), kubectl);
     const [x, , z] = layout.controlPlane.kubelet;
-    expect(flights[0]?.hops[1]?.to).toEqual([x, 1, z]);
+    expect(flights[0]?.hops[1]?.to).toEqual([x, 3.6, z]);
   });
 
   it('puts a pulse on the ground under its object, and an award on its node', async () => {
     const pod = layout.pods.find((p) => p.slug === 'asktrace');
     const named = packetPlan(layout, await route('kubectl describe pod asktrace'), kubectl);
-    expect(named.pulses.map((pulse) => pulse.at)).toEqual([[pod?.position[0], 0.5, pod?.position[2]]]);
+    expect(named.pulses.map((pulse) => pulse.at)).toEqual([[pod?.position[0], 2.5, pod?.position[2]]]);
     const awards = packetPlan(layout, await route('kubectl get achievements'), kubectl);
     const nodes = SNAPSHOT.achievements.flatMap(
       (item) => layout.nodes.find((node) => node.name === item.node)?.position ?? [],
@@ -276,7 +276,7 @@ describe('packetAt', () => {
   });
 
   it('rises mid-hop, higher on longer hops', () => {
-    expect(arcAt(a, b, 0.5)[1]).toBeCloseTo((2 + 4 * 0.12) / 2);
+    expect(arcAt(a, b, 0.5)[1]).toBeCloseTo((4.5 + 4 * 0.12) / 2);
     expect(arcAt(a, [20, 0, 0], 0.5)[1]).toBeGreaterThan(arcAt(a, b, 0.5)[1]);
   });
 });
@@ -290,7 +290,7 @@ describe('heartbeats', () => {
     const beats = heartbeats(cordoned);
     expect(beats.map(({ faint }) => faint)).toEqual([false, false, true]);
     const [x, , z] = cordoned.controlPlane.kubelet;
-    expect(beats[0]?.hop.from).toEqual([x, 1, z]);
-    for (const { hop } of beats) expect(hop).toMatchObject({ to: [0, 2.9, 0], ms: 900 });
+    expect(beats[0]?.hop.from).toEqual([x, 3.6, z]);
+    for (const { hop } of beats) expect(hop).toMatchObject({ to: [0, 7.5, -6], ms: 900 });
   });
 });

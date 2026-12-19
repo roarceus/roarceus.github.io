@@ -206,9 +206,26 @@ Merged as PR #321 (2026-12-18). Its CI on main still flaked and timed out on Web
 
 **Lesson:** when many tests flake together, look at what they share (the fixture) before any one of them.
 
+Merged as PR #323 (2026-12-18), with CI on main green.
+
 ### Task 4: Island places, two levels, and barges (#306)
 
 The old platforms move to the new places, so the site works before the islands are drawn.
+
+**The swap (decided 2026-12-18):** mastercontrol stands front right and capgemini back right, in both arrangements, so
+the more recent job is in front. The concept has them the other way round (ADR 0014, rule 11). It comes from the order
+of the places, which go to nodes by recency, never from a node's name. A place keeps its own pier and barge.
+
+**Also decided with the go (2026-12-18):**
+
+- The layout uses the concept's units (about 2.3 of the old ones), so Tasks 5 to 8 can take its numbers as they are.
+  Until then `build.ts` scales the old shapes up.
+- A replica on top of a pod follows its size: deleting the lower one lets it sink, and the new one lifts it again.
+  Task 6 gives that to the cranes.
+- Selecting a pod with one on top doesn't lift it, as in the concept.
+- The 2D map keeps the tilt for where the islands are, but draws each one from straight above, so its pods stay far
+  enough apart to click.
+- A waiting replica keeps the words `Pending, unscheduled`, as `get pods` has no node for it, and stands still.
 
 **Files:** modify `src/lib/scene/layout.ts` (split: `places.ts` for the tables), `clones.ts`, `labels.ts`, their tests
 and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapter.ts`, `camera.ts` (limits, lens 42).
@@ -223,20 +240,31 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 - `ClonePlaces` values become `{ node: string; slot: number; waiting: boolean; cloneOf: string }`.
 - Produces `placeUnder(slot: number, ground: number): number | undefined`: the ground slot under a second-level one.
 
-- [ ] **Step 1: failing layout tests** with the concept's `LAYOUTS` for `wide` and `upright`: no two islands, piers,
+- [x] **Step 1: failing layout tests** (one checks that the second most recent live node is front right) with the
+      concept's `LAYOUTS` for `wide` and `upright`: no two islands, piers,
       barges, or docks overlap; every dock is in open water; slots 0 to 6 are on the ground and 7 to 11 rest exactly on
       slots 1, 2, 3, 4, 0; an island whose own pods pass 7 grows so that all of them stand on the ground; too many
       nodes still go to the rings.
-- [ ] **Step 2: failing `cloneSlots` tests:** clones fill the free ground first, then the second level; when a ground
+- [x] **Step 2: failing `cloneSlots` tests:** clones fill the free ground first, then the second level; when a ground
       clone goes, the second-level clone over it moves down, else the last one; a clone never sits over an empty
       place; nothing else moves; a waiting clone is on its own node's barge, oldest first; the ninth is counted in the
       barge's label, `+1 pending`.
-- [ ] **Step 3: implement,** then move both maps to it. The 2D map draws a second-level pod shifted up, with its own
+- [x] **Step 3: implement,** then move both maps to it. The 2D map draws a second-level pod shifted up, with its own
       24px target.
-- [ ] **Step 4: e2e:** scale `asktrace`, `huskyhub`, and `aws-iaas` to 4 each. `northeastern` has 5 projects of its
+- [x] **Step 4: e2e:** scale `asktrace`, `huskyhub`, and `aws-iaas` to 4 each. `northeastern` has 5 projects of its
       own, so 12 stand on the island and 2 wait on its barge: `get pods`, the map, the object list, and the barge
       agree. Scaling back to 1 brings the waiting ones in first and leaves no replica behind.
-- [ ] **Step 5:** budgets, the cluster `CLAUDE.md`, `pnpm check`, commit, open the PR.
+- [x] **Step 5:** budgets, the cluster `CLAUDE.md`, `pnpm check`, commit, open the PR.
+
+**As built:**
+
+- A bigger island's ship and barge stay as far from its rim as ever (`REACH` in `places.ts`): as a share of its
+  radius, as in the concept, nine pods pushed the dock into the lighthouse. A barge whose spot got too tight looks
+  for the nearest free angle around its island.
+- The 2D map has its own places for the barges and lets the past islands' depth count less on a wide screen
+  (`lib/scene/flat.ts`), so it draws as big as before. It starts under the header.
+- The home view is centered exactly now: the lower camera made the old shortcut up to 10% off.
+- Piers are in the layout but not drawn: Task 5 draws them with the shores.
 
 ### Task 5: Islands, sea, and dusk (#307)
 

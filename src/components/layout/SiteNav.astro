@@ -6,7 +6,7 @@ import Network from '@lucide/astro/icons/network';
 
 import { button } from '@/components/ui/recipes';
 import { getProfile } from '@/lib/content/queries';
-import { url } from '@/lib/utils/url';
+import { newTab, url } from '@/lib/utils/url';
 
 interface Props {
   /** Which view the page is: the cluster home, the plain view, or any other page. */
@@ -57,7 +57,11 @@ const filled = scene ? 'rounded-lg! bg-(--card)' : undefined;
       </a>
     </li>
     <li>
-      <a href={url(profile.resume)} class:list={[button('secondary', size), compact, filled]}>
+      <a
+        href={url(profile.resume)}
+        {...newTab(profile.resume)}
+        class:list={[button('secondary', size), compact, filled]}
+      >
         Resume
       </a>
     </li>

@@ -2,6 +2,7 @@ import { Fragment } from 'react';
 
 import type { CommandResult } from '@/lib/commands/types';
 import { echoOf } from '@/lib/parser/parse';
+import { newTab } from '@/lib/utils/url';
 
 import { RunLink } from './RunLink';
 import { TONE } from './tones';
@@ -61,7 +62,7 @@ export function ResultTable({ result, base }: { result: Table; base: string }) {
                       {cell.text}
                     </RunLink>
                   ) : cell.href !== undefined ? (
-                    <a href={cell.href} className="link">
+                    <a href={cell.href} {...newTab(cell.href)} className="link">
                       {cell.text}
                     </a>
                   ) : cell.tone === undefined ? (

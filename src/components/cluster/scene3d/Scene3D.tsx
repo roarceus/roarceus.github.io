@@ -6,7 +6,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { focusRing } from '@/components/ui/recipes';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { advanceBoot, BOOT_DONE, shouldBoot, watchLines } from '@/lib/scene/boot';
-import { cloneSlots, type ClonePlaces } from '@/lib/scene/clones';
+import { cloneSlots, stacks, waitingOn, type ClonePlaces } from '@/lib/scene/clones';
 import { cardInsets, freeArea } from '@/lib/scene/insets';
 import type { LabelItem } from '@/lib/scene/labels';
 import { labelItems, labelSpots } from '@/lib/scene/labels';
@@ -28,16 +28,7 @@ import { $snapshot } from '@/lib/state/snapshot-loader';
 import { connectScene } from './adapter';
 import { riseScene } from './boot';
 import { buildScene, pickTier } from './build';
-import {
-  cameraLimits,
-  focusView,
-  HOME_DISTANCE,
-  homeView,
-  phoneHome,
-  roomViews,
-  setLens,
-  shiftView,
-} from './camera';
+import { cameraLimits, focusView, homeView, phoneHome, roomViews, setLens, shiftView } from './camera';
 import { countsFrame, sharpness, watchFps } from './fps';
 import { Labels, type LabelsHandle } from './Labels';
 import { startLoop } from './loop';
@@ -52,8 +43,8 @@ import type * as Interior from './room';
 import type { Room } from './room';
 import type { SceneFit, SceneProps } from './types';
 
-/** The concept's fog at its home distance: the far ground fades out. */
-const FOG = { near: 48, far: 90 };
+/** The concept's fog, in home view distances: the far water fades out. */
+const FOG = { near: 1.15, far: 2.9 };
 /** OrbitControls' damping: a drag settles instead of stopping dead. */
 const DAMPING = 0.08;
 /** Sharper than this costs GPU time nobody sees (design doc §10); phones have less of it. */
@@ -63,7 +54,7 @@ const FITS_KEPT = 20;
 /** The picture's slide when a card opens or folds by itself. With a glide running it takes as long as that. */
 const SLIDE_MS = 300;
 /** A selected pod's floating label sits this far above it. */
-const FLOAT = 0.7;
+const FLOAT = 1.6;
 
 /**
  * The 3D scene island (stage-4 Tasks 7 and 7b, ADR 0006): draws the cluster from the content snapshot,
@@ -270,6 +261,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       let compiled = false;
       let drawn = baseline;
       let anchors = labelSpots(layout);
+      /** The pod on top of each lower one (#306). */
+      let under = new Map<string, string>();
       /** Inside a pod, where the room's labels go. */
       let roomSpots: Map<string, Vec3[]> | undefined;
       const point = new Vector3();
@@ -278,8 +271,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       /** The selected pod's label follows it as it lifts and bobs. */
       const anchorsOf = (key: string, selected: string | undefined): Vec3[] | undefined => {
         if (roomSpots) return roomSpots.get(key);
-        const pod = key === selected ? objects.pods.get(key.slice('pod:'.length)) : undefined;
-        if (!pod) return anchors.get(key);
+        const slug = key.startsWith('pod:') ? key.slice('pod:'.length) : undefined;
+        // With another pod on top of it, its name goes over that one.
+        const pod = objects.pods.get(slug === undefined ? '' : (under.get(slug) ?? slug));
+        if (!pod || (key !== selected && pod === objects.pods.get(slug ?? ''))) return anchors.get(key);
         top.copy(pod.position);
         return [[top.x, top.y + FLOAT, top.z]];
       };
@@ -504,12 +499,12 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         const view = home();
         setLens(camera, width / height, view.distance);
         if (objects.scene.fog && 'near' in objects.scene.fog) {
-          objects.scene.fog.near = (FOG.near * view.distance) / HOME_DISTANCE;
-          objects.scene.fog.far = (FOG.far * view.distance) / HOME_DISTANCE;
+          objects.scene.fog.near = FOG.near * view.distance;
+          objects.scene.fog.far = FOG.far * view.distance;
         }
         // A glide home from further out starts where the camera is, not at the new limit.
         const out = camera.position.distanceTo(controls.target);
-        Object.assign(controls, cameraLimits(Math.max(view.distance, atHome ? out : 0)));
+        Object.assign(controls, cameraLimits(Math.max(view.distance, atHome ? out : 0), room !== undefined));
         return view;
       };
       /** The cards the last view was worked out with. */
@@ -675,7 +670,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         roomSpots = spots;
         setObjects(list);
         setRoomLabels(items);
-        Object.assign(controls, cameraLimits(home().distance));
+        Object.assign(controls, cameraLimits(home().distance, true));
         stopGlide();
         atHome = false;
         aim(ROOM_VIEW.ms);
@@ -732,11 +727,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         roomSpots = undefined;
         setObjects(sceneObjects(shown));
         setRoomLabels(undefined);
-        // Just over the pod, as the concept leaves; the selection glides out from here.
+        // Just over the pod, as the concept leaves and as near as the limits allow; the selection glides out from here.
         const pod = objects.pods.get(slug)?.position;
         if (pod) {
           stopGlide();
-          camera.position.set(pod.x, pod.y + 2, pod.z + 3);
+          camera.position.set(pod.x, pod.y + 5.6, pod.z + 8.5);
           controls.target.copy(pod);
           controls.update();
         }
@@ -831,22 +826,25 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       renderer.compileAsync(objects.scene, camera).then(draw, draw);
       // The game's clones (#249) on their node's free slots, as on the 2D map: each grows in where
       // `cloneSlots` puts it, with a pick target, a label, and a row in the object list. One waiting for
-      // room (#280) stands with the unscheduled pods, then slides to its node. Ahead of the
+      // room (#280) stands on its island's barge, which shows only then, and slides to its node from there. Ahead of the
       // first view, so a rebuilt scene (a turned phone) can glide to a selected clone; the clones it
       // already had come back at their size.
       let shown = layout;
-      let waiting = 0;
+      let waiting = '';
       let rebuilding = true;
       const stopClones = $liveSnapshot.subscribe((snapshot) => {
         if (!snapshot) return;
         clonePlaces = cloneSlots(snapshot, clonePlaces);
-        const next = withClones(layout, clonePlaces, snapshot.unscheduled.length);
+        const queues = waitingOn(snapshot);
+        const next = withClones(layout, clonePlaces, queues);
         const had = new Map(shown.pods.map((pod) => [pod.slug, pod]));
         const has = new Set(next.pods.map((pod) => pod.slug));
         // Pods keep the layout's own positions, so one that didn't move has the same one.
         const same = next.pods.every((pod) => had.get(pod.slug)?.position === pod.position);
-        if (same && had.size === has.size && snapshot.unscheduled.length === waiting) return;
-        waiting = snapshot.unscheduled.length;
+        const queued = [...queues].join();
+        if (same && had.size === has.size && queued === waiting) return;
+        waiting = queued;
+        for (const [node, barge] of objects.barges) barge.visible = queues.has(node);
         // A new map, never the same one changed: picking keeps its list of targets until the map changes.
         clusterKeys = new Map(clusterKeys);
         for (const slug of had.keys()) {
@@ -859,13 +857,16 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         }
         for (const pod of next.pods) {
           const before = had.get(pod.slug);
-          if (before && before.position !== pod.position) link.move(pod.slug, pod.position);
+          if (before && before.position !== pod.position) link.move(pod.slug, pod.position, pod.turn);
           if (pod.cloneOf === undefined || before) continue;
           const mesh = objects.addPod(pod);
           clusterKeys.set(mesh, `pod:${pod.slug}`);
           roots.set(`pod:${pod.slug}`, mesh);
           link.add(pod.slug, mesh, pod.cloneOf, !rebuilding);
         }
+        const on = stacks(snapshot, clonePlaces);
+        link.stack(on);
+        under = new Map([...on].map(([upper, lower]) => [lower, upper]));
         if (!room) pickKeys = clusterKeys;
         shown = next;
         anchors = labelSpots(next);

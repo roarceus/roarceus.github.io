@@ -14,23 +14,22 @@ interface PodState {
   hovered: boolean;
   /** The skill filter matches it. */
   lit: boolean;
-  /** It has no node yet. */
-  pending: boolean;
+  /** Another pod stands on it, so it stays down. */
+  covered: boolean;
 }
 
 /** Whether a pod keeps moving by itself. */
-export const podBobs = ({ lit, pending }: PodState): boolean => lit || pending;
+export const podBobs = ({ lit, covered }: PodState): boolean => lit && !covered;
 
-/** How far a pod is off its resting height at a frame's time (the concept's numbers); `x`, `y`: at rest. */
+/** How far a pod is off its resting height at a frame's time (the concept's numbers); `y`: at rest. */
 export function podOffset(
   state: PodState,
-  { now, x, y, reduced }: { now: number; x: number; y: number; reduced: boolean },
+  { now, y, reduced }: { now: number; y: number; reduced: boolean },
 ): number {
-  const lift = (state.selected ? 0.5 : 0) + (state.hovered ? 0.2 : 0);
+  if (state.covered) return 0;
+  const lift = (state.selected ? 1.5 : 0) + (state.hovered ? 0.5 : 0);
   if (reduced) return lift;
-  const glow = state.lit ? 0.35 + Math.sin(now / 300 + y) * 0.1 : 0;
-  const wait = state.pending ? Math.sin(now / 600 + x) * 0.15 : 0;
-  return lift + glow + wait;
+  return lift + (state.lit ? 0.7 + Math.sin(now / 300 + y) * 0.2 : 0);
 }
 
 interface Tween {

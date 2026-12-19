@@ -2,6 +2,8 @@
 // kubectl-style table (SPEC §5 "Accuracy matters"): uppercase mono headers, left-aligned columns, the
 // name column as links. Below 640px each row becomes a stacked card labelled by `data-label`; wider
 // tables scroll inside their own container, never the page.
+import { newTab } from '@/lib/utils/url';
+
 interface Column {
   key: string;
   label: string;
@@ -45,7 +47,7 @@ const { caption, columns, rows, hideCaption = true } = Astro.props;
                 {typeof cell === 'string' ? (
                   cell
                 ) : (
-                  <a href={cell.href} class="link">
+                  <a href={cell.href} {...newTab(cell.href)} class="link">
                     {cell.text}
                   </a>
                 )}

@@ -592,7 +592,7 @@ test.describe('3D scene loader @dashboard', () => {
     await expect(echo(page, command)).toHaveCount(1);
     await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
     // A click brings the camera to the pod, as the typed command does.
-    const near = 19 / (await freeShare(page));
+    const near = 39 / (await freeShare(page));
     await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(near, 1);
   });
 
@@ -615,8 +615,8 @@ test.describe('3D scene loader @dashboard', () => {
     await page.mouse.click(ground.x, ground.y);
     await arrived(page);
     expect((await sceneState(page))?.selected, 'the click hit nothing').toBe('node:mastercontrol');
-    // A glide ends 24 away from a node (further with less room); stopped partway, it is further still.
-    expect((await cameraOf(page)).distance).toBeCloseTo(24 / (await freeShare(page)), 0);
+    // A glide ends 49 away from a node (further with less room); stopped partway, it is further still.
+    expect((await cameraOf(page)).distance).toBeCloseTo(49 / (await freeShare(page)), 0);
   });
 
   test('shows a clicked control plane component in the details', async ({ page }) => {
@@ -785,7 +785,7 @@ test.describe('3D scene loader @dashboard', () => {
     expect(await movingFrames(page)).toBeGreaterThan(5);
     const close = await cameraOf(page);
     // Closer in, at the same angle, looking at the pod.
-    expect(close.distance).toBeCloseTo(19 / (await freeShare(page)), 1);
+    expect(close.distance).toBeCloseTo(39 / (await freeShare(page)), 1);
     expect(close.polar).toBeCloseTo(home.polar, 3);
     const pod = await screenOf(page, 'pod:asktrace');
     const box = await stage.locator('[data-scene3d] canvas').boundingBox();
@@ -831,7 +831,7 @@ test.describe('3D scene loader @dashboard', () => {
     const home = await homeAboveTerminal(page);
     await countMotion(page);
     await run(page, 'kubectl describe pod asktrace');
-    const near = 19 / (await freeShare(page));
+    const near = 39 / (await freeShare(page));
     await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(near, 1);
     await page.keyboard.press('Escape');
     await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(home.distance, 3);
@@ -1086,20 +1086,20 @@ test.describe('3D scene loader @dashboard', () => {
     await expect(async () => {
       expectDecluttered(await labelBoxes(page));
     }).toPass();
-    // Select a pod, then hover a control plane component.
+    // Select a pod, then hover another on its island: the control plane can be off screen from there.
     const pod = await screenOf(page, 'pod:asktrace');
     await page.mouse.click(pod.x, pod.y);
     await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
-    // The camera cuts to the pod, then the picture slides as the details open: hover where etcd is now, each try.
+    // The camera cuts to the pod, then the picture slides as the details open: hover where it is now, each try.
     await expect(async () => {
-      const etcd = await screenOf(page, 'component:etcd-control-plane');
-      await page.mouse.move(etcd.x, etcd.y);
-      expect((await sceneState(page))?.focused).toBe('component:etcd-control-plane');
+      const other = await screenOf(page, 'pod:huskyhub');
+      await page.mouse.move(other.x, other.y);
+      expect((await sceneState(page))?.focused).toBe('pod:huskyhub');
     }).toPass({ timeout: 10_000 });
     // The frame after the hover places the tag.
     await expect
       .poll(async () => (await labelBoxes(page)).labels.map((l) => l.key))
-      .toEqual(expect.arrayContaining(['pod:asktrace', 'component:etcd-control-plane']));
+      .toEqual(expect.arrayContaining(['pod:asktrace', 'pod:huskyhub']));
     await expect(stage.locator('[data-label="pod:asktrace"]')).toHaveAttribute('data-look', 'selected');
     // An overlay that changes size moves the labels a frame later.
     await expect(async () => {
@@ -1238,7 +1238,7 @@ test.describe('3D scene loader @dashboard', () => {
       await expect.poll(() => roomOf(page)).toBeUndefined();
       await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
       await arrived(page);
-      expect((await cameraOf(page)).distance).toBeCloseTo(19 / (await freeShare(page)), 1);
+      expect((await cameraOf(page)).distance).toBeCloseTo(39 / (await freeShare(page)), 1);
       await expect(labels(page).filter({ hasText: 'northeastern' })).toHaveCount(1);
     });
 
@@ -1389,7 +1389,7 @@ test.describe('3D scene loader @dashboard', () => {
       await expect(echo(page, 'kubectl get configmap asktrace-config -o yaml')).toHaveCount(1);
       await run(page, 'exit');
       await expect.poll(() => roomOf(page)).toBeUndefined();
-      const near = 19 / (await freeShare(page));
+      const near = 39 / (await freeShare(page));
       await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(near, 1);
       expect(await movingFrames(page)).toBe(0);
     });

@@ -26,15 +26,15 @@ import type { Camera, Scene } from 'three';
  */
 
 /** The concept's dot. */
-const DOT = 0.22;
+const DOT = 0.5;
 const FAINT = 0.45;
 /** The concept's hex ring: it grows by 6 a second and is gone after 1.2 s. */
-const RING = { inner: 0.6, outer: 0.85, ms: 1200, perMs: 6 / 1000 };
+const RING = { inner: 1.35, outer: 1.9, ms: 1200, perMs: 6 / 1000 };
 
 const linear = (t: number) => t;
 
 /** kubectl's spot: this far down what the cards leave of the view, at kubelet height. */
-const BOTTOM = { down: 0.925, height: 0.6, farthest: 200 };
+const BOTTOM = { down: 0.925, height: 0.6, farthest: 600 };
 
 /**
  * Where kubectl sits for the next packet: the ground under the bottom middle of the part of `box` that stays

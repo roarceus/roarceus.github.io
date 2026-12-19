@@ -7,13 +7,11 @@ import { ROOM, ROOM_VIEW } from '@/lib/scene/room';
 import type { View } from './motion';
 
 /**
- * The concept's camera (inventory §4): its home view, limits, and how close a selection brings it. Two
+ * The concept's camera: its home view, limits, and how close a selection brings it. Two
  * differences: the home view is the closest one that shows every node in what the open cards leave free (ADR 0014),
  * and phones (ADR 0008) look down more steeply on their two long columns.
  */
-const FOV = 38;
-/** The concept's home distance, which its lens, fog, and limits go with. */
-export const HOME_DISTANCE = Math.hypot(27, 35);
+const FOV = 42;
 /** How far out from the middle of the free area the farthest point may reach, as a share of its half. */
 const MARGIN = 0.95;
 /** How steeply a home view looks down, how far out its points may reach, and whether they stand on the right. */
@@ -22,22 +20,22 @@ interface Look {
   margin: number;
   right?: boolean;
 }
-/** The concept's angle. The names over the back row need some room. */
-const DESK: Look = { pitch: Math.atan2(27, 35), margin: 0.9 };
+/** The concept's angle (its `lean`). The names over the back row need some room. */
+const DESK: Look = { pitch: 0.41, margin: 0.9 };
 /** On a phone on its side my name is at the top left, so the cluster stands on the right. */
 const PHONE: Record<Arrangement, Look> = {
   wide: { pitch: DESK.pitch, margin: 0.85, right: true },
-  upright: { pitch: (52 * Math.PI) / 180, margin: MARGIN },
+  upright: { pitch: 0.92, margin: MARGIN },
 };
-/** The concept's far plane, at its home distance. */
-const FAR = 200;
+/** The far plane, well past where the fog ends, as a share of the home view's distance. */
+const FAR = 4.5;
 
 /** The lens for a box of `aspect` whose home view is `distance` away. */
 export function setLens(camera: PerspectiveCamera, aspect: number, distance: number): void {
   camera.fov = FOV;
   camera.aspect = aspect;
   camera.near = 0.1;
-  camera.far = (FAR * distance) / HOME_DISTANCE;
+  camera.far = FAR * distance;
   camera.updateProjectionMatrix();
 }
 
@@ -52,18 +50,30 @@ function fitHome(extent: readonly Vec3[], box: Box, insets: Insets, { pitch, mar
   const perPixel = (Math.tan((FOV * Math.PI) / 360) * margin) / box.height;
   const points = extent.map((point) => new Vector3(...point));
   // How far a point may be off the middle grows with its depth, so each side's farthest is what's left
-  // after that: the camera is far enough back when both sides fit, and stands halfway between them.
+  // after that: the camera is far enough back when both sides fit.
   const along = (axis: Vector3, tan: number) => {
     const high = Math.max(...points.map((point) => point.dot(axis) + point.dot(back) * tan));
     const low = Math.min(...points.map((point) => point.dot(axis) - point.dot(back) * tan));
-    return { high, middle: (high + low) / 2, depth: (high - low) / (2 * tan) };
+    return { high, depth: (high - low) / (2 * tan) };
   };
   const tanX = perPixel * free.width;
   const across = along(new Vector3(1, 0, 0), tanX);
   const upward = along(up, perPixel * free.height);
   const depth = Math.max(across.depth, upward.depth);
-  const x = right ? across.high - depth * tanX : across.middle;
-  const position = new Vector3(x, 0, 0).addScaledVector(up, upward.middle).addScaledVector(back, depth);
+  // Where the farthest points of both sides show equally far off the middle, halved down to.
+  const middle = (axis: Vector3) => {
+    const off = points.map((point) => point.dot(axis));
+    let [low, high] = [Math.min(...off), Math.max(...off)];
+    for (let i = 0; i < 30; i++) {
+      const at = (low + high) / 2;
+      const shown = points.map((point, j) => ((off[j] ?? 0) - at) / (depth - point.dot(back)));
+      if (Math.max(...shown) + Math.min(...shown) > 0) low = at;
+      else high = at;
+    }
+    return (low + high) / 2;
+  };
+  const x = right ? across.high - depth * tanX : middle(new Vector3(1, 0, 0));
+  const position = new Vector3(x, 0, 0).addScaledVector(up, middle(up)).addScaledVector(back, depth);
   // The camera turns around the spot on the ground it looks at.
   const distance = position.y / back.y;
   return { position, target: position.clone().addScaledVector(back, -distance), distance };
@@ -94,18 +104,22 @@ export function shiftView(
   camera.setViewOffset(width, height, width / 2 - cx, height / 2 - cy, width, height);
 }
 
-/** The concept's OrbitControls limits; a home view further away than 60 stays in reach. */
-export function cameraLimits(distance: number) {
-  return { minDistance: 6, maxDistance: Math.max(60, distance), maxPolarAngle: 1.25 };
+/** The concept's OrbitControls limits for a home view `distance` away; a pod's room is smaller. */
+export function cameraLimits(distance: number, inside = false) {
+  return {
+    minDistance: inside ? 6 : 10,
+    maxDistance: distance * 1.15,
+    maxPolarAngle: inside ? 1.25 : 1.42,
+  };
 }
 
 /** How close a glide brings the camera; anything else as a pod. */
-const FOCUS: Partial<Record<string, number>> = { node: 24, certificate: 16 };
-const FOCUS_OBJECT = 19;
+const FOCUS: Partial<Record<string, number>> = { node: 49, certificate: 32 };
+const FOCUS_OBJECT = 39;
 /** On an upright phone even a pod is seen from this far, so its whole node fits the narrow screen. */
-const FOCUS_UPRIGHT = 26;
+const FOCUS_UPRIGHT = 53;
 /** The camera ends at least this share of the distance above the object. */
-const LEAST_RISE = 0.45;
+const LEAST_RISE = 0.35;
 
 /**
  * Where a glide to an object ends: looking at it from the camera's current angle. `share` is how much of the
@@ -146,7 +160,7 @@ export function roomViews(
   const look = new Vector3(...ROOM_VIEW.target);
   const to = new Vector3(...ROOM_VIEW.to).sub(look).divideScalar(share.y).add(look);
   const lens = new PerspectiveCamera();
-  setLens(lens, aspect, HOME_DISTANCE);
+  setLens(lens, aspect, to.length());
   const fits = () => {
     lens.position.copy(to);
     lens.lookAt(look);
