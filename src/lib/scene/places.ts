@@ -11,6 +11,14 @@ export const ISLAND = 9.5;
 export const POD = { size: 2.32, across: 4.6, deep: 3.9 };
 /** The top of an island and of the lighthouse's rock. */
 export const DECK = 2.2;
+/**
+ * A kubelet's hut stands beside the pier, this far from its middle line and this share of the radius out. Its
+ * light (or a past island's, on a post) is where its requests come and go.
+ */
+export const HUT = { aside: 3, out: 1.06 };
+export const LIGHT = 4.2;
+/** The crane's mast, as shares of the radius from the middle; the jib's height, and the parked hook on it. */
+export const CRANE = { x: -0.8, z: -0.34, jib: 13.4, hook: { out: 9, drop: 3 } };
 /** A barge: its size, the top of its deck, and the spacing of the two rows of four on it. */
 export const BARGE = { width: 17, depth: 6.4, deck: 1.1, across: 4, deep: 2.8 };
 /** The lighthouse island: its deck, and its shore at the waterline. */

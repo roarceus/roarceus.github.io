@@ -1,4 +1,4 @@
-import { LineBasicMaterial, LineDashedMaterial, LineSegments, Mesh, MeshStandardMaterial } from 'three';
+import { LineBasicMaterial, LineSegments, MeshBasicMaterial, MeshStandardMaterial } from 'three';
 
 import type { Selection } from '@/lib/commands/types';
 import type { PodPhase } from '@/lib/content/cluster';
@@ -12,11 +12,11 @@ import { $selection } from '@/lib/state/selection';
 import type { SceneObjects } from './build';
 import type { Palette } from './palette';
 import type { ReadableAtom } from 'nanostores';
-import type { Group, Material } from 'three';
+import type { Material, Mesh } from 'three';
 
 /**
  * The one bridge from the stores to the scene (stage-4 design doc §6), with the concept's looks: a
- * selected node (or a selected pod's node) takes the selection orange, a selected pod lifts, and a skill
+ * selected node (or a selected pod's node) gets the orange outline around its yard, a selected pod lifts, and a skill
  * filter lights the pods with that skill and fades the rest. The game (#238) recolors a pod by its phase,
  * eases it toward its size, and rocks a crashing one, as the concept does. Only the objects whose look changes move
  * off their shared material, onto variants made here and freed by `stop`. Nothing else touches three.js
@@ -42,7 +42,8 @@ type Look = 'selected' | 'focused' | undefined;
 interface Target {
   kind: Kind;
   body: Mesh;
-  edge: LineSegments | undefined;
+  /** A pod's edges, or the outline around a node's yard, which only shows while it has a look. */
+  edge: LineSegments | Mesh | undefined;
   base: { body: Material; edge: Material | undefined; castShadow: boolean; y: number; scale: number };
   /** The content's own material: `base.body` swaps to a game phase's and back. */
   home: Material;
@@ -64,7 +65,7 @@ interface Stores {
 interface Options {
   /** Defaults to `$selection` and `$sceneFilter`. */
   stores?: Stores;
-  palette: Pick<Palette, 'selected' | 'accent' | 'edgeSelected' | 'componentSelected' | 'lit'>;
+  palette: Pick<Palette, 'accent' | 'edgeSelected' | 'componentSelected' | 'lit'>;
   /** Each pod's node; undefined for one still waiting for a node. */
   podNodes: ReadonlyMap<string, string | undefined>;
   /** Lowercased skills per pod slug, as the map's `data-skills`. */
@@ -107,16 +108,21 @@ export interface SceneLink {
   stop: () => void;
 }
 
-const edgeOf = (parent: Group | Mesh) =>
+const edgeOf = (parent: Mesh) =>
   parent.children.find((child): child is LineSegments => child instanceof LineSegments);
 
-const target = (kind: Kind, body: Mesh, edge: LineSegments | undefined, scale = body.scale.x): Target => ({
+const target = (
+  kind: Kind,
+  body: Mesh,
+  edge: LineSegments | Mesh | undefined,
+  scale = body.scale.x,
+): Target => ({
   kind,
   body,
   edge,
   base: {
     body: body.material as Material,
-    edge: edge?.material as Material,
+    edge: edge?.material as Material | undefined,
     castShadow: body.castShadow,
     y: body.position.y,
     scale,
@@ -127,21 +133,18 @@ const target = (kind: Kind, body: Mesh, edge: LineSegments | undefined, scale = 
 });
 
 function targets(
-  objects: Pick<SceneObjects, 'nodes' | 'components' | 'pods' | 'markers'>,
+  objects: Pick<SceneObjects, 'nodes' | 'outlines' | 'components' | 'pods' | 'markers'>,
   podSizes: ReadonlyMap<string, number>,
 ) {
   const found = new Map<string, Target>();
-  const add = (key: string, kind: Kind, body: Mesh | undefined, edge: LineSegments | undefined) => {
+  const add = (key: string, kind: Kind, body: Mesh | undefined, edge: LineSegments | Mesh | undefined) => {
     const size = kind === 'pod' ? podSizes.get(key.slice('pod:'.length)) : undefined;
     if (body) found.set(key, target(kind, body, edge, size));
   };
-  for (const [name, group] of objects.nodes) {
-    add(
-      `node:${name}`,
-      'node',
-      group.children.find((child): child is Mesh => child instanceof Mesh),
-      edgeOf(group),
-    );
+  // An island keeps its colors whatever happens, so its outline is all there is to it.
+  for (const name of objects.nodes.keys()) {
+    const outline = objects.outlines.get(name);
+    add(`node:${name}`, 'node', outline, outline);
   }
   for (const [name, mesh] of objects.components) add(`component:${name}`, 'component', mesh, undefined);
   for (const [slug, mesh] of objects.pods) add(`pod:${slug}`, 'pod', mesh, edgeOf(mesh));
@@ -150,7 +153,7 @@ function targets(
 }
 
 export function connectScene(
-  objects: Pick<SceneObjects, 'nodes' | 'components' | 'pods' | 'markers'>,
+  objects: Pick<SceneObjects, 'nodes' | 'outlines' | 'components' | 'pods' | 'markers'>,
   {
     stores = { selection: $selection, filter: $sceneFilter },
     palette,
@@ -194,19 +197,18 @@ export function connectScene(
     if (
       look !== undefined &&
       part === 'edge' &&
-      (found instanceof LineBasicMaterial || found instanceof LineDashedMaterial)
+      (found instanceof LineBasicMaterial || found instanceof MeshBasicMaterial)
     ) {
       // A selected edge is the full orange; a focus outline is the softer accent.
       found.color.set(look === 'selected' ? palette.edgeSelected : palette.accent);
       if (kind === 'pod') found.opacity = 1;
     }
     if (look === 'selected' && part === 'body' && found instanceof MeshStandardMaterial) {
-      if (kind === 'node') found.color.set(palette.selected);
       // A fill, not a glow: orange light on teal adds up to pink, which reads as failing, and on gold to cream.
-      else if (kind === 'component' || kind === 'marker') found.color.set(palette.componentSelected);
+      if (kind === 'component' || kind === 'marker') found.color.set(palette.componentSelected);
       else found.emissive.set(palette.accent);
     }
-    // Nodes and pods have edges to outline; components and markers glow a little in their own color.
+    // Nodes and pods have an outline; components and markers glow a little in their own color.
     if (
       look === 'focused' &&
       part === 'body' &&
@@ -238,8 +240,13 @@ export function connectScene(
     const look: Look = on ? 'selected' : key === focused ? 'focused' : undefined;
     const dim = pod !== undefined && dimmed.has(pod);
     const glow = pod !== undefined && lit.has(pod);
-    // A focused node or pod changes only its edge: its body stays on the shared material.
-    const outlined = look === 'focused' && (target.kind === 'node' || target.kind === 'pod');
+    if (target.kind === 'node') {
+      target.body.visible = look !== undefined;
+      if (target.base.edge) target.body.material = variant(target.base.edge, 'node', 'edge', look, false);
+      return;
+    }
+    // A focused pod changes only its edge: its body stays on the shared material.
+    const outlined = look === 'focused' && target.kind === 'pod';
     target.body.material = variant(
       target.base.body,
       target.kind,
@@ -452,6 +459,7 @@ export function connectScene(
         target.body.rotation.z = 0;
         if (target.edge && target.base.edge) target.edge.material = target.base.edge;
         target.body.castShadow = target.base.castShadow;
+        if (target.kind === 'node') target.body.visible = false;
         target.body.position.y = target.base.y;
       }
       for (const material of made.values()) material.dispose();

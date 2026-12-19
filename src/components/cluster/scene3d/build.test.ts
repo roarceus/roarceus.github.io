@@ -1,49 +1,32 @@
-import { Box3, BufferGeometry, Color, DirectionalLight, LineDashedMaterial, Material, Vector3 } from 'three';
+import {
+  Box3,
+  BufferGeometry,
+  Color,
+  DirectionalLight,
+  Material,
+  Mesh,
+  PerspectiveCamera,
+  Raycaster,
+  Sprite,
+  Texture,
+  Vector3,
+} from 'three';
 import { describe, expect, it } from 'vitest';
 
 import type { PodPhase } from '@/lib/content/cluster';
 import type { SceneLayout } from '@/lib/scene/layout';
 
 import { buildScene, pickTier } from './build';
+import { TOKENS } from './palette';
+import { pickable } from './pick';
 
 import type { Palette } from './palette';
-import type { Mesh, MeshStandardMaterial, Object3D } from 'three';
+import type { MeshStandardMaterial, Object3D, Fog } from 'three';
 
-const palette: Palette = {
-  bg: '#000001',
-  ground: '#000002',
-  grid: '#000003',
-  platform: '#000004',
-  platformEdge: '#000005',
-  controlPlane: '#000006',
-  component: '#000007',
-  componentGlow: '#000008',
-  kubelet: '#000009',
-  link: '#00000a',
-  running: '#00000b',
-  completed: '#00000c',
-  pending: '#000013',
-  failed: '#000018',
-  gold: '#00000d',
-  goldGlow: '#00000e',
-  cordonedEdge: '#00000f',
-  podEdge: '#000010',
-  packet: '#000020',
-  heartbeat: '#000021',
-  lit: '#000022',
-  sky: '#000011',
-  sun: '#000012',
-  selected: '#000014',
-  edgeSelected: '#000016',
-  componentSelected: '#000017',
-  accent: '#000015',
-  cfg: '#000030',
-  sec: '#000031',
-  lock: '#000032',
-  events: '#000033',
-  roomFloor: '#000034',
-  roomWall: '#000035',
-};
+/** A different color for every part, so a test can tell them apart. */
+const palette = Object.fromEntries(
+  Object.keys(TOKENS).map((key, i) => [key, `#${(i + 1).toString(16).padStart(6, '0')}`]),
+) as Palette;
 
 const layout: SceneLayout = {
   nodes: [
@@ -55,7 +38,7 @@ const layout: SceneLayout = {
       kubelet: [4.6, 2.75, 0],
       slots: [],
       ground: 7,
-      pier: undefined,
+      pier: { angle: -0.9, at: [4, 0, 4], length: 7 },
       barge: { angle: 0.5, at: [30, 0, 4], slots: [] },
     },
     {
@@ -99,6 +82,7 @@ const layout: SceneLayout = {
 };
 
 const hex = (color: string) => new Color(color).getHex();
+/** Glows and outlines have no light to take, but every material here has a color. */
 const standard = (mesh: Mesh) => mesh.material as MeshStandardMaterial;
 const pod = (pods: Map<string, Mesh>, slug: string): Mesh => {
   const found = pods.get(slug);
@@ -173,27 +157,75 @@ describe('buildScene', () => {
     objects.removePod('api-r2');
   });
 
-  it('fades cordoned nodes and gives them dashed gold edges', () => {
-    const { nodes } = buildScene(layout, 'high', palette);
-    const edges = (name: string) =>
-      all(
-        nodes.get(name) as Object3D,
-        (o): o is Object3D & { material: Material } => 'isLineSegments' in o,
-      ).map((line) => line.material);
-    expect(edges('oldco')[0]).toBeInstanceOf(LineDashedMaterial);
-    expect((edges('oldco')[0] as LineDashedMaterial).color.getHex()).toBe(hex(palette.cordonedEdge));
-    expect(edges('acme')[0]).not.toBeInstanceOf(LineDashedMaterial);
-    const body = (name: string) => standard(nodes.get(name)?.children[0] as Mesh);
-    expect(body('oldco').opacity).toBeLessThan(1);
-    expect(body('acme').opacity).toBe(1);
+  it('stands the control plane on the water, its deck under its parts (#306)', () => {
+    const { controlPlane } = buildScene(layout, 'high', palette);
+    const deck = new Box3().setFromObject(controlPlane.children[0] as Mesh);
+    expect([deck.min.y, deck.max.y]).toEqual([expect.closeTo(0), expect.closeTo(2.2)]);
   });
 
-  it('stands every island on the water, its deck under its pods (#306)', () => {
-    const { nodes, controlPlane } = buildScene(layout, 'high', palette);
-    for (const group of [controlPlane, ...nodes.values()]) {
-      const deck = new Box3().setFromObject(group.children[0] as Mesh);
-      expect([deck.min.y, deck.max.y]).toEqual([expect.closeTo(0), expect.closeTo(2.2)]);
-    }
+  it('draws an island in one mesh, and picking any part of it gives its node (#307)', () => {
+    const objects = buildScene(layout, 'high', palette);
+    const keys = pickable(objects);
+    objects.scene.updateMatrixWorld(true);
+    const under = (x: number, z: number) => {
+      const ray = new Raycaster(new Vector3(x, 50, z), new Vector3(0, -1, 0));
+      ray.camera = new PerspectiveCamera();
+      const hit = ray.intersectObjects([...keys.keys()], true).find(({ object }) => object instanceof Mesh);
+      for (let object = hit?.object ?? null; object; object = object.parent) {
+        const key = keys.get(object);
+        if (key !== undefined) return key;
+      }
+      return undefined;
+    };
+    const [r, angle] = [4.2, -0.9];
+    const out = (reach: number, x = 0) => [
+      8 + x * Math.cos(angle) + reach * Math.sin(angle),
+      reach * Math.cos(angle) - x * Math.sin(angle),
+    ];
+    for (const [x = 0, z = 0] of [
+      // The crane's mast, the shore behind, the hut, and the end of the pier.
+      [8 - 0.8 * r, -0.34 * r],
+      [8, -1.2 * r],
+      out(r * 1.06, 3),
+      out(r * 1.14 + 6),
+    ])
+      expect(under(x, z)).toBe('node:acme');
+    expect(under(-18, 1.78 * 2.6)).toBe('node:oldco');
+    expect(under(8, 60)).toBeUndefined();
+  });
+
+  it("lights a node's hut when its kubelet reports, and lets it fade with the waves (#307)", () => {
+    const objects = buildScene(layout, 'high', palette);
+    const halo = all(objects.nodes.get('acme') as Object3D, (o): o is Sprite => o instanceof Sprite)[0];
+    const rest = halo?.scale.x ?? 0;
+    objects.beat('acme');
+    expect(halo?.scale.x).toBeGreaterThan(rest);
+    objects.ambient(5);
+    expect(halo?.scale.x).toBeCloseTo(rest);
+    objects.beat('acme');
+    objects.rest();
+    expect(halo?.scale.x).toBeCloseTo(rest);
+    // The control plane's kubelet has no light until its island is drawn.
+    expect(() => {
+      objects.beat(undefined);
+    }).not.toThrow();
+  });
+
+  it('swaps the harbor for a plain floor inside a pod, and back (#307)', () => {
+    const { scene, cluster, water, floor, inside } = buildScene(layout, 'high', palette);
+    expect([water.parent, floor.parent]).toEqual([scene, scene]);
+    const seen = () => [cluster.visible, water.visible, floor.visible];
+    expect(seen()).toEqual([true, true, false]);
+    const fog = () => (scene.fog as Fog).color.getHex();
+    expect(fog()).toBe(hex(palette.haze));
+    inside(true);
+    expect(seen()).toEqual([false, false, true]);
+    // With no sky to see, what's past the floor is the scene's own color, and the floor fades into it.
+    expect((scene.background as Color).getHex()).toBe(hex(palette.bg));
+    expect(fog()).toBe(hex(palette.bg));
+    inside(false);
+    expect(seen()).toEqual([true, true, false]);
+    expect(fog()).toBe(hex(palette.haze));
   });
 
   it('moors a barge at every live node and hides it, and shows the raft for a project with no node (#306)', () => {
@@ -244,7 +276,7 @@ describe('buildScene', () => {
     const kubelets = all(scene, (o): o is Mesh => 'isMesh' in o).filter(
       (mesh) => standard(mesh).color.getHex() === hex(palette.kubelet),
     );
-    expect(kubelets).toHaveLength(3);
+    expect(kubelets).toHaveLength(1);
     const own = kubelets.find(
       (mesh) => mesh.getWorldPosition(new Vector3()).distanceTo(new Vector3(-3.5, 0.6, -2)) < 0.01,
     );
@@ -274,15 +306,13 @@ describe('buildScene', () => {
   it('frames the whole cluster: every island and barge is in the extent', () => {
     const { extent } = buildScene(layout, 'high', palette);
     const xs = extent.map(([x]) => x);
-    // three.js hexes have corners on the z axis, so their x reach is r * sin(60 degrees).
-    const reach = Math.sin(Math.PI / 3);
-    expect(Math.min(...xs)).toBeLessThanOrEqual(-18 - 2.6 * reach);
+    expect(Math.min(...xs)).toBeLessThanOrEqual(-18 - 2.6 * 1.45);
     // The barge too, though it only shows once something waits on it.
     expect(Math.max(...xs)).toBeGreaterThanOrEqual(30 + 8.5 * Math.cos(0.5));
     expect(Math.max(...extent.map(([, y]) => y))).toBeGreaterThanOrEqual(3.2);
   });
 
-  it('keeps the cluster in one group a pod room can hide, apart from the ground and the lights', () => {
+  it('keeps the cluster in one group a pod room can hide, apart from the sea, the floor, and the lights', () => {
     const objects = buildScene(layout, 'high', palette);
     expect(objects.cluster.parent).toBe(objects.scene);
     for (const group of [objects.controlPlane, ...objects.nodes.values()])
@@ -296,15 +326,18 @@ describe('buildScene', () => {
     for (const link of objects.links) expect(link.parent).toBe(objects.cluster);
     expect(
       objects.scene.children.filter((child) => child !== objects.cluster).map((child) => child.type),
-    ).toEqual(['Mesh', 'HemisphereLight', 'DirectionalLight']);
+    ).toEqual(['Group', 'Mesh', 'HemisphereLight', 'DirectionalLight']);
   });
 
   it('frees every geometry and material on dispose', () => {
     const objects = buildScene(layout, 'high', palette);
-    const resources = new Set<BufferGeometry | Material>();
+    const resources = new Set<BufferGeometry | Material | Texture>();
     objects.scene.traverse((o) => {
       if ('geometry' in o && o.geometry instanceof BufferGeometry) resources.add(o.geometry);
-      if ('material' in o && o.material instanceof Material) resources.add(o.material);
+      if ('material' in o && o.material instanceof Material) {
+        resources.add(o.material);
+        if ('map' in o.material && o.material.map instanceof Texture) resources.add(o.material.map);
+      }
     });
     expect(resources.size).toBeGreaterThan(10);
     const freed = new Set<unknown>();

@@ -3,7 +3,20 @@ import type { PodPhase } from '@/lib/content/cluster';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 
 import { GROUND_PLACES, NODE_PODS, placeUnder, WAITING_SHOWN, waitingText, type ClonePlaces } from './clones';
-import { BARGE, DECK, ISLAND, LIGHTHOUSE, PLACES, POD, REACH, type Arrangement, type Place } from './places';
+import {
+  BARGE,
+  CRANE,
+  DECK,
+  HUT,
+  ISLAND,
+  LIGHT,
+  LIGHTHOUSE,
+  PLACES,
+  POD,
+  REACH,
+  type Arrangement,
+  type Place,
+} from './places';
 
 export type { Arrangement } from './places';
 
@@ -22,6 +35,7 @@ export interface SceneLayout {
     position: Vec3;
     radius: number;
     cordoned: boolean;
+    /** Its light: on the hut beside the pier, or on a past island's post. */
     kubelet: Vec3;
     /** Pod centers for `max(12, count)` pods: its own pods on the first ones, clones on the rest. */
     slots: Vec3[];
@@ -86,8 +100,10 @@ const COMPONENT_SPOTS: Record<string, { at: readonly [number, number]; y: number
   'kube-scheduler': { at: [2.4 * OLD, -1.3 * OLD], y: 0.95 * OLD, shape: 'octahedron' },
   'kube-controller-manager': { at: [0, 2.5 * OLD], y: 0.65 * OLD, shape: 'torus' },
 };
-/** Names lie in the water in front of their island. */
+/** Names lie in the water in front of their island, past the shallows or the buoys, as shares of its radius. */
 const NAME_Y = 0;
+const NAME_OUT = { live: 1.62, past: 2.05 };
+/** The control plane has no shore until Task 7. */
 const NAME_GAP = 2;
 const COMPONENT_ORDER = ['kube-apiserver', 'etcd', 'kube-scheduler', 'kube-controller-manager'];
 
@@ -118,9 +134,10 @@ function groundSlots(count: number): [number, number][] {
     .map(({ x, z }) => [x, z]);
 }
 
-/** An achievement cone's radius in the scene, the kubelet's, and the gap kept between them (#187). */
+/** An achievement cone's radius in the scene, the kubelet's, the crane mast's, and the gap between them (#187). */
 const MARKER_RADIUS = 0.72;
 const KUBELET_RADIUS = 0.8;
+const MAST_RADIUS = 0.7;
 /** The heights of their middles. */
 const MARKER_Y = DECK + 0.9;
 const KUBELET_Y = DECK + 0.55;
@@ -137,11 +154,12 @@ const LEFT = Math.PI;
 
 /**
  * Where an achievement marker goes on a node's rim: the first spot, from the side corner away from the
- * kubelet outward, at least a marker width from the kubelet, every ground place, and the markers already there;
+ * kubelet outward, at least a marker width from the kubelet, the crane, every ground place, and the markers
+ * already there;
  * if none is, the roomiest one.
  */
 function markerSpot(
-  { position, radius, kubelet, slots, ground }: SceneLayout['nodes'][number],
+  { position, radius, cordoned, kubelet, slots, ground }: SceneLayout['nodes'][number],
   taken: Vec3[],
 ): Vec3 {
   const center = { x: position[0], z: position[2] };
@@ -153,6 +171,11 @@ function markerSpot(
   const room = (x: number, z: number): number =>
     Math.min(
       Math.hypot(x - kubelet[0], z - kubelet[2]) - MARKER_RADIUS - KUBELET_RADIUS,
+      cordoned
+        ? Infinity
+        : Math.hypot(x - center.x - radius * CRANE.x, z - center.z - radius * CRANE.z) -
+            MARKER_RADIUS -
+            MAST_RADIUS,
       ...slots.slice(0, ground).map((spot) => Math.hypot(x - spot[0], z - spot[2]) - MARKER_RADIUS - pod),
       ...taken.map((spot) => Math.hypot(x - spot[0], z - spot[2]) - 2 * MARKER_RADIUS),
     );
@@ -415,8 +438,11 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement 
   for (const { node, at, radius, size, ground, pier, barge, ...each } of harbor.islands) {
     const [x, z] = at;
     const slots = each.slots.map(([dx, y, dz]) => vec(x + dx, y, z + dz));
-    // The kubelet sits on the edge facing the control plane, where its packets leave.
-    const [kx, kz] = toward(at, facing(at, harbor.controlPlane), radius - 1.8);
+    // A live kubelet's hut stands beside the pier; a past one's post on the edge facing the control plane.
+    const [kx, kz] =
+      pier === undefined
+        ? toward(at, facing(at, harbor.controlPlane), radius - 1.8)
+        : toward(toward(at, pier, radius * HUT.out), pier + Math.PI / 2, HUT.aside);
     const [px, pz] = toward(at, pier ?? 0, (REACH.pierFrom(radius) + REACH.pierTo(radius)) / 2);
     const bargeAt = toward(at, barge ?? 0, REACH.barge(radius));
     layout.nodes.push({
@@ -424,7 +450,7 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement 
       position: vec(x, 0, z),
       radius,
       cordoned: node.cordoned,
-      kubelet: vec(kx, KUBELET_Y, kz),
+      kubelet: vec(kx, LIGHT, kz),
       slots,
       ground,
       pier:
@@ -439,7 +465,7 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement 
     layout.labels.push({
       id: `node/${node.name}`,
       text: node.name,
-      anchor: vec(x, NAME_Y, z + radius + NAME_GAP),
+      anchor: vec(x, NAME_Y, z + radius * (node.cordoned ? NAME_OUT.past : NAME_OUT.live)),
       priority: 1,
     });
     node.pods.forEach((pod, i) => {

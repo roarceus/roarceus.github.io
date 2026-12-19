@@ -75,8 +75,8 @@ export function sharpness({ slowMs = 50, frames = 3, floor = 0.5, step = 0.25 } 
     /** A frame drawn at `now`; `moving` when it follows motion. The new scale when it changes. */
     frame(now: number, moving: boolean): number | undefined {
       const gap = last === undefined ? undefined : now - last;
-      last = moving ? now : undefined;
-      if (gap === undefined) return undefined;
+      last = now;
+      if (!moving || gap === undefined) return undefined;
       if (gap <= slowMs) {
         slow = 0;
         return undefined;

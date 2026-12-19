@@ -65,7 +65,7 @@ export function labelItems(
 const OUTWARD = 5.8;
 const FURTHER = 9.2;
 /** How far from the middle of the harbor a node's name moves when its neighbor's is in the way. */
-const ASIDE = 4;
+const ASIDE = 6;
 /** How far in front of a barge's middle its name may go, whichever way the barge lies. */
 const BEFORE_BARGE = 9;
 /** Over the pods of the island in front of it, from the camera's home angle. */

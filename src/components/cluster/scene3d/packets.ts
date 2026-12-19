@@ -19,7 +19,7 @@ import type { Palette } from './palette';
 import type { Camera, Scene } from 'three';
 
 /**
- * Packets, pulses, and heartbeats in the scene (ADR 0007), on the motion clock so the loop draws only
+ * Packets, pulses, and heartbeats in the scene (ADR 0007), on the motion clocks so the loop draws only
  * while one moves. Dots share a sphere and their materials; a pulse's ring fades, so it has its own.
  * Routes and timing come from `@/lib/scene/packets`. The caller never sends under reduced motion, and
  * `clear` drops everything when it turns on.
@@ -65,9 +65,15 @@ interface Packets {
   dispose: () => void;
 }
 
+/** `idle` runs the heartbeats: they never end, so they draw at the idle rate (ADR 0014, rule 9). */
+interface Clocks {
+  clock: Clock;
+  idle: Clock;
+}
+
 export function createPackets(
   scene: Scene,
-  clock: Clock,
+  { clock, idle }: Clocks,
   colors: Pick<Palette, 'packet' | 'heartbeat' | 'gold'>,
 ): Packets {
   const sphere = new SphereGeometry(DOT, 12, 12);
@@ -101,7 +107,7 @@ export function createPackets(
       },
     };
     group.add(effect);
-    cancel = clock.add({
+    cancel = (group === beats ? idle : clock).add({
       duration: after + ms,
       ease: linear,
       apply: (k) => {

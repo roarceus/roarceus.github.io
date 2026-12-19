@@ -17,6 +17,14 @@ const runs = (pattern: string, project: string) =>
   pattern.endsWith('*') ? project.startsWith(pattern.slice(0, -1)) : project === pattern;
 
 describe('the e2e dashboard job', () => {
+  it('draws the 3D scene once before its first test, in the engine it tests (#307)', () => {
+    const job = /\n {2}e2e-dashboard:\n[\s\S]*?(?=\n {2}\S)/.exec(
+      readFileSync('.github/workflows/ci.yml', 'utf8'),
+    )?.[0];
+    expect(job).toContain('WARM_UP: ${{ matrix.engine }}');
+    expect(playwright.globalSetup).toBe('./tests/support/warm-up.ts');
+  });
+
   it.each((playwright.projects ?? []).map(({ name = '' }) => name))('runs all of %s, once', (project) => {
     const shards = parts
       .filter(({ projects }) => projects.some((pattern) => runs(pattern, project)))

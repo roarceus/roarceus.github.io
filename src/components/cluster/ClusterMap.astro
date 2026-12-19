@@ -140,7 +140,7 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
     {islands
       .filter((node) => !node.cordoned)
       .map((node) => {
-        const { x, y } = flat.on(node, node.kubelet);
+        const { x, y } = flat.kubelet(node);
         return <line class="wire" x1={lighthouse.x} y1={lighthouse.y} x2={x} y2={y} />;
       })}
   </g>
@@ -156,7 +156,7 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
         data-waiting={node.flatBarge && spots(node.flatBarge.slots)}
       >
         <polygon class="platform" points={hex(node.middle, node.radius)} />
-        <polygon class="kubelet" points={hex(flat.on(node, node.kubelet), 0.8)} />
+        <polygon class="kubelet" points={hex(flat.kubelet(node), 0.8)} />
         <text class="name" x={x} y={under} dy="1em" text-anchor="middle">
           {node.name}
         </text>

@@ -14,6 +14,7 @@ import {
   shiftView,
   type Home,
 } from './camera';
+import { SKY } from './sea';
 
 /** About where the concept's islands end. */
 const extent: Vec3[] = [
@@ -93,7 +94,9 @@ describe('phoneHome', () => {
     ['768x1024', { width: 768, height: 850 }, NONE],
   ])('fits every node and centers them at %s', (_, box, insets) => {
     const view = phoneHome(columns, box, insets, 'upright');
-    const free = freeArea(box, insets);
+    // Off `Pause motion`, which the open window covers (#307).
+    const below = insets.bottom > 0 ? 0 : 52;
+    const free = freeArea(box, { ...insets, bottom: insets.bottom + below });
     const { left, right, top, bottom } = pixels(columns, view, box, insets);
     expect(left).toBeGreaterThanOrEqual(0);
     expect(top).toBeGreaterThanOrEqual(0);
@@ -234,4 +237,27 @@ describe('roomViews', () => {
       expect(direction.distanceTo(new Vector3(0, 8.7, 15).normalize())).toBeCloseTo(0);
     },
   );
+});
+
+describe('phoneHome on an upright phone', () => {
+  it.each([
+    [320, 440],
+    [375, 598],
+    [430, 700],
+  ])('keeps the islands and their names off the Pause motion button at %i by %i (#307)', (width, height) => {
+    const box = { width, height };
+    const { top, bottom } = pixels(columns, phoneHome(columns, box, NONE, 'upright'), box, NONE);
+    expect(bottom).toBeLessThanOrEqual(height - 52);
+    expect(top).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('setLens', () => {
+  it('sees the far side of the sky from as far out as the camera goes (#307)', () => {
+    for (const distance of [60, 150, 400]) {
+      const camera = new PerspectiveCamera();
+      setLens(camera, 1.6, distance);
+      expect(camera.far).toBeGreaterThan(SKY + cameraLimits(distance).maxDistance);
+    }
+  });
 });

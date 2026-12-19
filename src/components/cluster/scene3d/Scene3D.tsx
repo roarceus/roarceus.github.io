@@ -1,6 +1,14 @@
 import { useStore } from '@nanostores/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Box3, PCFShadowMap, PerspectiveCamera, Vector3, WebGLRenderer, type Object3D } from 'three';
+import {
+  ACESFilmicToneMapping,
+  Box3,
+  PCFShadowMap,
+  PerspectiveCamera,
+  Vector3,
+  WebGLRenderer,
+  type Object3D,
+} from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 import { focusRing } from '@/components/ui/recipes';
@@ -31,7 +39,7 @@ import { buildScene, pickTier } from './build';
 import { cameraLimits, focusView, homeView, phoneHome, roomViews, setLens, shiftView } from './camera';
 import { countsFrame, sharpness, watchFps } from './fps';
 import { Labels, type LabelsHandle } from './Labels';
-import { startLoop } from './loop';
+import { startLoop, type Motion } from './loop';
 import { GLIDE_MS, glideCamera, type View } from './motion';
 import { ObjectList } from './ObjectList';
 import { createPackets, viewBottom } from './packets';
@@ -47,6 +55,10 @@ import type { SceneFit, SceneProps } from './types';
 const FOG = { near: 1.15, far: 2.9 };
 /** OrbitControls' damping: a drag settles instead of stopping dead. */
 const DAMPING = 0.08;
+/** The concept's: dusk is dark, so it's brightened a little. */
+const EXPOSURE = 1.3;
+/** Idle motion moves on by at most this many seconds a frame, after a pause too. */
+const IDLE_STEP = 0.1;
 /** Sharper than this costs GPU time nobody sees (design doc §10); phones have less of it. */
 const MAX_PIXEL_RATIO = { desk: 2, phone: 1.5 };
 /** The resizes and refits the test hook keeps, newest last. */
@@ -73,8 +85,9 @@ const FLOAT = 1.6;
  *
  * Motion (#150, the concept's): a new selection glides the camera to its object, and clearing it glides
  * home (a drag takes over). Commands send packets along their real Kubernetes route, and every kubelet
- * heartbeats in turn. The loop keeps drawing only while something moves; under reduced motion nothing
- * does, and state lands at once.
+ * heartbeats in turn, which lights its hut. The sea and the heartbeats never rest, so while only they move the
+ * loop draws at most 30 times a second (ADR 0014, rule 9); under reduced motion nothing moves, and state lands
+ * at once. Shadows are drawn again only when something that casts one moved (#307).
  *
  * Phones (ADR 0008): lighter graphics, and the upright arrangement on an upright screen, so turning the phone
  * rebuilds the scene.
@@ -181,6 +194,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       return;
     }
     renderer.shadowMap.type = PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.toneMapping = ACESFilmicToneMapping;
+    renderer.toneMappingExposure = EXPOSURE;
     const hook = window.__scene3d;
     const baseline = { ...renderer.info.memory };
     const camera = new PerspectiveCamera();
@@ -319,6 +335,21 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       };
       let settling = false;
       const clock = createClock({ reduced: () => $reducedMotion.get() });
+      /** The heartbeats' own clock: they're idle motion. */
+      const idleClock = createClock({ reduced: () => $reducedMotion.get() });
+      let idleFrame: number | undefined;
+      /** Moves the sea, the lights, and the heartbeats on; true unless motion is off. */
+      const drift = (now: number): boolean => {
+        idleClock.step(now);
+        if ($reducedMotion.get()) {
+          idleFrame = undefined;
+          return false;
+        }
+        const dt = idleFrame === undefined ? 0 : Math.min(IDLE_STEP, (now - idleFrame) / 1000);
+        idleFrame = now;
+        objects.ambient(dt);
+        return true;
+      };
       // Paused until the shaders are compiled, so the first frame (which hides the map) never holds up the page.
       let roomFrame: number | undefined;
       /** Turns and flows the room's things; true while they move. */
@@ -328,44 +359,61 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         roomFrame = now;
         return room.step(dt, $reducedMotion.get());
       };
-      // The low-fps check (design doc §10) counts only motion after the boot, never reduced motion.
+      // The low-fps check (design doc §10) counts only motion after the boot, never reduced motion. It reads the
+      // browser's frames, not ours: idle motion draws 30 a second on the fastest computer (#307).
       // The test build leaves it off unless a test sets its limits: CI draws in software.
       const limits = hook ? window.__fpsWatch : {};
       const fps = limits && watchFps(onSlow, limits);
-      let wasMoving = false;
+      let motion: Motion = 'still';
+      /** Something that casts a shadow moved, or still does. */
+      let shadowsDue = true;
+      let castersMoving = false;
+      let frames = 0;
       // A slow scene (CI's software WebGL, an old laptop) draws fewer pixels: motion stays smooth.
       const sharp = sharpness();
       const pixelRatio = () =>
         Math.min(window.devicePixelRatio, phone ? MAX_PIXEL_RATIO.phone : MAX_PIXEL_RATIO.desk) *
         sharp.scale();
-      const loop = startLoop((now, hidden) => {
+      const draw = (now: number, _hidden: boolean, idle: boolean): Motion => {
         refit();
-        if (sharp.frame(now, wasMoving && !hidden) !== undefined) renderer.setPixelRatio(pixelRatio());
-        fps?.frame(
-          now,
-          countsFrame({
-            moved: wasMoving,
-            booted: bootTime >= BOOT_DONE,
-            reduced: $reducedMotion.get(),
-            hidden,
-          }),
-        );
         const gliding = clock.step(now);
+        const drifting = drift(now);
         const turning = roomMoves(now);
         const bobbing = link.step(now, $reducedMotion.get());
         const growing = rise(now);
         // Damping: a drag's leftover speed, until it's gone.
         settling = controls.update();
+        // The last frame of a move still changes where things are, so one more counts.
+        const casting = bobbing || growing || turning;
+        renderer.shadowMap.needsUpdate = shadowsDue || casting || castersMoving;
+        shadowsDue = false;
+        castersMoving = casting;
         renderer.render(objects.scene, camera);
-        placeLabels();
+        frames++;
+        // Nothing the labels follow moves with the sea.
+        if (!idle) placeLabels();
         if (!ready) {
           ready = true;
           drawn = { ...renderer.info.memory };
           onReady();
         }
         if (!turning) roomFrame = undefined;
-        wasMoving = gliding || bobbing || settling || growing || turning;
-        return wasMoving;
+        motion =
+          gliding || bobbing || settling || growing ? 'moving' : drifting || turning ? 'ambient' : 'still';
+        return motion;
+      };
+      const loop = startLoop(draw, {
+        onTick: (now, hidden, resting) => {
+          const moved = motion !== 'still' && !resting;
+          if (sharp.frame(now, moved && !hidden) !== undefined) {
+            renderer.setPixelRatio(pixelRatio());
+            loop.invalidate();
+          }
+          fps?.frame(
+            now,
+            countsFrame({ moved, booted: bootTime >= BOOT_DONE, reduced: $reducedMotion.get(), hidden }),
+          );
+        },
       });
       loop.pause();
       const link = connectScene(objects, {
@@ -378,6 +426,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           data.projects.map((project) => [project.slug, project.tech.map((skill) => skill.toLowerCase())]),
         ),
         invalidate: () => {
+          // What it changes may lift, size, or fade a pod, and so its shadow.
+          shadowsDue = true;
           loop.invalidate();
         },
       });
@@ -591,7 +641,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const stopLists = $panel.listen((panel) => {
         if (atHome && $selection.get() === undefined && !keepsCamera(panel?.target)) goHome();
       });
-      const packets = createPackets(objects.scene, clock, palette);
+      const packets = createPackets(objects.scene, { clock, idle: idleClock }, palette);
       const fly = (route: Route) => {
         // Inside a pod the cluster hides, and so would its packets.
         if ($reducedMotion.get() || room) return;
@@ -623,15 +673,18 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         if ($reducedMotion.get() || document.hidden || packets.count().heartbeats > 0) return;
         if (inside !== undefined) return;
         const next = beats[beat++ % beats.length];
-        if (next) packets.beat(next);
-        loop.invalidate();
+        if (!next) return;
+        packets.beat(next);
+        objects.beat(next.node);
       }, HEARTBEAT.every);
       // Turned on mid-motion: packets and pulses vanish, and a glide lands where it was going.
       const stopReduced = $reducedMotion.subscribe((reduced) => {
         controls.enableDamping = !reduced;
+        shadowsDue = true;
         loop.invalidate();
         if (!reduced) return;
         packets.clear();
+        objects.rest();
         clock.finish();
         skipBoot({ closing: true });
       });
@@ -660,7 +713,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         cancelStep = undefined;
         roomAtView = true;
         room = module.buildRoom(slug, pods.get(slug)?.phase ?? 'Running', palette, shadows);
-        objects.cluster.visible = false;
+        objects.inside(true);
+        shadowsDue = true;
         objects.scene.add(room.group);
         packets.clear();
         pickKeys = room.keys;
@@ -721,7 +775,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         objects.scene.remove(room.group);
         room.dispose();
         room = undefined;
-        objects.cluster.visible = true;
+        objects.inside(false);
+        shadowsDue = true;
         pickKeys = clusterKeys;
         roomCommands = new Map();
         roomSpots = undefined;
@@ -816,14 +871,14 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         loop.invalidate();
       };
       fit('start');
-      const draw = () => {
+      const begin = () => {
         if (!live) return;
         compiled = true;
         renderer.setPixelRatio(pixelRatio());
         fit?.('draw');
       };
       // Off the main thread where the browser can. A failure shows up (or not) when the scene draws.
-      renderer.compileAsync(objects.scene, camera).then(draw, draw);
+      renderer.compileAsync(objects.scene, camera).then(begin, begin);
       // The game's clones (#249) on their node's free slots, as on the 2D map: each grows in where
       // `cloneSlots` puts it, with a pick target, a label, and a row in the object list. One waiting for
       // room (#280) stands on its island's barge, which shows only then, and slides to its node from there. Ahead of the
@@ -866,6 +921,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         }
         const on = stacks(snapshot, clonePlaces);
         link.stack(on);
+        shadowsDue = true;
         under = new Map([...on].map(([upper, lower]) => [lower, upper]));
         if (!room) pickKeys = clusterKeys;
         shown = next;
@@ -897,9 +953,18 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         hook.boot = () => bootTime;
         hook.gliding = () => heading !== undefined || settling || due !== undefined;
         hook.packets = packets.count;
+        hook.frames = () => ({
+          drawn: frames,
+          calls: renderer.info.render.calls,
+          triangles: renderer.info.render.triangles,
+        });
         hook.room = () => (room ? inside : undefined);
         hook.screen = (key) => {
-          const root = roots.get(key) ?? [...pickKeys].find(([, k]) => k === key)?.[0];
+          // A node's yard: its crane and pier would put the middle of the whole island beside it.
+          const root =
+            objects.outlines.get(key.replace('node:', '')) ??
+            roots.get(key) ??
+            [...pickKeys].find(([, k]) => k === key)?.[0];
           if (!root) return undefined;
           const point = new Box3().setFromObject(root).getCenter(new Vector3()).project(camera);
           const box = canvas.getBoundingClientRect();
@@ -963,6 +1028,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           delete hook.boot;
           delete hook.gliding;
           delete hook.packets;
+          delete hook.frames;
         }
         if (freed) hook?.memory.push({ baseline, drawn, freed: { ...renderer.info.memory } });
       };

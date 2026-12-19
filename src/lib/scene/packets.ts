@@ -176,7 +176,7 @@ function stopAt(layout: SceneLayout, stop: Stop, kubectl: Vec3): Vec3 {
   const { controlPlane, nodes } = layout;
   if (stop.startsWith('kubelet/')) {
     const node = nodes.find(({ name }) => `kubelet/${name}` === stop);
-    return above(node?.kubelet ?? controlPlane.kubelet, KUBELET_PORT);
+    return node?.kubelet ?? above(controlPlane.kubelet, KUBELET_PORT);
   }
   const component = stop as Component;
   const at = controlPlane.components.find(({ name }) => name.replace('kube-', '').startsWith(component));
@@ -240,15 +240,13 @@ export function packetAt(hops: readonly Hop[], elapsed: number): Vec3 {
   return hops.at(-1)?.to ?? [0, 0, 0];
 }
 
-/** Every kubelet's report to the apiserver, in turn; a cordoned node's kubelet still reports, fainter. */
-export function heartbeats(layout: SceneLayout): { hop: Hop; faint: boolean }[] {
+/** Every kubelet's report to the apiserver, in turn (no `node` is the control plane's); a cordoned node's kubelet still reports, fainter. */
+export function heartbeats(layout: SceneLayout): { node: string | undefined; hop: Hop; faint: boolean }[] {
   const to = stopAt(layout, 'apiserver', [0, 0, 0]);
-  const beat = (kubelet: Vec3, faint: boolean) => ({
-    hop: { from: above(kubelet, KUBELET_PORT), to, ms: HEARTBEAT.ms },
+  const beat = (node: string | undefined, faint: boolean) => ({
+    node,
+    hop: { from: stopAt(layout, `kubelet/${node ?? CONTROL_PLANE}`, [0, 0, 0]), to, ms: HEARTBEAT.ms },
     faint,
   });
-  return [
-    beat(layout.controlPlane.kubelet, false),
-    ...layout.nodes.map((node) => beat(node.kubelet, node.cordoned)),
-  ];
+  return [beat(undefined, false), ...layout.nodes.map((node) => beat(node.name, node.cordoned))];
 }

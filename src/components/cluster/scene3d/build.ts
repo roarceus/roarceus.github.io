@@ -8,7 +8,6 @@ import {
   CylinderGeometry,
   DirectionalLight,
   EdgesGeometry,
-  Float32BufferAttribute,
   Fog,
   Group,
   HemisphereLight,
@@ -26,14 +25,17 @@ import {
 
 import type { PodPhase } from '@/lib/content/cluster';
 import type { SceneLayout, Vec3 } from '@/lib/scene/layout';
-import { BARGE, DECK } from '@/lib/scene/places';
+import { BARGE, CRANE, DECK } from '@/lib/scene/places';
+
+import { islandKit, type Island } from './islands';
+import { buildSea } from './sea';
 
 import type { Palette } from './palette';
+import type { MeshBasicMaterial } from 'three';
 
 /**
- * Builds the static cluster from the shared layout (stage-4 Task 7, design doc §9): ground and hex
- * grid, node platforms with kubelets, the control plane and its components, pods, and markers. A
- * port of the concept page; geometries and materials are shared between objects of one kind, and
+ * Builds the static cluster from the shared layout: the sea and the sky (`sea.ts`), the islands
+ * (`islands.ts`), the control plane and its components, pods, and markers. Geometries and materials are shared between objects of one kind, and
  * every one of them is freed by `dispose`.
  */
 
@@ -46,11 +48,24 @@ export function pickTier(caps: { maxSamples: number; maxTextureSize: number }, p
 
 export interface SceneObjects {
   scene: Scene;
-  /** Everything but the ground and the lights, which a pod's room keeps (#191). */
+  /** Everything on the water: a pod's room (#191) hides it, and the sea with the sky. */
   cluster: Group;
+  water: Group;
+  /** Plain ground, only there inside a pod. */
+  floor: Mesh;
+  /** Shows what a pod's room stands in, or the harbor again. */
+  inside: (room: boolean) => void;
   /** The control plane's platform and kubelet; its components are in `components`. */
   controlPlane: Group;
   nodes: Map<string, Group>;
+  /** Around each node's yard: hidden until it's selected or focused. */
+  outlines: Map<string, Mesh<BufferGeometry, MeshBasicMaterial>>;
+  /** A kubelet reports, so its hut's light flares; undefined is the control plane's. */
+  beat: (node: string | undefined) => void;
+  /** Moves what never rests (the waves, the huts' lights) on by this many seconds. */
+  ambient: (seconds: number) => void;
+  /** Puts the huts' lights at rest (reduced motion); the waves stay where they are. */
+  rest: () => void;
   components: Map<string, Mesh>;
   pods: Map<string, Mesh>;
   /** Keyed `certificate:<id>` and `achievement:<id>`, like the map's `data-object`. */
@@ -70,25 +85,14 @@ export interface SceneObjects {
 
 /** The dashed links run just over the decks. */
 const LINK_Y = DECK + 0.2;
-const FADED = 0.45;
 /** A cordoned node's finished pods, as on the 2D map: light enough to make out (WCAG 1.4.11, #264). */
 const FADED_POD = 0.6;
-/** The concept ran on three.js r128's legacy lights; r155 and later need pi times the intensity. */
-const LEGACY = Math.PI;
-const GRID = { cell: 3.9, dx: 7.8, dz: 6.75, y: -0.1 };
-/** The water, just under the islands' feet and a pod's room. */
+/** Just under a pod's room. */
 const GROUND_Y = -0.12;
-/** The sun, from the middle of what it lights (the first concept's angle). */
-const SUN = new Vector3(-12, 26, 14).normalize();
-/** The tallest thing the sun lights reaches about this high. */
-const TALL = 9;
-
-/** The six corners of a three.js hex (a 6-sided cylinder), which sit on the z axis first. */
-const corners = (radius: number): [number, number][] =>
-  Array.from({ length: 6 }, (_, i) => {
-    const angle = (i * Math.PI) / 3;
-    return [radius * Math.sin(angle), radius * Math.cos(angle)];
-  });
+/** The sun, low in the west, from the middle of what it lights. */
+const SUN = new Vector3(-40, 38, 4).normalize();
+/** The tallest things the sun lights are the cranes. */
+const TALL = CRANE.jib + 0.6;
 
 export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): SceneObjects {
   const owned = new Set<{ dispose: () => void }>();
@@ -98,7 +102,6 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
   };
   const shadows = tier === 'high';
   const scene = new Scene();
-  scene.background = new Color(palette.bg);
 
   const standard = (color: string, options: { opacity?: number; roughness?: number } = {}) =>
     own(
@@ -113,13 +116,9 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     own(new MeshStandardMaterial({ color, emissive, roughness, metalness }));
 
   const material = {
-    platform: standard(palette.platform),
-    platformFaded: standard(palette.platform, { opacity: FADED }),
     controlPlane: standard(palette.controlPlane),
     edge: own(new LineBasicMaterial({ color: palette.platformEdge })),
-    edgeCordoned: own(new LineDashedMaterial({ color: palette.cordonedEdge, dashSize: 0.9, gapSize: 0.7 })),
     kubelet: standard(palette.kubelet, { roughness: 0.6 }),
-    kubeletFaded: standard(palette.kubelet, { roughness: 0.6, opacity: 0.5 }),
     link: own(new LineDashedMaterial({ color: palette.link, dashSize: 1.1, gapSize: 0.9 })),
     component: glowing(palette.component, palette.componentGlow, 0.5, 0),
     gold: glowing(palette.gold, palette.goldGlow, 0.32, 0.45),
@@ -149,51 +148,25 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     return found;
   };
 
-  const hexes = new Map<number, { body: CylinderGeometry; edges: EdgesGeometry }>();
-  const hex = (radius: number) => {
-    let found = hexes.get(radius);
-    if (!found) {
-      const body = own(new CylinderGeometry(radius, radius, DECK, 6));
-      found = { body, edges: own(new EdgesGeometry(body)) };
-      hexes.set(radius, found);
-    }
-    return found;
-  };
   const extent: Vec3[] = [];
-
-  /** An island's hex platform, up from the water: body, then edges; cordoned ones are faded with dashed gold edges. */
-  function platform(at: Vec3, radius: number, cordoned: boolean, body = material.platform) {
-    const geometry = hex(radius);
-    const group = new Group();
-    group.position.set(...at);
-    const mesh = new Mesh(geometry.body, cordoned ? material.platformFaded : body);
-    mesh.castShadow = shadows && !cordoned;
-    mesh.receiveShadow = true;
-    const edge = new LineSegments(geometry.edges, cordoned ? material.edgeCordoned : material.edge);
-    if (cordoned) edge.computeLineDistances();
-    mesh.position.y = DECK / 2;
-    edge.position.y = DECK / 2;
-    group.add(mesh, edge);
-    const [x, , z] = at;
-    // As the concept frames them: some water at the sides, and the name in front.
+  /** As the concept frames an island: some water at the sides, and the name in front. */
+  const frame = ([x, , z]: Vec3, radius: number, cordoned: boolean) => {
     extent.push([x - radius * 1.45, 0, z], [x + radius * 1.45, 0, z], [x, 0, z + radius * 1.8]);
     extent.push([x, cordoned ? DECK : 6, z - radius * 1.45]);
-    cluster.add(group);
-    return group;
-  }
+  };
 
-  // Ground and its faint hex grid (one merged line mesh, not one per cell).
-  // Wide enough that the fog, which moves out with the camera, always hides its edge.
-  const ground = new Mesh(own(new CircleGeometry(720, 6)), standard(palette.ground, { roughness: 1 }));
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = GROUND_Y;
-  ground.receiveShadow = true;
-  scene.add(ground);
+  const outermost = Math.max(0, ...layout.nodes.map(({ position: [x, , z] }) => Math.hypot(x, z)));
+  const sea = buildSea(palette, outermost, own);
+  const floor = new Mesh(own(new CircleGeometry(720, 6)), standard(palette.ground, { roughness: 1 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = GROUND_Y;
+  floor.receiveShadow = true;
+  floor.visible = false;
+  scene.add(sea.group, floor);
 
-  // Lights: the concept's sky and sun.
-  scene.add(new HemisphereLight(palette.sky, palette.bg, 0.7 * LEGACY));
+  scene.add(new HemisphereLight(palette.sky, palette.seaLight, 1.55));
   // Owned too: disposing the light frees its shadow map (and the map's depth texture).
-  const sun = own(new DirectionalLight(palette.sun, 0.85 * LEGACY));
+  const sun = own(new DirectionalLight(palette.sun, 2.4));
   const { middle, reach } = lit(layout);
   sun.target.position.copy(middle);
   // The target isn't in the scene, so nothing else places it.
@@ -201,37 +174,21 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
   sun.position.copy(middle).addScaledVector(SUN, 2 * reach);
   if (shadows) {
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.bias = -0.0008;
     const [left, right, top, bottom] = [-reach, reach, reach, -reach];
     Object.assign(sun.shadow.camera, { left, right, top, bottom, near: 1, far: 4 * reach });
   }
   scene.add(sun);
-  // Everything but the ground and the lights: a pod's room (#191) hides it.
   const cluster = new Group();
   scene.add(cluster);
 
-  const kubeletShape = own(new CylinderGeometry(0.8, 0.8, 1.1, 6));
-  /** `at` is relative to its platform. */
-  const addKubelet = (group: Group, at: Vec3, cordoned: boolean) => {
-    const kubelet = new Mesh(kubeletShape, cordoned ? material.kubeletFaded : material.kubelet);
-    kubelet.position.set(...at);
-    kubelet.castShadow = shadows && !cordoned;
-    group.add(kubelet);
-  };
-
-  const boat = own(new BoxGeometry(BARGE.width, BARGE.deck, BARGE.depth));
-  const boatEdges = own(new EdgesGeometry(boat));
+  const kit = islandKit(palette, shadows, own);
   const addBarge = (at: Vec3, angle: number) => {
     const group = new Group();
     group.position.set(...at);
     group.rotation.y = angle;
-    const mesh = new Mesh(boat, material.platform);
-    mesh.castShadow = shadows;
-    mesh.receiveShadow = true;
-    const edge = new LineSegments(boatEdges, material.edge);
-    mesh.position.y = BARGE.deck / 2;
-    edge.position.y = BARGE.deck / 2;
-    group.add(mesh, edge);
+    group.add(kit.barge());
     cluster.add(group);
     for (const along of [-BARGE.width / 2, BARGE.width / 2]) {
       for (const across of [-BARGE.depth / 2, BARGE.depth / 2]) {
@@ -245,12 +202,14 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
   const [cx, , cz] = layout.controlPlane.position;
   const nodes = new Map<string, Group>();
   const barges = new Map<string, Group>();
+  const islands = new Map<string, Island>();
   const links: Line[] = [];
-  for (const node of layout.nodes) {
-    const group = platform(node.position, node.radius, node.cordoned);
-    const [x, y, z] = node.kubelet;
-    addKubelet(group, [x - node.position[0], y, z - node.position[2]], node.cordoned);
-    nodes.set(node.name, group);
+  layout.nodes.forEach((node, i) => {
+    const island = kit.island(node, i * 1.7);
+    cluster.add(island.group);
+    frame(node.position, node.radius, node.cordoned);
+    islands.set(node.name, island);
+    nodes.set(node.name, island.group);
     if (node.barge) {
       const barge = addBarge(node.barge.at, node.barge.angle);
       barge.visible = false;
@@ -263,19 +222,27 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
       cluster.add(link);
       links.push(link);
     }
-  }
+  });
 
   if (layout.pods.some((pod) => pod.node === undefined)) addBarge(layout.raft, 0);
 
   const { controlPlane } = layout;
-  const controlPlaneGroup = platform(
-    controlPlane.position,
-    controlPlane.radius,
-    false,
-    material.controlPlane,
-  );
+  const controlPlaneGroup = new Group();
+  controlPlaneGroup.position.set(...controlPlane.position);
+  const rock = own(new CylinderGeometry(controlPlane.radius, controlPlane.radius, DECK, 6));
+  const base = new Mesh(rock, material.controlPlane);
+  const rim = new LineSegments(own(new EdgesGeometry(rock)), material.edge);
+  const kubelet = new Mesh(own(new CylinderGeometry(0.8, 0.8, 1.1, 6)), material.kubelet);
+  base.position.y = DECK / 2;
+  rim.position.y = DECK / 2;
   const [kx, ky, kz] = controlPlane.kubelet;
-  addKubelet(controlPlaneGroup, [kx - cx, ky, kz - cz], false);
+  kubelet.position.set(kx - cx, ky, kz - cz);
+  base.castShadow = shadows;
+  base.receiveShadow = true;
+  kubelet.castShadow = shadows;
+  controlPlaneGroup.add(base, rim, kubelet);
+  cluster.add(controlPlaneGroup);
+  frame(controlPlane.position, controlPlane.radius, false);
   const shapes = {
     prism: () => new CylinderGeometry(2.3, 2.3, 5, 6),
     cylinder: () => new CylinderGeometry(1.5, 1.5, 2.7, 20),
@@ -324,15 +291,36 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     markers.set(`${marker.kind}:${marker.id}`, mesh);
   }
 
-  cluster.add(grid(extent, own(new LineBasicMaterial({ color: palette.grid })), own));
-  // Fog fades the ground's far edge; Scene3D sets its range from the camera distance.
-  scene.fog = new Fog(palette.bg);
+  // The far water fades into the haze; Scene3D sets its range from the camera distance.
+  const fog = new Fog(palette.haze);
+  scene.fog = fog;
+  scene.background = new Color(palette.bg);
 
   return {
     scene,
     cluster,
+    water: sea.group,
+    floor,
+    inside: (room) => {
+      cluster.visible = !room;
+      sea.group.visible = !room;
+      floor.visible = room;
+      // No sky in there: the floor fades into the scene's own color.
+      fog.color.set(room ? palette.bg : palette.haze);
+    },
     controlPlane: controlPlaneGroup,
     nodes,
+    outlines: new Map([...islands].map(([name, { outline }]) => [name, outline])),
+    beat: (node) => {
+      islands.get(node ?? '')?.beat();
+    },
+    ambient: (seconds) => {
+      sea.flow(seconds);
+      for (const island of islands.values()) island.ambient(seconds);
+    },
+    rest: () => {
+      for (const island of islands.values()) island.ambient(Infinity);
+    },
     barges,
     components,
     pods,
@@ -363,30 +351,4 @@ function lit({ controlPlane, nodes }: SceneLayout): { middle: Vector3; reach: nu
     ...islands.map(({ position, radius }) => middle.distanceTo(new Vector3(...position)) + radius),
   );
   return { middle, reach: reach + TALL };
-}
-
-/** Hex cells on the ground out past the cluster's reach, as one set of line segments. */
-function grid(
-  extent: Vec3[],
-  lines: LineBasicMaterial,
-  own: <T extends { dispose: () => void }>(resource: T) => T,
-): LineSegments {
-  const reach = Math.max(68, ...extent.map(([x, , z]) => Math.hypot(x, z) + 9));
-  const steps = Math.ceil(reach / GRID.dz) + 1;
-  const outline = corners(GRID.cell);
-  const positions: number[] = [];
-  for (let q = -2 * steps; q <= 2 * steps; q++) {
-    for (let r = -steps; r <= steps; r++) {
-      const x = GRID.dx * (q + r / 2);
-      const z = GRID.dz * r;
-      if (Math.hypot(x, z) > reach) continue;
-      outline.forEach(([ax, az], i) => {
-        const [bx, bz] = outline[(i + 1) % 6] ?? [ax, az];
-        positions.push(x + ax, GRID.y, z + az, x + bx, GRID.y, z + bz);
-      });
-    }
-  }
-  const geometry = own(new BufferGeometry());
-  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-  return new LineSegments(geometry, lines);
 }

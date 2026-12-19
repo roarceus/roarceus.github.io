@@ -19,15 +19,16 @@ const plan = (more: Partial<PacketPlan> = {}): PacketPlan => ({
   pulses: [],
   ...more,
 });
-const BEAT = { hop: { from: [5, 1, 5], to: [0, 2.9, 0], ms: 900 }, faint: false } as const;
+const BEAT = { node: 'acme', hop: { from: [5, 1, 5], to: [0, 2.9, 0], ms: 900 }, faint: false } as const;
 
 function setup() {
   const scene = new Scene();
   const clock = createClock({ reduced: () => false });
-  const packets = createPackets(scene, clock, COLORS);
+  const idle = createClock({ reduced: () => false });
+  const packets = createPackets(scene, { clock, idle }, COLORS);
   const meshes = () => scene.children.filter((child): child is Mesh => child instanceof Mesh);
   const material = (mesh: Mesh | undefined) => mesh?.material as MeshBasicMaterial;
-  return { clock, packets, meshes, material };
+  return { clock, idle, packets, meshes, material };
 }
 
 describe('createPackets', () => {
@@ -97,26 +98,28 @@ describe('createPackets', () => {
   });
 
   it('flies a heartbeat in its own color, fainter from a cordoned node, not counted as a packet', () => {
-    const { clock, packets, meshes, material } = setup();
+    const { clock, idle, packets, meshes, material } = setup();
     packets.beat(BEAT);
     packets.beat({ ...BEAT, faint: true });
+    // Idle motion, on its own clock: it never makes the loop draw every frame (#307).
+    expect(clock.active()).toBe(false);
     expect(packets.count()).toMatchObject({ sent: 0, flying: 0, heartbeats: 2 });
     const [live, faint] = meshes();
     expect(material(live).color.getHexString()).toBe('000002');
     expect(material(faint).opacity).toBeLessThan(material(live).opacity);
-    clock.step(0);
-    expect(clock.step(900)).toBe(false);
+    idle.step(0);
+    expect(idle.step(900)).toBe(false);
     expect(packets.count().heartbeats).toBe(0);
   });
 
   it('clear drops every dot and ring at once (reduced motion turned on)', () => {
-    const { clock, packets, meshes } = setup();
+    const { clock, idle, packets, meshes } = setup();
     packets.send(plan({ pulses: [{ at: [0, 0.5, 0], after: 500, tone: 'packet' }] }));
     packets.beat(BEAT);
     packets.clear();
     expect(meshes()).toHaveLength(0);
     expect(packets.count()).toMatchObject({ flying: 0, heartbeats: 0, pulses: 0 });
-    expect(clock.active()).toBe(false);
+    expect([clock.active(), idle.active()]).toEqual([false, false]);
   });
 
   it('frees its geometries and materials on dispose, and a ring its own material when it ends', () => {

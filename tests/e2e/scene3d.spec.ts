@@ -862,11 +862,11 @@ test.describe('3D scene loader @dashboard', () => {
     await run(page, 'clear');
     await expect(echo(page, 'kubectl get nodes')).toHaveCount(0);
     expect((await packetsOf(page)).sent).toBe(2);
-    // The describe's reply lands, the pod pulses, and then nothing moves.
+    // The describe's reply lands, the pod pulses, and then nothing but the sea and the heartbeats moves.
     await expect.poll(async () => (await packetsOf(page)).flying, { timeout: 4000 }).toBe(0);
     await expect.poll(async () => (await packetsOf(page)).pulses).toBe(0);
     await still(page);
-    // One kubelet beats every 1.8 s, and the loop idles again after each.
+    // One kubelet beats every 1.8 s, which is idle motion too.
     await expect.poll(async () => (await packetsOf(page)).heartbeats, OFTEN).toBeGreaterThan(0);
     await expect.poll(async () => (await packetsOf(page)).heartbeats, OFTEN).toBe(0);
     await still(page);
@@ -946,6 +946,39 @@ test.describe('3D scene loader @dashboard', () => {
       await expect.poll(async () => (await packetsOf(page)).heartbeats, OFTEN).toBeGreaterThan(0);
     });
   }
+
+  test('keeps the sea moving at rest, until Pause motion or reduced motion stops it (#307)', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const stage = await drawn(page);
+    const frames = async () => {
+      const count = await page.evaluate(() => window.__scene3d?.frames?.());
+      if (!count) throw new Error('no frames hook');
+      return count;
+    };
+    /** True when nothing is drawn for half a second, 15 idle frames. */
+    const resting = async () => {
+      const before = (await frames()).drawn;
+      await page.waitForTimeout(500);
+      return (await frames()).drawn === before;
+    };
+    const pause = stage.getByRole('button', { name: 'Pause motion' });
+    await expect(pause).toBeVisible({ timeout: 15_000 });
+    await still(page);
+    // Nothing but idle motion now, and it draws.
+    const { drawn: before, calls, triangles } = await frames();
+    await expect.poll(async () => (await frames()).drawn, { timeout: 10_000 }).toBeGreaterThan(before + 5);
+    // The scene's budget (ADR 0014).
+    expect(calls).toBeLessThanOrEqual(140);
+    expect(triangles).toBeLessThanOrEqual(80_000);
+    await pause.press('Enter');
+    await expect.poll(resting, { timeout: 10_000 }).toBe(true);
+    await stage.getByRole('button', { name: 'Resume motion' }).press('Enter');
+    await expect.poll(resting, { timeout: 10_000 }).toBe(false);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect.poll(resting, { timeout: 10_000 }).toBe(true);
+  });
 
   test('offers no Pause motion button when the system already reduces motion', async ({ page }) => {
     const stage = await drawn(page);
@@ -1632,7 +1665,8 @@ test.describe('3D scene loader @dashboard', () => {
       const arrivals: { at: number; names: string[] }[] = [];
       let shown = await watched(page);
       for (let at = 0; at <= 2000; at += 50) {
-        await page.clock.runFor(50);
+        // Like a computer that wakes up: each timer runs once, so the scene draws one frame a step, not three.
+        await page.clock.fastForward(50);
         // React renders in a real-time task (a MessageChannel the fake clock leaves alone): let the one it
         // queued run first, or a loaded runner reads the log before the new line and notes it a step late.
         await page.evaluate(
@@ -1707,9 +1741,11 @@ test.describe('3D scene loader @dashboard', () => {
     });
 
     test('skips when a command runs, which shows instead of the closing lines', async ({ page }) => {
-      await drawn(page);
+      // Time stands still while it types: on a slow runner the boot could end by itself before Enter.
+      await drawnOnPausedClock(page);
       await expect(skip(page)).toBeVisible();
       await run(page, 'kubectl get nodes');
+      await page.clock.resume();
       await expect(skip(page)).toHaveCount(0);
       await expect(echo(page, 'kubectl get nodes')).toBeVisible();
       await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 3000)));

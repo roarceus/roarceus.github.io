@@ -122,9 +122,8 @@
   --scene-platform-selected: #4a2614;
   --scene-edge-selected: #ff8a4c;
   --scene-link: #42636f;
-  /* The 3D scene (stage-4 Task 7): ground, grid, control plane, components, kubelets, markers, lights. */
+  /* The 3D scene: the floor around a pod's room, the control plane and its parts, markers. */
   --scene-ground: #0a2029;
-  --scene-grid: #17343f;
   --scene-control-plane: #17323d;
   --scene-component: #2f93a3;
   --scene-component-glow: #06262d;
@@ -134,8 +133,54 @@
   --scene-gold-glow: #2a1e00;
   --scene-cordoned-edge: #8a6a2a;
   --scene-pod-edge: #07131b;
+  /* Dusk (#307): the light, the haze the sea fades into, the sky from its top to the sunset, and the sea. */
   --scene-light-sky: #a6d6e2;
-  --scene-light-sun: #ffffff;
+  --scene-light-sea: #12303a;
+  --scene-light-sun: #ffcba4;
+  --scene-haze: #1a3b46;
+  --scene-sky-top: #06131d;
+  --scene-sky-high: #0c2430;
+  --scene-sky-low: #21404b;
+  --scene-sky-dusk: #6b5558;
+  --scene-sky-sunset: #c9775a;
+  --scene-sky-glow: #ec9a6c;
+  --scene-sea: #1a5563;
+  /* Islands: shallows, sand, rock, grass, the yard and its rim, and the marks the pods stand on. */
+  --scene-shallows: #86c3c4;
+  --scene-sand: #e2c592;
+  --scene-rock: #80705f;
+  --scene-grass: #4c9468;
+  --scene-yard: #e0dacd;
+  --scene-yard-rim: #bdb6a8;
+  --scene-mark: #5f7fb8;
+  --scene-boulder: #8d7d6c;
+  --scene-trunk: #6b4a30;
+  --scene-leaf: #2c7758;
+  --scene-leaf-light: #38906a;
+  /* Past islands, the same in gray, and their buoys. */
+  --scene-past-shallows: #46666c;
+  --scene-past-sand: #707c79;
+  --scene-past-rock: #4c5c5e;
+  --scene-past-grass: #566a62;
+  --scene-past-yard: #77837f;
+  --scene-past-yard-rim: #66736f;
+  --scene-past-mark: #55625f;
+  --scene-past-boulder: #59666a;
+  --scene-buoy: #e8a23a;
+  /* The harbor's works: cranes, piers, lamps, the kubelets' huts and lights, and barges. */
+  --scene-crane: #f2a93e;
+  --scene-crane-mast: #e9a23b;
+  --scene-crane-cab: #f6efe4;
+  --scene-crane-weight: #56666c;
+  --scene-crane-cable: #20343c;
+  --scene-wood: #a37650;
+  --scene-lamp: #ffb468;
+  --scene-hut: #f0e7d8;
+  --scene-hut-roof: #2b6f86;
+  --scene-hut-door: #2b4c59;
+  --scene-hut-light: #62f58a;
+  --scene-barge: #3c5964;
+  --scene-barge-deck: #8b9ea4;
   --scene-packet: #9fdcff;
   --scene-heartbeat: #3f6e52;
   --scene-lit: #1d7a5c;

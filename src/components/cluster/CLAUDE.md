@@ -6,7 +6,19 @@
   gives a clone its pod's node, skills, and size and grows it from 0. `__scene3d.screen('pod:<clone>')`
   is null until it's drawn. The phone window pages the pod row, so its hit areas are checked at 1280.
 - **Places (#306):** `places.ts` has the islands' tables, filled in order of recency: to move a job, change the order
-  of the places, never name a node. One unit is the concept's; the first shapes are scaled up until Tasks 5 to 7.
+  of the places, never name a node. One unit is the concept's; the control plane's first shapes are scaled up until Task 7.
+- **Islands (#307):** `islands.ts` draws an island's scenery as one mesh with a color per vertex (`merged`), so it can't
+  be recolored: a selected or focused node shows `objects.outlines`, the hex around its yard. `sea.ts` is the sea, whose
+  waves run in the shader, and the sky. A kubelet's place in the layout is its light, so packets end there.
+- **Idle motion (#307):** the sea, the huts' lights, and the heartbeats never rest. `draw` returns `ambient` while only
+  they move, which the loop caps at 30 a second, and `__scene3d.moving()` stays false. Heartbeats run on `idleClock`:
+  anything on `clock` draws every tick. The fps and sharpness checks read browser ticks (`onTick`), never draws.
+  After a slow frame idle motion waits four times as long (`SLOW`), so the page stays quick in software rendering; those
+  quick ticks in between (`resting`) count for neither check.
+- **Shadows (#307)** are drawn again only when asked: a new thing that moves a caster must set `shadowsDue` or count in
+  `casting`, or its shadow stays behind. Idle motion must never move one.
+- **Colors (#307):** ACES tone mapping changes every lit color, so compare with the concept on screen, not by hex. The
+  sky skips it.
 - **Two levels (#306):** `cloneSlots` fills the ground first and keeps nothing over an empty place; `stacks` says who
   stands on whom. In 3D the adapter sinks an upper pod as the lower one shrinks (`link.stack`), and a covered pod never
   lifts; in 2D `data-top` and `--under` do the same. The 2D map appends upper and waiting clones after every other
