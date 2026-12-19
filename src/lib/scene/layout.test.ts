@@ -5,8 +5,8 @@ import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { emptyGame, withGame, type GameState } from '@/lib/game/overlay';
 import { scaleSteps } from '@/lib/game/steps';
 
-import { cloneSlots, type ClonePlaces } from './clones';
-import { arcAt, sceneLayout, withClones, type Vec3 } from './layout';
+import { cloneSlots, NODE_PODS, placeUnder, waitingOn, type ClonePlaces } from './clones';
+import { arcAt, sceneLayout, withClones, type SceneLayout, type Vec3 } from './layout';
 
 const pods = (prefix: string, count: number, phase: Pod['phase'] = 'Completed'): Pod[] =>
   Array.from({ length: count }, (_, i) => ({
@@ -79,13 +79,78 @@ const TODAY = [
   node('sparks-foundation', 1, true),
 ];
 
+interface Shape {
+  what: string;
+  /** Its middle, and how far from there it goes. */
+  at: [number, number];
+  reach: number;
+  points: [number, number][];
+}
+
+/** Points on and inside a box `w` by `d`, turned by `angle` as three.js turns one around y. */
+const boxAt = (what: string, [cx, , cz]: Vec3, angle: number, w: number, d: number): Shape => ({
+  what,
+  at: [cx, cz],
+  reach: Math.hypot(w, d) / 2,
+  points: Array.from({ length: 21 * 21 }, (_, i) => {
+    const x = (((i % 21) - 10) / 20) * w;
+    const z = ((Math.floor(i / 21) - 10) / 20) * d;
+    return [cx + x * Math.cos(angle) + z * Math.sin(angle), cz - x * Math.sin(angle) + z * Math.cos(angle)];
+  }),
+});
+const discAt = (what: string, [cx, , cz]: Vec3, radius: number): Shape => ({
+  what,
+  at: [cx, cz],
+  reach: radius,
+  points: Array.from({ length: 180 }, (_, i) => {
+    const [a, r] = [(i * Math.PI) / 30, (radius * (1 + Math.floor(i / 60))) / 3];
+    return [cx + Math.sin(a) * r, cz + Math.cos(a) * r];
+  }),
+});
+
+/** Every pair that comes within half a unit, with the concept's shores (Task 5 draws them) and sizes. */
+function touching(layout: SceneLayout): string[] {
+  const shapes = [
+    discAt('lighthouse', layout.controlPlane.position, 13.8),
+    discAt('ship', layout.ship, 2.5),
+    boxAt('raft', layout.raft, 0, 17, 6.4),
+    ...layout.nodes.flatMap(({ name, position, radius, pier, barge }) => [
+      discAt(`${name} island`, position, radius * 1.24),
+      ...(pier ? [boxAt(`${name} pier`, pier.at, pier.angle, 2.1, pier.length)] : []),
+      ...(barge ? [boxAt(`${name} barge`, barge.at, barge.angle, 17, 6.4)] : []),
+      discAt(`${name} dock`, layout.docks[name] ?? [0, 0, 0], 2.5),
+    ]),
+  ];
+  // A pier starts on its island and ends at its dock, and one ship uses every dock and its own place.
+  const ships = Object.keys(layout.docks).find((name) => String(layout.docks[name]) === String(layout.ship));
+  const meant = (a: string, b: string) => {
+    // Where a pier grew into the ship's place, it lies at that pier's dock.
+    if (a === 'ship' && b === `${String(ships)} pier`) return true;
+    const [own, part] = [a.split(' ')[0], `${a} ${b}`];
+    if (b.startsWith(`${String(own)} `) && part.includes('pier') && /island|dock/.test(part)) return true;
+    return /^ship .*dock$|dock.*dock$/.test(part);
+  };
+  return shapes.flatMap((a, i) =>
+    shapes.slice(i + 1).flatMap((b) => {
+      if (meant(a.what, b.what)) return [];
+      // Too far apart to touch whichever way they lie: comparing every point takes seconds.
+      if (Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) > a.reach + b.reach + 0.5) return [];
+      const gap = Math.min(
+        ...a.points.map(([x, z]) => Math.min(...b.points.map(([u, v]) => Math.hypot(x - u, z - v)))),
+      );
+      return gap < 0.5 ? [`${a.what} / ${b.what}: ${gap.toFixed(2)}`] : [];
+    }),
+  );
+}
+
 const flat = (v: Vec3) => Math.hypot(v[0], v[2]);
 const dist = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 describe('sceneLayout', () => {
-  it('puts the control plane at the origin with its four components and their shapes', () => {
+  it('stands the control plane where the concept has it, with its four components and their shapes', () => {
     const { controlPlane } = sceneLayout(snapshot());
-    expect(controlPlane.position).toEqual([0, 0, 0]);
+    expect(controlPlane.position).toEqual([0, 0, -6]);
+    expect(sceneLayout(snapshot(), 'upright').controlPlane.position).toEqual([0, 0, -2]);
     expect(controlPlane.components.map(({ name, shape }) => [name, shape])).toEqual([
       ['kube-apiserver-control-plane', 'prism'],
       ['etcd-control-plane', 'cylinder'],
@@ -94,92 +159,157 @@ describe('sceneLayout', () => {
     ]);
   });
 
-  it("puts today's nodes on the concept's spots, with personal in its free one", () => {
-    const { nodes } = sceneLayout(snapshot());
-    expect(Object.fromEntries(nodes.map((n) => [n.name, n.position]))).toEqual({
-      northeastern: [-10, 0, 3.5],
-      mastercontrol: [7, 0, -8],
-      capgemini: [8.5, 0, 6.5],
-      personal: [-7, 0, -8.5],
-      mumbai: [-19, 0, -10],
-      'sparks-foundation': [-6, 0, -18],
-    });
+  it.each([
+    [
+      'wide',
+      {
+        northeastern: [-32, 0, 8],
+        mastercontrol: [32, 0, 8],
+        capgemini: [29, 0, -45],
+        personal: [-29, 0, -45],
+        mumbai: [-66, 0, -84],
+        'sparks-foundation': [66, 0, -84],
+      },
+    ],
+    [
+      'upright',
+      {
+        northeastern: [-16, 0, 47],
+        mastercontrol: [16, 0, 47],
+        capgemini: [16, 0, -38],
+        personal: [-16, 0, -38],
+        mumbai: [-18, 0, -84],
+        'sparks-foundation': [18, 0, -84],
+      },
+    ],
+  ] as const)("puts today's nodes on the concept's places (%s)", (arrangement, places) => {
+    const { nodes } = sceneLayout(snapshot(), arrangement);
+    expect(Object.fromEntries(nodes.map((n) => [n.name, n.position]))).toEqual(places);
   });
 
-  it('stands the nodes in two columns on the upright spots, around the control plane', () => {
-    const { nodes } = sceneLayout(snapshot(), 'upright');
-    expect(Object.fromEntries(nodes.map((n) => [n.name, n.position]))).toEqual({
-      northeastern: [-5.3, 0, 10.2],
-      mastercontrol: [5.3, 0, -10.2],
-      capgemini: [5.3, 0, 10.2],
-      personal: [-5.3, 0, -10.2],
-      mumbai: [5.3, 0, -19.6],
-      'sparks-foundation': [-5.3, 0, -19.6],
-    });
-  });
+  // The concept has these two the other way round (ADR 0014, rule 11).
+  it.each(['wide', 'upright'] as const)(
+    'gives the second most recent live node the front right place and the third the back right, by recency alone (%s)',
+    (arrangement) => {
+      const { nodes, controlPlane } = sceneLayout(
+        snapshot([node('newest', 1), node('second', 1), node('third', 1)]),
+        arrangement,
+      );
+      const [, second, third] = nodes;
+      const middle = controlPlane.position;
+      expect(second?.name).toBe('second');
+      expect(second?.position[0]).toBeGreaterThan(middle[0]);
+      expect(second?.position[2]).toBeGreaterThan(middle[2]);
+      expect(third?.position[0]).toBeGreaterThan(middle[0]);
+      expect(third?.position[2]).toBeLessThan(middle[2]);
+    },
+  );
 
-  it('keeps the upright platforms apart, and taller than wide', () => {
-    const { nodes } = sceneLayout(snapshot(), 'upright');
-    for (const a of nodes) {
-      expect(flat(a.position)).toBeGreaterThan(a.radius + 4.8);
-      for (const b of nodes) {
-        if (a !== b) expect(dist(a.position, b.position)).toBeGreaterThan(a.radius + b.radius);
+  it.each(['wide', 'upright'] as const)(
+    'keeps every island, pier, barge, dock, and the raft apart, with docks in open water (%s)',
+    (arrangement) => {
+      expect(touching(sceneLayout(snapshot(), arrangement))).toEqual([]);
+    },
+  );
+
+  it.each(['wide', 'upright'] as const)(
+    "moves a grown island's barge aside instead of onto its neighbors (%s)",
+    (arrangement) => {
+      for (const grown of ['northeastern', 'mastercontrol', 'personal', 'capgemini']) {
+        const nodes = TODAY.map((each) => (each.name === grown ? { ...each, pods: pods(grown, 9) } : each));
+        const layout = sceneLayout(snapshot(nodes), arrangement);
+        expect(touching(layout), grown).toEqual([]);
+        // It stays in its place.
+        const before = sceneLayout(snapshot(), arrangement).nodes.find((n) => n.name === grown);
+        expect(layout.nodes.find((n) => n.name === grown)?.position, grown).toEqual(before?.position);
       }
-    }
-    const span = (axis: 0 | 2) =>
-      Math.max(...nodes.map((n) => n.position[axis] + n.radius)) -
-      Math.min(...nodes.map((n) => n.position[axis] - n.radius));
-    expect(span(2)).toBeGreaterThan(span(0) * 1.5);
-  });
+    },
+  );
 
-  it('keeps Pending pods off the upright nodes and their names', () => {
-    const { nodes, pods } = sceneLayout(snapshot(), 'upright');
-    const pending = pods.find((pod) => pod.node === undefined);
-    if (!pending) throw new Error('no pending pod');
-    for (const n of nodes) {
-      const apart = Math.hypot(n.position[0] - pending.position[0], n.position[2] - pending.position[2]);
-      expect(apart - n.radius, n.name).toBeGreaterThan(3);
-    }
+  it('keeps everything apart on the rings too', () => {
+    expect(touching(sceneLayout(snapshot([node('new-job', 2), ...TODAY])))).toEqual([]);
+    expect(touching(sceneLayout(snapshot([node('busy', 60), ...TODAY])))).toEqual([]);
   });
 
   it('rings the nodes by recency, past eras further out, once there are more than the spots hold', () => {
-    const { nodes } = sceneLayout(snapshot([node('new-job', 2), ...TODAY]));
+    const { nodes, controlPlane } = sceneLayout(snapshot([node('new-job', 2), ...TODAY]));
     const live = nodes.filter((n) => !n.cordoned);
-    const ring = Math.max(...live.map((n) => flat(n.position)));
-    for (const n of live) expect(flat(n.position)).toBeCloseTo(ring, 1);
-    for (const n of nodes.filter((n) => n.cordoned)) expect(flat(n.position)).toBeGreaterThan(ring);
+    const out = (n: (typeof nodes)[number]) => dist(n.position, controlPlane.position);
+    const ring = Math.max(...live.map(out));
+    for (const n of live) expect(out(n)).toBeCloseTo(ring, 1);
+    for (const n of nodes.filter((n) => n.cordoned)) expect(out(n)).toBeGreaterThan(ring);
   });
 
-  it('rings the nodes when one grew too big for its spot', () => {
-    const { nodes } = sceneLayout(snapshot([node('northeastern', 5), node('busy', 60), node('third', 1)]));
+  it('rings the nodes when one grew too big for its place', () => {
+    const { nodes, controlPlane } = sceneLayout(
+      snapshot([node('northeastern', 5), node('busy', 60), node('third', 1)]),
+    );
     for (const a of nodes) {
-      expect(flat(a.position)).toBeGreaterThan(a.radius + 4.8);
+      expect(dist(a.position, controlPlane.position)).toBeGreaterThan(a.radius + controlPlane.radius);
       for (const b of nodes) {
         if (a !== b) expect(dist(a.position, b.position)).toBeGreaterThan(a.radius + b.radius);
       }
     }
   });
 
-  it("fills a platform in the concept's order: the middle, right, left, then the front", () => {
-    const layout = sceneLayout(snapshot());
-    const [x, , z] = layout.nodes.find((n) => n.name === 'northeastern')?.position ?? [0, 0, 0];
-    const at = layout.pods
-      .filter((p) => p.node === 'northeastern')
-      .map((p) => [Math.round((p.position[0] - x) * 10) / 10, Math.round((p.position[2] - z) * 10) / 10]);
-    expect(at).toEqual([
-      [0, 0],
-      [1.4, 0],
-      [-1.4, 0],
-      [0.7, 1.2],
-      [-0.7, 1.2],
-    ]);
+  it("stands seven pods on the ground and five on top, in the concept's order", () => {
+    for (const each of sceneLayout(snapshot()).nodes) {
+      const k = each.radius / 9.5;
+      const at = each.slots.map(([x, , z]) => [(x - each.position[0]) / k, (z - each.position[2]) / k]);
+      [
+        [0, 0],
+        [-2.3, -3.9],
+        [2.3, -3.9],
+        [-4.6, 0],
+        [4.6, 0],
+        [-2.3, 3.9],
+        [2.3, 3.9],
+      ].forEach(([x = 0, z = 0], i) => {
+        expect(at[i]?.[0]).toBeCloseTo(x, 1);
+        expect(at[i]?.[1]).toBeCloseTo(z, 1);
+      });
+      expect(each.ground).toBe(7);
+      expect(at).toHaveLength(NODE_PODS);
+      // The second level, from the back: on slots 1, 2, 3, 4, then the middle.
+      expect(each.slots.slice(7).map(([x, , z]) => [x, z])).toEqual(
+        [1, 2, 3, 4, 0].map((i) => [each.slots[i]?.[0], each.slots[i]?.[2]]),
+      );
+    }
+  });
+
+  it('rests each second-level pod exactly on the one under it, and every other on the deck', () => {
+    const layout = sceneLayout(snapshot([...TODAY, node('grown', 9)]));
+    for (const each of layout.nodes) {
+      const size = layout.pods.find((pod) => pod.node === each.name)?.size ?? 0;
+      each.slots.forEach(([x, y, z], slot) => {
+        const under = placeUnder(slot, each.ground);
+        if (under === undefined) {
+          expect(y).toBeCloseTo(2.2 + size / 2, 1);
+          return;
+        }
+        const below = each.slots[under] ?? [0, 0, 0];
+        expect([x, z]).toEqual([below[0], below[2]]);
+        expect(y - below[1]).toBeCloseTo(size, 1);
+      });
+    }
+  });
+
+  it('grows an island whose own pods pass 7, so all of them stand on the ground', () => {
+    const layout = sceneLayout(snapshot([node('grown', 9), node('usual', 7)]));
+    const [grown, usual] = layout.nodes;
+    expect(usual?.radius).toBe(9.5);
+    expect(grown?.radius).toBeGreaterThan(9.5);
+    expect(grown?.ground).toBe(9);
+    const heights = layout.pods.filter((pod) => pod.node === 'grown').map((pod) => pod.position[1]);
+    expect(new Set(heights).size).toBe(1);
+    expect(grown?.slots).toHaveLength(NODE_PODS);
   });
 
   it('puts a kubelet on the back rim of the control plane, clear of the components', () => {
     const { controlPlane } = sceneLayout(snapshot());
     const { kubelet } = controlPlane;
-    expect(kubelet[2]).toBeLessThan(0);
-    expect(flat(kubelet)).toBeLessThan(controlPlane.radius);
+    expect(kubelet[2]).toBeLessThan(controlPlane.position[2]);
+    expect(dist([kubelet[0], 0, kubelet[2]], controlPlane.position)).toBeLessThan(controlPlane.radius);
     for (const component of controlPlane.components) {
       expect(
         flat([kubelet[0] - component.position[0], 0, kubelet[2] - component.position[2]]),
@@ -192,16 +322,6 @@ describe('sceneLayout', () => {
     expect(nodes.map(({ name, position, radius }) => [name, position, radius])).toMatchSnapshot();
     expect(placed.find((p) => p.slug === 'homelab')).toMatchSnapshot();
     expect(markers).toMatchSnapshot();
-  });
-
-  it('keeps nodes apart from each other and from the control plane', () => {
-    const { nodes, controlPlane } = sceneLayout(snapshot());
-    for (const a of nodes) {
-      expect(flat(a.position)).toBeGreaterThan(a.radius + controlPlane.radius);
-      for (const b of nodes) {
-        if (a !== b) expect(dist(a.position, b.position)).toBeGreaterThan(a.radius + b.radius);
-      }
-    }
   });
 
   it('fits 20 pods on one node without overlap, all inside the platform', () => {
@@ -221,7 +341,7 @@ describe('sceneLayout', () => {
         if (a !== b) expect(dist(a.position, b.position)).toBeGreaterThanOrEqual(a.size);
   });
 
-  it('floats Pending pods on their spots and fades pods on cordoned eras', () => {
+  it('stands pods with no node on the raft and fades pods on cordoned eras', () => {
     const layout = sceneLayout(snapshot());
     expect(layout.pods.find((p) => p.slug === 'homelab')).toMatchObject({
       node: undefined,
@@ -251,9 +371,9 @@ describe('sceneLayout', () => {
   });
 
   describe('achievement markers (#187)', () => {
-    /** The cone's width in the scene (radius 0.32), the kubelet's radius, and the gap asked for. */
-    const MARKER = 0.32;
-    const KUBELET = 0.35;
+    /** The cone's radius in the scene, the kubelet's, and the gap asked for. */
+    const MARKER = 0.72;
+    const KUBELET = 0.8;
     const GAP = 2 * MARKER;
 
     const award = (id: string, at: string) => ({
@@ -293,9 +413,9 @@ describe('sceneLayout', () => {
       });
     }
 
-    const close = (snap: ClusterSnapshot, gap = GAP) =>
+    const close = (snap: ClusterSnapshot) =>
       gaps(snap)
-        .filter((found) => found.gap < gap)
+        .filter((found) => found.gap < GAP)
         .map(({ what, gap }) => `${what}: ${gap.toFixed(2)}`);
 
     it('keeps each marker a marker width from the kubelet, the pods, and the other markers', () => {
@@ -320,8 +440,18 @@ describe('sceneLayout', () => {
       expect(close(real)).toEqual([]);
     });
 
-    // A full deck (12 pods, the most a 4.2 platform holds) with three awards has no rim spot a whole
-    // marker width clear, so there it keeps most of one; real nodes hold at most 7 pods and 2 awards.
+    it('keeps clear of the free ground places too, where replicas will stand', () => {
+      const { nodes, markers } = sceneLayout(snapshot());
+      for (const marker of markers.filter((m) => m.kind === 'achievement')) {
+        const home = nodes.find((n) => n.name === marker.node);
+        for (const [x, , z] of home?.slots.slice(0, home.ground) ?? []) {
+          const gap =
+            Math.hypot(marker.position[0] - x, marker.position[2] - z) - MARKER - (2.32 * Math.SQRT2) / 2;
+          expect(gap).toBeGreaterThanOrEqual(GAP);
+        }
+      }
+    });
+
     it('does the same on every spot, for 1 to 12 pods and 1 to 3 awards', () => {
       const found: string[] = [];
       for (let spot = 0; spot < 4; spot++) {
@@ -333,12 +463,7 @@ describe('sceneLayout', () => {
             snap.achievements = Array.from({ length: awards }, (_, j) =>
               award(`${target}-${String(j)}`, target),
             );
-            const full = count === 12 && awards === 3;
-            found.push(
-              ...close(snap, full ? 0.8 * GAP : GAP).map(
-                (line) => `spot ${String(spot)}, ${String(count)} pods: ${line}`,
-              ),
-            );
+            found.push(...close(snap).map((line) => `spot ${String(spot)}, ${String(count)} pods: ${line}`));
           }
         }
       }
@@ -384,42 +509,29 @@ describe('sceneLayout edge cases', () => {
         .filter((p) => p.node === 'huge')
         .map((p) => Math.hypot(p.position[0] - huge.position[0], p.position[2] - huge.position[2])),
     );
-    // 60 hex slots 1.4 apart fit within about 4.5 spacings of the center.
-    expect(reach).toBeLessThan(1.4 * 4.6);
+    // 60 places 4.6 apart fit within about 4.5 spacings of the center.
+    expect(reach).toBeLessThan(4.6 * 4.6);
   });
 
   it('handles one live node, no cordoned eras, and a node with no pods', () => {
     const layout = sceneLayout(snapshot([node('solo', 0)]));
     expect(layout.nodes).toHaveLength(1);
     const [solo] = layout.nodes;
-    expect(solo?.radius).toBe(4.2);
+    expect(solo?.radius).toBe(9.5);
     for (const value of solo?.position ?? []) expect(Number.isFinite(value)).toBe(true);
     expect(sceneLayout(snapshot([])).nodes).toEqual([]);
   });
 });
 
-describe('free slots for clones (stage-6 #238)', () => {
-  it('gives each node slots for max(12, count) pods, its own pods on the first ones', () => {
+describe('room for clones (stage-6 #238, stage-8 #306)', () => {
+  it('gives each node places for max(12, count) pods, its own pods on the first ones', () => {
     const layout = sceneLayout(snapshot([...TODAY, node('huge', 20)]));
     for (const each of layout.nodes) {
       const own = layout.pods.filter((pod) => pod.node === each.name);
-      expect(each.slots).toHaveLength(Math.max(12, own.length));
+      expect(each.slots).toHaveLength(Math.max(NODE_PODS, own.length));
       own.forEach((pod, i) => {
         expect(each.slots[i]).toEqual(pod.position);
       });
-    }
-  });
-
-  it('keeps every slot of a live node on its platform, so a full node fits without growing', () => {
-    for (const count of [0, 1, 5, 12]) {
-      const layout = sceneLayout(snapshot([node('live', count)]));
-      const [live] = layout.nodes;
-      if (!live) throw new Error('live');
-      expect(live.radius).toBe(4.2);
-      for (const slot of live.slots) {
-        const reach = Math.hypot(slot[0] - live.position[0], slot[2] - live.position[2]) + 0.75;
-        expect(reach).toBeLessThan(live.radius * Math.cos(Math.PI / 6));
-      }
     }
   });
 
@@ -430,10 +542,9 @@ describe('free slots for clones (stage-6 #238)', () => {
       projects: base.nodes.flatMap((each) => each.pods.map((pod) => ({ ...pod, node: each.name }))),
     } as unknown as ClusterSnapshot;
     const layout = sceneLayout(live);
-    const northeastern = layout.nodes.find((each) => each.name === 'northeastern');
     let game: GameState = emptyGame();
     let places: ClonePlaces = new Map();
-    // Five pods of its own: scaling four of them to 4 fills the seven free slots, then five wait (#280).
+    // Five pods of its own: scaling four of them to 4 fills the seven free places, then five wait (#280).
     for (const slug of ['northeastern-0', 'northeastern-1', 'northeastern-2', 'northeastern-3']) {
       for (const step of scaleSteps(withGame(live, game), slug, 4)) {
         if (step.kind === 'replicas')
@@ -444,31 +555,22 @@ describe('free slots for clones (stage-6 #238)', () => {
       for (const [clone, place] of places) expect(next.get(clone)).toEqual(place);
       places = next;
     }
-    expect(game.waiting).toEqual([
+    const queue = [
       'northeastern-2-r3',
       'northeastern-2-r4',
       'northeastern-3-r2',
       'northeastern-3-r3',
       'northeastern-3-r4',
-    ]);
-    const slotsOn = (name: string | undefined) =>
-      [...places.values()]
-        .flatMap((place) => (place.node === name ? [place.slot] : []))
-        .sort((a, b) => a - b);
-    expect(slotsOn('northeastern')).toEqual([5, 6, 7, 8, 9, 10, 11]);
-    // Behind the unscheduled project.
-    expect(slotsOn(undefined)).toEqual([1, 2, 3, 4, 5]);
-    expect(northeastern?.slots).toHaveLength(12);
+    ];
+    expect(game.waiting).toEqual(queue);
+    const slots = (waiting: boolean) =>
+      [...places.values()].filter((place) => place.waiting === waiting).map((place) => place.slot);
+    expect(slots(false).sort((a, b) => a - b)).toEqual([5, 6, 7, 8, 9, 10, 11]);
+    expect(queue.map((slug) => places.get(slug))).toEqual(
+      queue.map((slug, slot) => ({ node: 'northeastern', slot, waiting: true, cloneOf: slug.slice(0, -3) })),
+    );
     // The static layout is what places the node's own pods, so the clones never move them.
     expect(sceneLayout(live)).toEqual(layout);
-  });
-
-  it('gives a past era 12 slots too, at its own pod size (its radius is pinned above)', () => {
-    const past = sceneLayout(snapshot()).nodes.find((each) => each.cordoned);
-    const [first, second] = past?.slots ?? [];
-    expect(past?.slots).toHaveLength(12);
-    if (!first || !second) throw new Error('slots');
-    expect(Math.hypot(first[0] - second[0], first[2] - second[2])).toBeCloseTo(1.4 * 0.8);
   });
 });
 
@@ -481,8 +583,8 @@ describe('withClones (stage-6 #249)', () => {
 
   it("puts each clone on its node's slot, after its pod and its earlier clones, with its pod's looks", () => {
     const places: ClonePlaces = new Map([
-      ['mastercontrol-0-r3', { node: 'mastercontrol', slot: 3, cloneOf: 'mastercontrol-0' }],
-      ['mastercontrol-0-r2', { node: 'mastercontrol', slot: 2, cloneOf: 'mastercontrol-0' }],
+      ['mastercontrol-0-r3', { node: 'mastercontrol', slot: 3, waiting: false, cloneOf: 'mastercontrol-0' }],
+      ['mastercontrol-0-r2', { node: 'mastercontrol', slot: 2, waiting: false, cloneOf: 'mastercontrol-0' }],
     ]);
     const shown = withClones(layout, places);
     const slugs = shown.pods.map((pod) => pod.slug);
@@ -516,7 +618,9 @@ describe('withClones (stage-6 #249)', () => {
   });
 
   it('leaves out a clone with no slot to go on', () => {
-    const places: ClonePlaces = new Map([['x-r2', { node: 'gone', slot: 0, cloneOf: 'mastercontrol-0' }]]);
+    const places: ClonePlaces = new Map([
+      ['x-r2', { node: 'gone', slot: 0, waiting: false, cloneOf: 'mastercontrol-0' }],
+    ]);
     expect(withClones(layout, places).pods).toEqual(layout.pods);
   });
 });
@@ -526,73 +630,69 @@ describe('pods waiting for a node (#280)', () => {
     ...snapshot(),
     unscheduled: pods('wait', count, 'Pending'),
   });
+  const queued = (count: number, cloneOf = 'northeastern-0'): ClusterSnapshot => ({
+    ...snapshot(),
+    unscheduled: Array.from({ length: count }, (_, i) => ({
+      slug: `${cloneOf}-r${String(i + 2)}`,
+      name: 'x',
+      phase: 'Pending',
+      cloneOf,
+    })),
+  });
+  const textOf = (layout: SceneLayout, id: string) => layout.labels.find((label) => label.id === id)?.text;
 
   it.each(['wide', 'upright'] as const)(
-    'stand in rows of 4 on open ground (%s): off every platform, inside the nodes, none touching',
+    'gives each live island a barge with room for 8 (%s)',
     (arrangement) => {
-      const { waiting: spots, nodes, controlPlane } = sceneLayout(snapshot(), arrangement);
-      expect(spots).toHaveLength(8);
-      const rows = [spots.slice(0, 4), spots.slice(4)];
-      for (const row of rows) expect(new Set(row.map(([, , z]) => z)).size).toBe(1);
-      // The first row is the front one, and the front left cube is next.
-      expect(spots[0]?.[2]).toBeGreaterThan(spots[4]?.[2] ?? 0);
-      expect(spots[0]?.[0]).toBeLessThan(spots[1]?.[0] ?? 0);
-      const right = Math.max(...nodes.map((each) => each.position[0] + each.radius));
-      for (const [i, [x, , z]] of spots.entries()) {
-        expect(x + 0.5).toBeLessThanOrEqual(right);
-        for (const [ox, , oz] of spots.slice(i + 1)) {
-          expect(Math.max(Math.abs(x - ox), Math.abs(z - oz))).toBeGreaterThan(1.1);
+      for (const { cordoned, barge, pier } of sceneLayout(snapshot(), arrangement).nodes) {
+        if (cordoned) {
+          expect([barge, pier]).toEqual([undefined, undefined]);
+          continue;
         }
-        // Against the platforms' real hexagons (a corner on the x axis), from the cube's corners.
-        for (const { position, radius } of [...nodes, controlPlane]) {
-          for (const [dx, dz] of [
-            [-0.5, -0.5],
-            [0.5, -0.5],
-            [-0.5, 0.5],
-            [0.5, 0.5],
-          ] as const) {
-            const px = Math.abs(x + dx - position[0]);
-            const pz = Math.abs(z + dz - position[2]);
-            const inside =
-              pz < radius * Math.cos(Math.PI / 6) && px * Math.sqrt(3) + pz < radius * Math.sqrt(3);
-            expect(inside).toBe(false);
-          }
+        expect(barge?.slots).toHaveLength(8);
+        for (const [i, a] of barge?.slots.entries() ?? []) {
+          // On its deck, inside its edges, none touching.
+          expect(a[1]).toBeCloseTo(1.1 + 2.32 / 2, 1);
+          expect(flat([a[0] - (barge?.at[0] ?? 0), 0, a[2] - (barge?.at[2] ?? 0)])).toBeLessThan(8.5 - 1.16);
+          for (const b of barge?.slots.slice(i + 1) ?? []) expect(dist(a, b)).toBeGreaterThan(2.4);
         }
       }
     },
   );
 
-  it('draws at most 8, with how many more under the row name', () => {
-    const label = (layout: ReturnType<typeof sceneLayout>) =>
-      layout.labels.find(({ id }) => id === 'unscheduled')?.text;
-    const drawn = (layout: ReturnType<typeof sceneLayout>) =>
-      layout.pods.filter((pod) => pod.node === undefined);
-    expect(label(sceneLayout(waiting(0)))).toBeUndefined();
-    expect(label(sceneLayout(waiting(8)))).toBe('unscheduled');
+  it("draws at most 8 projects with no node, with how many more in the raft's name", () => {
+    const drawn = (layout: SceneLayout) => layout.pods.filter((pod) => pod.node === undefined);
+    expect(textOf(sceneLayout(waiting(0)), 'unscheduled')).toBeUndefined();
+    expect(textOf(sceneLayout(waiting(8)), 'unscheduled')).toBe('unscheduled');
     const over = sceneLayout(waiting(10));
     expect(drawn(over).map((pod) => pod.slug)).toEqual(pods('wait', 8).map((pod) => pod.slug));
     expect(drawn(over).map((pod) => pod.position)).toEqual(over.waiting);
-    expect(label(over)).toBe('unscheduled  +2 pending');
+    expect(textOf(over, 'unscheduled')).toBe('unscheduled  +2 pending');
   });
 
-  it('puts a waiting clone on its spot as Pending with no node, and names the row', () => {
+  it("puts a waiting clone on its own island's barge as Pending with no node, and names the barge", () => {
     const layout = sceneLayout(waiting(0));
-    const places: ClonePlaces = new Map([
-      ['northeastern-0-r2', { node: undefined, slot: 0, cloneOf: 'northeastern-0' }],
-    ]);
-    const shown = withClones(layout, places, 1);
+    const live = queued(1);
+    const shown = withClones(layout, cloneSlots(live), waitingOn(live));
+    const barge = layout.nodes.find((each) => each.name === 'northeastern')?.barge;
     expect(shown.pods.find((pod) => pod.slug === 'northeastern-0-r2')).toMatchObject({
       node: undefined,
       phase: 'Pending',
       cloneOf: 'northeastern-0',
-      position: layout.waiting[0],
+      position: barge?.slots[0],
+      turn: barge?.angle,
     });
-    expect(shown.labels.filter(({ id }) => id === 'unscheduled')).toEqual([
-      { id: 'unscheduled', text: 'unscheduled', anchor: layout.waitingLabel, priority: 1 },
+    expect(shown.labels.filter(({ id }) => id.startsWith('barge/'))).toEqual([
+      expect.objectContaining({ id: 'barge/northeastern', text: 'unscheduled', priority: 1 }),
     ]);
-    const more = withClones(sceneLayout(waiting(1)), places, 11).labels;
-    expect(more.filter(({ id }) => id === 'unscheduled').map(({ text }) => text)).toEqual([
-      'unscheduled  +3 pending',
-    ]);
+  });
+
+  it("counts the ninth in its barge's name", () => {
+    const layout = sceneLayout(waiting(0));
+    const live = queued(9, 'mastercontrol-0');
+    const shown = withClones(layout, cloneSlots(live), waitingOn(live));
+    expect(shown.pods.filter((pod) => pod.cloneOf === 'mastercontrol-0')).toHaveLength(8);
+    expect(textOf(shown, 'barge/mastercontrol')).toBe('unscheduled  +1 pending');
+    expect(textOf(shown, 'barge/northeastern')).toBeUndefined();
   });
 });

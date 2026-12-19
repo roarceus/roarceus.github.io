@@ -347,8 +347,8 @@ view in the panel, and a real command.
   `cluster: false`: they appear as faded, cordoned nodes at the edge (`Ready,SchedulingDisabled`), with
   their projects on them. A built-in `personal` node (`role=personal`) holds side projects.
 - **Pods** = projects, scheduled on the node where they were built. Pod status mirrors project status.
-  Only planned projects (none today) and replicas a full node can't hold have no node: they wait as Pending pods behind the control plane ("unscheduled"), and
-  `describe` shows them on `Node: <none>`.
+  Only planned projects (none today) and replicas a full node can't hold have no node: they wait as Pending pods ("unscheduled"), a replica on
+  its node's barge and a project on a raft behind the control plane, and `describe` shows them on `Node: <none>`.
 - **Inside a pod** (`kubectl exec -it <pod> -- sh`): the container (name, purpose), a ConfigMap (the tech
   stack), a Secret (the project write-up, base64 until decoded), a Service (links as ports), and Events
   (dates and related updates).
@@ -425,7 +425,9 @@ state is an overlay on the content ([ADR 0011](adr/0011-game-state-overlay.md)),
 - **Scale:** `scale deploy/<slug> --replicas=1..4` adds or removes replica pods on the same node,
   the newest removed first.
   A node holds 12 pods; a replica that doesn't fit waits as `Pending`, and the oldest is placed when room frees.
-  The scene shows at most 8 waiting cubes, then a `+N pending` label.
+  Seven stand on the ground (more when the node has more projects of its own) and the rest on top of them. My projects
+  always stand on the ground, and no replica stands over an empty place.
+  Waiting replicas stand on their node's barge, at most 8, then a `+N pending` label.
   A replica can't be entered, and its panel is its pod's, without the game buttons.
 - **Badges:** unlock for exploring (first command, viewed all nodes, survived chaos, found an easter egg). Show "cluster explored: N%". Persist in `localStorage` (wrapped in try/catch). `delete badges --all` clears both; the next command then earns `first command` again.
 - **Easter eggs:** `sudo` (polite refusal), `rm -rf /` (admission webhook denies it), `vim` (the exit joke), `k9s`, `whoami`.

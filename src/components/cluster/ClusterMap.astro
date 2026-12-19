@@ -1,6 +1,6 @@
 ---
-// The 2D cluster map (design doc stage-4 §5, Task 4): the scene layout seen from above with a slight
-// tilt, drawn as SVG from content at build time. Every object is a real link to its plain-view
+// The 2D cluster map (design doc stage-4 §5, Task 4): the scene layout seen from above (`lib/scene/flat.ts`),
+// drawn as SVG from content at build time. Every object is a real link to its plain-view
 // section; with JavaScript, the page's delegated listener runs its `data-run` command in place and
 // map-sync marks the selection and the skill filter. The page holds one map per arrangement and CSS
 // shows the one that fits, so it works without JavaScript. Scene colors (--scene-*) are allowed here.
@@ -9,7 +9,8 @@
 import { plainHref } from '@/lib/commands/fallback';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { waitingText } from '@/lib/scene/clones';
-import { sceneLayout, type Arrangement, type Vec3 } from '@/lib/scene/layout';
+import { flatMap } from '@/lib/scene/flat';
+import { sceneLayout, type Arrangement } from '@/lib/scene/layout';
 import { sceneObjects } from '@/lib/scene/objects';
 import { roomParts } from '@/lib/scene/room';
 import { url } from '@/lib/utils/url';
@@ -23,39 +24,52 @@ const { snapshot, arrangement } = Astro.props;
 const layout = sceneLayout(snapshot, arrangement);
 const base = url('');
 
-/**
- * Depth is squashed so the map reads as the 3D camera's view from above and in front; less on a phone,
- * which has the height to spare.
- */
-const TILT = arrangement === 'upright' ? 0.75 : 0.45;
+const flat = flatMap(layout, arrangement);
+const { controlPlane } = layout;
 const r2 = (n: number) => Math.round(n * 100) / 100;
-// Height lifts things up the screen, so floating Pending pods sit above the control plane.
-const LIFT = 0.5;
-const at = ([x, y, z]: Vec3) => ({ x: r2(x), y: r2(z * TILT - y * LIFT) });
-const hex = ([x, , z]: Vec3, radius: number) =>
+interface Point {
+  x: number;
+  y: number;
+}
+const hex = ({ x, y }: Point, radius: number) =>
   Array.from({ length: 6 }, (_, i) => {
     const angle = (Math.PI / 3) * i;
-    return `${String(r2(x + radius * Math.cos(angle)))},${String(r2((z + radius * Math.sin(angle)) * TILT))}`;
+    return `${String(r2(x + radius * Math.cos(angle)))},${String(r2(y + radius * Math.sin(angle)))}`;
   }).join(' ');
+const lighthouse = flat.middle(controlPlane);
+const islands = layout.nodes.map((node) => ({
+  ...node,
+  middle: flat.middle(node),
+  flatBarge: flat.barge(node),
+}));
+const barges = islands.flatMap(({ name, flatBarge }) => (flatBarge ? [{ name, ...flatBarge }] : []));
+/** Holds the projects with no node (none today). */
+const raft = snapshot.unscheduled.length > 0 ? flat.raft : undefined;
+/** Where a pod shows: on its island, or on the raft in the order they wait. */
+const podAt = ({ slug, node, position }: (typeof layout.pods)[number]): Point => {
+  const home = layout.nodes.find(({ name }) => name === node);
+  if (home) return flat.on(home, position);
+  const turn = snapshot.unscheduled.findIndex((project) => project.slug === slug);
+  return flat.raft.slots[turn] ?? lighthouse;
+};
 
-// Fit the view to everything, with room for the labels under the nodes.
-const xs = [
-  ...layout.nodes.flatMap((n) => [n.position[0] - n.radius, n.position[0] + n.radius]),
-  -layout.controlPlane.radius,
-  layout.controlPlane.radius,
-  ...layout.pods.map((p) => p.position[0]),
+// Fit the view to everything, with room for the labels above and under.
+const boxes = [
+  ...[{ middle: lighthouse, radius: controlPlane.radius }, ...islands].map(
+    ({ middle: { x, y }, radius }) => ({
+      x: x - radius,
+      y: y - radius,
+      width: 2 * radius,
+      height: 2 * radius,
+    }),
+  ),
+  ...barges,
 ];
-const zs = [
-  ...layout.nodes.flatMap((n) => [n.position[2] - n.radius, n.position[2] + n.radius]),
-  -layout.controlPlane.radius,
-  layout.controlPlane.radius,
-  ...layout.pods.map((p) => p.position[2]),
-];
-const PAD = 1.5;
-const minX = Math.min(...xs) - PAD;
-const minY = Math.min(...zs) * TILT - PAD - 1;
-const width = Math.max(...xs) + PAD - minX;
-const height = Math.max(...zs) * TILT + PAD + 1.6 - minY;
+const PAD = { side: 3, top: 5, bottom: 5 };
+const minX = Math.min(...boxes.map((box) => box.x)) - PAD.side;
+const minY = Math.min(...boxes.map((box) => box.y)) - PAD.top;
+const width = Math.max(...boxes.map((box) => box.x + box.width)) + PAD.side - minX;
+const height = Math.max(...boxes.map((box) => box.y + box.height)) + PAD.bottom - minY;
 const viewBox = [minX, minY, width, height].map((n) => String(r2(n))).join(' ');
 
 const projects = new Map(snapshot.projects.map((project) => [project.slug, project]));
@@ -72,13 +86,10 @@ const link = (key: string, hint = '') => {
   const label = hint === '' ? object?.label : object?.label.replace(', ', `, ${hint}, `);
   return { href: plainHref(run, base), 'data-run': run, 'data-object': key, 'aria-label': label };
 };
-const spots = (list: Vec3[]) =>
-  list
-    .map(at)
-    .map(({ x, y }) => `${String(x)},${String(y)}`)
-    .join(' ');
-const waitingName = at(layout.waitingLabel);
-const podY = (size: number) => size * 0.75;
+const spots = (list: Point[]) => list.map(({ x, y }) => `${String(x)},${String(y)}`).join(' ');
+/** A pod from above and a bit in front, and its target, which meets its neighbors' halfway. */
+const POD = { width: 1.4, height: 0.95 };
+const HIT_POD = { width: 4.4, top: 1.8, bottom: 1.1 };
 const short = (name: string) => name.replace(/-control-plane$/, '');
 
 /**
@@ -86,7 +97,7 @@ const short = (name: string) => name.replace(/-control-plane$/, '');
  * which map-sync swaps in so the room fills the box. `%` is the slug map-sync puts in. The upright
  * room tilts less (it has the height), which spreads a phone's labels.
  */
-const RT = arrangement === 'upright' ? 0.95 : TILT;
+const RT = arrangement === 'upright' ? 0.95 : 0.45;
 const roomAt = (x: number, z: number) => ({ x: r2(x), y: r2(z * RT) });
 // Room above the back labels and the crumbs, and below the front ones and the legend.
 const roomView = [-8.6, -6.93 * RT - 2.2, 17.2, 13.86 * RT + 3.4].map((n) => String(r2(n))).join(' ');
@@ -116,41 +127,42 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
   data-cluster-map={arrangement}
   viewBox={viewBox}
   data-view={viewBox}
-  data-waiting={spots(layout.waiting)}
   preserveAspectRatio="xMidYMid meet"
   role="group"
   aria-label="Nodes, pods, and the control plane"
   class:list={[
-    // On desk it fills what the open cards leave free.
-    'cluster-map absolute inset-0 h-full w-full desk:w-[calc(100%-var(--details-cover,0px))]',
+    // On desk it fills what the header and the open cards leave free.
+    'cluster-map absolute inset-x-0 bottom-0 h-full w-full desk:h-[calc(100%-var(--header,7rem))] desk:w-[calc(100%-var(--details-cover,0px))]',
     arrangement === 'upright' ? 'hidden upright:block' : 'block upright:hidden',
   ]}
 >
   <g aria-hidden="true">
-    {layout.nodes
+    {islands
       .filter((node) => !node.cordoned)
-      .map((node) => (
-        <line class="wire" x1="0" y1="0" x2={at(node.kubelet).x} y2={at(node.kubelet).y} />
-      ))}
+      .map((node) => {
+        const { x, y } = flat.on(node, node.kubelet);
+        return <line class="wire" x1={lighthouse.x} y1={lighthouse.y} x2={x} y2={y} />;
+      })}
   </g>
 
-  {layout.nodes.map((node) => {
-    const label = labelOf(`node/${node.name}`);
-    const anchor = at(label?.anchor ?? node.position);
+  {islands.map((node) => {
+    const { x, y } = node.middle;
+    const under = r2(y + node.radius);
     return (
       <a
         {...link(`node:${node.name}`, node.cordoned ? 'SchedulingDisabled' : '')}
         class:list={['node', { cordoned: node.cordoned }]}
-        data-slots={spots(node.slots)}
+        data-slots={spots(node.slots.map((slot) => flat.on(node, slot)))}
+        data-waiting={node.flatBarge && spots(node.flatBarge.slots)}
       >
-        <polygon class="platform" points={hex(node.position, node.radius)} />
-        <polygon class="kubelet" points={hex(node.kubelet, 0.35)} />
-        <text class="name" x={anchor.x} y={anchor.y} text-anchor="middle">
+        <polygon class="platform" points={hex(node.middle, node.radius)} />
+        <polygon class="kubelet" points={hex(flat.on(node, node.kubelet), 0.8)} />
+        <text class="name" x={x} y={under} dy="1em" text-anchor="middle">
           {node.name}
         </text>
         {node.cordoned && ' '}
         {node.cordoned && (
-          <text class="hint tip" x={anchor.x} y={r2(anchor.y + 0.9)} text-anchor="middle">
+          <text class="hint tip" x={x} y={under} dy="2.3em" text-anchor="middle">
             SchedulingDisabled
           </text>
         )}
@@ -158,37 +170,48 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
     );
   })}
 
-  <polygon class="control-plane" points={hex([0, 0, 0], layout.controlPlane.radius)} aria-hidden="true" />
-  <polygon class="kubelet" points={hex(layout.controlPlane.kubelet, 0.35)} aria-hidden="true" />
+  {/* Where replicas wait for room (#306): map-sync shows a barge while one does, with how many. */}
+  {[...barges, ...(raft ? [{ name: undefined, ...raft }] : [])].map(({ name, x, y, width, height }) => (
+    <g class="barge" aria-hidden="true" data-barge={name} data-open={name === undefined}>
+      <rect class="platform" x={x} y={y} width={width} height={height} rx="0.6" />
+      <text class="hint" x={r2(x + width / 2)} y={y} dy="-0.5em" text-anchor="middle" data-waiting-label>
+        {name === undefined ? waitingText(snapshot.unscheduled.length) : ''}
+      </text>
+    </g>
+  ))}
+
+  <polygon class="control-plane" points={hex(lighthouse, controlPlane.radius)} aria-hidden="true" />
+  <polygon
+    class="kubelet"
+    points={hex(flat.on(controlPlane, controlPlane.kubelet), 0.8)}
+    aria-hidden="true"
+  />
   <text
     class="name"
-    x="0"
-    y={r2(layout.controlPlane.radius * TILT + 1)}
+    x={lighthouse.x}
+    y={r2(lighthouse.y + controlPlane.radius)}
+    dy="1em"
     text-anchor="middle"
     aria-hidden="true"
   >
     control-plane
   </text>
 
-  {layout.controlPlane.components.map((component) => {
+  {controlPlane.components.map((component) => {
     const { name } = component;
-    const { x, y } = at(component.position);
+    const { x, y } = flat.on(controlPlane, component.position);
     return (
       <a {...link(`component:${name}`)} class="component">
-        {component.shape === 'prism' && <polygon class="shape" points={hex(component.position, 1.1)} />}
-        {component.shape === 'cylinder' && (
-          <ellipse class="shape" cx={x} cy={y} rx="0.72" ry={r2(0.72 * TILT + 0.2)} />
-        )}
+        {component.shape === 'prism' && <polygon class="shape" points={hex({ x, y }, 2.3)} />}
+        {component.shape === 'cylinder' && <ellipse class="shape" cx={x} cy={y} rx="1.5" ry="1.5" />}
         {component.shape === 'octahedron' && (
           <polygon
             class="shape"
-            points={`${String(x)},${String(r2(y - 0.85))} ${String(r2(x + 0.85))},${String(y)} ${String(x)},${String(r2(y + 0.85))} ${String(r2(x - 0.85))},${String(y)}`}
+            points={`${String(x)},${String(r2(y - 1.77))} ${String(r2(x + 1.77))},${String(y)} ${String(x)},${String(r2(y + 1.77))} ${String(r2(x - 1.77))},${String(y)}`}
           />
         )}
-        {component.shape === 'torus' && (
-          <ellipse class="shape ring" cx={x} cy={y} rx="0.65" ry={r2(0.65 * TILT + 0.15)} />
-        )}
-        <text class="small tip" x={x} y={r2(y - 1.1)} text-anchor="middle">
+        {component.shape === 'torus' && <ellipse class="shape ring" cx={x} cy={y} rx="1.35" ry="1.35" />}
+        <text class="small tip" x={x} y={r2(y - 2.3)} dy="-0.3em" text-anchor="middle">
           {short(name).replace(/^kube-/, '')}
         </text>
       </a>
@@ -196,40 +219,30 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
   })}
 
   {layout.markers.map((marker) => {
-    const { x, y } = at(marker.position);
+    const home = layout.nodes.find(({ name }) => name === marker.node) ?? controlPlane;
+    const { x, y } = flat.on(home, marker.position);
     return (
       <a {...link(`${marker.kind}:${marker.id}`)} class="marker">
         {marker.kind === 'certificate' ? (
-          <polygon class="shape" points={hex(marker.position, 0.5)} />
+          <polygon class="shape" points={hex({ x, y }, 1.15)} />
         ) : (
           <polygon
             class="shape"
-            points={`${String(x)},${String(r2(y - 0.5))} ${String(r2(x + 0.45))},${String(r2(y + 0.3))} ${String(r2(x - 0.45))},${String(r2(y + 0.3))}`}
+            points={`${String(x)},${String(r2(y - 1.1))} ${String(r2(x + 1))},${String(r2(y + 0.7))} ${String(r2(x - 1))},${String(r2(y + 0.7))}`}
           />
         )}
-        <text class="tip" x={x} y={r2(y - 0.8)} text-anchor="middle">
+        <text class="tip" x={x} y={r2(y - 1.15)} dy="-0.4em" text-anchor="middle">
           {labelOf(`${marker.kind}/${marker.id}`)?.text}
         </text>
       </a>
     );
   })}
 
-  {/* Over the pods with no node; map-sync fills it as replicas wait for room (#280). */}
-  <text
-    class="hint"
-    x={waitingName.x}
-    y={waitingName.y}
-    text-anchor="middle"
-    aria-hidden="true"
-    data-waiting-label
-  >
-    {snapshot.unscheduled.length > 0 ? waitingText(snapshot.unscheduled.length) : ''}
-  </text>
-
   {layout.pods.map((pod) => {
     const project = projects.get(pod.slug);
-    const { x, y } = at(pod.position);
-    const h = podY(pod.size);
+    const { x, y } = podAt(pod);
+    const [w, h] = [pod.size * POD.width, pod.size * POD.height];
+    const hit = { x: r2(x - HIT_POD.width / 2), width: HIT_POD.width };
     const tech = project?.tech.slice(0, 2).join(', ') ?? '';
     return (
       <a
@@ -239,23 +252,24 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
         data-at={`${String(x)},${String(y)}`}
         data-skills={project?.tech.map((skill) => skill.toLowerCase()).join('|')}
       >
+        {/* A pod with another on top keeps the target's lower edge, so `foot` goes from the upper one. */}
+        <rect class="hit" {...hit} y={r2(y - HIT_POD.top)} height={HIT_POD.top + HIT_POD.bottom} />
         <rect
-          class="shape"
-          x={r2(x - pod.size / 2)}
-          y={r2(y - h / 2)}
-          width={pod.size}
-          height={r2(h)}
-          rx="0.12"
+          class="hit foot"
+          {...hit}
+          y={r2(y + HIT_POD.bottom)}
+          height={r2(HIT_POD.top - HIT_POD.bottom)}
         />
+        <rect class="shape" x={r2(x - w / 2)} y={r2(y - h / 2)} width={r2(w)} height={r2(h)} rx="0.27" />
         {/* Every pod has the live dot; CSS shows it only while the pod is Running, as the game changes it. */}
         <circle class="live" cx={x} cy={y} r={r2(pod.size * 0.18)} />
         <g class="tip">
-          <text x={x} y={r2(y - h / 2 - 1.1)} text-anchor="middle">
+          <text x={x} y={r2(y - h / 2)} dy={tech === '' ? '-0.4em' : '-1.6em'} text-anchor="middle">
             {pod.slug}
           </text>
           {tech !== '' && ' '}
           {tech !== '' && (
-            <text class="hint" x={x} y={r2(y - h / 2 - 0.35)} text-anchor="middle">
+            <text class="hint" x={x} y={r2(y - h / 2)} dy="-0.4em" text-anchor="middle">
               {tech}
             </text>
           )}
@@ -426,14 +440,25 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
   }
   .wire {
     stroke: var(--scene-link);
-    stroke-width: 0.08;
-    stroke-dasharray: 0.5 0.4;
+    stroke-width: 0.18;
+    stroke-dasharray: 1.1 0.9;
   }
   .platform,
   .control-plane {
     fill: var(--scene-platform);
     stroke: var(--scene-platform-edge);
-    stroke-width: 0.1;
+    stroke-width: 0.22;
+  }
+  .barge:not([data-open]) {
+    display: none;
+  }
+  /* On a short phone the control plane's name is right over the barge, but the water beside it is free:
+     half the barge's width and a gap to the left, half its height down (`flat.ts`). */
+  @media (min-aspect-ratio: 1 / 2) {
+    [data-cluster-map='upright'] .barge text {
+      text-anchor: end;
+      transform: translate(-8.5px, calc(3.1px + 0.85em));
+    }
   }
   .control-plane {
     fill: var(--surface-2);
@@ -443,7 +468,7 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
   }
   .node.cordoned .platform {
     fill-opacity: 0.45;
-    stroke-dasharray: 0.4 0.3;
+    stroke-dasharray: 0.9 0.7;
   }
   .node.cordoned .name {
     fill: var(--text-muted);
@@ -451,17 +476,17 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
   .node[data-selected] .platform {
     fill: var(--scene-platform-selected);
     stroke: var(--scene-edge-selected);
-    stroke-width: 0.16;
+    stroke-width: 0.36;
   }
   .component .shape {
     fill: var(--scene-component);
     stroke: var(--scene-packet);
-    stroke-width: 0.08;
+    stroke-width: 0.18;
   }
   .component .shape.ring {
     fill: none;
     stroke: var(--scene-packet);
-    stroke-width: 0.24;
+    stroke-width: 0.54;
   }
   .marker .shape {
     fill: var(--gold);
@@ -477,7 +502,17 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
   }
   .pod .shape {
     stroke: var(--scene-bg);
-    stroke-width: 0.06;
+    stroke-width: 0.14;
+  }
+  /* One on top of another comes down as that one shrinks, by how far up it stands (`lib/scene/flat.ts`). */
+  .pod[data-top] :is(.shape, .live) {
+    translate: 0 calc((1 - var(--under, 1)) * 1.3px);
+    transition:
+      scale 600ms var(--ease-out),
+      translate 600ms var(--ease-out);
+  }
+  .pod[data-top] .foot {
+    display: none;
   }
   .pod[data-phase='running'] .shape {
     fill: var(--status-running);
@@ -494,7 +529,7 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
   .pod:is([data-phase='pending'], [data-phase='containercreating']) .shape {
     fill: var(--status-pending-soft);
     stroke: var(--status-pending);
-    stroke-dasharray: 0.2 0.12;
+    stroke-dasharray: 0.45 0.27;
   }
   .pod:is([data-phase='terminating'], [data-phase='crashloopbackoff']) .shape {
     fill: var(--status-failed);
@@ -515,8 +550,7 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .pod .shape,
-    .pod .live {
+    .cluster-map .pod :is(.shape, .live) {
       transition: none;
     }
   }
@@ -555,7 +589,8 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
     font-size: calc(10px * var(--u, 0.07));
   }
   /* A tile's target: the area round its shape, so a click between shapes and labels still lands. */
-  .tile .hit {
+  .tile .hit,
+  .pod .hit {
     fill: transparent;
   }
   .tile .shape {
@@ -611,11 +646,11 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
   }
   .cluster-map a[data-selected] .shape {
     stroke: var(--scene-edge-selected);
-    stroke-width: 0.16;
+    stroke-width: 0.36;
   }
   .cluster-map a:focus-visible .shape,
   .cluster-map a:focus-visible .platform {
     stroke: var(--text);
-    stroke-width: 0.2;
+    stroke-width: 0.45;
   }
 </style>

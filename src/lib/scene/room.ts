@@ -30,7 +30,7 @@ export const ROOM = { radius: 8, wall: 6, container: 2.6 };
 
 /** The concept's glides: in to the pod, then back from the container until the room shows. */
 export const ROOM_VIEW = {
-  approach: { distance: 3.2, ms: 700 },
+  approach: { distance: 7.2, ms: 700 },
   from: [0, 3, 4] as Vec3,
   to: [0, 10, 15] as Vec3,
   target: [0, 1.3, 0] as Vec3,

@@ -7,7 +7,6 @@ import type { Vec3 } from '@/lib/scene/layout';
 import {
   cameraLimits,
   focusView,
-  HOME_DISTANCE,
   homeView,
   phoneHome,
   roomViews,
@@ -16,22 +15,25 @@ import {
   type Home,
 } from './camera';
 
-/** About where the concept's platforms end. */
+/** About where the concept's islands end. */
 const extent: Vec3[] = [
-  [-22, 0, -10],
-  [-6, 0, -20],
-  [11, 0, -8],
-  [12, 0, 10],
-  [-14, 0, 8],
+  [-81, 0, -84],
+  [80, 0, -84],
+  [-46, 0, 8],
+  [46, 0, 8],
+  [-32, 0, 25],
+  [32, 0, 25],
 ];
 
 const NONE: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 /** About where the phone's two columns end. */
 const columns: Vec3[] = [
-  [-9.5, 0, 14.4],
-  [9.5, 0, 14.4],
-  [-8, 0, -22.2],
-  [8.5, 0, -22.8],
+  [-16, 0, 64],
+  [16, 0, 64],
+  [-30, 0, 47],
+  [30, 0, 47],
+  [-18, 2, -99],
+  [18, 2, -98],
 ];
 
 /** Where `points` land on screen, in pixels, with the picture slid to the free area. */
@@ -78,7 +80,7 @@ describe('homeView', () => {
     expect(target.y).toBeCloseTo(0);
     expect(position.distanceTo(target)).toBeCloseTo(distance);
     const direction = position.clone().sub(target).normalize();
-    expect(direction.distanceTo(new Vector3(0, 27, 35).normalize())).toBeCloseTo(0);
+    expect(direction.distanceTo(new Vector3(0, Math.sin(0.41), Math.cos(0.41)))).toBeCloseTo(0);
   });
 });
 
@@ -116,11 +118,10 @@ describe('phoneHome', () => {
     expect(bottom).toBeLessThanOrEqual(free.height);
   });
 
-  it("comes closer than the concept's view on a phone on its side, from the same angle", () => {
-    const { position, target, distance } = phoneHome(extent, { width: 844, height: 280 }, NONE, 'wide');
-    expect(distance).toBeLessThan(HOME_DISTANCE);
+  it("keeps the concept's angle on a phone on its side", () => {
+    const { position, target } = phoneHome(extent, { width: 844, height: 280 }, NONE, 'wide');
     const direction = position.clone().sub(target).normalize();
-    expect(direction.distanceTo(new Vector3(0, 27, 35).normalize())).toBeCloseTo(0);
+    expect(direction.distanceTo(new Vector3(0, Math.sin(0.41), Math.cos(0.41)))).toBeCloseTo(0);
   });
 });
 
@@ -128,7 +129,7 @@ describe('shiftView', () => {
   it('puts what the camera looks at in the middle of the free area, and back', () => {
     const box = { width: 400, height: 600 };
     const camera = new PerspectiveCamera();
-    setLens(camera, 400 / 600, HOME_DISTANCE);
+    setLens(camera, 400 / 600, 100);
     camera.position.set(0, 10, 10);
     camera.lookAt(0, 0, 0);
     camera.updateMatrixWorld();
@@ -143,12 +144,14 @@ describe('shiftView', () => {
 });
 
 describe('cameraLimits', () => {
-  it("has the concept's limits", () => {
-    expect(cameraLimits(HOME_DISTANCE)).toEqual({ minDistance: 6, maxDistance: 60, maxPolarAngle: 1.25 });
+  it("has the concept's limits: a bit further out than home, and almost down to the water", () => {
+    const { maxDistance, ...limits } = cameraLimits(100);
+    expect(limits).toEqual({ minDistance: 10, maxPolarAngle: 1.42 });
+    expect(maxDistance).toBeCloseTo(115);
   });
 
-  it('always lets the camera reach its home view', () => {
-    expect(cameraLimits(80).maxDistance).toBe(80);
+  it('comes closer inside a pod, whose room is smaller, and stays over its floor', () => {
+    expect(cameraLimits(100, true)).toMatchObject({ minDistance: 6, maxPolarAngle: 1.25 });
   });
 });
 
@@ -157,10 +160,10 @@ describe('focusView', () => {
   const target = new Vector3(-2, 0, -2);
 
   it.each([
-    ['node', 24],
-    ['pod', 19],
-    ['component', 19],
-    ['certificate', 16],
+    ['node', 49],
+    ['pod', 39],
+    ['component', 39],
+    ['certificate', 32],
   ] as const)('looks at a %s from %s away, keeping the angle', (kind, distance) => {
     const object = new Vector3(6, 1, -4);
     const view = focusView(position, target, object, kind);
@@ -173,22 +176,22 @@ describe('focusView', () => {
 
   it('steps back by what the cards cover, so an object fills as much of the free area as ever', () => {
     const view = focusView(position, target, new Vector3(), 'pod', 'wide', 0.5);
-    expect(view.position.length()).toBeCloseTo(38);
+    expect(view.position.length()).toBeCloseTo(78);
   });
 
   it('steps further back on an upright phone, so the whole node shows around a pod', () => {
     const view = focusView(position, target, new Vector3(), 'pod', 'upright');
-    expect(view.position.length()).toBeCloseTo(26);
+    expect(view.position.length()).toBeCloseTo(53);
   });
 
   it('stays well above an object seen from low down', () => {
     const view = focusView(new Vector3(0, 2, 30), new Vector3(), new Vector3(4, 0, 0), 'node');
-    expect(view.position.y).toBeCloseTo(24 * 0.45);
+    expect(view.position.y).toBeCloseTo(49 * 0.35);
   });
 });
 
 describe('roomViews', () => {
-  it("steps in to the pod at 3.2, keeping the angle (the concept's dive)", () => {
+  it("steps in to the pod at 7.2, keeping the angle (the concept's dive)", () => {
     const { approach } = roomViews(
       new Vector3(-2, 27, 33),
       new Vector3(-2, 0, -2),
@@ -196,7 +199,7 @@ describe('roomViews', () => {
       1.6,
     );
     expect(approach.target.toArray()).toEqual([6, 1, -4]);
-    expect(approach.position.distanceTo(approach.target)).toBeCloseTo(3.2);
+    expect(approach.position.distanceTo(approach.target)).toBeCloseTo(7.2);
   });
 
   it('then backs out from (0, 3, 4) to (0, 10, 15), looking at the container', () => {
@@ -217,7 +220,7 @@ describe('roomViews', () => {
     (aspect) => {
       const { to } = roomViews(new Vector3(), new Vector3(0, 0, -1), new Vector3(), aspect);
       const camera = new PerspectiveCamera();
-      setLens(camera, aspect, HOME_DISTANCE);
+      setLens(camera, aspect, 100);
       camera.position.copy(to.position);
       camera.lookAt(to.target);
       camera.updateMatrixWorld();

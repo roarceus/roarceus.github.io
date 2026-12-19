@@ -730,6 +730,64 @@ const FULL: GameState = {
   waiting: WAITING,
 };
 
+/** The three northeastern projects whose 4 replicas each fill it: 12 fit, 2 wait (#306). */
+const THREE = ['asktrace', 'huskyhub', 'aws-iaas'];
+
+/** Northeastern's pods and the ones that wait for it on the 2D map, sorted by name, with their middles. */
+const northeastern = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<SVGElement>('[data-cluster-map] .pod')]
+      .filter((el) => el.checkVisibility() && /, (on northeastern|unscheduled)$/.test(el.ariaLabel ?? ''))
+      .map((el) => {
+        const { left, top, width, height } = (el.querySelector('.shape') ?? el).getBoundingClientRect();
+        const place = el.ariaLabel?.endsWith('unscheduled')
+          ? 'barge'
+          : el.hasAttribute('data-top')
+            ? 'top'
+            : 'ground';
+        const slug = el.dataset.object?.slice(4) ?? '';
+        return { slug, place, x: left + width / 2, y: top + height / 2, height };
+      })
+      .sort((a, b) => a.slug.localeCompare(b.slug)),
+  );
+
+/** Each pod on top has one right under it. */
+function expectNothingOverAnEmptyPlace(pods: Awaited<ReturnType<typeof northeastern>>): void {
+  const ground = pods.filter(({ place }) => place === 'ground');
+  for (const top of pods.filter(({ place }) => place === 'top')) {
+    const under = ground.filter(
+      ({ x, y, height }) => Math.abs(x - top.x) < 1 && y > top.y && y - top.y < height,
+    );
+    expect(under, top.slug).toHaveLength(1);
+  }
+}
+
+/** The 2D map has the same pods, on the same nodes, as `kubectl get pods`. */
+async function expectMapMatchesGetPods(page: Page): Promise<void> {
+  const onMap = (await northeastern(page)).map(
+    ({ slug, place }) => `${slug} ${place === 'barge' ? '<none>' : 'northeastern'}`,
+  );
+  await type(page, 'kubectl get pods');
+  const rows = log(page)
+    .getByRole('table', { name: /^kubectl get pods/ })
+    .last()
+    .locator('tbody tr');
+  await expect
+    .poll(async () =>
+      (
+        await rows.evaluateAll((all) =>
+          all.map((row) => [...row.querySelectorAll('td')].map((cell) => cell.textContent.trim())),
+        )
+      )
+        .map(
+          (cells) => `${cells[0] ?? ''} ${cells.find((cell) => /^(northeastern|<none>)$/.test(cell)) ?? ''}`,
+        )
+        .filter((line) => !line.endsWith(' '))
+        .sort((a, b) => a.localeCompare(b)),
+    )
+    .toEqual(onMap.sort((a, b) => a.localeCompare(b)));
+}
+
 test.describe('scale @dashboard', () => {
   test.use({ webgl: false });
   test.skip(
@@ -865,7 +923,7 @@ test.describe('scale @dashboard', () => {
     ).toBeVisible();
     await expect(mapPod(page, 'aws-iaas-r3')).toHaveAttribute('data-phase', 'running');
     await expect(mapPod(page, 'aws-iaas-r3')).toHaveAttribute('aria-label', /, Running, on northeastern$/);
-    await expect(page.locator('[data-waiting-label]', { hasText: 'unscheduled' })).toHaveCount(0);
+    await expect(page.locator('[data-barge][data-open]')).toHaveCount(0);
     await fadesDone(page);
     await expectNoSeriousA11yViolations(page);
   });
@@ -909,6 +967,108 @@ test.describe('scale @dashboard', () => {
       }
       await expectNoHorizontalOverflow(page);
       await expectNoSeriousA11yViolations(page);
+    });
+  }
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 1024, height: 700 },
+  ]) {
+    test(`stands four replicas each of three projects two high, two of them on the barge, and back at ${String(viewport.width)} (#306)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.goto('./');
+      await expectHydrated(page);
+      const scaleAll = async (replicas: number) => {
+        for (const slug of THREE) {
+          await type(page, `kubectl scale deploy/${slug} --replicas=${String(replicas)}`);
+          await expect(
+            log(page).getByText(`deployment.apps/${slug} scaled to ${String(replicas)}`, { exact: true }),
+          ).toBeVisible();
+        }
+      };
+      await scaleAll(4);
+      await expect(mapPod(page, 'aws-iaas-r4')).toHaveAttribute('data-phase', 'pending');
+      const full = await northeastern(page);
+      expect(full.filter(({ place }) => place === 'top')).toHaveLength(5);
+      expect(full.filter(({ place }) => place === 'ground')).toHaveLength(7);
+      expect(full.filter(({ place }) => place === 'barge').map(({ slug }) => slug)).toEqual([
+        'aws-iaas-r3',
+        'aws-iaas-r4',
+      ]);
+      // My own projects stay on the ground.
+      for (const { slug, place } of full) if (!/-r\d+$/.test(slug)) expect(place, slug).toBe('ground');
+      expectNothingOverAnEmptyPlace(full);
+      await expect(page.locator('[data-waiting-label]:visible')).toHaveText('unscheduled');
+      await expectMapMatchesGetPods(page);
+      await expectNoHorizontalOverflow(page);
+      await fadesDone(page);
+      await expectNoSeriousA11yViolations(page);
+
+      await scaleAll(1);
+      await expect(page.locator('[data-clone]:visible')).toHaveCount(0);
+      await expect(page.locator('[data-barge][data-open]')).toHaveCount(0);
+      const after = await northeastern(page);
+      expect(after.map(({ place }) => place)).toEqual(Array.from({ length: 5 }, () => 'ground'));
+      await expectMapMatchesGetPods(page);
+    });
+  }
+
+  // Phones have no command input, so these set the state.
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 360, height: 740 },
+    { width: 375, height: 812 },
+    { width: 768, height: 1024 },
+    { width: 2560, height: 1440 },
+  ]) {
+    test(`keeps every stacked and waiting pod on screen at ${String(viewport.width)} (#306)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.goto('./');
+      await expectHydrated(page);
+      const replicas = Object.fromEntries(THREE.map((slug) => [slug, 4]));
+      await setGame(page, { replicas, waiting: ['aws-iaas-r3', 'aws-iaas-r4'] });
+      await expect(mapPod(page, 'aws-iaas-r4')).toHaveAttribute('data-phase', 'pending');
+      const full = await northeastern(page);
+      expect(full).toHaveLength(14);
+      expect(full.filter(({ place }) => place === 'top')).toHaveLength(5);
+      expectNothingOverAnEmptyPlace(full);
+      for (const { slug, x, y } of full) {
+        expect(x, slug).toBeGreaterThan(0);
+        expect(x, slug).toBeLessThan(viewport.width);
+        expect(y, slug).toBeGreaterThan(0);
+        expect(y, slug).toBeLessThan(viewport.height);
+      }
+      const under = await page.locator('[data-cluster-map]:visible').evaluate((map) => {
+        const name = map.querySelector('[data-barge][data-open] [data-waiting-label]');
+        if (!name) return ['no name'];
+        const a = name.getBoundingClientRect();
+        const hits = [...map.querySelectorAll('text, .pod .shape, .platform')]
+          .filter(
+            (el) =>
+              el !== name &&
+              el.checkVisibility() &&
+              (el.textContent !== '') !== el.matches('.shape, .platform'),
+          )
+          .filter((el) => {
+            const b = el.getBoundingClientRect();
+            return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+          })
+          .map(
+            (el) =>
+              el.textContent ||
+              (el.closest('[data-object], [data-barge]')?.getAttribute('aria-label') ?? 'barge'),
+          );
+        return a.left < 0 ? [...hits, 'the screen edge'] : hits;
+      });
+      expect(under, "what the barge's name touches").toEqual([]);
+      await expectNoHorizontalOverflow(page);
+      await expectNoSeriousA11yViolations(page);
+      await setGame(page, {});
+      await expect(page.locator('[data-clone]:visible, [data-barge][data-open]')).toHaveCount(0);
     });
   }
 
@@ -1104,9 +1264,7 @@ test.describe('pending pods in 3D @dashboard', () => {
     'each test sets its own viewport, so one desktop project per engine runs them',
   );
 
-  test('stands a waiting replica behind the control plane, then moves it to its node (#280)', async ({
-    page,
-  }) => {
+  test('stands a waiting replica on its barge, then moves it to its node (#280)', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('./?run=kubectl%20describe%20pod%20asktrace');
     const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
@@ -1128,6 +1286,7 @@ test.describe('pending pods in 3D @dashboard', () => {
         return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : null;
       }, slug);
     await expect.poll(() => gap('huskyhub-r2')).not.toBeNull();
+    await expect(page.locator('[data-label="barge:northeastern"]')).toHaveText('unscheduled');
 
     await type(page, 'kubectl scale deploy/safehaven --replicas=3');
     await expect(log(page).getByText(/Scheduled {2}pod\/huskyhub-r2 {2}Successfully assigned/)).toBeVisible({
@@ -1144,6 +1303,118 @@ test.describe('pending pods in 3D @dashboard', () => {
       })
       .toBe(true);
   });
+});
+
+/** Mastercontrol and capgemini have the right side: the more recent one in front (#306, ADR 0014). */
+test.describe('the right side of the harbor @dashboard', () => {
+  test.skip(
+    () => !test.info().project.name.endsWith('-1280'),
+    'each test sets its own viewport, so one desktop project per engine runs them',
+  );
+
+  interface Box {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }
+  const covers = (box: Box, { x, y }: { x: number; y: number }) =>
+    x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height;
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 812 },
+  ]) {
+    test.describe(`at ${String(viewport.width)}`, () => {
+      test.describe('in 2D', () => {
+        test.use({ webgl: false });
+        test('stands mastercontrol in front of capgemini, with nothing over their pods or names', async ({
+          page,
+        }) => {
+          await page.setViewportSize(viewport);
+          await page.goto('./');
+          await expectHydrated(page);
+          const map = page.locator('[data-cluster-map]:visible');
+          const middle = async (selector: string) => {
+            const box = await map.locator(selector).boundingBox();
+            if (!box) throw new Error(selector);
+            return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+          };
+          const controlPlane = await middle('.control-plane');
+          const front = await middle('[data-object="node:mastercontrol"] .platform');
+          const back = await middle('[data-object="node:capgemini"] .platform');
+          expect(front.x).toBeGreaterThan(controlPlane.x);
+          expect(front.y).toBeGreaterThan(controlPlane.y);
+          expect(back.x).toBeGreaterThan(controlPlane.x);
+          expect(back.y).toBeLessThan(controlPlane.y);
+          const hidden = await map.evaluate((root) =>
+            [...root.querySelectorAll<SVGElement>('[data-object]')]
+              .filter((el) => /(on |node )(mastercontrol|capgemini)/.test(el.ariaLabel ?? ''))
+              .map((el) => el.querySelector(el.matches('.pod') ? '.shape' : '.name') ?? el)
+              .filter((el) => {
+                const { left, top, width, height } = el.getBoundingClientRect();
+                const at = document.elementFromPoint(left + width / 2, top + height / 2);
+                return at?.closest('[data-object]') !== el.closest('[data-object]');
+              })
+              .map((el) => el.closest<SVGElement>('[data-object]')?.dataset.object),
+          );
+          expect(hidden).toEqual([]);
+        });
+      });
+
+      test('does in 3D too', async ({ page }) => {
+        await page.addInitScript(() => {
+          window.__software3d = true;
+        });
+        await page.setViewportSize(viewport);
+        await page.goto('./');
+        const webgl2 = await page.evaluate(
+          () => document.createElement('canvas').getContext('webgl2') !== null,
+        );
+        test.skip(!webgl2, 'this browser has no WebGL2 here');
+        const stage = page.getByRole('region', { name: 'Cluster map' });
+        await expect(stage).toHaveAttribute('data-scene3d', 'ready');
+        await expectHydrated(page);
+        for (const name of ['mastercontrol', 'capgemini'])
+          await expect(page.locator(`[data-label="node:${name}"]`)).toBeVisible();
+        const at = async (key: string) => {
+          const spot = await page.evaluate((k) => window.__scene3d?.screen?.(k), key);
+          if (!spot) throw new Error(key);
+          return spot;
+        };
+        const controlPlane = await at('component:kube-apiserver-control-plane');
+        const front = await at('node:mastercontrol');
+        const back = await at('node:capgemini');
+        expect(front.x).toBeGreaterThan(controlPlane.x);
+        expect(front.y).toBeGreaterThan(controlPlane.y);
+        expect(back.x).toBeGreaterThan(controlPlane.x);
+        expect(back.y).toBeLessThan(controlPlane.y);
+
+        const canvas = await stage.locator('canvas').boundingBox();
+        if (!canvas) throw new Error('no canvas');
+        const over: Box[] = [];
+        const cards = '[data-label]:visible, [data-dock]:visible, [data-scene-header]:visible';
+        for (const each of await page.locator(cards).all()) {
+          const box = await each.boundingBox();
+          if (box) over.push(box);
+        }
+        const pods = await page.evaluate(() =>
+          [...document.querySelectorAll<SVGElement>('[data-cluster-map] .pod')]
+            .filter((el) => /on (mastercontrol|capgemini)$/.test(el.getAttribute('aria-label') ?? ''))
+            .map((el) => el.dataset.object ?? ''),
+        );
+        expect(pods.length).toBeGreaterThan(0);
+        for (const key of new Set(pods)) {
+          const spot = await at(key);
+          expect(covers(canvas, spot), `${key} on screen`).toBe(true);
+          expect(
+            over.filter((box) => covers(box, spot)),
+            `over ${key}`,
+          ).toEqual([]);
+        }
+      });
+    });
+  }
 });
 
 test('ships the game in production, without its test hook', async ({ page }) => {

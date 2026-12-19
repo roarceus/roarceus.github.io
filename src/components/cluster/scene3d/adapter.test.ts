@@ -78,10 +78,9 @@ const hex = (color: Color) => `#${color.getHexString()}`;
 const FAILED = '#ff0000';
 const PENDING = '#ffaa00';
 
-/** `pending: false` leaves out cli, the pod waiting for a node (it bobs, which keeps the loop going). */
-function setup({ pending = true } = {}) {
+/** `cli` waits for a node. */
+function setup() {
   const { objects, materials } = fakeScene();
-  if (!pending) objects.pods.delete('cli');
   const selection = atom<Selection | undefined>(undefined);
   const filter = atom<{ skill: string } | undefined>(undefined);
   const game = atom<GameState>(emptyGame());
@@ -243,43 +242,24 @@ describe('connectScene step', () => {
     selection.set({ kind: 'pod', name: 'api' });
     link.focus('pod:web');
     link.step(0, false);
-    expect([y(mesh('pods', 'api')), y(mesh('pods', 'web'))]).toEqual([0.5, 0.2]);
+    expect([y(mesh('pods', 'api')), y(mesh('pods', 'web'))]).toEqual([1.5, 0.5]);
     selection.set(undefined);
     link.focus(undefined);
     link.step(16, false);
     expect([y(mesh('pods', 'api')), y(mesh('pods', 'web'))]).toEqual([0, 0]);
   });
 
-  it('keeps moving only while something bobs, and never under reduced motion', () => {
-    const { objects, materials, filter, selection, link } = setup();
-    // cli waits for a node, so it bobs.
+  it('keeps moving only while a filter bobs a pod, and never under reduced motion', () => {
+    const { filter, selection, link } = setup();
+    // Even with a pod that waits for a node.
+    expect(link.step(0, false)).toBe(false);
+    selection.set({ kind: 'pod', name: 'api' });
+    expect(link.step(0, false)).toBe(false);
+    filter.set({ skill: 'go' });
     expect(link.step(0, false)).toBe(true);
     expect(link.step(0, true)).toBe(false);
-    objects.pods.delete('cli');
-    const settled = connectScene(objects, {
-      stores: { selection, filter },
-      palette: {
-        selected: SELECTED,
-        accent: ACCENT,
-        edgeSelected: EDGE_SELECTED,
-        componentSelected: ACCENT,
-        lit: LIT,
-      },
-      podNodes: new Map([
-        ['api', 'acme'],
-        ['web', 'acme'],
-      ]),
-      podSkills: new Map([['api', ['go']]]),
-      podSizes: new Map(),
-      podMaterial: () => materials.running,
-      invalidate: vi.fn(),
-    });
-    selection.set({ kind: 'pod', name: 'api' });
-    expect(settled.step(0, false)).toBe(false);
-    filter.set({ skill: 'go' });
-    expect(settled.step(0, false)).toBe(true);
     filter.set(undefined);
-    expect(settled.step(0, false)).toBe(false);
+    expect(link.step(0, false)).toBe(false);
   });
 
   it('puts every pod back when stopped', () => {
@@ -462,7 +442,7 @@ describe('connectScene game state (#238)', () => {
   });
 
   it('starts a fresh time step when the loop wakes from sleep', () => {
-    const { game, mesh, link } = setup({ pending: false });
+    const { game, mesh, link } = setup();
     const api = mesh('pods', 'api');
     // Terminating doesn't rock, so the loop can sleep once the pod has shrunk.
     const going = (size: number): GameState => ({
@@ -483,7 +463,7 @@ describe('connectScene game state (#238)', () => {
   });
 
   it('rocks a crashing pod only while motion is allowed, and stops when it heals', () => {
-    const { game, mesh, link } = setup({ pending: false });
+    const { game, mesh, link } = setup();
     const api = mesh('pods', 'api');
     game.set(crash('api'));
     link.step(400, false);
@@ -498,7 +478,7 @@ describe('connectScene game state (#238)', () => {
   });
 
   it('keeps the frame loop running while a pod shakes or eases, and only then', () => {
-    const { game, link } = setup({ pending: false });
+    const { game, link } = setup();
     expect(link.step(0, false)).toBe(false);
     game.set(crash('web'));
     expect(link.step(16, false)).toBe(true);
@@ -535,7 +515,7 @@ describe('connectScene clones (#249)', () => {
   };
 
   it('grows a clone in from nothing in its game phase, and at once under reduced motion', () => {
-    const { game, link } = setup({ pending: false });
+    const { game, link } = setup();
     game.set(creating);
     const grown = clone(link);
     expect(hex(bodyOf(grown).color)).toBe(PENDING);
@@ -549,7 +529,7 @@ describe('connectScene clones (#249)', () => {
   });
 
   it('draws a clone at its size at once when the scene is rebuilt, so it never grows in twice', () => {
-    const { link } = setup({ pending: false });
+    const { link } = setup();
     const mesh = new Mesh(box, new MeshStandardMaterial());
     link.add('api-r2', mesh, 'api', false);
     link.step(0, false);
@@ -593,7 +573,7 @@ describe('connectScene clones (#249)', () => {
   });
 
   it('slides a clone to a new place, and puts it there at once under reduced motion (#280)', () => {
-    const { link } = setup({ pending: false });
+    const { link } = setup();
     const mesh = clone(link);
     link.step(0, true);
     link.move('api-r2', [10, 2, -4]);
@@ -610,18 +590,96 @@ describe('connectScene clones (#249)', () => {
     link.move('nothing', [0, 0, 0]);
   });
 
-  it("floats a waiting clone, and leaves its pod's node unlit while it's selected (#280)", () => {
-    const { game, selection, link, node } = setup({ pending: false });
+  it("leaves a waiting clone still, and its pod's node unlit while it's selected (#280)", () => {
+    const { game, selection, link, node } = setup();
     const bare = bodyOf(node('acme').children[0] as Mesh);
     game.set({ pods: {}, replicas: { api: 2 }, waiting: ['api-r2'] });
     clone(link);
     selection.set({ kind: 'pod', name: 'api-r2' });
     expect(bodyOf(node('acme').children[0] as Mesh)).toBe(bare);
     for (let now = 0; now < 3000; now += 50) link.step(now, false);
-    // It bobs like any pod with no node, so the scene keeps drawing.
-    expect(link.step(3000, false)).toBe(true);
+    // Its barge holds it up, so the scene can stop drawing.
+    expect(link.step(3000, false)).toBe(false);
     // Placed: its node lights up as for any selected pod.
     game.set({ pods: {}, replicas: { api: 2 }, waiting: [] });
     expect(hex(bodyOf(node('acme').children[0] as Mesh).color)).toBe(SELECTED);
+  });
+
+  it('turns a clone from the barge to its island as it slides, by the shorter way for a cube (#306)', () => {
+    const { link } = setup();
+    const mesh = clone(link);
+    mesh.rotation.y = 2.6;
+    link.step(0, true);
+    link.move('api-r2', [10, 2, -4], 0);
+    link.step(50, false);
+    // A cube looks the same every quarter turn, so it never has more than an eighth to go.
+    expect(Math.abs(mesh.rotation.y)).toBeLessThanOrEqual(Math.PI / 4);
+    for (let now = 100; now < 4000; now += 50) link.step(now, false);
+    expect(mesh.rotation.y).toBe(0);
+  });
+});
+
+describe('connectScene stacks (#306)', () => {
+  /** `web` stands on `api`. */
+  const stacked = () => {
+    const all = setup();
+    all.mesh('pods', 'web').position.y = 1;
+    const { selection, filter, game } = all;
+    const link = connectScene(all.objects, {
+      stores: { selection, filter, game },
+      podSizes: new Map(),
+      podMaterial: () => all.materials.running,
+      palette: {
+        selected: SELECTED,
+        accent: ACCENT,
+        edgeSelected: EDGE_SELECTED,
+        componentSelected: COMPONENT_SELECTED,
+        lit: LIT,
+      },
+      podNodes: new Map(),
+      podSkills: new Map([['api', ['go']]]),
+      invalidate: all.invalidate,
+    });
+    link.stack(new Map([['web', 'api']]));
+    link.step(0, false);
+    return { ...all, link, api: all.mesh('pods', 'api'), web: all.mesh('pods', 'web') };
+  };
+
+  it('keeps a pod with one on top down, and lifts the one on top', () => {
+    const { selection, filter, link, api, web } = stacked();
+    selection.set({ kind: 'pod', name: 'api' });
+    filter.set({ skill: 'go' });
+    link.focus('pod:api');
+    expect(link.step(16, false)).toBe(false);
+    expect([api.position.y, web.position.y]).toEqual([0, 1]);
+    selection.set({ kind: 'pod', name: 'web' });
+    link.step(32, false);
+    expect([api.position.y, web.position.y]).toEqual([0, 2.5]);
+  });
+
+  it('sinks the pod on top as the one under it shrinks, and lifts it again as that grows back', () => {
+    const { game, link, api, web } = stacked();
+    game.set({ pods: { api: { phase: 'Terminating', size: 0.05 } }, replicas: {} });
+    for (let now = 50; now < 3000; now += 50) {
+      link.step(now, false);
+      // It never floats: the one on top stays a pod's height over the top of the other.
+      expect(web.position.y).toBeCloseTo(api.scale.x);
+    }
+    expect(web.position.y).toBeCloseTo(0.05);
+    game.set(emptyGame());
+    link.step(3050, true);
+    expect(web.position.y).toBe(1);
+  });
+
+  it('brings the one on top down from where it sank to, once the other is gone', () => {
+    const { game, link, web } = stacked();
+    game.set({ pods: { api: { phase: 'Terminating', size: 0 } }, replicas: {} });
+    for (let now = 50; now < 3000; now += 50) link.step(now, false);
+    expect(web.position.y).toBeCloseTo(0);
+    link.remove('api');
+    link.move('web', [0, 0, 0]);
+    link.stack(new Map());
+    link.step(3050, false);
+    expect(web.position.y).toBeCloseTo(0);
   });
 });

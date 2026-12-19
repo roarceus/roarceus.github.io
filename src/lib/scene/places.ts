@@ -1,0 +1,89 @@
+/**
+ * Where the islands stand (stage-8 #306): the concept's `LAYOUTS`, in its units, which the whole layout
+ * uses. Pure numbers; `layout.ts` puts the nodes on them.
+ */
+
+/** Islands around the lighthouse, or in two columns on an upright phone. */
+export type Arrangement = 'wide' | 'upright';
+
+/** The concept's island: its radius, and the pods' size and spacing that go with it. */
+export const ISLAND = 9.5;
+export const POD = { size: 2.32, across: 4.6, deep: 3.9 };
+/** The top of an island and of the lighthouse's rock. */
+export const DECK = 2.2;
+/** A barge: its size, the top of its deck, and the spacing of the two rows of four on it. */
+export const BARGE = { width: 17, depth: 6.4, deck: 1.1, across: 4, deep: 2.8 };
+/** The lighthouse island: its deck, and its shore at the waterline. */
+export const LIGHTHOUSE = { radius: 10, shore: 13.8 };
+/**
+ * How far from its middle an island of this radius has things, as in the concept. A bigger island's shore
+ * grows with it; the ship and the barges don't, so they stay as far from the rim as that shore lets them.
+ */
+export const REACH = {
+  shore: (radius: number) => radius * 1.25,
+  pierFrom: (radius: number) => radius * 1.14,
+  /** The end of a pier, where the ship's side is. */
+  pierTo: (radius: number) => radius + 8.17,
+  dock: (radius: number) => radius + 10.45,
+  /** A past island has no pier; the ship stays a bit further out. */
+  pastDock: (radius: number) => radius + 11.4,
+  barge: (radius: number) => Math.max(radius + 9.975, radius * 1.25 + 3.9),
+};
+
+/** Angles are in radians from the z axis (toward the viewer), as three.js turns things around y. */
+export interface Place {
+  at: readonly [number, number];
+  radius: number;
+  /** Past islands have neither. */
+  pier?: number;
+  barge?: number;
+}
+
+interface Places {
+  controlPlane: readonly [number, number];
+  /** Where the visitor's ship lies while nothing is selected. */
+  ship: readonly [number, number];
+  /** Projects with no node at all: open water behind the lighthouse. */
+  raft: readonly [number, number];
+  /**
+   * In recency order: front left, front right, back right. The concept has the last two the other way round;
+   * here the more recent job stands in front (ADR 0014, rule 11).
+   */
+  live: readonly Place[];
+  /** Back left. */
+  personal: readonly Place[];
+  past: readonly Place[];
+}
+
+export const PLACES: Record<Arrangement, Places> = {
+  wide: {
+    controlPlane: [0, -6],
+    ship: [7, 25],
+    raft: [0, -28],
+    live: [
+      { at: [-32, 8], radius: ISLAND, pier: 0.95, barge: 2.6 },
+      { at: [32, 8], radius: ISLAND, pier: -0.95, barge: -2.6 },
+      { at: [29, -45], radius: ISLAND, pier: -0.5, barge: -1.6 },
+    ],
+    personal: [{ at: [-29, -45], radius: ISLAND, pier: 0.5, barge: 1.6 }],
+    past: [
+      { at: [-66, -84], radius: 10.5 },
+      { at: [66, -84], radius: ISLAND },
+    ],
+  },
+  upright: {
+    controlPlane: [0, -2],
+    ship: [6, 25],
+    raft: [0, -56],
+    live: [
+      { at: [-16, 47], radius: ISLAND, pier: 2.68, barge: -2.75 },
+      { at: [16, 47], radius: ISLAND, pier: -2.68, barge: 2.75 },
+      { at: [16, -38], radius: ISLAND, pier: -0.5, barge: 0.36 },
+    ],
+    personal: [{ at: [-16, -38], radius: ISLAND, pier: 0.5, barge: -0.36 }],
+    past: [
+      { at: [-18, -84], radius: 10.5 },
+      { at: [18, -84], radius: ISLAND },
+    ],
+  },
+};

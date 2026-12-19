@@ -20,6 +20,9 @@ const layout: Pick<SceneLayout, 'nodes' | 'pods' | 'labels'> = {
       cordoned: true,
       kubelet: [0, 0, 0],
       slots: [],
+      ground: 7,
+      pier: undefined,
+      barge: undefined,
     },
   ],
   pods: [{ slug: 'asktrace', node: 'x', position: [0, 0, 0], size: 1, phase: 'Running', faded: false }],
@@ -27,6 +30,7 @@ const layout: Pick<SceneLayout, 'nodes' | 'pods' | 'labels'> = {
     label('node/control-plane', 'control-plane', 1),
     label('node/mumbai', 'mumbai', 1),
     label('unscheduled', 'unscheduled', 1),
+    label('barge/northeastern', 'unscheduled', 1),
     label('pod/asktrace', 'asktrace', 2),
     label('component/etcd-control-plane', 'etcd', 3),
     label('certificate/cka', 'CKA in-progress', 3),
@@ -42,6 +46,7 @@ describe('labelItems', () => {
       ['node:control-plane', 'control-plane', 'node'],
       ['node:mumbai', 'mumbai  SchedulingDisabled', 'cordoned'],
       ['unscheduled', 'unscheduled', 'cordoned'],
+      ['barge:northeastern', 'unscheduled', 'cordoned'],
       ['pod:asktrace', 'asktrace', 'pod'],
       ['component:etcd-control-plane', 'etcd', 'component'],
       ['certificate:cka', 'CKA in-progress', 'certificate'],
@@ -75,8 +80,28 @@ describe('labelSpots', () => {
   const at = (key: string) =>
     labelSpots({
       nodes: [
-        { name: 'live', position: [10, 0, 0], radius: 4, cordoned: false, kubelet: [0, 0, 0], slots: [] },
-        { name: 'past', position: [-10, 0, 0], radius: 2, cordoned: true, kubelet: [0, 0, 0], slots: [] },
+        {
+          name: 'live',
+          position: [10, 0, 0],
+          radius: 4,
+          cordoned: false,
+          kubelet: [0, 0, 0],
+          slots: [],
+          ground: 7,
+          pier: undefined,
+          barge: undefined,
+        },
+        {
+          name: 'past',
+          position: [-10, 0, 0],
+          radius: 2,
+          cordoned: true,
+          kubelet: [0, 0, 0],
+          slots: [],
+          ground: 7,
+          pier: undefined,
+          barge: undefined,
+        },
       ],
       labels: [
         { ...label('node/live', 'live', 1), anchor: [10, 1.2, 4.4] },
@@ -84,6 +109,7 @@ describe('labelSpots', () => {
         { ...label('certificate/cka', 'CKA', 3), anchor: [3, 1.9, 2] },
         { ...label('component/etcd', 'etcd', 3), anchor: [-2, 3, 0] },
         { ...label('pod/asktrace', 'asktrace', 2), anchor: [1, 1, 1] },
+        { ...label('barge/live', 'unscheduled', 1), anchor: [20, 5, 3] },
       ],
     }).get(key);
 
@@ -95,18 +121,25 @@ describe('labelSpots', () => {
     ]);
   });
 
-  it('puts a cordoned one past its far edge first, so its long label stays off the pods', () => {
-    expect(at('node:past')?.[0]).toEqual([-10, 1.2, -2.4]);
+  it('puts a cordoned one past its far edge first and over its pods, so its long label stays off them', () => {
+    expect(at('node:past')?.[0]).toEqual([-10, 6, -2.4]);
     expect(at('node:past')).toHaveLength(3);
+  });
+
+  it("puts a barge's name over it, else in front of it, off a neighbor's name (#306)", () => {
+    expect(at('barge:live')).toEqual([
+      [20, 5, 3],
+      [20, 0, 12],
+    ]);
   });
 
   it('gives components and certificates a spot outward from the control plane, certificates two', () => {
     expect(at('certificate:cka')).toEqual([
       [3, 1.9, 2],
-      [5.8, 1.9, 2],
-      [7.4, 1.9, 2],
+      [8.8, 1.9, 2],
+      [12.2, 1.9, 2],
     ]);
-    expect(at('component:etcd')?.[1]).toEqual([-4.8, 3, 0]);
+    expect(at('component:etcd')?.[1]).toEqual([-7.8, 3, 0]);
     expect(at('pod:asktrace')).toHaveLength(1);
   });
 });

@@ -327,26 +327,35 @@ describe('startMapSync game state (#238)', () => {
     stop();
   });
 
-  it('lines waiting clones up, then moves one to its node once it has room (#280)', () => {
+  /** gameMap() with northeastern's barge (#306), its spots on the node as ClusterMap.astro writes them. */
+  function bargeMap() {
     const root = gameMap();
-    root.setAttribute('data-waiting', '10,1 11,1 12,1');
-    const name = document.createElement('text');
-    name.dataset.waitingLabel = '';
-    root.append(name);
-    const stop = startMapSync(root);
+    root.querySelector('[data-object="node:northeastern"]')?.setAttribute('data-waiting', '10,1 11,1 12,1');
+    const barges = ['northeastern', 'mastercontrol'].map((node) => {
+      const barge = document.createElement('div');
+      barge.dataset.barge = node;
+      const name = document.createElement('text');
+      name.dataset.waitingLabel = '';
+      barge.append(name);
+      root.append(barge);
+      return barge;
+    });
     const clone = (slug: string) => root.querySelector<HTMLElement>(`[data-object="pod:${slug}"]`);
-    // The snapshot has one unscheduled project, so the clones stand after it.
+    return { root, barges, clone };
+  }
+
+  it("lines waiting clones up on their node's barge, then moves one to the node once it has room (#280)", () => {
+    const { root, clone } = bargeMap();
+    const stop = startMapSync(root);
     $game.set(game({ replicas: { asktrace: 3 }, waiting: ['asktrace-r2', 'asktrace-r3'] }));
-    const [x, y] = (root.querySelector<HTMLElement>('[data-object="pod:asktrace"]')?.dataset.at ?? '')
-      .split(',')
-      .map(Number);
-    const to = (tx: number, ty: number) => `translate(${String(tx - (x ?? 0))} ${String(ty - (y ?? 0))})`;
-    expect([at(root, 'asktrace-r2'), at(root, 'asktrace-r3')]).toEqual([to(11, 1), to(12, 1)]);
+    expect([at(root, 'asktrace-r2'), at(root, 'asktrace-r3')]).toEqual([
+      'translate(9 -1)',
+      'translate(10 -1)',
+    ]);
     expect(clone('asktrace-r2')?.dataset.phase).toBe('pending');
     expect(clone('asktrace-r2')?.getAttribute('aria-label')).toBe(
       'pod asktrace-r2, go, asktrace-cli, Pending, unscheduled',
     );
-    expect(name.textContent).toBe('unscheduled');
 
     const first = clone('asktrace-r2');
     $game.set(
@@ -358,10 +367,45 @@ describe('startMapSync game state (#238)', () => {
     );
     // The same link, so keyboard focus on it stays.
     expect(clone('asktrace-r2')).toBe(first);
-    expect([at(root, 'asktrace-r2'), at(root, 'asktrace-r3')]).toEqual(['translate(2 2)', to(11, 1)]);
+    expect([at(root, 'asktrace-r2'), at(root, 'asktrace-r3')]).toEqual(['translate(2 2)', 'translate(9 -1)']);
     expect(first?.getAttribute('aria-label')).toBe(
       'pod asktrace-r2, go, asktrace-cli, ContainerCreating, on northeastern',
     );
+    stop();
+  });
+
+  it('shows a barge only while something waits on it, with how many have no room there (#306)', () => {
+    const { root, barges } = bargeMap();
+    const stop = startMapSync(root);
+    const shown = () => barges.map((barge) => [barge.hasAttribute('data-open'), barge.textContent]);
+    const nothing = [false, ''];
+    expect(shown()).toEqual([nothing, nothing]);
+    const waiting = Array.from({ length: 9 }, (_, i) => `asktrace-r${String(i + 2)}`);
+    $game.set(game({ replicas: { asktrace: 10 }, waiting }));
+    expect(shown()).toEqual([[true, 'unscheduled  +1 pending'], nothing]);
+    $game.set(emptyGame());
+    expect(shown()).toEqual([nothing, nothing]);
+    stop();
+  });
+
+  it('stands clones two high, the upper ones drawn over the rest and lowered as the one under them shrinks (#306)', () => {
+    const { root, clone } = bargeMap();
+    root
+      .querySelector('[data-object="node:northeastern"]')
+      ?.setAttribute('data-slots', Array.from({ length: 12 }, (_, i) => `${String(i)},0`).join(' '));
+    const stop = startMapSync(root);
+    $game.set(game({ replicas: { asktrace: 8 } }));
+    // Seven on the ground, so the eighth stands on the second one's place.
+    expect(clone('asktrace-r7')?.hasAttribute('data-top')).toBe(false);
+    expect(clone('asktrace-r8')?.hasAttribute('data-top')).toBe(true);
+    expect(pods(root).at(-1)).toBe('pod:asktrace-r8');
+    const under = () => clone('asktrace-r8')?.style.getPropertyValue('--under');
+    expect(under()).toBe('');
+    $game.set(
+      game({ replicas: { asktrace: 8 }, pods: { 'asktrace-r2': { phase: 'Terminating', size: 0.05 } } }),
+    );
+    expect(under()).toBe('0.05');
+    $game.set(emptyGame());
     stop();
   });
 
