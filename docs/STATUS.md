@@ -15,8 +15,8 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 ## Next steps
 
 1. Tasks 1 (colors, PR #318), 2 (full-screen scene and folding cards, PR #320), and 3 (the header, crumbs, buttons,
-   and legend over the scene, PR #321) are merged. Zero-flake CI (#322, PR #323) is in review.
-   Next: Task 4 in the [plan](plans/stage-8.md).
+   and legend over the scene, PR #321) are merged, and so is zero-flake CI (#322, PR #323).
+   In progress: Task 4 (places, two levels, barges, #306) in the [plan](plans/stage-8.md).
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
    Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).
