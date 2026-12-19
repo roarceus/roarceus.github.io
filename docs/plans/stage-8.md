@@ -268,6 +268,18 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 
 ### Task 5: Islands, sea, and dusk (#307)
 
+**Status:** in progress since 2026-12-19. Task 4 is merged as PR #324.
+
+**Decided with the go (2026-12-19):**
+
+- The hut's light blinks, and the green dot still flies to the apiserver, where a real kubelet reports. The concept
+  only blinks. The dot counts as idle motion, so it draws at the capped rate.
+- A selected island gets an orange hex outline on its yard, as in the concept. Its ground keeps its colors.
+- Kubelets move to their huts in the shared layout, so requests end there and the flat map's dot moves too. A past
+  island's kubelet is a dim light on a post.
+- The pods, the control plane, and the dashed links keep their shapes until Tasks 6, 7, and 8.
+- Inside a pod the sea and the sky hide, and a plain dark floor stays until Task 9.
+
 **Files:** create `scene3d/geometry.ts` (the merge helper), `islands.ts`, `sea.ts`; modify `build.ts`, `palette.ts`,
 `tokens.css`, `loop.ts`, `fps.ts`, `Scene3D.tsx`, `packets.ts` (heartbeats light the hut).
 
