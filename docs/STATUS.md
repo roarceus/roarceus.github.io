@@ -16,7 +16,8 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 
 1. Tasks 1 (colors, PR #318), 2 (full-screen scene and folding cards, PR #320), and 3 (the header, crumbs, buttons,
    and legend over the scene, PR #321), zero-flake CI (#322, PR #323), and 4 (places, two levels, and barges, #306,
-   PR #324) are merged. In progress: Task 5 (islands, sea, and dusk, #307) in the [plan](plans/stage-8.md).
+   PR #324) are merged. In review: Task 5 (islands, sea, and dusk, #307). Next: Task 6 (containers and cranes,
+   #308) or 7 (the lighthouse island, #309) in the [plan](plans/stage-8.md).
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
    Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).
@@ -70,7 +71,7 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start. Accepted on 2026-12-15 (`audits/performance.md`, #265).
-- Tight budgets (Task 4): 3D scene 162369 of 163393, startup 107265 of 110628 (island 37400 of 40048). Past 180000
+- Tight budgets (Task 5): 3D scene 168645 of 169669, startup 107306 of 110628 (island 37441 of 40048). Past 180000
   scene bytes, stop and ask.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.
@@ -81,8 +82,8 @@ only what applies everywhere goes below.
   before it hydrates isn't counted (#231, accepted).
 - Dependabot reports 7 alerts on main (2026-12-10), not triaged yet. Alert 2 (critical, dev only) is
   cross-spawn; Renovate's #138 fixes it.
-- Pods under 24px on the 2D map at 1024x700 and on phones (WCAG 2.5.8 exception). The 3D ground
-  becomes the sea in Task 5. Until then the old shapes stand on the harbor's places, scaled up.
+- Pods under 24px on the 2D map at 1024x700 and on phones (WCAG 2.5.8 exception). The pods (Task 6) and the
+  control plane (Task 7) keep their old shapes, scaled up, until then.
 - Software-WebGL phones keep the 2D map, and CI has no GPU: 3D speed on a real phone is unmeasured.
 - Mumbai's two award markers sit on its node's back edge; on the 2D maps their triangles cross the outline.
 - Badges (#228): two open tabs keep the last tab's write (each reads storage once); a streamed `logs -f`

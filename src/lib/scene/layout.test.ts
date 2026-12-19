@@ -317,6 +317,49 @@ describe('sceneLayout', () => {
     }
   });
 
+  it("puts a live node's kubelet in the hut beside its pier, and a past one on its rim (#307)", () => {
+    for (const arrangement of ['wide', 'upright'] as const) {
+      const { nodes, controlPlane } = sceneLayout(snapshot(), arrangement);
+      for (const { position, radius, kubelet, pier, cordoned } of nodes) {
+        const [x, z] = [kubelet[0] - position[0], kubelet[2] - position[2]];
+        expect(kubelet[1]).toBe(4.2);
+        if (cordoned || !pier) {
+          expect(Math.hypot(x, z)).toBeCloseTo(radius - 1.8, 1);
+          expect(dist([kubelet[0], 0, kubelet[2]], controlPlane.position)).toBeLessThan(
+            dist(position, controlPlane.position),
+          );
+          continue;
+        }
+        const { angle } = pier;
+        expect(x * Math.sin(angle) + z * Math.cos(angle)).toBeCloseTo(radius * 1.06, 1);
+        expect(x * Math.cos(angle) - z * Math.sin(angle)).toBeCloseTo(3, 1);
+      }
+    }
+  });
+
+  it('keeps the awards clear of the crane (#307)', () => {
+    for (const count of [1, 2, 7, 9]) {
+      const nodes = ['mastercontrol', 'capgemini', 'third'].map((name) => node(name, count));
+      const { nodes: placed, markers } = sceneLayout(snapshot(nodes));
+      for (const marker of markers.filter((m) => m.kind === 'achievement')) {
+        const { position, radius } = placed.find((n) => n.name === marker.node) ?? {
+          position: [0, 0, 0],
+          radius: 0,
+        };
+        const mast: Vec3 = [position[0] - 0.8 * radius, 0, position[2] - 0.34 * radius];
+        expect(dist([marker.position[0], 0, marker.position[2]], mast)).toBeGreaterThan(2);
+      }
+    }
+  });
+
+  it("puts every name in the water: past the shore, and past a past island's buoys (#307)", () => {
+    const { nodes, labels } = sceneLayout(snapshot());
+    for (const { name, position, radius, cordoned } of nodes) {
+      const anchor = labels.find(({ id }) => id === `node/${name}`)?.anchor ?? [0, 0, 0];
+      expect(anchor[2] - position[2]).toBeGreaterThan(radius * (cordoned ? 1.9 : 1.48));
+    }
+  });
+
   it("pins today's arrangement", () => {
     const { nodes, pods: placed, markers } = sceneLayout(snapshot());
     expect(nodes.map(({ name, position, radius }) => [name, position, radius])).toMatchSnapshot();

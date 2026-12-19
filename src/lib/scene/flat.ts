@@ -34,6 +34,8 @@ const CLEAR = 1.5;
 const LIFT = 0.56;
 /** A ground pod's middle, which isn't lifted. */
 const REST = DECK + POD.size / 2;
+/** How far in from a platform's corners a live kubelet stands. */
+const INSIDE = 1.8;
 /** Pods on a barge: the space each one gets, and the deck around them all. */
 const CELL = { width: 3.7, height: 2.8, edge: 0.3 };
 
@@ -63,6 +65,21 @@ export function flatMap(layout: SceneLayout, arrangement: Arrangement) {
     y: r2(middle(home).y + z - home.position[2] - Math.max(0, y - REST) * LIFT),
   });
 
+  /**
+   * A live kubelet's hut stands on the shore, which the map doesn't draw yet (Task 11), so its dot goes on the
+   * platform's edge toward the lighthouse.
+   */
+  const kubelet = (node: SceneLayout['nodes'][number]): Point => {
+    if (node.cordoned) return on(node, node.kubelet);
+    const { x, y } = middle(node);
+    const [dx, dz] = [
+      controlPlane.position[0] - node.position[0],
+      controlPlane.position[2] - node.position[2],
+    ];
+    const out = (node.radius - INSIDE) / Math.hypot(dx, dz);
+    return { x: r2(x + dx * out), y: r2(y + dz * out) };
+  };
+
   const bargeAt = (columns: number, left: number, top: number): FlatBarge => {
     const rows = 8 / columns;
     return {
@@ -83,6 +100,7 @@ export function flatMap(layout: SceneLayout, arrangement: Arrangement) {
   return {
     middle,
     on,
+    kubelet,
     /** A live island's barge: beside it, toward the lighthouse, or above it in the phone's columns. */
     barge: (node: SceneLayout['nodes'][number]): FlatBarge | undefined => {
       if (!node.barge) return undefined;

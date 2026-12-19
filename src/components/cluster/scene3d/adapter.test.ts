@@ -4,9 +4,9 @@ import {
   EdgesGeometry,
   Group,
   LineBasicMaterial,
-  LineDashedMaterial,
   LineSegments,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
@@ -20,7 +20,6 @@ import { connectScene } from './adapter';
 import type { SceneObjects } from './build';
 import type { Material, Color } from 'three';
 
-const SELECTED = '#0000aa';
 const ACCENT = '#0000bb';
 const EDGE_SELECTED = '#0000cc';
 const COMPONENT_SELECTED = '#0000dd';
@@ -32,12 +31,16 @@ const edges = new EdgesGeometry(box);
 function fakeScene() {
   const platform = new MeshStandardMaterial({ color: '#111111' });
   const faded = new MeshStandardMaterial({ color: '#111111', transparent: true, opacity: 0.45 });
-  const edge = new LineBasicMaterial({ color: '#222222' });
-  const dashed = new LineDashedMaterial({ color: '#333333' });
   const node = (cordoned: boolean) => {
     const group = new Group();
-    group.add(new Mesh(box, cordoned ? faded : platform), new LineSegments(edges, cordoned ? dashed : edge));
+    group.add(new Mesh(box, cordoned ? faded : platform));
     return group;
+  };
+  const ring = new MeshBasicMaterial({ color: EDGE_SELECTED });
+  const outline = () => {
+    const mesh = new Mesh(box, ring);
+    mesh.visible = false;
+    return mesh;
   };
   const running = new MeshStandardMaterial({ color: '#00ff00' });
   const podEdge = new LineBasicMaterial({ color: '#000000', transparent: true, opacity: 0.6 });
@@ -48,7 +51,11 @@ function fakeScene() {
     return mesh;
   };
   const glow = new MeshStandardMaterial({ color: '#444444', emissive: '#050505' });
-  const objects: Pick<SceneObjects, 'nodes' | 'components' | 'pods' | 'markers'> = {
+  const objects: Pick<SceneObjects, 'nodes' | 'outlines' | 'components' | 'pods' | 'markers'> = {
+    outlines: new Map([
+      ['acme', outline()],
+      ['oldco', outline()],
+    ]),
     nodes: new Map([
       ['acme', node(false)],
       ['oldco', node(true)],
@@ -61,7 +68,7 @@ function fakeScene() {
     ]),
     markers: new Map([['certificate:cka', new Mesh(box, glow)]]),
   };
-  return { objects, materials: { platform, faded, edge, dashed, running, podEdge, glow } };
+  return { objects, materials: { platform, faded, running, podEdge, glow } };
 }
 
 const bodyOf = (mesh: Mesh) => mesh.material as MeshStandardMaterial;
@@ -100,7 +107,6 @@ function setup() {
     podSizes: new Map(),
     podMaterial,
     palette: {
-      selected: SELECTED,
       accent: ACCENT,
       edgeSelected: EDGE_SELECTED,
       componentSelected: COMPONENT_SELECTED,
@@ -124,8 +130,13 @@ function setup() {
     return found;
   };
   const node = (name: string) => get('nodes', name) as Group;
+  /** The color of the hex around a node's yard, while it shows. */
+  const outlined = (name: string) => {
+    const ring = objects.outlines.get(name);
+    return ring?.visible ? hex(ring.material.color) : undefined;
+  };
   const mesh = (kind: 'components' | 'pods' | 'markers', name: string) => get(kind, name) as Mesh;
-  return { objects, materials, selection, filter, game, invalidate, link, node, mesh };
+  return { objects, materials, selection, filter, game, invalidate, link, node, outlined, mesh };
 }
 
 describe('connectScene selection', () => {
@@ -141,42 +152,32 @@ describe('connectScene selection', () => {
     });
   });
 
-  it('selects a node, and clears it again when the selection clears', () => {
-    const { selection, node, materials, link } = setup();
+  it('outlines a selected node, past or not, and leaves its ground as it is (#307)', () => {
+    const { selection, node, outlined, materials, link } = setup();
+    expect([outlined('acme'), outlined('oldco')]).toEqual([undefined, undefined]);
     selection.set({ kind: 'node', name: 'acme' });
-    const body = bodyOf(node('acme').children[0] as Mesh);
-    expect(hex(body.color)).toBe(SELECTED);
-    expect(hex(lineOf(node('acme')).color)).toBe(EDGE_SELECTED);
-    selection.set(undefined);
+    expect([outlined('acme'), outlined('oldco')]).toEqual([EDGE_SELECTED, undefined]);
     expect((node('acme').children[0] as Mesh).material).toBe(materials.platform);
+    selection.set({ kind: 'node', name: 'oldco' });
+    expect([outlined('acme'), outlined('oldco')]).toEqual([undefined, EDGE_SELECTED]);
+    expect((node('oldco').children[0] as Mesh).material).toBe(materials.faded);
+    selection.set(undefined);
+    expect([outlined('acme'), outlined('oldco')]).toEqual([undefined, undefined]);
     expect(link.state().selected).toBeUndefined();
   });
 
-  it("lights the selected pod's node, and leaves the pod its phase color", () => {
-    const { selection, mesh, node, materials, invalidate } = setup();
+  it("outlines the selected pod's node, and leaves the pod its phase color", () => {
+    const { selection, mesh, outlined, materials, invalidate } = setup();
     invalidate.mockClear();
     selection.set({ kind: 'pod', name: 'api' });
     expect(bodyOf(mesh('pods', 'api'))).toBe(materials.running);
-    expect(hex(bodyOf(node('acme').children[0] as Mesh).color)).toBe(SELECTED);
-    expect(hex(lineOf(node('acme')).color)).toBe(EDGE_SELECTED);
+    expect(outlined('acme')).toBe(EDGE_SELECTED);
     expect(invalidate).toHaveBeenCalled();
     // Still its node, then one with no node.
     selection.set({ kind: 'pod', name: 'web' });
-    expect(hex(bodyOf(node('acme').children[0] as Mesh).color)).toBe(SELECTED);
+    expect(outlined('acme')).toBe(EDGE_SELECTED);
     selection.set({ kind: 'pod', name: 'cli' });
-    expect((node('acme').children[0] as Mesh).material).toBe(materials.platform);
-    expect(edgeOf(node('acme'))).toBe(materials.edge);
-  });
-
-  it('keeps a cordoned node faded and dashed when selected', () => {
-    const { selection, node } = setup();
-    selection.set({ kind: 'node', name: 'oldco' });
-    const body = bodyOf(node('oldco').children[0] as Mesh);
-    expect(body.opacity).toBeCloseTo(0.45);
-    expect(hex(body.color)).toBe(SELECTED);
-    const edge = edgeOf(node('oldco'));
-    expect(edge).toBeInstanceOf(LineDashedMaterial);
-    expect(hex(lineOf(node('oldco')).color)).toBe(EDGE_SELECTED);
+    expect(outlined('acme')).toBeUndefined();
   });
 
   it('fills a selected component and a selected marker with orange', () => {
@@ -285,10 +286,15 @@ describe('connectScene focus', () => {
   });
 
   it('outlines a focused node without recoloring its platform', () => {
-    const { node, link, materials } = setup();
+    const { node, link, outlined, materials, selection } = setup();
     link.focus('node:acme');
     expect((node('acme').children[0] as Mesh).material).toBe(materials.platform);
-    expect(hex(lineOf(node('acme')).color)).toBe(ACCENT);
+    expect(outlined('acme')).toBe(ACCENT);
+    selection.set({ kind: 'node', name: 'acme' });
+    expect(outlined('acme')).toBe(EDGE_SELECTED);
+    link.focus(undefined);
+    selection.set(undefined);
+    expect(outlined('acme')).toBeUndefined();
   });
 
   it('gives focused components and markers a soft glow in their own color', () => {
@@ -414,7 +420,6 @@ describe('connectScene game state (#238)', () => {
     const link = connectScene(objects, {
       stores: { selection: atom(), filter: atom(), game: atom(emptyGame()) },
       palette: {
-        selected: SELECTED,
         accent: ACCENT,
         edgeSelected: EDGE_SELECTED,
         componentSelected: ACCENT,
@@ -537,11 +542,11 @@ describe('connectScene clones (#249)', () => {
   });
 
   it("selects and dims a clone as its pod: its pod's node and skills", () => {
-    const { selection, filter, link, node, materials } = setup();
+    const { selection, filter, link, outlined, materials } = setup();
     const grown = clone(link);
     selection.set({ kind: 'pod', name: 'api-r2' });
     expect(link.state().selected).toBe('pod:api-r2');
-    expect(hex(bodyOf(node('acme').children[0] as Mesh).color)).toBe(SELECTED);
+    expect(outlined('acme')).toBe(EDGE_SELECTED);
     filter.set({ skill: 'react' });
     expect(link.state().dimmed).toContain('api-r2');
     filter.set({ skill: 'go' });
@@ -591,18 +596,17 @@ describe('connectScene clones (#249)', () => {
   });
 
   it("leaves a waiting clone still, and its pod's node unlit while it's selected (#280)", () => {
-    const { game, selection, link, node } = setup();
-    const bare = bodyOf(node('acme').children[0] as Mesh);
+    const { game, selection, link, outlined } = setup();
     game.set({ pods: {}, replicas: { api: 2 }, waiting: ['api-r2'] });
     clone(link);
     selection.set({ kind: 'pod', name: 'api-r2' });
-    expect(bodyOf(node('acme').children[0] as Mesh)).toBe(bare);
+    expect(outlined('acme')).toBeUndefined();
     for (let now = 0; now < 3000; now += 50) link.step(now, false);
     // Its barge holds it up, so the scene can stop drawing.
     expect(link.step(3000, false)).toBe(false);
     // Placed: its node lights up as for any selected pod.
     game.set({ pods: {}, replicas: { api: 2 }, waiting: [] });
-    expect(hex(bodyOf(node('acme').children[0] as Mesh).color)).toBe(SELECTED);
+    expect(outlined('acme')).toBe(EDGE_SELECTED);
   });
 
   it('turns a clone from the barge to its island as it slides, by the shorter way for a cube (#306)', () => {
@@ -630,7 +634,6 @@ describe('connectScene stacks (#306)', () => {
       podSizes: new Map(),
       podMaterial: () => all.materials.running,
       palette: {
-        selected: SELECTED,
         accent: ACCENT,
         edgeSelected: EDGE_SELECTED,
         componentSelected: COMPONENT_SELECTED,

@@ -117,7 +117,7 @@ describe('labelSpots', () => {
     expect(at('node:live')).toEqual([
       [10, 1.2, 4.4],
       // Two names side by side on a narrow phone: the second one moves over, not onto its pods (#306).
-      [14, 1.2, 4.4],
+      [16, 1.2, 4.4],
       [10, 1.2, 0],
       [10, 1.2, -4.4],
     ]);

@@ -52,6 +52,31 @@ describe('flatMap', () => {
     });
   });
 
+  it.each(CASES)(
+    'keeps every kubelet on its platform, clear of the pods and awards (%s, %s)',
+    (arrangement, _, nodes) => {
+      const awards = nodes.slice(0, 4).map(({ name }) => ({ id: name, title: name, org: name, node: name }));
+      const layout = sceneLayout({ ...snapshot([...nodes]), achievements: awards } as never, arrangement);
+      const flat = flatMap(layout, arrangement);
+      for (const each of layout.nodes) {
+        const [dot, middle] = [flat.kubelet(each), flat.middle(each)];
+        expect(Math.hypot(dot.x - middle.x, dot.y - middle.y) + 0.8, each.name).toBeLessThan(each.radius);
+        const pods = layout.pods
+          .filter((pod) => pod.node === each.name)
+          .map((pod) => flat.on(each, pod.position));
+        for (const pod of pods)
+          expect(Math.hypot(dot.x - pod.x, dot.y - pod.y), each.name).toBeGreaterThan(1.9);
+        const markers = layout.markers.filter(
+          (marker) => marker.kind === 'achievement' && marker.node === each.name,
+        );
+        for (const marker of markers) {
+          const at = flat.on(each, marker.position);
+          expect(Math.hypot(dot.x - at.x, dot.y - at.y), each.name).toBeGreaterThan(1.5);
+        }
+      }
+    },
+  );
+
   it('draws an island from straight above, so its pods stay as far apart as they are', () => {
     const layout = sceneLayout(snapshot());
     const flat = flatMap(layout, 'wide');

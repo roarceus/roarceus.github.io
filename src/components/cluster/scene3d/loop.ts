@@ -2,14 +2,28 @@
  * Render on demand (stage-4 Task 7, design doc §10): a frame is drawn only after `invalidate()`
  * (and once at the start), several requests in one frame draw once, and nothing is drawn while the
  * tab is hidden. When the tab shows again, a request made while it was hidden draws then. While
- * something moves (4c's motion clock), `draw` returns true and the next frame follows; once it
- * returns false the loop is idle again. Once the page swaps out for the next one, nothing draws: the
+ * something moves (4c's motion clock), `draw` returns 'moving' and the next frame follows; while only the
+ * sea and the huts' lights do, it returns 'ambient' and draws about 30 times a second (#307); once it
+ * returns 'still' the loop is idle again. Once the page swaps out for the next one, nothing draws: the
  * browser needs a quick frame for the view transition's snapshot, and skips the transition without one.
  * A frame that never comes (CI's WebKit can drop one under software WebGL) is drawn half a second later
  * anyway: one lost callback must not leave the scene frozen mid-motion.
  */
 /** How long a requested frame may take before it's drawn without the browser. */
 const LATE_MS = 500;
+/** Idle motion's frames: 30 a second, whatever the screen can do (ADR 0014, rule 9). */
+const AMBIENT_MS = 1000 / 30;
+/** A frame this much early is on time: a screen's ticks jitter, and waiting for the next one would stutter. */
+const EARLY_MS = 4;
+/**
+ * Where a frame takes over `ms`, idle motion waits `times` as long before its next one: software rendering, or
+ * an old laptop, would otherwise spend all its time on the sea, and clicks and typing would wait (#307). One
+ * long stall (a computer waking up) counts for `most`, so the sea never stands still for long.
+ */
+const SLOW = { ms: 50, times: 4, most: 500 };
+
+/** What a drawn frame leaves moving: something the visitor started, the harbor by itself, or nothing. */
+export type Motion = 'still' | 'ambient' | 'moving';
 
 interface Loop {
   /** Something changed: draw on the next frame. */
@@ -26,14 +40,20 @@ interface LoopDeps {
   win?: Pick<Window, 'addEventListener' | 'removeEventListener'>;
   raf?: (fn: FrameRequestCallback) => number;
   caf?: (id: number) => void;
+  /**
+   * Every animation frame while the loop runs, drawn or not: what the computer can do, where the capped draws
+   * don't say. `wasHidden` as in `draw`. `resting` while idle motion waits after a slow frame: these frames
+   * draw nothing, so they're quick, and say nothing about the computer.
+   */
+  onTick?: ((now: number, wasHidden: boolean, resting: boolean) => void) | undefined;
 }
 
 export function startLoop(
   /**
    * Gets the frame's time, and whether the tab was hidden since the last frame (`doc.hidden` is already
-   * false by then); returns true while something still moves.
+   * false by then), and whether only idle motion asked for it; returns what still moves.
    */
-  draw: (now: number, wasHidden: boolean) => boolean,
+  draw: (now: number, wasHidden: boolean, idle: boolean) => Motion,
   {
     doc = document,
     win = typeof window === 'undefined' ? undefined : window,
@@ -41,27 +61,55 @@ export function startLoop(
     caf = (id) => {
       cancelAnimationFrame(id);
     },
+    onTick,
   }: LoopDeps = {},
 ): Loop {
   let frame: number | undefined;
   let dirty = true;
   let paused = false;
   let disposed = false;
+  /** Only idle motion is left: the next frame waits for `due`. */
+  let ambient = false;
+  let due = 0;
+  let drawnAt = 0;
+  let ticked: number | undefined;
+  /** The longest wait for a frame since the last draw: about what that draw took. */
+  let longest = 0;
   let wasHidden = false;
+  /** Hidden since the last draw; a tick or more may have passed since. */
+  let owed = false;
   let left = false;
   let late: ReturnType<typeof setTimeout> | undefined;
 
   const schedule = () => {
-    if (frame !== undefined || !dirty || paused || disposed || left || doc.hidden) return;
+    if (frame !== undefined || (!dirty && !ambient) || paused || disposed || left || doc.hidden) return;
     const run = (now: number) => {
       clearTimeout(late);
       late = undefined;
       frame = undefined;
-      dirty = false;
       const hid = wasHidden;
       wasHidden = false;
-      // A request made during the draw stays; a moving draw asks for the next frame itself.
-      if (draw(now, hid)) dirty = true;
+      owed ||= hid;
+      const resting = !dirty && longest > SLOW.ms;
+      if (ticked !== undefined && !hid) longest = Math.max(longest, Math.min(SLOW.most, now - ticked));
+      ticked = now;
+      onTick?.(now, hid, resting);
+      const rested = longest <= SLOW.ms || now - drawnAt >= SLOW.times * longest;
+      if (dirty || (rested && now >= due - EARLY_MS)) {
+        const idle = !dirty;
+        const hidden = owed;
+        dirty = false;
+        owed = false;
+        drawnAt = now;
+        longest = 0;
+        // From when this one was due, not from now, so the jitter doesn't add up; from now after a pause or motion.
+        const next = due + AMBIENT_MS;
+        due = next < now ? now + AMBIENT_MS : Math.min(next, now + AMBIENT_MS + EARLY_MS);
+        const motion = draw(now, hidden, idle);
+        ambient = motion === 'ambient';
+        // A request made during the draw stays; a moving draw asks for the next frame itself.
+        if (motion === 'moving') dirty = true;
+      }
       schedule();
     };
     frame = raf(run);

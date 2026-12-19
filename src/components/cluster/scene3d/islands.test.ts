@@ -1,0 +1,184 @@
+import { Box3, Color, Mesh, Points, Sprite, Vector3, type Object3D } from 'three';
+import { describe, expect, it } from 'vitest';
+
+import type { SceneLayout } from '@/lib/scene/layout';
+import { LIGHT, REACH } from '@/lib/scene/places';
+
+import { islandKit } from './islands';
+import { TOKENS, type Palette } from './palette';
+
+/** A different color for every part, so a test can find a part by its color. */
+const palette = Object.fromEntries(
+  Object.keys(TOKENS).map((key, i) => [key, `#${(0x100000 + i * 0x010305).toString(16)}`]),
+) as Palette;
+
+const R = 9.5;
+const node = (more: Partial<SceneLayout['nodes'][number]> = {}): SceneLayout['nodes'][number] => ({
+  name: 'acme',
+  position: [20, 0, 10],
+  radius: R,
+  cordoned: false,
+  // Beside the pier, as the layout puts it.
+  kubelet: [29.94, LIGHT, 13.42],
+  slots: [
+    [20, 3.36, 10],
+    [24.6, 3.36, 10],
+  ],
+  ground: 2,
+  pier: { angle: 0.95, at: [0, 0, 0], length: REACH.pierTo(R) - REACH.pierFrom(R) },
+  barge: undefined,
+  ...more,
+});
+const past = () => node({ cordoned: true, pier: undefined });
+
+function build(which = node(), shadows = true) {
+  const owned = new Set<{ dispose: () => void }>();
+  const kit = islandKit(palette, shadows, (resource) => {
+    owned.add(resource);
+    return resource;
+  });
+  return { ...kit.island(which, 1), kit, owned };
+}
+
+function all<T extends Object3D>(root: Object3D, test: (o: Object3D) => o is T): T[] {
+  const found: T[] = [];
+  root.traverse((o) => {
+    if (test(o)) found.push(o);
+  });
+  return found;
+}
+const meshes = (root: Object3D) => all(root, (o): o is Mesh => o instanceof Mesh);
+const sprites = (root: Object3D) => all(root, (o): o is Sprite => o instanceof Sprite);
+const points = (root: Object3D) => all(root, (o): o is Points => o instanceof Points);
+/** Where a mesh has vertices of a color, from the island's middle. */
+function spots(mesh: Mesh, color: string): Vector3[] {
+  const wanted = new Color(color).getHex();
+  const position = mesh.geometry.getAttribute('position');
+  const colors = mesh.geometry.getAttribute('color');
+  const found: Vector3[] = [];
+  for (let i = 0; i < position.count; i++) {
+    const at = new Color(colors.getX(i), colors.getY(i), colors.getZ(i)).getHex();
+    if (at === wanted) found.push(new Vector3().fromBufferAttribute(position, i));
+  }
+  return found;
+}
+
+describe('islandKit', () => {
+  it('draws all of an island in one mesh, at its place', () => {
+    const { group, body } = build();
+    expect(group.position.toArray()).toEqual([20, 0, 10]);
+    const painted = meshes(group).filter((mesh) => mesh.geometry.hasAttribute('color'));
+    expect(painted).toEqual([body]);
+    for (const part of ['sand', 'grass', 'yard', 'crane', 'wood', 'hut', 'leaf'] as const)
+      expect(spots(body, palette[part]).length).toBeGreaterThan(0);
+    expect(new Box3().setFromObject(body).max.y).toBeGreaterThan(13);
+  });
+
+  it('rings a cordoned island with ten buoys and gives it no crane, pier, or hut', () => {
+    const { body } = build(past());
+    for (const part of ['crane', 'craneMast', 'wood', 'hut', 'leaf', 'sand', 'yard'] as const)
+      expect(spots(body, palette[part])).toEqual([]);
+    const buoys = spots(body, palette.buoy);
+    const around = new Set(
+      buoys.map(({ x, z }) => Math.round((((Math.atan2(x, z) * 180) / Math.PI + 360) % 360) / 36) % 10),
+    );
+    expect(around.size).toBe(10);
+    for (const { x, z } of buoys) expect(Math.hypot(x, z)).toBeGreaterThan(R * 1.6);
+    expect(spots(build().body, palette.buoy)).toEqual([]);
+  });
+
+  it('runs the pier out from the shore at its angle, as far as the ship moors', () => {
+    const planks = spots(build().body, palette.wood);
+    const along = planks.map(({ x, z }) => x * Math.sin(0.95) + z * Math.cos(0.95));
+    const across = planks.map(({ x, z }) => Math.abs(x * Math.cos(0.95) - z * Math.sin(0.95)));
+    expect(Math.min(...along)).toBeCloseTo(REACH.pierFrom(R), 1);
+    expect(Math.max(...along)).toBeCloseTo(REACH.pierTo(R), 1);
+    expect(Math.max(...across)).toBeLessThan(1.2);
+  });
+
+  it('puts the hut under its light, and on a past island a post', () => {
+    const under = (which: SceneLayout['nodes'][number], color: string) => {
+      const box = new Box3().setFromPoints(spots(build(which).body, color));
+      return box.getCenter(new Vector3());
+    };
+    const hut = under(node(), palette.hutRoof);
+    expect([hut.x, hut.z]).toEqual([expect.closeTo(9.94, 1), expect.closeTo(3.42, 1)]);
+    const post = under(past(), palette.pastMark);
+    expect(post.y).toBeGreaterThan(2);
+    const light = (group: Object3D) =>
+      sprites(group)[0]
+        ?.position.toArray()
+        .map((n) => Number(n.toFixed(2)));
+    expect(light(build().group)).toEqual([9.94, LIGHT, 3.42]);
+    expect(light(build(past()).group)).toEqual([9.94, LIGHT, 3.42]);
+  });
+
+  it('marks a place on the ground for every pod that stands there', () => {
+    const marks = (ground: number) => spots(build(node({ ground })).body, palette.mark).length;
+    expect(marks(2)).toBe(2 * marks(1));
+  });
+
+  it('keeps the trees off the pier and the hut', () => {
+    const trees = spots(
+      build(node({ pier: { angle: 2.68, at: [0, 0, 0], length: 6.8 } })).body,
+      palette.leaf,
+    );
+    expect(trees.length).toBeGreaterThan(0);
+    for (const { x, z } of trees) {
+      const off = Math.abs(Math.atan2(Math.sin(Math.atan2(x, z) - 2.68), Math.cos(Math.atan2(x, z) - 2.68)));
+      expect(off).toBeGreaterThan(0.15);
+    }
+  });
+
+  it('lights the hut up on a heartbeat, then lets it fade, dimmer on a past island', () => {
+    for (const which of [node(), past()]) {
+      const { group, beat, ambient } = build(which);
+      const [halo] = sprites(group);
+      if (!halo) throw new Error('no light');
+      const rest = halo.scale.x;
+      beat();
+      ambient(0);
+      const bright = halo.scale.x;
+      expect(bright).toBeGreaterThan(rest * 1.5);
+      ambient(0.3);
+      expect(halo.scale.x).toBeLessThan(bright);
+      expect(halo.scale.x).toBeGreaterThan(rest);
+      ambient(2);
+      expect(halo.scale.x).toBeCloseTo(rest);
+    }
+    const opacity = (which: SceneLayout['nodes'][number]) => sprites(build(which).group)[0]?.material.opacity;
+    expect(opacity(past())).toBeLessThan(opacity(node()) ?? 0);
+  });
+
+  it('hangs two lamps at the end of the pier', () => {
+    const [lamps] = points(build().group);
+    expect(lamps?.geometry.getAttribute('position').count).toBe(2);
+    expect(points(build(past()).group)).toEqual([]);
+  });
+
+  it('outlines the yard only while asked to', () => {
+    const { outline, group } = build();
+    expect(outline.visible).toBe(false);
+    expect(outline.parent).toBe(group);
+    outline.visible = true;
+    const box = new Box3().setFromObject(outline).getSize(new Vector3());
+    expect(box.z).toBeGreaterThan(R * 1.8);
+    expect(box.y).toBeLessThan(1);
+  });
+
+  it('casts shadows only when asked to, and shares what islands have in common', () => {
+    expect(build(node(), true).body.castShadow).toBe(true);
+    expect(build(node(), false).body.castShadow).toBe(false);
+    const { kit, body } = build();
+    expect(kit.island(node(), 2).body.material).toBe(body.material);
+    expect(kit.island(node(), 2).outline.geometry).toBe(kit.island(node(), 3).outline.geometry);
+  });
+
+  it('builds a barge whose deck is where the waiting pods stand', () => {
+    const { kit } = build();
+    const box = new Box3().setFromObject(kit.barge());
+    expect(box.max.y).toBeCloseTo(1.1, 1);
+    expect(box.getSize(new Vector3()).x).toBeCloseTo(17);
+    expect(kit.barge().geometry).toBe(kit.barge().geometry);
+  });
+});

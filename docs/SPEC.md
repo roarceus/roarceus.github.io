@@ -268,8 +268,8 @@ Pills and alerts put the status color on its own dark fill: running `#10301F`, p
 completed `#182A36`. The other scene colors are in `src/styles/tokens.css`.
 
 **Orange is the visitor: the ship, the selection, and the main button** (links and focus rings use its soft shade).
-**Red, yellow, and green mean health:** pod status, the green kubelet heartbeats, and the amber edge of a cordoned
-node. Awards are gold.
+**Red, yellow, and green mean health:** pod status, the green kubelet heartbeats, and the amber buoys (3D) or edge (2D) of a
+cordoned node. Awards are gold.
 
 **Status colors are the site's state language.** Use them consistently: project status, cluster health,
 chaos, form validation.
@@ -341,11 +341,13 @@ view in the panel, and a real command.
 - **Cluster** = Sohan's career. Name: `sohan-cluster`. The **control plane** (apiserver, etcd, scheduler,
   controller-manager, and a kubelet that runs them) sits in the middle and animates real request flows. In the terminal they are the
   kubeadm static pods in `kube-system` (`etcd-control-plane` and so on; short names work too).
-- **Nodes** = organizations/eras, drawn as hexagon platforms: `capgemini`, `northeastern`, `mastercontrol`
+- **Nodes** = organizations/eras, drawn as islands at dusk ([ADR 0014](adr/0014-the-harbor-is-the-design.md)): `capgemini`, `northeastern`, `mastercontrol`
   (labels: `role=work|education|teaching`). A node is declared by the `node` field of an experience or
   education entry. Older eras (`mumbai` for the Bachelor's, `sparks-foundation` for the 2020 internship) set
-  `cluster: false`: they appear as faded, cordoned nodes at the edge (`Ready,SchedulingDisabled`), with
-  their projects on them. A built-in `personal` node (`role=personal`) holds side projects.
+  `cluster: false`: they appear as gray, cordoned islands at the edge (`Ready,SchedulingDisabled`), ringed by buoys
+  and with no crane or pier, with their projects on them. A built-in `personal` node (`role=personal`) holds side projects.
+- **Kubelets** = the hut beside each island's pier. Its light blinks when the kubelet reports to the apiserver; a
+  cordoned island only has a dim light on a post.
 - **Pods** = projects, scheduled on the node where they were built. Pod status mirrors project status.
   Only planned projects (none today) and replicas a full node can't hold have no node: they wait as Pending pods ("unscheduled"), a replica on
   its node's barge and a project on a raft behind the control plane, and `describe` shows them on `Node: <none>`.

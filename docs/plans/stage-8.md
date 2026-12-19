@@ -268,14 +268,14 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 
 ### Task 5: Islands, sea, and dusk (#307)
 
-**Status:** in progress since 2026-12-19. Task 4 is merged as PR #324.
+**Status:** in review since 2026-12-19. Task 4 is merged as PR #324.
 
 **Decided with the go (2026-12-19):**
 
 - The hut's light blinks, and the green dot still flies to the apiserver, where a real kubelet reports. The concept
   only blinks. The dot counts as idle motion, so it draws at the capped rate.
 - A selected island gets an orange hex outline on its yard, as in the concept. Its ground keeps its colors.
-- Kubelets move to their huts in the shared layout, so requests end there and the flat map's dot moves too. A past
+- Kubelets move to their huts in the shared layout, so requests end there. A past
   island's kubelet is a dim light on a post.
 - The pods, the control plane, and the dashed links keep their shapes until Tasks 6, 7, and 8.
 - Inside a pod the sea and the sky hide, and a plain dark floor stays until Task 9.
@@ -292,17 +292,34 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 - `SceneObjects` keeps its shape, so the adapter, picking, and labels don't change. It gains
   `ambient(seconds: number): void` (sea, hut lights).
 
-- [ ] **Step 1: failing `geometry` and `islands` tests:** one mesh per island's scenery; picking any part of an
+- [x] **Step 1: failing `geometry` and `islands` tests:** one mesh per island's scenery; picking any part of an
       island gives its node; a cordoned island has buoys and no crane or pier; `dispose` frees everything (the memory
       e2e returns to its baseline).
-- [ ] **Step 2: failing loop and fps tests** (Review Focus 3): ambient at 60 and 144 ticks a second draws at most 31
+- [x] **Step 2: failing loop and fps tests** (Review Focus 3): ambient at 60 and 144 ticks a second draws at most 31
       a second; a moving draw draws every tick; ticks at 60 with ambient draws never fire `onLow`; ticks at 10 a
       second for 3 s fire it once; hidden time never counts; `__scene3d.moving()` is false while only ambient runs.
-- [ ] **Step 3: build the sea, sky, light, haze, islands, cranes (parked), piers, huts, and buoys** as the concept.
+- [x] **Step 3: build the sea, sky, light, haze, islands, cranes (parked), piers, huts, and buoys** as the concept.
       Shadows only on the `high` tier, drawn again only when something that casts one moved.
-- [ ] **Step 4: check** draw calls (at most 140), triangles (at most 80,000), and frame rate on the GPU here;
+- [x] **Step 4: check** draw calls (at most 140), triangles (at most 80,000), and frame rate on the GPU here;
       reduced motion and `Pause motion` stop the sea with a picture that still looks right.
-- [ ] **Step 5:** budgets, SPEC §7's table, the cluster `CLAUDE.md`, `pnpm check`, commit, open the PR.
+- [x] **Step 5:** budgets, SPEC §7's table, the cluster `CLAUDE.md`, `pnpm check`, commit, open the PR.
+
+**As built:**
+
+- Measured here on an RTX 4050 at 1280x800, 1920x1080 (2x), 2560x1440, and a 375x812 phone (3x): 78 draw calls and about
+  37,500 triangles. At rest it draws 30 a second, a drag 60, and a paused scene none. A healthy computer keeps 3D.
+- `SceneObjects` changed a little after all: `outlines` (the hex around a yard, since an island's ground isn't
+  recolored), `beat`, `rest`, and `inside` (the floor of a pod's room in place of the sea).
+- The heartbeats and the sea run on a second clock, so nothing idle ever counts as motion.
+- The loop's `onTick` feeds the slow computer and sharpness checks every browser tick. After a frame over 50 ms, idle
+  motion waits four times as long as it took: in software rendering the sea took all the time there was, and an e2e
+  test of scaling timed out. A frame at rest there went from 76 ms to 21 (17 with motion off).
+- Upright phones keep the bottom 52px free: the bigger islands put a front name under `Pause motion`.
+- On the flat map a live kubelet's dot stays on its platform (`flat.kubelet`): the hut stands on the shore, which that
+  map only draws from Task 11.
+- A click goes through an island's scenery to a pod behind it, so the crane's arm doesn't take its clicks.
+- Names start past the shallows, and a past island's past its buoys. Awards also keep clear of the crane.
+- Text over the sky and the sea measures 7.5 or more (AA needs 4.5) at 1280, 1024, 1920, 2560, 844, and 375 wide.
 
 ### Task 6: Containers and cranes (#308)
 

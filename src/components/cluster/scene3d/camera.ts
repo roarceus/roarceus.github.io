@@ -4,6 +4,8 @@ import { freeArea, type Box, type FreeArea, type Insets } from '@/lib/scene/inse
 import type { Arrangement, Vec3 } from '@/lib/scene/layout';
 import { ROOM, ROOM_VIEW } from '@/lib/scene/room';
 
+import { SKY } from './sea';
+
 import type { View } from './motion';
 
 /**
@@ -19,30 +21,40 @@ interface Look {
   pitch: number;
   margin: number;
   right?: boolean;
+  /** Pixels to keep free at the bottom. */
+  below?: number;
 }
 /** The concept's angle (its `lean`). The names over the back row need some room. */
 const DESK: Look = { pitch: 0.41, margin: 0.9 };
-/** On a phone on its side my name is at the top left, so the cluster stands on the right. */
+/**
+ * On a phone on its side my name is at the top left, so the cluster stands on the right. On an upright one the
+ * front islands' names stay above `Pause motion`.
+ */
 const PHONE: Record<Arrangement, Look> = {
   wide: { pitch: DESK.pitch, margin: 0.85, right: true },
-  upright: { pitch: 0.92, margin: MARGIN },
+  upright: { pitch: 0.92, margin: MARGIN, below: 52 },
 };
-/** The far plane, well past where the fog ends, as a share of the home view's distance. */
-const FAR = 4.5;
+/** Past the far side of the sky, from as far out as the camera goes: a little further than home. */
+const FAR = { sky: SKY * 1.1, home: 1.5 };
 
 /** The lens for a box of `aspect` whose home view is `distance` away. */
 export function setLens(camera: PerspectiveCamera, aspect: number, distance: number): void {
   camera.fov = FOV;
   camera.aspect = aspect;
   camera.near = 0.1;
-  camera.far = FAR * distance;
+  camera.far = FAR.sky + FAR.home * distance;
   camera.updateProjectionMatrix();
 }
 
 export type Home = View & { distance: number };
 
 /** The closest view that shows every point in the free area, with them in its middle (or on its right). */
-function fitHome(extent: readonly Vec3[], box: Box, insets: Insets, { pitch, margin, right }: Look): Home {
+function fitHome(
+  extent: readonly Vec3[],
+  box: Box,
+  insets: Insets,
+  { pitch, margin, right, below = 0 }: Look,
+): Home {
   const free = freeArea(box, insets);
   const back = new Vector3(0, Math.sin(pitch), Math.cos(pitch));
   const up = new Vector3(0, back.z, -back.y);
@@ -51,29 +63,31 @@ function fitHome(extent: readonly Vec3[], box: Box, insets: Insets, { pitch, mar
   const points = extent.map((point) => new Vector3(...point));
   // How far a point may be off the middle grows with its depth, so each side's farthest is what's left
   // after that: the camera is far enough back when both sides fit.
-  const along = (axis: Vector3, tan: number) => {
+  const along = (axis: Vector3, tan: number, lower = tan) => {
     const high = Math.max(...points.map((point) => point.dot(axis) + point.dot(back) * tan));
-    const low = Math.min(...points.map((point) => point.dot(axis) - point.dot(back) * tan));
-    return { high, depth: (high - low) / (2 * tan) };
+    const low = Math.min(...points.map((point) => point.dot(axis) - point.dot(back) * lower));
+    return { high, depth: (high - low) / (tan + lower) };
   };
   const tanX = perPixel * free.width;
   const across = along(new Vector3(1, 0, 0), tanX);
-  const upward = along(up, perPixel * free.height);
+  const upward = along(up, perPixel * free.height, perPixel * (free.height - 2 * below));
   const depth = Math.max(across.depth, upward.depth);
-  // Where the farthest points of both sides show equally far off the middle, halved down to.
-  const middle = (axis: Vector3) => {
+  // Where the farthest points of both sides show equally far off the middle (or `lift` higher), halved down to.
+  const middle = (axis: Vector3, lift = 0) => {
     const off = points.map((point) => point.dot(axis));
     let [low, high] = [Math.min(...off), Math.max(...off)];
     for (let i = 0; i < 30; i++) {
       const at = (low + high) / 2;
       const shown = points.map((point, j) => ((off[j] ?? 0) - at) / (depth - point.dot(back)));
-      if (Math.max(...shown) + Math.min(...shown) > 0) low = at;
+      if (Math.max(...shown) + Math.min(...shown) > lift) low = at;
       else high = at;
     }
     return (low + high) / 2;
   };
   const x = right ? across.high - depth * tanX : middle(new Vector3(1, 0, 0));
-  const position = new Vector3(x, 0, 0).addScaledVector(up, middle(up)).addScaledVector(back, depth);
+  const position = new Vector3(x, 0, 0)
+    .addScaledVector(up, middle(up, 2 * perPixel * below))
+    .addScaledVector(back, depth);
   // The camera turns around the spot on the ground it looks at.
   const distance = position.y / back.y;
   return { position, target: position.clone().addScaledVector(back, -distance), distance };
@@ -89,7 +103,9 @@ export const phoneHome = (
   box: Box,
   insets: Insets,
   arrangement: Arrangement,
-): Home => fitHome(extent, box, insets, PHONE[arrangement]);
+): Home =>
+  // The open details window has the button's place.
+  fitHome(extent, box, insets, insets.bottom > 0 ? { ...PHONE[arrangement], below: 0 } : PHONE[arrangement]);
 
 /**
  * Slides the whole picture until what the camera looks at shows at (`cx`, `cy`), so the camera still turns

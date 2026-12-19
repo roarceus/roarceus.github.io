@@ -55,6 +55,15 @@ interface PointerLike {
   detail?: number;
 }
 
+/** The key of the pickable root `object` is part of. */
+function keyOf(keys: ReadonlyMap<Object3D, string>, object: Object3D): string | undefined {
+  for (let at: Object3D | null = object; at; at = at.parent) {
+    const key = keys.get(at);
+    if (key !== undefined) return key;
+  }
+  return undefined;
+}
+
 /** Starts picking on `surface`; returns a function that stops it. */
 export function startPicking(
   surface: PickSurface,
@@ -83,12 +92,12 @@ export function startPicking(
     const keys = targets();
     // Built again only when the set changes (into or out of a room), not on every move.
     if (keys !== cached.keys) cached = { keys, roots: [...keys.keys()] };
-    const hit = raycaster.intersectObjects(cached.roots, true).find(({ object }) => object instanceof Mesh);
-    for (let object: Object3D | null = hit?.object ?? null; object; object = object.parent) {
-      const key = keys.get(object);
-      if (key !== undefined) return key;
-    }
-    return undefined;
+    const hits = raycaster
+      .intersectObjects(cached.roots, true)
+      .filter(({ object }) => object instanceof Mesh)
+      .flatMap(({ object }) => keyOf(keys, object) ?? []);
+    // An island's crane, trees, and hut are thin: what shows behind them is what the visitor meant (#307).
+    return hits.find((key) => !key.startsWith('node:')) ?? hits[0];
   };
 
   const hover = (key: string | undefined) => {

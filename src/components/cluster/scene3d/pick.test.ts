@@ -45,7 +45,7 @@ function setup() {
   const onHover = vi.fn<(key: string | undefined) => void>();
   const targets = { keys: pickable(objects) };
   const stop = startPicking(surface, camera, () => targets.keys, { onPick, onHover });
-  return { surface, onPick, onHover, stop, targets, pod };
+  return { surface, onPick, onHover, stop, targets, pod, node };
 }
 
 const pointer = (type: string, clientX: number, clientY: number, button = 0, pointerId = 1) =>
@@ -142,6 +142,16 @@ describe('startPicking', () => {
       expect.any(Number),
       expect.any(Number),
     );
+  });
+
+  it("picks the pod under an island's crane, not the island (#307)", () => {
+    const { surface, onPick, node } = setup();
+    const jib = new Mesh(box, material);
+    jib.position.set(0, 4, 0);
+    node.add(jib);
+    node.updateMatrixWorld(true);
+    click(surface, [60, 70]);
+    expect(onPick.mock.calls[0]?.[0]).toBe('pod:asktrace');
   });
 
   it('ignores other buttons and a pointer up without a pointer down', () => {
