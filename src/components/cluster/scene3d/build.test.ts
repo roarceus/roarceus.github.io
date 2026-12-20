@@ -231,8 +231,11 @@ describe('buildScene', () => {
     const rafts = (group: typeof cluster) => group.children.filter((child) => child.position.z === -40);
     expect([...barges.keys()]).toEqual(['acme']);
     const barge = barges.get('acme');
-    expect([barge?.visible, barge?.rotation.y, barge?.position.toArray()]).toEqual([false, 0.5, [30, 0, 4]]);
-    expect(rafts(cluster).map((raft) => raft.position.toArray())).toEqual([[0, 0, -40]]);
+    const { visible, rotation, position } = barge?.group ?? {};
+    expect([visible, rotation?.y, position?.toArray()]).toEqual([false, 0.5, [30, 0, 4]]);
+    expect(rafts(cluster).map((raft) => [raft.visible, raft.position.toArray()])).toEqual([
+      [true, [0, 0, -40]],
+    ]);
     const placed = { ...layout, pods: layout.pods.filter((each) => each.node !== undefined) };
     expect(rafts(buildScene(placed, 'high', palette).cluster)).toEqual([]);
   });

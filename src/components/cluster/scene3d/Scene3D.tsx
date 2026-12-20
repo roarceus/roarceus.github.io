@@ -900,8 +900,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       renderer.compileAsync(objects.scene, camera).then(begin, begin);
       // The game's clones (#249) on their node's free slots, as on the 2D map: a crane sets each one where
       // `cloneSlots` puts it (#308), with a pick target, a label, and a row in the object list. One waiting for
-      // room (#280) stands on its island's barge, which shows only then, until there's room. Ahead of the
-      // first view, so a rebuilt scene (a turned phone) can glide to a selected clone; the clones it
+      // room (#280) stands on its island's barge, which comes up from under the water only then (#308).
+      // Ahead of the first view, so a rebuilt scene (a turned phone) can glide to a selected clone; the clones it
       // already had come back at their size.
       let shown = layout;
       let waiting = '';
@@ -918,7 +918,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         const queued = [...queues].join();
         if (same && had.size === has.size && queued === waiting) return;
         waiting = queued;
-        for (const [node, barge] of objects.barges) barge.visible = queues.has(node);
+        link.moor(new Set(queues.keys()), rebuilding);
         // A new map, never the same one changed: picking keeps its list of targets until the map changes.
         clusterKeys = new Map(clusterKeys);
         for (const slug of had.keys()) {

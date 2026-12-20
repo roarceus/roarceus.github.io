@@ -65,6 +65,8 @@ declare global {
         /** The failing pods, which smoke, and what the cranes carry, `in:pod` or `out:pod` (#308). */
         smoking: string[];
         lifting: string[];
+        /** The nodes whose barge is up, or on its way. */
+        barges: string[];
       };
       /** Where an object's center is on the page, in client pixels (Task 8a). */
       /** Inside a pod (#191): its slug once the room shows. */

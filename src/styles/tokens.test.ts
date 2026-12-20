@@ -206,6 +206,7 @@ describe('design tokens', () => {
     'scene-cordoned-edge',
     'scene-past-pod',
     'scene-smoke',
+    'scene-foam',
     'scene-light-sky',
     'scene-light-sun',
     'scene-packet',

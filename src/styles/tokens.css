@@ -181,6 +181,8 @@
   --scene-hut-light: #62f58a;
   --scene-barge: #3c5964;
   --scene-barge-deck: #8b9ea4;
+  /* Where a barge comes up or sinks. */
+  --scene-foam: #d9f0f0;
   /* A failing container. */
   --scene-smoke: #a9b4b8;
   --scene-smoke-glow: #ff4a3d;

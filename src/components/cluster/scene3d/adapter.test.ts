@@ -19,6 +19,7 @@ import { LIFT_MS } from '@/lib/scene/lift';
 import { POD } from '@/lib/scene/places';
 
 import { connectScene } from './adapter';
+import { bargeKit, SURFACE_MS } from './barges';
 import { craneKit } from './cranes';
 import { TOKENS, type Palette } from './palette';
 
@@ -62,6 +63,7 @@ function fakeScene() {
   shaft.visible = false;
   const objects: Parameters<typeof connectScene>[0] = {
     cranes: new Map(),
+    barges: new Map(),
     shaft,
     smoke,
     outlines: new Map([
@@ -178,6 +180,7 @@ describe('connectScene selection', () => {
       lit: [],
       smoking: [],
       lifting: [],
+      barges: [],
     });
   });
 
@@ -646,16 +649,22 @@ function harbor() {
       barge: undefined,
     });
     objects.cranes.set('acme', crane);
+    objects.barges.set(
+      'acme',
+      bargeKit(palette, { value: 0 }, (resource) => resource)([0, 0, -20], 2.6, new Mesh()),
+    );
     objects.pods.get('api')?.position.set(...API);
     objects.pods.get('web')?.position.set(...WEB);
     for (const mesh of objects.pods.values()) mesh.scale.setScalar(POD.size);
   });
   const crane = all.objects.cranes.get('acme');
-  if (!crane) throw new Error('no crane');
+  const barge = all.objects.barges.get('acme');
+  if (!crane || !barge) throw new Error('no crane or barge');
   let now = 0;
   return {
     ...all,
     crane,
+    barge,
     api: all.mesh('pods', 'api'),
     web: all.mesh('pods', 'web'),
     /** Draws a frame every 16 ms for this long, as the browser would. */
@@ -932,8 +941,9 @@ describe('connectScene cranes (#308)', () => {
     game.set({ pods: {}, replicas: { api: 2 }, waiting: [] });
     link.move('api-r2', [4.6, 3.36, 0], 0);
     run(100);
-    // It leaves with its barge, which goes when nothing waits on it.
-    expect([mesh.visible, link.state().lifting]).toEqual([false, ['in:api-r2']]);
+    // It shrinks off its barge while the hook swings to the pier.
+    expect([mesh.visible, mesh.position.z, link.state().lifting]).toEqual([true, -20, ['in:api-r2']]);
+    expect(mesh.scale.x).toBeLessThan(POD.size);
     run(LIFT_MS.in);
     expect([round(mesh), mesh.rotation.y]).toEqual([[4.6, 3.36, 0], 0]);
   });
@@ -944,6 +954,93 @@ describe('connectScene cranes (#308)', () => {
     run(3000);
     expect([api.position.y, web.position.y]).toEqual([API[1] + 0.7, WEB[1]]);
     expect(link.step(4000, false)).toBe(false);
+  });
+
+  describe('the barge', () => {
+    const DECK_Y = 2.26;
+    const queue = (waiting: string[], count = 2): GameState => ({
+      pods: {},
+      replicas: { api: count },
+      waiting,
+    });
+    /** `api-r2` waits on a barge that was called for it. */
+    const waits = (atOnce = false) => {
+      const all = harbor();
+      const body = new Mesh(box, new MeshStandardMaterial());
+      body.position.set(0, DECK_Y, -20);
+      body.scale.setScalar(POD.size);
+      all.game.set(queue(['api-r2']));
+      all.link.moor(new Set(['acme']), atOnce);
+      all.link.add('api-r2', body, 'api', !atOnce);
+      return { ...all, body };
+    };
+
+    it('comes up with what waits on it', () => {
+      const { link, barge, body, run } = waits();
+      run(SURFACE_MS / 2);
+      expect(barge.y()).toBeLessThan(-0.5);
+      expect(body.position.y).toBeCloseTo(DECK_Y + barge.y());
+      run(SURFACE_MS);
+      expect([body.position.y, link.state().barges]).toEqual([DECK_Y, ['acme']]);
+      run(2000);
+      expect(link.step(20_000, false)).toBe(false);
+    });
+
+    it('takes its time after the scene stood still', () => {
+      const { link, barge } = harbor();
+      link.step(1000, false);
+      link.step(3000, false);
+      link.moor(new Set(['acme']));
+      link.step(60_000, false);
+      link.step(60_016, false);
+      expect(barge.y()).toBeLessThan(-4);
+    });
+
+    it('is up at once in a rebuilt scene', () => {
+      const { barge, body, run } = waits(true);
+      run(0);
+      expect([barge.y(), body.position.y]).toEqual([0, DECK_Y]);
+    });
+
+    it('waits for its last container to leave, then sinks', () => {
+      const { game, link, barge, body, run } = waits(true);
+      game.set(queue([]));
+      link.moor(new Set());
+      link.move('api-r2', [4.6, 3.36, 0]);
+      run(280);
+      expect([barge.y(), body.position.z]).toEqual([0, -20]);
+      run(300);
+      expect(barge.y()).toBeLessThan(0);
+      run(LIFT_MS.in + 2000);
+      expect([barge.group.visible, round(body), body.scale.x]).toEqual([false, [4.6, 3.36, 0], POD.size]);
+    });
+
+    it('lets one that is scaled away shrink first', () => {
+      const { game, link, barge, body, run } = waits(true);
+      game.set({ ...queue(['api-r2']), pods: { 'api-r2': { phase: 'Terminating', size: 0.05 } } });
+      run(250);
+      expect([body.visible, body.scale.x < POD.size]).toEqual([true, true]);
+      run(350);
+      expect([body.visible, barge.y()]).toEqual([false, 0]);
+      game.set(queue([], 1));
+      link.moor(new Set());
+      link.remove('api-r2');
+      run(SURFACE_MS + 2000);
+      expect(barge.group.visible).toBe(false);
+    });
+
+    it('lands everything at once under reduced motion', () => {
+      const { game, link, barge, body, run } = waits();
+      run(100);
+      run(0, undefined, true);
+      run(16, undefined, true);
+      expect([barge.y(), body.position.y]).toEqual([0, DECK_Y]);
+      game.set(queue([]));
+      link.moor(new Set());
+      link.move('api-r2', [4.6, 3.36, 0]);
+      run(32, undefined, true);
+      expect([barge.group.visible, body.visible, round(body)]).toEqual([false, true, [4.6, 3.36, 0]]);
+    });
   });
 
   it('leaves matched pods on a past island where they are', () => {

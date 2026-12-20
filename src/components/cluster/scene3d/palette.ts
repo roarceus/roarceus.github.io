@@ -70,6 +70,7 @@ export const TOKENS = {
   hutLight: 'scene-hut-light',
   barge: 'scene-barge',
   bargeDeck: 'scene-barge-deck',
+  foam: 'scene-foam',
   /** The selection, as on the 2D map. */
   edgeSelected: 'scene-edge-selected',
   componentSelected: 'scene-component-selected',

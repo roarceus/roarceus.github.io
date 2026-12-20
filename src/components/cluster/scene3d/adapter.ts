@@ -47,7 +47,7 @@ interface Target {
 
 type Objects = Pick<
   SceneObjects,
-  'nodes' | 'outlines' | 'components' | 'pods' | 'markers' | 'cranes' | 'shaft' | 'smoke'
+  'nodes' | 'outlines' | 'components' | 'pods' | 'markers' | 'cranes' | 'barges' | 'shaft' | 'smoke'
 >;
 
 interface Stores {
@@ -86,6 +86,8 @@ export interface SceneLink {
     smoking: string[];
     /** What the cranes carry now, `in:<slug>` or `out:<slug>`, so e2e can tell they agree with the game. */
     lifting: string[];
+    /** The nodes whose barge is up, or on its way. */
+    barges: string[];
   };
   /** Outlines an object (the keyboard list's focus, a pointer hover); undefined clears it. */
   focus: (key: string | undefined) => void;
@@ -94,6 +96,8 @@ export interface SceneLink {
    * unless it waits on a barge or `arrives` is false (a rebuilt scene, where it was already there).
    */
   add: (slug: string, body: Mesh, cloneOf: string, arrives?: boolean) => void;
+  /** The nodes with pods waiting: their barges come up, at once in a rebuilt scene, and the others sink. */
+  moor: (nodes: ReadonlySet<string>, atOnce?: boolean) => void;
   /** Moves a clone to `to` (#280), turned by `turn`: up the queue, down a level, or by crane to its node. */
   move: (slug: string, to: Vec3, turn?: number) => void;
   /** Which pod stands on which (`stacks`, #306): the lower one stays down, and a crane that takes it leaves the upper one. */
@@ -245,7 +249,12 @@ export function connectScene(
   /** The node a pod runs on; a clone waiting for room has none. */
   const runsOn = (slug: string) => (waiting.includes(slug) ? undefined : podNodes.get(own(slug)));
 
-  const motion = podMotion({ cranes: objects.cranes, shaft: objects.shaft, nodeOf: runsOn });
+  const motion = podMotion({
+    cranes: objects.cranes,
+    barges: objects.barges,
+    shaft: objects.shaft,
+    nodeOf: runsOn,
+  });
   const isHere = (state: GameState, slug: string) => (state.pods[slug]?.size ?? 1) > HERE;
   {
     // A scene rebuilt mid-lift starts with what the game has, not with the lift over again.
@@ -253,7 +262,7 @@ export function connectScene(
     for (const [slug, mesh] of objects.pods) {
       motion.add(slug, mesh, podSizes.get(slug) ?? mesh.scale.x, {
         here: isHere(state, slug),
-        waiting: false,
+        barge: undefined,
       });
     }
   }
@@ -338,6 +347,7 @@ export function connectScene(
       lit: [...lit].sort(),
       smoking: failing().map(([key]) => key),
       lifting: motion.lifting(),
+      barges: [...objects.barges].flatMap(([node, barge]) => (barge.up() ? [node] : [])),
     }),
     add: (slug, body, cloneOf, arrives = true) => {
       origins.set(slug, cloneOf);
@@ -347,7 +357,7 @@ export function connectScene(
       motion.add(slug, body, podSizes.get(cloneOf) ?? body.scale.x, {
         // One that arrives isn't here yet: the game says it is, so a crane brings it.
         here: arrives && !onBarge ? false : isHere(state, slug),
-        waiting: onBarge,
+        barge: onBarge ? podNodes.get(cloneOf) : undefined,
       });
       // It takes the selection, filter, and phase the stores already hold.
       select(stores.selection.get());
@@ -356,6 +366,10 @@ export function connectScene(
     },
     move: (slug, at, turn = 0) => {
       motion.move(slug, at, turn);
+      invalidate();
+    },
+    moor: (nodes, atOnce) => {
+      motion.moor(nodes, atOnce);
       invalidate();
     },
     stack: (on) => {

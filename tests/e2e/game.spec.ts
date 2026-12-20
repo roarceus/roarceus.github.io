@@ -1404,6 +1404,9 @@ test.describe('pending pods in 3D @dashboard', () => {
       }, slug);
     await expect.poll(() => gap('huskyhub-r2')).not.toBeNull();
     await expect(page.locator('[data-label="barge:northeastern"]')).toHaveText('unscheduled');
+    // Its barge came up from under the water for it (#308).
+    const barges = () => page.evaluate(() => window.__scene3d?.state?.().barges);
+    expect(await barges()).toEqual(['northeastern']);
 
     await type(page, 'kubectl scale deploy/safehaven --replicas=3');
     await expect(log(page).getByText(/Scheduled {2}pod\/huskyhub-r2 {2}Successfully assigned/)).toBeVisible({
@@ -1419,6 +1422,13 @@ test.describe('pending pods in 3D @dashboard', () => {
         timeout: 15_000,
       })
       .toBe(true);
+    // One still waits, so the barge stays; with none it sinks, and then the scene is still.
+    expect(await barges()).toEqual(['northeastern']);
+    await setGame(page, { pods: {}, replicas: {} });
+    await expect.poll(barges).toEqual([]);
+    await expect
+      .poll(() => page.evaluate(() => window.__scene3d?.moving?.()), { timeout: 15_000 })
+      .toBe(false);
   });
 });
 

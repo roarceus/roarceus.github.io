@@ -4,6 +4,7 @@ import { LIFT_MS } from '@/lib/scene/lift';
 import { easeInOutCubic, podRise } from '@/lib/scene/motion';
 import { POD } from '@/lib/scene/places';
 
+import type { Barge } from './barges';
 import type { Crane } from './cranes';
 import type { Mesh } from 'three';
 
@@ -15,6 +16,8 @@ import type { Mesh } from 'three';
 
 /** The concept's hop from one place to another. */
 const MOVE = { ms: 520, up: 2.4 };
+/** One that leaves its barge shrinks: while the hook swings to the pier, or when it's scaled away. */
+const LEAVE_MS = { placed: 300, scaled: 500 };
 /** A raised pod covers `dt * 8` of the way each frame (the concept's). */
 const EASE = 8;
 const SETTLED = 0.005;
@@ -30,8 +33,10 @@ interface Standing {
   turn: number;
   /** The game has it: not taken away, or not back yet. */
   here: boolean;
-  /** It stands on its node's barge. */
-  waiting: boolean;
+  /** The node whose barge it waits on. */
+  barge: string | undefined;
+  /** It leaves that barge, from where it stood. */
+  leaves?: { from: Vec3; turn: number; node: string; ms: number; start?: number } | undefined;
   raised: number;
   move?: { from: Vec3; up: number; start?: number } | undefined;
 }
@@ -54,10 +59,12 @@ interface PodLook {
 }
 
 export interface PodMotion {
-  add: (slug: string, body: Mesh, size: number, state: { here: boolean; waiting: boolean }) => void;
+  add: (slug: string, body: Mesh, size: number, state: { here: boolean; barge: string | undefined }) => void;
   remove: (slug: string) => void;
   /** Gives a pod a new place: a hop, or a lift by crane from the barge. */
   move: (slug: string, to: Vec3, turn: number) => void;
+  /** The nodes with pods waiting, whose barges come up; the others sink once they're empty. */
+  moor: (nodes: ReadonlySet<string>, atOnce?: boolean) => void;
   /** Which pod stands on which, the upper one first. */
   stack: (on: ReadonlyMap<string, string>) => void;
   /** The game takes a pod away, or brings it back: by crane where its node has one. */
@@ -72,10 +79,12 @@ export interface PodMotion {
 
 export function podMotion({
   cranes,
+  barges,
   shaft,
   nodeOf,
 }: {
   cranes: ReadonlyMap<string, Crane>;
+  barges: ReadonlyMap<string, Barge>;
   shaft: Mesh;
   /** The node a pod runs on; none while it waits for one. */
   nodeOf: (slug: string) => string | undefined;
@@ -84,6 +93,8 @@ export function podMotion({
   /** One lift a crane, by node. */
   const lifts = new Map<string, Lift>();
   let under: ReadonlyMap<string, string> = new Map();
+  /** The nodes with pods waiting. */
+  let called: ReadonlySet<string> = new Set();
   let last: number | undefined;
 
   const topOf = (slug: string) => [...under].find(([, lower]) => lower === slug)?.[0];
@@ -142,14 +153,14 @@ export function podMotion({
   };
 
   return {
-    add: (slug, body, size, { here, waiting }) => {
+    add: (slug, body, size, { here, barge }) => {
       pods.set(slug, {
         body,
         size,
         home: body.position.toArray(),
         turn: body.rotation.y,
         here,
-        waiting,
+        barge,
         raised: 0,
       });
       body.visible = here;
@@ -161,13 +172,23 @@ export function podMotion({
     move: (slug, to, turn) => {
       const pod = pods.get(slug);
       if (!pod) return;
-      const placed = pod.waiting && nodeOf(slug) !== undefined;
+      const placed = pod.barge !== undefined && nodeOf(slug) !== undefined;
       const from = pod.body.position.toArray();
+      const [was, wasTurned] = [pod.home, pod.turn];
       pod.home = to;
       pod.turn = turn;
-      pod.move = placed ? undefined : { from, up: pod.waiting ? 0 : MOVE.up };
-      pod.waiting &&= !placed;
-      if (placed) start(slug, pod, 'in');
+      pod.move = placed ? undefined : { from, up: pod.barge === undefined ? MOVE.up : 0 };
+      if (!placed || pod.barge === undefined) return;
+      const leaves = { from: was, turn: wasTurned, node: pod.barge, ms: LEAVE_MS.placed };
+      pod.barge = undefined;
+      start(slug, pod, 'in');
+      if (lifts.get(leaves.node)?.slug !== slug) return;
+      pod.leaves = leaves;
+      pod.body.visible = true;
+    },
+    moor: (nodes, atOnce = false) => {
+      called = nodes;
+      if (atOnce) for (const [node, barge] of barges) barge.call(nodes.has(node), true);
     },
     stack: (on) => {
       under = new Map(on);
@@ -179,9 +200,15 @@ export function podMotion({
       // On its way out it finishes a hop first: that's shorter than the hook's way to it.
       if (here) pod.move = undefined;
       start(slug, pod, here ? 'in' : 'out');
+      pod.leaves =
+        here || pod.barge === undefined
+          ? undefined
+          : { from: pod.home, turn: pod.turn, node: pod.barge, ms: LEAVE_MS.scaled };
+      if (pod.leaves) pod.body.visible = true;
     },
     step: (now, reduced, look) => {
-      const dt = last === undefined ? 0 : Math.min(0.05, (now - last) / 1000);
+      const passed = last === undefined ? 0 : now - last;
+      const dt = Math.min(0.05, passed / 1000);
       last = now;
       for (const [node, lift] of lifts) {
         lift.start ??= now;
@@ -194,6 +221,18 @@ export function podMotion({
         ]),
       );
       let moving = lifts.size > 0;
+      for (const pod of pods.values()) {
+        if (!pod.leaves) continue;
+        pod.leaves.start ??= now;
+        if (reduced || now - pod.leaves.start >= pod.leaves.ms) pod.leaves = undefined;
+        else moving = true;
+      }
+      // A barge goes down only once nothing stands on it.
+      const held = new Set([...pods.values()].map(({ leaves }) => leaves?.node));
+      for (const [node, barge] of barges) {
+        barge.call(called.has(node) || held.has(node));
+        if (barge.step(passed, reduced)) moving = true;
+      }
       const covered = new Set([...under].flatMap(([slug, lower]) => (pods.has(slug) ? [lower] : [])));
       let lightsUp = false;
       for (const [slug, pod] of pods) {
@@ -204,7 +243,7 @@ export function podMotion({
         const to = lift
           ? 0
           : podRise({
-              selected: selected && !pod.waiting,
+              selected: selected && pod.barge === undefined,
               // Past islands have no crane: nothing moves there.
               lit: lit && (node === undefined || cranes.has(node)),
               covered: covered.has(slug),
@@ -216,7 +255,8 @@ export function podMotion({
         const [x, y, z] = place(slug, pod);
         /** On its place, or on its hop there. */
         const stand = () => {
-          body.position.set(x, y + pod.raised, z);
+          const afloat = barges.get(pod.barge ?? '')?.y() ?? 0;
+          body.position.set(x, y + pod.raised + afloat, z);
           body.rotation.y = pod.turn;
           body.scale.setScalar(size);
           if (!pod.move) return;
@@ -254,6 +294,16 @@ export function podMotion({
         } else {
           stand();
           body.visible = pod.here;
+        }
+        if (pod.leaves?.start !== undefined) {
+          // On the deck, not around its middle.
+          const { from, turn: turned, node: at, ms, start: since } = pod.leaves;
+          const left = 1 - easeInOutCubic((now - since) / ms);
+          const deck = from[1] - size / 2 + (barges.get(at)?.y() ?? 0);
+          body.position.set(from[0], deck + (size * left) / 2, from[2]);
+          body.rotation.y = turned;
+          body.scale.setScalar(size * left);
+          body.visible = true;
         }
         if (selected && !lift && pod.here && pod.raised > SHAFT) {
           lightsUp = true;

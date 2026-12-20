@@ -26,6 +26,7 @@ import type { PodPhase } from '@/lib/content/cluster';
 import type { SceneLayout, Vec3 } from '@/lib/scene/layout';
 import { BARGE, CRANE, DECK } from '@/lib/scene/places';
 
+import { bargeKit, type Barge } from './barges';
 import { containerKit, type Smoke } from './containers';
 import { islandKit, type Island } from './islands';
 import { buildSea } from './sea';
@@ -82,8 +83,8 @@ export interface SceneObjects {
   /** Draws a pod (a game clone, #249) and adds it to `pods`; `removePod` takes one out again. */
   addPod: (pod: SceneLayout['pods'][number]) => Mesh;
   removePod: (slug: string) => void;
-  /** Where each live node's replicas wait for room (#306): hidden until one does. */
-  barges: Map<string, Group>;
+  /** Where each live node's replicas wait for room (#306): under the water until one does. */
+  barges: Map<string, Barge>;
   links: Line[];
   /** Points the camera must keep in view (platform corners, tops of things). */
   extent: Vec3[];
@@ -165,11 +166,10 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
   scene.add(cluster);
 
   const kit = islandKit(palette, shadows, own);
+  const moor = bargeKit(palette, sea.tide, own);
   const addBarge = (at: Vec3, angle: number) => {
-    const group = new Group();
-    group.position.set(...at);
-    group.rotation.y = angle;
-    group.add(kit.barge());
+    const barge = moor(at, angle, kit.barge());
+    const { group } = barge;
     cluster.add(group);
     for (const along of [-BARGE.width / 2, BARGE.width / 2]) {
       for (const across of [-BARGE.depth / 2, BARGE.depth / 2]) {
@@ -177,12 +177,12 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
         extent.push(corner.toArray());
       }
     }
-    return group;
+    return barge;
   };
 
   const [cx, , cz] = layout.controlPlane.position;
   const nodes = new Map<string, Group>();
-  const barges = new Map<string, Group>();
+  const barges = new Map<string, Barge>();
   const islands = new Map<string, Island>();
   const links: Line[] = [];
   layout.nodes.forEach((node, i) => {
@@ -191,11 +191,7 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     frame(node.position, node.radius, node.cordoned);
     islands.set(node.name, island);
     nodes.set(node.name, island.group);
-    if (node.barge) {
-      const barge = addBarge(node.barge.at, node.barge.angle);
-      barge.visible = false;
-      barges.set(node.name, barge);
-    }
+    if (node.barge) barges.set(node.name, addBarge(node.barge.at, node.barge.angle));
     if (!node.cordoned) {
       const points = [new Vector3(cx, LINK_Y, cz), new Vector3(node.kubelet[0], LINK_Y, node.kubelet[2])];
       const link = new Line(own(new BufferGeometry().setFromPoints(points)), material.link);
@@ -205,7 +201,9 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     }
   });
 
-  if (layout.pods.some((pod) => pod.node === undefined)) addBarge(layout.raft, 0);
+  if (layout.pods.some((pod) => pod.node === undefined)) {
+    addBarge(layout.raft, 0).call(true, true);
+  }
 
   const { controlPlane } = layout;
   const controlPlaneGroup = new Group();

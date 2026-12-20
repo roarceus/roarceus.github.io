@@ -432,7 +432,8 @@ state is an overlay on the content ([ADR 0011](adr/0011-game-state-overlay.md)),
   A node holds 12 pods; a replica that doesn't fit waits as `Pending`, and the oldest is placed when room frees.
   Seven stand on the ground (more when the node has more projects of its own) and the rest on top of them. My projects
   always stand on the ground, and no replica stands over an empty place.
-  Waiting replicas stand on their node's barge, at most 8, then a `+N pending` label.
+  Waiting replicas stand on their node's barge, at most 8, then a `+N pending` label. In 3D the barge comes up from
+  under the water for the first one and sinks after the last; with reduced motion it's there or gone at once.
   A replica can't be entered, and its panel is its pod's, without the game buttons.
 - **Badges:** unlock for exploring (first command, viewed all nodes, survived chaos, found an easter egg). Show "cluster explored: N%". Persist in `localStorage` (wrapped in try/catch). `delete badges --all` clears both; the next command then earns `first command` again.
 - **Easter eggs:** `sudo` (polite refusal), `rm -rf /` (admission webhook denies it), `vim` (the exit joke), `k9s`, `whoami`.

@@ -73,7 +73,7 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start. Accepted on 2026-12-15 (`audits/performance.md`, #265).
-- Tight budgets (Task 6): 3D scene 172376 of 173400, startup 107338 of 110628 (island 37473 of 40048), game 3728 of 4022. Past 180000 scene bytes, stop and ask.
+- Tight budgets (Task 6): 3D scene 173591 of 174615, startup 107338 of 110628 (island 37473 of 40048), game 3728 of 4022. Past 180000 scene bytes, stop and ask.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.
 - Not tested: Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`).
@@ -89,7 +89,6 @@ only what applies everywhere goes below.
 - Mumbai's two award markers sit on its node's back edge; on the 2D maps their triangles cross the outline.
 - Badges (#228): two open tabs keep the last tab's write (each reads storage once); a streamed `logs -f`
   shows the unlock line before its lines finish. Both accepted for now.
-- Concept gap (#244): once `delete pod`'s final lines print, the terminal shows them without the
-  `$ kubectl delete pod` line above, which the concept keeps.
+- Concept gap (#244): `delete pod`'s final lines print without the `$ kubectl delete pod` line above them.
 - PR previews serve only the root `404.html`. Scorecard: 8 expected findings. Once, a `?run=describe node` link
   on a preview didn't open the view (typing worked); not investigated.
