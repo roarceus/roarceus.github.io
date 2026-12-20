@@ -1211,6 +1211,14 @@ test.describe('3D scene loader @dashboard', () => {
   });
 
   test.describe('the pod room (#191)', () => {
+    // Not a session's first page, so the boot doesn't play: on CI's software WebGL its frames held a command back for
+    // 2 s, and stepping inside then took up to 5.7 s (#308). The boot has its own tests.
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript(() => {
+        sessionStorage.setItem('boot-seen', '1');
+      });
+    });
+
     const roomOf = (page: Page) => page.evaluate(() => window.__scene3d?.room?.());
     const labels = (page: Page) => page.locator('[data-scene-labels] [data-label]:not([data-hidden])');
     /** Where the room's view stands: the concept's 0, 10, 15, back from its target by the free height. */
