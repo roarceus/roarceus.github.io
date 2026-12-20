@@ -264,11 +264,10 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 - The 2D map has its own places for the barges and lets the past islands' depth count less on a wide screen
   (`lib/scene/flat.ts`), so it draws as big as before. It starts under the header.
 - The home view is centered exactly now: the lower camera made the old shortcut up to 10% off.
-- Piers are in the layout but not drawn: Task 5 draws them with the shores.
 
 ### Task 5: Islands, sea, and dusk (#307)
 
-**Status:** in review since 2026-12-19. Task 4 is merged as PR #324.
+**Status:** merged on 2026-12-19 as PR #325.
 
 **Decided with the go (2026-12-19):**
 
@@ -312,8 +311,9 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
   recolored), `beat`, `rest`, and `inside` (the floor of a pod's room in place of the sea).
 - The sea makes a frame in software (CI, a computer without a GPU) nearly twice as slow as before. Two boot tests that
   depended on the runner's speed flaked in CI, so the tests changed and the sea stays as approved.
-- Then CI's first two WebKit tests missed their 5 s: a fresh runner compiles every shader for its first 3D page. CI now
-  draws the scene once before the tests (`tests/support/warm-up.ts`).
+- Then CI's first two WebKit tests missed their 5 s: they opened the runner's first 3D page together, and it took 8 s.
+  Alone it takes 1.2 to 2.1 s. Shader compiling may be why, which is a guess, not proven. CI now draws the scene once
+  before the tests (`tests/support/warm-up.ts`).
 - The heartbeats and the sea run on a second clock, so nothing idle ever counts as motion.
 - The loop's `onTick` feeds the slow computer and sharpness checks every browser tick. After a frame over 50 ms, idle
   motion waits four times as long as it took: in software rendering the sea took all the time there was, and an e2e
@@ -327,7 +327,16 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 
 ### Task 6: Containers and cranes (#308)
 
-Split at about 500 lines: the containers first, then the cranes.
+**Status:** in progress since 2026-12-19.
+
+**Decided with the go (2026-12-19):**
+
+- Deleting a container with one on top: the top one hops aside while the crane works and lands on the ground, then
+  hops back up once the new one is down. Straight down and up, the two would pass through each other.
+- `rollout restart` takes the pod and its replicas one at a time, since an island has one crane.
+- A replica from the barge leaves it and comes up by the pier, as in the concept: the jib can't reach the barge.
+- The crane stays where its last lift ended, hook up, as in the concept. It doesn't go back to park.
+- Failing containers smoke instead of shaking, and matched ones rise without bobbing (the gap audit).
 
 **Files:** create `src/lib/scene/crane.ts` and its test, `scene3d/containers.ts`, `cranes.ts`; modify `adapter.ts`,
 `build.ts`, `src/lib/game/steps.ts` (lift times).
@@ -336,12 +345,12 @@ Split at about 500 lines: the containers first, then the cranes.
 
 - `LIFT_MS = { out: number; in: number }`: the sums of the concept's crane legs. `steps.ts` waits for them in place of
   `SHRINK_MS` and its grow wait.
-- `cranePath(dir: 'in' | 'out', crane: { x: number; z: number }, yard: Vec3, slot: Vec3): CraneKey[]` and
+- `cranePath(dir: 'in' | 'out', from: CraneKey, yard: CranePose, slot: CranePose): CraneKey[]` and
   `craneAt(path: CraneKey[], ms: number): { angle: number; reach: number; height: number; carrying: boolean }`.
 - `restHeight(slot: number, occupied: ReadonlySet<number>, ground: number): number`: the second level when the place
   under it is taken, else the ground.
 
-- [ ] **Step 1: failing crane tests:** the path starts and ends parked, never swings the long way round, and holds the
+- [ ] **Step 1: failing crane tests:** the path starts where the hook is and ends with it up, never swings the long way round, and holds the
       container from the first touch to the place; `craneAt` at the end of each leg matches its key.
 - [ ] **Step 2: failing tests for stacks** (Review Focus 2): while the ground pod under slot 8 is out, slot 8 rests on
       the ground; as the new pod lands it goes back up; two deletes on one island run one after the other; a scale
