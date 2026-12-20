@@ -379,8 +379,8 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
   jumped from the pier to its empty place (found in review).
 - A matched container on a past island lights up but stays down: past islands have no crane, so nothing moves there.
 - Smoke is idle motion: all of it is one draw, it stops with `Pause motion` and reduced motion, and stays visible then.
-- The scene grew from 168645 to 172290 bytes. At home it draws 71 calls and about 40,700 triangles (limits 140 and
-  80,000); with twelve containers on an island and two on the barge, 84 calls.
+- The scene grew from 168645 to 172376 bytes. At home it draws 72 calls and about 41,000 triangles (limits 140 and
+  80,000); with twelve containers on an island and two on the barge, 82 calls.
 
 ### Task 7: The lighthouse island (#309)
 
