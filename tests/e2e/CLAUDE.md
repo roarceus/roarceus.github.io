@@ -89,8 +89,9 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
 - A glide takes 900 ms, so catch it from inside the page, not by polling (`transitions.spec.ts`, mid-glide).
 - A pager's page count comes a moment after its view: no count yet isn't "one page" (`toLastPage`).
 - A selection cuts or glides the camera, then the opening card slides the picture: read `screen()` again each try.
-- While the boot plays in software WebGL, a command waits about 10 frames before it runs (2 s on a slow runner). A test
-  that isn't about the boot and times what a command does sets `boot-seen` first, as the pod room's tests do (#308).
+- A step that takes a number of frames isn't timed in seconds: stepping into a pod takes 13 to 22 frames anywhere, but
+  a slow runner draws three a second (`inRoom`, #308). Don't skip the boot to save time there: its first frames are
+  what makes a slow scene draw fewer pixels, and without them the step took up to 11 s.
 - Reproduce a CI-only flake on CI: a temporary workflow that repeats the test with `--retries=0 --repeat-each=N` (#234).
 - CI keeps a trace of every failed first try, flaky tests included: download `playwright-report-<engine>` (or
   `playwright-report-dashboard-<part>`) from the run and open its `trace.zip` with

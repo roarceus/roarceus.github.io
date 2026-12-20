@@ -1211,15 +1211,27 @@ test.describe('3D scene loader @dashboard', () => {
   });
 
   test.describe('the pod room (#191)', () => {
-    // Not a session's first page, so the boot doesn't play: on CI's software WebGL its frames held a command back for
-    // 2 s, and stepping inside then took up to 5.7 s (#308). The boot has its own tests.
-    test.beforeEach(async ({ page }) => {
-      await page.addInitScript(() => {
-        sessionStorage.setItem('boot-seen', '1');
-      });
-    });
-
     const roomOf = (page: Page) => page.evaluate(() => window.__scene3d?.room?.());
+    /**
+     * Waits until the scene is inside `slug`: 5 s, or 40 drawn frames where those take longer. Stepping inside from
+     * a page still booting takes 13 to 22 frames on any computer, and on a slow CI runner up to 5.9 s (#308).
+     */
+    const inRoom = async (page: Page, slug: string) => {
+      const from = await page.evaluate(() => ({
+        frame: window.__scene3d?.frames?.().drawn ?? 0,
+        time: performance.now(),
+      }));
+      const end = await page.waitForFunction(
+        ({ slug, from }) => {
+          if (window.__scene3d?.room?.() === slug) return 'inside';
+          const frames = (window.__scene3d?.frames?.().drawn ?? 0) - from.frame;
+          return performance.now() - from.time > 5000 && frames > 40 && 'still outside';
+        },
+        { slug, from },
+        { polling: 100, timeout: 20_000 },
+      );
+      expect(await end.jsonValue(), `stepping into ${slug}`).toBe('inside');
+    };
     const labels = (page: Page) => page.locator('[data-scene-labels] [data-label]:not([data-hidden])');
     /** Where the room's view stands: the concept's 0, 10, 15, back from its target by the free height. */
     const roomPosition = async (page: Page) => {
@@ -1243,7 +1255,7 @@ test.describe('3D scene loader @dashboard', () => {
       await run(page, 'kubectl describe pod asktrace');
       await stage.getByRole('button', { name: 'Step inside asktrace' }).click();
       await expect(echo(page, 'kubectl exec -it asktrace -- sh')).toHaveCount(1);
-      await expect.poll(() => roomOf(page)).toBe('asktrace');
+      await inRoom(page, 'asktrace');
       await arrived(page);
       const camera = await cameraOf(page);
       expect(camera.position.map((n) => Math.round(n * 10) / 10)).toEqual(await roomPosition(page));
@@ -1305,7 +1317,7 @@ test.describe('3D scene loader @dashboard', () => {
       page.getByRole('navigation', { name: 'Where you are' }).getByRole('button', { name });
     const enterRoom = async (page: Page) => {
       await run(page, 'kubectl exec -it asktrace -- sh');
-      await expect.poll(() => roomOf(page)).toBe('asktrace');
+      await inRoom(page, 'asktrace');
       await arrived(page);
     };
 
@@ -1334,7 +1346,7 @@ test.describe('3D scene loader @dashboard', () => {
       const pod = await screenOf(page, 'pod:huskyhub');
       await page.mouse.dblclick(pod.x, pod.y);
       await expect(echo(page, 'kubectl exec -it huskyhub -- sh')).toHaveCount(1);
-      await expect.poll(() => roomOf(page)).toBe('huskyhub');
+      await inRoom(page, 'huskyhub');
       await run(page, 'exit');
       await expect.poll(() => roomOf(page)).toBeUndefined();
       // A control plane component is no project pod: it's described. (The first click moves the camera, so the
@@ -1422,7 +1434,7 @@ test.describe('3D scene loader @dashboard', () => {
       await drawn(page);
       await countMotion(page);
       await run(page, 'kubectl exec -it asktrace -- sh');
-      await expect.poll(() => roomOf(page)).toBe('asktrace');
+      await inRoom(page, 'asktrace');
       expect((await cameraOf(page)).position.map((n) => Math.round(n * 10) / 10)).toEqual(
         await roomPosition(page),
       );
@@ -1440,7 +1452,7 @@ test.describe('3D scene loader @dashboard', () => {
     }) => {
       await drawn(page);
       await run(page, 'kubectl exec -it asktrace -- sh');
-      await expect.poll(() => roomOf(page)).toBe('asktrace');
+      await inRoom(page, 'asktrace');
       await page
         .getByRole('navigation', { name: 'Where you are' })
         .getByRole('button', { name: 'northeastern' })
@@ -1448,7 +1460,7 @@ test.describe('3D scene loader @dashboard', () => {
       await expect.poll(() => roomOf(page)).toBeUndefined();
       await expect.poll(async () => (await sceneState(page))?.selected).toBe('node:northeastern');
       await run(page, 'kubectl exec -it safehaven -- sh');
-      await expect.poll(() => roomOf(page)).toBe('safehaven');
+      await inRoom(page, 'safehaven');
       // Any other command, a typo included, keeps the room (#259); exit leaves.
       await run(page, 'kubectl get nodes');
       await run(page, 'kubectl gte pods');
@@ -1485,7 +1497,7 @@ test.describe('3D scene loader @dashboard', () => {
       });
       await drawn(page, { width: 320, height: 568 }, './?run=kubectl+describe+pod+asktrace');
       await details(page).getByRole('link', { name: 'Step inside', exact: true }).press('Enter');
-      await expect.poll(() => roomOf(page)).toBe('asktrace');
+      await inRoom(page, 'asktrace');
       for (const key of ['room:configmap', 'room:secret', 'room:service', 'room:events']) {
         await details(page).getByRole('button', { name: 'Close' }).press('Enter');
         await expect(details(page)).toBeHidden();
@@ -1546,7 +1558,7 @@ test.describe('3D scene loader @dashboard', () => {
         const pod = await screenOf(page, 'pod:neu-grade-calculator');
         await page.mouse.click(pod.x, pod.y);
         await details(page).getByRole('link', { name: 'Step inside', exact: true }).press('Enter');
-        await expect.poll(() => roomOf(page)).toBe('neu-grade-calculator');
+        await inRoom(page, 'neu-grade-calculator');
         const leave = page.getByRole('button', { name: 'Leave pod/neu-grade-calculator' });
         const clear = async () => {
           const box = await leave.boundingBox();
@@ -1584,7 +1596,7 @@ test.describe('3D scene loader @dashboard', () => {
       });
       expect(hit).toBeGreaterThanOrEqual(MIN_TARGET);
       await step.press('Enter');
-      await expect.poll(() => roomOf(page)).toBe('asktrace');
+      await inRoom(page, 'asktrace');
       // From the keyboard, focus goes on to the room's object list as the button goes.
       await expect(
         page.getByRole('toolbar', { name: 'Scene objects' }).getByRole('button').first(),
