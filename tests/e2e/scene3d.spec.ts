@@ -1404,7 +1404,8 @@ test.describe('3D scene loader @dashboard', () => {
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       await drawn(page);
       const home = await homeBesideCards(page);
-      // The moment the crumbs show, while the camera still flies in: a Playwright click can come after it.
+      // On the first frame after the crumbs show: the flight only starts there, so it can't be over however slow the
+      // frames are. A Playwright click can come after it, and so could a timer (#308).
       const pressed = page.evaluate(
         () =>
           new Promise<boolean>((resolve) => {
@@ -1413,11 +1414,11 @@ test.describe('3D scene loader @dashboard', () => {
             new MutationObserver((_, observer) => {
               if (crumbs.hidden) return;
               observer.disconnect();
-              setTimeout(() => {
+              requestAnimationFrame(() => {
                 const gliding = window.__scene3d?.gliding?.() === true;
                 crumbs.querySelector<HTMLElement>('[data-leave]')?.click();
                 resolve(gliding);
-              }, 100);
+              });
             }).observe(crumbs, { attributes: true });
           }),
       );
