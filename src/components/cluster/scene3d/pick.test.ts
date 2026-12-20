@@ -154,6 +154,13 @@ describe('startPicking', () => {
     expect(onPick.mock.calls[0]?.[0]).toBe('pod:asktrace');
   });
 
+  it('lets a click through a pod the crane took away (#308)', () => {
+    const { surface, onPick, pod } = setup();
+    pod.visible = false;
+    click(surface, [60, 70]);
+    expect(onPick.mock.calls[0]?.[0]).toBeUndefined();
+  });
+
   it('ignores other buttons and a pointer up without a pointer down', () => {
     const { surface, onPick } = setup();
     surface.dispatchEvent(pointer('pointerdown', 60, 70, 2));

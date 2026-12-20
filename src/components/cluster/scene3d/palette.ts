@@ -19,7 +19,9 @@ export const TOKENS = {
   failed: 'status-failed',
   gold: 'scene-gold',
   goldGlow: 'scene-gold-glow',
-  podEdge: 'scene-pod-edge',
+  pastPod: 'scene-past-pod',
+  smoke: 'scene-smoke',
+  smokeGlow: 'scene-smoke-glow',
   packet: 'scene-packet',
   heartbeat: 'scene-heartbeat',
   /** A pod the skill filter matches. */

@@ -132,7 +132,6 @@
   --scene-gold: #ebcb6d;
   --scene-gold-glow: #2a1e00;
   --scene-cordoned-edge: #8a6a2a;
-  --scene-pod-edge: #07131b;
   /* Dusk (#307): the light, the haze the sea fades into, the sky from its top to the sunset, and the sea. */
   --scene-light-sky: #a6d6e2;
   --scene-light-sea: #12303a;
@@ -166,6 +165,7 @@
   --scene-past-yard-rim: #66736f;
   --scene-past-mark: #55625f;
   --scene-past-boulder: #59666a;
+  --scene-past-pod: #5b6d72;
   --scene-buoy: #e8a23a;
   /* The harbor's works: cranes, piers, lamps, the kubelets' huts and lights, and barges. */
   --scene-crane: #f2a93e;
@@ -181,6 +181,9 @@
   --scene-hut-light: #62f58a;
   --scene-barge: #3c5964;
   --scene-barge-deck: #8b9ea4;
+  /* A failing container. */
+  --scene-smoke: #a9b4b8;
+  --scene-smoke-glow: #ff4a3d;
   --scene-packet: #9fdcff;
   --scene-heartbeat: #3f6e52;
   --scene-lit: #1d7a5c;

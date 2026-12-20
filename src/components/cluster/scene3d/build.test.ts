@@ -109,20 +109,19 @@ describe('buildScene', () => {
     expect(objects.nodes.get('oldco')?.position.toArray()).toEqual([-18, 0, 0]);
   });
 
-  it('colors pods by phase and fades the ones on cordoned nodes', () => {
+  it('colors pods by phase, and grayer on a past island', () => {
     const { pods } = buildScene(layout, 'high', palette);
     const api = standard(pod(pods, 'api'));
     const thesis = standard(pod(pods, 'thesis'));
     expect(api.color.getHex()).toBe(hex(palette.running));
     expect(api.opacity).toBe(1);
-    expect(thesis.color.getHex()).toBe(hex(palette.completed));
-    expect(thesis.opacity).toBeLessThan(1);
-    expect(thesis.transparent).toBe(true);
+    expect(thesis.color.getHex()).not.toBe(hex(palette.completed));
+    expect(thesis.opacity).toBe(1);
     expect(pods.get('thesis')?.scale.x).toBe(0.8);
     expect(standard(pod(pods, 'next')).color.getHex()).toBe(hex(palette.pending));
   });
 
-  it("gives the game's phases the status colors, shared per phase and fade (#238)", () => {
+  it("gives the game's phases the status colors, shared per phase (#238)", () => {
     const { podMaterial } = buildScene(layout, 'high', palette);
     const material = (phase: PodPhase, faded = false) => podMaterial(phase, faded);
     const color = (phase: PodPhase) => material(phase).color.getHex();
@@ -130,9 +129,7 @@ describe('buildScene', () => {
     expect(color('Terminating')).toBe(hex(palette.failed));
     expect(color('ContainerCreating')).toBe(hex(palette.pending));
     expect(podMaterial('Terminating', false)).toBe(podMaterial('CrashLoopBackOff', false));
-    // As on the 2D map (#264): a finished pod on a cordoned node steps back, a failing one shows in full.
-    expect(material('Completed', true).opacity).toBe(0.6);
-    expect(material('CrashLoopBackOff', true).opacity).toBe(1);
+    expect(material('Completed', true)).not.toBe(material('Completed'));
   });
 
   it('draws a clone (#249) on the shared pod looks, and takes it out again', () => {
@@ -163,7 +160,7 @@ describe('buildScene', () => {
     expect([deck.min.y, deck.max.y]).toEqual([expect.closeTo(0), expect.closeTo(2.2)]);
   });
 
-  it('draws an island in one mesh, and picking any part of it gives its node (#307)', () => {
+  it('gives its node when any part of an island is picked, its crane too (#307)', () => {
     const objects = buildScene(layout, 'high', palette);
     const keys = pickable(objects);
     objects.scene.updateMatrixWorld(true);
@@ -183,7 +180,8 @@ describe('buildScene', () => {
       reach * Math.cos(angle) - x * Math.sin(angle),
     ];
     for (const [x = 0, z = 0] of [
-      // The crane's mast, the shore behind, the hut, and the end of the pier.
+      // The jib, the crane's mast, the shore behind, the hut, and the end of the pier.
+      [8 - 0.8 * r + 12, -0.34 * r],
       [8 - 0.8 * r, -0.34 * r],
       [8, -1.2 * r],
       out(r * 1.06, 3),

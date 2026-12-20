@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createClock, easeOutCubic, podBobs, podOffset } from './motion';
+import { createClock, easeInOutCubic, easeOutCubic, podRise } from './motion';
 
 describe('easeOutCubic', () => {
   it("starts fast and settles slowly, as the concept's glide", () => {
@@ -8,36 +8,24 @@ describe('easeOutCubic', () => {
   });
 });
 
-describe('podOffset', () => {
-  const still = { selected: false, hovered: false, lit: false, covered: false };
-
-  it('lifts a selected pod 1.5 and a hovered one 0.5', () => {
-    const at = { now: 0, y: 0, reduced: false };
-    expect(podOffset(still, at)).toBe(0);
-    expect(podOffset({ ...still, selected: true }, at)).toBe(1.5);
-    expect(podOffset({ ...still, hovered: true }, at)).toBe(0.5);
-    expect(podOffset({ ...still, selected: true, hovered: true }, at)).toBe(2);
+describe('easeInOutCubic', () => {
+  it('starts and ends slowly', () => {
+    expect([0, 0.25, 0.5, 0.75, 1].map(easeInOutCubic)).toEqual([0, 0.0625, 0.5, 0.9375, 1]);
   });
+});
 
-  it('bobs the pods a filter matches', () => {
-    const lit = Array.from({ length: 80 }, (_, i) =>
-      podOffset({ ...still, lit: true }, { now: i * 50, y: 3.36, reduced: false }),
-    );
-    expect(Math.min(...lit)).toBeCloseTo(0.5, 1);
-    expect(Math.max(...lit)).toBeCloseTo(0.9, 1);
-    expect([podBobs({ ...still, lit: true }), podBobs(still)]).toEqual([true, false]);
+describe('podRise', () => {
+  const still = { selected: false, lit: false, covered: false };
+
+  it('raises the selected pod most, then the ones a filter matches', () => {
+    expect(podRise(still)).toBe(0);
+    expect(podRise({ ...still, lit: true })).toBe(0.7);
+    expect(podRise({ ...still, selected: true })).toBe(1.5);
+    expect(podRise({ ...still, selected: true, lit: true })).toBe(1.5);
   });
 
   it('keeps a pod with one on top where it is, whatever happens to it (#306)', () => {
-    const all = { selected: true, hovered: true, lit: true, covered: true };
-    expect(podOffset(all, { now: 450, y: 3.36, reduced: false })).toBe(0);
-    expect(podBobs(all)).toBe(false);
-  });
-
-  it('keeps the lifts but never bobs under reduced motion', () => {
-    const at = { now: 450, y: 3.36, reduced: true };
-    expect(podOffset({ ...still, lit: true }, at)).toBe(0);
-    expect(podOffset({ ...still, selected: true }, at)).toBe(1.5);
+    expect(podRise({ selected: true, lit: true, covered: true })).toBe(0);
   });
 });
 
