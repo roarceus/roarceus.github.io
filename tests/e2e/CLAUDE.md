@@ -1,6 +1,7 @@
 # E2e conventions
 
-- Local runs: `--workers=2` in the background, Chromium and WebKit (Firefox runs in CI). Read CI
+- Local runs: `--workers=2` (3 at most) in the background: a full run in two browsers with more ran this computer out
+  of memory, and 39 tests failed (#308). Run Chromium and WebKit (Firefox runs in CI). Read CI
   annotations for retries before calling a PR green.
 - `@dashboard` needs the fixtures build, `PUBLIC_ENABLED_FLAGS=fixtures` (`pnpm check` rebuilds
   without it). The game ships in production since the Stage 6 sign-off, so both builds show the
@@ -44,6 +45,8 @@
 
 ## Browser and tool quirks
 
+- The Claude app's browser pane runs no animation frames while hidden (#189), and logs "Page already revealed" on page
+  changes.
 - Playwright's Firefox failed here with `spawn UNKNOWN` only because the Claude app installed it: the app keeps its own
   copy of `%LOCALAPPDATA%`, which Windows' loader can't see. Copy `ms-playwright/firefox-*/firefox` to
   `node_modules/.cache/` and pass its `firefox.exe` as `executablePath`: it runs, with the GPU and WebGL2 (#266).

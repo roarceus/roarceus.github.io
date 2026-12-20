@@ -327,7 +327,7 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 
 ### Task 6: Containers and cranes (#308)
 
-**Status:** in progress since 2026-12-19.
+**Status:** merged on 2026-12-20 (PR #326).
 
 **Decided with the go (2026-12-19):**
 
@@ -405,6 +405,19 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
   80,000); with twelve containers on an island and two on the barge, 82 calls.
 
 ### Task 7: The lighthouse island (#309)
+
+**Status:** in progress since 2026-12-20.
+
+**Decided with the go (2026-12-20):**
+
+- At the home view on a 375x812 phone the lighthouse island is 94 by 60 pixels, its parts 21 pixels wide, and a flag 13. So a part or flag picks within 24 pixels of what's drawn, on screen, when nothing drawn is under the pointer
+  (`pick.ts`). Invisible boxes in the scene would swallow their neighbors once the camera comes close.
+- The certificates' flags stand on the lighthouse island's front left and front right corners, not side by side at the
+  front right as in the concept: there they were 28 pixels apart at 1280x800, and over the scheduler.
+- An award's flag starts at the concept's angle and moves to the nearest clear spot on its island's rim, away from the
+  pier, the hut, the crane, the trees, and the ground places. A second one on the same island goes to the other side.
+  At the concept's angle the star award stood on Capgemini's pier (ADR 0014, rule 11 swapped the islands).
+- A click on the lighthouse island's ground runs `describe node control-plane`, as in the concept.
 
 **Files:** create `scene3d/control-plane.ts`, `flags.ts`; modify `build.ts`, `layout.ts` (part and flag places),
 `labels.ts`, `palette.ts`, `tokens.css`.
