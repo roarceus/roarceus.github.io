@@ -1,0 +1,1 @@
+var e={out:1760,in:1750};export{e as t};
