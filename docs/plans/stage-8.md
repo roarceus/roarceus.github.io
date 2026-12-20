@@ -350,19 +350,37 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 - `restHeight(slot: number, occupied: ReadonlySet<number>, ground: number): number`: the second level when the place
   under it is taken, else the ground.
 
-- [ ] **Step 1: failing crane tests:** the path starts where the hook is and ends with it up, never swings the long way round, and holds the
+- [x] **Step 1: failing crane tests:** the path starts where the hook is and ends with it up, never swings the long way round, and holds the
       container from the first touch to the place; `craneAt` at the end of each leg matches its key.
-- [ ] **Step 2: failing tests for stacks** (Review Focus 2): while the ground pod under slot 8 is out, slot 8 rests on
+- [x] **Step 2: failing tests for stacks** (Review Focus 2): while the ground pod under slot 8 is out, slot 8 rests on
       the ground; as the new pod lands it goes back up; two deletes on one island run one after the other; a scale
       during a delete ends with every container on its place.
-- [ ] **Step 3: containers:** status colors from the tokens, yellow while creating, gray-blue when completed, red with
+- [x] **Step 3: containers:** status colors from the tokens, yellow while creating, gray-blue when completed, red with
       smoke in CrashLoopBackOff; faded on cordoned islands; the filter dims the rest to 14%. Selected: the orange edge,
       and a lift of 1.5 only when nothing is on it. Names on hover, focus, and selection, so color is never alone.
-- [ ] **Step 4: cranes carry** on `delete`, `rollout restart`, `scale`, Self-heal, and from the barge. An interrupted
+- [x] **Step 4: cranes carry** on `delete`, `rollout restart`, `scale`, Self-heal, and from the barge. An interrupted
       lift lands at once. Cordoned islands have no crane, and their pods can't be changed, as today.
-- [ ] **Step 5: e2e:** `game` and `scene3d` pass with the new times; the terminal's line and the container's phase
+- [x] **Step 5: e2e:** `game` and `scene3d` pass with the new times; the terminal's line and the container's phase
       agree; reduced motion ends in the same state.
 - [ ] **Step 6:** budgets, SPEC §7 and §8, `pnpm check`, commit, open the PR.
+
+**As built (2026-12-19):**
+
+- `scene3d/pod-motion.ts` (new) says where every container is, frame by frame, from its place in the layout and what
+  the game says is there. A lift only plays on top of that, so whatever cuts one short (reduced motion, another lift on
+  the island, a removed pod, a rebuilt scene), every container ends on its place.
+- No `restHeight`: the hop (`hopAside`) and the layout's stacks say the same.
+- `LIFT_MS` has its own file, `lib/scene/lift.ts`: read from `crane.ts`, it put the islands' tables in the game chunk
+  (5077 bytes, now 3728 of 4022).
+- The furthest places are past the end of the jib (13.6), so a container swings the last bit out as it goes down.
+- A focused or hovered container gets an outline and no longer rises, as in the concept.
+- The last replica on a barge goes with it the moment its lift starts, so it never stands on open water.
+- A clone scaled away leaves the game a moment before the scene, so the adapter must not bring it back: the crane
+  jumped from the pier to its empty place (found in review).
+- A matched container on a past island lights up but stays down: past islands have no crane, so nothing moves there.
+- Smoke is idle motion: all of it is one draw, it stops with `Pause motion` and reduced motion, and stays visible then.
+- The scene grew from 168645 to 172290 bytes. At home it draws 71 calls and about 40,700 triangles (limits 140 and
+  80,000); with twelve containers on an island and two on the barge, 84 calls.
 
 ### Task 7: The lighthouse island (#309)
 

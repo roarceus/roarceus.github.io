@@ -73,19 +73,18 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start. Accepted on 2026-12-15 (`audits/performance.md`, #265).
-- Tight budgets (Task 5): 3D scene 168645 of 169669, startup 107306 of 110628 (island 37441 of 40048). Past 180000
-  scene bytes, stop and ask.
+- Tight budgets (Task 6): 3D scene 172290 of 173314, startup 107338 of 110628 (island 37473 of 40048), game 3728 of 4022. Past 180000 scene bytes, stop and ask.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.
 - Not tested: Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`).
-- Until Task 10: the boot's watch prints into the folded terminal. The 3D scene chunk has 1 KB of
-  budget left (#306): each scene task raises it to what it measures plus 1 KB, with the reason.
+- Until Task 10: the boot's watch prints into the folded terminal. Each scene task raises the 3D scene chunk's
+  budget to what it measures plus 1 KB, with the reason.
 - The dashboard's page view waits for the terminal island (`client:idle`), so a visit that leaves `/`
   before it hydrates isn't counted (#231, accepted).
 - Dependabot reports 7 alerts on main (2026-12-10), not triaged yet. Alert 2 (critical, dev only) is
   cross-spawn; Renovate's #138 fixes it.
-- Pods under 24px on the 2D map at 1024x700 and on phones (WCAG 2.5.8 exception). The pods (Task 6) and the
-  control plane (Task 7) keep their old shapes, scaled up, until then.
+- Pods under 24px on the 2D map at 1024x700 and on phones (WCAG 2.5.8 exception). The
+  control plane keeps its old shapes, scaled up, until Task 7.
 - Software-WebGL phones keep the 2D map, and CI has no GPU: 3D speed on a real phone is unmeasured.
 - Mumbai's two award markers sit on its node's back edge; on the 2D maps their triangles cross the outline.
 - Badges (#228): two open tabs keep the last tab's write (each reads storage once); a streamed `logs -f`

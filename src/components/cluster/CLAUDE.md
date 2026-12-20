@@ -3,7 +3,7 @@
 - 3D clones (#249): Scene3D follows `$liveSnapshot`, places clones with `cloneSlots` (kept in a
   module-level map, so a rebuild keeps their slots) and `withClones` (`layout.ts`), and adds or removes
   their meshes (`addPod`, `removePod`), pick targets, labels, and object list rows; the adapter's `add`
-  gives a clone its pod's node, skills, and size and grows it from 0. `__scene3d.screen('pod:<clone>')`
+  gives a clone its pod's node, skills, and size, and a crane brings it. `__scene3d.screen('pod:<clone>')`
   is null until it's drawn. The phone window pages the pod row, so its hit areas are checked at 1280.
 - **Places (#306):** `places.ts` has the islands' tables, filled in order of recency: to move a job, change the order
   of the places, never name a node. One unit is the concept's; the control plane's first shapes are scaled up until Task 7.
@@ -20,17 +20,23 @@
 - **Colors (#307):** ACES tone mapping changes every lit color, so compare with the concept on screen, not by hex. The
   sky skips it.
 - **Two levels (#306):** `cloneSlots` fills the ground first and keeps nothing over an empty place; `stacks` says who
-  stands on whom. In 3D the adapter sinks an upper pod as the lower one shrinks (`link.stack`), and a covered pod never
-  lifts; in 2D `data-top` and `--under` do the same. The 2D map appends upper and waiting clones after every other
+  stands on whom. In 3D an upper pod hops to the ground while a crane has the lower one (`link.stack`), and a covered pod
+  never rises; in 2D `data-top` and `--under` do the same. The 2D map appends upper and waiting clones after every other
   pod, so they paint over them: don't sort them.
 - **Barges (#306):** one per live node, always in the layout, shown only while something waits (`objects.barges`,
   `data-barge`'s `data-open`). The raft is for projects with no node, none today.
 - **The 2D map's spots** come from `lib/scene/flat.ts`, not from the 3D ones: islands tilt, what's on them doesn't.
 - Picking caches its targets until `targets()` returns a new map: replace `clusterKeys`, never change it
   in place (a hover before `scale` left clones unclickable). The object list's Tab stop is kept by key.
-- `__scene3d.state().rocking` lists pods the
-  crash shake tilts. The scene's floating pod
-  labels read the game's phase too (#244).
+- **Cranes (#308):** `pod-motion.ts` alone moves pods. It works out each one's place from the layout and what the game
+  says is there, every frame, and a lift only plays on top: never store a pod's position anywhere else, or an
+  interrupted lift leaves it there. One lift per island; a new one lands the one before. A taken pod stays in the scene,
+  hidden, on its place, so its label stays; picking skips it. The camera goes to a pod's place (`podPlace`), not to its
+  mesh. `lib/scene/lift.ts` has the times, which the game's steps wait for.
+- **Containers (#308):** one shape in grays times a material per phase. The focus outline is a child of the mesh, hidden
+  at rest. Smoke is one `InstancedMesh` and idle motion, so it runs after `link.step` and casts no shadow.
+- `__scene3d.state()` has `smoking` (failing pods) and `lifting` (`out:asktrace`). The scene's floating pod labels read
+  the game's phase too (#244).
 - The boot shrinks every object to 0 before the adapter connects, so the adapter takes pod sizes from
   the layout (`podSizes`), never from the meshes (#242: pods vanished on a click after the boot).
 - Low fps (#235): the loop draws nothing while the tab is hidden, so in a draw `document.hidden` is always
