@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SNAPSHOT } from '@/lib/commands/fixtures';
+import { LIFT_MS } from '@/lib/scene/lift';
 
 import { $game, resetGame } from './game';
 import { $panel } from './panel';
@@ -15,6 +16,8 @@ const texts = (index: number) => {
   const result = entries().at(index)?.result;
   return result?.kind === 'lines' ? result.lines.map((line) => line.text) : [];
 };
+/** The crane sets a pod down, then a pause before it's Running (`steps.ts`). */
+const BACK_MS = LIFT_MS.in + 350;
 const phase = () => $game.get().pods.asktrace?.phase;
 
 beforeEach(() => {
@@ -46,7 +49,7 @@ describe('delete pod (#152)', () => {
     expect($game.get().pods.asktrace?.size).toBe(1);
     expect(entries()).toHaveLength(1);
 
-    await vi.advanceTimersByTimeAsync(900);
+    await vi.advanceTimersByTimeAsync(BACK_MS);
     expect(phase()).toBe('Running');
     expect(entries()).toHaveLength(2);
     expect(entries()[1]).toMatchObject({ input: '', source: 'game' });
@@ -82,9 +85,9 @@ describe('delete pod (#152)', () => {
     await runCommand('delete pod asktrace', 'input');
     const second = runCommand('delete pod deployment-gating-bot', 'input');
     const after = runCommand('get nodes', 'input');
-    await vi.advanceTimersByTimeAsync(4000);
+    await vi.advanceTimersByTimeAsync(8 * 420 + BACK_MS - 100);
     expect(entries().map((entry) => entry.input)).toEqual(['delete pod asktrace']);
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(200);
     await Promise.all([second, after]);
     expect(entries().map((entry) => entry.input)).toEqual([
       'delete pod asktrace',
@@ -131,7 +134,7 @@ describe('scale down (#257)', () => {
     await vi.advanceTimersByTimeAsync(3 * 420 + 100);
     expect($game.get().pods['asktrace-r2']).toEqual({ phase: 'Terminating', size: 0.05 });
     expect($game.get().replicas.asktrace).toBe(2);
-    await vi.advanceTimersByTimeAsync(600);
+    await vi.advanceTimersByTimeAsync(LIFT_MS.out);
     expect($game.get().replicas.asktrace).toBe(1);
     expect($game.get().pods['asktrace-r2']).toBeUndefined();
   });
