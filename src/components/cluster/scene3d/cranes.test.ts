@@ -18,6 +18,7 @@ const node = {
   ground: 7,
   pier: { angle: Math.PI / 2, at: [30, 0, 10] as [number, number, number], length: 7 },
   barge: undefined,
+  crane: { at: [12, 0, 6.6] as [number, number, number], angle: 0 },
 };
 const build = (shadows = true) => {
   const owned: { dispose: () => void }[] = [];
@@ -36,6 +37,14 @@ describe('craneKit', () => {
     const { crane } = build();
     expect(crane.pose()).toEqual(PARKED);
     expect(crane.group.position.toArray()).toEqual([-8, CRANE.jib, expect.closeTo(-3.4)]);
+  });
+
+  it('parks the other way round on the other side of an island', () => {
+    const { kit } = build();
+    const crane = kit({ ...node, crane: { at: [28, 0, 6.6], angle: Math.PI } });
+    expect(crane.pose()).toEqual({ ...PARKED, angle: Math.PI });
+    expect(crane.group.position.toArray()).toEqual([8, CRANE.jib, expect.closeTo(-3.4)]);
+    expect(crane.under(crane.pose()).x).toBeLessThan(28);
   });
 
   it('hangs the hook where its pose says, on a cable that reaches the jib', () => {

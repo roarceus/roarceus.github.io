@@ -647,6 +647,7 @@ function harbor() {
       ground: 7,
       pier: { angle: 0.95, at: [0, 0, 0], length: 7 },
       barge: undefined,
+      crane: { at: [-7.6, 0, -3.23], angle: 0 },
     });
     objects.cranes.set('acme', crane);
     objects.barges.set(
@@ -1013,6 +1014,44 @@ describe('connectScene cranes (#308)', () => {
       expect(barge.y()).toBeLessThan(0);
       run(LIFT_MS.in + 2000);
       expect([barge.group.visible, round(body), body.scale.x]).toEqual([false, [4.6, 3.36, 0], POD.size]);
+    });
+
+    it('is lifted from the deck to its place where the crane reaches the barge', () => {
+      const { game, link, barge, crane, body, run } = waits(true);
+      Object.assign(crane, { overBarge: true });
+      // In reach of its mast.
+      const deck = crane.under({ angle: 2.2, reach: 11 });
+      body.position.set(deck.x, DECK_Y, deck.z);
+      body.rotation.y = -1.96;
+      link.remove('api-r2');
+      link.add('api-r2', body, 'api', false);
+      game.set(queue([]));
+      link.moor(new Set());
+      link.move('api-r2', [4.6, 3.36, 0]);
+      run(600);
+      // The hook is on its way down: the container still stands there, all of it.
+      expect([body.visible, body.scale.x, body.position.y, body.rotation.y]).toEqual([
+        true,
+        POD.size,
+        DECK_Y,
+        -1.96,
+      ]);
+      let last: number[] | undefined;
+      let highest = 0;
+      run(400, () => {
+        expect(barge.y()).toBe(0);
+      });
+      run(LIFT_MS.barge - 1000 + 40, () => {
+        const at = body.position.toArray();
+        if (last) expect(Math.hypot(...at.map((v, i) => v - (last?.[i] ?? 0)))).toBeLessThan(1.4);
+        expect([body.visible, body.scale.x]).toEqual([true, POD.size]);
+        last = at;
+        highest = Math.max(highest, at[1]);
+      });
+      expect(highest).toBeGreaterThan(9);
+      // Nothing is left on the barge, so it's on its way down.
+      expect(barge.y()).toBeLessThan(-0.5);
+      expect([round(body), body.rotation.y, link.state().lifting]).toEqual([[4.6, 3.36, 0], 0, []]);
     });
 
     it('lets one that is scaled away shrink first', () => {

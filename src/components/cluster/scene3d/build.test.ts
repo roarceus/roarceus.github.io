@@ -39,7 +39,8 @@ const layout: SceneLayout = {
       slots: [],
       ground: 7,
       pier: { angle: -0.9, at: [4, 0, 4], length: 7 },
-      barge: { angle: 0.5, at: [30, 0, 4], slots: [] },
+      barge: { angle: 0.5, at: [30, 0, 4], slots: [], inReach: false },
+      crane: { at: [4.6, 0, -1.4], angle: 0 },
     },
     {
       name: 'oldco',
@@ -51,6 +52,7 @@ const layout: SceneLayout = {
       ground: 7,
       pier: undefined,
       barge: undefined,
+      crane: undefined,
     },
   ],
   controlPlane: {
@@ -311,6 +313,16 @@ describe('buildScene', () => {
     // The barge too, though it only shows once something waits on it.
     expect(Math.max(...xs)).toBeGreaterThanOrEqual(30 + 8.5 * Math.cos(0.5));
     expect(Math.max(...extent.map(([, y]) => y))).toBeGreaterThanOrEqual(3.2);
+  });
+
+  it("doesn't make room for a barge beside its crane: the islands stay as big (#308)", () => {
+    const nodes = layout.nodes.map((node) => ({
+      ...node,
+      barge: node.barge && { ...node.barge, inReach: true },
+    }));
+    const { extent, barges } = buildScene({ ...layout, nodes }, 'high', palette);
+    expect(barges.has('acme')).toBe(true);
+    expect(Math.max(...extent.map(([x]) => x))).toBeLessThan(20);
   });
 
   it('keeps the cluster in one group a pod room can hide, apart from the sea, the floor, and the lights', () => {

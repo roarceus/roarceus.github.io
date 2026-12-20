@@ -434,6 +434,8 @@ state is an overlay on the content ([ADR 0011](adr/0011-game-state-overlay.md)),
   always stand on the ground, and no replica stands over an empty place.
   Waiting replicas stand on their node's barge, at most 8, then a `+N pending` label. In 3D the barge comes up from
   under the water for the first one and sinks after the last; with reduced motion it's there or gone at once.
+  On a wide screen it lies beside the island's crane, which lifts each replica from it to its place; on an upright
+  phone there's no room there, so a replica shrinks off the barge and comes up by the pier.
   A replica can't be entered, and its panel is its pod's, without the game buttons.
 - **Badges:** unlock for exploring (first command, viewed all nodes, survived chaos, found an easter egg). Show "cluster explored: N%". Persist in `localStorage` (wrapped in try/catch). `delete badges --all` clears both; the next command then earns `first command` again.
 - **Easter eggs:** `sudo` (polite refusal), `rm -rf /` (admission webhook denies it), `vim` (the exit joke), `k9s`, `whoami`.

@@ -15,6 +15,7 @@ const layout: SceneLayout = {
       slots: [],
       ground: 7,
       pier: undefined,
+      crane: undefined,
       barge: undefined,
     },
     {
@@ -26,6 +27,7 @@ const layout: SceneLayout = {
       slots: [],
       ground: 7,
       pier: undefined,
+      crane: undefined,
       barge: undefined,
     },
   ],

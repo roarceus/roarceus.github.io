@@ -167,10 +167,11 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
 
   const kit = islandKit(palette, shadows, own);
   const moor = bargeKit(palette, sea.tide, own);
-  const addBarge = (at: Vec3, angle: number) => {
+  const addBarge = (at: Vec3, angle: number, framed: boolean) => {
     const barge = moor(at, angle, kit.barge());
     const { group } = barge;
     cluster.add(group);
+    if (!framed) return barge;
     for (const along of [-BARGE.width / 2, BARGE.width / 2]) {
       for (const across of [-BARGE.depth / 2, BARGE.depth / 2]) {
         const corner = new Vector3(along, 0, across).applyAxisAngle(group.up, angle).add(group.position);
@@ -191,7 +192,11 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     frame(node.position, node.radius, node.cordoned);
     islands.set(node.name, island);
     nodes.set(node.name, island.group);
-    if (node.barge) barges.set(node.name, addBarge(node.barge.at, node.barge.angle));
+    if (node.barge) {
+      // Beside its crane it's out past the islands, and mostly under water: the home view doesn't make room for it.
+      const { at, angle, inReach } = node.barge;
+      barges.set(node.name, addBarge(at, angle, !inReach));
+    }
     if (!node.cordoned) {
       const points = [new Vector3(cx, LINK_Y, cz), new Vector3(node.kubelet[0], LINK_Y, node.kubelet[2])];
       const link = new Line(own(new BufferGeometry().setFromPoints(points)), material.link);
@@ -202,7 +207,7 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
   });
 
   if (layout.pods.some((pod) => pod.node === undefined)) {
-    addBarge(layout.raft, 0).call(true, true);
+    addBarge(layout.raft, 0, true).call(true, true);
   }
 
   const { controlPlane } = layout;

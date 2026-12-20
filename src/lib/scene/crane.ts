@@ -1,3 +1,4 @@
+import { LIFT_MS } from './lift';
 import { easeInOutCubic } from './motion';
 import { CRANE } from './places';
 
@@ -20,18 +21,18 @@ export interface CraneKey extends CranePose {
   carrying: boolean;
   /** The container's size at the end of the leg, as a share of its own: it comes and goes at the pier. */
   size: number;
+  /** How far the container is turned at the end of the leg: as on a barge, or not at all. */
+  turn?: number;
 }
 
 type Dir = 'in' | 'out';
 
 /** The hook is this far over the bottom of the container it holds. */
 export const HOOK = 2.3;
-/** Where a crane's hook is until its first lift. */
+/** Where a crane's hook is until its first lift, on the left side of its island. */
 export const PARKED: CranePose = { angle: 0, reach: CRANE.hook.out, height: CRANE.jib - CRANE.hook.drop };
 /** The hook's height while the jib swings. */
 const UP = CRANE.jib - 1.2;
-/** The end of the jib. */
-const FURTHEST = 13.6;
 
 /** Aims a crane standing at `mast` at a spot. */
 export function craneReach(
@@ -41,7 +42,7 @@ export function craneReach(
 ): Pick<CranePose, 'angle' | 'reach'> {
   return {
     angle: Math.atan2(mast.z - z, x - mast.x),
-    reach: Math.min(FURTHEST, Math.hypot(x - mast.x, z - mast.z)),
+    reach: Math.min(CRANE.reach, Math.hypot(x - mast.x, z - mast.z)),
   };
 }
 
@@ -73,8 +74,26 @@ export function cranePath(
       ];
 }
 
+/** When a lift from a barge has its container on the hook, and when that's up, off the barge. */
+export const OFF_BARGE = { grip: 680, clear: 1060 };
+
+/** A lift from a barge's deck, where the container stands turned by `turn`, to a place (#308). */
+export function bargePath(from: CranePose, deck: CranePose & { turn: number }, slot: CranePose): CraneKey[] {
+  const above = { ...deck, height: UP };
+  const over = { ...slot, height: UP };
+  return [
+    { ...from, ms: 0, carrying: false, size: 1, turn: deck.turn },
+    { ...above, ms: 380, carrying: false, size: 1 },
+    { ...deck, ms: 300, carrying: false, size: 1 },
+    { ...above, ms: 380, carrying: true, size: 1 },
+    { ...over, ms: 1200, carrying: true, size: 1 },
+    { ...slot, ms: 480, carrying: true, size: 1 },
+    { ...over, ms: 220, carrying: false, size: 1 },
+  ];
+}
+
 /** The crane `ms` into a path. The jib turns the shorter way. */
-export function craneAt(path: readonly CraneKey[], ms: number): Omit<CraneKey, 'ms'> {
+export function craneAt(path: readonly CraneKey[], ms: number): Required<Omit<CraneKey, 'ms'>> {
   let left = ms;
   for (const [i, { ms: takes, ...to }] of path.entries()) {
     const from = path[i - 1];
@@ -87,12 +106,13 @@ export function craneAt(path: readonly CraneKey[], ms: number): Omit<CraneKey, '
         height: from.height + (to.height - from.height) * k,
         carrying: to.carrying,
         size: from.size + (to.size - from.size) * k,
+        turn: (from.turn ?? 0) + ((to.turn ?? 0) - (from.turn ?? 0)) * k,
       };
     }
     left -= takes;
   }
   const { ms: _, ...last } = path.at(-1) ?? { ...PARKED, ms: 0, carrying: false, size: 1 };
-  return last;
+  return { turn: 0, ...last };
 }
 
 /** When the container on top gets out of the crane's way and back: where it goes, and from when to when. */
@@ -132,6 +152,8 @@ const HOPS: Record<Dir, Hop> = {
     ],
   },
 };
+/** A lift from a barge sets its container down this much later than one from the pier. */
+export const BARGE_LATER = LIFT_MS.barge - LIFT_MS.in;
 /** How long the hop takes, from the start of the lift. */
 export const HOP_MS: Record<Dir, number> = { out: 1450, in: 2060 };
 

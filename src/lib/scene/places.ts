@@ -17,12 +17,17 @@ export const DECK = 2.2;
  */
 export const HUT = { aside: 3, out: 1.06 };
 export const LIGHT = 4.2;
-/** The crane's mast, as shares of the radius from the middle; the jib's height, and the parked hook on it. */
-export const CRANE = { x: -0.8, z: -0.34, jib: 13.4, hook: { out: 9, drop: 3 } };
+/**
+ * The crane's mast, as shares of the radius from the middle (`x` to the island's outer side); the jib's height,
+ * how far the hook goes out on it, and where the hook is parked.
+ */
+export const CRANE = { x: 0.8, z: -0.34, jib: 13.4, reach: 13.6, hook: { out: 9, drop: 3 } };
 /** A barge: its size, the top of its deck, and the spacing of the two rows of four on it. */
 export const BARGE = { width: 17, depth: 6.4, deck: 1.1, across: 4, deep: 2.8 };
 /** The lighthouse island: its deck, and its shore at the waterline. */
 export const LIGHTHOUSE = { radius: 10, shore: 13.8 };
+/** How far past the rim a barge's middle lies: in open water, or where the crane reaches all of its deck (#308). */
+const BARGE_OUT = { open: 9.975, crane: 8.775 };
 /**
  * How far from its middle an island of this radius has things, as in the concept. A bigger island's shore
  * grows with it; the ship and the barges don't, so they stay as far from the rim as that shore lets them.
@@ -35,7 +40,7 @@ export const REACH = {
   dock: (radius: number) => radius + 10.45,
   /** A past island has no pier; the ship stays a bit further out. */
   pastDock: (radius: number) => radius + 11.4,
-  barge: (radius: number) => Math.max(radius + 9.975, radius * 1.25 + 3.9),
+  barge: (radius: number, out = BARGE_OUT.open) => Math.max(radius + out, radius * 1.25 + 3.9),
 };
 
 /** Angles are in radians from the z axis (toward the viewer), as three.js turns things around y. */
@@ -61,6 +66,8 @@ interface Places {
   /** Back left. */
   personal: readonly Place[];
   past: readonly Place[];
+  /** How far past the rim the barges lie. */
+  bargeOut: number;
 }
 
 export const PLACES: Record<Arrangement, Places> = {
@@ -69,15 +76,17 @@ export const PLACES: Record<Arrangement, Places> = {
     ship: [7, 25],
     raft: [0, -28],
     live: [
-      { at: [-32, 8], radius: ISLAND, pier: 0.95, barge: 2.6 },
-      { at: [32, 8], radius: ISLAND, pier: -0.95, barge: -2.6 },
-      { at: [29, -45], radius: ISLAND, pier: -0.5, barge: -1.6 },
+      { at: [-32, 8], radius: ISLAND, pier: 0.95, barge: -1.96 },
+      { at: [32, 8], radius: ISLAND, pier: -0.95, barge: 1.96 },
+      { at: [29, -45], radius: ISLAND, pier: -0.5, barge: 1.96 },
     ],
-    personal: [{ at: [-29, -45], radius: ISLAND, pier: 0.5, barge: 1.6 }],
+    personal: [{ at: [-29, -45], radius: ISLAND, pier: 0.5, barge: -1.96 }],
     past: [
       { at: [-66, -84], radius: 10.5 },
       { at: [66, -84], radius: ISLAND },
     ],
+    // Beside the cranes, on the outer sides, so they lift from the barges (#308).
+    bargeOut: BARGE_OUT.crane,
   },
   upright: {
     controlPlane: [0, -2],
@@ -93,5 +102,7 @@ export const PLACES: Record<Arrangement, Places> = {
       { at: [-18, -84], radius: 10.5 },
       { at: [18, -84], radius: ISLAND },
     ],
+    // Beside the cranes they'd stick out past the columns, and everything would be drawn smaller.
+    bargeOut: BARGE_OUT.open,
   },
 };

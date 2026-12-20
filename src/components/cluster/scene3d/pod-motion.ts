@@ -1,4 +1,14 @@
-import { craneAt, cranePath, HOOK, HOP_MS, hopAside, type CraneKey } from '@/lib/scene/crane';
+import {
+  BARGE_LATER,
+  bargePath,
+  craneAt,
+  cranePath,
+  HOOK,
+  HOP_MS,
+  hopAside,
+  OFF_BARGE,
+  type CraneKey,
+} from '@/lib/scene/crane';
 import type { Vec3 } from '@/lib/scene/layout';
 import { LIFT_MS } from '@/lib/scene/lift';
 import { easeInOutCubic, podRise } from '@/lib/scene/motion';
@@ -16,13 +26,20 @@ import type { Mesh } from 'three';
 
 /** The concept's hop from one place to another. */
 const MOVE = { ms: 520, up: 2.4 };
-/** One that leaves its barge shrinks: while the hook swings to the pier, or when it's scaled away. */
+/** One that leaves a barge no crane reaches shrinks while the hook swings to the pier; one scaled away, anywhere. */
 const LEAVE_MS = { placed: 300, scaled: 500 };
 /** A raised pod covers `dt * 8` of the way each frame (the concept's). */
 const EASE = 8;
 const SETTLED = 0.005;
 /** The shaft of light shows once a pod is raised this much. */
 const SHAFT = 0.3;
+
+/** A container's place on a node's barge, and how far it's turned there. */
+interface Berth {
+  from: Vec3;
+  turn: number;
+  node: string;
+}
 
 interface Standing {
   body: Mesh;
@@ -35,8 +52,8 @@ interface Standing {
   here: boolean;
   /** The node whose barge it waits on. */
   barge: string | undefined;
-  /** It leaves that barge, from where it stood. */
-  leaves?: { from: Vec3; turn: number; node: string; ms: number; start?: number } | undefined;
+  /** It shrinks off that barge, from where it stood. */
+  leaves?: (Berth & { ms: number; start?: number }) | undefined;
   raised: number;
   move?: { from: Vec3; up: number; start?: number } | undefined;
 }
@@ -48,6 +65,8 @@ interface Lift {
   path: readonly CraneKey[];
   /** The pod that stood on it, which hops out of the way. */
   top: string | undefined;
+  /** It comes from here, not from the pier. */
+  berth: Berth | undefined;
   ms: number;
   start?: number;
 }
@@ -112,23 +131,33 @@ export function podMotion({
     lift.crane.set(craneAt(lift.path, Infinity));
   };
 
-  const start = (slug: string, pod: Standing, dir: Lift['dir']) => {
+  const start = (slug: string, pod: Standing, dir: Lift['dir'], berth?: Berth) => {
     const node = nodeOf(slug);
     const crane = cranes.get(node ?? '');
     // Gone until the crane brings it, and there until the crane takes it; with no crane, at once.
-    pod.body.visible = (dir === 'in') !== (node !== undefined && crane !== undefined);
+    pod.body.visible = berth !== undefined || (dir === 'in') !== (node !== undefined && crane !== undefined);
     if (node === undefined || !crane) return;
     land(node);
     const [x, y, z] = pod.home;
-    const height = y + (HOOK / POD.size - 0.5) * pod.size;
+    const hooked = (middle: number) => middle + (HOOK / POD.size - 0.5) * pod.size;
+    const slot = { ...crane.aim(x, z), height: hooked(y) };
     const top = topOf(slug);
     lifts.set(node, {
       slug,
       dir,
       crane,
-      path: cranePath(dir, crane.pose(), crane.yard, { ...crane.aim(x, z), height }),
+      path: berth
+        ? bargePath(
+            crane.pose(),
+            { ...crane.aim(berth.from[0], berth.from[2]), height: hooked(berth.from[1]), turn: berth.turn },
+            slot,
+          )
+        : cranePath(dir, crane.pose(), crane.yard, slot),
       top,
-      ms: Math.max(LIFT_MS[dir], top === undefined ? 0 : HOP_MS[dir]),
+      berth,
+      ms: berth
+        ? Math.max(LIFT_MS.barge, top === undefined ? 0 : HOP_MS.in + BARGE_LATER)
+        : Math.max(LIFT_MS[dir], top === undefined ? 0 : HOP_MS[dir]),
     });
   };
 
@@ -137,8 +166,8 @@ export function podMotion({
     const [x, , z] = pod.home;
     const { angle, reach } = crane.aim(x, z);
     const end = crane.under({ angle, reach });
-    const top = Math.max(...path.map(({ height }) => height));
-    const low = Math.min(...path.slice(1).map(({ height }) => height));
+    const there = path.slice(1).flatMap((key) => (key.angle === angle ? [key.height] : []));
+    const [top, low] = [Math.max(...there), Math.min(...there)];
     const near = Math.abs(at.angle - angle) < 1e-6 ? (top - at.height) / (top - low) : 0;
     const under = crane.under(at);
     const bottom = at.height - (HOOK / POD.size) * pod.size;
@@ -147,7 +176,7 @@ export function podMotion({
       bottom + (pod.size * at.size) / 2,
       under.z + (z - end.z) * near,
     );
-    pod.body.rotation.y = 0;
+    pod.body.rotation.y = at.turn;
     pod.body.scale.setScalar(pod.size * at.size);
     pod.body.visible = at.size > 0;
   };
@@ -179,11 +208,15 @@ export function podMotion({
       pod.turn = turn;
       pod.move = placed ? undefined : { from, up: pod.barge === undefined ? MOVE.up : 0 };
       if (!placed || pod.barge === undefined) return;
-      const leaves = { from: was, turn: wasTurned, node: pod.barge, ms: LEAVE_MS.placed };
+      const berth = { from: was, turn: wasTurned, node: pod.barge };
       pod.barge = undefined;
+      if (cranes.get(berth.node)?.overBarge) {
+        start(slug, pod, 'in', berth);
+        return;
+      }
       start(slug, pod, 'in');
-      if (lifts.get(leaves.node)?.slug !== slug) return;
-      pod.leaves = leaves;
+      if (lifts.get(berth.node)?.slug !== slug) return;
+      pod.leaves = { ...berth, ms: LEAVE_MS.placed };
       pod.body.visible = true;
     },
     moor: (nodes, atOnce = false) => {
@@ -227,8 +260,13 @@ export function podMotion({
         if (reduced || now - pod.leaves.start >= pod.leaves.ms) pod.leaves = undefined;
         else moving = true;
       }
-      // A barge goes down only once nothing stands on it.
-      const held = new Set([...pods.values()].map(({ leaves }) => leaves?.node));
+      // A barge goes down only once nothing stands on it, and what the crane took is clear of it.
+      const held = new Set([
+        ...[...pods.values()].map(({ leaves }) => leaves?.node),
+        ...[...lifts.values()].map(({ berth, start }) =>
+          now - (start ?? now) < OFF_BARGE.clear ? berth?.node : undefined,
+        ),
+      ]);
       for (const [node, barge] of barges) {
         barge.call(called.has(node) || held.has(node));
         if (barge.step(passed, reduced)) moving = true;
@@ -281,14 +319,21 @@ export function podMotion({
           const at = craneAt(lift.path, into);
           lift.crane.set(at);
           if (at.carrying) hang(lift, pod, at);
-          else {
+          else if (lift.berth && into < OFF_BARGE.grip) {
+            const { from, turn, node: at } = lift.berth;
+            body.position.set(from[0], from[1] + (barges.get(at)?.y() ?? 0), from[2]);
+            body.rotation.y = turn;
+            body.scale.setScalar(size);
+            body.visible = true;
+          } else {
             // Gone until the hook brings it; on its way out it stands there until the hook has it.
             stand();
             body.visible = lift.dir === 'out' || at.size === 1;
           }
         } else if (lift) {
           const lower = pods.get(lift.slug)?.home ?? pod.home;
-          const { rise, aside } = hopAside(lift.dir, now - (lift.start ?? now));
+          const into = now - (lift.start ?? now) - (lift.berth ? BARGE_LATER : 0);
+          const { rise, aside } = hopAside(lift.dir, into);
           const unit = size / POD.size;
           body.position.set(lower[0], lower[1] + rise * size + pod.raised, lower[2] + aside * unit);
         } else {

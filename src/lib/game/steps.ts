@@ -20,7 +20,9 @@ const HOP_MS = 420;
 const GONE = 0.05;
 /** From ContainerCreating to Running: the crane sets the pod down, then the concept's pause (#308). */
 const CREATING_MS = LIFT_MS.in + 350;
-/** How long a replica scaled away from the barge takes to go: no crane reaches it. */
+/** The same for a replica that the crane lifts off the barge. */
+const FROM_BARGE_MS = LIFT_MS.barge + 350;
+/** How long a replica scaled away from the barge takes to go: the crane leaves it. */
 const SHRINK_MS = 600;
 
 /** One packet through `stops`, then a wait until it lands, as the concept awaits each `send`. */
@@ -194,7 +196,8 @@ export function scaleSteps(snapshot: ClusterSnapshot, slug: string, count: numbe
     creating === undefined
       ? []
       : [
-          { kind: 'wait', ms: LIFT_MS.in },
+          // Only going down frees room, for the ones on the barge.
+          { kind: 'wait', ms: count < have ? FROM_BARGE_MS : LIFT_MS.in },
           { kind: 'phase', slug: creating, phase: 'Running' },
         ];
   /** A clone's packet; the one before it turns Running on the way. */

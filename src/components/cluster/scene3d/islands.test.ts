@@ -27,9 +27,10 @@ const node = (more: Partial<SceneLayout['nodes'][number]> = {}): SceneLayout['no
   ground: 2,
   pier: { angle: 0.95, at: [0, 0, 0], length: REACH.pierTo(R) - REACH.pierFrom(R) },
   barge: undefined,
+  crane: { at: [12.4, 0, 6.77], angle: 0 },
   ...more,
 });
-const past = () => node({ cordoned: true, pier: undefined });
+const past = () => node({ cordoned: true, pier: undefined, crane: undefined });
 
 function build(which = node(), shadows = true) {
   const owned = new Set<{ dispose: () => void }>();

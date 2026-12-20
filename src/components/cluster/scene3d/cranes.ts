@@ -1,7 +1,7 @@
 import { BoxGeometry, Group, Mesh, Vector3 } from 'three';
 
 import { craneReach, PARKED, type CranePose } from '@/lib/scene/crane';
-import type { SceneLayout, Vec3 } from '@/lib/scene/layout';
+import type { SceneLayout } from '@/lib/scene/layout';
 import { CRANE } from '@/lib/scene/places';
 
 import { merged } from './geometry';
@@ -27,6 +27,8 @@ export interface Crane {
   under: (pose: Pick<CranePose, 'angle' | 'reach'>) => { x: number; z: number };
   /** By the pier, where containers come and go. */
   yard: Pick<CranePose, 'angle' | 'reach'>;
+  /** It reaches all of its island's barge, so it lifts containers from there. */
+  overBarge: boolean;
 }
 
 /** How far out the containers come and go, as a share of the radius. */
@@ -58,16 +60,16 @@ export function craneKit(
     return mesh;
   };
 
-  return ({ radius, position, pier }) => {
-    const base: Vec3 = [radius * CRANE.x, CRANE.jib, radius * CRANE.z];
-    const mast = { x: position[0] + base[0], z: position[2] + base[2] };
+  return ({ radius, position, pier, barge, crane }) => {
+    const [x, , z] = crane?.at ?? position;
+    const mast = { x, z };
     const group = new Group();
-    group.position.set(...base);
+    group.position.set(x - position[0], CRANE.jib, z - position[2]);
     const [cable, hook] = [solid(line), solid(block)];
     group.add(solid(jib), cable, hook);
 
     const aim = (x: number, z: number) => craneReach(mast, x, z);
-    let now = PARKED;
+    let now: CranePose = { ...PARKED, angle: crane?.angle ?? 0 };
     const set = (pose: CranePose) => {
       now = { angle: pose.angle, reach: pose.reach, height: pose.height };
       const length = Math.max(SHORTEST, CRANE.jib - pose.height);
@@ -88,6 +90,7 @@ export function craneKit(
         z: mast.z - Math.sin(angle) * reach,
       }),
       yard: aim(position[0] + out.x, position[2] + out.z),
+      overBarge: barge?.inReach ?? false,
     };
   };
 }

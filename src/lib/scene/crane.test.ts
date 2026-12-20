@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { craneAt, cranePath, craneReach, HOOK, HOP_MS, hopAside, PARKED, type CraneKey } from './crane';
+import {
+  bargePath,
+  craneAt,
+  cranePath,
+  craneReach,
+  HOOK,
+  HOP_MS,
+  hopAside,
+  OFF_BARGE,
+  PARKED,
+  type CraneKey,
+} from './crane';
 import { LIFT_MS } from './lift';
 import { CRANE, DECK, POD } from './places';
 
@@ -16,7 +27,7 @@ const ends = ([, ...legs]: CraneKey[]) =>
 
 describe('cranePath', () => {
   it("takes as long as the concept's lifts, which the game's steps wait for", () => {
-    expect(LIFT_MS).toEqual({ out: 1760, in: 1750 });
+    expect(LIFT_MS).toEqual({ out: 1760, in: 1750, barge: 2960 });
     for (const dir of ['in', 'out'] as const) {
       expect(ends(cranePath(dir, PARKED, yard, slot)).at(-1)).toBe(LIFT_MS[dir]);
     }
@@ -83,6 +94,34 @@ describe('cranePath', () => {
     expect(craneAt(out, 0).size).toBe(1);
     expect(craneAt(out, before).size).toBe(1);
     expect(craneAt(out, LIFT_MS.out).size).toBe(0);
+  });
+});
+
+describe('bargePath', () => {
+  const deck = { angle: 2.4, reach: 12, height: 3.4, turn: -1.96 };
+  const path = bargePath(PARKED, deck, slot);
+
+  it("takes as long as the game's steps wait for it, and ends as any other lift", () => {
+    expect(ends(path).at(-1)).toBe(LIFT_MS.barge);
+    for (const ms of [0, 100, 300, 600, 700]) {
+      const { turn: _, ...at } = craneAt(path, LIFT_MS.barge - ms);
+      const { turn: __, ...other } = craneAt(cranePath('in', PARKED, yard, slot), LIFT_MS.in - ms);
+      expect(at).toEqual(other);
+    }
+  });
+
+  it('takes the container from the deck, whole, and never drags it', () => {
+    expect(craneAt(path, OFF_BARGE.grip - 1).carrying).toBe(false);
+    expect(craneAt(path, OFF_BARGE.grip)).toMatchObject({ ...deck, size: 1, carrying: true });
+    for (let ms = OFF_BARGE.grip; ms <= OFF_BARGE.clear; ms += 10) {
+      expect(craneAt(path, ms)).toMatchObject({ angle: deck.angle, reach: deck.reach, turn: deck.turn });
+    }
+    expect(craneAt(path, OFF_BARGE.clear).height).toBe(UP);
+    for (let ms = 0; ms <= LIFT_MS.barge; ms += 10) expect(craneAt(path, ms).size).toBe(1);
+  });
+
+  it('turns it straight on the way', () => {
+    expect(craneAt(path, 2260).turn).toBe(0);
   });
 });
 

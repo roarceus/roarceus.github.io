@@ -420,7 +420,7 @@ describe('scaleSteps', () => {
           ],
           join: true,
         },
-        { kind: 'wait', ms: LIFT_MS.in },
+        { kind: 'wait', ms: LIFT_MS.barge + 350 },
         { kind: 'phase', slug: 'web-r2', phase: 'Running' },
       ]);
     });

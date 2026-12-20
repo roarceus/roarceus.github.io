@@ -25,7 +25,8 @@
   pod, so they paint over them: don't sort them.
 - **Barges (#306, #308):** one per live node, always in the layout, up only while something waits (`objects.barges`,
   `data-barge`'s `data-open`). `link.moor` says where pods wait; `pod-motion.ts` alone calls and steps the barges, since
-  one sinks only after its last pod left (`leaves`). The foam shares the sea's `tide` and `swell`. The raft is for projects with no node, none today.
+  one sinks only after its last pod left (`leaves`, or a lift's `berth`). The crane takes pods off a barge with
+  `barge.inReach` (wide screens); from any other they shrink and come up by the pier. The foam shares the sea's `tide` and `swell`. The raft is for projects with no node, none today.
 - **The 2D map's spots** come from `lib/scene/flat.ts`, not from the 3D ones: islands tilt, what's on them doesn't.
 - Picking caches its targets until `targets()` returns a new map: replace `clusterKeys`, never change it
   in place (a hover before `scale` left clones unclickable). The object list's Tab stop is kept by key.

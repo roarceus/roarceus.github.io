@@ -335,10 +335,14 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
   hops back up once the new one is down. Straight down and up, the two would pass through each other.
 - `rollout restart` takes the pod and its replicas one at a time, since an island has one crane.
 - A replica from the barge leaves it and comes up by the pier, as in the concept: the jib can't reach the barge.
+  (Changed on the preview, below.)
 - The crane stays where its last lift ended, hook up, as in the concept. It doesn't go back to park.
 - Failing containers smoke instead of shaking, and matched ones rise without bobbing (the gap audit).
 - Asked for on the preview: the barge comes up from under the water and sinks once it's empty, with foam and rings. An
   island keeps its limit of 12 (7 + 5), though its two front containers never have one on top.
+- Asked for on the preview: on wide screens the crane lifts waiting replicas from the barge. Cranes and barges stand on
+  the outer sides, the right islands mirroring the left. Phones keep the pier handover: beside the cranes their barges
+  would stick out past the columns, and everything would be drawn about 15% smaller.
 
 **Files:** create `src/lib/scene/crane.ts` and its test, `scene3d/containers.ts`, `cranes.ts`; modify `adapter.ts`,
 `build.ts`, `src/lib/game/steps.ts` (lift times).
@@ -384,7 +388,17 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
   jumped from the pier to its empty place (found in review).
 - A matched container on a past island lights up but stays down: past islands have no crane, so nothing moves there.
 - Smoke is idle motion: all of it is one draw, it stops with `Pause motion` and reduced motion, and stays visible then.
-- The scene grew from 168645 to 173591 bytes (the barge is 1215 of them). At home it draws 72 calls and about 41,000 triangles (limits 140 and
+- `LIFT_MS.barge` is 2960: the jib turns almost half a circle from the barge, so the swing takes 1.2 s. At the pier
+  lift's pace it would move more than twice as fast. The game waits as long on phones and the 2D map, whose steps can't
+  know the layout.
+- `layout.nodes[].crane` says where a mast stands, and `barge.inReach` whether the hook gets to the whole deck: that,
+  not the screen, decides how a replica leaves. A barge that a grown island pushed aside, or one on the rings, falls back to
+  the pier.
+- The home view doesn't count a barge beside its crane: with it, the camera stood 20% further out (99.5 to 119.2 at
+  1280x800), for something mostly under water. At home part of a front barge is past the edge; once the island is selected,
+  as `scale` does, all of it shows.
+- The 2D map has no cranes, so its barges stay where they were.
+- The scene grew from 168645 to 174076 bytes (the barge is 1215 of them, and lifting from it 485). At home it draws 72 calls and about 41,000 triangles (limits 140 and
   80,000); with twelve containers on an island and two on the barge, 82 calls.
 
 ### Task 7: The lighthouse island (#309)

@@ -235,8 +235,7 @@ export function islandKit(
   };
 
   /** The crane's mast; `cranes.ts` draws the rest. */
-  const mast = (r: number): Part[] => {
-    const [x, z] = [r * CRANE.x, r * CRANE.z];
+  const mast = (x: number, z: number): Part[] => {
     const parts: Part[] = [-0.5, 0.5].map((side) => ({
       geometry: box(0.28, CRANE.jib - 2, 0.28),
       color: palette.craneMast,
@@ -283,7 +282,7 @@ export function islandKit(
   return {
     glow: soft,
     island: (node, seed) => {
-      const { radius: r, cordoned, position, kubelet } = node;
+      const { radius: r, cordoned, position, kubelet, crane: stands } = node;
       const group = new Group();
       group.position.set(...position);
       const light: Vec3 = [kubelet[0] - position[0], LIGHT, kubelet[2] - position[2]];
@@ -296,7 +295,7 @@ export function islandKit(
           at: [light[0], DECK + height / 2, light[2]],
         });
       } else {
-        parts.push(...mast(r));
+        if (stands) parts.push(...mast(stands.at[0] - position[0], stands.at[2] - position[2]));
         const { angle, length } = node.pier ?? {};
         const hut = Math.atan2(light[0], light[2]);
         const inTheWay = (at: number) =>

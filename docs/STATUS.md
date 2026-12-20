@@ -73,7 +73,7 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start. Accepted on 2026-12-15 (`audits/performance.md`, #265).
-- Tight budgets (Task 6): 3D scene 173591 of 174615, startup 107338 of 110628 (island 37473 of 40048), game 3728 of 4022. Past 180000 scene bytes, stop and ask.
+- Tight budgets (Task 6): 3D scene 174076 of 175100, startup 107341 of 110628 (island 37476 of 40048), game 3754 of 4022. Past 180000 scene bytes, stop and ask.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.
 - Not tested: Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`).

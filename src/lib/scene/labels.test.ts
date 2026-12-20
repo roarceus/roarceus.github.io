@@ -22,6 +22,7 @@ const layout: Pick<SceneLayout, 'nodes' | 'pods' | 'labels'> = {
       slots: [],
       ground: 7,
       pier: undefined,
+      crane: undefined,
       barge: undefined,
     },
   ],
@@ -89,6 +90,7 @@ describe('labelSpots', () => {
           slots: [],
           ground: 7,
           pier: undefined,
+          crane: undefined,
           barge: undefined,
         },
         {
@@ -100,6 +102,7 @@ describe('labelSpots', () => {
           slots: [],
           ground: 7,
           pier: undefined,
+          crane: undefined,
           barge: undefined,
         },
       ],

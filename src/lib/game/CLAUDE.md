@@ -3,7 +3,7 @@
 - Read pods through `$liveSnapshot` (snapshot plus game overlay), never `$snapshot`.
   Startup code must not import `lib/scene/layout.ts` (the scene and the build's): one import put it in
   a shared startup chunk, +3.3 KB on the island (#238). Clone slots live in `lib/scene/clones.ts`.
-- **Crane times (#308):** a pod's way out and in takes `LIFT_MS` (`lib/scene/lift.ts`), and an island has one crane, so
+- **Crane times (#308):** a pod's way out, in, and in from the barge takes `LIFT_MS` (`lib/scene/lift.ts`), and an island has one crane, so
   steps on one island run one after the other: `rollout restart` too. Import nothing else from `lib/scene/crane.ts`
   here: it brings the islands' tables along (+1.3 KB).
 - ContainerCreating lasts about 2.1 s (the crane, then a pause): poll it
