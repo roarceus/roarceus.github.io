@@ -1,6 +1,5 @@
 import {
   Box3,
-  BoxGeometry,
   BufferGeometry,
   CircleGeometry,
   Color,
@@ -27,15 +26,19 @@ import type { PodPhase } from '@/lib/content/cluster';
 import type { SceneLayout, Vec3 } from '@/lib/scene/layout';
 import { BARGE, CRANE, DECK } from '@/lib/scene/places';
 
+import { bargeKit, type Barge } from './barges';
+import { containerKit, type Smoke } from './containers';
 import { islandKit, type Island } from './islands';
 import { buildSea } from './sea';
 
+import type { Crane } from './cranes';
 import type { Palette } from './palette';
 import type { MeshBasicMaterial } from 'three';
 
 /**
  * Builds the static cluster from the shared layout: the sea and the sky (`sea.ts`), the islands
- * (`islands.ts`), the control plane and its components, pods, and markers. Geometries and materials are shared between objects of one kind, and
+ * (`islands.ts`) with their cranes (`cranes.ts`), the pods (`containers.ts`), the control plane and its
+ * components, and markers. Geometries and materials are shared between objects of one kind, and
  * every one of them is freed by `dispose`.
  */
 
@@ -60,9 +63,11 @@ export interface SceneObjects {
   nodes: Map<string, Group>;
   /** Around each node's yard: hidden until it's selected or focused. */
   outlines: Map<string, Mesh<BufferGeometry, MeshBasicMaterial>>;
+  /** Each live node's crane (#308). */
+  cranes: Map<string, Crane>;
   /** A kubelet reports, so its hut's light flares; undefined is the control plane's. */
   beat: (node: string | undefined) => void;
-  /** Moves what never rests (the waves, the huts' lights) on by this many seconds. */
+  /** Moves what never rests (the waves, the smoke, the huts' lights) on by this many seconds. */
   ambient: (seconds: number) => void;
   /** Puts the huts' lights at rest (reduced motion); the waves stay where they are. */
   rest: () => void;
@@ -70,13 +75,16 @@ export interface SceneObjects {
   pods: Map<string, Mesh>;
   /** Keyed `certificate:<id>` and `achievement:<id>`, like the map's `data-object`. */
   markers: Map<string, Mesh>;
-  /** The shared material for a pod in a phase, faded on a cordoned node (the game's phases too). */
+  /** The shared material for a pod in a phase, grayer on a past island (the game's phases too). */
   podMaterial: (phase: PodPhase, faded: boolean) => MeshStandardMaterial;
+  /** The light under a selected pod, hidden until it's raised; and the smoke of the failing ones (#308). */
+  shaft: Mesh;
+  smoke: Smoke;
   /** Draws a pod (a game clone, #249) and adds it to `pods`; `removePod` takes one out again. */
   addPod: (pod: SceneLayout['pods'][number]) => Mesh;
   removePod: (slug: string) => void;
-  /** Where each live node's replicas wait for room (#306): hidden until one does. */
-  barges: Map<string, Group>;
+  /** Where each live node's replicas wait for room (#306): under the water until one does. */
+  barges: Map<string, Barge>;
   links: Line[];
   /** Points the camera must keep in view (platform corners, tops of things). */
   extent: Vec3[];
@@ -85,8 +93,6 @@ export interface SceneObjects {
 
 /** The dashed links run just over the decks. */
 const LINK_Y = DECK + 0.2;
-/** A cordoned node's finished pods, as on the 2D map: light enough to make out (WCAG 1.4.11, #264). */
-const FADED_POD = 0.6;
 /** Just under a pod's room. */
 const GROUND_Y = -0.12;
 /** The sun, low in the west, from the middle of what it lights. */
@@ -122,32 +128,8 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     link: own(new LineDashedMaterial({ color: palette.link, dashSize: 1.1, gapSize: 0.9 })),
     component: glowing(palette.component, palette.componentGlow, 0.5, 0),
     gold: glowing(palette.gold, palette.goldGlow, 0.32, 0.45),
-    podEdge: own(new LineBasicMaterial({ color: palette.podEdge, transparent: true, opacity: 0.6 })),
+    podFocus: own(new LineBasicMaterial({ color: palette.accent })),
   };
-  const podMaterials = new Map<string, MeshStandardMaterial>();
-  // The concept's status colors; the game's phases share them (stage-6 design §5).
-  const phaseColor: Record<PodPhase, string> = {
-    Running: palette.running,
-    Pending: palette.pending,
-    ContainerCreating: palette.pending,
-    Completed: palette.completed,
-    Terminating: palette.failed,
-    CrashLoopBackOff: palette.failed,
-  };
-  const podMaterial = (phase: PodPhase, faded: boolean) => {
-    const color = phaseColor[phase];
-    const key = `${color}/${String(faded)}`;
-    let found = podMaterials.get(key);
-    if (!found) {
-      found = standard(color, {
-        roughness: 0.55,
-        ...(faded && phase === 'Completed' ? { opacity: FADED_POD } : {}),
-      });
-      podMaterials.set(key, found);
-    }
-    return found;
-  };
-
   const extent: Vec3[] = [];
   /** As the concept frames an island: some water at the sides, and the name in front. */
   const frame = ([x, , z]: Vec3, radius: number, cordoned: boolean) => {
@@ -184,24 +166,24 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
   scene.add(cluster);
 
   const kit = islandKit(palette, shadows, own);
-  const addBarge = (at: Vec3, angle: number) => {
-    const group = new Group();
-    group.position.set(...at);
-    group.rotation.y = angle;
-    group.add(kit.barge());
+  const moor = bargeKit(palette, sea.tide, own);
+  const addBarge = (at: Vec3, angle: number, framed: boolean) => {
+    const barge = moor(at, angle, kit.barge());
+    const { group } = barge;
     cluster.add(group);
+    if (!framed) return barge;
     for (const along of [-BARGE.width / 2, BARGE.width / 2]) {
       for (const across of [-BARGE.depth / 2, BARGE.depth / 2]) {
         const corner = new Vector3(along, 0, across).applyAxisAngle(group.up, angle).add(group.position);
         extent.push(corner.toArray());
       }
     }
-    return group;
+    return barge;
   };
 
   const [cx, , cz] = layout.controlPlane.position;
   const nodes = new Map<string, Group>();
-  const barges = new Map<string, Group>();
+  const barges = new Map<string, Barge>();
   const islands = new Map<string, Island>();
   const links: Line[] = [];
   layout.nodes.forEach((node, i) => {
@@ -211,9 +193,9 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     islands.set(node.name, island);
     nodes.set(node.name, island.group);
     if (node.barge) {
-      const barge = addBarge(node.barge.at, node.barge.angle);
-      barge.visible = false;
-      barges.set(node.name, barge);
+      // Beside its crane it's out past the islands, and mostly under water: the home view doesn't make room for it.
+      const { at, angle, inReach } = node.barge;
+      barges.set(node.name, addBarge(at, angle, !inReach));
     }
     if (!node.cordoned) {
       const points = [new Vector3(cx, LINK_Y, cz), new Vector3(node.kubelet[0], LINK_Y, node.kubelet[2])];
@@ -224,7 +206,9 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     }
   });
 
-  if (layout.pods.some((pod) => pod.node === undefined)) addBarge(layout.raft, 0);
+  if (layout.pods.some((pod) => pod.node === undefined)) {
+    addBarge(layout.raft, 0, true).call(true, true);
+  }
 
   const { controlPlane } = layout;
   const controlPlaneGroup = new Group();
@@ -260,16 +244,19 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     extent.push([component.position[0], component.position[1] + 2.5, component.position[2]]);
   }
 
-  const podGeometry = own(new BoxGeometry(1, 1, 1));
-  const podEdges = own(new EdgesGeometry(podGeometry));
+  const containers = containerKit(palette, kit.glow, own);
+  cluster.add(containers.shaft, containers.smoke.group);
   const pods = new Map<string, Mesh>();
   const addPod = (pod: SceneLayout['pods'][number]) => {
-    const mesh = new Mesh(podGeometry, podMaterial(pod.phase, pod.faded));
+    const mesh = new Mesh(containers.shape, containers.material(pod.phase, pod.faded));
     mesh.position.set(...pod.position);
     mesh.scale.setScalar(pod.size);
     mesh.rotation.y = pod.turn ?? 0;
-    mesh.castShadow = shadows && !pod.faded;
-    mesh.add(new LineSegments(podEdges, material.podEdge));
+    mesh.castShadow = shadows;
+    mesh.receiveShadow = true;
+    const edge = new LineSegments(containers.edges, material.podFocus);
+    edge.visible = false;
+    mesh.add(edge);
     cluster.add(mesh);
     pods.set(pod.slug, mesh);
     return mesh;
@@ -311,11 +298,13 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     controlPlane: controlPlaneGroup,
     nodes,
     outlines: new Map([...islands].map(([name, { outline }]) => [name, outline])),
+    cranes: new Map([...islands].flatMap(([name, { crane }]) => (crane ? [[name, crane]] : []))),
     beat: (node) => {
       islands.get(node ?? '')?.beat();
     },
     ambient: (seconds) => {
       sea.flow(seconds);
+      containers.smoke.step(seconds);
       for (const island of islands.values()) island.ambient(seconds);
     },
     rest: () => {
@@ -325,7 +314,9 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     components,
     pods,
     markers,
-    podMaterial,
+    podMaterial: containers.material,
+    shaft: containers.shaft,
+    smoke: containers.smoke,
     addPod,
     removePod: (slug) => {
       const mesh = pods.get(slug);

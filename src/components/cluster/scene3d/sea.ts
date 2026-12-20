@@ -22,10 +22,19 @@ const SEA = { least: 168, past: 45, cells: 130, y: -0.55, z: -12 };
 const TIDE = 1.1;
 /** Rows between two of the sky's colors, so it blends smoothly. */
 const BLEND = 4;
+/** How high the water is at a spot of the sea, in the shader: a barge's foam lies on it too (#308). */
+export const swell = (at: string) => `.2 * sin(${at}.x * .55 + ${at}.z * .3 + tide)
+  + .17 * sin(${at}.z * .8 - ${at}.x * .25 + tide * 1.3)
+  + .12 * sin(${at}.x * 1.7 + ${at}.z * 1.3)`;
 const WAVES = `vec3 transformed = position;
-transformed.y += .2 * sin(position.x * .55 + position.z * .3 + tide)
-  + .17 * sin(position.z * .8 - position.x * .25 + tide * 1.3)
-  + .12 * sin(position.x * 1.7 + position.z * 1.3);`;
+transformed.y += ${swell('position')};`;
+/** Where the sea's middle is. */
+export const SEA_AT: [number, number, number] = [0, SEA.y, SEA.z];
+
+/** Where the waves are, for the shaders. */
+export interface Tide {
+  value: number;
+}
 
 type SeaPalette = Pick<
   Palette,
@@ -34,6 +43,7 @@ type SeaPalette = Pick<
 
 export interface Sea {
   group: Group;
+  tide: Tide;
   /** Moves the waves on by this many seconds. */
   flow: (seconds: number) => void;
 }
@@ -97,7 +107,7 @@ export function buildSea(
       return Math.hypot(position.getX(corner), position.getZ(corner)) < radius - 2;
     }),
   );
-  const tide = { value: 0 };
+  const tide: Tide = { value: 0 };
   const water = own(
     new MeshStandardMaterial({ color: palette.sea, roughness: 0.3, metalness: 0.3, flatShading: true }),
   );
@@ -106,12 +116,13 @@ export function buildSea(
     shader.vertexShader = `uniform float tide;\n${shader.vertexShader.replace('#include <begin_vertex>', WAVES)}`;
   };
   const sea = new Mesh(grid, water);
-  sea.position.set(0, SEA.y, SEA.z);
+  sea.position.set(...SEA_AT);
   sea.receiveShadow = true;
   group.add(sky, sea);
 
   return {
     group,
+    tide,
     flow: (seconds) => {
       tide.value += seconds * TIDE;
     },

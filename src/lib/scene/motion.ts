@@ -9,28 +9,22 @@ export function easeOutCubic(t: number): number {
   return 1 - (1 - t) ** 3;
 }
 
-interface PodState {
+/**
+ * How far a pod is raised off its place (the concept's numbers): the selected one, or one the skill filter
+ * matches. One with another on top stays down.
+ */
+export const podRise = ({
+  selected,
+  lit,
+  covered,
+}: {
   selected: boolean;
-  hovered: boolean;
-  /** The skill filter matches it. */
   lit: boolean;
-  /** Another pod stands on it, so it stays down. */
   covered: boolean;
-}
+}): number => (covered ? 0 : selected ? 1.5 : lit ? 0.7 : 0);
 
-/** Whether a pod keeps moving by itself. */
-export const podBobs = ({ lit, covered }: PodState): boolean => lit && !covered;
-
-/** How far a pod is off its resting height at a frame's time (the concept's numbers); `y`: at rest. */
-export function podOffset(
-  state: PodState,
-  { now, y, reduced }: { now: number; y: number; reduced: boolean },
-): number {
-  if (state.covered) return 0;
-  const lift = (state.selected ? 1.5 : 0) + (state.hovered ? 0.5 : 0);
-  if (reduced) return lift;
-  return lift + (state.lit ? 0.7 + Math.sin(now / 300 + y) * 0.2 : 0);
-}
+/** Slow at both ends: the concept's, for what cranes carry and what hops. */
+export const easeInOutCubic = (t: number): number => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
 
 interface Tween {
   /** In milliseconds. */

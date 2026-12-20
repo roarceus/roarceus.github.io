@@ -95,7 +95,11 @@ export function startPicking(
     const hits = raycaster
       .intersectObjects(cached.roots, true)
       .filter(({ object }) => object instanceof Mesh)
-      .flatMap(({ object }) => keyOf(keys, object) ?? []);
+      .flatMap(({ object }) => {
+        const key = keyOf(keys, object);
+        // A pod the crane took away is still in the scene, hidden, until it's back (#308).
+        return key === undefined || (key.startsWith('pod:') && !object.visible) ? [] : key;
+      });
     // An island's crane, trees, and hut are thin: what shows behind them is what the visitor meant (#307).
     return hits.find((key) => !key.startsWith('node:')) ?? hits[0];
   };

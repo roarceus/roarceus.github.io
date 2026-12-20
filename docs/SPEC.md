@@ -348,7 +348,8 @@ view in the panel, and a real command.
   and with no crane or pier, with their projects on them. A built-in `personal` node (`role=personal`) holds side projects.
 - **Kubelets** = the hut beside each island's pier. Its light blinks when the kubelet reports to the apiserver; a
   cordoned island only has a dim light on a post.
-- **Pods** = projects, scheduled on the node where they were built. Pod status mirrors project status.
+- **Pods** = projects, drawn as containers in their status color, scheduled on the node where they were built. Pod
+  status mirrors project status. Each live island has a crane that carries them in and out; a failing one smokes.
   Only planned projects (none today) and replicas a full node can't hold have no node: they wait as Pending pods ("unscheduled"), a replica on
   its node's barge and a project on a raft behind the control plane, and `describe` shows them on `Node: <none>`.
 - **Inside a pod** (`kubectl exec -it <pod> -- sh`): the container (name, purpose), a ConfigMap (the tech
@@ -418,18 +419,23 @@ Commands we shipped before ADR 0007 that the concept lacks (`version`, `port-for
 
 As in the concept (inventory §6), except where [ADR 0012](adr/0012-self-heal-and-namespace-corner.md) says. Game
 state is an overlay on the content ([ADR 0011](adr/0011-game-state-overlay.md)), and pod states reset on reload:
-- **Self-healing:** `delete pod <slug>` on a Ready node: the pod terminates and shrinks, the request goes
+- **Self-healing:** `delete pod <slug>` on a Ready node: the pod terminates and goes, the request goes
   through the controller-manager, the scheduler, and the kubelet, and it comes back
-  (`Terminating` → `ContainerCreating` → `Running`). Several pods come back one after another. The `Self-heal`
+  (`Terminating` → `ContainerCreating` → `Running`). In 3D the island's crane carries the pod out to the pier and
+  sets the new one down, in step with the terminal's lines; a pod that stood on top waits on the ground meanwhile.
+  Several pods come back one after another. The `Self-heal`
   chip (`delete po --field-selector=status.phase=Failed`) heals every crashed pod in the order it crashed.
 - **Chaos:** the `Break something` chip (`chaos start`) puts a random pod in `CrashLoopBackOff`; the health
-  pill turns red; `rollout restart deploy/<slug>` fixes it.
+  pill turns red; `rollout restart deploy/<slug>` fixes it, one pod at a time when it has replicas.
 - **Scale:** `scale deploy/<slug> --replicas=1..4` adds or removes replica pods on the same node,
   the newest removed first.
   A node holds 12 pods; a replica that doesn't fit waits as `Pending`, and the oldest is placed when room frees.
   Seven stand on the ground (more when the node has more projects of its own) and the rest on top of them. My projects
   always stand on the ground, and no replica stands over an empty place.
-  Waiting replicas stand on their node's barge, at most 8, then a `+N pending` label.
+  Waiting replicas stand on their node's barge, at most 8, then a `+N pending` label. In 3D the barge comes up from
+  under the water for the first one, the replicas then appear on its deck, and it sinks after the last; with reduced motion it's there or gone at once.
+  On a wide screen it lies beside the island's crane, which lifts each replica from it to its place; on an upright
+  phone there's no room there, so a replica shrinks off the barge and comes up by the pier.
   A replica can't be entered, and its panel is its pod's, without the game buttons.
 - **Badges:** unlock for exploring (first command, viewed all nodes, survived chaos, found an easter egg). Show "cluster explored: N%". Persist in `localStorage` (wrapped in try/catch). `delete badges --all` clears both; the next command then earns `first command` again.
 - **Easter eggs:** `sudo` (polite refusal), `rm -rf /` (admission webhook denies it), `vim` (the exit joke), `k9s`, `whoami`.

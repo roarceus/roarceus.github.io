@@ -449,8 +449,15 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
     stroke: var(--scene-platform-edge);
     stroke-width: 0.22;
   }
+  /* No water to rise from here: it fades. */
+  .barge {
+    transition:
+      opacity 300ms var(--ease-out),
+      visibility 300ms;
+  }
   .barge:not([data-open]) {
-    display: none;
+    opacity: 0;
+    visibility: hidden;
   }
   /* On a short phone the control plane's name is right over the barge, but the water beside it is free:
      half the barge's width and a gap to the left, half its height down (`flat.ts`). */
@@ -556,7 +563,7 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .cluster-map .pod :is(.shape, .live) {
+    .cluster-map :is(.pod :is(.shape, .live), .barge) {
       transition: none;
     }
   }

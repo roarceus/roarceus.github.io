@@ -241,7 +241,8 @@ test.describe('delete pod @dashboard', () => {
     await expect(row).toContainText('Terminating');
     await expect(row).toContainText('0/1');
 
-    await page.clock.runFor(5000);
+    // The packets (3.4 s), then the crane and the pause before Running (2.1 s).
+    await page.clock.runFor(6000);
     await expect(log(page).getByText(FINAL[2] ?? '', { exact: true })).toHaveCount(1);
     // The final lines come after the table that was typed mid-delete.
     const all = await lines(page);
@@ -553,7 +554,7 @@ test.describe('chaos start in 3D @dashboard', () => {
   test.skip(() => !test.info().project.name.endsWith('-1280'), 'one desktop project per engine');
 
   for (const motion of ['no-preference', 'reduce'] as const) {
-    test(`selects the seeded pod and ${motion === 'reduce' ? 'keeps it still with reduced motion' : 'shakes it'}`, async ({
+    test(`selects the seeded pod and ${motion === 'reduce' ? 'draws its smoke once with reduced motion' : 'lets it smoke'} (#308)`, async ({
       page,
     }) => {
       await page.emulateMedia({ reducedMotion: motion });
@@ -573,16 +574,18 @@ test.describe('chaos start in 3D @dashboard', () => {
       const scene = () => page.evaluate(() => window.__scene3d?.state?.());
       await expect.poll(async () => (await scene())?.selected).toBe(`pod:${SEEDED}`);
       await expect(page.locator(`[data-label="pod:${SEEDED}"]`)).toContainText('CrashLoopBackOff');
+      await expect.poll(async () => (await scene())?.smoking).toEqual([`pod:${SEEDED}`]);
+      await expect.poll(() => page.evaluate(() => window.__scene3d?.gliding?.() ?? false)).toBe(false);
+      const drawn = () => page.evaluate(() => window.__scene3d?.frames?.().drawn ?? 0);
+      const before = await drawn();
       if (motion === 'reduce') {
-        // The game change wakes the frame loop, which steps the pod once the cut lands; a step with
-        // reduced motion leaves it straight: no shake. Two frames after the glide check, it's settled.
-        await expect.poll(() => page.evaluate(() => window.__scene3d?.gliding?.() ?? false)).toBe(false);
-        await page.evaluate(
-          () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
-        );
-        expect((await scene())?.rocking).toEqual([]);
+        // The smoke shows, so red is never alone, but nothing keeps drawing it.
+        await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 500)));
+        expect((await drawn()) - before).toBeLessThanOrEqual(2);
       } else {
-        await expect.poll(async () => (await scene())?.rocking).toEqual([`pod:${SEEDED}`]);
+        await expect.poll(drawn).toBeGreaterThan(before + 3);
+        // Idle motion, as the sea's: the pod itself stays put.
+        expect(await page.evaluate(() => window.__scene3d?.moving?.())).toBe(false);
       }
     });
   }
@@ -810,8 +813,8 @@ test.describe('scale @dashboard', () => {
       await expect(
         log(page).getByText('deployment.apps/asktrace scaled to 3', { exact: true }),
       ).toBeVisible();
-      // Each clone shows up ContainerCreating after its packets (about 2.5 s), Running 700 ms later.
-      // ContainerCreating lasts 700 ms, shorter than an assertion's later poll gaps, so poll fast.
+      // Each clone shows up ContainerCreating after its packets (about 2.5 s), Running once the crane set it down, 1.75 s later.
+      // An assertion's later poll gaps could jump most of that, so poll fast.
       await expect
         .poll(() => mapPod(page, 'asktrace-r2').getAttribute('data-phase'), {
           intervals: [50],
@@ -847,7 +850,7 @@ test.describe('scale @dashboard', () => {
   }
 
   const DOWN = ['pod "asktrace-r3" deleted', 'pod "asktrace-r2" deleted'];
-  /** The phase the 2D map shows for a clone, polled fast: each lasts about 600 ms (#257). */
+  /** The phase the 2D map shows for a clone, polled fast: each lasts as long as the crane takes, about 1.8 s (#308). */
   const pollPhase = (page: Page, slug: string) =>
     expect.poll(() => mapPod(page, slug).getAttribute('data-phase'), { intervals: [50], timeout: 10_000 });
 
@@ -864,6 +867,8 @@ test.describe('scale @dashboard', () => {
     await expect(mapPod(page, 'asktrace-r3')).toHaveCount(0);
     await expect(mapPod(page, 'asktrace-r2')).toHaveCount(0, { timeout: 10_000 });
     await expect(mapNode(page, 'northeastern')).toHaveAttribute('data-selected', '');
+    // The map drops the pod a moment before React draws its line.
+    await expect(log(page).getByText(DOWN[1] ?? '', { exact: true })).toBeVisible();
     // One block: under the command's own line, as kubectl prints a delete (#257).
     const all = await lines(page);
     expect(indexOfGroup(all, ['deployment.apps/asktrace scaled to 1', ...DOWN])).toBeGreaterThan(-1);
@@ -1285,6 +1290,91 @@ test.describe('scale in 3D @dashboard', () => {
   });
 });
 
+test.describe('cranes in 3D @dashboard (#308)', () => {
+  test.skip(
+    () => !test.info().project.name.endsWith('-1280'),
+    'the scene is the same at every size, so one desktop project per engine runs them',
+  );
+
+  /** Draws 3D with asktrace selected, then two pods high: something stands on asktrace. */
+  async function stacked(page: Page, reducedMotion: 'reduce' | 'no-preference') {
+    await page.emulateMedia({ reducedMotion });
+    await page.goto('./?run=kubectl%20describe%20pod%20asktrace');
+    const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
+    test.skip(!webgl2, 'this browser has no WebGL2 here');
+    await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready');
+    await expectHydrated(page);
+    // Typed too, so the terminal is open and the camera stands where the delete will find it.
+    await type(page, 'kubectl describe pod asktrace');
+    await setGame(page, { replicas: { asktrace: 4, huskyhub: 4 } });
+    await still(page);
+    return places(page);
+  }
+  /** Waits until no crane, pod, or camera moves. */
+  const still = (page: Page) =>
+    expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const scene = window.__scene3d;
+            return scene?.state?.().lifting.length === 0 && !scene.moving?.() && !scene.gliding?.();
+          }),
+        { timeout: 15_000 },
+      )
+      .toBe(true);
+  /** Where every pod on northeastern is on screen. */
+  const places = (page: Page) =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('[role="toolbar"][aria-label="Scene objects"] [data-object^="pod:"]')]
+        .filter((el) => (el.getAttribute('aria-label') ?? '').endsWith('on northeastern'))
+        .map((el) => {
+          const key = el.getAttribute('data-object') ?? '';
+          const at = window.__scene3d?.screen?.(key);
+          if (!at) throw new Error(`${key} is not in the scene`);
+          return `${key} ${String(Math.round(at.x))},${String(Math.round(at.y))}`;
+        }),
+    );
+  /** Notes, frame by frame, what the crane starts to carry and the pod's phase in the game then. */
+  const watch = (page: Page) =>
+    page.evaluate(() => {
+      const seen: string[] = [];
+      Object.assign(window, { __lifts: seen });
+      let last = '';
+      const look = () => {
+        const lift = window.__scene3d?.state?.().lifting.join() ?? '';
+        if (lift !== last && lift) {
+          const phase = window.__game?.state().pods.asktrace?.phase ?? 'none';
+          seen.push(`${lift} ${phase}`);
+        }
+        last = lift;
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+  const lifts = (page: Page) => page.evaluate(() => (window as unknown as { __lifts: string[] }).__lifts);
+
+  test('a crane takes a deleted pod out from under another and sets the new one down', async ({ page }) => {
+    const before = await stacked(page, 'no-preference');
+    expect(before).toHaveLength(11);
+    await watch(page);
+    await type(page, 'kubectl delete pod asktrace');
+    await expect(log(page).getByText(/^asktrace .*Running$/)).toBeVisible({ timeout: 20_000 });
+    await still(page);
+    // The crane and the terminal tell the same story.
+    expect(await lifts(page)).toEqual(['out:asktrace Terminating', 'in:asktrace ContainerCreating']);
+    // Nothing floats, and nothing is left beside its place.
+    expect(await places(page)).toEqual(before);
+  });
+
+  test('ends the same with reduced motion', async ({ page }) => {
+    const before = await stacked(page, 'reduce');
+    await type(page, 'kubectl delete pod asktrace');
+    await expect(log(page).getByText(/^asktrace .*Running$/)).toBeVisible();
+    await still(page);
+    expect(await places(page)).toEqual(before);
+  });
+});
+
 test.describe('pending pods in 3D @dashboard', () => {
   test.skip(
     () => !test.info().project.name.endsWith('-1280'),
@@ -1314,6 +1404,9 @@ test.describe('pending pods in 3D @dashboard', () => {
       }, slug);
     await expect.poll(() => gap('huskyhub-r2')).not.toBeNull();
     await expect(page.locator('[data-label="barge:northeastern"]')).toHaveText('unscheduled');
+    // Its barge came up from under the water for it (#308).
+    const barges = () => page.evaluate(() => window.__scene3d?.state?.().barges);
+    expect(await barges()).toEqual(['northeastern']);
 
     await type(page, 'kubectl scale deploy/safehaven --replicas=3');
     await expect(log(page).getByText(/Scheduled {2}pod\/huskyhub-r2 {2}Successfully assigned/)).toBeVisible({
@@ -1329,6 +1422,13 @@ test.describe('pending pods in 3D @dashboard', () => {
         timeout: 15_000,
       })
       .toBe(true);
+    // One still waits, so the barge stays; with none it sinks, and then the scene is still.
+    expect(await barges()).toEqual(['northeastern']);
+    await setGame(page, { pods: {}, replicas: {} });
+    await expect.poll(barges).toEqual([]);
+    await expect
+      .poll(() => page.evaluate(() => window.__scene3d?.moving?.()), { timeout: 15_000 })
+      .toBe(false);
   });
 });
 

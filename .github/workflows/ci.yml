@@ -240,7 +240,7 @@ jobs:
         # Split into an array, so the shell never expands the projects' `*`.
         env:
           ARGS: ${{ matrix.args }}
-          # Draws the 3D scene once first: a fresh runner compiles every shader then, for up to 8 s (#307).
+          # Draws the 3D scene once first: two tests opening a runner's first 3D page together once took 8 s (#307).
           WARM_UP: ${{ matrix.engine }}
         run: |
           read -ra args <<< "$ARGS"

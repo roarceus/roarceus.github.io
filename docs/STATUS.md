@@ -15,9 +15,9 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 ## Next steps
 
 1. Tasks 1 (colors, PR #318), 2 (full-screen scene and folding cards, PR #320), and 3 (the header, crumbs, buttons,
-   and legend over the scene, PR #321), zero-flake CI (#322, PR #323), and 4 (places, two levels, and barges, #306,
-   PR #324) are merged. In review: Task 5 (islands, sea, and dusk, #307). Next: Task 6 (containers and cranes,
-   #308) or 7 (the lighthouse island, #309) in the [plan](plans/stage-8.md).
+   and legend over the scene, PR #321), zero-flake CI (#322, PR #323), 4 (places, two levels, and barges, #306,
+   PR #324), and 5 (islands, sea, and dusk, #307, PR #325) are merged. In progress: Task 6 (containers and cranes,
+   #308). Next: Task 7 (the lighthouse island, #309) in the [plan](plans/stage-8.md).
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
    Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).
@@ -55,6 +55,8 @@ only what applies everywhere goes below.
   (#220). Type-aware lint sees `.astro` imports as error types: cast to unknown.
 - **CI:** Before calling CI green, read the "flaky" lines in every e2e job log. Every flake and job timeout gets a
   fix at its root, with evidence: never put it down to runner load, skip it, or add retries (2026-12-18).
+- **Design:** ask me before changing how anything approved is drawn (material, color, shape, motion), even for speed
+  or a flake, and even if it looks the same. Show before and after, with numbers (2026-12-19).
 - **PRs:** in Stage 8, one PR per task whatever its size: no part PRs to stay under 500 lines (2026-12-17).
 - **CodeQL** scans `docs/concepts/*.html` too, and reports XSS when an escape uses a lookup table or one argument
   takes both text and markup: escape with plain `replace` calls.
@@ -71,24 +73,22 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start. Accepted on 2026-12-15 (`audits/performance.md`, #265).
-- Tight budgets (Task 5): 3D scene 168645 of 169669, startup 107306 of 110628 (island 37441 of 40048). Past 180000
-  scene bytes, stop and ask.
+- Tight budgets (Task 6): 3D scene 174290 of 175314, startup 107341 of 110628 (island 37478 of 40048), game 3754 of 4022. Past 180000 scene bytes, stop and ask.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.
 - Not tested: Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`).
-- Until Task 10: the boot's watch prints into the folded terminal. The 3D scene chunk has 1 KB of
-  budget left (#306): each scene task raises it to what it measures plus 1 KB, with the reason.
+- Until Task 10: the boot's watch prints into the folded terminal. Each scene task raises the 3D scene chunk's
+  budget to what it measures plus 1 KB, with the reason.
 - The dashboard's page view waits for the terminal island (`client:idle`), so a visit that leaves `/`
   before it hydrates isn't counted (#231, accepted).
 - Dependabot reports 7 alerts on main (2026-12-10), not triaged yet. Alert 2 (critical, dev only) is
   cross-spawn; Renovate's #138 fixes it.
-- Pods under 24px on the 2D map at 1024x700 and on phones (WCAG 2.5.8 exception). The pods (Task 6) and the
-  control plane (Task 7) keep their old shapes, scaled up, until then.
+- Pods under 24px on the 2D map at 1024x700 and on phones (WCAG 2.5.8 exception). The
+  control plane keeps its old shapes, scaled up, until Task 7.
 - Software-WebGL phones keep the 2D map, and CI has no GPU: 3D speed on a real phone is unmeasured.
 - Mumbai's two award markers sit on its node's back edge; on the 2D maps their triangles cross the outline.
 - Badges (#228): two open tabs keep the last tab's write (each reads storage once); a streamed `logs -f`
   shows the unlock line before its lines finish. Both accepted for now.
-- Concept gap (#244): once `delete pod`'s final lines print, the terminal shows them without the
-  `$ kubectl delete pod` line above, which the concept keeps.
+- Concept gap (#244): `delete pod`'s final lines print without the `$ kubectl delete pod` line above them.
 - PR previews serve only the root `404.html`. Scorecard: 8 expected findings. Once, a `?run=describe node` link
   on a preview didn't open the view (typing worked); not investigated.

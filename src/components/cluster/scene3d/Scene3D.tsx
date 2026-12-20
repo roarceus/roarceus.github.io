@@ -284,12 +284,18 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const point = new Vector3();
       const top = new Vector3();
       const chrome = canvas.closest('section')?.querySelectorAll('[data-scene-overlay]') ?? [];
-      /** The selected pod's label follows it as it lifts and bobs. */
-      const anchorsOf = (key: string, selected: string | undefined): Vec3[] | undefined => {
+      /** The selected pod's label follows it as it rises, and as a crane carries it. */
+      const anchorsOf = (
+        key: string,
+        selected: string | undefined,
+        lifting: readonly string[],
+      ): Vec3[] | undefined => {
         if (roomSpots) return roomSpots.get(key);
         const slug = key.startsWith('pod:') ? key.slice('pod:'.length) : undefined;
-        // With another pod on top of it, its name goes over that one.
-        const pod = objects.pods.get(slug === undefined ? '' : (under.get(slug) ?? slug));
+        // With another pod on top of it, its name goes over that one, unless the crane has it.
+        const carried = lifting.some((lift) => lift.endsWith(`:${slug ?? ''}`));
+        const above = carried || slug === undefined ? slug : (under.get(slug) ?? slug);
+        const pod = objects.pods.get(above ?? '');
         if (!pod || (key !== selected && pod === objects.pods.get(slug ?? ''))) return anchors.get(key);
         top.copy(pod.position);
         return [[top.x, top.y + FLOAT, top.z]];
@@ -314,12 +320,12 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             width: rect.width,
             height: rect.height,
           }));
-        const { selected, focused } = link.state();
+        const { selected, focused, lifting } = link.state();
         handle.update({
           width: box.width - insets.right,
           height: box.height - insets.bottom,
           project: (key) =>
-            anchorsOf(key, selected)?.map((anchor) => {
+            anchorsOf(key, selected, lifting)?.map((anchor) => {
               point.set(...anchor).project(camera);
               return {
                 x: ((point.x + 1) / 2) * box.width,
@@ -334,15 +340,18 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         });
       };
       let settling = false;
+      /** A crane works, or a pod hops or rises. */
+      let working = false;
       const clock = createClock({ reduced: () => $reducedMotion.get() });
       /** The heartbeats' own clock: they're idle motion. */
       const idleClock = createClock({ reduced: () => $reducedMotion.get() });
       let idleFrame: number | undefined;
-      /** Moves the sea, the lights, and the heartbeats on; true unless motion is off. */
+      /** Moves the sea, the smoke, the lights, and the heartbeats on; true unless motion is off. */
       const drift = (now: number): boolean => {
         idleClock.step(now);
         if ($reducedMotion.get()) {
           idleFrame = undefined;
+          objects.ambient(0);
           return false;
         }
         const dt = idleFrame === undefined ? 0 : Math.min(IDLE_STEP, (now - idleFrame) / 1000);
@@ -377,14 +386,15 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const draw = (now: number, _hidden: boolean, idle: boolean): Motion => {
         refit();
         const gliding = clock.step(now);
-        const drifting = drift(now);
         const turning = roomMoves(now);
-        const bobbing = link.step(now, $reducedMotion.get());
+        working = link.step(now, $reducedMotion.get());
+        // After the pods: the smoke follows them.
+        const drifting = drift(now);
         const growing = rise(now);
         // Damping: a drag's leftover speed, until it's gone.
         settling = controls.update();
         // The last frame of a move still changes where things are, so one more counts.
-        const casting = bobbing || growing || turning;
+        const casting = working || growing || turning;
         renderer.shadowMap.needsUpdate = shadowsDue || casting || castersMoving;
         shadowsDue = false;
         castersMoving = casting;
@@ -399,7 +409,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         }
         if (!turning) roomFrame = undefined;
         motion =
-          gliding || bobbing || settling || growing ? 'moving' : drifting || turning ? 'ambient' : 'still';
+          gliding || working || settling || growing ? 'moving' : drifting || turning ? 'ambient' : 'still';
         return motion;
       };
       const loop = startLoop(draw, {
@@ -426,7 +436,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           data.projects.map((project) => [project.slug, project.tech.map((skill) => skill.toLowerCase())]),
         ),
         invalidate: () => {
-          // What it changes may lift, size, or fade a pod, and so its shadow.
+          // What it changes may move or fade a pod, and so its shadow.
           shadowsDue = true;
           loop.invalidate();
         },
@@ -608,6 +618,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const stopHome = $homeView.listen(() => {
         if (inside === undefined) goHome();
       });
+      /** A pod's place, wherever a crane has it now. */
+      const podPlace = (slug: string) => {
+        const at = shown.pods.find((pod) => pod.slug === slug)?.position;
+        return at && new Vector3(...at);
+      };
       const roots = new Map([...pickable(objects)].map(([object, key]) => [key, object]));
       // `from` is where the first glide to it began: one worked out again mid-glide keeps that angle.
       const follow = (
@@ -628,7 +643,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         atHome = false;
         aim(GLIDE_MS);
         fitted = insets;
-        glideTo(focusView(from.position, from.target, root.position, value.kind, arrangement, cardShare().y));
+        // To a pod's place, wherever a crane has it now.
+        const at = value.kind === 'pod' ? podPlace(value.name) : root.position;
+        glideTo(
+          focusView(from.position, from.target, at ?? root.position, value.kind, arrangement, cardShare().y),
+        );
         due = () => {
           follow(value, from);
         };
@@ -737,12 +756,12 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       };
       const enter = (slug: string, cut: boolean) => {
         leave();
-        const pod = objects.pods.get(slug);
+        const pod = podPlace(slug);
         if (!pod) return;
         inside = slug;
         atHome = false;
         due = undefined;
-        const { approach } = roomView(pod.position);
+        const { approach } = roomView(pod);
         const arrived = new Promise<void>((resolve) => {
           if (cut) {
             resolve();
@@ -783,7 +802,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         setObjects(sceneObjects(shown));
         setRoomLabels(undefined);
         // Just over the pod, as the concept leaves and as near as the limits allow; the selection glides out from here.
-        const pod = objects.pods.get(slug)?.position;
+        const pod = podPlace(slug);
         if (pod) {
           stopGlide();
           camera.position.set(pod.x, pod.y + 5.6, pod.z + 8.5);
@@ -879,10 +898,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       };
       // Off the main thread where the browser can. A failure shows up (or not) when the scene draws.
       renderer.compileAsync(objects.scene, camera).then(begin, begin);
-      // The game's clones (#249) on their node's free slots, as on the 2D map: each grows in where
-      // `cloneSlots` puts it, with a pick target, a label, and a row in the object list. One waiting for
-      // room (#280) stands on its island's barge, which shows only then, and slides to its node from there. Ahead of the
-      // first view, so a rebuilt scene (a turned phone) can glide to a selected clone; the clones it
+      // The game's clones (#249) on their node's free slots, as on the 2D map: a crane sets each one where
+      // `cloneSlots` puts it (#308), with a pick target, a label, and a row in the object list. One waiting for
+      // room (#280) stands on its island's barge, which comes up from under the water only then (#308).
+      // Ahead of the first view, so a rebuilt scene (a turned phone) can glide to a selected clone; the clones it
       // already had come back at their size.
       let shown = layout;
       let waiting = '';
@@ -899,7 +918,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         const queued = [...queues].join();
         if (same && had.size === has.size && queued === waiting) return;
         waiting = queued;
-        for (const [node, barge] of objects.barges) barge.visible = queues.has(node);
+        link.moor(new Set(queues.keys()), rebuilding);
         // A new map, never the same one changed: picking keeps its list of targets until the map changes.
         clusterKeys = new Map(clusterKeys);
         for (const slug of had.keys()) {
@@ -949,7 +968,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       setScene({ layout: shown, phone });
       if (hook) {
         hook.state = link.state;
-        hook.moving = () => clock.active() || settling || bootTime < BOOT_DONE;
+        hook.moving = () => clock.active() || working || settling || bootTime < BOOT_DONE;
         hook.boot = () => bootTime;
         hook.gliding = () => heading !== undefined || settling || due !== undefined;
         hook.packets = packets.count;

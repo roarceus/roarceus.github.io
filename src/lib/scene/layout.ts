@@ -44,7 +44,11 @@ export interface SceneLayout {
     /** The middle of its pier, which points at `angle`; a past island has neither pier nor barge. */
     pier: { angle: number; at: Vec3; length: number } | undefined;
     /** Where its replicas wait for room (#280). */
-    barge: { angle: number; at: Vec3; slots: Vec3[] } | undefined;
+    barge:
+      | { angle: number; at: Vec3; slots: Vec3[]; /** The hook gets to all of its deck. */ inReach: boolean }
+      | undefined;
+    /** Its mast, on the outer side, and where the parked jib points: over the yard. A past island has none. */
+    crane: { at: Vec3; angle: number } | undefined;
   }[];
   controlPlane: {
     position: Vec3;
@@ -159,7 +163,7 @@ const LEFT = Math.PI;
  * if none is, the roomiest one.
  */
 function markerSpot(
-  { position, radius, cordoned, kubelet, slots, ground }: SceneLayout['nodes'][number],
+  { position, radius, crane, kubelet, slots, ground }: SceneLayout['nodes'][number],
   taken: Vec3[],
 ): Vec3 {
   const center = { x: position[0], z: position[2] };
@@ -171,11 +175,7 @@ function markerSpot(
   const room = (x: number, z: number): number =>
     Math.min(
       Math.hypot(x - kubelet[0], z - kubelet[2]) - MARKER_RADIUS - KUBELET_RADIUS,
-      cordoned
-        ? Infinity
-        : Math.hypot(x - center.x - radius * CRANE.x, z - center.z - radius * CRANE.z) -
-            MARKER_RADIUS -
-            MAST_RADIUS,
+      crane ? Math.hypot(x - crane.at[0], z - crane.at[2]) - MARKER_RADIUS - MAST_RADIUS : Infinity,
       ...slots.slice(0, ground).map((spot) => Math.hypot(x - spot[0], z - spot[2]) - MARKER_RADIUS - pod),
       ...taken.map((spot) => Math.hypot(x - spot[0], z - spot[2]) - 2 * MARKER_RADIUS),
     );
@@ -244,6 +244,8 @@ interface Harbor {
   controlPlane: Spot;
   ship: Spot;
   raft: Spot;
+  /** How far past the rim the barges lie. */
+  bargeOut: number | undefined;
   islands: Placed[];
 }
 
@@ -281,7 +283,7 @@ const BARGE_TURNS = 64;
  * nowhere to go. A barge keeps its place's angle unless its own island or a neighbor grew into it.
  */
 function moored(harbor: Harbor): Harbor | undefined {
-  const { controlPlane, raft, islands } = harbor;
+  const { controlPlane, raft, bargeOut, islands } = harbor;
   const land: Disc[] = [
     [...controlPlane, LIGHTHOUSE.shore],
     ...islands.map(({ at, radius }): Disc => [...at, REACH.shore(radius)]),
@@ -311,7 +313,7 @@ function moored(harbor: Harbor): Harbor | undefined {
   // The islands that grew look for a spot last.
   for (const { node, at, radius, barge } of [...islands].sort((a, b) => a.radius - b.radius)) {
     if (barge === undefined) continue;
-    const spot = (angle: number) => toward(at, angle, REACH.barge(radius));
+    const spot = (angle: number) => toward(at, angle, REACH.barge(radius, bargeOut));
     const angle = Array.from(
       { length: BARGE_TURNS },
       (_, i) => barge + (Math.ceil(i / 2) * (i % 2 === 0 ? -1 : 1) * 2 * Math.PI) / BARGE_TURNS,
@@ -329,7 +331,7 @@ function moored(harbor: Harbor): Harbor | undefined {
 
 /** The nodes on the arrangement's places; undefined when there are too many, or two things would touch. */
 function onPlaces(nodes: ClusterSnapshot['nodes'], arrangement: Arrangement): Harbor | undefined {
-  const { live, personal, past, controlPlane, ship, raft } = PLACES[arrangement];
+  const { live, personal, past, controlPlane, ship, raft, bargeOut } = PLACES[arrangement];
   const free = { live: [...live], personal: [...personal], past: [...past] };
   const islands: Placed[] = [];
   for (const node of nodes) {
@@ -339,7 +341,7 @@ function onPlaces(nodes: ClusterSnapshot['nodes'], arrangement: Arrangement): Ha
     const { at, pier, barge } = place;
     islands.push({ ...island(node.pods.length, place.radius), node, at, pier, barge });
   }
-  return moored({ controlPlane, ship, raft, islands });
+  return moored({ controlPlane, ship, raft, bargeOut, islands });
 }
 
 /**
@@ -371,6 +373,7 @@ function onRings(nodes: ClusterSnapshot['nodes'], arrangement: Arrangement): Har
     controlPlane,
     ship: toward(controlPlane, 0, RING.ship),
     raft: toward(controlPlane, Math.PI, RING.ship + CLEAR),
+    bargeOut: undefined,
     islands: [
       ...live.map((plate, i) => around(plate, liveRing, liveAngles[i])),
       ...past.map((plate, i) => around(plate, pastRing, pastAngles[i])),
@@ -444,7 +447,11 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement 
         ? toward(at, facing(at, harbor.controlPlane), radius - 1.8)
         : toward(toward(at, pier, radius * HUT.out), pier + Math.PI / 2, HUT.aside);
     const [px, pz] = toward(at, pier ?? 0, (REACH.pierFrom(radius) + REACH.pierTo(radius)) / 2);
-    const bargeAt = toward(at, barge ?? 0, REACH.barge(radius));
+    const bargeAt = toward(at, barge ?? 0, REACH.barge(radius, harbor.bargeOut));
+    const deck = deckSlots(bargeAt, barge ?? 0);
+    // Left islands have it on the left, and right ones on the right.
+    const outer = x < cx ? -1 : 1;
+    const mast = vec(x + outer * CRANE.x * radius, 0, z + CRANE.z * radius);
     layout.nodes.push({
       name: node.name,
       position: vec(x, 0, z),
@@ -460,7 +467,13 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement 
       barge:
         barge === undefined
           ? undefined
-          : { angle: barge, at: vec(bargeAt[0], 0, bargeAt[1]), slots: deckSlots(bargeAt, barge) },
+          : {
+              angle: barge,
+              at: vec(bargeAt[0], 0, bargeAt[1]),
+              slots: deck,
+              inReach: deck.every((spot) => Math.hypot(spot[0] - mast[0], spot[2] - mast[2]) <= CRANE.reach),
+            },
+      crane: node.cordoned ? undefined : { at: mast, angle: outer < 0 ? 0 : Math.PI },
     });
     layout.labels.push({
       id: `node/${node.name}`,

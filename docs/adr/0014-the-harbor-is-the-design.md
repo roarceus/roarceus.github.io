@@ -52,7 +52,9 @@ These rules carry over from ADR 0007 or replace its exceptions:
 10. **No trademarks:** no Docker whale, no Kubernetes wheel (SPEC §5).
 11. **The more recent job stands in front** (added 2026-12-18, #306). The concept has capgemini front right and
     mastercontrol back right. We swap them, in both arrangements: the places go to the live nodes by recency, front
-    left, front right, then back right. Each place keeps the concept's pier and barge.
+    left, front right, then back right. Each place keeps the concept's pier. On wide screens the
+    barges moved to the islands' outer sides, and the right islands' cranes are mirrored, so each crane reaches its
+    barge (#308).
 
 ## Alternatives considered
 

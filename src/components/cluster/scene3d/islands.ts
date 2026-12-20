@@ -22,13 +22,14 @@ import {
 import type { SceneLayout, Vec3 } from '@/lib/scene/layout';
 import { CRANE, DECK, HUT, LIGHT, POD, REACH } from '@/lib/scene/places';
 
+import { craneKit, type Crane } from './cranes';
 import { merged, shore, type Part } from './geometry';
 
 import type { Palette } from './palette';
 
 /**
  * The islands (stage-8 #307), as the concept draws them: the shore, the yard, rocks and trees, and on a live
- * one its crane, its pier, and the kubelet's hut. All of that is one mesh. A past island is gray and ringed by
+ * one its crane, its pier, and the kubelet's hut. All of that is one mesh, but for the crane's jib and hook. A past island is gray and ringed by
  * buoys, and its kubelet is a dim light on a post.
  */
 
@@ -36,10 +37,12 @@ type Node = SceneLayout['nodes'][number];
 
 export interface Island {
   group: Group;
-  /** The scenery: the only mesh with the island's colors. */
+  /** The scenery, all of it but what the crane moves. */
   body: Mesh;
   /** Around the yard, for the selection and the keyboard's focus; hidden until one needs it. */
   outline: Mesh<BufferGeometry, MeshBasicMaterial>;
+  /** A past island has none. */
+  crane: Crane | undefined;
   /** The kubelet reports: its light flares. */
   beat: () => void;
   /** Lets the light fade by this many seconds. */
@@ -50,6 +53,8 @@ interface Kit {
   /** `seed` gives each island its own shore. */
   island: (node: Node, seed: number) => Island;
   barge: () => Mesh;
+  /** A soft round glow, for other lights. */
+  glow: DataTexture;
 }
 
 /** The concept's rocks and trees: angle, how far out as a share of the radius, and size. */
@@ -126,6 +131,7 @@ export function islandKit(
         depthWrite: false,
       }),
     );
+  const crane = craneKit(palette, painted, shadows, own);
   const bulb = own(new SphereGeometry(0.2, 8, 8));
   const live = {
     bulb: own(new MeshBasicMaterial({ color: palette.hutLight })),
@@ -228,30 +234,17 @@ export function islandKit(
     ];
   };
 
-  /** Parked, its jib over the yard. */
-  const crane = (r: number): Part[] => {
-    const { jib, hook } = CRANE;
-    const [x, z] = [r * CRANE.x, r * CRANE.z];
-    const mast: Part[] = [-0.5, 0.5].map((side) => ({
-      geometry: box(0.28, jib - 2, 0.28),
+  /** The crane's mast; `cranes.ts` draws the rest. */
+  const mast = (x: number, z: number): Part[] => {
+    const parts: Part[] = [-0.5, 0.5].map((side) => ({
+      geometry: box(0.28, CRANE.jib - 2, 0.28),
       color: palette.craneMast,
-      at: [x + side, 2 + (jib - 2) / 2, z],
+      at: [x + side, 2 + (CRANE.jib - 2) / 2, z],
     }));
-    for (let y = 3; y < jib; y += 1.4) {
-      mast.push({ geometry: box(1.2, 0.12, 0.12), color: palette.craneMast, at: [x, y, z] });
+    for (let y = 3; y < CRANE.jib; y += 1.4) {
+      parts.push({ geometry: box(1.2, 0.12, 0.12), color: palette.craneMast, at: [x, y, z] });
     }
-    return [
-      ...mast,
-      { geometry: box(15.4, 0.42, 0.5), color: palette.crane, at: [x + 6.2, jib, z] },
-      { geometry: box(1.4, 1.2, 1.4), color: palette.craneCab, at: [x, jib - 0.9, z] },
-      { geometry: box(1.6, 1, 1), color: palette.craneWeight, at: [x - 1.6, jib - 0.3, z] },
-      {
-        geometry: box(0.07, hook.drop, 0.07),
-        color: palette.craneCable,
-        at: [x + hook.out, jib - hook.drop / 2, z],
-      },
-      { geometry: box(1.4, 0.18, 0.9), color: palette.craneCable, at: [x + hook.out, jib - hook.drop, z] },
-    ];
+    return parts;
   };
 
   const pier = (r: number, angle: number, length: number): Part[] => {
@@ -287,8 +280,9 @@ export function islandKit(
     });
 
   return {
+    glow: soft,
     island: (node, seed) => {
-      const { radius: r, cordoned, position, kubelet } = node;
+      const { radius: r, cordoned, position, kubelet, crane: stands } = node;
       const group = new Group();
       group.position.set(...position);
       const light: Vec3 = [kubelet[0] - position[0], LIGHT, kubelet[2] - position[2]];
@@ -301,7 +295,7 @@ export function islandKit(
           at: [light[0], DECK + height / 2, light[2]],
         });
       } else {
-        parts.push(...crane(r));
+        if (stands) parts.push(...mast(stands.at[0] - position[0], stands.at[2] - position[2]));
         const { angle, length } = node.pier ?? {};
         const hut = Math.atan2(light[0], light[2]);
         const inTheWay = (at: number) =>
@@ -340,10 +334,13 @@ export function islandKit(
       outline.scale.setScalar(r * 0.98);
       outline.visible = false;
       group.add(body, eye, shine, outline);
+      const works = cordoned ? undefined : crane(node);
+      if (works) group.add(works.group);
       return {
         group,
         body,
         outline,
+        crane: works,
         beat: () => {
           flare = 1;
           shineOn();

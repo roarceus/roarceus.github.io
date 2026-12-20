@@ -89,13 +89,17 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
 - A glide takes 900 ms, so catch it from inside the page, not by polling (`transitions.spec.ts`, mid-glide).
 - A pager's page count comes a moment after its view: no count yet isn't "one page" (`toLastPage`).
 - A selection cuts or glides the camera, then the opening card slides the picture: read `screen()` again each try.
+- A step that takes a number of frames isn't timed in seconds: stepping into a pod takes 13 to 22 frames anywhere, but
+  a slow runner draws three a second (`inRoom`, #308). Don't skip the boot to save time there: its first frames are
+  what makes a slow scene draw fewer pixels, and without them the step took up to 11 s.
 - Reproduce a CI-only flake on CI: a temporary workflow that repeats the test with `--retries=0 --repeat-each=N` (#234).
 - CI keeps a trace of every failed first try, flaky tests included: download `playwright-report-<engine>` (or
   `playwright-report-dashboard-<part>`) from the run and open its `trace.zip` with
   `pnpm exec playwright show-trace`. Traces have page snapshots but no screenshots, which slowed WebKit's 3D
   tests too much, so the 3D canvas isn't in them (#292).
-- A fresh CI runner's first 3D page takes up to 8 s in WebKit, and under 1.4 s after that, in a new browser too. So
-  the dashboard job draws the scene once before its first test (`WARM_UP`, `tests/support/warm-up.ts`, #307).
+- CI's first 3D page once took 8 s, when two WebKit tests opened it together; alone it takes 1.2 to 2.1 s. Shader
+  compiling may be why, which is a guess. So the dashboard job draws the scene once before its first test
+  (`WARM_UP`, `tests/support/warm-up.ts`, #307).
 - The WebKit dashboard specs run in three CI jobs; `tests/static/ci-e2e.test.ts` checks that none is left out.
 - CI's WebKit draws 3D in software: don't step fake time far at once (each fake frame is a real draw), and click
   "nothing" at a spot clear of every object right then (`emptySpot`), since the scene moves under a fixed spot.

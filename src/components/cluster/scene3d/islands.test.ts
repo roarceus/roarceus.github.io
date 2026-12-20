@@ -27,9 +27,10 @@ const node = (more: Partial<SceneLayout['nodes'][number]> = {}): SceneLayout['no
   ground: 2,
   pier: { angle: 0.95, at: [0, 0, 0], length: REACH.pierTo(R) - REACH.pierFrom(R) },
   barge: undefined,
+  crane: { at: [12.4, 0, 6.77], angle: 0 },
   ...more,
 });
-const past = () => node({ cordoned: true, pier: undefined });
+const past = () => node({ cordoned: true, pier: undefined, crane: undefined });
 
 function build(which = node(), shadows = true) {
   const owned = new Set<{ dispose: () => void }>();
@@ -64,18 +65,20 @@ function spots(mesh: Mesh, color: string): Vector3[] {
 }
 
 describe('islandKit', () => {
-  it('draws all of an island in one mesh, at its place', () => {
-    const { group, body } = build();
+  it('draws all of an island in one mesh, but for what its crane moves, at its place', () => {
+    const { group, body, crane } = build();
     expect(group.position.toArray()).toEqual([20, 0, 10]);
     const painted = meshes(group).filter((mesh) => mesh.geometry.hasAttribute('color'));
-    expect(painted).toEqual([body]);
-    for (const part of ['sand', 'grass', 'yard', 'crane', 'wood', 'hut', 'leaf'] as const)
+    expect(painted.filter((mesh) => mesh.parent !== crane?.group)).toEqual([body]);
+    expect(crane?.group.parent).toBe(group);
+    for (const part of ['sand', 'grass', 'yard', 'craneMast', 'wood', 'hut', 'leaf'] as const)
       expect(spots(body, palette[part]).length).toBeGreaterThan(0);
     expect(new Box3().setFromObject(body).max.y).toBeGreaterThan(13);
   });
 
   it('rings a cordoned island with ten buoys and gives it no crane, pier, or hut', () => {
-    const { body } = build(past());
+    const { body, crane } = build(past());
+    expect(crane).toBeUndefined();
     for (const part of ['crane', 'craneMast', 'wood', 'hut', 'leaf', 'sand', 'yard'] as const)
       expect(spots(body, palette[part])).toEqual([]);
     const buoys = spots(body, palette.buoy);

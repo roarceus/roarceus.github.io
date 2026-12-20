@@ -5,9 +5,9 @@ import type { FullConfig } from '@playwright/test';
 const engines = { chromium, firefox, webkit };
 
 /**
- * Draws the 3D scene once before the first test (#307). A fresh CI runner has no graphics card and nothing
- * cached, so its first 3D page compiles every shader: WebKit took 8 s there, and 0.75 s in a new browser after
- * that, and the two tests that ran first missed their 5 s. CI's dashboard job turns it on with `WARM_UP`.
+ * Draws the 3D scene once before the first test (#307). Once on CI, two WebKit tests opened the runner's first 3D
+ * page together and it took 8 s, past their 5 s; alone, the first page takes 1.2 to 2.1 s. Compiling the shaders
+ * may be why, but that's a guess. CI's dashboard job turns it on with `WARM_UP`.
  */
 export default async function warmUp({ projects: [project] }: FullConfig) {
   const name = process.env.WARM_UP;

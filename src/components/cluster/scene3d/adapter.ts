@@ -4,10 +4,11 @@ import type { Selection } from '@/lib/commands/types';
 import type { PodPhase } from '@/lib/content/cluster';
 import type { GameState } from '@/lib/game/overlay';
 import type { Vec3 } from '@/lib/scene/layout';
-import { podBobs, podOffset } from '@/lib/scene/motion';
 import { $game } from '@/lib/state/game';
 import { $sceneFilter } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
+
+import { podMotion } from './pod-motion';
 
 import type { SceneObjects } from './build';
 import type { Palette } from './palette';
@@ -16,24 +17,19 @@ import type { Material, Mesh } from 'three';
 
 /**
  * The one bridge from the stores to the scene (stage-4 design doc §6), with the concept's looks: a
- * selected node (or a selected pod's node) gets the orange outline around its yard, a selected pod lifts, and a skill
- * filter lights the pods with that skill and fades the rest. The game (#238) recolors a pod by its phase,
- * eases it toward its size, and rocks a crashing one, as the concept does. Only the objects whose look changes move
+ * selected node (or a selected pod's node) gets the orange outline around its yard, and a skill filter lights the
+ * pods with that skill and fades the rest. The game (#238) recolors a pod by its phase, and a failing one smokes.
+ * Where the pods are, the cranes included, is `pod-motion.ts`'s. Only the objects whose look changes move
  * off their shared material, onto variants made here and freed by `stop`. Nothing else touches three.js
  * objects.
  */
 
 /** What the skill filter leaves of the pods without that skill. */
-const DIMMED = 0.12;
+const DIMMED = 0.14;
 /** A focused or hovered component or marker glows at this much of the selection's strength. */
 const FOCUS_GLOW = 0.4;
-/** The concept's easing: a pod covers `dt * 6` of the way to its size each frame (inventory §4). */
-const EASE = 6;
-/** A crashing pod rocks `sin(now / 90) * 0.12` radians on z, as the concept's does. */
-const ROCK = { period: 90, angle: 0.12 };
-/** Close enough to its size to stop easing. */
-const SETTLED = 0.001;
-const QUARTER = Math.PI / 2;
+/** The game shrinks a pod it takes away to less than this (`steps.ts`); in 3D the crane does that. */
+const HERE = 0.5;
 
 type Kind = 'node' | 'component' | 'pod' | 'marker';
 /** Selected: the full look. Focused (the keyboard list or a hover): the outline only. */
@@ -42,18 +38,17 @@ type Look = 'selected' | 'focused' | undefined;
 interface Target {
   kind: Kind;
   body: Mesh;
-  /** A pod's edges, or the outline around a node's yard, which only shows while it has a look. */
+  /** A pod's outline, or the outline around a node's yard: each only shows while it has a look. */
   edge: LineSegments | Mesh | undefined;
-  base: { body: Material; edge: Material | undefined; castShadow: boolean; y: number; scale: number };
+  base: { body: Material; edge: Material | undefined; castShadow: boolean };
   /** The content's own material: `base.body` swaps to a game phase's and back. */
   home: Material;
-  /** A pod's size now, eased toward the game's, as a share of its own scale. */
-  size: number;
-  /** Where a clone slides to (#280) and how far it turns on the way, until it's there. */
-  to?: { at: Vec3; turn: number } | undefined;
-  /** How far it has sunk, as the pod under it shrank (#306). */
-  sunk: number;
 }
+
+type Objects = Pick<
+  SceneObjects,
+  'nodes' | 'outlines' | 'components' | 'pods' | 'markers' | 'cranes' | 'barges' | 'shaft' | 'smoke'
+>;
 
 interface Stores {
   selection: ReadableAtom<Selection | undefined>;
@@ -87,19 +82,25 @@ export interface SceneLink {
     focused: string | undefined;
     dimmed: string[];
     lit: string[];
-    /** Pods the crash shake tilts now, so e2e can tell it stops with reduced motion (#154). */
-    rocking: string[];
+    /** The failing pods, which smoke (#308). */
+    smoking: string[];
+    /** What the cranes carry now, `in:<slug>` or `out:<slug>`, so e2e can tell they agree with the game. */
+    lifting: string[];
+    /** The nodes whose barge is up, or on its way. */
+    barges: string[];
   };
   /** Outlines an object (the keyboard list's focus, a pointer hover); undefined clears it. */
   focus: (key: string | undefined) => void;
   /**
-   * Draws a game clone (#249) as its pod's copy: its node, skills, and size. It grows in from nothing,
-   * unless `grow` is false (a rebuilt scene, where it was already there).
+   * Draws a game clone (#249) as its pod's copy: its node, skills, and size. A crane brings it,
+   * unless it waits on a barge, where it grows, or `arrives` is false (a rebuilt scene, where it was already there).
    */
-  add: (slug: string, body: Mesh, cloneOf: string, grow?: boolean) => void;
-  /** Slides a clone to `to` (#280), turned by `turn`: up the queue, from it to its node, or down a level. */
+  add: (slug: string, body: Mesh, cloneOf: string, arrives?: boolean) => void;
+  /** The nodes with pods waiting: their barges come up, at once in a rebuilt scene, and the others sink. */
+  moor: (nodes: ReadonlySet<string>, atOnce?: boolean) => void;
+  /** Moves a clone to `to` (#280), turned by `turn`: up the queue, down a level, or by crane to its node. */
   move: (slug: string, to: Vec3, turn?: number) => void;
-  /** Which pod stands on which (`stacks`, #306): the lower one stays down, and the upper one on top of it. */
+  /** Which pod stands on which (`stacks`, #306): the lower one stays down, and a crane that takes it leaves the upper one. */
   stack: (on: ReadonlyMap<string, string>) => void;
   /** Forgets a clone the game removed; the caller takes its mesh out of the scene. */
   remove: (slug: string) => void;
@@ -111,12 +112,7 @@ export interface SceneLink {
 const edgeOf = (parent: Mesh) =>
   parent.children.find((child): child is LineSegments => child instanceof LineSegments);
 
-const target = (
-  kind: Kind,
-  body: Mesh,
-  edge: LineSegments | Mesh | undefined,
-  scale = body.scale.x,
-): Target => ({
+const target = (kind: Kind, body: Mesh, edge: LineSegments | Mesh | undefined): Target => ({
   kind,
   body,
   edge,
@@ -124,22 +120,14 @@ const target = (
     body: body.material as Material,
     edge: edge?.material as Material | undefined,
     castShadow: body.castShadow,
-    y: body.position.y,
-    scale,
   },
   home: body.material as Material,
-  size: 1,
-  sunk: 0,
 });
 
-function targets(
-  objects: Pick<SceneObjects, 'nodes' | 'outlines' | 'components' | 'pods' | 'markers'>,
-  podSizes: ReadonlyMap<string, number>,
-) {
+function targets(objects: Objects) {
   const found = new Map<string, Target>();
   const add = (key: string, kind: Kind, body: Mesh | undefined, edge: LineSegments | Mesh | undefined) => {
-    const size = kind === 'pod' ? podSizes.get(key.slice('pod:'.length)) : undefined;
-    if (body) found.set(key, target(kind, body, edge, size));
+    if (body) found.set(key, target(kind, body, edge));
   };
   // An island keeps its colors whatever happens, so its outline is all there is to it.
   for (const name of objects.nodes.keys()) {
@@ -153,7 +141,7 @@ function targets(
 }
 
 export function connectScene(
-  objects: Pick<SceneObjects, 'nodes' | 'outlines' | 'components' | 'pods' | 'markers'>,
+  objects: Objects,
   {
     stores = { selection: $selection, filter: $sceneFilter },
     palette,
@@ -164,7 +152,7 @@ export function connectScene(
     invalidate,
   }: Options,
 ): SceneLink {
-  const all = targets(objects, podSizes);
+  const all = targets(objects);
   const made = new Map<string, Material>();
   let selected: string | undefined;
   let focused: string | undefined;
@@ -172,9 +160,6 @@ export function connectScene(
   let lit = new Set<string>();
   let pods: GameState['pods'] = {};
   let waiting: readonly string[] = [];
-  let last: number | undefined;
-  let stacked: ReadonlyMap<string, string> = new Map();
-  let covered = new Set<string>();
   /** Each clone's pod, whose node and skills it shares. */
   const origins = new Map<string, string>();
   const own = (slug: string) => origins.get(slug) ?? slug;
@@ -201,7 +186,6 @@ export function connectScene(
     ) {
       // A selected edge is the full orange; a focus outline is the softer accent.
       found.color.set(look === 'selected' ? palette.edgeSelected : palette.accent);
-      if (kind === 'pod') found.opacity = 1;
     }
     if (look === 'selected' && part === 'body' && found instanceof MeshStandardMaterial) {
       // A fill, not a glow: orange light on teal adds up to pink, which reads as failing, and on gold to cream.
@@ -224,7 +208,7 @@ export function connectScene(
     }
     if (dim) {
       found.transparent = true;
-      found.opacity = part === 'body' ? DIMMED : found.opacity * DIMMED;
+      found.opacity = DIMMED;
       found.depthWrite = false;
     }
     made.set(key, found);
@@ -235,7 +219,7 @@ export function connectScene(
     const target = all.get(key);
     if (!target) return;
     const pod = target.kind === 'pod' ? key.slice('pod:'.length) : undefined;
-    // A selected pod shows by its lift and its node's color; the keyboard's focus still outlines it.
+    // A selected pod shows by its light and its node's outline; the keyboard's focus still outlines it.
     const on = pod === undefined && (key === selected || key === nodeOf(selected));
     const look: Look = on ? 'selected' : key === focused ? 'focused' : undefined;
     const dim = pod !== undefined && dimmed.has(pod);
@@ -256,13 +240,36 @@ export function connectScene(
       glow,
     );
     if (target.edge && target.base.edge) {
-      target.edge.material = variant(target.base.edge, target.kind, 'edge', look, dim);
+      target.edge.visible = look !== undefined;
+      target.edge.material = variant(target.base.edge, target.kind, 'edge', look, false);
     }
     target.body.castShadow = target.base.castShadow && !dim;
   }
 
   /** The node a pod runs on; a clone waiting for room has none. */
   const runsOn = (slug: string) => (waiting.includes(slug) ? undefined : podNodes.get(own(slug)));
+
+  const motion = podMotion({
+    cranes: objects.cranes,
+    barges: objects.barges,
+    shaft: objects.shaft,
+    nodeOf: runsOn,
+  });
+  const isHere = (state: GameState, slug: string) => (state.pods[slug]?.size ?? 1) > HERE;
+  {
+    // A scene rebuilt mid-lift starts with what the game has, not with the lift over again.
+    const state = game.get();
+    for (const [slug, mesh] of objects.pods) {
+      motion.add(slug, mesh, podSizes.get(slug) ?? mesh.scale.x, {
+        here: isHere(state, slug),
+        barge: undefined,
+        comes: false,
+      });
+    }
+  }
+  /** The failing pods, in the order of the scene. */
+  const failing = () =>
+    [...all].filter(([key]) => pods[key.slice('pod:'.length)]?.phase === 'CrashLoopBackOff');
 
   /** The key of the node a pod key runs on. */
   function nodeOf(key: string | undefined): string | undefined {
@@ -303,7 +310,7 @@ export function connectScene(
     if (changed.size > 0) invalidate();
   };
 
-  /** A pod takes its game phase's material, or its own once the game lets it go. */
+  /** A pod takes its game phase's material, or its own once the game lets it go; a crane takes it or brings it. */
   const play = (state: GameState) => {
     pods = state.pods;
     const node = nodeOf(selected);
@@ -313,13 +320,18 @@ export function connectScene(
     for (const [key, target] of all) {
       if (target.kind !== 'pod') continue;
       const slug = key.slice('pod:'.length);
+      // A clone scaled away leaves the game a moment before the scene: no crane brings it back.
+      const count = state.replicas[own(slug)] ?? 1;
+      const gone = origins.has(slug) && Number(slug.slice(slug.lastIndexOf('-r') + 2)) > count;
+      if (!gone) motion.go(slug, isHere(state, slug));
       const phase = pods[slug]?.phase;
       const body = phase === undefined ? target.home : podMaterial(own(slug), phase);
       if (body === target.base.body) continue;
       target.base.body = body;
       paint(key);
     }
-    // Sizes ease in `step`, which the frame loop runs once woken.
+    objects.smoke.show(failing().map(([, { body }]) => body));
+    // The cranes work in `step`, which the frame loop runs once woken.
     invalidate();
   };
 
@@ -334,45 +346,42 @@ export function connectScene(
       focused,
       dimmed: [...dimmed].sort(),
       lit: [...lit].sort(),
-      rocking: [...all].filter(([, t]) => t.kind === 'pod' && t.body.rotation.z !== 0).map(([key]) => key),
+      smoking: failing().map(([key]) => key),
+      lifting: motion.lifting(),
+      barges: [...objects.barges].flatMap(([node, barge]) => (barge.up() ? [node] : [])),
     }),
-    add: (slug, body, cloneOf, grow = true) => {
+    add: (slug, body, cloneOf, arrives = true) => {
       origins.set(slug, cloneOf);
-      const grown = target('pod', body, edgeOf(body), podSizes.get(cloneOf));
-      if (grow) grown.size = 0;
-      all.set(`pod:${slug}`, grown);
+      const state = game.get();
+      const onBarge = state.waiting?.includes(slug) ?? false;
+      all.set(`pod:${slug}`, target('pod', body, edgeOf(body)));
+      motion.add(slug, body, podSizes.get(cloneOf) ?? body.scale.x, {
+        // One that arrives isn't here yet: the game says it is, so a crane brings it.
+        here: arrives && !onBarge ? false : isHere(state, slug),
+        barge: onBarge ? podNodes.get(cloneOf) : undefined,
+        comes: arrives && onBarge,
+      });
       // It takes the selection, filter, and phase the stores already hold.
       select(stores.selection.get());
       filter(stores.filter.get());
       play(game.get());
     },
     move: (slug, at, turn = 0) => {
-      const clone = all.get(`pod:${slug}`);
-      if (!clone) return;
-      clone.to = { at, turn };
-      // A cube looks the same every quarter turn, so it starts from the nearest one.
-      const { rotation } = clone.body;
-      const ahead = rotation.y - turn;
-      rotation.y = turn + ahead - Math.round(ahead / QUARTER) * QUARTER;
+      motion.move(slug, at, turn);
+      invalidate();
+    },
+    moor: (nodes, atOnce) => {
+      motion.moor(nodes, atOnce);
       invalidate();
     },
     stack: (on) => {
-      for (const [slug, under] of stacked) {
-        const upper = all.get(`pod:${slug}`);
-        if (!upper || on.get(slug) === under) continue;
-        // The one under it is gone: from here on it moves by itself, starting from where it sank to.
-        const { x, z } = upper.body.position;
-        upper.to ??= { at: [x, upper.base.y, z], turn: upper.body.rotation.y };
-        upper.base.y -= upper.sunk;
-        upper.sunk = 0;
-      }
-      stacked = new Map(on);
-      covered = new Set(on.values());
+      motion.stack(on);
       invalidate();
     },
     remove: (slug) => {
       const key = `pod:${slug}`;
       if (!all.delete(key)) return;
+      motion.remove(slug);
       if (selected === key) {
         selected = undefined;
         repaint(nodeOf(key));
@@ -381,6 +390,7 @@ export function connectScene(
       origins.delete(slug);
       dimmed.delete(slug);
       lit.delete(slug);
+      objects.smoke.show(failing().map(([, { body }]) => body));
       invalidate();
     },
     focus: (key) => {
@@ -392,75 +402,19 @@ export function connectScene(
       if (next) paint(next);
       invalidate();
     },
-    step: (now, reduced) => {
-      let moving = false;
-      const dt = last === undefined ? 0 : Math.min(0.05, (now - last) / 1000);
-      last = now;
-      for (const [key, target] of all) {
-        const { kind, body, base } = target;
-        if (kind !== 'pod') continue;
-        const slug = key.slice('pod:'.length);
-        const state = pods[slug];
-        const size = state?.size ?? 1;
-        target.size = reduced ? size : target.size + (size - target.size) * Math.min(1, dt * EASE);
-        if (Math.abs(size - target.size) < SETTLED) target.size = size;
-        else moving = true;
-        body.scale.setScalar(base.scale * target.size);
-      }
-      // Every size first: a pod on top stands on however much of the other is left.
-      for (const [key, target] of all) {
-        const { kind, body, base } = target;
-        if (kind !== 'pod') continue;
-        const slug = key.slice('pod:'.length);
-        if (target.to) {
-          const {
-            at: [x, y, z],
-            turn,
-          } = target.to;
-          const part = reduced ? 1 : Math.min(1, dt * EASE);
-          const left = Math.hypot(x - body.position.x, y - base.y, z - body.position.z) * (1 - part);
-          const share = left < SETTLED ? 1 : part;
-          body.position.x += (x - body.position.x) * share;
-          body.position.z += (z - body.position.z) * share;
-          base.y += (y - base.y) * share;
-          body.rotation.y += (turn - body.rotation.y) * share;
-          if (share === 1) target.to = undefined;
-          else moving = true;
-        }
-        const rocks = pods[slug]?.phase === 'CrashLoopBackOff' && !reduced;
-        body.rotation.z = rocks ? Math.sin(now / ROCK.period) * ROCK.angle : 0;
-        moving ||= rocks;
-        const looks = {
-          selected: key === selected,
-          hovered: key === focused,
-          lit: lit.has(slug),
-          covered: covered.has(slug),
-        };
-        const under = all.get(`pod:${String(stacked.get(slug))}`);
-        target.sunk = under ? (1 - under.size) * under.base.scale : 0;
-        // A pod under another shrinks toward the deck, so it doesn't end up inside the one that sinks onto it.
-        const down = looks.covered ? ((1 - target.size) * base.scale) / 2 : 0;
-        body.position.y = base.y - target.sunk - down + podOffset(looks, { now, y: base.y, reduced });
-        moving ||= !reduced && podBobs(looks);
-      }
-      // The loop sleeps now, so the frame that wakes it starts a fresh time step.
-      if (!moving) last = undefined;
-      return moving;
-    },
+    step: (now, reduced) =>
+      motion.step(now, reduced, (slug) => ({ selected: selected === `pod:${slug}`, lit: lit.has(slug) })),
     stop: () => {
       stopSelection();
       stopFilter();
       stopGame();
+      motion.stop();
       for (const target of all.values()) {
         target.base.body = target.home;
-        target.size = 1;
         target.body.material = target.home;
-        target.body.scale.setScalar(target.base.scale);
-        target.body.rotation.z = 0;
         if (target.edge && target.base.edge) target.edge.material = target.base.edge;
         target.body.castShadow = target.base.castShadow;
-        if (target.kind === 'node') target.body.visible = false;
-        target.body.position.y = target.base.y;
+        if (target.edge) target.edge.visible = false;
       }
       for (const material of made.values()) material.dispose();
       made.clear();

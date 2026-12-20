@@ -2,10 +2,15 @@ import { describe, expect, it } from 'vitest';
 
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import type { Step } from '@/lib/commands/types';
+import { HOP_MS as REST_MS } from '@/lib/scene/crane';
+import { LIFT_MS } from '@/lib/scene/lift';
 import { HOP_MS } from '@/lib/scene/packets';
 
 import { emptyGame, withGame } from './overlay';
 import { chaosSteps, deleteSteps, healSteps, restartSteps, scaleSteps } from './steps';
+
+/** From ContainerCreating to Running: the crane sets it down, and what stood on it hops back (#308). */
+const DOWN_MS = LIFT_MS.in + 350;
 
 const routes = (steps: Step[]) =>
   steps.flatMap((step) => (step.kind === 'route' ? [step.route.dots.map(({ stops }) => stops)] : []));
@@ -39,7 +44,7 @@ describe('deleteSteps', () => {
       { kind: 'wait', ms: HOP_MS },
       { kind: 'size', slug: 'asktrace', size: 1 },
       { kind: 'phase', slug: 'asktrace', phase: 'ContainerCreating' },
-      { kind: 'wait', ms: 900 },
+      { kind: 'wait', ms: DOWN_MS },
       { kind: 'phase', slug: 'asktrace', phase: 'Running' },
       {
         kind: 'print',
@@ -50,6 +55,15 @@ describe('deleteSteps', () => {
         ],
       },
     ]);
+  });
+
+  it('gives the crane the time it needs, out and in (#308)', () => {
+    const steps = deleteSteps(SNAPSHOT, 'asktrace');
+    const at = (phase: string) => steps.findIndex((step) => step.kind === 'phase' && step.phase === phase);
+    const between = (a: number, b: number) =>
+      steps.slice(a, b).reduce((ms, step) => ms + (step.kind === 'wait' ? step.ms : 0), 0);
+    expect(between(at('Terminating'), at('ContainerCreating'))).toBeGreaterThanOrEqual(LIFT_MS.out);
+    expect(between(at('ContainerCreating'), at('Running'))).toBeGreaterThanOrEqual(REST_MS.in);
   });
 
   it("ends Running even for a Completed pod, and reaches the pod's own kubelet", () => {
@@ -163,7 +177,7 @@ describe('restartSteps', () => {
       { kind: 'wait', ms: 5 * HOP_MS },
       { kind: 'size', slug: 'asktrace', size: 1 },
       { kind: 'phase', slug: 'asktrace', phase: 'ContainerCreating' },
-      { kind: 'wait', ms: 800 },
+      { kind: 'wait', ms: DOWN_MS },
       { kind: 'phase', slug: 'asktrace', phase: 'Running' },
       {
         kind: 'print',
@@ -176,25 +190,29 @@ describe('restartSteps', () => {
     ]);
   });
 
-  it('restarts the original and every clone of it together', () => {
+  it('restarts the original, then each clone of it, one at a time: an island has one crane (#308)', () => {
     const live = withGame(SNAPSHOT, {
       ...emptyGame(),
       pods: { 'asktrace-r3': { phase: 'CrashLoopBackOff', size: 1 } },
       replicas: { asktrace: 3, 'deployment-gating-bot': 2 },
     });
     const steps = restartSteps(live, 'asktrace');
-    const slugs = (kind: 'phase' | 'size', value: string | number) =>
-      steps.flatMap((step) =>
-        step.kind === kind && (step.kind === 'phase' ? step.phase : step.size) === value ? [step.slug] : [],
-      );
-    const all = ['asktrace', 'asktrace-r2', 'asktrace-r3'];
-    expect(slugs('phase', 'Terminating')).toEqual(all);
-    expect(slugs('size', 0.05)).toEqual(all);
-    expect(slugs('size', 1)).toEqual(all);
-    expect(slugs('phase', 'ContainerCreating')).toEqual(all);
-    expect(slugs('phase', 'Running')).toEqual(all);
+    const recreated = (slug: string, out: Step[]): Step[] => [
+      { kind: 'phase', slug, phase: 'Terminating' },
+      { kind: 'size', slug, size: 0.05 },
+      ...out,
+      { kind: 'size', slug, size: 1 },
+      { kind: 'phase', slug, phase: 'ContainerCreating' },
+      { kind: 'wait', ms: DOWN_MS },
+      { kind: 'phase', slug, phase: 'Running' },
+    ];
+    expect(steps.slice(1, -1)).toEqual([
+      ...recreated('asktrace', steps.slice(3, 7)),
+      ...recreated('asktrace-r2', [{ kind: 'wait', ms: LIFT_MS.out }]),
+      ...recreated('asktrace-r3', [{ kind: 'wait', ms: LIFT_MS.out }]),
+    ]);
+    expect(steps.slice(3, 7).map((step) => step.kind)).toEqual(['route', 'wait', 'route', 'wait']);
     expect(routes(steps)).toHaveLength(2);
-    expect(steps.filter((step) => step.kind === 'wait').at(-1)).toEqual({ kind: 'wait', ms: 800 });
   });
 });
 
@@ -236,7 +254,7 @@ describe('scaleSteps', () => {
     ),
   });
 
-  it('adds each clone after its packet, Running 700 ms after it appears, then selects the node', () => {
+  it('adds each clone after its packet, Running once the crane set it down, then selects the node', () => {
     // The concept starts the next packet while the last clone is still ContainerCreating.
     expect(scaleSteps(SNAPSHOT, 'asktrace', 3)).toEqual([
       ...request,
@@ -245,13 +263,12 @@ describe('scaleSteps', () => {
       { kind: 'phase', slug: 'asktrace-r2', phase: 'ContainerCreating' },
       { kind: 'replicas', slug: 'asktrace', count: 2 },
       ...packet('northeastern'),
-      { kind: 'wait', ms: 700 },
+      { kind: 'wait', ms: LIFT_MS.in },
       { kind: 'phase', slug: 'asktrace-r2', phase: 'Running' },
-      { kind: 'wait', ms: 3 * HOP_MS - 700 },
       { kind: 'phase', slug: 'asktrace-r3', phase: 'ContainerCreating' },
       { kind: 'replicas', slug: 'asktrace', count: 3 },
       node,
-      { kind: 'wait', ms: 700 },
+      { kind: 'wait', ms: LIFT_MS.in },
       { kind: 'phase', slug: 'asktrace-r3', phase: 'Running' },
     ]);
   });
@@ -264,11 +281,11 @@ describe('scaleSteps', () => {
     expect(added).toEqual([4]);
   });
 
-  /** One replica going (#257): Terminating, a shrink, a wait, its removal, and its line. */
+  /** One replica going (#257): Terminating, lifted out, its removal, and its line. */
   const going = (clone: string, left: number): Step[] => [
     { kind: 'phase', slug: clone, phase: 'Terminating' },
     { kind: 'size', slug: clone, size: 0.05 },
-    { kind: 'wait', ms: 600 },
+    { kind: 'wait', ms: LIFT_MS.out },
     { kind: 'replicas', slug: 'asktrace', count: left },
     { kind: 'print', lines: [{ text: `pod "${clone}" deleted`, tone: 'warn' }], join: true },
   ];
@@ -343,9 +360,8 @@ describe('scaleSteps', () => {
       { kind: 'phase', slug: 'asktrace-r2', phase: 'ContainerCreating' },
       { kind: 'replicas', slug: 'asktrace', count: 2 },
       refusedPacket,
-      { kind: 'wait', ms: 700 },
+      { kind: 'wait', ms: LIFT_MS.in },
       { kind: 'phase', slug: 'asktrace-r2', phase: 'Running' },
-      { kind: 'wait', ms: 2 * HOP_MS - 700 },
       ...queued('asktrace-r3', 3),
       refusedPacket,
       { kind: 'wait', ms: 2 * HOP_MS },
@@ -404,7 +420,7 @@ describe('scaleSteps', () => {
           ],
           join: true,
         },
-        { kind: 'wait', ms: 700 },
+        { kind: 'wait', ms: LIFT_MS.barge + 350 },
         { kind: 'phase', slug: 'web-r2', phase: 'Running' },
       ]);
     });
@@ -423,6 +439,12 @@ describe('scaleSteps', () => {
         'web=2',
         'pod "web-r3" deleted',
       ]);
+    });
+
+    it('takes a waiting replica off the barge with no crane, so sooner (#308)', () => {
+      const steps = scaleSteps(full(3, ['web-r3']), 'web', 1);
+      const waits = steps.flatMap((step) => (step.kind === 'wait' ? [step.ms] : []));
+      expect(waits).toEqual([3 * HOP_MS, 600, LIFT_MS.out]);
     });
 
     it('frees a slot for another deployment only once its own waiting replicas are gone', () => {

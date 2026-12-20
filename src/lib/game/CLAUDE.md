@@ -3,7 +3,10 @@
 - Read pods through `$liveSnapshot` (snapshot plus game overlay), never `$snapshot`.
   Startup code must not import `lib/scene/layout.ts` (the scene and the build's): one import put it in
   a shared startup chunk, +3.3 KB on the island (#238). Clone slots live in `lib/scene/clones.ts`.
-- ContainerCreating lasts 700 ms after `scale`: poll it
+- **Crane times (#308):** a pod's way out, in, and in from the barge takes `LIFT_MS` (`lib/scene/lift.ts`), and an island has one crane, so
+  steps on one island run one after the other: `rollout restart` too. Import nothing else from `lib/scene/crane.ts`
+  here: it brings the islands' tables along (+1.3 KB).
+- ContainerCreating lasts about 2.1 s (the crane, then a pause): poll it
   with `expect.poll` and `intervals: [50]`, not `toHaveAttribute`. Commands read the live snapshot
   (`cloneOf`). Line tones: the design's "bad" is `'error'`, "cmd" is `'muted'`. A sequence's `select` step opens its panel too
   (`play(steps, entryId)`), unless the run already opened it; `scale` relies on it for the node panel.
@@ -16,7 +19,7 @@
 - Badges (#228): `lib/state/progress.ts` is the only `localStorage` user, read once the cluster loads;
   unlock lines ride in `result.after` and `Entry.unlocked`. Every dashboard e2e test starts with empty
   storage, so its first command prints `badge unlocked: first command` under its output.
-- Scale-down (#257) takes each clone down for 600 ms. Phones have no command input, so typed
+- Scale-down (#257) takes each clone out by crane, or in 600 ms from the barge. Phones have no command input, so typed
   game and pod e2e cases run at 1280 only.
 - Self-heal (#256): `chaos start` notes each crash in `lib/game/crashes.ts` (game state keeps phases,
   not when they changed), and the field selector heals in that order; one failing pod heals exactly as

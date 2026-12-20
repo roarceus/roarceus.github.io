@@ -342,11 +342,7 @@ describe('sceneLayout', () => {
       const nodes = ['mastercontrol', 'capgemini', 'third'].map((name) => node(name, count));
       const { nodes: placed, markers } = sceneLayout(snapshot(nodes));
       for (const marker of markers.filter((m) => m.kind === 'achievement')) {
-        const { position, radius } = placed.find((n) => n.name === marker.node) ?? {
-          position: [0, 0, 0],
-          radius: 0,
-        };
-        const mast: Vec3 = [position[0] - 0.8 * radius, 0, position[2] - 0.34 * radius];
+        const mast = placed.find((n) => n.name === marker.node)?.crane?.at ?? [0, 0, 0];
         expect(dist([marker.position[0], 0, marker.position[2]], mast)).toBeGreaterThan(2);
       }
     }
@@ -702,6 +698,48 @@ describe('pods waiting for a node (#280)', () => {
       }
     },
   );
+
+  it.each(['wide', 'upright'] as const)(
+    'stands the crane on the outer side of its island, its jib over the yard (%s)',
+    (arrangement) => {
+      for (const { name, cordoned, position, radius, crane } of sceneLayout(snapshot(), arrangement).nodes) {
+        if (cordoned) {
+          expect(crane, name).toBeUndefined();
+          continue;
+        }
+        const side = position[0] < 0 ? -1 : 1;
+        expect(crane?.at[0], name).toBeCloseTo(position[0] + side * 0.8 * radius, 1);
+        expect(crane?.at[2], name).toBeCloseTo(position[2] - 0.34 * radius, 1);
+        expect(crane?.angle, name).toBe(side < 0 ? 0 : Math.PI);
+      }
+    },
+  );
+
+  it('moors each barge beside its crane, all of its deck in reach of the hook', () => {
+    const live = sceneLayout(snapshot()).nodes.filter((each) => !each.cordoned);
+    expect(live).toHaveLength(4);
+    for (const { name, position, crane, barge } of live) {
+      if (!crane || !barge) throw new Error(`${name} has no crane or barge`);
+      expect(barge.inReach, name).toBe(true);
+      expect(Math.sign(barge.at[0] - position[0]), name).toBe(Math.sign(position[0]));
+      for (const [x, , z] of barge.slots) {
+        const reach = dist([x, 0, z], crane.at);
+        expect(reach, name).toBeLessThanOrEqual(13.6);
+        // Clear of the mast.
+        expect(reach, name).toBeGreaterThan(3);
+      }
+    }
+  });
+
+  it("leaves a phone's barges where its columns have room, out of reach", () => {
+    const { nodes } = sceneLayout(snapshot(), 'upright');
+    expect(nodes.flatMap(({ barge }) => (barge ? [barge.inReach] : []))).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
 
   it("draws at most 8 projects with no node, with how many more in the raft's name", () => {
     const drawn = (layout: SceneLayout) => layout.pods.filter((pod) => pod.node === undefined);
