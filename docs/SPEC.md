@@ -433,7 +433,7 @@ state is an overlay on the content ([ADR 0011](adr/0011-game-state-overlay.md)),
   Seven stand on the ground (more when the node has more projects of its own) and the rest on top of them. My projects
   always stand on the ground, and no replica stands over an empty place.
   Waiting replicas stand on their node's barge, at most 8, then a `+N pending` label. In 3D the barge comes up from
-  under the water for the first one and sinks after the last; with reduced motion it's there or gone at once.
+  under the water for the first one, the replicas then appear on its deck, and it sinks after the last; with reduced motion it's there or gone at once.
   On a wide screen it lies beside the island's crane, which lifts each replica from it to its place; on an upright
   phone there's no room there, so a replica shrinks off the barge and comes up by the pier.
   A replica can't be entered, and its panel is its pod's, without the game buttons.

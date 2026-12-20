@@ -391,6 +391,9 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 - `LIFT_MS.barge` is 2960: the jib turns almost half a circle from the barge, so the swing takes 1.2 s. At the pier
   lift's pace it would move more than twice as fast. The game waits as long on phones and the 2D map, whose steps can't
   know the layout.
+- Also asked for on the preview: a replica grows on the deck (0.5 s) once the barge is up, instead of coming up with it or
+  popping in. The ones behind it move up only when the one that leaves is clear of the barge; before, the next one slid into
+  it. One that changes rows goes over the others.
 - `layout.nodes[].crane` says where a mast stands, and `barge.inReach` whether the hook gets to the whole deck: that,
   not the screen, decides how a replica leaves. A barge that a grown island pushed aside, or one on the rings, falls back to
   the pier.
@@ -398,7 +401,7 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
   1280x800), for something mostly under water. At home part of a front barge is past the edge; once the island is selected,
   as `scale` does, all of it shows.
 - The 2D map has no cranes, so its barges stay where they were.
-- The scene grew from 168645 to 174076 bytes (the barge is 1215 of them, and lifting from it 485). At home it draws 72 calls and about 41,000 triangles (limits 140 and
+- The scene grew from 168645 to 174290 bytes (the barge is 1215 of them, and lifting from it and its queue 699). At home it draws 72 calls and about 41,000 triangles (limits 140 and
   80,000); with twelve containers on an island and two on the barge, 82 calls.
 
 ### Task 7: The lighthouse island (#309)

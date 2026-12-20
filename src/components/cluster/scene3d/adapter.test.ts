@@ -619,10 +619,10 @@ describe('connectScene clones (#249)', () => {
     game.set({ pods: {}, replicas: { api: 2 }, waiting: ['api-r2'] });
     const mesh = clone(link);
     link.step(0, true);
-    link.move('api-r2', [10, 0, 0], 2.6);
+    link.move('api-r2', [4, 0, 0], 2.6);
     link.step(50, false);
     link.step(50 + 260, false);
-    expect([mesh.position.x, mesh.position.y]).toEqual([expect.closeTo(5), 0]);
+    expect([mesh.position.x, mesh.position.y]).toEqual([expect.closeTo(2), 0]);
     link.step(600, false);
     expect(mesh.rotation.y).toBe(2.6);
   });
@@ -935,6 +935,7 @@ describe('connectScene cranes (#308)', () => {
     const mesh = new Mesh(box, new MeshStandardMaterial());
     mesh.position.set(0, 2.26, -20);
     mesh.rotation.y = 2.6;
+    link.moor(new Set(['acme']), true);
     link.add('api-r2', mesh, 'api');
     run(100);
     // Nothing lifts it: it stands on the barge.
@@ -976,15 +977,76 @@ describe('connectScene cranes (#308)', () => {
       return { ...all, body };
     };
 
-    it('comes up with what waits on it', () => {
+    it('comes up empty, and then what waits on it grows on its deck', () => {
       const { link, barge, body, run } = waits();
-      run(SURFACE_MS / 2);
-      expect(barge.y()).toBeLessThan(-0.5);
-      expect(body.position.y).toBeCloseTo(DECK_Y + barge.y());
-      run(SURFACE_MS);
-      expect([body.position.y, link.state().barges]).toEqual([DECK_Y, ['acme']]);
+      run(SURFACE_MS - 100, () => {
+        expect(body.visible).toBe(false);
+      });
+      expect(barge.y()).toBeLessThan(0);
+      run(400);
+      expect(barge.y()).toBe(0);
+      expect(body.visible).toBe(true);
+      expect(body.scale.x).toBeLessThan(POD.size);
+      // It stands on the deck all the while.
+      expect(body.position.y - body.scale.x / 2).toBeCloseTo(DECK_Y - POD.size / 2);
+      run(500);
+      expect([body.position.y, body.scale.x, link.state().barges]).toEqual([DECK_Y, POD.size, ['acme']]);
       run(2000);
       expect(link.step(20_000, false)).toBe(false);
+    });
+
+    /** `api-r3` waits behind `api-r2`, at `x` on the deck. */
+    const second = (all: ReturnType<typeof waits>, x: number, arrives = false) => {
+      const next = new Mesh(box, new MeshStandardMaterial());
+      next.position.set(x, DECK_Y, -20);
+      next.scale.setScalar(POD.size);
+      all.game.set(queue(['api-r2', 'api-r3'], 3));
+      all.link.add('api-r3', next, 'api', arrives);
+      return next;
+    };
+
+    it('grows one that joins a barge that is up', () => {
+      const all = waits(true);
+      const next = second(all, 4, true);
+      all.run(0);
+      expect(next.visible).toBe(false);
+      all.run(250);
+      expect([next.visible, next.scale.x < POD.size, all.body.scale.x]).toEqual([true, true, POD.size]);
+      all.run(300);
+      expect(next.scale.x).toBe(POD.size);
+    });
+
+    it.each([true, false])(
+      'moves the next one up only once its place is empty (lifted from the deck: %s)',
+      (overBarge) => {
+        const all = waits(true);
+        const { game, link, crane, body, run } = all;
+        Object.assign(crane, { overBarge });
+        const next = second(all, 4);
+        run(50);
+        game.set(queue(['api-r3'], 3));
+        link.move('api-r2', [4.6, 3.36, 0]);
+        link.move('api-r3', [0, DECK_Y, -20]);
+        run(LIFT_MS.barge, () => {
+          if (!body.visible) return;
+          // Never in each other: apart on the deck, or one well over the other.
+          const [a, b] = [body.position, next.position];
+          const flat = Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z));
+          if (flat < POD.size - 0.1) expect(Math.abs(a.y - b.y)).toBeGreaterThan(POD.size - 0.1);
+        });
+        run(600);
+        expect(round(next)).toEqual([0, DECK_Y, -20]);
+      },
+    );
+
+    it('hops over the others to the front row', () => {
+      const all = waits(true);
+      const next = second(all, -6);
+      all.link.move('api-r3', [6, DECK_Y, -22.8]);
+      let highest = 0;
+      all.run(600, () => (highest = Math.max(highest, next.position.y)));
+      expect(highest).toBeGreaterThan(DECK_Y + POD.size);
+      expect(round(next)).toEqual([6, DECK_Y, -22.8]);
     });
 
     it('takes its time after the scene stood still', () => {

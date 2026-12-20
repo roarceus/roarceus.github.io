@@ -93,7 +93,7 @@ export interface SceneLink {
   focus: (key: string | undefined) => void;
   /**
    * Draws a game clone (#249) as its pod's copy: its node, skills, and size. A crane brings it,
-   * unless it waits on a barge or `arrives` is false (a rebuilt scene, where it was already there).
+   * unless it waits on a barge, where it grows, or `arrives` is false (a rebuilt scene, where it was already there).
    */
   add: (slug: string, body: Mesh, cloneOf: string, arrives?: boolean) => void;
   /** The nodes with pods waiting: their barges come up, at once in a rebuilt scene, and the others sink. */
@@ -263,6 +263,7 @@ export function connectScene(
       motion.add(slug, mesh, podSizes.get(slug) ?? mesh.scale.x, {
         here: isHere(state, slug),
         barge: undefined,
+        comes: false,
       });
     }
   }
@@ -358,6 +359,7 @@ export function connectScene(
         // One that arrives isn't here yet: the game says it is, so a crane brings it.
         here: arrives && !onBarge ? false : isHere(state, slug),
         barge: onBarge ? podNodes.get(cloneOf) : undefined,
+        comes: arrives && onBarge,
       });
       // It takes the selection, filter, and phase the stores already hold.
       select(stores.selection.get());
