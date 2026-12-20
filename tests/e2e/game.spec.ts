@@ -241,7 +241,8 @@ test.describe('delete pod @dashboard', () => {
     await expect(row).toContainText('Terminating');
     await expect(row).toContainText('0/1');
 
-    await page.clock.runFor(5000);
+    // The packets (3.4 s), then the crane and the pause before Running (2.1 s).
+    await page.clock.runFor(6000);
     await expect(log(page).getByText(FINAL[2] ?? '', { exact: true })).toHaveCount(1);
     // The final lines come after the table that was typed mid-delete.
     const all = await lines(page);
@@ -812,8 +813,8 @@ test.describe('scale @dashboard', () => {
       await expect(
         log(page).getByText('deployment.apps/asktrace scaled to 3', { exact: true }),
       ).toBeVisible();
-      // Each clone shows up ContainerCreating after its packets (about 2.5 s), Running 700 ms later.
-      // ContainerCreating lasts 700 ms, shorter than an assertion's later poll gaps, so poll fast.
+      // Each clone shows up ContainerCreating after its packets (about 2.5 s), Running once the crane set it down, 1.75 s later.
+      // An assertion's later poll gaps could jump most of that, so poll fast.
       await expect
         .poll(() => mapPod(page, 'asktrace-r2').getAttribute('data-phase'), {
           intervals: [50],
@@ -849,7 +850,7 @@ test.describe('scale @dashboard', () => {
   }
 
   const DOWN = ['pod "asktrace-r3" deleted', 'pod "asktrace-r2" deleted'];
-  /** The phase the 2D map shows for a clone, polled fast: each lasts about 600 ms (#257). */
+  /** The phase the 2D map shows for a clone, polled fast: each lasts as long as the crane takes, about 1.8 s (#308). */
   const pollPhase = (page: Page, slug: string) =>
     expect.poll(() => mapPod(page, slug).getAttribute('data-phase'), { intervals: [50], timeout: 10_000 });
 
@@ -866,6 +867,8 @@ test.describe('scale @dashboard', () => {
     await expect(mapPod(page, 'asktrace-r3')).toHaveCount(0);
     await expect(mapPod(page, 'asktrace-r2')).toHaveCount(0, { timeout: 10_000 });
     await expect(mapNode(page, 'northeastern')).toHaveAttribute('data-selected', '');
+    // The map drops the pod a moment before React draws its line.
+    await expect(log(page).getByText(DOWN[1] ?? '', { exact: true })).toBeVisible();
     // One block: under the command's own line, as kubectl prints a delete (#257).
     const all = await lines(page);
     expect(indexOfGroup(all, ['deployment.apps/asktrace scaled to 1', ...DOWN])).toBeGreaterThan(-1);
