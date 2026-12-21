@@ -67,6 +67,8 @@ declare global {
         lifting: string[];
         /** The nodes whose barge is up, or on its way. */
         barges: string[];
+        /** The award whose flag is orange with its island (#309). */
+        award: string | undefined;
       };
       /** Where an object's center is on the page, in client pixels (Task 8a). */
       /** Inside a pod (#191): its slug once the room shows. */

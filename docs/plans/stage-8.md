@@ -429,6 +429,8 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
   never over a pod.
 - Desk (asked): awards start at 1.2, not the concept's 1.07. At 1.07 Sciencefest's pennant stood so close to Mumbai's
   pods that it picked from 40 pixels, not 44.
+- On the PR (asked): an award's flag turns orange while the details show it, as a certificate's does. Its island stays
+  selected, as since #164, so the camera still glides there.
 
 **Files:** create `scene3d/control-plane.ts`, `flags.ts`; modify `build.ts`, `layout.ts` (part and flag places),
 `labels.ts`, `palette.ts`, `tokens.css`.

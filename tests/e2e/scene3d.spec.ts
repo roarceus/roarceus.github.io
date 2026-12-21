@@ -1281,6 +1281,8 @@ test.describe('3D scene loader @dashboard', () => {
         const at = await spotOf(page, key);
         await page.mouse.click(at.x, at.y);
         await expect.poll(() => selectedOf(page), { message: key }).toEqual(selects(key));
+        // An award selects its island, and its flag turns orange with it, as a certificate's does.
+        if (key.startsWith('achievement:')) expect((await sceneState(page))?.award).toBe(key);
       }
       // The island's ground is the control plane node, as the concept has it. At home the parts' and flags' reach
       // covers all but its rim; its name in the water selects it too.
