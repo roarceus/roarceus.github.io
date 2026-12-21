@@ -170,3 +170,86 @@ describe('pick targets (#309)', () => {
     30_000,
   );
 });
+
+/**
+ * The control plane's labels at home (and zoomed in on phones) as the page draws them: each one's bottom middle on
+ * its anchor, with the sizes measured in the browser at 1280x800. The controller manager's name was hidden at home
+ * on the desk, under the island's own (#309).
+ */
+const LABEL = {
+  height: 22,
+  width: {
+    'node/control-plane': 112,
+    'component/kube-controller-manager-control-plane': 137,
+    'certificate/cka': 78,
+    'certificate/ckad': 114,
+  },
+} as const;
+
+describe('control plane labels (#309)', () => {
+  it.each([
+    SIZES[0],
+    // Phones show the parts' names once the island is selected, with its details window open, which keeps the
+    // island's name just over it: there's no room under the wheel then, so it's left out, as other labels that don't
+    // fit, and the window lists the island's parts.
+    ['1024x700', { width: 1024, height: 700 }, { ...NONE, bottom: 182 }, 'wide', false],
+    ['1920x1080', { width: 1920, height: 1080 }, { ...NONE, bottom: 182 }, 'wide', false],
+    ['2560x1440', { width: 2560, height: 1440 }, { ...NONE, bottom: 182 }, 'wide', false],
+  ] as typeof SIZES)(
+    "keeps the controller manager's name clear of the island's and the flags' at %s",
+    (_, box, insets, arrangement, phone) => {
+      const layout = sceneLayout(SNAPSHOT, arrangement);
+      const objects = buildScene(layout, 'low', palette);
+      objects.scene.updateMatrixWorld(true);
+      const home = phone
+        ? phoneHome(objects.extent, box, insets, arrangement)
+        : homeView(objects.extent, box, insets);
+      const view = phone
+        ? focusView(
+            home.position,
+            home.target,
+            focusAt(objects.controlPlaneGround, 'node:control-plane'),
+            'node',
+            arrangement,
+          )
+        : home;
+      const camera = new PerspectiveCamera();
+      setLens(camera, box.width / box.height, view.position.distanceTo(view.target));
+      camera.position.copy(view.position);
+      camera.lookAt(view.target);
+      shiftView(camera, freeArea(box, insets), box);
+      camera.updateMatrixWorld();
+      const boxOf = (id: keyof typeof LABEL.width) => {
+        const anchor = layout.labels.find((label) => label.id === id)?.anchor;
+        if (!anchor) throw new Error(id);
+        const at = new Vector3(...anchor).project(camera);
+        const [x, y] = [((at.x + 1) / 2) * box.width, ((1 - at.y) / 2) * box.height];
+        const width = LABEL.width[id];
+        return { left: x - width / 2, right: x + width / 2, top: y - LABEL.height, bottom: y };
+      };
+      // A selected island's name stays over the window, and nothing else goes under it.
+      const free = box.height - insets.bottom;
+      const ring = boxOf('component/kube-controller-manager-control-plane');
+      expect(ring.bottom).toBeLessThanOrEqual(free);
+      // Under the wheel, not over its foot (#309).
+      const wheel = layout.controlPlane.components.find(({ name }) => name.includes('controller-manager'));
+      if (!wheel) throw new Error('no wheel');
+      const foot = new Vector3(...wheel.position).project(camera);
+      expect(ring.top).toBeGreaterThanOrEqual(((1 - foot.y) / 2) * box.height + 4);
+      const overlapping = (['node/control-plane', 'certificate/cka', 'certificate/ckad'] as const).filter(
+        (id) => {
+          const found = boxOf(id);
+          const lift = id === 'node/control-plane' ? Math.max(0, found.bottom - free) : 0;
+          const other = { ...found, top: found.top - lift, bottom: found.bottom - lift };
+          return (
+            ring.left < other.right &&
+            other.left < ring.right &&
+            ring.top < other.bottom &&
+            other.top < ring.bottom
+          );
+        },
+      );
+      expect(overlapping).toEqual([]);
+    },
+  );
+});

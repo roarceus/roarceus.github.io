@@ -167,6 +167,29 @@ describe('sceneLayout', () => {
     ]);
   });
 
+  it.each(['wide', 'upright'] as const)(
+    "falls back down the front of the lighthouse when the apiserver's name can't go over it (%s, #309)",
+    (arrangement) => {
+      const { controlPlane, labels } = sceneLayout(snapshot(), arrangement);
+      const tower = controlPlane.components.find(({ name }) => name === 'kube-apiserver-control-plane');
+      const name = labels.find(({ id }) => id === 'component/kube-apiserver-control-plane');
+      if (!tower || !name) throw new Error('no apiserver');
+      const [x, foot, z] = tower.position;
+      expect(name.anchor[1]).toBeGreaterThan(foot + tower.height);
+      // Lower and lower, on the tower: never off to its side, in the beam.
+      expect(name.fallbacks?.length).toBeGreaterThan(0);
+      let above = name.anchor[1];
+      for (const [fx, fy, fz] of name.fallbacks ?? []) {
+        expect(fx).toBe(x);
+        expect(fy).toBeLessThan(above);
+        expect(fy).toBeGreaterThan(foot);
+        expect(fz).toBeGreaterThan(z);
+        expect(fz - z).toBeLessThan(2.3);
+        above = fy;
+      }
+    },
+  );
+
   it.each([
     [
       'wide',

@@ -89,7 +89,7 @@ const OVER_PODS = 6;
 export function labelSpots(layout: Pick<SceneLayout, 'nodes' | 'labels'>): Map<string, Vec3[]> {
   const nodes = new Map(layout.nodes.map((node) => [`node/${node.name}`, node]));
   return new Map(
-    layout.labels.map(({ id, anchor, priority }) => {
+    layout.labels.map(({ id, anchor, priority, fallbacks }) => {
       const node = nodes.get(id);
       if (node) {
         const [x, , z] = node.position;
@@ -102,7 +102,9 @@ export function labelSpots(layout: Pick<SceneLayout, 'nodes' | 'labels'>): Map<s
         return [labelKey(id), [anchor, aside, over, far]];
       }
       const spots: Vec3[] = [anchor];
-      if (id.startsWith('barge/')) {
+      if (fallbacks) {
+        spots.push(...fallbacks);
+      } else if (id.startsWith('barge/')) {
         spots.push([anchor[0], 0, anchor[2] + BEFORE_BARGE]);
       } else if (priority === 3) {
         const [x, y, z] = anchor;

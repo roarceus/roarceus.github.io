@@ -122,6 +122,7 @@ describe('labelSpots', () => {
         { ...label('node/past', 'past', 1), anchor: [-10, 1.2, 2.4] },
         { ...label('certificate/cka', 'CKA', 3), anchor: [3, 1.9, 2] },
         { ...label('component/etcd', 'etcd', 3), anchor: [-2, 3, 0] },
+        { ...label('component/apiserver', 'apiserver', 3), anchor: [0, 21, 0], fallbacks: [[0, 15, 1]] },
         { ...label('pod/asktrace', 'asktrace', 2), anchor: [1, 1, 1] },
         { ...label('barge/live', 'unscheduled', 1), anchor: [20, 5, 3] },
       ],
@@ -157,6 +158,13 @@ describe('labelSpots', () => {
     ]);
     expect(at('component:etcd')?.[1]).toEqual([-7.8, 3, 0]);
     expect(at('pod:asktrace')).toHaveLength(1);
+  });
+
+  it("tries a label's own fallbacks in place of the outward spot (#309)", () => {
+    expect(at('component:apiserver')).toEqual([
+      [0, 21, 0],
+      [0, 15, 1],
+    ]);
   });
 });
 

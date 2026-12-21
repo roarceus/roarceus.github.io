@@ -96,7 +96,14 @@ export interface SceneLayout {
     raised: number;
   }[];
   /** Priority: 0 selection (set at runtime), 1 nodes, 2 pods, 3 components and markers. */
-  labels: { id: string; text: string; anchor: Vec3; priority: 0 | 1 | 2 | 3 }[];
+  labels: {
+    id: string;
+    text: string;
+    anchor: Vec3;
+    priority: 0 | 1 | 2 | 3;
+    /** Where it goes when the anchor's spot is taken, best first, in place of the usual ones (`labelSpots`). */
+    fallbacks?: Vec3[];
+  }[];
 }
 
 /** `CKA in-progress`: the short name in the certificate's title, else its id. */
@@ -121,8 +128,19 @@ const SHAPES: Record<string, Shape> = {
 /** Names lie in the water in front of their island, past the shallows or the buoys, as shares of its radius. */
 const NAME_Y = 0;
 const NAME_OUT = { live: 1.62, past: 2.05 };
-/** The concept's names on the lighthouse island: the island's, and the controller manager's, which floats in front. */
-const LIGHTHOUSE_NAMES = { node: 14.5, ring: [-1, 0.4, 12.6] } as const;
+/**
+ * The concept's names on the lighthouse island (#309): the island's, in the water; the controller manager's, on the
+ * rock under the deck's front edge, as far out and as high as `ring`, so it's clear of the wheel and of the island's
+ * name (in the water it lay under that name, which hid it at home); and where the apiserver's goes when something
+ * covers the lantern (the header, once the camera is close): down the front of the tower, as high as `tower` and
+ * as far out from its middle as `towerOut`, never off to its side in the beam.
+ */
+const LIGHTHOUSE_NAMES = {
+  node: 14.5,
+  ring: [10.2, 0.9],
+  tower: [12.5, 8],
+  towerOut: [1.3, 1.7],
+} as const;
 const COMPONENT_ORDER = ['kube-apiserver', 'etcd', 'kube-scheduler', 'kube-controller-manager'];
 
 const round = (n: number): number => Math.round(n * 100) / 100 + 0;
@@ -564,16 +582,21 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement 
       height: part.height,
       shape,
     });
-    // Over its top, as the concept's; the ring's is in the water in front, under the island's own.
-    const [rx, ry, rz] = LIGHTHOUSE_NAMES.ring;
+    // Over its top, as the concept's; the ring's under the deck's front edge, between the flags' and the island's.
+    const [ringOut, ringY] = LIGHTHOUSE_NAMES.ring;
     layout.labels.push({
       id: `component/${component.name}`,
       text: short.replace(/^kube-/, ''),
       anchor:
         short === 'kube-controller-manager'
-          ? vec(cx + rx, ry, cz + rz)
+          ? vec(x, ringY, cz + ringOut)
           : vec(x, PART_FOOT + part.height + 1, z),
       priority: 3,
+      ...(short === 'kube-apiserver' && {
+        fallbacks: LIGHTHOUSE_NAMES.tower.map((y, i) =>
+          vec(x, PART_FOOT + y, z + (LIGHTHOUSE_NAMES.towerOut[i] ?? 0)),
+        ),
+      }),
     });
   }
 

@@ -33,7 +33,9 @@
   each mesh's own geometry (`targetBox`), never its children: the beam is `decor` and 46 units long. Children that
   share a part's material (the arrow, the ring) are its `followers` in the adapter. While the island is under 150px wide
   a tap on a part or certificate is a tap on the island (`homesOf`), which glides in. `targets.test.ts` measures every
-  pick square (44px or more); etcd is exactly 44 on the desk, so a move of a part or flag can fail it.
+  pick square (44px or more); etcd is exactly 44 on the desk, so a move of a part or flag can fail it. It also checks
+  the controller manager's name stays under the wheel and over the island's. A label's `fallbacks` (the apiserver's,
+  down the tower) replace the spot outward that `labelSpots` gives other parts.
 - **The 2D map's spots** come from `lib/scene/flat.ts`, not from the 3D ones: islands tilt, what's on them doesn't.
 - Picking caches its targets until `targets()` returns a new map: replace `clusterKeys`, never change it
   in place (a hover before `scale` left clones unclickable). The object list's Tab stop is kept by key.

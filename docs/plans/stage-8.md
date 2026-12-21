@@ -431,6 +431,11 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
   pods that it picked from 40 pixels, not 44.
 - On the PR (asked): an award's flag turns orange while the details show it, as a certificate's does. Its island stays
   selected, as since #164, so the camera still glides there.
+- On the PR (asked): the controller manager's name moved from the water, where the island's own name hid it at home,
+  to the rock under the deck's front edge, clear of the wheel and of the island's name at every desk size. On phones
+  the details window keeps the island's name just over the wheel, so there's no room for it there (as before), and the
+  window lists the parts. The apiserver's name, which jumped into the beam or vanished once the camera came close and
+  the header covered the lantern, now moves down the front of the tower instead (`fallbacks`).
 
 **Files:** create `scene3d/control-plane.ts`, `flags.ts`; modify `build.ts`, `layout.ts` (part and flag places),
 `labels.ts`, `palette.ts`, `tokens.css`.
