@@ -158,15 +158,19 @@ describe('pick targets (#309)', () => {
         }
         origin = { x: left - 24 - side, y: top - 24 - side };
         seen = new Map();
-        let found = false;
-        for (let x = 0; origin.x + x <= right + 24 && !found; x += 2) {
-          for (let y = 0; origin.y + y <= bottom + 24 && !found; y += 2) found = picks(key, x, y);
+        // Every square, nearest to the middle of what's drawn first: one that fits is usually there, so the search
+        // stops after a few hundred picks rather than sweeping the reach from its corner (33 s under coverage).
+        const [mx, my] = [(left + right) / 2 - origin.x - side / 2, (top + bottom) / 2 - origin.y - side / 2];
+        const squares: [number, number][] = [];
+        for (let x = 0; origin.x + x <= right + 24; x += 2) {
+          for (let y = 0; origin.y + y <= bottom + 24; y += 2) squares.push([x, y]);
         }
-        if (!found) missing.push(key);
+        squares.sort(([ax, ay], [bx, by]) => Math.hypot(ax - mx, ay - my) - Math.hypot(bx - mx, by - my));
+        if (!squares.some(([x, y]) => picks(key, x, y))) missing.push(key);
       }
       expect(missing).toEqual([]);
     },
-    // Thousands of raycasts on a real scene: about 3 s alone, 6 s and more under coverage with every file at once.
+    // Raycasts on a real scene: about a second alone, and several times that under coverage with every file at once.
     30_000,
   );
 });
