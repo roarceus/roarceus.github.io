@@ -51,4 +51,10 @@ describe('content style', () => {
     );
     expect(findings).toEqual([]);
   });
+
+  // Every PR description starts from it, so a dash here lands in all of them.
+  it('finds none in the PR template', () => {
+    const file = '.github/pull_request_template.md';
+    expect(findBannedCharacters(file, readFileSync(join(process.cwd(), file), 'utf8'))).toEqual([]);
+  });
 });
