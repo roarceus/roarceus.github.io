@@ -406,7 +406,7 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 
 ### Task 7: The lighthouse island (#309)
 
-**Status:** in progress since 2026-12-20.
+**Status:** in review since 2026-12-20.
 
 **Decided with the go (2026-12-20):**
 
@@ -419,20 +419,50 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
   At the concept's angle the star award stood on Capgemini's pier (ADR 0014, rule 11 swapped the islands).
 - A click on the lighthouse island's ground runs `describe node control-plane`, as in the concept.
 
+**Decided while building (2026-12-20):**
+
+- Phones (asked): even with the reach, six 44px squares don't fit on a 94 pixel island. So while the island is drawn
+  under 150 pixels wide, a tap on its parts or certificates is a tap on the island, which glides the camera to it. Up
+  close every part and flag picks from 60 pixels or more at 375x812 and 320x568.
+- Desk (asked, with the phones): the certificates start 0.5 round from the front and stand 9 from the middle, not 0.83
+  and 8.4, so they sit clear of etcd and the scheduler. A flag also picks within 12 pixels over a part drawn behind it,
+  never over a pod.
+- Desk (asked): awards start at 1.2, not the concept's 1.07. At 1.07 Sciencefest's pennant stood so close to Mumbai's
+  pods that it picked from 40 pixels, not 44.
+
 **Files:** create `scene3d/control-plane.ts`, `flags.ts`; modify `build.ts`, `layout.ts` (part and flag places),
 `labels.ts`, `palette.ts`, `tokens.css`.
 
 **Interfaces:** `SceneObjects.components` keeps its keys (`kube-apiserver` and the rest), `markers` keeps
 `certificate:<id>` and `achievement:<id>`. `SceneObjects` gains `spinScheduler(): void`.
 
-- [ ] **Step 1: failing tests:** each of the four parts and every certificate and award has a pick target at least
-      44px across at 1280x800 and 375x812 home; no two flags overlap; an `in-progress` certificate's flag sits at 0.56
+- [x] **Step 1: failing tests:** each of the four parts and every certificate and award has a pick target at least
+      44px across at 1280x800 and 375x812 home (on phones, once the island is selected, as decided below); no two flags overlap; an `in-progress` certificate's flag sits at 0.56
       of the pole and an `issued` one at the top; an award is on its own island.
-- [ ] **Step 2: build** the lighthouse with its beam, tanks, mast, ring, and the control plane's kubelet hut as the
+- [x] **Step 2: build** the lighthouse with its beam, tanks, mast, ring, and the control plane's kubelet hut as the
       concept; beam and ring move in `ambient`. The stripes are cream and teal.
-- [ ] **Step 3: the arrow spins** once when a route passes the scheduler.
-- [ ] **Step 4: labels:** part names show on the desk, and on phones once the control plane or a part is selected.
-- [ ] **Step 5:** e2e for picking and the keyboard list, budgets, SPEC §7, `pnpm check`, commit, open the PR.
+- [x] **Step 3: the arrow spins** once when a route passes the scheduler.
+- [x] **Step 4: labels:** part names show on the desk, and on phones once the control plane or a part is selected.
+- [x] **Step 5:** e2e for picking and the keyboard list, budgets, SPEC §7, `pnpm check`, commit, open the PR.
+
+**As built (2026-12-20):**
+
+- `scene3d/control-plane.ts` draws the island's ground and hut as one merged mesh, like the other islands, and each part
+  as its own mesh so it can be picked and selected. The arrow and the ring are children of their parts and share their
+  material, so they turn orange with them (the adapter's `followers`). The beam, the glass, and its halo are `decor`:
+  never picked, and left out of the part's pick box, or the apiserver's box took in a 46 unit beam.
+- `flags.ts`: one merged mesh per flag, its pennant at `raised` of the pole (0.56 while in progress). The pennant is a
+  triangle built by hand: three.js's `Shape` brought 6.8 KB of curves and triangulation.
+- The beam turns, the ring turns, and the flags sway in `ambient`, so they stop with `Pause motion` and reduced motion.
+  None of them moves a shadow.
+- `packets.ts` says when a route's dot reaches the scheduler (`schedulerAt`); the arrow then turns once in 1.25 s.
+- Part names show on the desk, and on phones only once the control plane node or a part is selected (`partsShown`).
+- `describe node control-plane` and its panel exist now (`role=control-plane`, its four parts as Running pods). The
+  object list and the 2D map gained the island as a node, so it is reachable without the 3D scene.
+- Pick squares at 1280x800 home: apiserver 60, etcd 44, scheduler and controller manager 48; CKA and CKAD 52; every
+  award 44 or more (`targets.test.ts`). With the reach, the lighthouse ground at home is mostly its rim; its name selects it too.
+- The scene grew from 174290 to 176906 bytes. Draw calls and triangles at home went from 71 to 77 and from 40,726 to
+  42,976 in the software renderer (limits 140 and 80,000).
 
 ### Task 8: The ship and its requests (#310)
 
