@@ -1477,10 +1477,10 @@ test.describe('3D scene loader @dashboard', () => {
       await run(page, 'exit');
       await expect.poll(() => roomOf(page)).toBeUndefined();
       // A control plane component is no project pod: it's described. (The first click moves the camera, so the
-      // second can land beside it.)
+      // second can land beside it.) Its middle can be behind the CKAD flag, which picks over it (#309).
       await page.keyboard.press('Escape');
       await arrived(page);
-      const etcd = await screenOf(page, 'component:etcd-control-plane');
+      const etcd = await spotOf(page, 'component:etcd-control-plane');
       await page.mouse.dblclick(etcd.x, etcd.y);
       await expect(echo(page, 'kubectl describe pod etcd-control-plane -n kube-system')).not.toHaveCount(0);
       expect(await roomOf(page)).toBeUndefined();
