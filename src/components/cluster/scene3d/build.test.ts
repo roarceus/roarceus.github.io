@@ -364,9 +364,13 @@ describe('buildScene', () => {
     }
   });
 
-  it('links only live kubelets to the control plane', () => {
-    const { links } = buildScene(layout, 'high', palette);
-    expect(links).toHaveLength(1);
+  it('puts the ship at its berth and moves it with the idle motion, on the water with the rest (#310)', () => {
+    const { ship, lights, cluster, ambient } = buildScene(layout, 'high', palette);
+    for (const object of [ship.group, ship.wake, lights]) expect(object.parent).toBe(cluster);
+    expect(ship.group.position.toArray()).toEqual(layout.ship);
+    const hull = ship.group.children[0];
+    ambient(1);
+    expect(hull?.position.y).not.toBe(0);
   });
 
   it("picks the lighthouse island's ground as the control plane node, and its parts as themselves (#309)", () => {
@@ -441,7 +445,6 @@ describe('buildScene', () => {
       ...objects.markers.values(),
     ])
       expect(mesh.parent).toBe(objects.cluster);
-    for (const link of objects.links) expect(link.parent).toBe(objects.cluster);
     expect(
       objects.scene.children.filter((child) => child !== objects.cluster).map((child) => child.type),
     ).toEqual(['Group', 'Mesh', 'HemisphereLight', 'DirectionalLight']);

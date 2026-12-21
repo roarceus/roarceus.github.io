@@ -11,6 +11,8 @@ import {
 
 import type { Vec3 } from '@/lib/scene/layout';
 
+import type { Material } from 'three';
+
 /**
  * Static scenery in one geometry (stage-8 #307): one draw call for a whole island, colored per vertex, with
  * the concept's flat low-poly faces.
@@ -69,4 +71,19 @@ export function shore(top: number, bottom: number, height: number, seed: number)
     position.setZ(i, z * reach);
   }
   return geometry;
+}
+
+/** Fades each instance by its own `fade`: three.js only fades a whole material. */
+export function fading<T extends Material>(material: T): T {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = `attribute float fade;\nvarying float ownFade;\n${shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nownFade = fade;',
+    )}`;
+    shader.fragmentShader = `varying float ownFade;\n${shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      '#include <color_fragment>\ndiffuseColor.a *= ownFade;',
+    )}`;
+  };
+  return material;
 }

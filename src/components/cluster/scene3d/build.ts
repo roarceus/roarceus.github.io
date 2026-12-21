@@ -1,15 +1,12 @@
 import {
   Box3,
-  BufferGeometry,
   CircleGeometry,
   Color,
   DirectionalLight,
   Fog,
   Group,
   HemisphereLight,
-  Line,
   LineBasicMaterial,
-  LineDashedMaterial,
   LineSegments,
   Mesh,
   MeshStandardMaterial,
@@ -26,16 +23,18 @@ import { containerKit, type Smoke } from './containers';
 import { buildControlPlane } from './control-plane';
 import { flagKit } from './flags';
 import { islandKit, type Island } from './islands';
+import { buildLights } from './lights';
 import { buildSea } from './sea';
+import { buildShip, type Ship } from './ship';
 
 import type { Crane } from './cranes';
 import type { Palette } from './palette';
-import type { MeshBasicMaterial } from 'three';
+import type { MeshBasicMaterial, BufferGeometry } from 'three';
 
 /**
  * Builds the static cluster from the shared layout: the sea and the sky (`sea.ts`), the islands
  * (`islands.ts`) with their cranes (`cranes.ts`), the pods (`containers.ts`), the lighthouse island with the
- * control plane's parts (`control-plane.ts`), and the gold flags (`flags.ts`). Geometries and materials are shared
+ * control plane's parts (`control-plane.ts`), the gold flags (`flags.ts`), and the visitor's ship (`ship.ts`). Geometries and materials are shared
  * between objects of one kind, and every one of them is freed by `dispose`.
  */
 
@@ -86,14 +85,14 @@ export interface SceneObjects {
   removePod: (slug: string) => void;
   /** Where each live node's replicas wait for room (#306): under the water until one does. */
   barges: Map<string, Barge>;
-  links: Line[];
+  /** The visitor's ship, which requests leave from, and the strings of lights (#310). */
+  ship: Ship;
+  lights: Group;
   /** Points the camera must keep in view (platform corners, tops of things). */
   extent: Vec3[];
   dispose: () => void;
 }
 
-/** The dashed links run just over the decks. */
-const LINK_Y = DECK + 0.2;
 /** Just under a pod's room. */
 const GROUND_Y = -0.12;
 /** The sun, low in the west, from the middle of what it lights. */
@@ -121,7 +120,6 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     );
 
   const material = {
-    link: own(new LineDashedMaterial({ color: palette.link, dashSize: 1.1, gapSize: 0.9 })),
     podFocus: own(new LineBasicMaterial({ color: palette.accent })),
   };
   const extent: Vec3[] = [];
@@ -175,11 +173,9 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     return barge;
   };
 
-  const [cx, , cz] = layout.controlPlane.position;
   const nodes = new Map<string, Group>();
   const barges = new Map<string, Barge>();
   const islands = new Map<string, Island>();
-  const links: Line[] = [];
   layout.nodes.forEach((node, i) => {
     const island = kit.island(node, i * 1.7);
     cluster.add(island.group);
@@ -190,13 +186,6 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
       // Beside its crane it's out past the islands, and mostly under water: the home view doesn't make room for it.
       const { at, angle, inReach } = node.barge;
       barges.set(node.name, addBarge(at, angle, !inReach));
-    }
-    if (!node.cordoned) {
-      const points = [new Vector3(cx, LINK_Y, cz), new Vector3(node.kubelet[0], LINK_Y, node.kubelet[2])];
-      const link = new Line(own(new BufferGeometry().setFromPoints(points)), material.link);
-      link.computeLineDistances();
-      cluster.add(link);
-      links.push(link);
     }
   });
 
@@ -215,6 +204,9 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
 
   const containers = containerKit(palette, kit.glow, own);
   cluster.add(containers.shaft, containers.smoke.group);
+  const ship = buildShip(layout, kit, containers.shape, palette, shadows, own);
+  const lights = buildLights(layout, kit.glow, palette, own);
+  cluster.add(ship.group, ship.wake, lights);
   const pods = new Map<string, Mesh>();
   const addPod = (pod: SceneLayout['pods'][number]) => {
     const mesh = new Mesh(containers.shape, containers.material(pod.phase, pod.faded));
@@ -278,12 +270,15 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
       for (const island of islands.values()) island.ambient(seconds);
       lighthouse.ambient(seconds);
       flags.ambient(seconds);
+      ship.ambient(seconds);
     },
     spinScheduler: lighthouse.spin,
     rest: () => {
       for (const island of islands.values()) island.ambient(Infinity);
       lighthouse.rest();
     },
+    ship,
+    lights,
     barges,
     components,
     pods,
@@ -297,7 +292,6 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
       if (mesh) cluster.remove(mesh);
       pods.delete(slug);
     },
-    links,
     extent,
     dispose: () => {
       for (const resource of owned) resource.dispose();

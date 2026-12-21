@@ -23,7 +23,7 @@ import {
 import type { PodPhase } from '@/lib/content/cluster';
 import { POD } from '@/lib/scene/places';
 
-import { merged, type Part } from './geometry';
+import { fading, merged, type Part } from './geometry';
 
 import type { Palette } from './palette';
 import type { Object3D, Texture, BufferGeometry } from 'three';
@@ -156,18 +156,7 @@ function smokeFrom(
       depthWrite: false,
     }),
   );
-  // three.js fades a whole material, not one instance.
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader = `attribute float fade;\nvarying float puffFade;\n${shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      '#include <begin_vertex>\npuffFade = fade;',
-    )}`;
-    shader.fragmentShader = `varying float puffFade;\n${shader.fragmentShader.replace(
-      '#include <color_fragment>',
-      '#include <color_fragment>\ndiffuseColor.a *= puffFade;',
-    )}`;
-  };
-  const puffs = own(new InstancedMesh(shape, material, SMOKING * PUFFS));
+  const puffs = own(new InstancedMesh(shape, fading(material), SMOKING * PUFFS));
   puffs.instanceMatrix.setUsage(DynamicDrawUsage);
   // They move every frame, so three.js's idea of where they are would be wrong.
   puffs.frustumCulled = false;
