@@ -332,6 +332,20 @@ test.describe('3D scene loader @dashboard', () => {
     await expect(stage.locator('canvas')).toHaveCount(1);
   });
 
+  // Chromium can stop giving idle time when the window changes while the page loads: about 1 load in 100 then
+  // waited 6 s or more for its islands or 3D, until something else repainted (#309).
+  test('shows 3D on a phone whose browser never reports an idle moment', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.requestIdleCallback = (go, options) =>
+        options?.timeout === undefined
+          ? 0
+          : window.setTimeout(() => {
+              go({ didTimeout: true, timeRemaining: () => 0 });
+            }, options.timeout);
+    });
+    await drawn(page, { width: 375, height: 812 });
+  });
+
   // #189: a desk load that turns into a phone before 3D has drawn ends on 3D alone.
   for (const at of [0, 300, 800]) {
     test(`keeps 3D when the window becomes a phone ${String(at)} ms into the load`, async ({ page }) => {

@@ -2,6 +2,8 @@
 // The detail panel (design doc stage-3 §5.5): an island that opens on the about view (SPEC §9, #143),
 // rendered on the server from the same view `describe` builds, so no-JS and first paint are complete
 // and the hydrated panel matches. After hydration it follows the selection.
+// Both islands wait 200 ms at most for an idle moment, which Chromium may never give (#309, `scene3d/load.ts`). In
+// Safari, which has no idle callbacks, Astro always waits this long, so a higher limit would slow it down.
 import type { PanelView } from '@/lib/commands/panel';
 import { url } from '@/lib/utils/url';
 
@@ -14,4 +16,4 @@ interface Props {
 const { view } = Astro.props;
 ---
 
-<DetailPanel client:idle initial={view} base={url()} />
+<DetailPanel client:idle={{ timeout: 200 }} initial={view} base={url()} />

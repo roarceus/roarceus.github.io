@@ -328,6 +328,27 @@ describe('startScene3d switching and fallback', () => {
     stop();
   });
 
+  it('loads on phones that never report an idle moment, once its time is up (#309)', () => {
+    vi.useFakeTimers();
+    try {
+      const { root } = stage();
+      const { load } = controllable();
+      const { win } = fakeWindow({ desk: false });
+      // Chromium can stop giving idle time after a resize while the page loads: only the timeout still runs.
+      win.requestIdleCallback = (go, options) => {
+        if (options?.timeout === undefined) return 0;
+        return Number(setTimeout(go as () => void, options.timeout));
+      };
+      const stop = startScene3d(root, { load, win });
+      expect(load).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1000);
+      expect(load).toHaveBeenCalledOnce();
+      stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('restarting before onReady still ends on webgl (#189)', async () => {
     const { root, scenes } = stage();
     // Scenes that report ready only when the test says, as a slow first draw would.

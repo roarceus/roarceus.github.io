@@ -21,6 +21,11 @@ import type { SceneModule } from './types';
 
 /** Where the browser has no idle callbacks (Safari), phones wait this long after the page has loaded. */
 const SETTLE_MS = 200;
+/**
+ * The longest phones wait for an idle moment. Chromium can stop giving them when the window changes while the page
+ * loads (about 1 load in 100), and 3D then waited 6 s or more, until something else repainted (#309).
+ */
+const IDLE_LIMIT_MS = 1000;
 
 export const NOTICE = {
   lost: 'Showing the 2D map. The 3D view lost its graphics context.',
@@ -71,7 +76,7 @@ function whenSettled(win: Window, go: () => void): () => void {
   let idle: number | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const rest = () => {
-    if ('requestIdleCallback' in win) idle = win.requestIdleCallback(go);
+    if ('requestIdleCallback' in win) idle = win.requestIdleCallback(go, { timeout: IDLE_LIMIT_MS });
     else timer = setTimeout(go, SETTLE_MS);
   };
   if (win.document.readyState === 'complete') rest();

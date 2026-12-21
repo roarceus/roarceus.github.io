@@ -27,7 +27,7 @@ const result = await execute(parsed.command, { snapshot, build: snapshot.build, 
 ---
 
 <Terminal
-  client:idle
+  client:idle={{ timeout: 200 }}
   snapshotHref={snapshotHref}
   build={snapshot.build}
   base={base}
