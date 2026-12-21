@@ -1,5 +1,4 @@
 import {
-  AdditiveBlending,
   BufferGeometry,
   Color,
   Float32BufferAttribute,
@@ -13,6 +12,8 @@ import {
 } from 'three';
 
 import type { SceneLayout } from '@/lib/scene/layout';
+
+import { shining, turned } from './geometry';
 
 import type { Palette } from './palette';
 import type { Texture } from 'three';
@@ -39,9 +40,8 @@ export function buildLights(
   const spots = nodes.flatMap(({ position: [x, , z], radius, pier }) => {
     if (!pier) return [];
     // It ends by the foot of the pier.
-    const [side, out] = [1.5, radius * 1.3];
-    const dx = x + side * Math.cos(pier.angle) + out * Math.sin(pier.angle) - cx;
-    const dz = z + out * Math.cos(pier.angle) - side * Math.sin(pier.angle) - cz;
+    const [endX, , endZ] = turned([1.5, 0, radius * 1.3], pier.angle);
+    const [dx, dz] = [x + endX - cx, z + endZ - cz];
     const step = Math.hypot(dx, dz) < SHORT ? 2 : 1;
     const string: [number, number][] = [];
     for (let i = step; i < STRING.places; i += step) {
@@ -70,17 +70,7 @@ export function buildLights(
   );
   const shine = new Points(
     own(new BufferGeometry().setAttribute('position', places)),
-    own(
-      new PointsMaterial({
-        map: glow,
-        color: palette.bulbGlow,
-        size: GLOW.size,
-        transparent: true,
-        opacity: GLOW.opacity,
-        blending: AdditiveBlending,
-        depthWrite: false,
-      }),
-    ),
+    own(new PointsMaterial({ ...shining(glow, palette.bulbGlow, GLOW.opacity), size: GLOW.size })),
   );
   const group = new Group();
   group.add(bulbs, shine);

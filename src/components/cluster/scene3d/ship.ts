@@ -1,5 +1,4 @@
 import {
-  AdditiveBlending,
   BoxGeometry,
   BufferGeometry,
   CylinderGeometry,
@@ -21,7 +20,7 @@ import type { SceneLayout } from '@/lib/scene/layout';
 import { HULL, POD } from '@/lib/scene/places';
 import { createSailor, type Sailor } from '@/lib/scene/sail';
 
-import { fading, merged } from './geometry';
+import { fading, merged, shining, turned } from './geometry';
 
 import type { Palette } from './palette';
 import type { Texture } from 'three';
@@ -102,18 +101,7 @@ export function buildShip(
   crate.scale.setScalar(CRATE);
   crate.position.set(1, 1.8 + CRATE / 2, 0);
   for (const mesh of [body, crate]) mesh.castShadow = shadows;
-  const cabin = new Sprite(
-    own(
-      new SpriteMaterial({
-        map: glow,
-        color: palette.lamp,
-        transparent: true,
-        opacity: 0.35,
-        blending: AdditiveBlending,
-        depthWrite: false,
-      }),
-    ),
-  );
+  const cabin = new Sprite(own(new SpriteMaterial(shining(glow, palette.lamp, 0.35))));
   cabin.scale.setScalar(4);
   cabin.position.set(-2, 3.6, 0);
   /** Rocks inside the group, so the ship's place stays the sailor's. */
@@ -178,13 +166,9 @@ export function buildShip(
       since += ms;
       if (sailing && since > WAKE.every) {
         since = 0;
-        const turn = group.rotation.y;
         const { x, z } = group.position;
-        patches[next] = {
-          x: x + WAKE.stern * Math.cos(turn),
-          z: z - WAKE.stern * Math.sin(turn),
-          age: 0,
-        };
+        const [backX, , backZ] = turned([WAKE.stern, 0, 0], group.rotation.y);
+        patches[next] = { x: x + backX, z: z + backZ, age: 0 };
         next = (next + 1) % WAKE.patches;
       }
       if (!sailing && !wake.visible) return false;

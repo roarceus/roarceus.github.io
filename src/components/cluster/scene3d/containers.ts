@@ -1,5 +1,4 @@
 import {
-  AdditiveBlending,
   BoxGeometry,
   Color,
   CylinderGeometry,
@@ -23,7 +22,7 @@ import {
 import type { PodPhase } from '@/lib/content/cluster';
 import { POD } from '@/lib/scene/places';
 
-import { fading, merged, type Part } from './geometry';
+import { fading, merged, type Part, shining } from './geometry';
 
 import type { Palette } from './palette';
 import type { Object3D, Texture, BufferGeometry } from 'three';
@@ -162,16 +161,7 @@ function smokeFrom(
   puffs.frustumCulled = false;
   puffs.count = 0;
   group.add(puffs);
-  const red = own(
-    new SpriteMaterial({
-      map: glow,
-      color: palette.smokeGlow,
-      transparent: true,
-      opacity: 0.85,
-      blending: AdditiveBlending,
-      depthWrite: false,
-    }),
-  );
+  const red = own(new SpriteMaterial(shining(glow, palette.smokeGlow, 0.85)));
   const halos: Sprite[] = [];
   let sources: readonly Object3D[] = [];
   let time = 0;

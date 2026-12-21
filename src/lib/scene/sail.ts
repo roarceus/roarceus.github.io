@@ -1,9 +1,8 @@
 import type { Selection } from '@/lib/commands/types';
 
+import { toward, type SceneLayout, type Vec3 } from './layout';
 import { easeInOutCubic } from './motion';
 import { REACH } from './places';
-
-import type { SceneLayout, Vec3 } from './layout';
 
 /**
  * How the visitor's ship gets around the harbor (stage-8 #310): the concept's path over open water, plus room for
@@ -30,11 +29,11 @@ const PASSES = 90;
 const MARGIN = 0.2;
 
 const mix = (a: Vec3, b: Vec3, t: number): Vec3 => [a[0] + (b[0] - a[0]) * t, 0, a[2] + (b[2] - a[2]) * t];
-const toward = ([x, , z]: Vec3, angle: number, far: number): Vec3 => [
-  x + Math.sin(angle) * far,
-  0,
-  z + Math.cos(angle) * far,
-];
+/** That far from the middle of an island, on the side of its pier or its barge. */
+const beside = ([x, , z]: Vec3, angle: number, far: number): Vec3 => {
+  const [atX, atZ] = toward([x, z], angle, far);
+  return [atX, 0, atZ];
+};
 
 /**
  * What the ship sails around. A barge counts while it's under water too: it may come up. Land comes last, so where two
@@ -44,9 +43,9 @@ export function keepOut({ nodes, controlPlane }: SceneLayout): Round[] {
   return [
     ...nodes.flatMap(({ position, radius, pier, barge }) => [
       ...(barge
-        ? [{ at: toward(position, barge.angle, radius + BARGE_ROUND.out), radius: BARGE_ROUND.radius }]
+        ? [{ at: beside(position, barge.angle, radius + BARGE_ROUND.out), radius: BARGE_ROUND.radius }]
         : []),
-      ...(pier ? [{ at: toward(position, pier.angle, REACH.pierTo(radius)), radius: PIER_ROUND }] : []),
+      ...(pier ? [{ at: beside(position, pier.angle, REACH.pierTo(radius)), radius: PIER_ROUND }] : []),
     ]),
     ...nodes.map(({ position, radius }) => ({ at: position, radius: radius * CLEAR.island })),
     { at: controlPlane.position, radius: CLEAR.lighthouse },
@@ -56,15 +55,10 @@ export function keepOut({ nodes, controlPlane }: SceneLayout): Round[] {
 /** The nearest open water. */
 function clearOf(rounds: readonly Round[], from: Vec3): Vec3 {
   let at = from;
-  // Again after a push: out of one round can be into the next.
-  for (let turn = 0, pushed = true; pushed && turn < 2; turn++) {
-    pushed = false;
-    for (const round of rounds) {
-      const [dx, dz] = [at[0] - round.at[0], at[2] - round.at[2]];
-      if (dx * dx + dz * dz >= round.radius ** 2) continue;
-      at = mix(round.at, at, (round.radius + MARGIN) / (Math.hypot(dx, dz) || 0.01));
-      pushed = true;
-    }
+  // Twice: out of one round can be into the next.
+  for (const { at: middle, radius } of [...rounds, ...rounds]) {
+    const far = Math.hypot(at[0] - middle[0], at[2] - middle[2]) || 0.01;
+    if (far < radius) at = mix(middle, at, (radius + MARGIN) / far);
   }
   return at;
 }

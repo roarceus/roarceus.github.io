@@ -2,21 +2,20 @@ import {
   DoubleSide,
   Mesh,
   MeshBasicMaterial,
-  Plane,
-  Raycaster,
   RingGeometry,
   SphereGeometry,
-  Vector2,
-  Vector3,
+  Sprite,
+  SpriteMaterial,
 } from 'three';
 
-import type { Box, FreeArea } from '@/lib/scene/insets';
 import type { Vec3 } from '@/lib/scene/layout';
 import type { Clock } from '@/lib/scene/motion';
 import { MAX_IN_FLIGHT, packetAt, type heartbeats, type PacketPlan } from '@/lib/scene/packets';
 
+import { shining } from './geometry';
+
 import type { Palette } from './palette';
-import type { Camera, Scene } from 'three';
+import type { Scene, Texture } from 'three';
 
 /**
  * Packets, pulses, and heartbeats in the scene (ADR 0007), on the motion clocks so the loop draws only
@@ -25,30 +24,15 @@ import type { Camera, Scene } from 'three';
  * `clear` drops everything when it turns on.
  */
 
-/** The concept's dot. */
+/** A heartbeat's dot. */
 const DOT = 0.5;
+/** The concept's request: a smaller dot in a soft glow (#310). */
+const REQUEST = { dot: 0.34, glow: 3.4, opacity: 0.9 };
 const FAINT = 0.45;
 /** The concept's hex ring: it grows by 6 a second and is gone after 1.2 s. */
 const RING = { inner: 1.35, outer: 1.9, ms: 1200, perMs: 6 / 1000 };
 
 const linear = (t: number) => t;
-
-/** kubectl's spot: this far down what the cards leave of the view, at kubelet height. */
-const BOTTOM = { down: 0.925, height: 0.6, farthest: 600 };
-
-/**
- * Where kubectl sits for the next packet: the ground under the bottom middle of the part of `box` that stays
- * clear of the cards, the side toward the terminal, wherever the camera is. Undefined when that line never
- * meets the ground.
- */
-export function viewBottom(camera: Camera, box: Box, free: FreeArea): Vec3 | undefined {
-  const y = free.cy + free.height * (BOTTOM.down - 0.5);
-  const ray = new Raycaster();
-  ray.setFromCamera(new Vector2((free.cx / box.width) * 2 - 1, 1 - (y / box.height) * 2), camera);
-  const hit = ray.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), -BOTTOM.height), new Vector3());
-  if (!hit || hit.distanceTo(ray.ray.origin) > BOTTOM.farthest) return undefined;
-  return [hit.x, hit.y, hit.z];
-}
 
 /** One moving thing: off the scene when it ends or is dropped. */
 interface Effect {
@@ -75,11 +59,15 @@ export function createPackets(
   scene: Scene,
   { clock, idle }: Clocks,
   colors: Pick<Palette, 'packet' | 'heartbeat' | 'gold'>,
+  glow: Texture,
+  /** Where replies come back to now: the ship. */
+  home: () => Vec3,
 ): Packets {
   const sphere = new SphereGeometry(DOT, 12, 12);
   const ring = new RingGeometry(RING.inner, RING.outer, 6).rotateX(-Math.PI / 2);
   const packet = new MeshBasicMaterial({ color: colors.packet });
   const heartbeat = new MeshBasicMaterial({ color: colors.heartbeat });
+  const shine = new SpriteMaterial(shining(glow, colors.packet, REQUEST.opacity));
   const faint = new MeshBasicMaterial({ color: colors.heartbeat, transparent: true, opacity: FAINT });
   /** The dots of each command in flight, oldest first. */
   let commands: Set<Effect>[] = [];
@@ -125,10 +113,18 @@ export function createPackets(
     group: Set<Effect>,
   ) => {
     const mesh = new Mesh(sphere, material);
+    if (material === packet) {
+      // The dot is a heartbeat's made smaller, which would make its glow smaller too.
+      const share = REQUEST.dot / DOT;
+      mesh.scale.setScalar(share);
+      const halo = new Sprite(shine);
+      halo.scale.setScalar(REQUEST.glow / share);
+      mesh.add(halo);
+    }
     mesh.position.set(...packetAt(hops, 0));
     const ms = hops.reduce((sum, hop) => sum + hop.ms, 0);
     play(mesh, { after, ms }, group, (elapsed) => {
-      mesh.position.set(...packetAt(hops, elapsed));
+      mesh.position.set(...packetAt(hops, elapsed, home()));
     });
   };
 
@@ -190,7 +186,7 @@ export function createPackets(
     }),
     dispose: () => {
       clear();
-      for (const resource of [sphere, ring, packet, heartbeat, faint]) resource.dispose();
+      for (const resource of [sphere, ring, packet, heartbeat, faint, shine]) resource.dispose();
     },
   };
 }

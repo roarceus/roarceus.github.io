@@ -29,6 +29,8 @@ export interface Hop {
   to: Vec3;
   /** In milliseconds. */
   ms: number;
+  /** Ends at the ship, wherever that is by then (#310). */
+  home?: boolean;
 }
 
 export interface PacketPlan {
@@ -147,17 +149,9 @@ export function routeOf(request: SceneRequest, snapshot: ClusterSnapshot): Route
   }
 }
 
-/**
- * Where kubectl sits when the view's bottom can't be found (the camera looking over the horizon): the
- * middle of the scene's front edge, a step past the nearest island.
- */
-export function kubectlPoint(layout: SceneLayout): Vec3 {
-  const front = Math.max(
-    layout.controlPlane.position[2] + layout.controlPlane.radius,
-    ...layout.nodes.map((node) => node.position[2] + node.radius),
-  );
-  return [0, 0.6, front + 2];
-}
+/** kubectl is the visitor's ship (#310): requests leave from this far over it, the concept's, and come back there. */
+const OVER_SHIP = 5;
+export const kubectlPoint = ([x, y, z]: Vec3): Vec3 => [x, y + OVER_SHIP, z];
 
 /**
  * How high a packet stops at each part (#309), the concept's: the lighthouse's lamp room, over the tanks, the top
@@ -211,18 +205,19 @@ function pulseAt({ nodes, pods, markers, controlPlane }: SceneLayout, key: strin
   return found && above(found, PULSE_HEIGHT);
 }
 
-/** Puts a route in the scene. `kubectl` is the bottom of the current view. */
-export function packetPlan(
-  layout: SceneLayout,
-  { dots, pulses }: Route,
-  kubectl: Vec3 = kubectlPoint(layout),
-): PacketPlan {
+/** Puts a route in the scene. `kubectl` is where the ship is as the command runs. */
+export function packetPlan(layout: SceneLayout, { dots, pulses }: Route, kubectl: Vec3): PacketPlan {
   return {
     flights: dots.map(({ stops, after }) => {
       const points = stops.map((stop) => stopAt(layout, stop, kubectl));
       return {
         after,
-        hops: points.slice(1).map((to, i) => ({ from: points[i] ?? to, to, ms: HOP_MS })),
+        hops: points.slice(1).map((to, i) => ({
+          from: points[i] ?? to,
+          to,
+          ms: HOP_MS,
+          ...(stops[i + 1] === 'kubectl' && { home: true }),
+        })),
       };
     }),
     pulses: pulses.flatMap(({ key, after }) => {
@@ -259,14 +254,19 @@ export function schedulerSpin(delay: number): { duration: number; share: (k: num
   };
 }
 
-/** Where a packet is `elapsed` ms after it left: on its hop's arc, at the last stop once done. */
-export function packetAt(hops: readonly Hop[], elapsed: number): Vec3 {
+/**
+ * Where a packet is `elapsed` ms after it left: on its hop's arc, at the last stop once done. `home` is where the ship
+ * is now, which a reply follows.
+ */
+export function packetAt(hops: readonly Hop[], elapsed: number, home?: Vec3): Vec3 {
   let left = elapsed;
+  let end: Vec3 = [0, 0, 0];
   for (const hop of hops) {
-    if (left < hop.ms) return arcAt(hop.from, hop.to, left / hop.ms);
+    end = (hop.home ? home : undefined) ?? hop.to;
+    if (left < hop.ms) return arcAt(hop.from, end, left / hop.ms);
     left -= hop.ms;
   }
-  return hops.at(-1)?.to ?? [0, 0, 0];
+  return end;
 }
 
 /** Every kubelet's report to the apiserver, in turn (no `node` is the control plane's); a cordoned node's kubelet still reports, fainter. */

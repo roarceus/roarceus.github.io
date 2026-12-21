@@ -19,7 +19,7 @@ import {
 import type { SceneLayout } from '@/lib/scene/layout';
 import { LIGHTHOUSE_HUT } from '@/lib/scene/places';
 
-import { merged, shore, type Part } from './geometry';
+import { merged, type Part, shining, shore } from './geometry';
 
 import type { islandKit } from './islands';
 import type { Palette } from './palette';
@@ -246,20 +246,7 @@ export function buildControlPlane(
   lit.color.multiplyScalar(LAMP.bright);
   const glass = decor(new Mesh(own(pole(LAMP.radius, LAMP.radius, LAMP.height, 12)), lit));
   glass.position.y = BEAM.at;
-  const halo = decor(
-    new Sprite(
-      own(
-        new SpriteMaterial({
-          map: kit.glow,
-          color: palette.beam,
-          transparent: true,
-          opacity: LAMP.haloOpacity,
-          blending: AdditiveBlending,
-          depthWrite: false,
-        }),
-      ),
-    ),
-  );
+  const halo = decor(new Sprite(own(new SpriteMaterial(shining(kit.glow, palette.beam, LAMP.haloOpacity)))));
   own(halo.geometry);
   halo.position.set(0, BEAM.at, 0.5);
   halo.scale.setScalar(LAMP.halo);

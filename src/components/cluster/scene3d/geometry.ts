@@ -1,4 +1,5 @@
 import {
+  AdditiveBlending,
   BufferGeometry,
   Color,
   CylinderGeometry,
@@ -11,7 +12,7 @@ import {
 
 import type { Vec3 } from '@/lib/scene/layout';
 
-import type { Material } from 'three';
+import type { Material, Texture } from 'three';
 
 /**
  * Static scenery in one geometry (stage-8 #307): one draw call for a whole island, colored per vertex, with
@@ -87,3 +88,20 @@ export function fading<T extends Material>(material: T): T {
   };
   return material;
 }
+
+/** What every soft light is made of, for a sprite's or a point's material. */
+export const shining = (map: Texture, color: string, opacity: number) => ({
+  map,
+  color,
+  opacity,
+  transparent: true,
+  blending: AdditiveBlending,
+  depthWrite: false,
+});
+
+/** Turns a spot around y, as three.js does. */
+export const turned = ([x, y, z]: Vec3, angle: number): Vec3 => [
+  x * Math.cos(angle) + z * Math.sin(angle),
+  y,
+  z * Math.cos(angle) - x * Math.sin(angle),
+];

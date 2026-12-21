@@ -29,7 +29,7 @@ import { buildShip, type Ship } from './ship';
 
 import type { Crane } from './cranes';
 import type { Palette } from './palette';
-import type { MeshBasicMaterial, BufferGeometry } from 'three';
+import type { MeshBasicMaterial, Texture, BufferGeometry } from 'three';
 
 /**
  * Builds the static cluster from the shared layout: the sea and the sky (`sea.ts`), the islands
@@ -88,6 +88,8 @@ export interface SceneObjects {
   /** The visitor's ship, which requests leave from, and the strings of lights (#310). */
   ship: Ship;
   lights: Group;
+  /** The soft round glow, for a request's light. */
+  glow: Texture;
   /** Points the camera must keep in view (platform corners, tops of things). */
   extent: Vec3[];
   dispose: () => void;
@@ -279,6 +281,7 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     },
     ship,
     lights,
+    glow: kit.glow,
     barges,
     components,
     pods,

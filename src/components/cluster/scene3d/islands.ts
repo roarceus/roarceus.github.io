@@ -1,5 +1,4 @@
 import {
-  AdditiveBlending,
   BoxGeometry,
   BufferGeometry,
   ConeGeometry,
@@ -24,7 +23,7 @@ import type { SceneLayout, Vec3 } from '@/lib/scene/layout';
 import { CRANE, DECK, HUT, LIGHT, POD, REACH } from '@/lib/scene/places';
 
 import { craneKit, type Crane } from './cranes';
-import { merged, shore, type Part } from './geometry';
+import { merged, type Part, shining, shore, turned } from './geometry';
 
 import type { Palette } from './palette';
 
@@ -107,13 +106,6 @@ function glow(): DataTexture {
   return texture;
 }
 
-/** Turns a spot around y, as three.js does. */
-const turned = ([x, y, z]: Vec3, angle: number): Vec3 => [
-  x * Math.cos(angle) + z * Math.sin(angle),
-  y,
-  z * Math.cos(angle) - x * Math.sin(angle),
-];
-
 export function islandKit(
   palette: Palette,
   shadows: boolean,
@@ -121,17 +113,7 @@ export function islandKit(
 ): Kit {
   const painted = own(new MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }));
   const soft = own(glow());
-  const halo = (color: string, opacity: number) =>
-    own(
-      new SpriteMaterial({
-        map: soft,
-        color,
-        transparent: true,
-        opacity,
-        blending: AdditiveBlending,
-        depthWrite: false,
-      }),
-    );
+  const halo = (color: string, opacity: number) => own(new SpriteMaterial(shining(soft, color, opacity)));
   const crane = craneKit(palette, painted, shadows, own);
   const bulb = own(new SphereGeometry(0.2, 8, 8));
   const live = {
@@ -142,17 +124,7 @@ export function islandKit(
     bulb: own(new MeshBasicMaterial({ color: palette.heartbeat })),
     halo: halo(palette.hutLight, 0.3),
   };
-  const lamps = own(
-    new PointsMaterial({
-      map: soft,
-      color: palette.lamp,
-      size: 2.6,
-      transparent: true,
-      opacity: 0.8,
-      blending: AdditiveBlending,
-      depthWrite: false,
-    }),
-  );
+  const lamps = own(new PointsMaterial({ ...shining(soft, palette.lamp, 0.8), size: 2.6 }));
   const lampSpots = new Map<string, BufferGeometry>();
   // A hex like the yard: thin, and drawn over the light so the orange stays orange.
   const ring = own(new TorusGeometry(1, 0.018, 6, 6).rotateZ(Math.PI / 6).rotateX(Math.PI / 2));

@@ -217,6 +217,16 @@ describe('packetPlan', () => {
     expect(hops.map((hop) => hop.ms)).toEqual([420, 420, 420, 420]);
   });
 
+  it('marks the hops that end at the ship, streamed lines too, and no other (#310)', async () => {
+    const home = async (input: string) =>
+      packetPlan(layout, await route(input), kubectl).flights.map(({ hops }) =>
+        hops.map((hop) => !!hop.home),
+      );
+    expect(await home('kubectl get nodes')).toEqual([[false, false, false, true]]);
+    const [, line] = await home('kubectl logs updates -f');
+    expect(line).toEqual([false, true]);
+  });
+
   it("stops above each component, where the concept's packets do", async () => {
     const { flights } = packetPlan(layout, await route('kubectl get cs'), kubectl);
     // The lighthouse's lamp room, the top of the mast, over the ring, and over the tanks (#309).
@@ -295,11 +305,9 @@ describe('schedulerSpin (#309)', () => {
   });
 });
 
-describe('kubectlPoint', () => {
-  it('sits on the front edge (toward the camera and the terminal), past every platform', () => {
-    const [x, , z] = kubectlPoint(layout);
-    expect(x).toBe(0);
-    expect(z).toBeGreaterThan(Math.max(...layout.nodes.map((node) => node.position[2] + node.radius)));
+describe('kubectlPoint (#310)', () => {
+  it('is just over the ship, wherever that is', () => {
+    expect(kubectlPoint([7, 0, 25])).toEqual([7, 5, 25]);
   });
 });
 
@@ -315,6 +323,19 @@ describe('packetAt', () => {
     expect(packetAt(hops, 0)).toEqual(a);
     expect(packetAt(hops, 420)).toEqual(b);
     expect(packetAt(hops, 900)).toEqual(a);
+  });
+
+  it('comes home to where the ship is now, not to where it was when the command ran (#310)', () => {
+    const back = [
+      { from: a, to: b, ms: 420 },
+      { from: b, to: a, ms: 420, home: true },
+    ];
+    const ship: Vec3 = [0, 5, 30];
+    // On its way out it doesn't follow the ship.
+    expect(packetAt(back, 210, ship)).toEqual(arcAt(a, b, 0.5));
+    expect(packetAt(back, 630, ship)).toEqual(arcAt(b, ship, 0.5));
+    expect(packetAt(back, 900, ship)).toEqual(ship);
+    expect(packetAt(back, 900)).toEqual(a);
   });
 
   it('rises mid-hop, higher on longer hops', () => {

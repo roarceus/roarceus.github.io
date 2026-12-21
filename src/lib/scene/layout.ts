@@ -323,7 +323,7 @@ interface Harbor {
 }
 
 /** `distance` away from a spot at an angle, as three.js turns things around y. */
-const toward = ([x, z]: Spot, angle: number, distance: number): Spot => [
+export const toward = ([x, z]: Spot, angle: number, distance: number): Spot => [
   x + Math.sin(angle) * distance,
   z + Math.cos(angle) * distance,
 ];
