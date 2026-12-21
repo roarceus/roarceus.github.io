@@ -1,4 +1,4 @@
-import { LineBasicMaterial, LineSegments, MeshBasicMaterial, MeshStandardMaterial } from 'three';
+import { LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial } from 'three';
 
 import type { Selection } from '@/lib/commands/types';
 import type { PodPhase } from '@/lib/content/cluster';
@@ -13,7 +13,7 @@ import { podMotion } from './pod-motion';
 import type { SceneObjects } from './build';
 import type { Palette } from './palette';
 import type { ReadableAtom } from 'nanostores';
-import type { Material, Mesh } from 'three';
+import type { Material } from 'three';
 
 /**
  * The one bridge from the stores to the scene (stage-4 design doc §6), with the concept's looks: a
@@ -43,6 +43,8 @@ interface Target {
   base: { body: Material; edge: Material | undefined; castShadow: boolean };
   /** The content's own material: `base.body` swaps to a game phase's and back. */
   home: Material;
+  /** Meshes on it in the same material, which take its look: the scheduler's arrow, the ring (#309). */
+  followers: Mesh[];
 }
 
 type Objects = Pick<
@@ -122,6 +124,9 @@ const target = (kind: Kind, body: Mesh, edge: LineSegments | Mesh | undefined): 
     castShadow: body.castShadow,
   },
   home: body.material as Material,
+  followers: body.children.filter(
+    (child): child is Mesh => child instanceof Mesh && child.material === body.material,
+  ),
 });
 
 function targets(objects: Objects) {
@@ -129,11 +134,8 @@ function targets(objects: Objects) {
   const add = (key: string, kind: Kind, body: Mesh | undefined, edge: LineSegments | Mesh | undefined) => {
     if (body) found.set(key, target(kind, body, edge));
   };
-  // An island keeps its colors whatever happens, so its outline is all there is to it.
-  for (const name of objects.nodes.keys()) {
-    const outline = objects.outlines.get(name);
-    add(`node:${name}`, 'node', outline, outline);
-  }
+  // An island keeps its colors whatever happens, so its outline is all there is to it; the lighthouse island too.
+  for (const [name, outline] of objects.outlines) add(`node:${name}`, 'node', outline, outline);
   for (const [name, mesh] of objects.components) add(`component:${name}`, 'component', mesh, undefined);
   for (const [slug, mesh] of objects.pods) add(`pod:${slug}`, 'pod', mesh, edgeOf(mesh));
   for (const [key, mesh] of objects.markers) add(key, 'marker', mesh, undefined);
@@ -189,8 +191,11 @@ export function connectScene(
     }
     if (look === 'selected' && part === 'body' && found instanceof MeshStandardMaterial) {
       // A fill, not a glow: orange light on teal adds up to pink, which reads as failing, and on gold to cream.
-      if (kind === 'component' || kind === 'marker') found.color.set(palette.componentSelected);
-      else found.emissive.set(palette.accent);
+      if (kind === 'component' || kind === 'marker') {
+        // Colored per vertex, as the lighthouse's parts and the flags are: the whole of it, orange (#309).
+        found.vertexColors = false;
+        found.color.set(palette.componentSelected);
+      } else found.emissive.set(palette.accent);
     }
     // Nodes and pods have an outline; components and markers glow a little in their own color.
     if (
@@ -199,8 +204,12 @@ export function connectScene(
       (kind === 'component' || kind === 'marker') &&
       found instanceof MeshStandardMaterial
     ) {
-      found.emissive.copy(found.color);
-      found.emissiveIntensity = FOCUS_GLOW;
+      // Colored per vertex, its own colors are brighter instead (#309).
+      if (found.vertexColors) found.color.multiplyScalar(1 + FOCUS_GLOW);
+      else {
+        found.emissive.copy(found.color);
+        found.emissiveIntensity = FOCUS_GLOW;
+      }
     }
     if (glow && found instanceof MeshStandardMaterial) {
       found.emissive.set(palette.lit);
@@ -239,6 +248,7 @@ export function connectScene(
       dim,
       glow,
     );
+    for (const follower of target.followers) follower.material = target.body.material;
     if (target.edge && target.base.edge) {
       target.edge.visible = look !== undefined;
       target.edge.material = variant(target.base.edge, target.kind, 'edge', look, false);

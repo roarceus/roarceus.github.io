@@ -6,7 +6,7 @@
   gives a clone its pod's node, skills, and size, and a crane brings it. `__scene3d.screen('pod:<clone>')`
   is null until it's drawn. The phone window pages the pod row, so its hit areas are checked at 1280.
 - **Places (#306):** `places.ts` has the islands' tables, filled in order of recency: to move a job, change the order
-  of the places, never name a node. One unit is the concept's; the control plane's first shapes are scaled up until Task 7.
+  of the places, never name a node. One unit is the concept's.
 - **Islands (#307):** `islands.ts` draws an island's scenery as one mesh with a color per vertex (`merged`), so it can't
   be recolored: a selected or focused node shows `objects.outlines`, the hex around its yard. `sea.ts` is the sea, whose
   waves run in the shader, and the sky. A kubelet's place in the layout is its light, so packets end there.
@@ -28,6 +28,12 @@
   one sinks only after its last pod left (`leaves`, or a lift's `berth`). The crane takes pods off a barge with
   `barge.inReach` (wide screens); from any other they shrink and come up by the pier.
   A pod grows on the deck once the barge is up (`comes`), and the queue moves up once the first is clear (`held`). The foam shares the sea's `tide` and `swell`. The raft is for projects with no node, none today.
+- **Lighthouse (#309):** `control-plane.ts` and `flags.ts`. A part or flag picks within 24px of its pick box when
+  nothing drawn is under the pointer, and a flag within 12px over a part, never over a pod (`pick.ts`). Its pick box is
+  each mesh's own geometry (`targetBox`), never its children: the beam is `decor` and 46 units long. Children that
+  share a part's material (the arrow, the ring) are its `followers` in the adapter. While the island is under 150px wide
+  a tap on a part or certificate is a tap on the island (`homesOf`), which glides in. `targets.test.ts` measures every
+  pick square (44px or more); etcd is exactly 44 on the desk, so a move of a part or flag can fail it.
 - **The 2D map's spots** come from `lib/scene/flat.ts`, not from the 3D ones: islands tilt, what's on them doesn't.
 - Picking caches its targets until `targets()` returns a new map: replace `clusterKeys`, never change it
   in place (a hover before `scale` left clones unclickable). The object list's Tab stop is kept by key.

@@ -7,10 +7,11 @@ import {
   Mesh,
   MeshBasicMaterial,
   PerspectiveCamera,
+  type Object3D,
 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
-import { doubleClicks, pickable, startPicking, type PickSurface } from './pick';
+import { createPicker, doubleClicks, homesOf, pickable, startPicking, type PickSurface } from './pick';
 
 import type { SceneObjects } from './build';
 
@@ -237,6 +238,138 @@ describe('startPicking', () => {
     stop();
     click(surface, [60, 70]);
     expect(onPick).not.toHaveBeenCalled();
+  });
+});
+
+describe('createPicker: the reach of small things (#309)', () => {
+  /** From straight above, 14.5 pixels a unit: a flag 3 pixels wide in the middle of a 100x100 box, a pod left of it. */
+  function scene() {
+    const camera = new PerspectiveCamera(38, 1, 0.1, 100);
+    camera.position.set(0, 10, 0);
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+    const flag = new Mesh(new BoxGeometry(0.2, 0.2, 0.2), material);
+    const other = new Mesh(new BoxGeometry(0.2, 0.2, 0.2), material);
+    other.position.set(0, 0, 2.4);
+    const pod = new Mesh(box, material);
+    pod.position.set(-1.5, 0, 0);
+    for (const object of [flag, other, pod]) object.updateMatrixWorld();
+    const keys = new Map<Object3D, string>([
+      [flag, 'certificate:cka'],
+      [other, 'certificate:ckad'],
+      [pod, 'pod:asktrace'],
+    ]);
+    const near = new Map<Object3D, string>([
+      [flag, 'certificate:cka'],
+      [other, 'certificate:ckad'],
+    ]);
+    const at = createPicker(
+      camera,
+      () => keys,
+      () => near,
+    );
+    const page = { left: 10, top: 20, width: 100, height: 100 };
+    return (x: number, y: number) => at(x, y, page);
+  }
+
+  it('picks a small thing from up to 24 pixels off what is drawn, when nothing is under the pointer', () => {
+    const at = scene();
+    expect(at(60, 70)).toBe('certificate:cka');
+    expect(at(60 + 1.5 + 23, 70)).toBe('certificate:cka');
+    expect(at(60 + 1.5 + 26, 70)).toBeUndefined();
+  });
+
+  it('gives the pointer to whatever is drawn under it first', () => {
+    // The pod's right edge is 14.5 pixels left of the flag's middle.
+    expect(scene()(60 - 16, 70)).toBe('pod:asktrace');
+  });
+
+  it('picks the nearer of two small things', () => {
+    const at = scene();
+    // The second flag is 35 pixels below the first.
+    expect(at(60, 70 + 15)).toBe('certificate:cka');
+    expect(at(60, 70 + 20)).toBe('certificate:ckad');
+  });
+
+  it("puts the control plane's parts and the certificates on the lighthouse island, but not the awards (#309)", () => {
+    const ground = new Mesh(box, material);
+    const homes = homesOf({
+      controlPlaneGround: ground,
+      components: new Map([['etcd-control-plane', new Mesh(box, material)]]),
+      markers: new Map([
+        ['certificate:cka', new Mesh(box, material)],
+        ['achievement:star-award', new Mesh(box, material)],
+      ]),
+    });
+    expect([...homes]).toEqual([
+      ['component:etcd-control-plane', ground],
+      ['certificate:cka', ground],
+    ]);
+  });
+
+  it('gives a tap on a small island to the island, until it is drawn 150 pixels wide (#309)', () => {
+    const page = { left: 0, top: 0, width: 100, height: 100 };
+    const picker = (height: number) => {
+      const camera = new PerspectiveCamera(38, 1, 0.1, 200);
+      camera.position.set(0, height, 0);
+      camera.lookAt(0, 0, 0);
+      camera.updateMatrixWorld();
+      const ground = new Mesh(new BoxGeometry(6, 0.2, 6), material);
+      const part = new Mesh(new BoxGeometry(1, 1, 1), material);
+      part.position.set(0, 0.5, 0);
+      for (const object of [ground, part]) object.updateMatrixWorld();
+      const keys = new Map<Object3D, string>([
+        [ground, 'node:control-plane'],
+        [part, 'component:etcd'],
+      ]);
+      const near = new Map<Object3D, string>([[part, 'component:etcd']]);
+      const homes = new Map([['component:etcd', ground]]);
+      return createPicker(
+        camera,
+        () => keys,
+        () => near,
+        () => homes,
+      );
+    };
+    // From 10 up the island is about 87 pixels across, from 3 up about 300.
+    expect(picker(10)(50, 50, page)).toBe('node:control-plane');
+    expect(picker(3)(50, 50, page)).toBe('component:etcd');
+  });
+
+  it('lets a flag pick within 12 pixels over a part drawn behind it, but never over a pod', () => {
+    const camera = new PerspectiveCamera(38, 1, 0.1, 100);
+    camera.position.set(0, 10, 0);
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+    const flag = new Mesh(new BoxGeometry(0.2, 0.2, 0.2), material);
+    flag.position.set(0, 1, 0);
+    // A part under the flag and to its right, and a pod to its left, both lower down.
+    const part = new Mesh(new BoxGeometry(4, 0.2, 4), material);
+    part.position.set(2.2, 0, 0);
+    const pod = new Mesh(box, material);
+    pod.position.set(-0.9, 0, 0);
+    for (const object of [flag, part, pod]) object.updateMatrixWorld();
+    const keys = new Map<Object3D, string>([
+      [flag, 'certificate:cka'],
+      [part, 'component:etcd'],
+      [pod, 'pod:asktrace'],
+    ]);
+    const near = new Map<Object3D, string>([
+      [flag, 'certificate:cka'],
+      [part, 'component:etcd'],
+    ]);
+    const page = { left: 0, top: 0, width: 100, height: 100 };
+    const at = (x: number) =>
+      createPicker(
+        camera,
+        () => keys,
+        () => near,
+      )(x, 50, page);
+    // The flag is 3 pixels across at the middle; the part starts just right of it.
+    expect(at(50 + 10)).toBe('certificate:cka');
+    expect(at(50 + 16)).toBe('component:etcd');
+    // The pod's right edge is about 8 pixels left of the flag's middle.
+    expect(at(50 - 10)).toBe('pod:asktrace');
   });
 });
 

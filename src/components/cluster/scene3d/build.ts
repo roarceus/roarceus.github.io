@@ -3,10 +3,7 @@ import {
   BufferGeometry,
   CircleGeometry,
   Color,
-  ConeGeometry,
-  CylinderGeometry,
   DirectionalLight,
-  EdgesGeometry,
   Fog,
   Group,
   HemisphereLight,
@@ -16,18 +13,18 @@ import {
   LineSegments,
   Mesh,
   MeshStandardMaterial,
-  OctahedronGeometry,
   Scene,
-  TorusGeometry,
   Vector3,
 } from 'three';
 
 import type { PodPhase } from '@/lib/content/cluster';
 import type { SceneLayout, Vec3 } from '@/lib/scene/layout';
-import { BARGE, CRANE, DECK } from '@/lib/scene/places';
+import { BARGE, CRANE, DECK, PART_FOOT, PARTS } from '@/lib/scene/places';
 
 import { bargeKit, type Barge } from './barges';
 import { containerKit, type Smoke } from './containers';
+import { buildControlPlane } from './control-plane';
+import { flagKit } from './flags';
 import { islandKit, type Island } from './islands';
 import { buildSea } from './sea';
 
@@ -37,9 +34,9 @@ import type { MeshBasicMaterial } from 'three';
 
 /**
  * Builds the static cluster from the shared layout: the sea and the sky (`sea.ts`), the islands
- * (`islands.ts`) with their cranes (`cranes.ts`), the pods (`containers.ts`), the control plane and its
- * components, and markers. Geometries and materials are shared between objects of one kind, and
- * every one of them is freed by `dispose`.
+ * (`islands.ts`) with their cranes (`cranes.ts`), the pods (`containers.ts`), the lighthouse island with the
+ * control plane's parts (`control-plane.ts`), and the gold flags (`flags.ts`). Geometries and materials are shared
+ * between objects of one kind, and every one of them is freed by `dispose`.
  */
 
 type Tier = 'high' | 'low';
@@ -58,8 +55,10 @@ export interface SceneObjects {
   floor: Mesh;
   /** Shows what a pod's room stands in, or the harbor again. */
   inside: (room: boolean) => void;
-  /** The control plane's platform and kubelet; its components are in `components`. */
+  /** The lighthouse island and its kubelet's hut; its parts are in `components` (#309). */
   controlPlane: Group;
+  /** The lighthouse island's ground, which picks as the control plane node. */
+  controlPlaneGround: Mesh;
   nodes: Map<string, Group>;
   /** Around each node's yard: hidden until it's selected or focused. */
   outlines: Map<string, Mesh<BufferGeometry, MeshBasicMaterial>>;
@@ -67,8 +66,10 @@ export interface SceneObjects {
   cranes: Map<string, Crane>;
   /** A kubelet reports, so its hut's light flares; undefined is the control plane's. */
   beat: (node: string | undefined) => void;
-  /** Moves what never rests (the waves, the smoke, the huts' lights) on by this many seconds. */
+  /** Moves what never rests (the waves, the smoke, the huts' lights, the beam, the ring, the flags) on by this many seconds. */
   ambient: (seconds: number) => void;
+  /** Sets the scheduler's arrow at this share of its one turn, which a placed pod plays (#309). */
+  spinScheduler: (share: number) => void;
   /** Puts the huts' lights at rest (reduced motion); the waves stay where they are. */
   rest: () => void;
   components: Map<string, Mesh>;
@@ -97,8 +98,8 @@ const LINK_Y = DECK + 0.2;
 const GROUND_Y = -0.12;
 /** The sun, low in the west, from the middle of what it lights. */
 const SUN = new Vector3(-40, 38, 4).normalize();
-/** The tallest things the sun lights are the cranes. */
-const TALL = CRANE.jib + 0.6;
+/** The tallest thing the sun lights: the lighthouse, taller than the cranes. */
+const TALL = Math.max(CRANE.jib + 0.6, PART_FOOT + PARTS['kube-apiserver'].height);
 
 export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): SceneObjects {
   const owned = new Set<{ dispose: () => void }>();
@@ -118,16 +119,9 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
         opacity: options.opacity ?? 1,
       }),
     );
-  const glowing = (color: string, emissive: string, roughness: number, metalness: number) =>
-    own(new MeshStandardMaterial({ color, emissive, roughness, metalness }));
 
   const material = {
-    controlPlane: standard(palette.controlPlane),
-    edge: own(new LineBasicMaterial({ color: palette.platformEdge })),
-    kubelet: standard(palette.kubelet, { roughness: 0.6 }),
     link: own(new LineDashedMaterial({ color: palette.link, dashSize: 1.1, gapSize: 0.9 })),
-    component: glowing(palette.component, palette.componentGlow, 0.5, 0),
-    gold: glowing(palette.gold, palette.goldGlow, 0.32, 0.45),
     podFocus: own(new LineBasicMaterial({ color: palette.accent })),
   };
   const extent: Vec3[] = [];
@@ -211,37 +205,12 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
   }
 
   const { controlPlane } = layout;
-  const controlPlaneGroup = new Group();
-  controlPlaneGroup.position.set(...controlPlane.position);
-  const rock = own(new CylinderGeometry(controlPlane.radius, controlPlane.radius, DECK, 6));
-  const base = new Mesh(rock, material.controlPlane);
-  const rim = new LineSegments(own(new EdgesGeometry(rock)), material.edge);
-  const kubelet = new Mesh(own(new CylinderGeometry(0.8, 0.8, 1.1, 6)), material.kubelet);
-  base.position.y = DECK / 2;
-  rim.position.y = DECK / 2;
-  const [kx, ky, kz] = controlPlane.kubelet;
-  kubelet.position.set(kx - cx, ky, kz - cz);
-  base.castShadow = shadows;
-  base.receiveShadow = true;
-  kubelet.castShadow = shadows;
-  controlPlaneGroup.add(base, rim, kubelet);
-  cluster.add(controlPlaneGroup);
+  const lighthouse = buildControlPlane(controlPlane, kit, palette, shadows, own);
+  cluster.add(lighthouse.group, ...lighthouse.parts.values());
   frame(controlPlane.position, controlPlane.radius, false);
-  const shapes = {
-    prism: () => new CylinderGeometry(2.3, 2.3, 5, 6),
-    cylinder: () => new CylinderGeometry(1.5, 1.5, 2.7, 20),
-    octahedron: () => new OctahedronGeometry(1.77),
-    torus: () => new TorusGeometry(1.35, 0.5, 10, 6),
-  };
-  const components = new Map<string, Mesh>();
-  for (const component of controlPlane.components) {
-    const mesh = new Mesh(own(shapes[component.shape]()), material.component);
-    mesh.position.set(...component.position);
-    if (component.shape === 'torus') mesh.rotation.x = Math.PI / 2;
-    mesh.castShadow = shadows;
-    cluster.add(mesh);
-    components.set(component.name, mesh);
-    extent.push([component.position[0], component.position[1] + 2.5, component.position[2]]);
+  const components = lighthouse.parts;
+  for (const { position, height } of controlPlane.components) {
+    extent.push([position[0], position[1] + height, position[2]]);
   }
 
   const containers = containerKit(palette, kit.glow, own);
@@ -266,14 +235,10 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     extent.push([pod.position[0], pod.position[1] + pod.size / 2, pod.position[2]]);
   }
 
-  const coin = own(new CylinderGeometry(1.15, 1.15, 0.3, 6));
-  const cone = own(new ConeGeometry(0.72, 1.8, 6));
+  const flags = flagKit(palette, own);
   const markers = new Map<string, Mesh>();
   for (const marker of layout.markers) {
-    const mesh = new Mesh(marker.kind === 'certificate' ? coin : cone, material.gold);
-    mesh.position.set(...marker.position);
-    if (marker.kind === 'certificate') mesh.rotation.x = Math.PI / 2;
-    mesh.castShadow = shadows;
+    const mesh = flags.flag(marker);
     cluster.add(mesh);
     markers.set(`${marker.kind}:${marker.id}`, mesh);
   }
@@ -295,20 +260,29 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
       // No sky in there: the floor fades into the scene's own color.
       fog.color.set(room ? palette.bg : palette.haze);
     },
-    controlPlane: controlPlaneGroup,
+    controlPlane: lighthouse.group,
+    controlPlaneGround: lighthouse.ground,
     nodes,
-    outlines: new Map([...islands].map(([name, { outline }]) => [name, outline])),
+    outlines: new Map([
+      ...[...islands].map(([name, { outline }]) => [name, outline] as const),
+      ['control-plane', lighthouse.outline] as const,
+    ]),
     cranes: new Map([...islands].flatMap(([name, { crane }]) => (crane ? [[name, crane]] : []))),
     beat: (node) => {
-      islands.get(node ?? '')?.beat();
+      if (node === undefined) lighthouse.beat();
+      else islands.get(node)?.beat();
     },
     ambient: (seconds) => {
       sea.flow(seconds);
       containers.smoke.step(seconds);
       for (const island of islands.values()) island.ambient(seconds);
+      lighthouse.ambient(seconds);
+      flags.ambient(seconds);
     },
+    spinScheduler: lighthouse.spin,
     rest: () => {
       for (const island of islands.values()) island.ambient(Infinity);
+      lighthouse.rest();
     },
     barges,
     components,

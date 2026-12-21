@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { labelItems, labelSpots } from './labels';
+import { labelItems, labelSpots, partsShown } from './labels';
 
 import type { SceneLayout } from './layout';
 
@@ -23,6 +23,7 @@ const layout: Pick<SceneLayout, 'nodes' | 'pods' | 'labels'> = {
       ground: 7,
       pier: undefined,
       crane: undefined,
+      trees: [],
       barge: undefined,
     },
   ],
@@ -66,6 +67,14 @@ describe('labelItems', () => {
     expect(item('certificate:cka')?.rank).toBe(3);
   });
 
+  it("keeps the control plane's part names for the selection on phones, unless the control plane is chosen", () => {
+    const phone = (parts?: boolean) =>
+      labelItems(layout, { phone: true, parts }).find((one) => one.key === 'component:etcd-control-plane');
+    expect(phone()?.rank).toBeUndefined();
+    expect(phone(true)?.rank).toBe(2);
+    expect(item('certificate:cka')?.rank).toBe(3);
+  });
+
   it('keeps pod and achievement names for hover, focus, and the selection', () => {
     expect(item('pod:asktrace')?.rank).toBeUndefined();
     expect(item('achievement:star')?.rank).toBeUndefined();
@@ -91,6 +100,7 @@ describe('labelSpots', () => {
           ground: 7,
           pier: undefined,
           crane: undefined,
+          trees: [],
           barge: undefined,
         },
         {
@@ -103,6 +113,7 @@ describe('labelSpots', () => {
           ground: 7,
           pier: undefined,
           crane: undefined,
+          trees: [],
           barge: undefined,
         },
       ],
@@ -146,5 +157,15 @@ describe('labelSpots', () => {
     ]);
     expect(at('component:etcd')?.[1]).toEqual([-7.8, 3, 0]);
     expect(at('pod:asktrace')).toHaveLength(1);
+  });
+});
+
+describe('partsShown (#309)', () => {
+  it("shows the control plane's part names on a phone once it or one of its parts is selected", () => {
+    expect(partsShown(undefined)).toBe(false);
+    expect(partsShown({ kind: 'node', name: 'control-plane' })).toBe(true);
+    expect(partsShown({ kind: 'component', name: 'etcd-control-plane' })).toBe(true);
+    expect(partsShown({ kind: 'node', name: 'capgemini' })).toBe(false);
+    expect(partsShown({ kind: 'certificate', name: 'cka' })).toBe(false);
   });
 });

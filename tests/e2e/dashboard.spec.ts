@@ -143,6 +143,11 @@ test.describe('cluster dashboard @dashboard', () => {
     await expect(
       stage.getByRole('link', { name: /^pod asktrace, Go, Python, Completed, on northeastern$/ }),
     ).toBeVisible();
+    // The lighthouse island is a node too, on either map (#309).
+    await expect(stage.locator('[data-object="node:control-plane"]:visible').first()).toHaveAttribute(
+      'aria-label',
+      'node control-plane, 4 pods',
+    );
     for (const name of ['kube-apiserver', 'etcd', 'kube-scheduler', 'kube-controller-manager']) {
       await expect(stage.getByRole('link', { name: `control plane component ${name}` })).toBeVisible();
     }

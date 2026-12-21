@@ -7,13 +7,19 @@ import {
   BARGE,
   CRANE,
   DECK,
+  FLAG,
   HUT,
   ISLAND,
   LIGHT,
   LIGHTHOUSE,
+  LIGHTHOUSE_HUT,
+  PART_FOOT,
+  PARTS,
   PLACES,
   POD,
   REACH,
+  TREE_GAP,
+  TREES,
   type Arrangement,
   type Place,
 } from './places';
@@ -49,13 +55,16 @@ export interface SceneLayout {
       | undefined;
     /** Its mast, on the outer side, and where the parked jib points: over the yard. A past island has none. */
     crane: { at: Vec3; angle: number } | undefined;
+    /** Where its trees stand on the ground, and how big each is; a past island has none. */
+    trees: { at: Vec3; size: number }[];
   }[];
   controlPlane: {
     position: Vec3;
     radius: number;
-    /** On the back rim: the control plane runs its components as static pods (ADR 0007, exception 7). */
+    /** The light on its hut: the control plane runs its components as static pods (ADR 0007, exception 7). */
     kubelet: Vec3;
-    components: { name: string; position: Vec3; shape: Shape }[];
+    /** Each part stands on the deck at `position` and is `height` tall. `shape` is the 2D map's, until Task 11. */
+    components: { name: string; position: Vec3; height: number; shape: Shape }[];
   };
   pods: {
     slug: string;
@@ -75,8 +84,17 @@ export interface SceneLayout {
   /** Where the visitor's ship lies, and where it moors at each island. */
   ship: Vec3;
   docks: Record<string, Vec3>;
-  /** `node` is where an achievement was earned; certificates sit on the control plane. */
-  markers: { kind: 'certificate' | 'achievement'; id: string; position: Vec3; node: string | undefined }[];
+  /**
+   * Gold flags (#309): `position` is the foot of the pole, `raised` how far up it the pennant flies. `node` is where
+   * an achievement was earned; certificates fly on the lighthouse island.
+   */
+  markers: {
+    kind: 'certificate' | 'achievement';
+    id: string;
+    position: Vec3;
+    node: string | undefined;
+    raised: number;
+  }[];
   /** Priority: 0 selection (set at runtime), 1 nodes, 2 pods, 3 components and markers. */
   labels: { id: string; text: string; anchor: Vec3; priority: 0 | 1 | 2 | 3 }[];
 }
@@ -93,22 +111,18 @@ const RING = { gap: 4, inner: 26, ship: 17.5 };
 const FIRST_ANGLE = -50;
 const CORDONED_ANGLE = -165;
 
-/** The first concept's shapes and their spots, scaled up to the harbor until Tasks 5 to 7 replace them. */
-const OLD = LIGHTHOUSE.radius / 4.8;
-/** The back left corner, where no component hides it from the home view. */
-const CONTROL_PLANE_KUBELET = [-3.5 * OLD, -2 * OLD] as const;
-/** The components on the control plane: [x, z] from its middle, height over the deck, shape. */
-const COMPONENT_SPOTS: Record<string, { at: readonly [number, number]; y: number; shape: Shape }> = {
-  'kube-apiserver': { at: [0, 0], y: 1.2 * OLD, shape: 'prism' },
-  etcd: { at: [-2.4 * OLD, -1.3 * OLD], y: 0.65 * OLD, shape: 'cylinder' },
-  'kube-scheduler': { at: [2.4 * OLD, -1.3 * OLD], y: 0.95 * OLD, shape: 'octahedron' },
-  'kube-controller-manager': { at: [0, 2.5 * OLD], y: 0.65 * OLD, shape: 'torus' },
+/** The 2D map's shapes for the parts, until Task 11 draws the lighthouse there. */
+const SHAPES: Record<string, Shape> = {
+  'kube-apiserver': 'prism',
+  etcd: 'cylinder',
+  'kube-scheduler': 'octahedron',
+  'kube-controller-manager': 'torus',
 };
 /** Names lie in the water in front of their island, past the shallows or the buoys, as shares of its radius. */
 const NAME_Y = 0;
 const NAME_OUT = { live: 1.62, past: 2.05 };
-/** The control plane has no shore until Task 7. */
-const NAME_GAP = 2;
+/** The concept's names on the lighthouse island: the island's, and the controller manager's, which floats in front. */
+const LIGHTHOUSE_NAMES = { node: 14.5, ring: [-1, 0.4, 12.6] } as const;
 const COMPONENT_ORDER = ['kube-apiserver', 'etcd', 'kube-scheduler', 'kube-controller-manager'];
 
 const round = (n: number): number => Math.round(n * 100) / 100 + 0;
@@ -138,57 +152,98 @@ function groundSlots(count: number): [number, number][] {
     .map(({ x, z }) => [x, z]);
 }
 
-/** An achievement cone's radius in the scene, the kubelet's, the crane mast's, and the gap between them (#187). */
-const MARKER_RADIUS = 0.72;
-const KUBELET_RADIUS = 0.8;
-const MAST_RADIUS = 0.7;
-/** The heights of their middles. */
-const MARKER_Y = DECK + 0.9;
-const KUBELET_Y = DECK + 0.55;
-const MARKER_GAP = 2 * MARKER_RADIUS;
-/** Candidate spots on the rim, tried from the starting spot outward, alternating sides. */
-const MARKER_STEPS = 96;
 /**
- * Where the first award starts looking: the rim's left or right corner. In 3D the node's name floats
- * over the front of the deck and would hide a front marker; on the 2D maps a back marker's triangle
- * (drawn pointing up) would poke past the outline. The side corners suit both.
+ * Where a flag's pennant can reach as it waves (#309): a disc this far to the right of its pole, this big. A flag
+ * keeps this much clear water, or ground, from anything standing there.
  */
-const RIGHT = 0;
-const LEFT = Math.PI;
+const PENNANT = { off: FLAG.pennant.width / 2, radius: 1.2, clear: 0.35 };
+/** What stands in a flag's way, as discs on the ground: [x, z, radius]. */
+type Standing = readonly [number, number, number];
+const MAST_RADIUS = 0.7;
+/** A hut, and a past island's post. */
+const HUT_RADIUS = 1.4;
+const POST_RADIUS = 0.3;
+/** The trees' leaves, as shares of their size. */
+const LEAVES = 0.95;
+/** How far round the rim a flag looks for room, and where the first ones start: alternating sides, then further out. */
+const FLAG_STEPS = 96;
+/**
+ * Awards start 0.13 further round than the concept's 1.07, so Sciencefest's pennant clears Mumbai's pods by enough
+ * for a 44px pick target at 1280 home (#309, measured in `targets.test.ts`).
+ */
+const STARTS = { award: [1.2, 0.32], certificate: [0.5, 0.5] } as const;
+/**
+ * The lighthouse island's flags stand this far from its middle, at the front of its deck (#309): further round, the
+ * camera sees them in front of etcd and the scheduler, which then take most of their pick area.
+ */
+const LIGHTHOUSE_RIM = 9;
+/** The parts, as the discs a flag keeps clear of. */
+const PART_RADIUS: Record<string, number> = {
+  'kube-apiserver': 2.3,
+  etcd: 2.2,
+  'kube-scheduler': 2.05,
+  'kube-controller-manager': 2.3,
+};
+
+/** The `index`-th flag's first angle: left of the front, then right, then a step further round each side. */
+function flagStart(kind: keyof typeof STARTS, index: number): number {
+  const [first, step] = STARTS[kind];
+  return (index % 2 === 0 ? -1 : 1) * (first + Math.floor(index / 2) * step);
+}
 
 /**
- * Where an achievement marker goes on a node's rim: the first spot, from the side corner away from the
- * kubelet outward, at least a marker width from the kubelet, the crane, every ground place, and the markers
- * already there;
- * if none is, the roomiest one.
+ * Where a flag's pole stands, `reach` from `center`: the first spot from `start` outward, alternating sides, whose
+ * pennant clears everything `standing` and the flags already there. If none does, the roomiest one.
  */
-function markerSpot(
-  { position, radius, crane, kubelet, slots, ground }: SceneLayout['nodes'][number],
-  taken: Vec3[],
-): Vec3 {
-  const center = { x: position[0], z: position[2] };
-  // Half a pod's diagonal: its middle is half its size over the deck.
-  const pod = ((slots[0]?.[1] ?? DECK) - DECK) * Math.SQRT2;
-  // The flat edges' inscribed circle, less the cone's radius and a sliver, so the cone stays on the deck.
-  const reach = radius * Math.cos(Math.PI / 6) - MARKER_RADIUS - 0.18;
-  const start = kubelet[0] < center.x ? RIGHT : LEFT;
-  const room = (x: number, z: number): number =>
-    Math.min(
-      Math.hypot(x - kubelet[0], z - kubelet[2]) - MARKER_RADIUS - KUBELET_RADIUS,
-      crane ? Math.hypot(x - crane.at[0], z - crane.at[2]) - MARKER_RADIUS - MAST_RADIUS : Infinity,
-      ...slots.slice(0, ground).map((spot) => Math.hypot(x - spot[0], z - spot[2]) - MARKER_RADIUS - pod),
-      ...taken.map((spot) => Math.hypot(x - spot[0], z - spot[2]) - 2 * MARKER_RADIUS),
-    );
-  let best: { x: number; z: number; room: number } | undefined;
-  for (let i = 0; i < MARKER_STEPS; i++) {
-    const turn = Math.ceil(i / 2) * (i % 2 === 0 ? -1 : 1) * ((2 * Math.PI) / MARKER_STEPS);
-    const x = center.x + Math.cos(start + turn) * reach;
-    const z = center.z + Math.sin(start + turn) * reach;
-    const spot = { x, z, room: room(x, z) };
-    if (spot.room >= MARKER_GAP) return vec(x, MARKER_Y, z);
-    if (!best || spot.room > best.room) best = spot;
+function flagSpot(
+  center: Spot,
+  reach: number,
+  start: number,
+  standing: readonly Standing[],
+  taken: readonly Spot[],
+): Spot {
+  const around = [...standing, ...taken.map(([x, z]): Standing => [x + PENNANT.off, z, PENNANT.radius])];
+  const room = ([x, z]: Spot): number =>
+    Math.min(...around.map(([sx, sz, r]) => Math.hypot(x + PENNANT.off - sx, z - sz) - r - PENNANT.radius));
+  let best: { spot: Spot; room: number } | undefined;
+  for (let i = 0; i < FLAG_STEPS; i++) {
+    const turn = Math.ceil(i / 2) * (i % 2 === 0 ? -1 : 1) * ((2 * Math.PI) / FLAG_STEPS);
+    const spot = toward(center, start + turn, reach);
+    const clear = room(spot);
+    if (clear >= PENNANT.clear) return spot;
+    if (!best || clear > best.room) best = { spot, room: clear };
   }
-  return vec(best?.x ?? center.x, MARKER_Y, best?.z ?? center.z);
+  return best?.spot ?? center;
+}
+
+/** What stands on a node's island, for its flags to keep clear of. */
+function standingOn(node: SceneLayout['nodes'][number]): Standing[] {
+  const pod = ((node.slots[0]?.[1] ?? DECK) - DECK) * Math.SQRT2;
+  const disc = ([x, , z]: Vec3, radius: number): Standing => [x, z, radius];
+  const found = [
+    ...node.slots.slice(0, node.ground).map((slot) => disc(slot, pod)),
+    disc(node.kubelet, node.cordoned ? POST_RADIUS : HUT_RADIUS),
+    ...node.trees.map((tree) => disc(tree.at, LEAVES * tree.size)),
+  ];
+  if (node.crane) found.push(disc(node.crane.at, MAST_RADIUS));
+  if (node.pier) {
+    const at: Spot = [node.position[0], node.position[2]];
+    const [from, to] = [REACH.pierFrom(node.radius), REACH.pierTo(node.radius)];
+    for (let along = from; along <= to; along += 0.5)
+      found.push([...toward(at, node.pier.angle, along), 1.05]);
+  }
+  return found;
+}
+
+/** A live island's trees: the concept's, less any in the way of its pier or its hut. */
+function treesOf(at: Spot, radius: number, pier: number, hut: Spot): SceneLayout['nodes'][number]['trees'] {
+  const hutAngle = facing(at, hut);
+  return TREES.filter(([angle]) =>
+    [pier, hutAngle].every((taken) => Math.cos(angle - taken) <= Math.cos(TREE_GAP)),
+  ).map(([angle, out, size]) => {
+    const [x, z] = toward(at, angle, radius * out);
+    return { at: vec(x, 0, z), size };
+  });
 }
 
 /**
@@ -414,7 +469,7 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement 
     controlPlane: {
       position: vec(cx, 0, cz),
       radius: LIGHTHOUSE.radius,
-      kubelet: vec(cx + CONTROL_PLANE_KUBELET[0], KUBELET_Y, cz + CONTROL_PLANE_KUBELET[1]),
+      kubelet: vec(cx + LIGHTHOUSE_HUT.at[0], LIGHTHOUSE_HUT.light, cz + LIGHTHOUSE_HUT.at[1]),
       components: [],
     },
     pods: [],
@@ -432,7 +487,7 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement 
       {
         id: 'node/control-plane',
         text: 'control-plane',
-        anchor: vec(cx, NAME_Y, cz + LIGHTHOUSE.radius + NAME_GAP),
+        anchor: vec(cx, NAME_Y, cz + LIGHTHOUSE_NAMES.node),
         priority: 1,
       },
     ],
@@ -447,6 +502,7 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement 
         ? toward(at, facing(at, harbor.controlPlane), radius - 1.8)
         : toward(toward(at, pier, radius * HUT.out), pier + Math.PI / 2, HUT.aside);
     const [px, pz] = toward(at, pier ?? 0, (REACH.pierFrom(radius) + REACH.pierTo(radius)) / 2);
+    const trees = pier === undefined ? [] : treesOf(at, radius, pier, [kx, kz]);
     const bargeAt = toward(at, barge ?? 0, REACH.barge(radius, harbor.bargeOut));
     const deck = deckSlots(bargeAt, barge ?? 0);
     // Left islands have it on the left, and right ones on the right.
@@ -474,6 +530,7 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement 
               inReach: deck.every((spot) => Math.hypot(spot[0] - mast[0], spot[2] - mast[2]) <= CRANE.reach),
             },
       crane: node.cordoned ? undefined : { at: mast, angle: outer < 0 ? 0 : Math.PI },
+      trees,
     });
     layout.labels.push({
       id: `node/${node.name}`,
@@ -497,14 +554,25 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement 
 
   for (const short of COMPONENT_ORDER) {
     const component = COMPONENTS.find((candidate) => candidate.short === short);
-    const spot = COMPONENT_SPOTS[short];
-    if (!component || !spot) continue;
-    const position = vec(cx + spot.at[0], DECK + spot.y, cz + spot.at[1]);
-    layout.controlPlane.components.push({ name: component.name, position, shape: spot.shape });
+    const part = PARTS[short as keyof typeof PARTS];
+    const shape = SHAPES[short];
+    if (!component || !shape) continue;
+    const [x, z] = [cx + part.at[0], cz + part.at[1]];
+    layout.controlPlane.components.push({
+      name: component.name,
+      position: vec(x, PART_FOOT, z),
+      height: part.height,
+      shape,
+    });
+    // Over its top, as the concept's; the ring's is in the water in front, under the island's own.
+    const [rx, ry, rz] = LIGHTHOUSE_NAMES.ring;
     layout.labels.push({
       id: `component/${component.name}`,
       text: short.replace(/^kube-/, ''),
-      anchor: vec(position[0], position[1] + 1.6 * OLD, position[2]),
+      anchor:
+        short === 'kube-controller-manager'
+          ? vec(cx + rx, ry, cz + rz)
+          : vec(x, PART_FOOT + part.height + 1, z),
       priority: 3,
     });
   }
@@ -527,34 +595,63 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement 
     layout.labels.push(waitingLabel('unscheduled', layout.raft, snapshot.unscheduled.length));
   }
 
-  // Certificates: badges along the control plane rim, front right (cert-manager style).
+  // Certificates: gold flags on the lighthouse island, from its front corners (#309), clear of its parts and hut.
+  const deck: Standing[] = [
+    ...layout.controlPlane.components.map(({ name, position: [x, , z] }): Standing => [
+      x,
+      z,
+      PART_RADIUS[name.replace(/-control-plane$/, '')] ?? HUT_RADIUS,
+    ]),
+    [cx + LIGHTHOUSE_HUT.at[0], cz + LIGHTHOUSE_HUT.at[1], HUT_RADIUS],
+  ];
+  const certified: Spot[] = [];
   snapshot.certifications.forEach((cert, i) => {
-    const angle = rad(33 + i * 18);
-    const position = vec(cx + Math.cos(angle) * 4 * OLD, DECK + 0.7 * OLD, cz + Math.sin(angle) * 4 * OLD);
-    layout.markers.push({ kind: 'certificate', id: cert.id, position, node: undefined });
+    const [x, z] = flagSpot([cx, cz], LIGHTHOUSE_RIM, flagStart('certificate', i), deck, certified);
+    certified.push([x, z]);
+    const raised = cert.status === 'issued' ? 1 : FLAG.share;
+    layout.markers.push({
+      kind: 'certificate',
+      id: cert.id,
+      position: vec(x, PART_FOOT, z),
+      node: undefined,
+      raised,
+    });
     layout.labels.push({
       id: `certificate/${cert.id}`,
       text: certText(cert),
-      anchor: vec(position[0], position[1] + 0.85 * OLD, position[2]),
+      anchor: vec(x, PART_FOOT + FLAG.pole + 0.8, z),
       priority: 3,
     });
   });
 
-  // Achievements: small markers on the rim of the node where they were earned, at a side corner away
-  // from the kubelet, each clear of the kubelet, the pods, and the markers before it (#187).
-  const placedOn = new Map<string, Vec3[]>();
+  // Achievements: gold flags on the rim of the island where they were earned, from the concept's spot, clear of
+  // what stands there and of each other (#187, #309).
+  const flown = new Map<string, Spot[]>();
   for (const award of snapshot.achievements) {
     const home = layout.nodes.find((node) => node.name === award.node);
     if (!award.node || !home) continue;
-    const taken = placedOn.get(award.node) ?? [];
-    placedOn.set(award.node, taken);
-    const position = markerSpot(home, taken);
-    taken.push(position);
-    layout.markers.push({ kind: 'achievement', id: award.id, position, node: award.node });
+    const taken = flown.get(award.node) ?? [];
+    flown.set(award.node, taken);
+    const center: Spot = [home.position[0], home.position[2]];
+    const [x, z] = flagSpot(
+      center,
+      home.radius * FLAG.out,
+      flagStart('award', taken.length),
+      standingOn(home),
+      taken,
+    );
+    taken.push([x, z]);
+    layout.markers.push({
+      kind: 'achievement',
+      id: award.id,
+      position: vec(x, FLAG.foot, z),
+      node: award.node,
+      raised: 1,
+    });
     layout.labels.push({
       id: `achievement/${award.id}`,
       text: award.id,
-      anchor: vec(position[0], position[1] + 1.8, position[2]),
+      anchor: vec(x, FLAG.foot + FLAG.pole + 0.8, z),
       priority: 3,
     });
   }

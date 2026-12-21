@@ -14,6 +14,9 @@ import {
   packetAt,
   packetPlan,
   routeOf,
+  schedulerAt,
+  schedulerSpin,
+  SPIN_MS,
   type Route,
   type SceneRequest,
 } from './packets';
@@ -216,19 +219,20 @@ describe('packetPlan', () => {
 
   it("stops above each component, where the concept's packets do", async () => {
     const { flights } = packetPlan(layout, await route('kubectl get cs'), kubectl);
+    // The lighthouse's lamp room, the top of the mast, over the ring, and over the tanks (#309).
     expect(flights.map((flight) => flight.hops[0]?.to)).toEqual([
-      [0, 7.5, -6],
-      [5, 6.08, -8.71],
-      [0, 4.35, -0.79],
-      [-5, 5.05, -8.71],
+      [0, 18, -7.6],
+      [6, 7.8, -4.8],
+      [0, 5, 0],
+      [-6, 7.6, -4.8],
       kubectl,
     ]);
   });
 
   it('reaches the kubelets, the control plane one included', async () => {
     const { flights } = packetPlan(layout, await route('kubectl logs updates'), kubectl);
-    const [x, , z] = layout.controlPlane.kubelet;
-    expect(flights[0]?.hops[1]?.to).toEqual([x, 3.6, z]);
+    // The light on its hut's roof, as on every island (#309).
+    expect(flights[0]?.hops[1]?.to).toEqual(layout.controlPlane.kubelet);
   });
 
   it('puts a pulse on the ground under its object, and an award on its node', async () => {
@@ -250,6 +254,44 @@ describe('packetPlan', () => {
   it('drops a pulse on something the scene does not draw', () => {
     const plan = packetPlan(layout, { dots: [], pulses: [{ key: 'pod:nope', after: 0 }] }, kubectl);
     expect(plan.pulses).toEqual([]);
+  });
+});
+
+describe('schedulerAt (#309)', () => {
+  it('says when a dot first reaches the scheduler', () => {
+    const route: Route = {
+      dots: [
+        { stops: ['kubectl', 'apiserver', 'kubectl'], after: 0 },
+        { stops: ['apiserver', 'scheduler', 'apiserver'], after: HOP_MS },
+        { stops: ['apiserver', 'controller-manager', 'apiserver', 'scheduler'], after: 0 },
+      ],
+      pulses: [],
+    };
+    expect(schedulerAt(route)).toBe(2 * HOP_MS);
+  });
+
+  it('is undefined for a route that never passes it', async () => {
+    expect(schedulerAt(await route('kubectl get nodes'))).toBeUndefined();
+    expect(schedulerAt({ dots: [], pulses: [] })).toBeUndefined();
+  });
+
+  it('is when the scale packet reaches the mast', () => {
+    expect(
+      schedulerAt({ dots: [{ stops: ['apiserver', 'scheduler', 'apiserver'], after: 0 }], pulses: [] }),
+    ).toBe(HOP_MS);
+  });
+});
+
+describe('schedulerSpin (#309)', () => {
+  it("waits for the packet, then turns the arrow once, slowing to a stop as the concept's does", () => {
+    const spin = schedulerSpin(HOP_MS);
+    expect(spin.duration).toBe(HOP_MS + SPIN_MS);
+    const share = (ms: number) => spin.share(ms / spin.duration);
+    expect(share(0)).toBe(0);
+    expect(share(HOP_MS)).toBe(0);
+    // Quicker at first.
+    expect(share(HOP_MS + SPIN_MS / 2)).toBeGreaterThan(0.6);
+    expect(share(HOP_MS + SPIN_MS)).toBe(1);
   });
 });
 
@@ -292,8 +334,7 @@ describe('heartbeats', () => {
     expect(beats.map(({ node }) => node)).toEqual([undefined, ...cordoned.nodes.map(({ name }) => name)]);
     // From the light of each hut, or of a past island's post (#307).
     expect(beats.slice(1).map(({ hop }) => hop.from)).toEqual(cordoned.nodes.map(({ kubelet }) => kubelet));
-    const [x, , z] = cordoned.controlPlane.kubelet;
-    expect(beats[0]?.hop.from).toEqual([x, 3.6, z]);
-    for (const { hop } of beats) expect(hop).toMatchObject({ to: [0, 7.5, -6], ms: 900 });
+    expect(beats[0]?.hop.from).toEqual(cordoned.controlPlane.kubelet);
+    for (const { hop } of beats) expect(hop).toMatchObject({ to: [0, 18, -7.6], ms: 900 });
   });
 });

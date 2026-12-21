@@ -38,10 +38,20 @@ const RANKS: Partial<Record<LabelItem['tone'], number>> = {
 /** Layout label ids are `kind/id`; object keys are `kind:id`. */
 const labelKey = (id: string): string => id.replace('/', ':');
 
-/** Phones have no room for a past node's `SchedulingDisabled`; its details say it. */
+/** Whether a phone shows the control plane's part names: once it, or one of its parts, is selected (#309). */
+export function partsShown(selection: { kind: string; name: string } | undefined): boolean {
+  return (
+    selection?.kind === 'component' || (selection?.kind === 'node' && selection.name === 'control-plane')
+  );
+}
+
+/**
+ * Phones have no room for a past node's `SchedulingDisabled`; its details say it. Nor for the control plane's part
+ * names, until `parts`: the control plane or one of them is selected (#309).
+ */
 export function labelItems(
   layout: Pick<SceneLayout, 'nodes' | 'pods' | 'labels'>,
-  { phone = false } = {},
+  { phone = false, parts = false } = {},
 ): LabelItem[] {
   const cordoned = new Set(layout.nodes.filter((node) => node.cordoned).map((node) => `node/${node.name}`));
   const phases = new Map(layout.pods.map((pod) => [`pod/${pod.slug}`, pod.phase]));
@@ -55,7 +65,7 @@ export function labelItems(
       key: labelKey(id),
       text: !phone && cordoned.has(id) ? `${text}  SchedulingDisabled` : text,
       tone,
-      rank: RANKS[tone],
+      rank: tone === 'component' && phone && !parts ? undefined : RANKS[tone],
       phase: phases.get(id),
     };
   });

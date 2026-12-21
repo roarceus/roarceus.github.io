@@ -72,6 +72,8 @@ declare global {
       /** Inside a pod (#191): its slug once the room shows. */
       room?: () => string | undefined;
       screen?: (key: string) => { x: number; y: number } | undefined;
+      /** What a click at this point of the page picks (#309). */
+      pick?: (x: number, y: number) => string | undefined;
       /** The camera against its target (Task 8a): distance, polar angle from straight up, and limits. */
       camera?: () => {
         distance: number;

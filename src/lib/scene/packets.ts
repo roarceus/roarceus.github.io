@@ -159,14 +159,16 @@ export function kubectlPoint(layout: SceneLayout): Vec3 {
   return [0, 0.6, front + 2];
 }
 
-/** How far above a component's center a packet stops (the concept's), so the dot never hides in it. */
+/**
+ * How high a packet stops at each part (#309), the concept's: the lighthouse's lamp room, over the tanks, the top
+ * of the mast, and over the ring.
+ */
 const PORT: Record<Component, number> = {
-  apiserver: 2.8,
-  etcd: 1.5,
-  scheduler: 1.9,
-  'controller-manager': 0.8,
+  apiserver: 18,
+  etcd: 7.6,
+  scheduler: 7.8,
+  'controller-manager': 5,
 };
-const KUBELET_PORT = DECK + 1.4;
 const PULSE_HEIGHT = DECK + 0.3;
 
 const above = ([x, , z]: Vec3, y: number): Vec3 => [x, y, z];
@@ -176,12 +178,12 @@ function stopAt(layout: SceneLayout, stop: Stop, kubectl: Vec3): Vec3 {
   const { controlPlane, nodes } = layout;
   if (stop.startsWith('kubelet/')) {
     const node = nodes.find(({ name }) => `kubelet/${name}` === stop);
-    return node?.kubelet ?? above(controlPlane.kubelet, KUBELET_PORT);
+    return node?.kubelet ?? controlPlane.kubelet;
   }
   const component = stop as Component;
   const at = controlPlane.components.find(({ name }) => name.replace('kube-', '').startsWith(component));
-  const [x, y, z] = at?.position ?? controlPlane.position;
-  return [x, Math.round((y + PORT[component]) * 100) / 100, z];
+  const [x, , z] = at?.position ?? controlPlane.position;
+  return [x, PORT[component], z];
 }
 
 /** The ground under an object; an award pulses its whole node, as in the concept. */
@@ -227,6 +229,33 @@ export function packetPlan(
       const at = pulseAt(layout, key);
       return at ? [{ at, after, tone: key === CONTROL_PLANE ? ('packet' as const) : ('gold' as const) }] : [];
     }),
+  };
+}
+
+/** When a route's first dot reaches the scheduler, in ms, or undefined when none passes it: its arrow spins (#309). */
+export function schedulerAt({ dots }: Route): number | undefined {
+  const times = dots.flatMap(({ stops, after }) => {
+    const at = stops.indexOf('scheduler');
+    return at < 0 ? [] : [after + at * HOP_MS];
+  });
+  return times.length > 0 ? Math.min(...times) : undefined;
+}
+
+/** How long the scheduler's arrow turns: the concept's spin, which slows to a stop in about this long. */
+export const SPIN_MS = 1250;
+
+/**
+ * The arrow's one turn, as a tween on the motion clock: still until the packet reaches it `delay` ms in, then once
+ * around, slowing as it goes. `share` takes the tween's linear progress and says how much of the turn is done.
+ */
+export function schedulerSpin(delay: number): { duration: number; share: (k: number) => number } {
+  const duration = delay + SPIN_MS;
+  return {
+    duration,
+    share: (k) => {
+      const t = Math.min(1, Math.max(0, (k * duration - delay) / SPIN_MS));
+      return 1 - (1 - t) ** 2;
+    },
   };
 }
 

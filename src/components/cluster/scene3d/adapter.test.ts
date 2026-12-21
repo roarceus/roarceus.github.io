@@ -184,6 +184,38 @@ describe('connectScene selection', () => {
     });
   });
 
+  it('outlines the lighthouse island when the control plane node is selected (#309)', () => {
+    const lighthouse = new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: EDGE_SELECTED }));
+    lighthouse.visible = false;
+    const { selection } = setup((objects) => {
+      objects.outlines.set('control-plane', lighthouse);
+    });
+    selection.set({ kind: 'node', name: 'control-plane' });
+    expect(lighthouse.visible).toBe(true);
+    selection.set(undefined);
+    expect(lighthouse.visible).toBe(false);
+  });
+
+  it('fills a selected part colored per vertex all orange, its arrow too, and brightens it on focus (#309)', () => {
+    const painted = new MeshStandardMaterial({ vertexColors: true });
+    const part = new Mesh(new BoxGeometry(1, 1, 1), painted);
+    const arrow = new Mesh(new BoxGeometry(1, 1, 1), painted);
+    part.add(arrow);
+    const { selection, link } = setup((objects) => {
+      objects.components.set('kube-scheduler', part);
+    });
+    selection.set({ kind: 'component', name: 'kube-scheduler' });
+    const selected = bodyOf(part);
+    expect([selected.vertexColors, hex(selected.color)]).toEqual([false, COMPONENT_SELECTED]);
+    expect(arrow.material).toBe(selected);
+    selection.set(undefined);
+    expect([part.material, arrow.material]).toEqual([painted, painted]);
+    link.focus('component:kube-scheduler');
+    expect(bodyOf(part).vertexColors).toBe(true);
+    expect(bodyOf(part).color.r).toBeGreaterThan(1);
+    expect(arrow.material).toBe(part.material);
+  });
+
   it('outlines a selected node, past or not, and leaves its ground as it is (#307)', () => {
     const { selection, node, outlined, materials, link } = setup();
     expect([outlined('acme'), outlined('oldco')]).toEqual([undefined, undefined]);
@@ -648,6 +680,7 @@ function harbor() {
       pier: { angle: 0.95, at: [0, 0, 0], length: 7 },
       barge: undefined,
       crane: { at: [-7.6, 0, -3.23], angle: 0 },
+      trees: [],
     });
     objects.cranes.set('acme', crane);
     objects.barges.set(

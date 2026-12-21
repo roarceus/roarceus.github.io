@@ -180,22 +180,20 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
     </g>
   ))}
 
-  <polygon class="control-plane" points={hex(lighthouse, controlPlane.radius)} aria-hidden="true" />
-  <polygon
-    class="kubelet"
-    points={hex(flat.on(controlPlane, controlPlane.kubelet), 0.8)}
-    aria-hidden="true"
-  />
-  <text
-    class="name"
-    x={lighthouse.x}
-    y={r2(lighthouse.y + controlPlane.radius)}
-    dy="1em"
-    text-anchor="middle"
-    aria-hidden="true"
-  >
-    control-plane
-  </text>
+  {/* The lighthouse island is a node too (#309): its parts and flags, drawn after it, sit on top. */}
+  <a {...link('node:control-plane')} class="node">
+    <polygon class="platform control-plane" points={hex(lighthouse, controlPlane.radius)} />
+    <polygon class="kubelet" points={hex(flat.on(controlPlane, controlPlane.kubelet), 0.8)} />
+    <text
+      class="name"
+      x={lighthouse.x}
+      y={r2(lighthouse.y + controlPlane.radius)}
+      dy="1em"
+      text-anchor="middle"
+    >
+      control-plane
+    </text>
+  </a>
 
   {controlPlane.components.map((component) => {
     const { name } = component;

@@ -468,6 +468,41 @@ test.describe('3D scene loader @dashboard', () => {
     if (!point) throw new Error(`${key} is not in the scene`);
     return point;
   };
+  /**
+   * The spot nearest where `key` is drawn that a click picks it at, with nothing over the scene there (a phone's
+   * window): a part's middle can be behind a flag. The points `margin` around it pick it too, so a picture that
+   * slides a little as a card settles still has it under the pointer.
+   */
+  const spotOf = async (page: Page, key: string, margin = 6) => {
+    const middle = await screenOf(page, key);
+    const spot = await page.evaluate(
+      ({ x, y, want, margin: m }) => {
+        const picks = (px: number, py: number) =>
+          document.elementFromPoint(px, py)?.tagName === 'CANVAS' &&
+          window.__scene3d?.pick?.(px, py) === want;
+        let best: { x: number; y: number; off: number } | undefined;
+        for (let dx = -200; dx <= 200; dx += 4) {
+          for (let dy = -200; dy <= 200; dy += 4) {
+            const off = Math.hypot(dx, dy);
+            if (best && off >= best.off) continue;
+            const [px, py] = [x + dx, y + dy];
+            const around = [
+              [0, 0],
+              [-m, 0],
+              [m, 0],
+              [0, -m],
+              [0, m],
+            ];
+            if (around.every(([ax = 0, ay = 0]) => picks(px + ax, py + ay))) best = { x: px, y: py, off };
+          }
+        }
+        return best;
+      },
+      { ...middle, want: key, margin },
+    );
+    if (!spot) throw new Error(`nowhere picks ${key}`);
+    return spot;
+  };
   const cameraOf = async (page: Page) => {
     const camera = await page.evaluate(() => window.__scene3d?.camera?.());
     if (!camera) throw new Error('no camera');
@@ -621,7 +656,8 @@ test.describe('3D scene loader @dashboard', () => {
 
   test('shows a clicked control plane component in the details', async ({ page }) => {
     await drawn(page);
-    const etcd = await screenOf(page, 'component:etcd-control-plane');
+    // Its middle can be behind the CKAD flag, which picks within 12 pixels over it (#309).
+    const etcd = await spotOf(page, 'component:etcd-control-plane');
     await page.mouse.click(etcd.x, etcd.y);
     const details = page.getByRole('region', { name: 'Details' });
     await expect(
@@ -1208,6 +1244,92 @@ test.describe('3D scene loader @dashboard', () => {
     await expect(stage.getByRole('toolbar', { name: 'Scene objects' })).toHaveCount(0);
     await expect(page.getByRole('banner').getByRole('heading', { level: 1 })).toBeVisible();
     await expect(stage.locator('[data-scene-labels]')).toHaveCount(0);
+  });
+
+  test.describe('the lighthouse island (#309)', () => {
+    /** The control plane's parts, the certificates, and the awards, as the object list has them. */
+    const smallKeys = (page: Page) =>
+      page
+        .getByRole('toolbar', { name: 'Scene objects' })
+        .locator('[data-object]')
+        .evaluateAll((els) =>
+          els
+            .map((el) => el.getAttribute('data-object') ?? '')
+            .filter((key) => /^(component|certificate|achievement):/.test(key)),
+        );
+    /** What selecting it selects: an award selects the island it's on. */
+    const selects = (key: string) => (key.startsWith('achievement:') ? expect.stringMatching(/^node:/) : key);
+    const selectedOf = async (page: Page) => (await sceneState(page))?.selected;
+
+    test('picks every part, certificate, and award where it is drawn at 1280x800', async ({ page }) => {
+      await drawn(page);
+      const keys = await smallKeys(page);
+      expect(keys.filter((key) => key.startsWith('component:'))).toHaveLength(4);
+      expect(keys.some((key) => key.startsWith('certificate:'))).toBe(true);
+      expect(keys.some((key) => key.startsWith('achievement:'))).toBe(true);
+      /** Home, with nothing selected, as Esc leaves it. */
+      const home = async () => {
+        await page.keyboard.press('Escape');
+        await expect.poll(() => selectedOf(page)).toBeUndefined();
+        await arrived(page);
+      };
+      for (const key of keys) {
+        await home();
+        const at = await spotOf(page, key);
+        await page.mouse.click(at.x, at.y);
+        await expect.poll(() => selectedOf(page), { message: key }).toEqual(selects(key));
+      }
+      // The island's ground is the control plane node, as the concept has it. At home the parts' and flags' reach
+      // covers all but its rim; its name in the water selects it too.
+      await home();
+      const ground = await spotOf(page, 'node:control-plane', 2);
+      await page.mouse.click(ground.x, ground.y);
+      await expect.poll(() => selectedOf(page)).toBe('node:control-plane');
+    });
+
+    test('glides to the lighthouse island on a tap at 375x812, where every part and flag picks', async ({
+      page,
+    }) => {
+      const stage = await drawn(page, { width: 375, height: 812 });
+      const keys = (await smallKeys(page)).filter((key) => !key.startsWith('achievement:'));
+      const etcd = stage.locator('[data-label="component:etcd-control-plane"]');
+      // No room for the part names at home.
+      await expect(etcd).toBeHidden();
+      const home = (await cameraOf(page)).distance;
+      for (const key of keys) {
+        await page.keyboard.press('Escape');
+        await expect.poll(() => selectedOf(page)).toBeUndefined();
+        await arrived(page);
+        const ground = await spotOf(page, 'node:control-plane', 12);
+        await page.mouse.click(ground.x, ground.y);
+        await expect.poll(() => selectedOf(page)).toBe('node:control-plane');
+        await arrived(page);
+        expect((await cameraOf(page)).distance).toBeLessThan(home / 2);
+        await expect(etcd).toBeVisible();
+        // Its target sizes up close are measured in `targets.test.ts`.
+        const at = await spotOf(page, key);
+        await page.mouse.click(at.x, at.y);
+        await expect.poll(() => selectedOf(page), { message: key }).toBe(key);
+      }
+    });
+
+    for (const viewport of [
+      { width: 1280, height: 800 },
+      { width: 375, height: 812 },
+    ]) {
+      test(`reaches every part, certificate, and award from the object list at ${String(viewport.width)}`, async ({
+        page,
+      }) => {
+        const stage = await drawn(page, viewport);
+        const toolbar = stage.getByRole('toolbar', { name: 'Scene objects' });
+        for (const key of await smallKeys(page)) {
+          const button = toolbar.locator(`[data-object="${key}"]`);
+          await button.focus();
+          await button.press('Enter');
+          await expect.poll(() => selectedOf(page), { message: key }).toEqual(selects(key));
+        }
+      });
+    }
   });
 
   test.describe('the pod room (#191)', () => {
