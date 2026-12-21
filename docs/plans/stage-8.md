@@ -406,7 +406,7 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 
 ### Task 7: The lighthouse island (#309)
 
-**Status:** in review since 2026-12-20.
+**Status:** merged on 2026-12-21 (PR #327).
 
 **Decided with the go (2026-12-20):**
 
@@ -483,6 +483,20 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
   42,976 in the software renderer (limits 140 and 80,000).
 
 ### Task 8: The ship and its requests (#310)
+
+**Status:** in progress since 2026-12-21.
+
+**Decided with the go (2026-12-21):**
+
+- The ship turns side-on to the pier during the last stretch. In the concept it stops the way it came, on many trips
+  with its bow over the pier.
+- A request leaves from where the ship was when the command ran, and its reply lands where the ship is by then. In the
+  concept the reply lands on the water it just left.
+- The ship also keeps off barges and piers: on wide screens some trips to the past islands went through a barge's place, and on
+  upright phones the ship clipped a pier. So the path bends more by a
+  pier than the concept's, but the bow turns about as fast: at most 17 degrees a frame, against its 15.
+- The ship goes where the selection is, or to the island of the pod you're inside, else to its berth.
+- The strings of lights don't move, so `Pause motion` and reduced motion leave them on.
 
 **Files:** create `src/lib/scene/sail.ts` and its test, `scene3d/ship.ts`; modify `packets.ts` (both), `motion.ts`,
 `Scene3D.tsx`, `labels.ts`.

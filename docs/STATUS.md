@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-20_
+_Last updated: 2026-12-21_
 
 ## Current stage
 
@@ -14,8 +14,8 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 
 ## Next steps
 
-1. Tasks 1 to 6 are merged (the last, containers and cranes, #308, PR #326), and zero-flake CI (#322, PR #323).
-   In review: Task 7 (the lighthouse island, #309). Next: Task 8 (the ship, #310). See the [plan](plans/stage-8.md).
+1. Tasks 1 to 7 are merged (the last, the lighthouse island, #309, PR #327), and zero-flake CI (#322, PR #323).
+   In progress: Task 8 (the ship, #310). Next: Task 9 (inside a container, #311). See the [plan](plans/stage-8.md).
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
    Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).
@@ -70,7 +70,7 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start. Accepted on 2026-12-15 (`audits/performance.md`, #265).
-- Tight budgets (Task 6): 3D scene 174290 of 175314, startup 107341 of 110628 (island 37478 of 40048), game 3754 of 4022. Past 180000 scene bytes, stop and ask.
+- Tight budgets (Task 7): 3D scene 176906 of 177930, startup 107341 of 110628 (island 37478 of 40048), game 3754 of 4022. Past 180000 scene bytes, stop and ask.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.
 - Not tested: Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`).
@@ -78,8 +78,8 @@ only what applies everywhere goes below.
   budget to what it measures plus 1 KB, with the reason.
 - The dashboard's page view waits for the terminal island (`client:idle`), so a visit that leaves `/`
   before it hydrates isn't counted (#231, accepted).
-- Dependabot reports 7 alerts on main (2026-12-10), not triaged yet. Alert 2 (critical, dev only) is
-  cross-spawn; Renovate's #138 fixes it.
+- Dependabot has 6 open alerts on main (2026-12-21), not triaged yet (Stage 9): cross-spawn (one critical, two high,
+  dev only; Renovate's PR #138 may fix it) and css-what (three medium).
 - Pods under 24px on the 2D map at 1024x700 and on phones (WCAG 2.5.8 exception).
 - Software-WebGL phones keep the 2D map, and CI has no GPU: 3D speed on a real phone is unmeasured.
 - Mumbai's two award markers sit on its node's back edge; on the 2D maps their triangles cross the outline.
