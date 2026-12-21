@@ -480,23 +480,24 @@ test.describe('3D scene loader @dashboard', () => {
         const picks = (px: number, py: number) =>
           document.elementFromPoint(px, py)?.tagName === 'CANVAS' &&
           window.__scene3d?.pick?.(px, py) === want;
-        let best: { x: number; y: number; off: number } | undefined;
-        for (let dx = -200; dx <= 200; dx += 4) {
-          for (let dy = -200; dy <= 200; dy += 4) {
-            const off = Math.hypot(dx, dy);
-            if (best && off >= best.off) continue;
-            const [px, py] = [x + dx, y + dy];
-            const around = [
-              [0, 0],
-              [-m, 0],
-              [m, 0],
-              [0, -m],
-              [0, m],
-            ];
-            if (around.every(([ax = 0, ay = 0]) => picks(px + ax, py + ay))) best = { x: px, y: py, off };
-          }
+        // Nearest first, and the first that picks is the answer: each point is a raycast, and CI's software
+        // renderer took the whole grid past 30 s for the eleven keys of a test (#309).
+        const offsets: [number, number][] = [];
+        for (let dx = -200; dx <= 200; dx += 4)
+          for (let dy = -200; dy <= 200; dy += 4) offsets.push([dx, dy]);
+        offsets.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+        const around = [
+          [0, 0],
+          [-m, 0],
+          [m, 0],
+          [0, -m],
+          [0, m],
+        ];
+        for (const [dx, dy] of offsets) {
+          const [px, py] = [x + dx, y + dy];
+          if (around.every(([ax = 0, ay = 0]) => picks(px + ax, py + ay))) return { x: px, y: py };
         }
-        return best;
+        return undefined;
       },
       { ...middle, want: key, margin },
     );
@@ -1267,6 +1268,8 @@ test.describe('3D scene loader @dashboard', () => {
       expect(keys.filter((key) => key.startsWith('component:'))).toHaveLength(4);
       expect(keys.some((key) => key.startsWith('certificate:'))).toBe(true);
       expect(keys.some((key) => key.startsWith('achievement:'))).toBe(true);
+      // A glide home and a search for each key: on CI's software renderer about 2 s each.
+      test.setTimeout(30_000 + keys.length * 5_000);
       /** Home, with nothing selected, as Esc leaves it. */
       const home = async () => {
         await page.keyboard.press('Escape');
@@ -1292,6 +1295,8 @@ test.describe('3D scene loader @dashboard', () => {
     }) => {
       const stage = await drawn(page, { width: 375, height: 812 });
       const keys = (await smallKeys(page)).filter((key) => !key.startsWith('achievement:'));
+      // Two glides and two searches for each key.
+      test.setTimeout(30_000 + keys.length * 8_000);
       const etcd = stage.locator('[data-label="component:etcd-control-plane"]');
       // No room for the part names at home.
       await expect(etcd).toBeHidden();
