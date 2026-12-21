@@ -58,8 +58,11 @@
   `[data-dock]`, and `[data-scene-header]` (a card at the scene's top takes the top, #305), so a new floating card
   needs one of those. `--header` on the body (header-size.ts) is the header's height: the object list starts under it. A card that folds alone only slides the picture;
   a command's glide is worked out again on the next frame (`due`, `refit`), once React has drawn the cards.
-- The 2D maps sit in their own box in the scene slot. As absolute items of its subgrid, WebKit gave them half the
-  window's height whenever they were laid out again (3D falling back, #322).
+- The 2D maps and the fallback notice sit in their own box beside the scene slot (`ClusterStage.astro`). WebKit gives an
+  item of a subgrid half the window's height once that grid gains, loses, or hides a child (#322, #309): the slot, where
+  3D mounts, must not be a grid, and nothing may add or hide a direct child of the section.
+- Waiting for an idle moment always needs a limit (`client:idle={{ timeout }}`, `IDLE_LIMIT_MS`): Chromium can stop giving
+  them when the window changes while the page loads (#309).
 - **Scene:** OrbitControls ends a press after our click handler, so `onPick` ends the drag itself.
 - Inside a pod only the room moves the camera: anything that glides it checks `inside` first. Leaving puts it just
   over the pod, so something must glide on from there: the selection, or home when nothing is selected (#293).

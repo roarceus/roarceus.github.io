@@ -436,6 +436,14 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
   the details window keeps the island's name just over the wheel, so there's no room for it there (as before), and the
   window lists the parts. The apiserver's name, which jumped into the beam or vanished once the camera came close and
   the header covered the lantern, now moves down the front of the tower instead (`fallbacks`).
+- On the PR (asked): the causes of two e2e failures seen once each on our computer. **Slow 3D on a phone:** Chromium can
+  stop reporting idle moments when the window changes while the page loads, and the islands and the 3D loader waited for
+  one without a limit (4 of 476 loads took over 7 s). Now they wait 200 ms and 1 s at most: 549 loads, the slowest
+  3.3 s, and the limit was needed in 7. **`ResizeObserver loop` in WebKit:** mounting 3D, or showing the fallback
+  notice, added a child to the scene slot's subgrid, and WebKit then gave the 2D map half the window (#322 fixed only
+  hiding and showing the map). The jump happens on every load without a card open; the error itself came once and never
+  again in about 300 loads, so that it came from this jump is our best reading. The maps' box now sits beside the slot,
+  which is no grid.
 
 **Files:** create `scene3d/control-plane.ts`, `flags.ts`; modify `build.ts`, `layout.ts` (part and flag places),
 `labels.ts`, `palette.ts`, `tokens.css`.

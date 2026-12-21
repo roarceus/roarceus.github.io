@@ -761,18 +761,30 @@ test.describe('one-screen desktop @dashboard', () => {
   test('the map keeps its height when it is laid out again (#322)', async ({ page }) => {
     await open(page, { width: 1280, height: 800 });
     await unfold(page, 'details', 'terminal');
-    // Hidden and shown, as when 3D takes over and falls back. WebKit then gave it half the window, and the
-    // jump raised a ResizeObserver error.
-    const heights = await page.locator('[data-cluster-map="wide"]').evaluate((map: SVGSVGElement) => {
+    // Hidden and shown, as when 3D takes over and falls back; with something new in the scene's slot, as when 3D
+    // mounts; and with the notice of a fallback (#309). WebKit then gave it half the window, so the map was small,
+    // and the jump raised a ResizeObserver error now and then.
+    const heights = await page.getByRole('region', { name: 'Cluster map' }).evaluate((stage) => {
+      const map = stage.querySelector<SVGSVGElement>('[data-cluster-map="wide"]');
+      const slot = stage.querySelector('[data-scene-slot]');
+      const notice = stage.querySelector<HTMLElement>('[data-scene-notice]');
+      if (!map || !slot || !notice) throw new Error('no map, slot, or notice');
       const height = () => map.getBoundingClientRect().height;
       const before = height();
       map.style.display = 'none';
       height();
       map.style.display = '';
-      return { before, after: height() };
+      const shown = height();
+      const scene = document.createElement('div');
+      scene.className = 'absolute inset-0';
+      slot.prepend(scene);
+      const mounted = height();
+      notice.hidden = false;
+      return { before, shown, mounted, noticed: height() };
     });
-    expect(heights.before).toBeGreaterThan(400);
-    expect(heights.after).toBe(heights.before);
+    const { before } = heights;
+    expect(before).toBeGreaterThan(400);
+    expect(heights).toEqual({ before, shown: before, mounted: before, noticed: before });
   });
 
   // The harbor's desk layout (#304, ADR 0014): the scene fills the window, and the header (#305), the details,
