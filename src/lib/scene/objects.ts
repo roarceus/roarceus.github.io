@@ -58,6 +58,13 @@ export function sceneObjects(layout: SceneLayout): readonly SceneObject[] {
       const detail = `${node.cordoned ? 'cordoned, ' : ''}${String(pods)} pods`;
       return object(`node:${node.name}`, `node ${node.name}, ${detail}`, `node/${node.name}`, detail);
     }),
+    // The lighthouse island is a node too (#309): its pods are its components.
+    object(
+      'node:control-plane',
+      `node control-plane, ${String(layout.controlPlane.components.length)} pods`,
+      'node/control-plane',
+      `${String(layout.controlPlane.components.length)} pods`,
+    ),
     ...layout.controlPlane.components.map(({ name }) =>
       object(
         `component:${name}`,

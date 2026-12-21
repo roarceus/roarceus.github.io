@@ -4,6 +4,8 @@
  */
 
 export const KUBE_SYSTEM = 'kube-system';
+/** The node the components run on, as static pods: the lighthouse island (#309). */
+export const CONTROL_PLANE = 'control-plane';
 
 /** Where the projects run: the namespace the stage's corner names (#260). */
 export const PROJECTS = 'projects';

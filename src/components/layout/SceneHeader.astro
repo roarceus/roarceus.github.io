@@ -1,6 +1,6 @@
 ---
-// The header of `/` (#305, design §4): on desk it floats over the scene, on a dark fade, as in the concept.
-// The fade holds its middle stop to 65% (the concept: 55%), so the role keeps 4.5:1 even over a white scene.
+// The header of `/` (#305, design §4): on desk it floats over the scene, on a dark fade, as in the concept. The
+// scene draws the fade (ClusterStage), so its labels stay over it (#309).
 // At the left my name (the page's only h1), role, then tagline and `Open to work`, or the crumbs while
 // something is selected (crumbs.ts). At the right health, version, and the three buttons. Phones show my name,
 // role, and `Open to work`, then the buttons (beside my name when sideways), above the harbor. Hidden in print, where
@@ -25,7 +25,7 @@ const box = '-ml-2.5 mt-2 w-fit max-w-full rounded-lg bg-bg/84 px-2.5 py-1 desk:
 
 <header
   data-scene-header
-  class="relative z-sticky flex flex-wrap items-start gap-2 px-3 pt-3 pb-2 print:hidden desk:pointer-events-none desk:absolute desk:inset-x-0 desk:top-0 desk:flex-nowrap desk:gap-2.5 desk:px-6 desk:pt-5 desk:pb-0 desk:before:absolute desk:before:inset-x-0 desk:before:top-0 desk:before:-bottom-14 desk:before:-z-10 desk:before:bg-linear-to-b desk:before:from-bg/94 desk:before:via-bg/72 desk:before:via-65% desk:before:to-transparent desk:before:content-['']"
+  class="relative z-sticky flex flex-wrap items-start gap-2 px-3 pt-3 pb-2 print:hidden desk:pointer-events-none desk:absolute desk:inset-x-0 desk:top-0 desk:flex-nowrap desk:gap-2.5 desk:px-6 desk:pt-5 desk:pb-0"
 >
   <!-- Sideways, a phone keeps my name and the buttons on one row, as in the concept. -->
   <div class="min-w-0 basis-full phone:landscape:basis-0 phone:landscape:grow desk:pointer-events-auto desk:basis-auto">

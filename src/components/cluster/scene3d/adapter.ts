@@ -1,10 +1,11 @@
-import { LineBasicMaterial, LineSegments, MeshBasicMaterial, MeshStandardMaterial } from 'three';
+import { LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial } from 'three';
 
-import type { Selection } from '@/lib/commands/types';
+import type { PanelTarget, Selection } from '@/lib/commands/types';
 import type { PodPhase } from '@/lib/content/cluster';
 import type { GameState } from '@/lib/game/overlay';
 import type { Vec3 } from '@/lib/scene/layout';
 import { $game } from '@/lib/state/game';
+import { $panel } from '@/lib/state/panel';
 import { $sceneFilter } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
 
@@ -13,7 +14,7 @@ import { podMotion } from './pod-motion';
 import type { SceneObjects } from './build';
 import type { Palette } from './palette';
 import type { ReadableAtom } from 'nanostores';
-import type { Material, Mesh } from 'three';
+import type { Material } from 'three';
 
 /**
  * The one bridge from the stores to the scene (stage-4 design doc §6), with the concept's looks: a
@@ -43,6 +44,8 @@ interface Target {
   base: { body: Material; edge: Material | undefined; castShadow: boolean };
   /** The content's own material: `base.body` swaps to a game phase's and back. */
   home: Material;
+  /** Meshes on it in the same material, which take its look: the scheduler's arrow, the ring (#309). */
+  followers: Mesh[];
 }
 
 type Objects = Pick<
@@ -55,6 +58,8 @@ interface Stores {
   filter: ReadableAtom<{ skill: string } | undefined>;
   /** Defaults to `$game`. */
   game?: ReadableAtom<GameState>;
+  /** What the details show; defaults to `$panel`. */
+  panel?: ReadableAtom<{ target: PanelTarget } | undefined>;
 }
 
 interface Options {
@@ -88,6 +93,8 @@ export interface SceneLink {
     lifting: string[];
     /** The nodes whose barge is up, or on its way. */
     barges: string[];
+    /** The award whose flag is orange with its island (#309). */
+    award: string | undefined;
   };
   /** Outlines an object (the keyboard list's focus, a pointer hover); undefined clears it. */
   focus: (key: string | undefined) => void;
@@ -122,6 +129,9 @@ const target = (kind: Kind, body: Mesh, edge: LineSegments | Mesh | undefined): 
     castShadow: body.castShadow,
   },
   home: body.material as Material,
+  followers: body.children.filter(
+    (child): child is Mesh => child instanceof Mesh && child.material === body.material,
+  ),
 });
 
 function targets(objects: Objects) {
@@ -129,11 +139,8 @@ function targets(objects: Objects) {
   const add = (key: string, kind: Kind, body: Mesh | undefined, edge: LineSegments | Mesh | undefined) => {
     if (body) found.set(key, target(kind, body, edge));
   };
-  // An island keeps its colors whatever happens, so its outline is all there is to it.
-  for (const name of objects.nodes.keys()) {
-    const outline = objects.outlines.get(name);
-    add(`node:${name}`, 'node', outline, outline);
-  }
+  // An island keeps its colors whatever happens, so its outline is all there is to it; the lighthouse island too.
+  for (const [name, outline] of objects.outlines) add(`node:${name}`, 'node', outline, outline);
   for (const [name, mesh] of objects.components) add(`component:${name}`, 'component', mesh, undefined);
   for (const [slug, mesh] of objects.pods) add(`pod:${slug}`, 'pod', mesh, edgeOf(mesh));
   for (const [key, mesh] of objects.markers) add(key, 'marker', mesh, undefined);
@@ -155,6 +162,8 @@ export function connectScene(
   const all = targets(objects);
   const made = new Map<string, Material>();
   let selected: string | undefined;
+  /** The award the details show (#309): its island is what's selected, and its flag turns orange too. */
+  let award: string | undefined;
   let focused: string | undefined;
   let dimmed = new Set<string>();
   let lit = new Set<string>();
@@ -189,8 +198,11 @@ export function connectScene(
     }
     if (look === 'selected' && part === 'body' && found instanceof MeshStandardMaterial) {
       // A fill, not a glow: orange light on teal adds up to pink, which reads as failing, and on gold to cream.
-      if (kind === 'component' || kind === 'marker') found.color.set(palette.componentSelected);
-      else found.emissive.set(palette.accent);
+      if (kind === 'component' || kind === 'marker') {
+        // Colored per vertex, as the lighthouse's parts and the flags are: the whole of it, orange (#309).
+        found.vertexColors = false;
+        found.color.set(palette.componentSelected);
+      } else found.emissive.set(palette.accent);
     }
     // Nodes and pods have an outline; components and markers glow a little in their own color.
     if (
@@ -199,8 +211,12 @@ export function connectScene(
       (kind === 'component' || kind === 'marker') &&
       found instanceof MeshStandardMaterial
     ) {
-      found.emissive.copy(found.color);
-      found.emissiveIntensity = FOCUS_GLOW;
+      // Colored per vertex, its own colors are brighter instead (#309).
+      if (found.vertexColors) found.color.multiplyScalar(1 + FOCUS_GLOW);
+      else {
+        found.emissive.copy(found.color);
+        found.emissiveIntensity = FOCUS_GLOW;
+      }
     }
     if (glow && found instanceof MeshStandardMaterial) {
       found.emissive.set(palette.lit);
@@ -220,7 +236,8 @@ export function connectScene(
     if (!target) return;
     const pod = target.kind === 'pod' ? key.slice('pod:'.length) : undefined;
     // A selected pod shows by its light and its node's outline; the keyboard's focus still outlines it.
-    const on = pod === undefined && (key === selected || key === nodeOf(selected));
+    const shown = key === award && selected?.startsWith('node:') === true;
+    const on = pod === undefined && (key === selected || key === nodeOf(selected) || shown);
     const look: Look = on ? 'selected' : key === focused ? 'focused' : undefined;
     const dim = pod !== undefined && dimmed.has(pod);
     const glow = pod !== undefined && lit.has(pod);
@@ -239,6 +256,7 @@ export function connectScene(
       dim,
       glow,
     );
+    for (const follower of target.followers) follower.material = target.body.material;
     if (target.edge && target.base.edge) {
       target.edge.visible = look !== undefined;
       target.edge.material = variant(target.base.edge, target.kind, 'edge', look, false);
@@ -290,6 +308,18 @@ export function connectScene(
     selected = next;
     repaint(previous);
     repaint(next);
+    repaint(award);
+    invalidate();
+  };
+
+  const show = (value: { target: PanelTarget } | undefined) => {
+    const { target } = value ?? {};
+    const next = target?.kind === 'achievement' ? `achievement:${target.name}` : undefined;
+    if (next === award) return;
+    const previous = award;
+    award = next;
+    repaint(previous);
+    repaint(next);
     invalidate();
   };
 
@@ -337,6 +367,7 @@ export function connectScene(
 
   // All call back at once with the current value, so a remount shows the kept selection.
   const stopSelection = stores.selection.subscribe(select);
+  const stopPanel = (stores.panel ?? $panel).subscribe(show);
   const stopFilter = stores.filter.subscribe(filter);
   const stopGame = game.subscribe(play);
 
@@ -349,6 +380,7 @@ export function connectScene(
       smoking: failing().map(([key]) => key),
       lifting: motion.lifting(),
       barges: [...objects.barges].flatMap(([node, barge]) => (barge.up() ? [node] : [])),
+      award: selected?.startsWith('node:') === true ? award : undefined,
     }),
     add: (slug, body, cloneOf, arrives = true) => {
       origins.set(slug, cloneOf);
@@ -406,6 +438,7 @@ export function connectScene(
       motion.step(now, reduced, (slug) => ({ selected: selected === `pod:${slug}`, lit: lit.has(slug) })),
     stop: () => {
       stopSelection();
+      stopPanel();
       stopFilter();
       stopGame();
       motion.stop();

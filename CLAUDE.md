@@ -54,6 +54,7 @@ Format:
   Use `!` in the title for breaking changes, since the PR body does not reach the squash commit.
 - Fill in `.github/pull_request_template.md` completely. Delete sections only if truly not applicable,
   and say "N/A" rather than leaving them blank.
+- No em or en dashes in PR titles, descriptions, or comments: use a colon, a comma, or "to".
 - Keep PRs focused and reviewable (aim for under ~500 changed lines excluding lockfiles and generated files).
   Split large stages into several PRs.
 - Open PRs as **draft** while work is in progress; mark ready only when CI is green and the preview works.
@@ -67,7 +68,7 @@ Project state lives in files, not in conversation history or remembered context.
 - **Sources of truth:** `docs/SPEC.md` (what), `docs/adr/` (why), `docs/STATUS.md` (where we are),
   `docs/plans/stage-N.md` (task checklist for the current stage), GitHub issues and milestones (work queue).
 - **Before coding a stage:** write `docs/plans/stage-N.md` with tasks as checkboxes, create a milestone
-  `Stage N — <name>` and one issue per task, and wait for approval. PRs close their issues.
+  `Stage N: <name>` and one issue per task, and wait for approval. PRs close their issues.
 - **While working:** tick plan checkboxes as tasks complete. Use subagents for broad exploration,
   research, or large diffs, and keep only conclusions in the main context.
 - **End of every session (or before `/compact`):** rewrite `docs/STATUS.md` (current stage, done, in progress,

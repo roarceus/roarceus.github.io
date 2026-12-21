@@ -6,7 +6,7 @@
   gives a clone its pod's node, skills, and size, and a crane brings it. `__scene3d.screen('pod:<clone>')`
   is null until it's drawn. The phone window pages the pod row, so its hit areas are checked at 1280.
 - **Places (#306):** `places.ts` has the islands' tables, filled in order of recency: to move a job, change the order
-  of the places, never name a node. One unit is the concept's; the control plane's first shapes are scaled up until Task 7.
+  of the places, never name a node. One unit is the concept's.
 - **Islands (#307):** `islands.ts` draws an island's scenery as one mesh with a color per vertex (`merged`), so it can't
   be recolored: a selected or focused node shows `objects.outlines`, the hex around its yard. `sea.ts` is the sea, whose
   waves run in the shader, and the sky. A kubelet's place in the layout is its light, so packets end there.
@@ -28,6 +28,14 @@
   one sinks only after its last pod left (`leaves`, or a lift's `berth`). The crane takes pods off a barge with
   `barge.inReach` (wide screens); from any other they shrink and come up by the pier.
   A pod grows on the deck once the barge is up (`comes`), and the queue moves up once the first is clear (`held`). The foam shares the sea's `tide` and `swell`. The raft is for projects with no node, none today.
+- **Lighthouse (#309):** `control-plane.ts` and `flags.ts`. A part or flag picks within 24px of its pick box when
+  nothing drawn is under the pointer, and a flag within 12px over a part, never over a pod (`pick.ts`). Its pick box is
+  each mesh's own geometry (`targetBox`), never its children: the beam is `decor` and 46 units long. Children that
+  share a part's material (the arrow, the ring) are its `followers` in the adapter. While the island is under 150px wide
+  a tap on a part or certificate is a tap on the island (`homesOf`), which glides in. `targets.test.ts` measures every
+  pick square (44px or more); etcd is exactly 44 on the desk, so a move of a part or flag can fail it. It also checks
+  the controller manager's name stays under the wheel and over the island's. A label's `fallbacks` (the apiserver's,
+  down the tower) replace the spot outward that `labelSpots` gives other parts.
 - **The 2D map's spots** come from `lib/scene/flat.ts`, not from the 3D ones: islands tilt, what's on them doesn't.
 - Picking caches its targets until `targets()` returns a new map: replace `clusterKeys`, never change it
   in place (a hover before `scale` left clones unclickable). The object list's Tab stop is kept by key.
@@ -50,8 +58,13 @@
   `[data-dock]`, and `[data-scene-header]` (a card at the scene's top takes the top, #305), so a new floating card
   needs one of those. `--header` on the body (header-size.ts) is the header's height: the object list starts under it. A card that folds alone only slides the picture;
   a command's glide is worked out again on the next frame (`due`, `refit`), once React has drawn the cards.
-- The 2D maps sit in their own box in the scene slot. As absolute items of its subgrid, WebKit gave them half the
-  window's height whenever they were laid out again (3D falling back, #322).
+- The header's dark fade is in the stage (`data-header-fade`), over the scene and the maps and under the 3D labels. Labels
+  keep off what the header shows (`LABEL_COVERS`), not its whole strip (#309).
+- The 2D maps and the fallback notice sit in their own box beside the scene slot (`ClusterStage.astro`). WebKit gives an
+  item of a subgrid half the window's height once that grid gains, loses, or hides a child (#322, #309): the slot, where
+  3D mounts, must not be a grid, and nothing may add or hide a direct child of the section.
+- Waiting for an idle moment always needs a limit (`client:idle={{ timeout }}`, `IDLE_LIMIT_MS`): Chromium can stop giving
+  them when the window changes while the page loads (#309).
 - **Scene:** OrbitControls ends a press after our click handler, so `onPick` ends the drag itself.
 - Inside a pod only the room moves the camera: anything that glides it checks `inside` first. Leaving puts it just
   over the pod, so something must glide on from there: the selection, or home when nothing is selected (#293).

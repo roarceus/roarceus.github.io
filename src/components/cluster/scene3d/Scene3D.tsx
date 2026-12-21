@@ -2,7 +2,6 @@ import { useStore } from '@nanostores/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ACESFilmicToneMapping,
-  Box3,
   PCFShadowMap,
   PerspectiveCamera,
   Vector3,
@@ -17,11 +16,19 @@ import { advanceBoot, BOOT_DONE, shouldBoot, watchLines } from '@/lib/scene/boot
 import { cloneSlots, stacks, waitingOn, type ClonePlaces } from '@/lib/scene/clones';
 import { cardInsets, freeArea } from '@/lib/scene/insets';
 import type { LabelItem } from '@/lib/scene/labels';
-import { labelItems, labelSpots } from '@/lib/scene/labels';
+import { labelItems, labelSpots, partsShown } from '@/lib/scene/labels';
 import { sceneLayout, withClones, type SceneLayout, type Vec3 } from '@/lib/scene/layout';
 import { createClock } from '@/lib/scene/motion';
 import { objectCommand, sceneObjects, type SceneObject } from '@/lib/scene/objects';
-import { HEARTBEAT, heartbeats, packetPlan, routeOf, type Route } from '@/lib/scene/packets';
+import {
+  HEARTBEAT,
+  heartbeats,
+  packetPlan,
+  routeOf,
+  schedulerAt,
+  schedulerSpin,
+  type Route,
+} from '@/lib/scene/packets';
 import { ROOM_VIEW } from '@/lib/scene/room';
 import { $boot, bootSeen, skipBoot, startBoot } from '@/lib/state/boot';
 import { readRunParam } from '@/lib/state/deep-link';
@@ -44,7 +51,16 @@ import { GLIDE_MS, glideCamera, type View } from './motion';
 import { ObjectList } from './ObjectList';
 import { createPackets, viewBottom } from './packets';
 import { readPalette } from './palette';
-import { doubleClicks, pickable, startPicking } from './pick';
+import {
+  createPicker,
+  doubleClicks,
+  focusAt,
+  homesOf,
+  pickable,
+  reachable,
+  startPicking,
+  targetBox,
+} from './pick';
 import { sceneScreen, watchScreen } from './screen';
 
 import type * as Interior from './room';
@@ -119,6 +135,11 @@ const OVERLAYS = '[role="toolbar"], [data-step-inside], [data-pause]';
  * the details are a window, and the rest isn't over it.
  */
 const CARDS = '[data-details], [data-dock], [data-scene-header]';
+/**
+ * What no label may cover. Of the header only what it shows: its empty middle is over the lighthouse, and counting
+ * it sent the apiserver's name down the tower (#309).
+ */
+const LABEL_COVERS = '[data-details], [data-dock], [data-scene-header] > *';
 /** Where the game's clones sit, kept across rebuilds (a turned phone) so none moves. */
 let clonePlaces: ClonePlaces = new Map();
 
@@ -154,12 +175,12 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
   const clusterLabels = useMemo(
     () =>
       scene
-        ? labelItems(scene.layout, scene).map((item) => {
+        ? labelItems(scene.layout, { phone: scene.phone, parts: partsShown(selection) }).map((item) => {
             const phase = game.pods[item.key.slice(4)]?.phase;
             return item.phase !== undefined && phase !== undefined ? { ...item, phase } : item;
           })
         : [],
-    [scene, game],
+    [scene, game, selection],
   );
   const labels = roomLabels ?? clusterLabels;
   const onLabelsLayout = useCallback(() => invalidateRef.current?.(), []);
@@ -308,7 +329,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         const overlays = [
           ...(canvas.parentElement?.querySelectorAll(OVERLAYS) ?? []),
           ...chrome,
-          ...document.querySelectorAll(`[data-show-details], ${CARDS}`),
+          ...document.querySelectorAll(`[data-show-details], ${LABEL_COVERS}`),
         ];
         const reserved = overlays
           .map((element) => element.getBoundingClientRect())
@@ -644,10 +665,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         aim(GLIDE_MS);
         fitted = insets;
         // To a pod's place, wherever a crane has it now.
-        const at = value.kind === 'pod' ? podPlace(value.name) : root.position;
-        glideTo(
-          focusView(from.position, from.target, at ?? root.position, value.kind, arrangement, cardShare().y),
-        );
+        const key = `${value.kind}:${value.name}`;
+        const at = (value.kind === 'pod' ? podPlace(value.name) : undefined) ?? focusAt(root, key);
+        glideTo(focusView(from.position, from.target, at, value.kind, arrangement, cardShare().y));
         due = () => {
           follow(value, from);
         };
@@ -675,6 +695,18 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           shiftView(view, aimed, size());
         }
         packets.send(packetPlan(layout, route, viewBottom(view, size(), freeArea(size(), insets))));
+        // The scheduler's arrow turns once when a packet reaches it (#309).
+        const reaches = schedulerAt(route);
+        if (reaches !== undefined) {
+          const spin = schedulerSpin(reaches);
+          clock.add({
+            duration: spin.duration,
+            ease: (t) => t,
+            apply: (k) => {
+              objects.spinScheduler(spin.share(k));
+            },
+          });
+        }
         loop.invalidate();
       };
       // The stores fire on each new run or game route, never for the current one.
@@ -715,6 +747,12 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const pods = new Map(layout.pods.map((pod) => [pod.slug, pod]));
       let clusterKeys = pickable(objects);
       let pickKeys: ReadonlyMap<Object3D, string> = clusterKeys;
+      /** The parts and flags, which pick from around them too (#309); inside a pod there are none. */
+      const smallKeys = reachable(objects);
+      const noKeys: ReadonlyMap<Object3D, string> = new Map();
+      const near = () => (room === undefined && inside === undefined ? smallKeys : noKeys);
+      const smallHomes = homesOf(objects);
+      const homes = () => smallHomes;
       let roomCommands = new Map<string, string>();
       /** The pod the scene is inside, or stepping into; `room` is drawn once the step lands. */
       let inside: string | undefined;
@@ -824,28 +862,35 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       let hovered: string | undefined;
       let listed: string | undefined;
       const isDouble = doubleClicks();
-      const stopPicking = startPicking(canvas, camera, () => pickKeys, {
-        onPick: (key, at, when, count) => {
-          // A click is no drag; OrbitControls only says so after this, and the glide needs to know now.
-          dragging = false;
-          resumeGlide?.();
-          catchUp();
-          // A second click on a pod steps inside it (the concept's double click), as its Step inside does.
-          const double = isDouble(key, when, at, count);
-          const pod = double?.startsWith('pod:') ? double.slice('pod:'.length) : undefined;
-          const command =
-            pod !== undefined && canEnter(pod)
-              ? `kubectl exec -it ${pod} -- sh`
-              : key === undefined
-                ? undefined
-                : (roomCommands.get(key) ?? objectCommand(key));
-          if (command !== undefined) void runCommand(command, 'link');
+      const stopPicking = startPicking(
+        canvas,
+        camera,
+        () => pickKeys,
+        {
+          onPick: (key, at, when, count) => {
+            // A click is no drag; OrbitControls only says so after this, and the glide needs to know now.
+            dragging = false;
+            resumeGlide?.();
+            catchUp();
+            // A second click on a pod steps inside it (the concept's double click), as its Step inside does.
+            const double = isDouble(key, when, at, count);
+            const pod = double?.startsWith('pod:') ? double.slice('pod:'.length) : undefined;
+            const command =
+              pod !== undefined && canEnter(pod)
+                ? `kubectl exec -it ${pod} -- sh`
+                : key === undefined
+                  ? undefined
+                  : (roomCommands.get(key) ?? objectCommand(key));
+            if (command !== undefined) void runCommand(command, 'link');
+          },
+          onHover: (key) => {
+            hovered = key;
+            if (listed === undefined) link.focus(key);
+          },
         },
-        onHover: (key) => {
-          hovered = key;
-          if (listed === undefined) link.focus(key);
-        },
-      });
+        near,
+        homes,
+      );
       // The home view is fitted to the box. A resize (the window, or the terminal collapsing) refits it
       // only while the camera is home; a view the visitor or a glide chose keeps its place and just
       // takes the new shape.
@@ -985,13 +1030,16 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             roots.get(key) ??
             [...pickKeys].find(([, k]) => k === key)?.[0];
           if (!root) return undefined;
-          const point = new Box3().setFromObject(root).getCenter(new Vector3()).project(camera);
+          // What's drawn of it: not the light a lighthouse gives off.
+          const point = targetBox(root).getCenter(new Vector3()).project(camera);
           const box = canvas.getBoundingClientRect();
           return {
             x: box.left + ((point.x + 1) / 2) * box.width,
             y: box.top + ((1 - point.y) / 2) * box.height,
           };
         };
+        const pickAt = createPicker(camera, () => pickKeys, near, homes);
+        hook.pick = (x, y) => pickAt(x, y, canvas.getBoundingClientRect());
         hook.camera = () => {
           const offset = camera.position.clone().sub(controls.target);
           return {

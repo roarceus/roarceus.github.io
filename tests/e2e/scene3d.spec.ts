@@ -332,6 +332,20 @@ test.describe('3D scene loader @dashboard', () => {
     await expect(stage.locator('canvas')).toHaveCount(1);
   });
 
+  // Chromium can stop giving idle time when the window changes while the page loads: about 1 load in 100 then
+  // waited 6 s or more for its islands or 3D, until something else repainted (#309).
+  test('shows 3D on a phone whose browser never reports an idle moment', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.requestIdleCallback = (go, options) =>
+        options?.timeout === undefined
+          ? 0
+          : window.setTimeout(() => {
+              go({ didTimeout: true, timeRemaining: () => 0 });
+            }, options.timeout);
+    });
+    await drawn(page, { width: 375, height: 812 });
+  });
+
   // #189: a desk load that turns into a phone before 3D has drawn ends on 3D alone.
   for (const at of [0, 300, 800]) {
     test(`keeps 3D when the window becomes a phone ${String(at)} ms into the load`, async ({ page }) => {
@@ -467,6 +481,42 @@ test.describe('3D scene loader @dashboard', () => {
     const point = await page.evaluate((k) => window.__scene3d?.screen?.(k), key);
     if (!point) throw new Error(`${key} is not in the scene`);
     return point;
+  };
+  /**
+   * The spot nearest where `key` is drawn that a click picks it at, with nothing over the scene there (a phone's
+   * window): a part's middle can be behind a flag. The points `margin` around it pick it too, so a picture that
+   * slides a little as a card settles still has it under the pointer.
+   */
+  const spotOf = async (page: Page, key: string, margin = 6) => {
+    const middle = await screenOf(page, key);
+    const spot = await page.evaluate(
+      ({ x, y, want, margin: m }) => {
+        const picks = (px: number, py: number) =>
+          document.elementFromPoint(px, py)?.tagName === 'CANVAS' &&
+          window.__scene3d?.pick?.(px, py) === want;
+        // Nearest first, and the first that picks is the answer: each point is a raycast, and CI's software
+        // renderer took the whole grid past 30 s for the eleven keys of a test (#309).
+        const offsets: [number, number][] = [];
+        for (let dx = -200; dx <= 200; dx += 4)
+          for (let dy = -200; dy <= 200; dy += 4) offsets.push([dx, dy]);
+        offsets.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+        const around = [
+          [0, 0],
+          [-m, 0],
+          [m, 0],
+          [0, -m],
+          [0, m],
+        ];
+        for (const [dx, dy] of offsets) {
+          const [px, py] = [x + dx, y + dy];
+          if (around.every(([ax = 0, ay = 0]) => picks(px + ax, py + ay))) return { x: px, y: py };
+        }
+        return undefined;
+      },
+      { ...middle, want: key, margin },
+    );
+    if (!spot) throw new Error(`nowhere picks ${key}`);
+    return spot;
   };
   const cameraOf = async (page: Page) => {
     const camera = await page.evaluate(() => window.__scene3d?.camera?.());
@@ -621,7 +671,8 @@ test.describe('3D scene loader @dashboard', () => {
 
   test('shows a clicked control plane component in the details', async ({ page }) => {
     await drawn(page);
-    const etcd = await screenOf(page, 'component:etcd-control-plane');
+    // Its middle can be behind the CKAD flag, which picks within 12 pixels over it (#309).
+    const etcd = await spotOf(page, 'component:etcd-control-plane');
     await page.mouse.click(etcd.x, etcd.y);
     const details = page.getByRole('region', { name: 'Details' });
     await expect(
@@ -1210,6 +1261,143 @@ test.describe('3D scene loader @dashboard', () => {
     await expect(stage.locator('[data-scene-labels]')).toHaveCount(0);
   });
 
+  test.describe('the lighthouse island (#309)', () => {
+    /** The control plane's parts, the certificates, and the awards, as the object list has them. */
+    const smallKeys = (page: Page) =>
+      page
+        .getByRole('toolbar', { name: 'Scene objects' })
+        .locator('[data-object]')
+        .evaluateAll((els) =>
+          els
+            .map((el) => el.getAttribute('data-object') ?? '')
+            .filter((key) => /^(component|certificate|achievement):/.test(key)),
+        );
+    /** What selecting it selects: an award selects the island it's on. */
+    const selects = (key: string) => (key.startsWith('achievement:') ? expect.stringMatching(/^node:/) : key);
+    const selectedOf = async (page: Page) => (await sceneState(page))?.selected;
+
+    test('picks every part, certificate, and award where it is drawn at 1280x800', async ({ page }) => {
+      await drawn(page);
+      const keys = await smallKeys(page);
+      expect(keys.filter((key) => key.startsWith('component:'))).toHaveLength(4);
+      expect(keys.some((key) => key.startsWith('certificate:'))).toBe(true);
+      expect(keys.some((key) => key.startsWith('achievement:'))).toBe(true);
+      // A glide home and a search for each key: on CI's software renderer about 2 s each.
+      test.setTimeout(30_000 + keys.length * 5_000);
+      /** Home, with nothing selected, as Esc leaves it. */
+      const home = async () => {
+        await page.keyboard.press('Escape');
+        await expect.poll(() => selectedOf(page)).toBeUndefined();
+        await arrived(page);
+      };
+      for (const key of keys) {
+        await home();
+        const at = await spotOf(page, key);
+        await page.mouse.click(at.x, at.y);
+        await expect.poll(() => selectedOf(page), { message: key }).toEqual(selects(key));
+        // An award selects its island, and its flag turns orange with it, as a certificate's does.
+        if (key.startsWith('achievement:')) expect((await sceneState(page))?.award).toBe(key);
+      }
+      // The island's ground is the control plane node, as the concept has it. At home the parts' and flags' reach
+      // covers all but its rim; its name in the water selects it too.
+      await home();
+      const ground = await spotOf(page, 'node:control-plane', 2);
+      await page.mouse.click(ground.x, ground.y);
+      await expect.poll(() => selectedOf(page)).toBe('node:control-plane');
+    });
+
+    test("keeps the apiserver's name over the roof in the header's empty middle", async ({ page }) => {
+      const stage = await drawn(page);
+      const box = await stage.locator('[data-scene3d] canvas').boundingBox();
+      if (!box) throw new Error('no canvas');
+      const start = (await cameraOf(page)).distance;
+      const label = page.locator('[data-scene-labels] [data-label]').filter({ hasText: /^apiserver$/ });
+      const header = page.locator('[data-scene-header]');
+      // A little closer, so the roof brings the name up beside my intro, where the header is empty.
+      await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.45);
+      for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -120);
+      await expect.poll(async () => (await cameraOf(page)).distance).toBeLessThan(start);
+      await arrived(page);
+      await expect(label).toBeVisible();
+      // On its first spot, not down the tower, and off everything the header shows.
+      await expect(label).not.toHaveAttribute('data-moved');
+      const at = await label.boundingBox();
+      if (!at) throw new Error('no label');
+      const { bottom, covered } = await header.evaluate((el, name) => {
+        const shown = [...el.children].map((child) => child.getBoundingClientRect());
+        return {
+          bottom: el.getBoundingClientRect().bottom,
+          covered: shown.filter(
+            (rect) =>
+              rect.height > 0 &&
+              rect.left < name.x + name.width &&
+              name.x < rect.right &&
+              rect.top < name.y + name.height &&
+              name.y < rect.bottom,
+          ).length,
+        };
+      }, at);
+      expect(at.y).toBeLessThan(bottom);
+      expect(covered).toBe(0);
+      // Over the header's fade, which would dim it: neither takes the pointer, so both do for the check.
+      const topmost = await label.evaluate((el, name) => {
+        const fade = document.querySelector<HTMLElement>('[data-header-fade]');
+        if (!fade) return 'no fade';
+        fade.style.pointerEvents = 'auto';
+        (el as HTMLElement).style.pointerEvents = 'auto';
+        const found = document.elementFromPoint(name.x + name.width / 2, name.y + name.height / 2);
+        return found === el ? 'label' : found === fade ? 'fade' : found?.tagName;
+      }, at);
+      expect(topmost).toBe('label');
+    });
+
+    test('glides to the lighthouse island on a tap at 375x812, where every part and flag picks', async ({
+      page,
+    }) => {
+      const stage = await drawn(page, { width: 375, height: 812 });
+      const keys = (await smallKeys(page)).filter((key) => !key.startsWith('achievement:'));
+      // Two glides and two searches for each key.
+      test.setTimeout(30_000 + keys.length * 8_000);
+      const etcd = stage.locator('[data-label="component:etcd-control-plane"]');
+      // No room for the part names at home.
+      await expect(etcd).toBeHidden();
+      const home = (await cameraOf(page)).distance;
+      for (const key of keys) {
+        await page.keyboard.press('Escape');
+        await expect.poll(() => selectedOf(page)).toBeUndefined();
+        await arrived(page);
+        const ground = await spotOf(page, 'node:control-plane', 12);
+        await page.mouse.click(ground.x, ground.y);
+        await expect.poll(() => selectedOf(page)).toBe('node:control-plane');
+        await arrived(page);
+        expect((await cameraOf(page)).distance).toBeLessThan(home / 2);
+        await expect(etcd).toBeVisible();
+        // Its target sizes up close are measured in `targets.test.ts`.
+        const at = await spotOf(page, key);
+        await page.mouse.click(at.x, at.y);
+        await expect.poll(() => selectedOf(page), { message: key }).toBe(key);
+      }
+    });
+
+    for (const viewport of [
+      { width: 1280, height: 800 },
+      { width: 375, height: 812 },
+    ]) {
+      test(`reaches every part, certificate, and award from the object list at ${String(viewport.width)}`, async ({
+        page,
+      }) => {
+        const stage = await drawn(page, viewport);
+        const toolbar = stage.getByRole('toolbar', { name: 'Scene objects' });
+        for (const key of await smallKeys(page)) {
+          const button = toolbar.locator(`[data-object="${key}"]`);
+          await button.focus();
+          await button.press('Enter');
+          await expect.poll(() => selectedOf(page), { message: key }).toEqual(selects(key));
+        }
+      });
+    }
+  });
+
   test.describe('the pod room (#191)', () => {
     const roomOf = (page: Page) => page.evaluate(() => window.__scene3d?.room?.());
     /**
@@ -1350,10 +1538,10 @@ test.describe('3D scene loader @dashboard', () => {
       await run(page, 'exit');
       await expect.poll(() => roomOf(page)).toBeUndefined();
       // A control plane component is no project pod: it's described. (The first click moves the camera, so the
-      // second can land beside it.)
+      // second can land beside it.) Its middle can be behind the CKAD flag, which picks over it (#309).
       await page.keyboard.press('Escape');
       await arrived(page);
-      const etcd = await screenOf(page, 'component:etcd-control-plane');
+      const etcd = await spotOf(page, 'component:etcd-control-plane');
       await page.mouse.dblclick(etcd.x, etcd.y);
       await expect(echo(page, 'kubectl describe pod etcd-control-plane -n kube-system')).not.toHaveCount(0);
       expect(await roomOf(page)).toBeUndefined();

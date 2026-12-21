@@ -1,7 +1,7 @@
-import { Mesh, Raycaster, Vector2 } from 'three';
+import { Box3, Mesh, Raycaster, Vector2, Vector3 } from 'three';
 
 import type { SceneObjects } from './build';
-import type { Camera, Object3D } from 'three';
+import type { BufferGeometry, Camera, Object3D } from 'three';
 
 /**
  * Picking (design doc stage-4 §6): a pointer up close to its pointer down is a click, and the object
@@ -11,6 +11,18 @@ import type { Camera, Object3D } from 'three';
 
 /** How far a pointer may move between down and up and still count as a click, in CSS pixels. */
 const CLICK_SLOP = 5;
+/**
+ * How far off what's drawn a small thing still picks, in CSS pixels, when nothing is under the pointer (#309): with
+ * it, a part or a flag a few pixels across on a phone gets a 44 pixel target, which grows and shrinks with nothing.
+ * On the desk at home it covers most of the lighthouse island's ground; its name in the water selects it too.
+ */
+const REACH = 24;
+/**
+ * A flag stands in front of the parts and the islands' scenery, and is thinner than any of them: within this many
+ * pixels of one, it picks over what's drawn behind it (a pod still wins, being a target of its own).
+ */
+const FLAG_REACH = 12;
+const isFlag = (key: string) => key.startsWith('certificate:') || key.startsWith('achievement:');
 
 /** What picking needs from the canvas: events, its box, and its cursor. */
 export interface PickSurface extends EventTarget {
@@ -34,11 +46,13 @@ interface Handlers {
   onHover: (key: string | undefined) => void;
 }
 
-type Pickable = Pick<SceneObjects, 'nodes' | 'components' | 'pods' | 'markers'>;
+type Pickable = Pick<SceneObjects, 'nodes' | 'components' | 'pods' | 'markers'> &
+  Partial<Pick<SceneObjects, 'controlPlaneGround'>>;
 
 /** Every pickable root with its key. */
 export function pickable(objects: Pickable): Map<Object3D, string> {
   const keys = new Map<Object3D, string>();
+  if (objects.controlPlaneGround) keys.set(objects.controlPlaneGround, 'node:control-plane');
   for (const [name, group] of objects.nodes) keys.set(group, `node:${name}`);
   for (const [name, mesh] of objects.components) keys.set(mesh, `component:${name}`);
   for (const [slug, mesh] of objects.pods) keys.set(mesh, `pod:${slug}`);
@@ -64,29 +78,126 @@ function keyOf(keys: ReadonlyMap<Object3D, string>, object: Object3D): string | 
   return undefined;
 }
 
-/** Starts picking on `surface`; returns a function that stops it. */
-export function startPicking(
-  surface: PickSurface,
+/** The small things that pick from around them: the control plane's parts and the flags. */
+/** The lighthouse island's ground, under each of its parts and certificates: it takes their taps while it's small. */
+export function homesOf(
+  objects: Pick<SceneObjects, 'components' | 'markers' | 'controlPlaneGround'>,
+): Map<string, Object3D> {
+  const keys = [
+    ...[...objects.components.keys()].map((name) => `component:${name}`),
+    ...[...objects.markers.keys()].filter((key) => key.startsWith('certificate:')),
+  ];
+  return new Map(keys.map((key) => [key, objects.controlPlaneGround]));
+}
+
+export function reachable(objects: Pick<SceneObjects, 'components' | 'markers'>): Map<Object3D, string> {
+  return new Map([
+    ...[...objects.components].map(([name, mesh]): [Object3D, string] => [mesh, `component:${name}`]),
+    ...[...objects.markers].map(([key, mesh]): [Object3D, string] => [mesh, key]),
+  ]);
+}
+
+/** Where `object` is drawn, in the scene: its meshes, but not the light it gives off (the beam, a halo). */
+export function targetBox(object: Object3D): Box3 {
+  const box = new Box3();
+  object.updateWorldMatrix(true, false);
+  const add = (part: Object3D) => {
+    if (part.userData.decor === true) return;
+    // One mesh at a time: `expandByObject` would take in its children, the beam too.
+    if (part instanceof Mesh) {
+      const geometry = part.geometry as BufferGeometry;
+      if (!geometry.boundingBox) geometry.computeBoundingBox();
+      if (geometry.boundingBox) box.union(OWN.copy(geometry.boundingBox).applyMatrix4(part.matrixWorld));
+    }
+    for (const child of part.children) add(child);
+  };
+  add(object);
+  return box;
+}
+
+/**
+ * Where the camera looks when `key` is selected: an island's middle at the water, or the middle of what's drawn for
+ * anything else (#309: the lighthouse is 18.6 tall, and the lighthouse island's ground is in its group, at its middle).
+ */
+export function focusAt(object: Object3D, key: string): Vector3 {
+  if (key.startsWith('node:') && !(object instanceof Mesh)) return object.getWorldPosition(new Vector3());
+  const box = targetBox(object);
+  return box.isEmpty() ? object.getWorldPosition(new Vector3()) : box.getCenter(new Vector3());
+}
+
+const CORNER = new Vector3();
+const OWN = new Box3();
+/**
+ * An island drawn narrower than this, in CSS pixels, takes every tap on what stands on it (#309): on a phone at home
+ * the lighthouse island is 94 pixels wide, and a tap on it glides the camera in, where its parts pick as themselves.
+ */
+const ISLAND_FIRST = 150;
+
+/** Where `object` is drawn on a page `width` by `height`, as a box, or undefined when nothing of it is. */
+function onScreen(object: Object3D, camera: Camera, width: number, height: number) {
+  const { min, max } = targetBox(object);
+  if (min.x > max.x) return undefined;
+  let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (let i = 0; i < 8; i++) {
+    CORNER.set(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z).project(camera);
+    const [px, py] = [((CORNER.x + 1) / 2) * width, ((1 - CORNER.y) / 2) * height];
+    [left, right, top, bottom] = [
+      Math.min(left, px),
+      Math.max(right, px),
+      Math.min(top, py),
+      Math.max(bottom, py),
+    ];
+  }
+  return { left, right, top, bottom };
+}
+
+/**
+ * What's under a point of the page: the first object drawn there, but an island only when no small thing is within
+ * `REACH` of it (the nearest one wins).
+ */
+export function createPicker(
   camera: Camera,
   /** The pickable roots that show now, with their keys: the cluster's, or inside a pod the room's. */
   targets: () => ReadonlyMap<Object3D, string>,
-  { onPick, onHover }: Handlers,
-): () => void {
+  /** The small things among them, which pick from around them too. */
+  near: () => ReadonlyMap<Object3D, string> = () => new Map(),
+  /** The island ground each small thing stands on, by key, which takes its taps while it's small. */
+  homes: () => ReadonlyMap<string, Object3D> = () => new Map(),
+): (
+  clientX: number,
+  clientY: number,
+  box: Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>,
+) => string | undefined {
   const raycaster = new Raycaster();
   const ndc = new Vector2();
-  /** The pointers down now, by id: more than one is a gesture. */
-  const active = new Set<number>();
-  let down: { id: number; x: number; y: number } | undefined;
-  let hovered: string | undefined;
   let cached: { keys: ReadonlyMap<Object3D, string> | undefined; roots: Object3D[] } = {
     keys: undefined,
     roots: [],
   };
-
-  const keyAt = ({ clientX, clientY }: PointerLike): string | undefined => {
-    const box = surface.getBoundingClientRect();
+  /** The nearest small thing within reach of a point `x`, `y` in the box, and how far off it is. */
+  const nearest = (
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    flags = false,
+  ): string | undefined => {
+    let best: { key: string; off: number } | undefined;
+    const reach = flags ? FLAG_REACH : REACH;
+    for (const [object, key] of near()) {
+      if (!object.visible || (flags && !isFlag(key))) continue;
+      const drawn = onScreen(object, camera, width, height);
+      if (!drawn) continue;
+      const { left, right, top, bottom } = drawn;
+      const off = Math.hypot(Math.max(0, left - x, x - right), Math.max(0, top - y, y - bottom));
+      if (off <= reach && (!best || off < best.off)) best = { key, off };
+    }
+    return best?.key;
+  };
+  return (clientX, clientY, box) => {
     if (box.width === 0 || box.height === 0) return undefined;
-    ndc.set(((clientX - box.left) / box.width) * 2 - 1, -((clientY - box.top) / box.height) * 2 + 1);
+    const [x, y] = [clientX - box.left, clientY - box.top];
+    ndc.set((x / box.width) * 2 - 1, -(y / box.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
     // Meshes only: edges and lines have a wide hit threshold and would steal picks from what's behind.
     const keys = targets();
@@ -101,8 +212,35 @@ export function startPicking(
         return key === undefined || (key.startsWith('pod:') && !object.visible) ? [] : key;
       });
     // An island's crane, trees, and hut are thin: what shows behind them is what the visitor meant (#307).
-    return hits.find((key) => !key.startsWith('node:')) ?? hits[0];
+    const drawn = hits.find((key) => !key.startsWith('node:'));
+    const flag = drawn?.startsWith('pod:') ? undefined : nearest(x, y, box.width, box.height, true);
+    const found = flag ?? drawn ?? nearest(x, y, box.width, box.height) ?? hits[0];
+    // A small island takes the taps on what stands on it.
+    const home = found === undefined ? undefined : homes().get(found);
+    const island = home && onScreen(home, camera, box.width, box.height);
+    return home && island && island.right - island.left < ISLAND_FIRST ? (keyOf(keys, home) ?? found) : found;
   };
+}
+
+/** Starts picking on `surface`; returns a function that stops it. */
+export function startPicking(
+  surface: PickSurface,
+  camera: Camera,
+  /** The pickable roots that show now, with their keys: the cluster's, or inside a pod the room's. */
+  targets: () => ReadonlyMap<Object3D, string>,
+  { onPick, onHover }: Handlers,
+  /** The small things among them, which pick from around them too (#309). */
+  near?: () => ReadonlyMap<Object3D, string>,
+  /** The island each small thing stands on, which takes its taps while it's small. */
+  homes?: () => ReadonlyMap<string, Object3D>,
+): () => void {
+  const at = createPicker(camera, targets, near, homes);
+  /** The pointers down now, by id: more than one is a gesture. */
+  const active = new Set<number>();
+  let down: { id: number; x: number; y: number } | undefined;
+  let hovered: string | undefined;
+  const keyAt = ({ clientX, clientY }: PointerLike): string | undefined =>
+    at(clientX, clientY, surface.getBoundingClientRect());
 
   const hover = (key: string | undefined) => {
     surface.style.cursor = key === undefined ? '' : 'pointer';

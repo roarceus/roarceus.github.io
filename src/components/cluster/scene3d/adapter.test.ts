@@ -11,7 +11,7 @@ import {
 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { Selection } from '@/lib/commands/types';
+import type { PanelTarget, Selection } from '@/lib/commands/types';
 import type { PodPhase } from '@/lib/content/cluster';
 import { emptyGame, type GameState } from '@/lib/game/overlay';
 import { HOP_MS } from '@/lib/scene/crane';
@@ -80,7 +80,10 @@ function fakeScene() {
       ['web', pod()],
       ['cli', pod()],
     ]),
-    markers: new Map([['certificate:cka', new Mesh(box, glow)]]),
+    markers: new Map([
+      ['certificate:cka', new Mesh(box, glow)],
+      ['achievement:star', new Mesh(box, glow)],
+    ]),
   };
   return { objects, smoke, shaft, materials: { platform, faded, running, podEdge, glow } };
 }
@@ -108,6 +111,7 @@ function setup(change?: (objects: Parameters<typeof connectScene>[0]) => void) {
   const selection = atom<Selection | undefined>(undefined);
   const filter = atom<{ skill: string } | undefined>(undefined);
   const game = atom<GameState>(emptyGame());
+  const panel = atom<{ target: PanelTarget } | undefined>(undefined);
   const invalidate = vi.fn();
   // One material per phase, as the scene's shared pod materials.
   const phases = new Map<PodPhase, MeshStandardMaterial>();
@@ -120,7 +124,7 @@ function setup(change?: (objects: Parameters<typeof connectScene>[0]) => void) {
     return found;
   });
   const link = connectScene(objects, {
-    stores: { selection, filter, game },
+    stores: { selection, filter, game, panel },
     podSizes: new Map(),
     podMaterial,
     palette: {
@@ -158,6 +162,7 @@ function setup(change?: (objects: Parameters<typeof connectScene>[0]) => void) {
     materials,
     smoke,
     shaft,
+    panel,
     selection,
     filter,
     game,
@@ -182,6 +187,38 @@ describe('connectScene selection', () => {
       lifting: [],
       barges: [],
     });
+  });
+
+  it('outlines the lighthouse island when the control plane node is selected (#309)', () => {
+    const lighthouse = new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: EDGE_SELECTED }));
+    lighthouse.visible = false;
+    const { selection } = setup((objects) => {
+      objects.outlines.set('control-plane', lighthouse);
+    });
+    selection.set({ kind: 'node', name: 'control-plane' });
+    expect(lighthouse.visible).toBe(true);
+    selection.set(undefined);
+    expect(lighthouse.visible).toBe(false);
+  });
+
+  it('fills a selected part colored per vertex all orange, its arrow too, and brightens it on focus (#309)', () => {
+    const painted = new MeshStandardMaterial({ vertexColors: true });
+    const part = new Mesh(new BoxGeometry(1, 1, 1), painted);
+    const arrow = new Mesh(new BoxGeometry(1, 1, 1), painted);
+    part.add(arrow);
+    const { selection, link } = setup((objects) => {
+      objects.components.set('kube-scheduler', part);
+    });
+    selection.set({ kind: 'component', name: 'kube-scheduler' });
+    const selected = bodyOf(part);
+    expect([selected.vertexColors, hex(selected.color)]).toEqual([false, COMPONENT_SELECTED]);
+    expect(arrow.material).toBe(selected);
+    selection.set(undefined);
+    expect([part.material, arrow.material]).toEqual([painted, painted]);
+    link.focus('component:kube-scheduler');
+    expect(bodyOf(part).vertexColors).toBe(true);
+    expect(bodyOf(part).color.r).toBeGreaterThan(1);
+    expect(arrow.material).toBe(part.material);
   });
 
   it('outlines a selected node, past or not, and leaves its ground as it is (#307)', () => {
@@ -221,6 +258,23 @@ describe('connectScene selection', () => {
     selection.set({ kind: 'certificate', name: 'cka' });
     expect(bodyOf(mesh('components', 'etcd'))).toBe(materials.glow);
     expect(hex(bodyOf(mesh('markers', 'certificate:cka')).color)).toBe(COMPONENT_SELECTED);
+  });
+
+  it("fills an award's flag orange while the details show it, its island selected (#309)", () => {
+    const { selection, panel, mesh, materials, outlined, link } = setup();
+    // `describe achievement star` shows the award and selects the island where I earned it.
+    panel.set({ target: { kind: 'achievement', name: 'star' } });
+    selection.set({ kind: 'node', name: 'acme' });
+    expect(hex(bodyOf(mesh('markers', 'achievement:star')).color)).toBe(COMPONENT_SELECTED);
+    expect(outlined('acme')).toBe(EDGE_SELECTED);
+    expect(link.state().award).toBe('achievement:star');
+    // Another view of the same island: the flag is gold again.
+    panel.set({ target: { kind: 'node', name: 'acme' } });
+    expect(bodyOf(mesh('markers', 'achievement:star'))).toBe(materials.glow);
+    // Nothing selected (Esc): neither.
+    panel.set({ target: { kind: 'achievement', name: 'star' } });
+    selection.set(undefined);
+    expect(bodyOf(mesh('markers', 'achievement:star'))).toBe(materials.glow);
   });
 
   it('highlights nothing for home, contact, or an unknown name', () => {
@@ -648,6 +702,7 @@ function harbor() {
       pier: { angle: 0.95, at: [0, 0, 0], length: 7 },
       barge: undefined,
       crane: { at: [-7.6, 0, -3.23], angle: 0 },
+      trees: [],
     });
     objects.cranes.set('acme', crane);
     objects.barges.set(

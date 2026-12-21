@@ -66,35 +66,48 @@ const LEGEND = [
     </button>
   </div>
 
-  <!-- The 3D scene mounts in this slot under the map (stage-4 Task 6, scene3d/load.ts). -->
-  <div
-    data-scene-slot
-    class="relative min-h-0 flex-1 desk:col-start-1 desk:row-span-2 desk:row-start-1 desk:grid desk:grid-rows-subgrid"
-  >
+  <!-- One box for the scene and the maps off the desk; on desk both are items of the section's own grid. -->
+  <div class="relative min-h-0 flex-1 desk:contents">
+    <!-- The 3D scene mounts in this slot under the map (stage-4 Task 6, scene3d/load.ts). -->
+    <div
+      data-scene-slot
+      class="absolute inset-0 desk:relative desk:col-start-1 desk:row-span-2 desk:row-start-1 desk:min-h-0"
+    ></div>
     <!--
-      The maps' own box, the room above the terminal on desk. Placed in the subgrid by themselves, WebKit gave
-      them half the window whenever they were laid out again (#322). It lies over the 3D canvas, so only a map
-      in it takes the pointer.
+      The maps' own box, the room above the terminal on desk. It lies over the 3D canvas, so only a map or the
+      notice in it takes the pointer. WebKit gives an item of a subgrid half the window when that grid gains or
+      loses a child (#322, #309), so never add, remove, or hide a child of the section while the page runs.
     -->
     <div class="pointer-events-none absolute inset-0 desk:relative desk:col-start-1 desk:row-start-1 desk:min-h-0">
       <ClusterMap snapshot={snapshot} arrangement="wide" />
       <ClusterMap snapshot={snapshot} arrangement="upright" />
-    </div>
-    <!--
-      Shown when the 3D scene falls back to the map (stage-4 design doc §10); scene3d/load.ts fills it.
-      Silent itself: the terminal's live region announces it once. Under the crumbs and the filter line.
-    -->
-    <div
-      data-scene-notice
-      hidden
-      class="absolute top-16 left-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-border bg-surface-1 px-3 py-2 font-mono text-sm text-text"
-    >
-      <p data-scene-notice-text></p>
-      <button type="button" data-scene-retry class={button('secondary')}>
-        Try 3D again
-      </button>
+      <!--
+        Shown when the 3D scene falls back to the map (stage-4 design doc §10); scene3d/load.ts fills it.
+        Silent itself: the terminal's live region announces it once. Under the crumbs and the filter line.
+      -->
+      <div
+        data-scene-notice
+        hidden
+        class="pointer-events-auto absolute top-16 left-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-border bg-surface-1 px-3 py-2 font-mono text-sm text-text"
+      >
+        <p data-scene-notice-text></p>
+        <button type="button" data-scene-retry class={button('secondary')}>
+          Try 3D again
+        </button>
+      </div>
     </div>
   </div>
+
+  <!--
+    The dark fade behind the header on desk (SceneHeader, #305), 56px past it. Over the scene and the maps, and under
+    the scene's labels, so a name beside the header's text stays readable (#309). It holds its middle stop to 65% (the
+    concept: 55%), so my role keeps 4.5:1 even over a white scene.
+  -->
+  <div
+    aria-hidden="true"
+    data-header-fade
+    class="pointer-events-none absolute inset-x-0 top-0 z-1 hidden h-[calc(var(--header,7rem)+3.5rem)] bg-linear-to-b from-bg/94 via-bg/72 via-65% to-transparent desk:block print:hidden"
+  ></div>
 
   <!-- On the one-screen layout the legend floats over the scene, above the terminal, on the concept's dark box. -->
   <ul

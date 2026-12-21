@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest';
 import type { PodPhase } from '@/lib/content/cluster';
 import type { SceneLayout } from '@/lib/scene/layout';
 
-import { buildScene, pickTier } from './build';
+import { buildScene, pickTier, type SceneObjects } from './build';
 import { TOKENS } from './palette';
 import { pickable } from './pick';
 
@@ -41,6 +41,7 @@ const layout: SceneLayout = {
       pier: { angle: -0.9, at: [4, 0, 4], length: 7 },
       barge: { angle: 0.5, at: [30, 0, 4], slots: [], inReach: false },
       crane: { at: [4.6, 0, -1.4], angle: 0 },
+      trees: [{ at: [8, 2.3, 4], size: 1 }],
     },
     {
       name: 'oldco',
@@ -53,17 +54,24 @@ const layout: SceneLayout = {
       pier: undefined,
       barge: undefined,
       crane: undefined,
+      trees: [],
     },
   ],
+  // Out of the islands' way: the lighthouse island is 13.8 across.
   controlPlane: {
-    position: [0, 0, 0],
-    radius: 4.8,
-    kubelet: [-3.5, 0.6, -2],
+    position: [-40, 0, 0],
+    radius: 10,
+    kubelet: [-45, 5.3, -6.5],
     components: [
-      { name: 'kube-apiserver-control-plane', position: [0, 1.55, 0], shape: 'prism' },
-      { name: 'etcd-control-plane', position: [-2.4, 1, -1.3], shape: 'cylinder' },
-      { name: 'kube-scheduler-control-plane', position: [2.4, 1.3, -1.3], shape: 'octahedron' },
-      { name: 'kube-controller-manager-control-plane', position: [0, 1, 2.5], shape: 'torus' },
+      { name: 'kube-apiserver-control-plane', position: [-40, 2.25, -1.6], height: 18.6, shape: 'prism' },
+      { name: 'etcd-control-plane', position: [-46, 2.25, 1.2], height: 5.2, shape: 'cylinder' },
+      { name: 'kube-scheduler-control-plane', position: [-34, 2.25, 1.2], height: 6.6, shape: 'octahedron' },
+      {
+        name: 'kube-controller-manager-control-plane',
+        position: [-40, 2.25, 6],
+        height: 4.6,
+        shape: 'torus',
+      },
     ],
   },
   pods: [
@@ -77,8 +85,8 @@ const layout: SceneLayout = {
   ship: [0, 0, 0],
   docks: {},
   markers: [
-    { kind: 'certificate', id: 'cka', position: [3.3, 1.05, 2.2], node: undefined },
-    { kind: 'achievement', id: 'award', position: [6, 0.8, 2], node: 'acme' },
+    { kind: 'certificate', id: 'cka', position: [-33.8, 2.25, 5.6], node: undefined, raised: 0.56 },
+    { kind: 'achievement', id: 'award', position: [6, 2, 2], node: 'acme', raised: 1 },
   ],
   labels: [],
 };
@@ -157,9 +165,93 @@ describe('buildScene', () => {
   });
 
   it('stands the control plane on the water, its deck under its parts (#306)', () => {
-    const { controlPlane } = buildScene(layout, 'high', palette);
-    const deck = new Box3().setFromObject(controlPlane.children[0] as Mesh);
-    expect([deck.min.y, deck.max.y]).toEqual([expect.closeTo(0), expect.closeTo(2.2)]);
+    const { controlPlane, components } = buildScene(layout, 'high', palette);
+    const ground = controlPlane.children[0] as Mesh;
+    expect(new Box3().setFromObject(ground).min.y).toBeLessThan(0);
+    // The yard's top is the deck the parts stand on.
+    const position = ground.geometry.getAttribute('position');
+    const color = ground.geometry.getAttribute('color');
+    let yard = -Infinity;
+    for (let i = 0; i < position.count; i++) {
+      if (new Color(color.getX(i), color.getY(i), color.getZ(i)).getHex() === hex(palette.lighthouseYard)) {
+        yard = Math.max(yard, position.getY(i));
+      }
+    }
+    expect(yard).toBeCloseTo(2.28);
+    for (const part of components.values()) expect(part.position.y).toBe(2.25);
+  });
+
+  /** The colors of a mesh's vertices, as hex. */
+  const paints = (mesh: Mesh | undefined) => {
+    const found = new Set<number>();
+    const color = mesh?.geometry.getAttribute('color');
+    if (!color) return found;
+    for (let i = 0; i < color.count; i++)
+      found.add(new Color(color.getX(i), color.getY(i), color.getZ(i)).getHex());
+    return found;
+  };
+
+  it('paints the lighthouse in cream and teal stripes, never red (#309)', () => {
+    const { components } = buildScene(layout, 'high', palette);
+    const tower = paints(components.get('kube-apiserver-control-plane'));
+    expect(tower.has(hex(palette.lighthouseCream))).toBe(true);
+    expect(tower.has(hex(palette.lighthouseTeal))).toBe(true);
+    for (const red of [palette.failed, palette.buoy]) expect(tower.has(hex(red))).toBe(false);
+    // The teal of the tanks is the old parts' color (#307).
+    expect(paints(components.get('etcd-control-plane')).has(hex(palette.component))).toBe(true);
+  });
+
+  /** How far the beam, the ring, and the arrow are turned. */
+  const turned = (objects: SceneObjects) => {
+    const angle = (name: string, axis: 'y' | 'z') => objects.scene.getObjectByName(name)?.rotation[axis];
+    return { beam: angle('beam', 'y'), ring: angle('ring', 'z'), arrow: angle('arrow', 'y') };
+  };
+
+  it("turns the lighthouse's beam and the controller manager's ring as idle motion, and stops them at rest", () => {
+    const objects = buildScene(layout, 'high', palette);
+    const before = turned(objects);
+    objects.ambient(1);
+    const after = turned(objects);
+    expect(after.beam).not.toBeCloseTo(before.beam ?? 0);
+    expect(after.ring).toBeDefined();
+    expect(after.ring).not.toBeCloseTo(before.ring ?? 0);
+    objects.ambient(0);
+    expect(turned(objects)).toEqual(after);
+    // None casts a shadow (#307: idle motion never moves one).
+    for (const name of ['beam', 'ring', 'arrow']) {
+      const casting: string[] = [];
+      objects.scene.getObjectByName(name)?.traverse((o) => {
+        if (o.castShadow) casting.push(o.type);
+      });
+      expect(casting).toEqual([]);
+    }
+  });
+
+  it("spins the scheduler's arrow once around, and back where it pointed (#309)", () => {
+    const objects = buildScene(layout, 'high', palette);
+    const start = turned(objects).arrow ?? 0;
+    objects.spinScheduler(0.5);
+    expect(turned(objects).arrow).toBeCloseTo(start + Math.PI);
+    objects.spinScheduler(1);
+    expect(turned(objects).arrow).toBeCloseTo(start);
+    objects.ambient(1);
+    expect(turned(objects).arrow).toBeCloseTo(start);
+  });
+
+  it('flies a flag at the top of its pole, or at 0.56 of it while in progress (#309)', () => {
+    const { markers } = buildScene(layout, 'high', palette);
+    /** The pennant's tip: its point furthest out from the pole, halfway up it. */
+    const tip = (key: string) => {
+      const position = markers.get(key)?.geometry.getAttribute('position');
+      let at = { x: -Infinity, y: 0 };
+      for (let i = 0; i < (position?.count ?? 0); i++) {
+        const x = position?.getX(i) ?? 0;
+        if (x > at.x) at = { x, y: position?.getY(i) ?? 0 };
+      }
+      return at.y;
+    };
+    expect(tip('achievement:award')).toBeCloseTo(5.4 - 1.2 + 0.55);
+    expect(tip('certificate:cka')).toBeCloseTo(5.4 * 0.56 - 1.2 + 0.55);
   });
 
   it('gives its node when any part of an island is picked, its crane too (#307)', () => {
@@ -205,10 +297,13 @@ describe('buildScene', () => {
     objects.beat('acme');
     objects.rest();
     expect(halo?.scale.x).toBeCloseTo(rest);
-    // The control plane's kubelet has no light until its island is drawn.
-    expect(() => {
-      objects.beat(undefined);
-    }).not.toThrow();
+    // The control plane's own hut (#309).
+    const own = all(objects.controlPlane, (o): o is Sprite => o instanceof Sprite).find(
+      (sprite) => sprite.position.distanceTo(new Vector3(-5, 5.3, -6.5)) < 0.01,
+    );
+    const resting = own?.scale.x ?? 0;
+    objects.beat(undefined);
+    expect(own?.scale.x).toBeGreaterThan(resting);
   });
 
   it('swaps the harbor for a plain floor inside a pod, and back (#307)', () => {
@@ -274,16 +369,25 @@ describe('buildScene', () => {
     expect(links).toHaveLength(1);
   });
 
-  it('gives the control plane a kubelet like the nodes have', () => {
-    const { scene } = buildScene(layout, 'high', palette);
-    const kubelets = all(scene, (o): o is Mesh => 'isMesh' in o).filter(
-      (mesh) => standard(mesh).color.getHex() === hex(palette.kubelet),
-    );
-    expect(kubelets).toHaveLength(1);
-    const own = kubelets.find(
-      (mesh) => mesh.getWorldPosition(new Vector3()).distanceTo(new Vector3(-3.5, 0.6, -2)) < 0.01,
-    );
-    expect(own).toBeDefined();
+  it("picks the lighthouse island's ground as the control plane node, and its parts as themselves (#309)", () => {
+    const objects = buildScene(layout, 'high', palette);
+    const keys = pickable(objects);
+    objects.scene.updateMatrixWorld(true);
+    const under = (x: number, z: number) => {
+      const ray = new Raycaster(new Vector3(x - 40, 50, z), new Vector3(0, -1, 0));
+      ray.camera = new PerspectiveCamera();
+      const hit = ray.intersectObjects([...keys.keys()], true).find(({ object }) => object instanceof Mesh);
+      for (let object = hit?.object ?? null; object; object = object.parent) {
+        const key = keys.get(object);
+        if (key !== undefined) return key;
+      }
+      return undefined;
+    };
+    expect(under(3, -6)).toBe('node:control-plane');
+    expect(under(0, -1.6)).toBe('component:kube-apiserver-control-plane');
+    expect(under(6, 1.2)).toBe('component:kube-scheduler-control-plane');
+    expect(under(-6, 1.2)).toBe('component:etcd-control-plane');
+    expect(objects.outlines.has('control-plane')).toBe(true);
   });
 
   it('shares geometries and materials between objects of the same kind', () => {
@@ -312,7 +416,8 @@ describe('buildScene', () => {
     expect(Math.min(...xs)).toBeLessThanOrEqual(-18 - 2.6 * 1.45);
     // The barge too, though it only shows once something waits on it.
     expect(Math.max(...xs)).toBeGreaterThanOrEqual(30 + 8.5 * Math.cos(0.5));
-    expect(Math.max(...extent.map(([, y]) => y))).toBeGreaterThanOrEqual(3.2);
+    // The lighthouse's top (#309).
+    expect(Math.max(...extent.map(([, y]) => y))).toBeGreaterThanOrEqual(2.25 + 18.6);
   });
 
   it("doesn't make room for a barge beside its crane: the islands stay as big (#308)", () => {

@@ -340,7 +340,10 @@ Full table: [ADR 0005](adr/0005-3d-cluster-one-screen.md) §5. Every kind of con
 view in the panel, and a real command.
 - **Cluster** = Sohan's career. Name: `sohan-cluster`. The **control plane** (apiserver, etcd, scheduler,
   controller-manager, and a kubelet that runs them) sits in the middle and animates real request flows. In the terminal they are the
-  kubeadm static pods in `kube-system` (`etcd-control-plane` and so on; short names work too).
+  kubeadm static pods in `kube-system` (`etcd-control-plane` and so on; short names work too). In 3D it is the
+  lighthouse island (#309): the apiserver is the lighthouse, cream and teal, whose beam turns; etcd is the tanks; the
+  scheduler is a mast whose arrow spins once when a route passes it; the controller manager is a turning ring; and its
+  kubelet is the hut. The island is the `control-plane` node: `describe node control-plane` selects it.
 - **Nodes** = organizations/eras, drawn as islands at dusk ([ADR 0014](adr/0014-the-harbor-is-the-design.md)): `capgemini`, `northeastern`, `mastercontrol`
   (labels: `role=work|education|teaching`). A node is declared by the `node` field of an experience or
   education entry. Older eras (`mumbai` for the Bachelor's, `sparks-foundation` for the 2020 internship) set
@@ -356,10 +359,11 @@ view in the panel, and a real command.
   stack), a Secret (the project write-up, base64 until decoded), a Service (links as ports), and Events
   (dates and related updates).
 - **Skills** = labels: `get pods -l skill=<name>` lights up every pod that used it.
-- **Certifications** = badges on the control plane, like cert-manager certificates.
+- **Certifications** = gold flags on the lighthouse island, like cert-manager certificates; one still in progress flies
+  at about half the pole.
 - **Namespaces** = a real cluster's five; only `projects` and `kube-system` hold pods
   ([ADR 0012](adr/0012-self-heal-and-namespace-corner.md)).
-- Real achievements = `achievements` resource, shown as markers on their node. Game unlocks = **badges**
+- Real achievements = `achievements` resource, shown as gold flags on their node's rim. Game unlocks = **badges**
   (different word on purpose).
 
 ### Commands
@@ -769,6 +773,8 @@ effects (off by default).
 
 ## Changelog
 
+- **2026-12-20** (Stage 8 Task 7, #309): the control plane is the lighthouse island, certificates and awards are gold
+  flags, and the island is the `control-plane` node. Changed the mapping in section 7.
 - **2026-12-16** (Stage 8 Task 2, #304): the scene fills the desk screen, and the details and the terminal output
   float over it and start folded. Changed the layouts in section 4 and the terminal behavior in section 7.
 - **2026-12-16**: Stage 8 ships `0.9.0`, not `1.0.0`. A new Stage 9 (1.0.0 readiness, no new features) ships `1.0.0`,

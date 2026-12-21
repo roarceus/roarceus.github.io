@@ -5,7 +5,7 @@ import { formatYearMonth } from '@/lib/utils/dates';
 import { noResources } from '@/lib/utils/kubectl';
 
 import { countOrNone, newestFirst } from './format';
-import { findComponent, KUBE_SYSTEM } from './kube-system';
+import { COMPONENTS, CONTROL_PLANE, findComponent, KUBE_SYSTEM } from './kube-system';
 import { nodeRoles } from './roles';
 import { selectorRun } from './top';
 
@@ -167,6 +167,22 @@ const span = (start: string, end: string) =>
   `${formatYearMonth(start)} - ${end === 'present' ? 'now' : formatYearMonth(end)}`;
 
 function nodeView(snapshot: ClusterSnapshot, name: string): PanelView | undefined {
+  // The lighthouse island (#309): its parts are the pods on it, and always run.
+  if (name === CONTROL_PLANE) {
+    return {
+      kind: 'node',
+      name,
+      run: `kubectl describe node ${name}`,
+      title: 'Control plane',
+      kv: [
+        { key: 'Labels', value: `role=${CONTROL_PLANE}` },
+        { key: 'Pods', value: String(COMPONENTS.length) },
+      ],
+      entries: [],
+      awards: [],
+      pods: COMPONENTS.map(({ name: slug }) => ({ slug, phase: 'Running' as const })),
+    };
+  }
   const node = snapshot.nodes.find((n) => n.name === name);
   if (!node) return undefined;
   const entries = [

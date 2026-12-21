@@ -28,9 +28,13 @@ const node = (more: Partial<SceneLayout['nodes'][number]> = {}): SceneLayout['no
   pier: { angle: 0.95, at: [0, 0, 0], length: REACH.pierTo(R) - REACH.pierFrom(R) },
   barge: undefined,
   crane: { at: [12.4, 0, 6.77], angle: 0 },
+  trees: [
+    { at: [11, 0, 14], size: 1.2 },
+    { at: [27, 0, 3], size: 0.9 },
+  ],
   ...more,
 });
-const past = () => node({ cordoned: true, pier: undefined, crane: undefined });
+const past = () => node({ cordoned: true, pier: undefined, crane: undefined, trees: [] });
 
 function build(which = node(), shadows = true) {
   const owned = new Set<{ dispose: () => void }>();
@@ -121,16 +125,13 @@ describe('islandKit', () => {
     expect(marks(2)).toBe(2 * marks(1));
   });
 
-  it('keeps the trees off the pier and the hut', () => {
-    const trees = spots(
-      build(node({ pier: { angle: 2.68, at: [0, 0, 0], length: 6.8 } })).body,
-      palette.leaf,
-    );
-    expect(trees.length).toBeGreaterThan(0);
-    for (const { x, z } of trees) {
-      const off = Math.abs(Math.atan2(Math.sin(Math.atan2(x, z) - 2.68), Math.cos(Math.atan2(x, z) - 2.68)));
-      expect(off).toBeGreaterThan(0.15);
-    }
+  it('stands a tree where the layout has each, and none on a past island (#309)', () => {
+    const leaves = (which: SceneLayout['nodes'][number]) => spots(build(which).body, palette.leaf);
+    const one = leaves(node({ trees: [{ at: [11, 0, 14], size: 1.2 }] }));
+    expect(one.length).toBeGreaterThan(0);
+    for (const { x, z } of one) expect(Math.hypot(x - (11 - 20), z - (14 - 10))).toBeLessThan(1.2);
+    expect(leaves(node())).toHaveLength(2 * one.length);
+    expect(leaves(past())).toHaveLength(0);
   });
 
   it('lights the hut up on a heartbeat, then lets it fade, dimmer on a past island', () => {

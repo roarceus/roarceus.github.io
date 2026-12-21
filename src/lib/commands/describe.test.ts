@@ -12,6 +12,12 @@ describe('describe node', () => {
     expect(result.lines).toEqual([{ text: 'Name: mastercontrol   Labels: role=work   Pods: 1' }]);
   });
 
+  it('describes the control plane node, as the concept does (#309)', async () => {
+    const result = as(await exec('kubectl describe node control-plane'), 'detail');
+    expect(result.target).toEqual({ kind: 'node', name: 'control-plane' });
+    expect(result.lines).toEqual([{ text: 'Name: control-plane   Labels: role=control-plane   Pods: 4' }]);
+  });
+
   it('labels a shared node with every role on it', async () => {
     const { lines } = as(await exec('kubectl describe node northeastern'), 'detail');
     expect(lines).toEqual([{ text: 'Name: northeastern   Labels: role=education,teaching   Pods: 1' }]);

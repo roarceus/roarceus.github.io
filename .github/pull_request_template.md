@@ -1,15 +1,15 @@
 ## Summary
 
-<!-- What does this PR do, and why? 1–3 sentences. -->
+<!-- What does this PR do, and why? 1 to 3 sentences. -->
 
 ## Stage
 
-<!-- e.g. Stage 1 — Content and plain view (SPEC §11), or "N/A" -->
+<!-- e.g. Stage 1: Content and plain view (SPEC §11), or "N/A" -->
 
 ## Type of change
 
-- [ ] feat — new feature
-- [ ] fix — bug fix
+- [ ] feat: new feature
+- [ ] fix: bug fix
 - [ ] perf / refactor / style
 - [ ] docs / test / build / ci / chore
 - [ ] Breaking change (title uses `!`)

@@ -2,7 +2,7 @@ import { formatYearMonth } from '@/lib/utils/dates';
 
 import { deployments, imageOf } from './deployments';
 import { countOrNone, error, exampleNode, notFound, splitTypeName, unknownType } from './format';
-import { COMPONENTS, findComponent, KUBE_SYSTEM, NAMESPACES, PROJECTS } from './kube-system';
+import { COMPONENTS, CONTROL_PLANE, findComponent, KUBE_SYSTEM, NAMESPACES, PROJECTS } from './kube-system';
 import { podObject, podObjectNames, podObjectWords } from './pod-objects';
 import { nodeRoles } from './roles';
 
@@ -52,6 +52,14 @@ const fields = (width: number, rows: readonly (readonly [string, string])[]) =>
   rows.map(([label, value]) => ({ text: `${`${label}:`.padEnd(width)}${value}` }));
 
 function node(name: string, { snapshot }: DataContext): CommandResult {
+  // The lighthouse island: the control plane runs the components as static pods (#309).
+  if (name === CONTROL_PLANE) {
+    return oneLine({ kind: 'node', name }, [
+      ['Name', name],
+      ['Labels', `role=${CONTROL_PLANE}`],
+      ['Pods', String(COMPONENTS.length)],
+    ]);
+  }
   const found = snapshot.nodes.find((candidate) => candidate.name === name);
   if (!found) {
     return notFound(

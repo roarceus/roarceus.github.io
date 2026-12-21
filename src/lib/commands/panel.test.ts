@@ -71,6 +71,27 @@ describe('panelView objects (inventory §3)', () => {
     });
   });
 
+  it('shows the control plane node with its four parts, each running (#309)', () => {
+    expect(panelView(SNAPSHOT, { kind: 'node', name: 'control-plane' })).toEqual({
+      kind: 'node',
+      name: 'control-plane',
+      run: 'kubectl describe node control-plane',
+      title: 'Control plane',
+      kv: [
+        { key: 'Labels', value: 'role=control-plane' },
+        { key: 'Pods', value: '4' },
+      ],
+      entries: [],
+      awards: [],
+      pods: [
+        { slug: 'etcd-control-plane', phase: 'Running' },
+        { slug: 'kube-apiserver-control-plane', phase: 'Running' },
+        { slug: 'kube-controller-manager-control-plane', phase: 'Running' },
+        { slug: 'kube-scheduler-control-plane', phase: 'Running' },
+      ],
+    });
+  });
+
   it('taints a cordoned node and shows a current entry as now', () => {
     const nodes = SNAPSHOT.nodes.map((n) => ({ ...n, cordoned: true }));
     const experience = SNAPSHOT.experience.map((r) => ({ ...r, end: 'present' }));

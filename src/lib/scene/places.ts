@@ -26,6 +26,43 @@ export const CRANE = { x: 0.8, z: -0.34, jib: 13.4, reach: 13.6, hook: { out: 9,
 export const BARGE = { width: 17, depth: 6.4, deck: 1.1, across: 4, deep: 2.8 };
 /** The lighthouse island: its deck, and its shore at the waterline. */
 export const LIGHTHOUSE = { radius: 10, shore: 13.8 };
+/** The top of the lighthouse island's deck, where its parts stand. */
+export const PART_FOOT = 2.25;
+/** Where its parts stand on its deck, as the concept has them: [x, z] from its middle, and how tall. */
+export const PARTS = {
+  'kube-apiserver': { at: [0, -1.6], height: 18.6 },
+  etcd: { at: [-6, 1.2], height: 5.2 },
+  'kube-scheduler': { at: [6, 1.2], height: 6.6 },
+  'kube-controller-manager': { at: [0, 6], height: 4.6 },
+} as const;
+/** The control plane's kubelet hut, at the back left of the lighthouse island's deck, and its light on the roof. */
+export const LIGHTHOUSE_HUT = { at: [-5, -6.5], light: 5.3 } as const;
+/**
+ * A gold flag (#309): its pole, the pennant that flies out to the right of it at `share` of the pole (an in-progress
+ * certificate's), and where a pole stands, as shares of an island's radius or on the lighthouse's deck.
+ */
+export const FLAG = {
+  pole: 5.4,
+  share: 0.56,
+  pennant: { width: 2.1, height: 1.1, drop: 1.2 },
+  out: 1.02,
+  foot: 2,
+};
+/**
+ * The concept's trees on a live island: angle, how far out as a share of the radius, and size. One this near (in
+ * radians) to the pier or the hut would stand in the way, so it's left out.
+ */
+export const TREES = [
+  [2.5, 1, 1.2],
+  [2.75, 1.03, 0.9],
+  [3, 1, 1.35],
+  [3.35, 1.03, 1],
+  [3.6, 1, 1.25],
+  [3.9, 1.02, 0.85],
+  [-1.75, 1.03, 0.9],
+  [1.75, 1.03, 1],
+] as const;
+export const TREE_GAP = 0.2;
 /** How far past the rim a barge's middle lies: in open water, or where the crane reaches all of its deck (#308). */
 const BARGE_OUT = { open: 9.975, crane: 8.775 };
 /**

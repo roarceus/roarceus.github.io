@@ -1,6 +1,7 @@
 # E2e conventions
 
-- Local runs: `--workers=2` in the background, Chromium and WebKit (Firefox runs in CI). Read CI
+- Local runs: `--workers=2` (3 at most) in the background: a full run in two browsers with more ran this computer out
+  of memory, and 39 tests failed (#308). Run Chromium and WebKit (Firefox runs in CI). Read CI
   annotations for retries before calling a PR green.
 - `@dashboard` needs the fixtures build, `PUBLIC_ENABLED_FLAGS=fixtures` (`pnpm check` rebuilds
   without it). The game ships in production since the Stage 6 sign-off, so both builds show the
@@ -44,6 +45,8 @@
 
 ## Browser and tool quirks
 
+- The Claude app's browser pane runs no animation frames while hidden (#189), and logs "Page already revealed" on page
+  changes.
 - Playwright's Firefox failed here with `spawn UNKNOWN` only because the Claude app installed it: the app keeps its own
   copy of `%LOCALAPPDATA%`, which Windows' loader can't see. Copy `ms-playwright/firefox-*/firefox` to
   `node_modules/.cache/` and pass its `firefox.exe` as `executablePath`: it runs, with the GPU and WebGL2 (#266).
@@ -85,7 +88,9 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
 - Desktop WebKit runs at 1 pixel per CSS pixel (`playwright.config.ts`), as the other desktop projects do: at
   Playwright's own 2, a frame on CI took 200 to 600 ms, against 45 to 60 ms.
 - `ResizeObserver loop completed with undelivered notifications` means a size really jumps: find what jumps. In
-  #322 it was the 2D map (`src/components/cluster/CLAUDE.md`), and no error in most runs.
+  #322 and #309 it was the 2D map (`src/components/cluster/CLAUDE.md`), and no error in most runs: log every box's
+  height up from the observed element on each frame, and one jump shows in every run.
+- Something that took 6 s waited for the 3D hold's end: log what the page waits for (`requestIdleCallback`, #309).
 - A glide takes 900 ms, so catch it from inside the page, not by polling (`transitions.spec.ts`, mid-glide).
 - A pager's page count comes a moment after its view: no count yet isn't "one page" (`toLastPage`).
 - A selection cuts or glides the camera, then the opening card slides the picture: read `screen()` again each try.

@@ -6,7 +6,15 @@ import { joinBase } from '@/lib/utils/url';
 
 import { deployments, imageOf, NOT_READY } from './deployments';
 import { error, newestFirst, notFound, unknownType, updateLine } from './format';
-import { COMPONENTS, COMPONENT_STATUSES, CS_WARNING, KUBE_SYSTEM, NAMESPACES, PROJECTS } from './kube-system';
+import {
+  COMPONENTS,
+  COMPONENT_STATUSES,
+  CONTROL_PLANE,
+  CS_WARNING,
+  KUBE_SYSTEM,
+  NAMESPACES,
+  PROJECTS,
+} from './kube-system';
 import { podObject, podObjectNames, podObjectWords } from './pod-objects';
 import { nodeRoles } from './roles';
 
@@ -62,8 +70,6 @@ const manifest = (kind: string, name: string, spec: Record<string, unknown>, ext
   metadata: { name, ...extra },
   spec,
 });
-
-const CONTROL_PLANE = 'control-plane';
 
 const nodes: Resource = {
   plural: 'nodes',
