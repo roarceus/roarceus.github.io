@@ -58,6 +58,8 @@
   `[data-dock]`, and `[data-scene-header]` (a card at the scene's top takes the top, #305), so a new floating card
   needs one of those. `--header` on the body (header-size.ts) is the header's height: the object list starts under it. A card that folds alone only slides the picture;
   a command's glide is worked out again on the next frame (`due`, `refit`), once React has drawn the cards.
+- The header's dark fade is in the stage (`data-header-fade`), over the scene and the maps and under the 3D labels. Labels
+  keep off what the header shows (`LABEL_COVERS`), not its whole strip (#309).
 - The 2D maps and the fallback notice sit in their own box beside the scene slot (`ClusterStage.astro`). WebKit gives an
   item of a subgrid half the window's height once that grid gains, loses, or hides a child (#322, #309): the slot, where
   3D mounts, must not be a grid, and nothing may add or hide a direct child of the section.

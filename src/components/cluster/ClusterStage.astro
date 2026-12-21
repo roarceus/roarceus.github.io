@@ -98,6 +98,17 @@ const LEGEND = [
     </div>
   </div>
 
+  <!--
+    The dark fade behind the header on desk (SceneHeader, #305), 56px past it. Over the scene and the maps, and under
+    the scene's labels, so a name beside the header's text stays readable (#309). It holds its middle stop to 65% (the
+    concept: 55%), so my role keeps 4.5:1 even over a white scene.
+  -->
+  <div
+    aria-hidden="true"
+    data-header-fade
+    class="pointer-events-none absolute inset-x-0 top-0 z-1 hidden h-[calc(var(--header,7rem)+3.5rem)] bg-linear-to-b from-bg/94 via-bg/72 via-65% to-transparent desk:block print:hidden"
+  ></div>
+
   <!-- On the one-screen layout the legend floats over the scene, above the terminal, on the concept's dark box. -->
   <ul
     role="list"

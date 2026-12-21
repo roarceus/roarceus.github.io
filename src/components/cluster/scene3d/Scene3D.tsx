@@ -135,6 +135,11 @@ const OVERLAYS = '[role="toolbar"], [data-step-inside], [data-pause]';
  * the details are a window, and the rest isn't over it.
  */
 const CARDS = '[data-details], [data-dock], [data-scene-header]';
+/**
+ * What no label may cover. Of the header only what it shows: its empty middle is over the lighthouse, and counting
+ * it sent the apiserver's name down the tower (#309).
+ */
+const LABEL_COVERS = '[data-details], [data-dock], [data-scene-header] > *';
 /** Where the game's clones sit, kept across rebuilds (a turned phone) so none moves. */
 let clonePlaces: ClonePlaces = new Map();
 
@@ -324,7 +329,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         const overlays = [
           ...(canvas.parentElement?.querySelectorAll(OVERLAYS) ?? []),
           ...chrome,
-          ...document.querySelectorAll(`[data-show-details], ${CARDS}`),
+          ...document.querySelectorAll(`[data-show-details], ${LABEL_COVERS}`),
         ];
         const reserved = overlays
           .map((element) => element.getBoundingClientRect())

@@ -436,6 +436,9 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
   the details window keeps the island's name just over the wheel, so there's no room for it there (as before), and the
   window lists the parts. The apiserver's name, which jumped into the beam or vanished once the camera came close and
   the header covered the lantern, now moves down the front of the tower instead (`fallbacks`).
+- On the PR (asked): that name left the roof on the first zoom in, because labels kept off the header's whole strip. They
+  now keep off only what the header shows, and the header's fade is part of the scene, under the labels, so it no
+  longer dims them. Only when the roof is at the top of the window does the name move down the tower.
 - On the PR (asked): the causes of two e2e failures seen once each on our computer. **Slow 3D on a phone:** Chromium can
   stop reporting idle moments when the window changes while the page loads, and the islands and the 3D loader waited for
   one without a limit (4 of 476 loads took over 7 s). Now they wait 200 ms and 1 s at most: 549 loads, the slowest

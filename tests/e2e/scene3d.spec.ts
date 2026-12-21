@@ -1306,6 +1306,51 @@ test.describe('3D scene loader @dashboard', () => {
       await expect.poll(() => selectedOf(page)).toBe('node:control-plane');
     });
 
+    test("keeps the apiserver's name over the roof in the header's empty middle", async ({ page }) => {
+      const stage = await drawn(page);
+      const box = await stage.locator('[data-scene3d] canvas').boundingBox();
+      if (!box) throw new Error('no canvas');
+      const start = (await cameraOf(page)).distance;
+      const label = page.locator('[data-scene-labels] [data-label]').filter({ hasText: /^apiserver$/ });
+      const header = page.locator('[data-scene-header]');
+      // A little closer, so the roof brings the name up beside my intro, where the header is empty.
+      await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.45);
+      for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -120);
+      await expect.poll(async () => (await cameraOf(page)).distance).toBeLessThan(start);
+      await arrived(page);
+      await expect(label).toBeVisible();
+      // On its first spot, not down the tower, and off everything the header shows.
+      await expect(label).not.toHaveAttribute('data-moved');
+      const at = await label.boundingBox();
+      if (!at) throw new Error('no label');
+      const { bottom, covered } = await header.evaluate((el, name) => {
+        const shown = [...el.children].map((child) => child.getBoundingClientRect());
+        return {
+          bottom: el.getBoundingClientRect().bottom,
+          covered: shown.filter(
+            (rect) =>
+              rect.height > 0 &&
+              rect.left < name.x + name.width &&
+              name.x < rect.right &&
+              rect.top < name.y + name.height &&
+              name.y < rect.bottom,
+          ).length,
+        };
+      }, at);
+      expect(at.y).toBeLessThan(bottom);
+      expect(covered).toBe(0);
+      // Over the header's fade, which would dim it: neither takes the pointer, so both do for the check.
+      const topmost = await label.evaluate((el, name) => {
+        const fade = document.querySelector<HTMLElement>('[data-header-fade]');
+        if (!fade) return 'no fade';
+        fade.style.pointerEvents = 'auto';
+        (el as HTMLElement).style.pointerEvents = 'auto';
+        const found = document.elementFromPoint(name.x + name.width / 2, name.y + name.height / 2);
+        return found === el ? 'label' : found === fade ? 'fade' : found?.tagName;
+      }, at);
+      expect(topmost).toBe('label');
+    });
+
     test('glides to the lighthouse island on a tap at 375x812, where every part and flag picks', async ({
       page,
     }) => {
