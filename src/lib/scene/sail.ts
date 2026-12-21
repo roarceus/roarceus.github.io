@@ -1,0 +1,249 @@
+import type { Selection } from '@/lib/commands/types';
+
+import { easeInOutCubic } from './motion';
+import { REACH } from './places';
+
+import type { SceneLayout, Vec3 } from './layout';
+
+/**
+ * How the visitor's ship gets around the harbor (stage-8 #310): the concept's path over open water, plus room for
+ * barges and piers. Pure: no three.js. A heading of 0 points the bow along x, as three.js turns things around y.
+ */
+
+/** Open water starts this far from the middle of something. */
+export interface Round {
+  at: Vec3;
+  radius: number;
+}
+
+/** The concept's: how far the ship stays from an island, as a share of its radius, and from the lighthouse. */
+const CLEAR = { island: 1.62, lighthouse: 15 };
+/**
+ * A barge's round: its middle this far past the island's rim, and its size. A pier's is around its end, so big that the
+ * ship can turn any way outside it without its bow or stern reaching the pier.
+ */
+const BARGE_ROUND = { out: 5, radius: 16.2 };
+const PIER_ROUND = 7;
+/** The path's points, how often they're smoothed, and how far past a round's edge they're pushed. */
+const POINTS = 26;
+const PASSES = 90;
+const MARGIN = 0.2;
+
+const mix = (a: Vec3, b: Vec3, t: number): Vec3 => [a[0] + (b[0] - a[0]) * t, 0, a[2] + (b[2] - a[2]) * t];
+const toward = ([x, , z]: Vec3, angle: number, far: number): Vec3 => [
+  x + Math.sin(angle) * far,
+  0,
+  z + Math.cos(angle) * far,
+];
+
+/**
+ * What the ship sails around. A barge counts while it's under water too: it may come up. Land comes last, so where two
+ * rounds meet the ship keeps off the land first.
+ */
+export function keepOut({ nodes, controlPlane }: SceneLayout): Round[] {
+  return [
+    ...nodes.flatMap(({ position, radius, pier, barge }) => [
+      ...(barge
+        ? [{ at: toward(position, barge.angle, radius + BARGE_ROUND.out), radius: BARGE_ROUND.radius }]
+        : []),
+      ...(pier ? [{ at: toward(position, pier.angle, REACH.pierTo(radius)), radius: PIER_ROUND }] : []),
+    ]),
+    ...nodes.map(({ position, radius }) => ({ at: position, radius: radius * CLEAR.island })),
+    { at: controlPlane.position, radius: CLEAR.lighthouse },
+  ];
+}
+
+/** The nearest open water. */
+function clearOf(rounds: readonly Round[], from: Vec3): Vec3 {
+  let at = from;
+  // Again after a push: out of one round can be into the next.
+  for (let turn = 0, pushed = true; pushed && turn < 2; turn++) {
+    pushed = false;
+    for (const round of rounds) {
+      const [dx, dz] = [at[0] - round.at[0], at[2] - round.at[2]];
+      if (dx * dx + dz * dz >= round.radius ** 2) continue;
+      at = mix(round.at, at, (round.radius + MARGIN) / (Math.hypot(dx, dz) || 0.01));
+      pushed = true;
+    }
+  }
+  return at;
+}
+
+const legs = (path: readonly Vec3[]) =>
+  path.slice(1).map(([x, , z], i) => Math.hypot(x - (path[i]?.[0] ?? x), z - (path[i]?.[2] ?? z)));
+export const sailLength = (path: readonly Vec3[]): number => legs(path).reduce((sum, leg) => sum + leg, 0);
+
+/** The ways the straight line starts out bent, as shares of its length: around the left or the right of what's ahead. */
+const BENDS = [0, 0.4, -0.4];
+/** A leg this deep in a round went through it: half of the path was pushed out of one side, half out of the other. */
+const CUT = 1;
+
+/**
+ * A path over open water: a straight line, pushed out of every round and smoothed, over and over. A dock lies in its
+ * pier's round, so the ship first slides straight off the pier, and slides up to it at the end.
+ */
+export function sailPath(from: Vec3, to: Vec3, rounds: readonly Round[]): Vec3[] {
+  const [first, last] = [clearOf(rounds, from), clearOf(rounds, to)];
+  let best: Vec3[] = [];
+  let least = Infinity;
+  for (const bend of BENDS) {
+    const path = Array.from({ length: POINTS }, (_, i): Vec3 => {
+      if (i === POINTS - 1) return last;
+      const share = i / (POINTS - 1);
+      const [x, y, z] = mix(first, last, share);
+      const out = bend * Math.sin(share * Math.PI);
+      return i === 0 ? first : [x + (last[2] - first[2]) * out, y, z - (last[0] - first[0]) * out];
+    });
+    for (let pass = 0; pass < PASSES; pass++) {
+      for (let i = 1; i < POINTS - 1; i++) {
+        const middle = mix(path[i - 1] ?? to, path[i + 1] ?? to, 0.5);
+        path[i] = clearOf(rounds, mix(path[i] ?? to, middle, 0.5));
+      }
+    }
+    const cuts = path.slice(1).filter((point, i) => {
+      const [x, , z] = mix(path[i] ?? point, point, 0.5);
+      return rounds.some(({ at, radius }) => Math.hypot(x - at[0], z - at[2]) < radius - CUT);
+    });
+    const cost = sailLength(path) + cuts.length * 1000;
+    if (cost < least) [best, least] = [path, cost];
+  }
+  return [...(first === from ? [] : [from]), ...best, ...(last === to ? [] : [to])];
+}
+
+/** The concept's: longer trips take longer, up to a point. */
+export const sailMs = (length: number): number => Math.min(3600, 900 + 38 * length);
+
+/** An angle's shortest way round, from -pi to pi. */
+const shortWay = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+
+/** Where the ship is `far` along a path, and which way the path goes there, turning evenly between its points. */
+function along(path: readonly Vec3[], far: number): { at: Vec3; heading: number } {
+  const lengths = legs(path);
+  let left = far;
+  let i = 0;
+  while (i < lengths.length - 1 && left > (lengths[i] ?? 0)) left -= lengths[i++] ?? 0;
+  const leg = (n: number) => {
+    const at = Math.min(lengths.length - 1, Math.max(0, n));
+    const [a, b] = [path[at], path[at + 1]] as [Vec3, Vec3];
+    return { a, b, heading: Math.atan2(a[2] - b[2], b[0] - a[0]) };
+  };
+  const { a, b, heading } = leg(i);
+  const share = Math.min(1, left / Math.max(lengths[i] ?? 0, 0.001));
+  // From the middle of one leg to the middle of the next.
+  const next = shortWay(leg(share < 0.5 ? i - 1 : i + 1).heading - heading);
+  return { at: mix(a, b, share), heading: heading + next * Math.abs(share - 0.5) };
+}
+
+/** The island the ship belongs at: the pod's you're inside, else the selection's. Undefined is its berth. */
+export function portOf(
+  { nodes, pods, markers }: Pick<SceneLayout, 'nodes' | 'pods' | 'markers'>,
+  selection: Pick<Selection, 'kind' | 'name'> | undefined,
+  inside?: string,
+): string | undefined {
+  const podNode = (name: string | undefined) => {
+    const pod = pods.find(({ slug }) => slug === name);
+    // A replica on a barge has no node yet: it's by its pod's.
+    return pod?.node ?? pods.find(({ slug }) => slug === pod?.cloneOf)?.node;
+  };
+  if (inside !== undefined) return podNode(inside);
+  const { kind, name } = selection ?? {};
+  if (kind === 'pod') return podNode(name);
+  if (kind === 'achievement') return markers.find(({ id }) => id === name)?.node;
+  return kind === 'node' ? nodes.find((node) => node.name === name)?.name : undefined;
+}
+
+export interface Sailor {
+  /** Sets sail for an island's dock, or for the berth, from wherever the ship is; `atOnce` puts it there. */
+  go: (port: string | undefined, atOnce?: boolean) => void;
+  /** Moves it on by this many ms; true until it lies still. */
+  step: (ms: number, reduced: boolean) => boolean;
+  at: () => Vec3;
+  heading: () => number;
+}
+
+/**
+ * At an island the ship lies side-on. It turns along the path between these two distances from where it left, and back
+ * between the same two before it arrives, so neither end swings into the pier. The concept's bow follows the path a
+ * little late instead, which took it over piers and barges.
+ */
+const TURN = { side: 2, free: 14 };
+
+/** The ship's place and heading. Told where to go, it always ends there: nothing else holds its position. */
+export function createSailor(layout: SceneLayout): Sailor {
+  const rounds = keepOut(layout);
+  const [cx, , cz] = layout.controlPlane.position;
+  let at = layout.ship;
+  /** At its berth the bow points at the lighthouse. */
+  const berthed = Math.atan2(at[2] - cz, cx - at[0]);
+  let heading = berthed;
+  let port: string | undefined;
+  /** `off` is how far the path's heading is from the one the ship left with, and `side` how far from its last one. */
+  let trip:
+    | {
+        path: Vec3[];
+        length: number;
+        ms: number;
+        time: number;
+        from: number;
+        to: number;
+        off: number;
+        side: number;
+      }
+    | undefined;
+
+  const land = () => {
+    if (!trip) return;
+    at = trip.path.at(-1) ?? at;
+    heading = trip.to;
+    trip = undefined;
+  };
+  return {
+    at: () => at,
+    heading: () => heading,
+    go: (next, atOnce = false) => {
+      if (next !== port) {
+        port = next;
+        const to = (next === undefined ? undefined : layout.docks[next]) ?? layout.ship;
+        const path = sailPath(at, to, rounds);
+        const length = sailLength(path);
+        const arrives = along(path, length).heading;
+        const island = layout.nodes.find(({ name }) => name === next)?.position;
+        // Side-on to its island, whichever way it's nearly pointing already.
+        const angle = island ? Math.atan2(to[0] - island[0], to[2] - island[2]) : 0;
+        const side = Math.cos(arrives - angle) < 0 ? angle + Math.PI : angle;
+        trip = {
+          path,
+          length,
+          ms: sailMs(length),
+          time: 0,
+          from: heading,
+          to: island ? side : berthed,
+          off: 0,
+          side: 0,
+        };
+      }
+      if (atOnce) land();
+    },
+    step: (ms, reduced) => {
+      if (!trip) return false;
+      trip.time += ms;
+      if (reduced || trip.time >= trip.ms) {
+        land();
+        return false;
+      }
+      const far = trip.length * easeInOutCubic(trip.time / trip.ms);
+      const here = along(trip.path, far);
+      at = here.at;
+      // All of a short trip.
+      const free = Math.min(TURN.free, trip.length);
+      const near = (left: number) =>
+        Math.min(1, Math.max(0, (1 - left / free) / (1 - TURN.side / TURN.free)));
+      // The same way round as on the frame before, so it never flips over half a turn.
+      trip.off += shortWay(here.heading - trip.from - trip.off);
+      const loose = trip.from + trip.off * (1 - near(far));
+      trip.side += shortWay(trip.to - loose - trip.side);
+      heading = loose + trip.side * near(trip.length - far);
+      return true;
+    },
+  };
+}
