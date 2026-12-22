@@ -41,7 +41,7 @@ Calls I made while planning, to check when reviewing:
 
 - **A run that only prints text opens the terminal**, whatever started it, when it has no details to show (`version`,
   Self-heal). Otherwise a chip could answer into a folded box. On phones the window shows it, as today.
-- **Hide on the desk keeps the selection; Close on a phone clears it**, as it does now.
+- **Hide on the desk keeps the selection, and so does Close on a phone** (it cleared it until #329).
 - **The namespace stays visible** (#260): crumbs read `sohan-cluster / projects / northeastern`, or `kube-system`
   for the control plane. At home the tagline has that place.
 - **A chip shows only its name.** Its command moves to the tooltip and the terminal's echo.

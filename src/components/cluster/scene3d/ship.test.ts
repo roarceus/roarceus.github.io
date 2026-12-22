@@ -2,10 +2,12 @@ import {
   Box3,
   BoxGeometry,
   DataTexture,
+  Group,
+  InstancedMesh,
   Mesh,
   MeshStandardMaterial,
+  Points,
   Sprite,
-  type InstancedMesh,
 } from 'three';
 import { describe, expect, it } from 'vitest';
 
@@ -42,41 +44,58 @@ function build(shadows = true) {
   return { ship, hull, body, owned, wake: ship.wake };
 }
 /** How strong the wake is: each patch's fade. */
-const foam = (wake: InstancedMesh) => [...(wake.geometry.getAttribute('fade').array as Float32Array)];
+const foam = (wake: Mesh) => [...(wake.geometry.getAttribute('fade').array as Float32Array)];
 
 describe('buildShip (#310)', () => {
-  it("is as long and as wide as the path keeps free, with a container on it and the cabin's light", () => {
-    const { hull, body } = build();
-    hull.updateMatrixWorld(true);
-    const [first] = body;
-    if (!first) throw new Error('no body');
-    first.geometry.computeBoundingBox();
-    const box = first.geometry.boundingBox ?? new Box3();
+  it('is as long and as wide as the path keeps free, everything on it included', () => {
+    const { hull } = build();
+    const box = new Box3().setFromObject(
+      new Group().add(...hull.children.filter((child) => child instanceof Mesh)),
+    );
     expect(box.max.x).toBeCloseTo(HULL.bow, 0);
     expect(-box.min.x).toBeCloseTo(HULL.stern, 0);
+    expect(box.max.z - box.min.z).toBeLessThan(HULL.beam * 1.05);
     expect(box.max.z - box.min.z).toBeCloseTo(HULL.beam, 0);
-    expect(body).toHaveLength(2);
+  });
+
+  it("carries two containers the bridge sees over, and the cabin's light", () => {
+    const { hull } = build();
+    const crates = hull.children.find((child) => child instanceof InstancedMesh);
+    expect(crates?.count).toBe(2);
+    const top = new Box3().setFromObject(crates ?? new Group()).max.y;
+    expect(top).toBeGreaterThan(2);
+    expect(top).toBeLessThan(3.7);
     expect(hull.children.some((child) => child instanceof Sprite)).toBe(true);
   });
 
-  it('shows its sides and its deck from outside', () => {
+  it('shows its lights: port, starboard, and on the mast', () => {
+    const lights = build().hull.children.find((child): child is Points => child instanceof Points);
+    if (!lights) throw new Error('no lights');
+    const at = lights.geometry.getAttribute('position');
+    const [port, starboard, mast] = [0, 1, 2].map((i) => [at.getX(i), at.getY(i), at.getZ(i)] as const);
+    expect(port?.[2]).toBeLessThan(0);
+    expect(starboard?.[2]).toBeGreaterThan(0);
+    expect(mast?.[1]).toBeGreaterThan(port?.[1] ?? Infinity);
+  });
+
+  it('shows its sides from outside, and a bow higher than its stern', () => {
     const [body] = build().body;
     const [at, normal] = ['position', 'normal'].map((name) => body?.geometry.getAttribute(name));
     if (!at || !normal) throw new Error('no hull');
-    let [deck, sides] = [0, 0];
+    let sides = 0;
+    let [bow, stern] = [0, 0];
     for (let i = 0; i < at.count; i++) {
-      // The cabin and the funnel are boxes three.js makes: only the hull's own faces, ahead of them.
-      if (at.getX(i) < -1.5) continue;
-      if (Math.abs(normal.getY(i)) > 0.5) {
-        deck++;
-        expect(normal.getY(i)).toBeGreaterThan(0);
-      } else if (Math.abs(at.getZ(i)) > 0.1) {
-        sides++;
-        expect(normal.getZ(i) * at.getZ(i)).toBeGreaterThan(0);
-      }
+      const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
+      if (x > 5.5) bow = Math.max(bow, y);
+      // Under the rail's rim, and outside of what's on deck.
+      if (x < -4.9 && y < 2) stern = Math.max(stern, y);
+      // The hull below its rim, ahead of the tires and anchors: only its own faces.
+      if (x < 5.2 || y > 1.5 || Math.abs(z) < 0.05) continue;
+      sides++;
+      expect(normal.getZ(i) * z).toBeGreaterThan(0);
     }
-    expect(deck).toBeGreaterThan(0);
     expect(sides).toBeGreaterThan(0);
+    expect(bow).toBeGreaterThan(stern + 1);
   });
 
   it('casts shadows only where the scene has them', () => {
@@ -110,6 +129,44 @@ describe('buildShip (#310)', () => {
     expect(Math.max(...foam(wake))).toBe(0);
   });
 
+  it('leaves a stronger wake while it boosts', () => {
+    const { ship, wake } = build();
+    ship.go('acme');
+    ship.rush(true);
+    for (let i = 0; i < 60; i++) ship.step(FRAME, false);
+    expect(Math.max(...foam(wake))).toBeGreaterThan(0.5);
+    ship.rush(false);
+    ship.go(undefined);
+    for (let i = 0; i < 100; i++) ship.step(FRAME, false);
+    expect(wake.visible).toBe(true);
+    expect(Math.max(...foam(wake))).toBeLessThanOrEqual(0.42);
+  });
+
+  it('puffs smoke and lifts its bow while it boosts, and neither under reduced motion', () => {
+    const { ship, hull } = build();
+    const sail = (reduced: boolean) => {
+      ship.put({ at: [ship.at()[0] + 0.5, 0, 30], heading: 0 }, () => undefined);
+      return ship.step(FRAME, reduced);
+    };
+    for (let i = 0; i < 60; i++) sail(false);
+    expect(ship.smoke.visible).toBe(false);
+    expect(hull.rotation.z).toBeCloseTo(0);
+    ship.rush(true);
+    for (let i = 0; i < 60; i++) sail(false);
+    expect(ship.smoke.visible).toBe(true);
+    expect(hull.rotation.z).toBeGreaterThan(0.03);
+    ship.rush(false);
+    let frames = 0;
+    while (ship.step(FRAME, false) && frames < 1000) frames++;
+    expect(frames).toBeLessThan(300);
+    expect(ship.smoke.visible).toBe(false);
+    expect(hull.rotation.z).toBeCloseTo(0);
+    ship.rush(true);
+    for (let i = 0; i < 60; i++) sail(true);
+    expect(ship.smoke.visible).toBe(false);
+    expect(hull.rotation.z).toBeCloseTo(0);
+  });
+
   it('is there at once, with no wake, under reduced motion and in a rebuilt scene', () => {
     const { ship, wake } = build();
     ship.go('acme');
@@ -129,5 +186,28 @@ describe('buildShip (#310)', () => {
     expect(hull.position.y).not.toBe(0);
     expect(Math.abs(hull.position.y)).toBeLessThanOrEqual(0.12);
     expect(ship.group.position.toArray()).toEqual(layout.ship);
+  });
+});
+
+describe('steered by hand (#329)', () => {
+  it('is drawn where it is put, with foam behind it only while it moves', () => {
+    const { ship } = build();
+    ship.put({ at: [3, 0, 30], heading: 1 }, () => undefined);
+    expect(ship.step(100, false)).toBe(true);
+    expect(ship.group.position.toArray()).toEqual([3, 0, 30]);
+    expect(ship.group.rotation.y).toBe(1);
+    expect(ship.wake.visible).toBe(true);
+    // Not put anywhere again: only the foam is left, and it fades.
+    for (let i = 0; i < 20; i++) ship.step(100, false);
+    expect(ship.wake.visible).toBe(false);
+    expect(ship.step(100, false)).toBe(false);
+  });
+
+  it('leaves no foam under reduced motion', () => {
+    const { ship } = build();
+    ship.put({ at: [3, 0, 30], heading: 1 }, () => undefined);
+    ship.step(100, true);
+    expect(ship.at()).toEqual([3, 0, 30]);
+    expect(ship.wake.visible).toBe(false);
   });
 });

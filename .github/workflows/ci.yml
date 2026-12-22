@@ -168,7 +168,7 @@ jobs:
             "Components: main restricted universe multiverse" \
             "Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg" | sudo tee "$sources" > /dev/null
       - name: Install ${{ matrix.engine }}
-        run: pnpm exec playwright install --with-deps ${{ matrix.engine }}
+        run: bash .github/scripts/install-browser.sh ${{ matrix.engine }}
       - name: Playwright + axe
         # The production build (the dashboard is on, ADR 0009); specs that need the fixtures build run
         # in e2e-dashboard.
@@ -196,11 +196,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # WebKit draws 3D in software and takes the longest, most of it in webkit-1280, so it runs in three
-        # parts (#322). `--shard` over every project would put nearly all of it in the first half.
+        # Chromium and WebKit draw 3D in software, most of it at 1280, so each is split (#322, #329):
+        # Chromium in one job ran past the 15 minutes allowed on slower runners, and half of its 1280 took 10. `--shard`
+        # over every project would put nearly all of it in the first half.
         # `tests/static/ci-e2e.test.ts` checks that every project runs in one part.
         include:
-          - { part: chromium, engine: chromium, args: --project=chromium-* }
+          - { part: chromium-1280-1, engine: chromium, args: --project=chromium-1280 --shard=1/3 }
+          - { part: chromium-1280-2, engine: chromium, args: --project=chromium-1280 --shard=2/3 }
+          - { part: chromium-1280-3, engine: chromium, args: --project=chromium-1280 --shard=3/3 }
+          - { part: chromium-rest, engine: chromium, args: --project=chromium-1920 --project=chromium-p* }
           - { part: firefox, engine: firefox, args: --project=firefox-* }
           - { part: webkit-1280-1, engine: webkit, args: --project=webkit-1280 --shard=1/2 }
           - { part: webkit-1280-2, engine: webkit, args: --project=webkit-1280 --shard=2/2 }
@@ -235,7 +239,7 @@ jobs:
             "Components: main restricted universe multiverse" \
             "Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg" | sudo tee "$sources" > /dev/null
       - name: Install ${{ matrix.engine }}
-        run: pnpm exec playwright install --with-deps ${{ matrix.engine }}
+        run: bash .github/scripts/install-browser.sh ${{ matrix.engine }}
       - name: Playwright + axe (dashboard)
         # Split into an array, so the shell never expands the projects' `*`.
         env:

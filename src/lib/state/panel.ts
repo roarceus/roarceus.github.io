@@ -18,14 +18,17 @@ export const $panel = atom<{ target: PanelTarget; id: number } | undefined>(unde
  */
 export const $panelOpen = atom(false);
 
-/** Closes the details with nothing selected. A skill filter stays, so its pods stay lit on the map. */
+/**
+ * Goes back to the start: the details closed and nothing selected. A skill filter stays, so its pods stay lit on
+ * the map.
+ */
 export function closePanel(): void {
   $panelOpen.set(false);
   $panel.set(undefined);
   $selection.set(undefined);
 }
 
-/** Folds the details card; what's selected stays selected. */
+/** Folds the details card, or closes the phone's window; what's selected stays selected. */
 export function hideDetails(): void {
   $panelOpen.set(false);
 }

@@ -47,7 +47,7 @@ interface Handlers {
 }
 
 type Pickable = Pick<SceneObjects, 'nodes' | 'components' | 'pods' | 'markers'> &
-  Partial<Pick<SceneObjects, 'controlPlaneGround'>>;
+  Partial<Pick<SceneObjects, 'controlPlaneGround'>> & { ship?: Pick<SceneObjects['ship'], 'group'> };
 
 /** Every pickable root with its key. */
 export function pickable(objects: Pickable): Map<Object3D, string> {
@@ -57,6 +57,8 @@ export function pickable(objects: Pickable): Map<Object3D, string> {
   for (const [name, mesh] of objects.components) keys.set(mesh, `component:${name}`);
   for (const [slug, mesh] of objects.pods) keys.set(mesh, `pod:${slug}`);
   for (const [key, mesh] of objects.markers) keys.set(mesh, key);
+  // A click on the visitor's ship takes its helm (#329).
+  if (objects.ship) keys.set(objects.ship.group, 'ship');
   return keys;
 }
 

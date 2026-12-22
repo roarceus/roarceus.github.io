@@ -130,6 +130,7 @@ describe('checkBudgets', () => {
     startupBytes: 80000,
     sceneBytes: 158720,
     roomBytes: 1160,
+    helmBytes: 3000,
     gameBytes: 880,
     pages: { 'index.html': 1000, 'plain/index.html': 500 },
   };
@@ -140,6 +141,7 @@ describe('checkBudgets', () => {
       startupBytes: 79999,
       sceneBytes: 158720,
       roomBytes: 1160,
+      helmBytes: 3000,
       gameBytes: 880,
       pages: { 'index.html': 1000, 'plain/index.html': 0 },
     };
@@ -152,6 +154,7 @@ describe('checkBudgets', () => {
       startupBytes: 80001,
       sceneBytes: 158721,
       roomBytes: 1161,
+      helmBytes: 3001,
       gameBytes: 881,
       pages: { 'index.html': 1200, 'plain/index.html': 500 },
     };
@@ -160,6 +163,7 @@ describe('checkBudgets', () => {
       'dashboard startup is 80001 bytes gzipped, over the 80000 budget',
       '3D scene chunk is 158721 bytes gzipped, over the 158720 budget',
       '3D room chunk is 1161 bytes gzipped, over the 1160 budget',
+      'helm chunk is 3001 bytes gzipped, over the 3000 budget',
       'game chunk is 881 bytes gzipped, over the 880 budget',
       'index.html scripts are 1200 bytes gzipped, over the 1000 budget',
     ]);
@@ -171,12 +175,14 @@ describe('checkBudgets', () => {
       startupBytes: 0,
       sceneBytes: 0,
       roomBytes: 0,
+      helmBytes: 0,
       gameBytes: 0,
       pages: { 'index.html': 0, 'plain/index.html': 0 },
     };
     expect(checkBudgets(measured, budgets)).toEqual([
       'the 3D scene chunk was not found in the dashboard build',
       'the 3D room chunk was not found in the dashboard build',
+      'the helm chunk was not found in the dashboard build',
       'the game chunk was not found in the dashboard build',
     ]);
   });
@@ -187,6 +193,7 @@ describe('checkBudgets', () => {
       startupBytes: 0,
       sceneBytes: 1,
       roomBytes: 1,
+      helmBytes: 1,
       gameBytes: 1,
       pages: { 'index.html': 0, 'plain/index.html': 0, 'new.html': 5 },
     };

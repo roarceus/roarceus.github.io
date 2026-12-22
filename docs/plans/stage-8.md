@@ -484,7 +484,7 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 
 ### Task 8: The ship and its requests (#310)
 
-**Status:** in progress since 2026-12-21.
+**Status:** merged as PR #328 (2026-12-21).
 
 **Decided with the go (2026-12-21):**
 
@@ -537,6 +537,67 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
   triangles 44,761 (limits 140 and 80,000).
 - At 320px there's no room for the `you` label beside the lighthouse's name, so it stays hidden. At 812x375 the chips
   cover the ship's stern.
+
+### Between Tasks 8 and 9: take the helm (#329)
+
+**Status:** built 2026-12-21, PR open. The design is in issue #329: visitors steer the ship themselves.
+
+**Decided with the go (2026-12-21):**
+
+- Taking the helm brings the camera as close as a selected island (49, or 53 on an upright phone), then it follows.
+  From closer in it stays where it is.
+- The lighthouse has no `Dock`: it has no pier. Past islands have one, where the ship already stops.
+- Commands that select nothing (`get pods`) leave the helm alone. `cluster-info` and stepping inside a pod end steering.
+- After leaving the helm the ship stays put. Going home sends it to its berth only if that clears a selection.
+- Turning a phone or crossing 900px rebuilds the scene: steering ends, and the ship is at its dock or berth.
+- Taking the helm closes the details, which on a phone would cover the buttons.
+
+**Changed after trying the preview (2026-12-21):**
+
+- The camera goes behind the ship from any view and looks along the bow. It kept the angle it had, so from above there
+  was no seeing ahead. Steering is from the bow now, not the screen: W ahead, A and D turn, S backs up.
+- The right mouse button (two fingers on touch screens) looks around, and letting go returns behind the ship.
+- `Dock` stands over its pier with its own look, a key cap on a mooring post, instead of among the buttons.
+- Taking the helm at an island also clears its selection, on every screen: the ship is about to leave it.
+- `Boost`: Shift or a round hold button, 1.7 times the speed. Hold only: five taps on Shift open Windows' Sticky Keys.
+  The turning speed stays, so the view never spins. No fuel or cooldown, which would only get in the way of exploring.
+- The ship is a small feeder ship (#331), approved from a mockup: at the helm we look at its stern, which was a blank
+  box. It's as long and wide as before, so nothing about steering changed. Two containers, not the mockup's three, which
+  hid the view from the bridge. The windows and the name are unlit material, since the stern is always in shade.
+- Looking around works while boosting. OrbitControls slides the view instead of turning it while Shift is down.
+- By hand the ship sails over a barge that's under water. They counted as solid, so every live island had a stretch of
+  open water that stopped the ship. By itself it still keeps off them, since a run can raise one on its way.
+- A held pointer turns on the ship's searchlight, so we see where it steers to while the ship still turns. Tried as
+  mockups first and dropped: a line to a ball (flat), a buoy at the pointer (it slides over the water, so the ship seems
+  to chase it), buoys along the course (in the way), and the course lit on the water. The keys have no spot, so no light.
+- `Close` on a phone keeps the selection, the view, and the ship, as `Hide` does on the desk. It cleared them (Task 2),
+  so a tour of the islands started over after each one. `About` goes home, and so does a second Esc.
+  The selected name goes above the buttons where there's no room under them (320x568).
+
+**Files:** create `src/lib/scene/helm.ts`, `scene3d/helm.ts` (a lazy chunk), `scene3d/searchlight.ts`, `scene3d/HelmButtons.tsx`,
+`scene3d/DockPrompt.tsx`, `scene3d/BoostButton.tsx`, and their tests; modify `sail.ts`, `ship.ts`, `Scene3D.tsx`, `pick.ts`, `types.ts`, the budgets, SPEC, and ADR 0014.
+
+- [x] **Step 1: failing tests for the steering math:** speed and heading, sliding, the harbor's edge, the dock in
+      reach, and seeded random runs in both arrangements that check the hull on every frame.
+- [x] **Step 2: sailing from any spot:** each random run ends with a dock at every island, and the hull touches nothing.
+- [x] **Step 3: the lazy chunk, the buttons, and the scene,** with component tests for focus and keys.
+- [x] **Step 4: budgets** from measured sizes: `helmBytes`, and `sceneBytes` (ask above 185800).
+- [x] **Step 5: e2e** by keyboard, mouse, and touch, then the docs, `pnpm check`, and the PR.
+
+**Done differently, and learned:**
+
+- The ship's own way around (`sailPath`, #310) only works from a dock or the berth: from odd spots it got stuck or
+  touched a pier. From the helm it searches over places and headings instead (A*, usually 10 to 50 ms, once per trip).
+  Where there's no room to turn it first backs out the way it came in.
+- The hull is checked exactly (separating axes). Points sampled along it let a pier's corner slip between two of them.
+- Wide random runs found what the first ones didn't: one trip in thousands grazed a pier between two samples. Before
+  changing the steering or the harbor, run more seeds than the committed two: `HELM_SEEDS=30`.
+- The bow turns at most 1.2 radians a second: the camera turns with it, and faster was dizzying.
+- At the helm the camera has no damping: a drag's leftover speed kept pushing the view off the bow after it let go.
+- CI's Chromium dashboard job ran into its 15 minutes on two slower runners (their warm-up took 1.65 s, not 1.07): it
+  runs in four parts now, and WebKit's in three.
+- A browser install ran for 14 minutes on a slow package mirror: after 2 minutes it now tries Ubuntu's own.
+- `Dock` has its island as hidden text in the button, not as an `aria-label`: axe wants the visible words in the name.
 
 ### Task 9: Inside a container (#311)
 

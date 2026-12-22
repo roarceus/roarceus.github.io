@@ -258,16 +258,114 @@ test.describe('3D scene loader @dashboard', () => {
       await expectNoHorizontalOverflow(page);
       expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(height);
       await expectNoSeriousA11yViolations(page);
+      await still(page);
+      const [camera, open] = [await cameraOf(page), await screenOf(page, 'pod:asktrace')];
+      const canvas = await page.locator('[data-scene3d] canvas').boundingBox();
+      const cover = await details(page).boundingBox();
+      if (!canvas || !cover) throw new Error('no box');
       await details(page).getByRole('button', { name: 'Close' }).click();
-      // Home again, with the picture back in the middle.
-      await expect
-        .poll(async () => {
-          const back = await screenOf(page, 'pod:asktrace');
-          return Math.hypot(back.x - pod.x, back.y - pod.y);
-        })
-        .toBeLessThan(2);
+      await expect(details(page)).toBeHidden();
+      await still(page);
+      // Still selected and seen from the same place: the picture only slides by half of what the window covered.
+      expect((await sceneState(page))?.selected).toBe('pod:asktrace');
+      expect((await cameraOf(page)).position).toEqual(camera.position);
+      const closed = await screenOf(page, 'pod:asktrace');
+      // The camera keeps at least 120 px free, however little the window leaves.
+      const slide = (size: number, covered: number) => (size - Math.max(120, size - covered)) / 2;
+      const beside = width > height;
+      const across = beside ? slide(canvas.width, canvas.x + canvas.width - cover.x) : 0;
+      const down = beside ? 0 : slide(canvas.height, canvas.y + canvas.height - cover.y);
+      expect(Math.abs(closed.x - open.x - across)).toBeLessThan(2);
+      expect(Math.abs(closed.y - open.y - down)).toBeLessThan(2);
     });
   }
+
+  for (const [width, height] of [
+    [320, 568],
+    [375, 667],
+    [375, 812],
+    [812, 375],
+  ] as const) {
+    test(`keeps a selected name clear of the buttons at ${String(width)}x${String(height)}`, async ({
+      page,
+    }) => {
+      await drawn(page, { width, height });
+      /** The buttons over the name, read in one go once the frame after the last change is drawn. */
+      const covering = (key: string) =>
+        page.evaluate(async (name) => {
+          for (let frame = 0; frame < 2; frame += 1)
+            await new Promise((done) => {
+              requestAnimationFrame(done);
+            });
+          const label = document.querySelector(`[data-label="${name}"]`);
+          if (!label || getComputedStyle(label).visibility === 'hidden') return ['no name'];
+          const at = label.getBoundingClientRect();
+          return [
+            ...document.querySelectorAll('[data-step-inside], [data-helm] button, [data-scene-overlay]'),
+          ]
+            .filter((button) => {
+              const box = button.getBoundingClientRect();
+              return (
+                box.width > 1 &&
+                at.left < box.right &&
+                box.left < at.right &&
+                at.top < box.bottom &&
+                box.top < at.bottom
+              );
+            })
+            .map((button) => button.textContent.trim());
+        }, key);
+      for (const key of ['node:northeastern', 'node:mastercontrol', 'pod:asktrace']) {
+        await page
+          .locator(`[role="toolbar"][aria-label="Scene objects"] [data-object="${key}"]`)
+          .evaluate((row: HTMLElement) => {
+            row.click();
+          });
+        await expect(details(page)).toBeVisible();
+        if (key.startsWith('pod:'))
+          await expect(page.getByRole('button', { name: 'Step inside asktrace', exact: true })).toBeVisible();
+        await still(page);
+        await expect.poll(() => covering(key), { message: `${key}, details open` }).toEqual([]);
+        await details(page).getByRole('button', { name: 'Close' }).click();
+        await expect(details(page)).toBeHidden();
+        await still(page);
+        await expect.poll(() => covering(key), { message: `${key}, details closed` }).toEqual([]);
+      }
+    });
+  }
+
+  test('tours the islands on a phone: closing the details keeps the ship and the view there', async ({
+    page,
+  }) => {
+    await drawn(page, { width: 375, height: 812 });
+    const ship = async () => (await shipOf(page)) ?? [];
+    const berth = await ship();
+    const ports = [berth];
+    for (const island of ['mastercontrol', 'northeastern']) {
+      await page
+        .locator(`[role="toolbar"][aria-label="Scene objects"] [data-object="node:${island}"]`)
+        .evaluate((row: HTMLElement) => {
+          row.click();
+        });
+      await expect(details(page).getByText(`describe node/${island}`, { exact: true })).toBeVisible();
+      await still(page);
+      const [port, view] = [await ship(), await cameraOf(page)];
+      for (const before of ports) expect(port).not.toEqual(before);
+      ports.push(port);
+      await details(page).getByRole('button', { name: 'Close' }).click();
+      await expect(details(page)).toBeHidden();
+      await still(page);
+      expect((await sceneState(page))?.selected).toBe(`node:${island}`);
+      expect(await ship()).toEqual(port);
+      expect((await cameraOf(page)).position).toEqual(view.position);
+    }
+    // `About` goes home, as a second Esc does with a keyboard.
+    await page.getByRole('link', { name: 'About', exact: true }).click();
+    await expect(details(page)).toBeVisible();
+    await still(page);
+    expect((await sceneState(page))?.selected).toBeUndefined();
+    expect(await ship()).toEqual(berth);
+  });
 
   test('shows 3D on a phone on its side that is over 900px wide', async ({ browser }) => {
     test.skip(test.info().project.name !== 'chromium-1280', 'needs Chromium to emulate a phone');
@@ -585,6 +683,11 @@ test.describe('3D scene loader @dashboard', () => {
   /** Waits until nothing moves, between two heartbeats. */
   const still = (page: Page) =>
     expect.poll(() => page.evaluate(() => window.__scene3d?.moving?.() ?? false), OFTEN).toBe(false);
+  /** Goes home by keyboard at any size: on a phone the first Esc closes the details, which keeps the selection. */
+  const escapeHome = async (page: Page) => {
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+  };
   /** Waits for the camera to arrive, whatever else moves. */
   const arrived = (page: Page) =>
     expect.poll(() => page.evaluate(() => window.__scene3d?.gliding?.() ?? false)).toBe(false);
@@ -934,9 +1037,10 @@ test.describe('3D scene loader @dashboard', () => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await drawn(page);
     await run(page, 'kubectl logs updates');
-    await expect.poll(async () => (await packetsOf(page)).flying).toBe(1);
+    // Often: neither lasts as long as the second between two of the usual checks.
+    await expect.poll(async () => (await packetsOf(page)).flying, OFTEN).toBe(1);
     // Each update's node (or the control plane) pulses once the reply lands.
-    await expect.poll(async () => (await packetsOf(page)).pulses).toBeGreaterThan(0);
+    await expect.poll(async () => (await packetsOf(page)).pulses, OFTEN).toBeGreaterThan(0);
     await expect.poll(async () => (await packetsOf(page)).flying, { timeout: 4000 }).toBe(0);
     await expect.poll(async () => (await packetsOf(page)).pulses, { timeout: 8000 }).toBe(0);
   });
@@ -1363,7 +1467,7 @@ test.describe('3D scene loader @dashboard', () => {
       await expect(etcd).toBeHidden();
       const home = (await cameraOf(page)).distance;
       for (const key of keys) {
-        await page.keyboard.press('Escape');
+        await escapeHome(page);
         await expect.poll(() => selectedOf(page)).toBeUndefined();
         await arrived(page);
         const ground = await spotOf(page, 'node:control-plane', 12);
@@ -1398,17 +1502,18 @@ test.describe('3D scene loader @dashboard', () => {
     }
   });
 
+  const BERTH = { wide: [7, 0, 25], upright: [6, 0, 25] };
+  const shipOf = (page: Page) => page.evaluate(() => window.__scene3d?.ship?.());
+
   test.describe("the visitor's ship (#310)", () => {
-    const BERTH = { wide: [7, 0, 25], upright: [6, 0, 25] };
-    const shipOf = (page: Page) => page.evaluate(() => window.__scene3d?.ship?.());
     const you = (page: Page) => page.locator('[data-label="you"]');
-    /** Runs an object's command from the object list, which works at every size. */
+    /** Runs an object's command from the object list, which works at every size and comes a moment after the scene. */
     const choose = (page: Page, key: string) =>
-      page.evaluate((k) => {
-        document
-          .querySelector<HTMLElement>(`[role="toolbar"][aria-label="Scene objects"] [data-object="${k}"]`)
-          ?.click();
-      }, key);
+      page
+        .locator(`[role="toolbar"][aria-label="Scene objects"] [data-object="${key}"]`)
+        .evaluate((row: HTMLElement) => {
+          row.click();
+        });
     /**
      * Chooses `key` and waits until the ship is well on its way there. All in one call: on a busy computer the ship had
      * already landed when a second one came to look where it left from.
@@ -1522,7 +1627,7 @@ test.describe('3D scene loader @dashboard', () => {
         await expect.poll(async () => (await sceneState(page))?.selected).toBe('node:mumbai');
         await still(page);
         const landed = await shipOf(page);
-        await page.keyboard.press('Escape');
+        await escapeHome(page);
         await expect.poll(() => shipOf(page), { timeout: 10_000 }).toEqual(BERTH[berth]);
         expect(await dockOf(page, 'node:mumbai')).toEqual(landed);
         await expect(stage.locator('canvas')).toHaveCount(1);
@@ -1540,6 +1645,504 @@ test.describe('3D scene loader @dashboard', () => {
       await expect.poll(() => shipOf(page), { timeout: 10_000 }).toEqual(dock);
       await still(page);
     });
+  });
+
+  test.describe('at the helm (#329)', () => {
+    const at = async (page: Page) => {
+      const [x, , z] = (await shipOf(page)) ?? [NaN, 0, NaN];
+      return { x, z };
+    };
+    const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true });
+    const steering = (page: Page) => page.evaluate(() => window.__scene3d?.steering?.());
+    const takeHelm = async (page: Page) => {
+      await button(page, 'Take the helm').click();
+      await expect(button(page, 'Leave the helm')).toBeVisible();
+    };
+    /** Holds a key until `done`, however few frames the browser draws. */
+    const holdKey = async (page: Page, key: string, done: () => Promise<unknown>) => {
+      await page.keyboard.down(key);
+      try {
+        await done();
+      } finally {
+        await page.keyboard.up(key);
+      }
+    };
+    const pastX = (page: Page, x: number) =>
+      expect.poll(async () => (await at(page)).x, { intervals: [50], timeout: 15_000 }).toBeLessThan(x);
+    /**
+     * Lets go of the key on the frame northeastern's dock is in reach, in the page: on a busy computer the ship had
+     * sailed on past it by the time a second call came to do it. It goes by the button and not by how far the ship is:
+     * at three frames a second one frame takes it many units further, and then it coasts.
+     */
+    const letGoAtNortheastern = (page: Page) =>
+      page.evaluate(() => {
+        const look = () => {
+          if (document.querySelector('[data-mooring]')?.textContent.includes('northeastern'))
+            window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyA' }));
+          else requestAnimationFrame(look);
+        };
+        look();
+      });
+    const inReach = (page: Page) =>
+      expect(button(page, 'Dock at northeastern')).toBeVisible({ timeout: 15_000 });
+    /** Steers left with a real key to where northeastern's dock is in reach. */
+    const steerToNortheastern = async (page: Page) => {
+      await letGoAtNortheastern(page);
+      await holdKey(page, 'a', () => inReach(page));
+      await still(page);
+      await expect(button(page, 'Dock at northeastern')).toBeVisible();
+    };
+    /**
+     * Lets go of the next press once it has the ship sailing, in the page and on that frame, and hands over the cursor
+     * it had. By the time a call from here came to do it, a busy computer had sailed the ship out of every dock's reach,
+     * or to where no island is in view.
+     */
+    const letGoOnceSailing = (page: Page) =>
+      page.evaluateHandle(() => ({
+        cursor: new Promise<string>((resolve) => {
+          document.addEventListener(
+            'pointerdown',
+            (down) => {
+              const { target } = down;
+              const shipAt = () => window.__scene3d?.ship?.() ?? [NaN, 0, NaN];
+              const from = shipAt();
+              const look = () => {
+                const [x, , z] = shipAt();
+                if (!(target instanceof Element) || Math.hypot(x - from[0], z - from[2]) < 1) {
+                  requestAnimationFrame(look);
+                  return;
+                }
+                const { cursor } = getComputedStyle(target);
+                // A release where it was pressed, as a click's is.
+                const { pointerId, pointerType, isPrimary, clientX, clientY } = down;
+                target.dispatchEvent(
+                  new PointerEvent('pointerup', {
+                    pointerId,
+                    pointerType,
+                    isPrimary,
+                    clientX,
+                    clientY,
+                    bubbles: true,
+                  }),
+                );
+                resolve(cursor);
+              };
+              look();
+            },
+            { once: true, capture: true },
+          );
+        }),
+      }));
+    /** How far the view is turned from straight along the bow. */
+    const offBow = async (page: Page) => {
+      const heading = await page.evaluate(() => window.__scene3d?.heading?.() ?? NaN);
+      const { position, target } = await cameraOf(page);
+      const [x, z] = [(position[0] ?? 0) - (target[0] ?? 0), (position[2] ?? 0) - (target[2] ?? 0)];
+      const off = Math.atan2(z, -x) - heading;
+      return Math.abs(Math.atan2(Math.sin(off), Math.cos(off)));
+    };
+    /**
+     * An island a click picks, wherever the ship ended up: which ones are in view goes by how far it sailed, and that
+     * by how fast the computer draws.
+     */
+    const anyIsland = async (page: Page) => {
+      const found = await page.evaluate(() => {
+        const pick = (x: number, y: number) =>
+          document.elementFromPoint(x, y)?.tagName === 'CANVAS' ? window.__scene3d?.pick?.(x, y) : undefined;
+        for (let y = 150; y < innerHeight; y += 30)
+          for (let x = 30; x < innerWidth; x += 30) {
+            const key = pick(x, y);
+            if (!key?.startsWith('node:') || key === 'node:control-plane') continue;
+            if ([-6, 6].every((by) => pick(x + by, y) === key && pick(x, y + by) === key))
+              return { x, y, name: key.slice(5) };
+          }
+        return undefined;
+      });
+      if (!found) throw new Error('no island in view');
+      return found;
+    };
+    const docked = async (page: Page, island: string) => {
+      await expect
+        .poll(async () => (await sceneState(page))?.selected, { timeout: 10_000 })
+        .toBe(`node:${island}`);
+      await expect(page.locator('[data-details]')).toBeVisible();
+      await expect(echo(page, `kubectl describe node ${island}`)).toHaveCount(1);
+      await expect(button(page, 'Leave the helm')).toHaveCount(0);
+      expect(await steering(page)).toBe(false);
+    };
+
+    test('steers and docks by keyboard, and Esc only leaves the helm', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await drawn(page);
+      await still(page);
+      await button(page, 'Take the helm').focus();
+      await page.keyboard.press('Enter');
+      await expect(button(page, 'Leave the helm')).toBeFocused();
+      await steerToNortheastern(page);
+      const left = await at(page);
+      await page.keyboard.press('Escape');
+      await expect(button(page, 'Take the helm')).toBeFocused();
+      // The ship stays where it was left, and so does the camera.
+      await still(page);
+      expect(await at(page)).toEqual(left);
+      expect((await cameraOf(page)).distance).toBeLessThan(60);
+
+      await page.keyboard.press('Enter');
+      await expect(button(page, 'Dock at northeastern')).toBeVisible();
+      await expect(page.getByRole('status').filter({ hasText: 'northeastern is in reach' })).toHaveCount(1);
+      await page.keyboard.press('e');
+      await docked(page, 'northeastern');
+      const dock = await at(page);
+      expect(dock).not.toEqual(left);
+      // Left on its own again, it goes home as before.
+      await still(page);
+      await page.keyboard.press('Escape');
+      await expect.poll(() => shipOf(page), { timeout: 10_000 }).toEqual(BERTH.wide);
+    });
+
+    test('steers with a held mouse, which picks nothing, and a click still selects', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await drawn(page);
+      await takeHelm(page);
+      await still(page);
+      const cursor = () =>
+        page.locator('[data-scene3d] canvas').evaluate((canvas) => getComputedStyle(canvas).cursor);
+      // On an island, which a click would select, and which is to the left.
+      const spot = await spotOf(page, 'node:northeastern');
+      await page.mouse.move(spot.x, spot.y);
+      const start = await at(page);
+      const held = await letGoOnceSailing(page);
+      await page.mouse.down();
+      // The searchlight shows the spot instead.
+      expect(await held.evaluate((hold) => hold.cursor)).toBe('none');
+      await page.mouse.up();
+      // Left, where the mouse is.
+      await pastX(page, start.x);
+      await expect.poll(cursor).not.toBe('none');
+      await still(page);
+      expect((await sceneState(page))?.selected).toBeUndefined();
+      expect(await steering(page)).toBe(true);
+      // Behind the ship, however it has turned.
+      expect(await offBow(page)).toBeLessThan(0.05);
+      const after = await cameraOf(page);
+      await page.mouse.wheel(0, 400);
+      await expect.poll(async () => (await cameraOf(page)).distance).toBeGreaterThan(after.distance + 1);
+      await still(page);
+      const island = await anyIsland(page);
+      await page.mouse.click(island.x, island.y);
+      await docked(page, island.name);
+    });
+
+    test('looks along the bow from any view, and around with the right button', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await drawn(page);
+      await still(page);
+      const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+      const [x, y] = [width / 2, height / 2];
+      const drag = async (button: 'left' | 'right', by: number) => {
+        await page.mouse.move(x, y);
+        await page.mouse.down({ button });
+        await page.mouse.move(x + by, y, { steps: 5 });
+      };
+      // The scene seen from the side.
+      await drag('left', 250);
+      await page.mouse.up();
+      // Not until nothing moves: a drag dies out over a hundred frames, which take CI's slow WebKit over 10 s.
+      const view = () => expect.poll(() => offBow(page), { intervals: [50], timeout: 15_000 });
+      await view().toBeGreaterThan(0.5);
+      await takeHelm(page);
+      await view().toBeLessThan(0.05);
+      await drag('right', 250);
+      await view().toBeGreaterThan(0.5);
+      expect(await steering(page)).toBe(true);
+      await page.mouse.up({ button: 'right' });
+      await view().toBeLessThan(0.05);
+      expect((await sceneState(page))?.selected).toBeUndefined();
+    });
+
+    for (const by of ['Shift', 'its button'])
+      test(`boosts with ${by}, which sails on ahead by itself`, async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await drawn(page);
+        const boost = button(page, 'Boost');
+        await expect(boost).toHaveCount(0);
+        await takeHelm(page);
+        const lit = page.locator('[data-boosting]');
+        // Read before the boost: on a busy computer the ship is at the shore ahead by the next call.
+        const from = await at(page);
+        const heading = await page.evaluate(() => window.__scene3d?.heading?.() ?? NaN);
+        const sailsAhead = async () => {
+          await expect(lit).toHaveCount(1);
+          await expect
+            .poll(
+              async () => {
+                const { x, z } = await at(page);
+                return (x - from.x) * Math.cos(heading) - (z - from.z) * Math.sin(heading);
+              },
+              { intervals: [50], timeout: 15_000 },
+            )
+            .toBeGreaterThan(2);
+        };
+        if (by === 'Shift') await holdKey(page, 'Shift', sailsAhead);
+        else {
+          await boost.hover();
+          await page.mouse.down();
+          await sailsAhead();
+          await page.mouse.up();
+        }
+        await expect(lit).toHaveCount(0);
+        expect(await steering(page)).toBe(true);
+        expect((await sceneState(page))?.selected).toBeUndefined();
+        await page.keyboard.press('Escape');
+        await expect(boost).toHaveCount(0);
+      });
+
+    for (const by of ['Shift', 'its button'])
+      test(`looks around with the right button while ${by} boosts`, async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await drawn(page);
+        await takeHelm(page);
+        const view = () => expect.poll(() => offBow(page), { intervals: [50], timeout: 15_000 });
+        await view().toBeLessThan(0.05);
+        const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+        if (by === 'Shift') {
+          await page.mouse.move(width / 2, height / 2);
+          await page.keyboard.down('Shift');
+        } else {
+          await button(page, 'Boost').hover();
+          await page.mouse.down();
+        }
+        await expect(page.locator('[data-boosting]')).toHaveCount(1);
+        await page.mouse.down({ button: 'right' });
+        await page.mouse.move(width / 2 - 250, height / 2, { steps: 5 });
+        await view().toBeGreaterThan(0.5);
+        await expect(page.locator('[data-boosting]')).toHaveCount(1);
+        await page.mouse.up({ button: 'right' });
+        await view().toBeLessThan(0.05);
+        if (by === 'Shift') await page.keyboard.up('Shift');
+        else await page.mouse.up();
+        await expect(page.locator('[data-boosting]')).toHaveCount(0);
+        expect(await steering(page)).toBe(true);
+      });
+
+    test('drops the selection and folds the details when the helm is taken again', async ({ page }) => {
+      await drawn(page);
+      await takeHelm(page);
+      await button(page, 'Dock at mastercontrol').click();
+      await docked(page, 'mastercontrol');
+      const there = await at(page);
+      await takeHelm(page);
+      await expect.poll(async () => (await sceneState(page))?.selected).toBeUndefined();
+      await expect(page.locator('[data-details]')).toBeHidden();
+      await still(page);
+      expect(await steering(page)).toBe(true);
+      expect(await at(page)).toEqual(there);
+    });
+
+    test('shows Dock over its pier', async ({ page }) => {
+      await drawn(page);
+      await takeHelm(page);
+      await steerToNortheastern(page);
+      const prompt = await page.locator('[data-mooring]').boundingBox();
+      const pier = await page.evaluate(() => window.__scene3d?.mooring?.());
+      if (!prompt || !pier) throw new Error('no prompt');
+      expect(Math.abs(prompt.x + prompt.width / 2 - pier.x)).toBeLessThan(2);
+      expect(Math.abs(prompt.y + prompt.height - pier.y)).toBeLessThan(2);
+    });
+
+    test('takes the helm with a click on the ship', async ({ page }) => {
+      await drawn(page);
+      const spot = await spotOf(page, 'ship');
+      await page.mouse.click(spot.x, spot.y);
+      await expect(button(page, 'Leave the helm')).toBeVisible();
+    });
+
+    test('steers and docks with a finger on a phone', async ({ browser, browserName }) => {
+      test.skip(browserName !== 'chromium', 'only Chromium can hold a finger down in Playwright');
+      const context = await browser.newContext({
+        viewport: { width: 375, height: 812 },
+        hasTouch: true,
+        isMobile: true,
+        reducedMotion: 'no-preference',
+      });
+      try {
+        const page = await context.newPage();
+        await page.addInitScript(() => {
+          window.__software3d = true;
+        });
+        await drawn(page, { width: 375, height: 812 });
+        await button(page, 'Take the helm').tap();
+        await expect(button(page, 'Leave the helm')).toBeVisible();
+        const cdp = await context.newCDPSession(page);
+        const start = await at(page);
+        const held = await letGoOnceSailing(page);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 30, y: 460 }] });
+        await held.evaluate(({ cursor }) => cursor);
+        // Left, where the finger is.
+        await pastX(page, start.x);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await still(page);
+        expect((await sceneState(page))?.selected).toBeUndefined();
+        // It coasts further on a slow computer, so it can end up nearest either of two islands.
+        const dock = page.getByRole('button', { name: /^Dock at (mastercontrol|northeastern)$/ });
+        await expect(dock).toBeVisible();
+        const island = (await dock.innerText()).includes('northeastern') ? 'northeastern' : 'mastercontrol';
+        // A finger has no E key.
+        await expect(dock.getByText('E', { exact: true })).toBeHidden();
+        await dock.tap();
+        await docked(page, island);
+      } finally {
+        await context.close();
+      }
+    });
+
+    test('leaves the keys to the prompt while it has focus, until the scene is clicked', async ({ page }) => {
+      await drawn(page);
+      await takeHelm(page);
+      await still(page);
+      const start = await at(page);
+      const prompt = page.getByRole('textbox', { name: 'Command' });
+      await prompt.click();
+      await page.keyboard.type('wasde');
+      await page.keyboard.press('ArrowLeft');
+      await expect(prompt).toHaveValue('wasde');
+      await still(page);
+      expect(await at(page)).toEqual(start);
+      const { x, y } = await emptySpot(page);
+      await page.mouse.click(x, y);
+      await expect(prompt).not.toBeFocused();
+      await holdKey(page, 'ArrowLeft', () => pastX(page, start.x - 3));
+      await expect(prompt).toHaveValue('wasde');
+    });
+
+    test('sails with no wake and no glide under reduced motion, and docks at once', async ({ page }) => {
+      await drawn(page);
+      await takeHelm(page);
+      // Straight there: the camera is on the ship by the next frame.
+      await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(49, 0);
+      await steerToNortheastern(page);
+      const { target } = await cameraOf(page);
+      expect(target[0]).toBeCloseTo((await at(page)).x, 1);
+      await button(page, 'Dock at northeastern').click();
+      await docked(page, 'northeastern');
+    });
+
+    test('keeps the helm for a list, and sends requests from where the ship is', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await drawn(page);
+      await takeHelm(page);
+      await holdKey(page, 'a', () => pastX(page, -2));
+      await still(page);
+      const left = await at(page);
+      const sent = await page.evaluate(() => window.__scene3d?.packets?.().sent ?? 0);
+      await run(page, 'kubectl get pods -n projects');
+      await expect
+        .poll(() => page.evaluate(() => window.__scene3d?.packets?.().sent ?? 0))
+        .toBeGreaterThan(sent);
+      expect(await steering(page)).toBe(true);
+      expect(await at(page)).toEqual(left);
+      await run(page, 'kubectl describe node mastercontrol');
+      await docked(page, 'mastercontrol');
+    });
+
+    for (const { name, from, to, stays } of [
+      {
+        name: 'a phone turns',
+        from: { width: 375, height: 812 },
+        to: { width: 812, height: 375 },
+        stays: false,
+      },
+      {
+        name: 'the window only gets smaller',
+        from: { width: 1280, height: 800 },
+        to: { width: 1024, height: 700 },
+        stays: true,
+      },
+    ] as const) {
+      test(`leaves nothing stuck when ${name} with a key down`, async ({ page }) => {
+        await drawn(page, from);
+        await takeHelm(page);
+        await page.keyboard.down('a');
+        await pastX(page, 2);
+        await page.setViewportSize(to);
+        await expect(button(page, stays ? 'Leave the helm' : 'Take the helm')).toBeVisible();
+        await page.keyboard.up('a');
+        await still(page);
+        if (!stays) expect(await shipOf(page)).toEqual(BERTH.wide);
+        // And it can still be steered.
+        if (!stays) await takeHelm(page);
+        const { x, z } = await at(page);
+        const sailed = async () => {
+          const now = await at(page);
+          return Math.hypot(now.x - x, now.z - z);
+        };
+        await holdKey(page, 'd', () => expect.poll(sailed, { timeout: 15_000 }).toBeGreaterThan(3));
+      });
+    }
+
+    test('offers no helm inside a pod or on the flat map', async ({ page }) => {
+      const stage = await drawn(page);
+      await takeHelm(page);
+      await run(page, 'kubectl exec -it asktrace -- sh');
+      await expect.poll(() => page.evaluate(() => window.__scene3d?.room?.())).toBe('asktrace');
+      await expect(page.getByRole('button', { name: /the helm$/ })).toHaveCount(0);
+      expect(await steering(page)).toBe(false);
+      await run(page, 'exit');
+      await expect(button(page, 'Take the helm')).toBeVisible();
+      await page.evaluate(() => {
+        window.__scene3d?.stop();
+      });
+      await expect(stage.locator('[data-cluster-map="wide"]')).toBeVisible();
+      await expect(page.getByRole('button', { name: /the helm$/ })).toHaveCount(0);
+    });
+
+    for (const viewport of [
+      { width: 320, height: 568 },
+      { width: 812, height: 375 },
+      { width: 900, height: 700 },
+      { width: 2560, height: 1440 },
+    ]) {
+      test(`fits its buttons at ${String(viewport.width)}x${String(viewport.height)}`, async ({ page }) => {
+        // With motion on, so Pause motion is beside them.
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await drawn(page, viewport);
+        await takeHelm(page);
+        await still(page);
+        // In reach from the berth in both arrangements, so nothing has to be steered.
+        await expect(button(page, 'Dock at mastercontrol')).toBeVisible();
+        const boxes = await page.evaluate(() => {
+          const area = (element: Element) => {
+            const { left, top, right, bottom } = element.getBoundingClientRect();
+            const grow = Math.max(0, (44 - (bottom - top)) / 2);
+            return { name: element.textContent, left, top: top - grow, right, bottom: bottom + grow };
+          };
+          const scene = document.querySelector('[data-scene3d] canvas')?.getBoundingClientRect();
+          return {
+            buttons: [...document.querySelectorAll('[data-helm] button, [data-mooring] button')].map(area),
+            others: [...document.querySelectorAll('[aria-label="Legend"], [data-show-details]:not([hidden])')]
+              .filter((element) => element.getBoundingClientRect().width > 0)
+              .map(area),
+            scene: scene && { left: scene.left, right: scene.right, bottom: scene.bottom },
+          };
+        });
+        expect(boxes.buttons).toHaveLength(4);
+        for (const [i, one] of boxes.buttons.entries()) {
+          expect(one.right - one.left, one.name).toBeGreaterThanOrEqual(MIN_TARGET);
+          expect(one.left, one.name).toBeGreaterThanOrEqual(boxes.scene?.left ?? 0);
+          expect(one.right, one.name).toBeLessThanOrEqual(boxes.scene?.right ?? 0);
+          for (const other of [...boxes.buttons.slice(i + 1), ...boxes.others]) {
+            const apart =
+              one.right <= other.left ||
+              other.right <= one.left ||
+              one.bottom <= other.top ||
+              other.bottom <= one.top;
+            expect(apart, `${one.name} and ${other.name}`).toBe(true);
+          }
+        }
+        await expectNoHorizontalOverflow(page);
+        await expectNoSeriousA11yViolations(page);
+      });
+    }
   });
 
   test.describe('the pod room (#191)', () => {

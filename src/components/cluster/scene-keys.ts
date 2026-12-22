@@ -1,20 +1,20 @@
-import { $panelOpen, closePanel } from '@/lib/state/panel';
+import { $panelOpen, hideDetails } from '@/lib/state/panel';
 import { escapeScene, leavePod } from '@/lib/state/run';
 import { $sceneFilter } from '@/lib/state/scene';
 import { onDesk } from '@/lib/utils/screen';
 
 /**
  * Esc on the dashboard (concept behavior inventory §4): clears the skill filter, else goes back to the
- * about view and the home camera. On phones it closes the details window first. A form keeps its Esc, so a
- * drafted message isn't lost. The phone's "Clear" button clears the filter too, and its "Leave" button
- * leaves the pod (#107). Returns a function that stops it.
+ * about view and the home camera. On phones it closes the details window first, which keeps the selection. A
+ * form keeps its Esc, so a drafted message isn't lost. The phone's "Clear" button clears the filter too, and its
+ * "Leave" button leaves the pod (#107). Returns a function that stops it.
  */
 export function startSceneKeys(): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.repeat) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     if (event.target instanceof Element && event.target.closest('form')) return;
-    if ($panelOpen.get() && !onDesk()) closePanel();
+    if ($panelOpen.get() && !onDesk()) hideDetails();
     else escapeScene();
   };
   const onClick = (event: MouseEvent) => {

@@ -206,7 +206,7 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
   const containers = containerKit(palette, kit.glow, own);
   cluster.add(containers.shaft, containers.smoke.group);
   const ship = buildShip(layout, kit, containers.shape, palette, shadows, own);
-  cluster.add(ship.group, ship.wake, buildLights(layout, kit.glow, palette, own));
+  cluster.add(ship.group, ship.wake, ship.smoke, buildLights(layout, kit.glow, palette, own));
   const pods = new Map<string, Mesh>();
   const addPod = (pod: SceneLayout['pods'][number]) => {
     const mesh = new Mesh(containers.shape, containers.material(pod.phase, pod.faded));

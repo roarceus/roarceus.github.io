@@ -194,7 +194,7 @@ Mobile is a first-class target, not an afterthought. Build mobile-first and scal
     ([ADR 0014](adr/0014-the-harbor-is-the-design.md)): the details on the right (372px wide, 420px from 1800px),
     and the terminal along the bottom (the prompt, ten buttons, and a 124px output). The buttons show names only,
     with the command as a tooltip; the three that act (`Step inside a pod`, `Break something`, `Self-heal`) are
-    outlined. The legend, `Pause motion`, and `Show details` sit just above the terminal. The details and the output
+    outlined. The legend, `Take the helm`, `Pause motion`, and `Show details` sit just above the terminal. The details and the output
     start folded, each with a pair of buttons (`Show details` and `Hide`, `Show terminal` and `Hide terminal`).
     A run with a view opens the details; a typed run, a game command, or one that only prints text opens the
     output. `Hide` keeps the selection. The cluster centers in what the open cards leave free. Nothing scrolls,
@@ -351,10 +351,23 @@ view in the panel, and a real command.
   and with no crane or pier, with their projects on them. A built-in `personal` node (`role=personal`) holds side projects.
 - **Kubelets** = the hut beside each island's pier. Its light blinks when the kubelet reports to the apiserver; a
   cordoned island only has a dim light on a post.
-- **`kubectl`** = the visitor's orange ship (#310), named `you` while nothing is selected and no skill filter is on. It
+- **`kubectl`** = the visitor's orange ship (#310), a small feeder ship with its name on the stern, a bridge, two
+  containers, and lights: red to port, green to starboard, white on the mast (#331). It's named `you` while nothing is selected and no skill filter is on. It
   lies in front of the lighthouse and sails to the selected island, or to the island of the pod you're inside. A request leaves from
-  it as a glowing light, goes to the lighthouse and on, and its reply lands on the ship wherever that is by then. The
-  ship isn't clickable. Strings of lights join the lighthouse to each live island.
+  it as a glowing light, goes to the lighthouse and on, and its reply lands on the ship wherever that is by then. Strings
+  of lights join the lighthouse to each live island.
+- **Taking the helm (#329):** `Take the helm`, or a click on the ship, lets the visitor steer it: W, A, S, and D, the arrow
+  keys, or the left mouse button or a finger held where it should go. From any view the camera goes behind the ship and
+  looks where the bow points, and it turns with the ship: W sails ahead, A and D turn, and S backs up. Holding the right
+  mouse button, or two fingers, looks around; letting go returns behind the ship. Holding Shift or the round `Boost`
+  button sails 1.7 times as fast with a stronger wake, smoke from the funnel, and the bow up, straight ahead if nothing else steers. The wheel and a pinch still zoom, and a
+  quick click or tap still selects. The ship slides along shores, piers, and barges and stays in the harbor; a barge
+  under water isn't in its way. Taking the helm clears the selection and closes the details. Near a pier,
+  `Dock` appears over it with its key, E (an anchor on touch screens), and parks the ship; only then is the island
+  selected. `Leave the helm` or Esc ends it, and so does anything that selects. The keys never steer while the
+  prompt or another field has focus. While the mouse or a finger steers, the ship's searchlight shines where it points, in
+  place of the cursor, and lights the water, pier, or island there; a quick click never flashes it. With reduced or paused motion the ship still moves while steered, with no wake and
+  no gliding camera: the view cuts to the bow's direction instead of turning, and the searchlight is there at once. Nothing needs it: every island is still a click or a command away. Not on the flat map or in a pod.
 - **Pods** = projects, drawn as containers in their status color, scheduled on the node where they were built. Pod
   status mirrors project status. Each live island has a crane that carries them in and out; a failing one smokes.
   Only planned projects (none today) and replicas a full node can't hold have no node: they wait as Pending pods ("unscheduled"), a replica on
@@ -777,6 +790,8 @@ effects (off by default).
 
 ## Changelog
 
+- **2026-12-21** (Stage 8, #329): visitors can steer the ship and dock it. Changed section 4's buttons and the ship in
+  section 7.
 - **2026-12-20** (Stage 8 Task 7, #309): the control plane is the lighthouse island, certificates and awards are gold
   flags, and the island is the `control-plane` node. Changed the mapping in section 7.
 - **2026-12-16** (Stage 8 Task 2, #304): the scene fills the desk screen, and the details and the terminal output
