@@ -1,0 +1,235 @@
+import { describe, expect, it } from 'vitest';
+
+import { courseOf, courseTo, createHelm, createWaters, dockNear, edgeOf, type Course } from './helm';
+import { createSailor, keepOut, sailPath, type Pose } from './sail';
+import { apart, boxes, HOME, hull, LAYOUTS, off, ports, spot, WITH_RAFT } from './test-harbor';
+
+import type { SceneLayout, Vec3 } from './layout';
+
+const FRAME = 1000 / 60;
+/** The hull's outline, with points between its corners, since a pier's end is narrower than its sides are long. */
+const outline = ({ at, heading }: Pose): Vec3[] => {
+  const [bow, right, left, midRight, midLeft, sternRight, sternLeft] = hull(at, heading) as [
+    Vec3,
+    Vec3,
+    Vec3,
+    Vec3,
+    Vec3,
+    Vec3,
+    Vec3,
+  ];
+  const ring = [bow, right, midRight, sternRight, sternLeft, midLeft, left];
+  return ring.flatMap((a, i) => {
+    const b = ring[(i + 1) % ring.length] ?? a;
+    return [0, 0.2, 0.4, 0.6, 0.8].map((t): Vec3 => [a[0] + (b[0] - a[0]) * t, 0, a[2] + (b[2] - a[2]) * t]);
+  });
+};
+/** What the hull touches: an island's sand, a past island's buoys, the lighthouse's rock, a pier, or a barge. */
+const touched = (layout: SceneLayout) => {
+  const land = [
+    ...layout.nodes.map(({ name, position, radius, cordoned }) => ({
+      name,
+      at: position,
+      radius: radius * (cordoned ? 1.8 : 1.41),
+    })),
+    { name: 'the lighthouse', at: layout.controlPlane.position, radius: 12.8 },
+  ];
+  const things = boxes(layout);
+  const { left, right, top, bottom } = edgeOf(layout);
+  return (pose: Pose): string | undefined => {
+    const points = outline(pose);
+    return (
+      land.find(({ at, radius }) => points.some((point) => apart(point, at) < radius))?.name ??
+      things.find((box) => points.some((point) => off(box, point) === 0))?.name ??
+      (points.some(([x, , z]) => x < left || x > right || z < top || z > bottom) ? 'the edge' : undefined)
+    );
+  };
+};
+const rest = (layout: SceneLayout, port?: string): Pose => {
+  const sailor = createSailor(layout);
+  sailor.go(port, true);
+  return { at: sailor.at(), heading: sailor.heading() };
+};
+/** The same numbers every run, so a failure can be looked at again. */
+const random = (seed: number) => () => {
+  seed = (seed * 1664525 + 1013904223) % 4294967296;
+  return seed / 4294967296;
+};
+const RIGHT: Course = { x: 1, z: 0 };
+const turn = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
+describe('courseOf', () => {
+  it.each([
+    ['right', { right: true }, 0, [1, 0]],
+    ['up', { up: true }, 0, [0, -1]],
+    ['down and left', { down: true, left: true }, 0, [-Math.SQRT1_2, Math.SQRT1_2]],
+    ['right, seen from the right side', { right: true }, Math.PI / 2, [0, -1]],
+    ['up, seen from the right side', { up: true }, Math.PI / 2, [-1, 0]],
+  ])("sails %s by the screen's directions", (_, keys, azimuth, [x = 0, z = 0]) => {
+    const course = courseOf(keys, azimuth);
+    expect(course?.x).toBeCloseTo(x);
+    expect(course?.z).toBeCloseTo(z);
+  });
+
+  it('goes nowhere with no key, or with two that undo each other', () => {
+    expect(courseOf({}, 0)).toBeUndefined();
+    expect(courseOf({ left: true, right: true }, 0)).toBeUndefined();
+  });
+});
+
+describe('courseTo', () => {
+  it('heads for the spot at full speed, slower close to it, and stops on it', () => {
+    expect(courseTo([0, 0, 0], [50, 0, 0])).toEqual({ x: 1, z: 0 });
+    const near = courseTo([0, 0, 0], [0, 0, 4]);
+    expect(near?.x).toBe(0);
+    expect(near?.z).toBeGreaterThan(0);
+    expect(near?.z).toBeLessThan(1);
+    expect(courseTo([0, 0, 0], [0.5, 0, 0.5])).toBeUndefined();
+  });
+});
+
+describe.each(LAYOUTS)('steering, %s', (_, layout) => {
+  const waters = createWaters(layout);
+  const touches = touched(layout);
+
+  it('speeds up and slows down, and turns the bow to follow', () => {
+    const helm = createHelm(waters, rest(layout));
+    const start = helm.pose();
+    expect(helm.step(FRAME, undefined)).toBe(false);
+    expect(helm.pose()).toEqual(start);
+    helm.step(FRAME, { x: 0, z: 1 });
+    const first = apart(helm.pose().at, start.at);
+    for (let i = 0; i < 20; i++) helm.step(FRAME, { x: 0, z: 1 });
+    const before = helm.pose().at;
+    helm.step(FRAME, { x: 0, z: 1 });
+    expect(apart(helm.pose().at, before)).toBeGreaterThan(first * 3);
+    let frames = 0;
+    while (helm.step(FRAME, undefined)) frames++;
+    expect(frames).toBeGreaterThan(5);
+    expect(frames).toBeLessThan(150);
+    // A heading of -90 degrees points the bow at the viewer.
+    expect(turn(helm.pose().heading, -Math.PI / 2)).toBeLessThan(0.6);
+  });
+
+  it('covers as much water however slow the frames are', () => {
+    const far = (ms: number) => {
+      const helm = createHelm(waters, rest(layout));
+      for (let time = 0; time < 1000; time += ms) helm.step(ms, { x: 0, z: 1 });
+      return apart(helm.pose().at, layout.ship);
+    };
+    expect(far(200)).toBeGreaterThan(far(10) * 0.85);
+    expect(far(200)).toBeLessThan(far(10) * 1.15);
+  });
+
+  it("stops at the harbor's edge", () => {
+    const helm = createHelm(waters, rest(layout));
+    for (let i = 0; i < 1500; i++) helm.step(FRAME, { x: 0, z: 1 });
+    const { bottom } = edgeOf(layout);
+    const reach = Math.max(...outline(helm.pose()).map(([, , z]) => z));
+    expect(reach).toBeLessThanOrEqual(bottom);
+    expect(reach).toBeGreaterThan(bottom - 1);
+    // Along it, it still sails.
+    const { at } = helm.pose();
+    for (let i = 0; i < 60; i++) helm.step(FRAME, RIGHT);
+    expect(helm.pose().at[0]).toBeGreaterThan(at[0] + 5);
+  });
+
+  it('slides along a shore it is steered at', () => {
+    const island = layout.nodes[0];
+    if (!island) throw new Error('no island');
+    // From the front, a little off the middle.
+    const [x, , z] = island.position;
+    const side = Math.sign(x);
+    const start: Pose = { at: [x + side * 6, 0, z + island.radius * 1.45 + 9], heading: Math.PI / 2 };
+    if (touches(start)) return;
+    const helm = createHelm(waters, start);
+    for (let i = 0; i < 240; i++) helm.step(FRAME, { x: 0, z: -1 });
+    expect(touches(helm.pose())).toBeUndefined();
+    expect(Math.abs(helm.pose().at[0] - x)).toBeGreaterThan(Math.abs(start.at[0] - x) + 3);
+  });
+
+  it('gets to every dock by steering, from the berth', () => {
+    for (const port of ports(layout)) {
+      if (port === undefined) continue;
+      const helm = createHelm(waters, rest(layout));
+      const path = sailPath(layout.ship, spot(layout, port), keepOut(layout));
+      let found = false;
+      for (const point of path) {
+        for (let i = 0; i < 200 && apart(helm.pose().at, point) > 2.5; i++)
+          helm.step(FRAME, courseTo(helm.pose().at, point));
+        found ||= dockNear(layout, helm.pose().at) === port;
+      }
+      expect(found, port).toBe(true);
+    }
+  });
+});
+
+/** Random courses to try in each arrangement. Set HELM_SEEDS=30 after moving an island, a pier, or a barge. */
+const SEEDS = Number(process.env.HELM_SEEDS ?? 2);
+
+describe.each([...LAYOUTS, ...WITH_RAFT])('steering at random, %s', (_, layout) => {
+  const waters = createWaters(layout);
+  const touches = touched(layout);
+
+  it.each(Array.from({ length: SEEDS }, (_seed, i) => i))(
+    'never touches anything, and docks anywhere from there (seed %i)',
+    (seed) => {
+      const next = random(seed * 7919 + 17);
+      const docks = ports(layout);
+      /** What went wrong, with enough to try it again; one check at the end, since one a frame took most of the time. */
+      const wrong: string[] = [];
+      let pose = rest(layout, docks[Math.floor(next() * docks.length)]);
+      for (let run = 0; run < 6; run++) {
+        const helm = createHelm(waters, pose);
+        const frame = [8, FRAME, 33, 100, 333][Math.floor(next() * 5)] ?? FRAME;
+        for (let leg = 0; leg < 12; leg++) {
+          const angle = next() * 2 * Math.PI;
+          const course = next() < 0.1 ? undefined : { x: Math.cos(angle), z: Math.sin(angle) };
+          const time = next() * 3000;
+          for (let at = 0; at < time; at += frame) {
+            helm.step(frame, course);
+            const thing = touches(helm.pose());
+            if (thing) wrong.push(`steering, run ${String(run)}, leg ${String(leg)}: touches ${thing}`);
+          }
+        }
+        // Wherever that left it, to every port.
+        const left = helm.pose();
+        for (const port of docks) {
+          const sailor = createSailor(layout);
+          sailor.put(left, waters.pilot);
+          sailor.go(port);
+          const said = new Set<string>();
+          let last = left;
+          let frames = 0;
+          for (let moves = true; moves && frames < 900; frames++) {
+            moves = sailor.step(FRAME, false);
+            const now = { at: sailor.at(), heading: sailor.heading() };
+            const thing = touches(now);
+            if (thing) said.add(`touches ${thing}`);
+            if (apart(now.at, last.at) > 4) said.add('jumps');
+            if (turn(now.heading, last.heading) > 0.45) said.add('spins');
+            last = now;
+          }
+          if (frames === 900)
+            said.add(`stuck at ${last.at.map((n) => n.toFixed(1)).join()} ${last.heading.toFixed(2)}`);
+          else if (apart(last.at, spot(layout, port))) said.add('ends elsewhere');
+          if (said.size)
+            wrong.push(
+              `run ${String(run)}, from ${left.at.map((n) => n.toFixed(2)).join()} at ${left.heading.toFixed(2)} to ${port ?? HOME}: ${[...said].join(', ')}`,
+            );
+        }
+        pose = left;
+      }
+      expect(wrong).toEqual([]);
+    },
+    30_000,
+  );
+});
+
+describe.each(LAYOUTS)('dockNear, %s', (_, layout) => {
+  it('finds each dock from it, and none in open water', () => {
+    for (const [name, at] of Object.entries(layout.docks)) expect(dockNear(layout, at)).toBe(name);
+    const { left, top } = edgeOf(layout);
+    expect(dockNear(layout, [left, 0, top])).toBeUndefined();
+  });
+});

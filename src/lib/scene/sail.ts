@@ -153,6 +153,19 @@ export function portOf(
   return kind === 'node' ? nodes.find((node) => node.name === name)?.name : undefined;
 }
 
+export interface Pose {
+  at: Vec3;
+  heading: number;
+}
+/**
+ * Plans a trip from any spot on the water, however tight, to one of these poses (all at the same place): where the ship
+ * is this many ms into it. Undefined if there's no way.
+ */
+export type Pilot = (
+  from: Pose,
+  to: readonly Pose[],
+) => ((ms: number) => { pose: Pose; done: boolean }) | undefined;
+
 export interface Sailor {
   /** Sets sail for an island's dock, or for the berth, from wherever the ship is; `atOnce` puts it there. */
   go: (port: string | undefined, atOnce?: boolean) => void;
@@ -160,6 +173,11 @@ export interface Sailor {
   step: (ms: number, reduced: boolean) => boolean;
   at: () => Vec3;
   heading: () => number;
+  /**
+   * Puts it anywhere, for whoever is at the helm (#329). It's at no port then, so it sails wherever it's sent next, and
+   * `pilot` takes it there.
+   */
+  put: (pose: Pose, pilot: Pilot) => void;
 }
 
 /**
@@ -180,7 +198,11 @@ export function createSailor(layout: SceneLayout): Sailor {
   /** At its berth the bow points at the lighthouse. */
   const berthed = Math.atan2(at[2] - cz, cx - at[0]);
   let heading = berthed;
-  let port: string | undefined;
+  /** Null: anywhere, by hand. */
+  let port: string | null | undefined;
+  let pilot: Pilot | undefined;
+  /** Put somewhere since the last step. */
+  let steered = false;
   /** `off` is how far the path's heading is from the one the ship left with, and `side` how far from its last one. */
   let trip:
     | {
@@ -191,6 +213,8 @@ export function createSailor(layout: SceneLayout): Sailor {
         to: number;
         off: number;
         side: number;
+        /** The pilot's trip, which goes its own way. */
+        by: ReturnType<Pilot>;
       }
     | undefined;
 
@@ -199,10 +223,18 @@ export function createSailor(layout: SceneLayout): Sailor {
     at = trip.path.at(-1) ?? at;
     heading = trip.to;
     trip = undefined;
+    pilot = undefined;
   };
   return {
     at: () => at,
     heading: () => heading,
+    put: (pose, by) => {
+      ({ at, heading } = pose);
+      trip = undefined;
+      port = null;
+      pilot = by;
+      steered = true;
+    },
     go: (next, atOnce = false) => {
       if (next !== port) {
         port = next;
@@ -210,24 +242,38 @@ export function createSailor(layout: SceneLayout): Sailor {
         // Sent away and back before it moved: it's there.
         trip = undefined;
         if (!sailLength([at, to])) return;
-        const path = sailPath(at, to, rounds);
         const island = layout.nodes.find(({ name }) => name === next)?.position;
+        // Side-on to its island.
+        const turned = island ? Math.atan2(to[0] - island[0], to[2] - island[2]) : berthed;
+        const by = pilot?.(
+          { at, heading },
+          (island ? [turned, turned + Math.PI] : [turned]).map((way) => ({ at: to, heading: way })),
+        );
+        const path = by ? [at, to] : sailPath(at, to, rounds);
         trip = {
           path,
           length: sailLength(path),
           time: 0,
           from: heading,
-          // Side-on to its island.
-          to: island ? Math.atan2(to[0] - island[0], to[2] - island[2]) : berthed,
+          to: turned,
           off: 0,
           side: 0,
+          by,
         };
       }
       if (atOnce) land();
     },
     step: (ms, reduced) => {
-      if (!trip) return false;
+      const moved = steered;
+      steered = false;
+      if (!trip) return moved;
       trip.time += ms;
+      if (trip.by && !reduced) {
+        const { pose, done } = trip.by(trip.time);
+        ({ at, heading } = pose);
+        if (done) [trip, pilot] = [undefined, undefined];
+        return !done;
+      }
       const done = trip.time / sailMs(trip.length);
       if (reduced || done >= 1) {
         land();

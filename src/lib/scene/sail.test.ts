@@ -1,99 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ClusterNode } from '@/lib/content/cluster';
-import type { ClusterSnapshot } from '@/lib/content/snapshot';
-
-import { sceneLayout, type Arrangement, type SceneLayout, type Vec3 } from './layout';
-import { BARGE, HULL } from './places';
+import { sceneLayout, type SceneLayout } from './layout';
 import { createSailor, keepOut, portOf, sailLength, sailMs, sailPath } from './sail';
-
-const node = (name: string, role: ClusterNode['role'], count: number): ClusterNode => ({
-  name,
-  label: name,
-  role,
-  cordoned: role === 'education',
-  pods: Array.from({ length: count }, (_, i) => ({
-    slug: `${name}-${String(i)}`,
-    name,
-    phase: 'Completed' as const,
-  })),
-});
-/** Shaped like today's content, so every place of `places.ts` is taken. */
-const SNAPSHOT = {
-  nodes: [
-    node('northeastern', 'work', 5),
-    node('mastercontrol', 'work', 2),
-    node('capgemini', 'work', 2),
-    node('personal', 'personal', 2),
-    node('mumbai', 'education', 6),
-    node('sparks-foundation', 'education', 1),
-  ],
-  unscheduled: [],
-  certifications: [],
-  achievements: [
-    { id: 'star', title: 'star', node: 'capgemini', date: '2020-01', summary: '' },
-    { id: 'elsewhere', title: 'elsewhere', date: '2020-01', summary: '' },
-  ],
-} as unknown as ClusterSnapshot;
-const LAYOUTS: [Arrangement, SceneLayout][] = [
-  ['wide', sceneLayout(SNAPSHOT, 'wide')],
-  ['upright', sceneLayout(SNAPSHOT, 'upright')],
-];
-/** A planned project waits on the raft behind the lighthouse. */
-const PLANNED = {
-  ...SNAPSHOT,
-  unscheduled: [{ slug: 'planned', name: 'planned', phase: 'Pending' }],
-} as unknown as ClusterSnapshot;
-const WITH_RAFT: [string, SceneLayout][] = [
-  ['wide with a raft', sceneLayout(PLANNED, 'wide')],
-  ['upright with a raft', sceneLayout(PLANNED, 'upright')],
-];
-const HOME = 'berth';
-const ports = (layout: SceneLayout) => [undefined, ...layout.nodes.map(({ name }) => name)];
-const spot = (layout: SceneLayout, port: string | undefined): Vec3 =>
-  (port === undefined ? undefined : layout.docks[port]) ?? layout.ship;
-const pairs = (layout: SceneLayout) =>
-  ports(layout).flatMap((from) =>
-    ports(layout)
-      .filter((to) => to !== from)
-      .map((to) => ({ from, to, name: `${from ?? HOME} to ${to ?? HOME}` })),
-  );
-const apart = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[2] - b[2]);
-
-/** Piers and barges as boxes: the middle, the angle they point at, and half their width and length. */
-const boxes = ({ nodes, pods, raft }: SceneLayout) => [
-  ...(pods.some((pod) => pod.node === undefined)
-    ? [{ name: 'the raft', at: raft, angle: 0, across: BARGE.width / 2, along: BARGE.depth / 2 }]
-    : []),
-  ...nodes.flatMap(({ name, pier, barge }) => [
-    ...(pier ? [{ name: `${name}'s pier`, ...pier, across: 1.05, along: pier.length / 2 }] : []),
-    ...(barge
-      ? [{ name: `${name}'s barge`, ...barge, across: BARGE.width / 2, along: BARGE.depth / 2 }]
-      : []),
-  ]),
-];
-/** How far a spot is from a box; 0 inside it. */
-const off = (box: ReturnType<typeof boxes>[number], [x, , z]: Vec3) => {
-  const [dx, dz] = [x - box.at[0], z - box.at[2]];
-  const across = Math.abs(dx * Math.cos(box.angle) - dz * Math.sin(box.angle)) - box.across;
-  const along = Math.abs(dx * Math.sin(box.angle) + dz * Math.cos(box.angle)) - box.along;
-  return Math.hypot(Math.max(0, across), Math.max(0, along));
-};
-/** The bow, the middle of each side, and the corners of the stern. */
-const hull = (at: Vec3, heading: number): Vec3[] =>
-  [
-    [HULL.bow, 0],
-    [HULL.bow / 2, HULL.beam / 2],
-    [HULL.bow / 2, -HULL.beam / 2],
-    [0, HULL.beam / 2],
-    [0, -HULL.beam / 2],
-    [-HULL.stern, HULL.beam / 2],
-    [-HULL.stern, -HULL.beam / 2],
-  ].map(([x = 0, z = 0]) => [
-    at[0] + x * Math.cos(heading) + z * Math.sin(heading),
-    0,
-    at[2] - x * Math.sin(heading) + z * Math.cos(heading),
-  ]);
+import {
+  apart,
+  boxes,
+  HOME,
+  hull,
+  LAYOUTS,
+  off,
+  pairs,
+  ports,
+  SNAPSHOT,
+  spot,
+  WITH_RAFT,
+} from './test-harbor';
 
 describe.each([...LAYOUTS, ...WITH_RAFT])('sailPath, %s', (_, layout) => {
   const rounds = keepOut(layout);
