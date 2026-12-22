@@ -633,13 +633,11 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 **Status:** in progress since 2026-12-22, on `feat/stage-8-inside-a-container`. The same PR first fixes the six 3D tests
 that main's CI for PR #334 passed only on a retry (#335).
 
-- [ ] **Step 0: the flaky tests (#335):** reproduce them with slowed frames, then count frames where a step takes
-      frames, and shorten the two long tests. No check dropped, no retries added.
-      **Files:** modify `src/lib/scene/room.ts`, `scene3d/room.ts`, `ClusterMap.astro` (the 2D room), `palette.ts`,
-      `tokens.css`.
-
-**Interfaces:** `roomParts`, `roomObjects`, and `roomLabels` keep their signatures and keys.
-
+- [x] **Step 0: the flaky tests (#335):** reproduced with frames slowed by 250 ms, at the lines CI had. `still` and
+      `inRoom` count frames, the long tests wait for fewer, and those with motion have 90 s instead of 30. Slowing the
+      whole file found fourteen more tests near the limit. Loading the scene gets 15 s: beside two other pages it took over 5.
+      No check dropped, no retries added.
+- [ ] **Design:** mockups on the real page at every size, waiting for approval before Step 1.
 - [ ] **Step 1: failing `room.test.ts`:** the same objects and commands as today at the concept's places; no two
       labels overlap at 320x568, 375x812, 812x375, and 1280x800.
 - [ ] **Step 2: build** the container's walls, doors, and floor, the app box in the pod's status color, the board, the
