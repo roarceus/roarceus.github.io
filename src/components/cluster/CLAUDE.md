@@ -66,7 +66,13 @@
 - **Searchlight (#329):** `searchlight.ts`, in the helm's chunk. One more light in the scene means other shaders for every
   lit material, so it compiles them first and keeps the light hidden until they're ready: adding or showing a light any
   other way stalls a frame by a third of a second. It finds what it hits by material (standard, not see-through, not
-  `decor`), never by `castShadow`, which phones have off. The cursor is hidden with a class, since `pick.ts` sets the style.
+  `decor`), never by `castShadow`, which phones have off. The cursor is hidden with a class.
+- **Beam (#332):** `sweep.ts` adds the lighthouse's light to a material's shader. `own` in `build.ts` gives it to every
+  solid standard material, so one that sets its own `onBeforeCompile` (the sea) must call it there. `clone()` leaves
+  `onBeforeCompile` out: copy it, the same function, or three.js makes another program. A selected part's program is
+  the floor's, which is compiled before the scene shows: a change to either one's material can stall the first click. `haze.ts` is the air in both beams.
+- **Cursors (#333):** `pick.ts` sets `data-cursor` on the canvas and `cursors.css` draws it. OrbitControls sets
+  `style.cursor` when it lets go of the canvas, which beats any stylesheet: clear it after making new controls.
 - **Soft lights:** take their material from `shining` in `geometry.ts`, and per-instance fades from `fading`.
 - **Containers (#308):** one shape in grays times a material per phase. The focus outline is a child of the mesh, hidden
   at rest. Smoke is one `InstancedMesh` and idle motion, so it runs after `link.step` and casts no shadow.

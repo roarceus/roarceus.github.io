@@ -221,6 +221,20 @@ describe('connectScene selection', () => {
     expect(arrow.material).toBe(part.material);
   });
 
+  it("keeps the lighthouse's light on a part that's selected (#332)", () => {
+    const painted = new MeshStandardMaterial({ vertexColors: true });
+    const light = vi.fn();
+    painted.onBeforeCompile = light;
+    const part = new Mesh(new BoxGeometry(1, 1, 1), painted);
+    const { selection } = setup((objects) => {
+      objects.components.set('kube-scheduler', part);
+    });
+    selection.set({ kind: 'component', name: 'kube-scheduler' });
+    expect(part.material).not.toBe(painted);
+    bodyOf(part).onBeforeCompile({} as never, {} as never);
+    expect(light).toHaveBeenCalledOnce();
+  });
+
   it('outlines a selected node, past or not, and leaves its ground as it is (#307)', () => {
     const { selection, node, outlined, materials, link } = setup();
     expect([outlined('acme'), outlined('oldco')]).toEqual([undefined, undefined]);

@@ -24,10 +24,13 @@ const REACH = 24;
 const FLAG_REACH = 12;
 const isFlag = (key: string) => key.startsWith('certificate:') || key.startsWith('achievement:');
 
+/** The harbor's cursors but the plain arrow, drawn in `cursors/` (#333); `cursors.css` shows the one in `data-cursor`. */
+type Cursor = 'hook' | 'cap' | 'rope' | 'spyglass';
+
 /** What picking needs from the canvas: events, its box, and its cursor. */
 export interface PickSurface extends EventTarget {
   getBoundingClientRect: () => Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>;
-  style: { cursor: string };
+  dataset: { cursor?: string };
 }
 
 interface Point {
@@ -44,6 +47,8 @@ interface Handlers {
   onPick: (key: string | undefined, at: Point, when: number, count: number) => void;
   /** The object under the pointer changed. */
   onHover: (key: string | undefined) => void;
+  /** Whether the visitor steers the ship (#329), which changes what a press does. */
+  steers?: () => boolean;
 }
 
 type Pickable = Pick<SceneObjects, 'nodes' | 'components' | 'pods' | 'markers'> &
@@ -224,28 +229,43 @@ export function createPicker(
   };
 }
 
-/** Starts picking on `surface`; returns a function that stops it. */
+/** Starts picking on `surface`. `showCursor` works the cursor out again: call it when `steers` changes. */
 export function startPicking(
   surface: PickSurface,
   camera: Camera,
   /** The pickable roots that show now, with their keys: the cluster's, or inside a pod the room's. */
   targets: () => ReadonlyMap<Object3D, string>,
-  { onPick, onHover }: Handlers,
+  { onPick, onHover, steers = () => false }: Handlers,
   /** The small things among them, which pick from around them too (#309). */
   near?: () => ReadonlyMap<Object3D, string>,
   /** The island each small thing stands on, which takes its taps while it's small. */
   homes?: () => ReadonlyMap<string, Object3D>,
-): () => void {
+): { stop: () => void; showCursor: () => void } {
   const at = createPicker(camera, targets, near, homes);
   /** The pointers down now, by id: more than one is a gesture. */
   const active = new Set<number>();
   let down: { id: number; x: number; y: number } | undefined;
   let hovered: string | undefined;
+  /** Where any button went down, for the cursor; it drags once it's moved further than a click may. */
+  let press: { x: number; y: number; left: boolean; drags: boolean } | undefined;
   const keyAt = ({ clientX, clientY }: PointerLike): string | undefined =>
     at(clientX, clientY, surface.getBoundingClientRect());
 
+  const cursor = (): Cursor | undefined => {
+    const helm = steers();
+    // At the helm the left button steers, and the searchlight takes the cursor's place.
+    if (press?.drags) return helm ? (press.left ? undefined : 'spyglass') : 'rope';
+    if (hovered === undefined) return undefined;
+    if (hovered !== 'ship') return 'hook';
+    return helm ? undefined : 'cap';
+  };
+  const showCursor = () => {
+    const next = cursor();
+    if (next) surface.dataset.cursor = next;
+    else delete surface.dataset.cursor;
+  };
+
   const hover = (key: string | undefined) => {
-    surface.style.cursor = key === undefined ? '' : 'pointer';
     if (key === hovered) return;
     hovered = key;
     onHover(key);
@@ -254,6 +274,7 @@ export function startPicking(
   const onDown = (event: Event) => {
     const pointer = event as unknown as PointerLike;
     active.add(pointer.pointerId);
+    press = { x: pointer.clientX, y: pointer.clientY, left: pointer.button === 0, drags: false };
     // A second finger makes it a gesture (pinch, two-finger pan): no finger of it picks.
     const single = active.size === 1 && pointer.button === 0;
     down = single ? { id: pointer.pointerId, x: pointer.clientX, y: pointer.clientY } : undefined;
@@ -261,6 +282,8 @@ export function startPicking(
   const onUp = (event: Event) => {
     const pointer = event as unknown as PointerLike;
     active.delete(pointer.pointerId);
+    press = undefined;
+    showCursor();
     const start = down;
     if (start?.id !== pointer.pointerId) return;
     down = undefined;
@@ -274,15 +297,21 @@ export function startPicking(
     );
   };
   const onMove = (event: Event) => {
-    hover(keyAt(event as unknown as PointerLike));
+    const pointer = event as unknown as PointerLike;
+    if (press && Math.hypot(pointer.clientX - press.x, pointer.clientY - press.y) > CLICK_SLOP)
+      press.drags = true;
+    hover(keyAt(pointer));
+    showCursor();
   };
   const onCancel = (event: Event) => {
     active.delete((event as unknown as PointerLike).pointerId);
-    down = undefined;
+    down = press = undefined;
+    showCursor();
   };
   const onLeave = () => {
-    down = undefined;
+    down = press = undefined;
     hover(undefined);
+    showCursor();
   };
 
   // A pick can open the phone's details window under the finger. Without this, the click a browser sends
@@ -299,15 +328,16 @@ export function startPicking(
   surface.addEventListener('pointerleave', onLeave);
   surface.addEventListener('pointercancel', onCancel);
   surface.addEventListener('touchend', cancelClick);
-  return () => {
+  const stop = () => {
     surface.removeEventListener('touchend', cancelClick);
     surface.removeEventListener('pointercancel', onCancel);
     surface.removeEventListener('pointerdown', onDown);
     surface.removeEventListener('pointerup', onUp);
     surface.removeEventListener('pointermove', onMove);
     surface.removeEventListener('pointerleave', onLeave);
-    surface.style.cursor = '';
+    delete surface.dataset.cursor;
   };
+  return { stop, showCursor };
 }
 
 /** The concept's double click: a second click this soon after the first, and about where it was. */

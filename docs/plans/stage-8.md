@@ -540,7 +540,7 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 
 ### Between Tasks 8 and 9: take the helm (#329)
 
-**Status:** built 2026-12-21, PR open. The design is in issue #329: visitors steer the ship themselves.
+**Status:** merged 2026-12-22 (PR #330, with the new ship, #331). The design is in issue #329: visitors steer the ship themselves.
 
 **Decided with the go (2026-12-21):**
 
@@ -598,6 +598,35 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
   runs in four parts now, and WebKit's in three.
 - A browser install ran for 14 minutes on a slow package mirror: after 2 minutes it now tries Ubuntu's own.
 - `Dock` has its island as hidden text in the button, not as an `aria-label`: axe wants the visible words in the name.
+
+### Between Tasks 8 and 9: the beam and the cursors (#332, #333)
+
+**Status:** built 2026-12-22, PR open. The acceptance criteria and test approach are in the issues.
+
+- [x] **Step 1: designs:** drawings of the cursor set and mockups of the beam, before and after. Nothing is built
+      until both are approved.
+- [x] **Step 2: failing tests,** then the beam: its shape, turning, and rest.
+- [x] **Step 3: failing tests,** then the cursors: which one shows when, and the searchlight still in its place.
+- [x] **Step 4:** 3D e2e, screenshots at all sizes, budgets, SPEC, `pnpm check`, and the PR.
+
+**Decided (2026-12-22):**
+
+- The beam lights the harbor it passes. The other choice was the same beam lighting nothing.
+- It turns clockwise from above, as lighthouses usually do. It turned the other way before.
+- All five cursors as drawn. The cap has a small arrow, so it's clear which spot a click picks.
+- The 3D scene's limit goes up, to the measured size plus 1 KB.
+- Custom cursors ignore a visitor's larger system cursor, and a page can't tell. So whoever asks for more contrast or
+  forced colors keeps the normal ones, and so does a container's inside, until Task 9 redraws it.
+
+**As built:**
+
+- The light is no three.js light, which would mean other shaders for everything and a check in every pixel: each solid
+  material adds the beam in its own shader (`sweep.ts`). Things don't shade each other from it.
+- The searchlight and the beam share one haze material (`haze.ts`). The searchlight looks as before.
+- Measured on our computer's GPU at 1920x1080 and twice the pixels, while the view turns: about 2.7 ms a frame, 2.45
+  before, and no late frame in either. Not measured on a phone.
+- Names keep their contrast while the beam turns: 6.8 or more, at 1280x800 and 375x812. The exception is `you` on
+  phones, which lies over the ship's white bow, as it did before.
 
 ### Task 9: Inside a container (#311)
 

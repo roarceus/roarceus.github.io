@@ -368,6 +368,12 @@ view in the panel, and a real command.
   prompt or another field has focus. While the mouse or a finger steers, the ship's searchlight shines where it points, in
   place of the cursor, and lights the water, pier, or island there; a quick click never flashes it. With reduced or paused motion the ship still moves while steered, with no wake and
   no gliding camera: the view cuts to the bow's direction instead of turning, and the searchlight is there at once. Nothing needs it: every island is still a click or a command away. Not on the flat map or in a pod.
+- **The beam (#332):** the lighthouse shines both ways, narrow at the lamp and wider and softer outward, a little down.
+  It turns clockwise from above, as lighthouses usually do. It lights the water, islands, containers, and ship as it passes, and stands still with reduced or paused motion.
+- **Cursors (#333):** over the 3D harbor the mouse is a navy arrow with an orange edge, a crane hook over what a click
+  picks, a captain's cap over the ship, a loop of rope while dragging, and a spyglass while looking around at the helm.
+  Each falls back on a normal cursor. The normal ones stay on buttons, links, text, the flat map, inside a pod, and for
+  anyone who asks for more contrast or forced colors.
 - **Pods** = projects, drawn as containers in their status color, scheduled on the node where they were built. Pod
   status mirrors project status. Each live island has a crane that carries them in and out; a failing one smokes.
   Only planned projects (none today) and replicas a full node can't hold have no node: they wait as Pending pods ("unscheduled"), a replica on
