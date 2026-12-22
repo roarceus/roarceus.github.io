@@ -1366,6 +1366,37 @@ test.describe('cranes in 3D @dashboard (#308)', () => {
     expect(await places(page)).toEqual(before);
   });
 
+  // A phone's size draws a new scene in the other arrangement, a smaller desk only fits this one again.
+  for (const size of [
+    { width: 1024, height: 700 },
+    { width: 600, height: 900 },
+  ]) {
+    test(`leaves nothing hanging when the window goes to ${String(size.width)}x${String(size.height)} mid-lift (#310)`, async ({
+      page,
+    }) => {
+      await page.addInitScript(() => {
+        window.__software3d = true;
+      });
+      const before = await stacked(page, 'no-preference');
+      await type(page, 'kubectl delete pod asktrace');
+      await page.waitForFunction(() => window.__scene3d?.state?.().lifting.includes('out:asktrace'));
+      await page.setViewportSize(size);
+      await expect
+        .poll(() => page.evaluate(() => window.__game?.state().pods.asktrace?.phase ?? 'none'), {
+          timeout: 20_000,
+        })
+        .toBe('Running');
+      await still(page);
+      const after = await places(page);
+      expect(after).toHaveLength(before.length);
+      // Every pod is where a scene drawn without any lift has it.
+      await setGame(page, { replicas: { asktrace: 4, huskyhub: 4 } });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await still(page);
+      expect(await places(page)).toEqual(after);
+    });
+  }
+
   test('ends the same with reduced motion', async ({ page }) => {
     const before = await stacked(page, 'reduce');
     await type(page, 'kubectl delete pod asktrace');
