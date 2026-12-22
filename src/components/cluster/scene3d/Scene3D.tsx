@@ -492,8 +492,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         const turning = roomMoves(now);
         working = link.step(now, $reducedMotion.get());
         // After the pods: the smoke follows them.
-        const drifting = drift(now);
         const growing = rise(now);
+        // After the boot: the beam's light goes by how far the lighthouse has risen.
+        const drifting = drift(now);
         // Damping: a drag's leftover speed, until it's gone.
         settling = controls.update();
         // The last frame of a move still changes where things are, so one more counts.
@@ -549,6 +550,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         },
       });
       const controls = new OrbitControls(camera, canvas);
+      // It sets a cursor of its own on the canvas, over the harbor's (#333).
+      canvas.style.cursor = '';
       controls.enablePan = false;
       controls.dampingFactor = DAMPING;
       // The camera glide (4c): from wherever the camera is to a new view; a drag takes over.
@@ -775,6 +778,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         boarding = false;
         helm?.stop();
         helm = undefined;
+        picking.showCursor();
         steered = false;
         moored = undefined;
         setSteering(false);
@@ -826,6 +830,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
               },
             });
             setSteering(true);
+            picking.showCursor();
             // The ship leaves the island it was at, and a phone's window would cover the buttons.
             closePanel();
           })
@@ -929,6 +934,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         roomAtView = true;
         room = module.buildRoom(slug, pods.get(slug)?.phase ?? 'Running', palette, shadows);
         objects.inside(true);
+        canvas.toggleAttribute('data-inside', true);
         shadowsDue = true;
         objects.scene.add(room.group);
         packets.clear();
@@ -991,6 +997,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         room.dispose();
         room = undefined;
         objects.inside(false);
+        canvas.toggleAttribute('data-inside', false);
         shadowsDue = true;
         pickKeys = clusterKeys;
         roomCommands = new Map();
@@ -1022,7 +1029,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       let hovered: string | undefined;
       let listed: string | undefined;
       const isDouble = doubleClicks();
-      const stopPicking = startPicking(
+      const picking = startPicking(
         canvas,
         camera,
         () => pickKeys,
@@ -1053,6 +1060,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             hovered = key;
             if (listed === undefined) link.focus(key);
           },
+          steers: () => helm !== undefined,
         },
         near,
         homes,
@@ -1254,10 +1262,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         leaveHelm();
         setObjects([]);
         setScene(undefined);
-        stopPicking();
+        picking.stop();
         stopInside();
         cancelStep?.();
         room?.dispose();
+        canvas.toggleAttribute('data-inside', false);
         setRoomLabels(undefined);
         stopFollow();
         stopLists();
@@ -1359,7 +1368,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
 
   return (
     <>
-      <canvas ref={canvasRef} aria-hidden="true" className="block h-full w-full cursor-grab" />
+      <canvas ref={canvasRef} aria-hidden="true" data-harbor-cursor className="block h-full w-full" />
       {/* On upright phones the ground fades out under my name, instead of ending at a line. */}
       <div
         aria-hidden="true"

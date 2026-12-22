@@ -19,7 +19,7 @@ const box = new BoxGeometry(1, 1, 1);
 const material = new MeshBasicMaterial();
 
 /** A pod at the origin seen from straight above, filling the middle of a 100x100 box at (10, 20). */
-function setup() {
+function setup({ steering = false, ship = false } = {}) {
   const camera = new PerspectiveCamera(38, 1, 0.1, 100);
   camera.position.set(0, 10, 0);
   camera.lookAt(0, 0, 0);
@@ -39,14 +39,17 @@ function setup() {
   };
   const surface = Object.assign(new EventTarget(), {
     getBoundingClientRect: () => ({ left: 10, top: 20, width: 100, height: 100 }),
-    style: { cursor: '' },
+    dataset: {} as { cursor?: string },
   }) satisfies PickSurface;
   const onPick =
     vi.fn<(key: string | undefined, at: { x: number; y: number }, when: number, count: number) => void>();
   const onHover = vi.fn<(key: string | undefined) => void>();
   const targets = { keys: pickable(objects) };
-  const stop = startPicking(surface, camera, () => targets.keys, { onPick, onHover });
-  return { surface, onPick, onHover, stop, targets, pod, node };
+  if (ship) targets.keys = new Map([[pod, 'ship']]);
+  const helm = { steering };
+  const steers = () => helm.steering;
+  const { stop, showCursor } = startPicking(surface, camera, () => targets.keys, { onPick, onHover, steers });
+  return { surface, onPick, onHover, stop, showCursor, helm, targets, pod, node };
 }
 
 const pointer = (type: string, clientX: number, clientY: number, button = 0, pointerId = 1) =>
@@ -179,14 +182,91 @@ describe('startPicking', () => {
     expect(onPick).not.toHaveBeenCalled();
   });
 
-  it('shows a pointer cursor over objects and reports hover changes once', () => {
+  it('shows the crane hook over what a click picks, and reports hover changes once (#333)', () => {
     const { surface, onHover } = setup();
     surface.dispatchEvent(pointer('pointermove', 60, 70));
     surface.dispatchEvent(pointer('pointermove', 61, 70));
-    expect(surface.style.cursor).toBe('pointer');
+    expect(surface.dataset.cursor).toBe('hook');
     surface.dispatchEvent(pointer('pointermove', 15, 25));
-    expect(surface.style.cursor).toBe('');
+    expect(surface.dataset.cursor).toBeUndefined();
     expect(onHover.mock.calls).toEqual([['pod:asktrace'], [undefined]]);
+  });
+
+  describe('the harbor cursors (#333)', () => {
+    const move = (surface: EventTarget, x: number, y: number, buttons = 0, button = -1) =>
+      surface.dispatchEvent(Object.assign(pointer('pointermove', x, y, button), { buttons }));
+
+    it("shows the captain's cap over the ship, whose click takes the helm", () => {
+      const { surface } = setup({ ship: true });
+      move(surface, 60, 70);
+      expect(surface.dataset.cursor).toBe('cap');
+    });
+
+    it('shows the plain arrow over the ship once the visitor steers it: a click does nothing', () => {
+      const { surface } = setup({ ship: true, steering: true });
+      move(surface, 60, 70);
+      expect(surface.dataset.cursor).toBeUndefined();
+    });
+
+    it('trades the cap for the arrow as the click takes the helm, and back, with the mouse still', () => {
+      const { surface, helm, showCursor } = setup({ ship: true });
+      move(surface, 60, 70);
+      expect(surface.dataset.cursor).toBe('cap');
+      helm.steering = true;
+      showCursor();
+      expect(surface.dataset.cursor).toBeUndefined();
+      helm.steering = false;
+      showCursor();
+      expect(surface.dataset.cursor).toBe('cap');
+    });
+
+    it('shows the rope while a drag moves the view, and what is under the pointer after it', () => {
+      const { surface } = setup();
+      surface.dispatchEvent(pointer('pointerdown', 60, 70));
+      move(surface, 62, 70, 1);
+      // Still a click.
+      expect(surface.dataset.cursor).toBe('hook');
+      move(surface, 80, 70, 1);
+      expect(surface.dataset.cursor).toBe('rope');
+      move(surface, 60, 70, 1);
+      expect(surface.dataset.cursor).toBe('rope');
+      surface.dispatchEvent(pointer('pointerup', 60, 70));
+      expect(surface.dataset.cursor).toBe('hook');
+    });
+
+    it('shows the rope for a drag with the right button too', () => {
+      const { surface } = setup();
+      surface.dispatchEvent(pointer('pointerdown', 15, 25, 2));
+      move(surface, 40, 25, 2);
+      expect(surface.dataset.cursor).toBe('rope');
+      surface.dispatchEvent(pointer('pointerup', 15, 25, 2));
+      expect(surface.dataset.cursor).toBeUndefined();
+    });
+
+    it('shows the spyglass while looking around at the helm, and never the rope there', () => {
+      const { surface } = setup({ steering: true });
+      surface.dispatchEvent(pointer('pointerdown', 15, 25, 2));
+      move(surface, 40, 25, 2);
+      expect(surface.dataset.cursor).toBe('spyglass');
+      surface.dispatchEvent(pointer('pointerup', 40, 25, 2));
+      expect(surface.dataset.cursor).toBeUndefined();
+      // The left button steers: the searchlight takes the cursor's place.
+      surface.dispatchEvent(pointer('pointerdown', 15, 25));
+      move(surface, 40, 25, 1);
+      expect(surface.dataset.cursor).toBeUndefined();
+    });
+
+    it('lets go of the rope when the browser takes the pointer away, and when picking stops', () => {
+      for (const end of ['cancel', 'stop']) {
+        const { surface, stop } = setup();
+        surface.dispatchEvent(pointer('pointerdown', 15, 25));
+        move(surface, 40, 25, 1);
+        expect(surface.dataset.cursor).toBe('rope');
+        if (end === 'stop') stop();
+        else surface.dispatchEvent(pointer('pointercancel', 40, 25));
+        expect(surface.dataset.cursor).toBeUndefined();
+      }
+    });
   });
 
   it('clears the hover when the pointer leaves', () => {
@@ -194,7 +274,7 @@ describe('startPicking', () => {
     surface.dispatchEvent(pointer('pointermove', 60, 70));
     surface.dispatchEvent(new Event('pointerleave'));
     expect(onHover).toHaveBeenLastCalledWith(undefined);
-    expect(surface.style.cursor).toBe('');
+    expect(surface.dataset.cursor).toBeUndefined();
   });
 
   it('picks nothing from a two-finger gesture, even when one finger stays still', () => {

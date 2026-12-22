@@ -15,7 +15,7 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 ## Next steps
 
 1. Tasks 1 to 8 are merged, and so are zero-flake CI (#322) and the helm with the new ship (#329, #331, PR #330).
-   Now: a better lighthouse beam (#332) and harbor cursors (#333), in one PR, once I approve the drawings. Then Task 9
+   In review: the lighthouse beam that lights the harbor (#332) and the harbor cursors (#333), in one PR. Next: Task 9
    (inside a container, #311). See the [plan](plans/stage-8.md).
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
@@ -71,7 +71,7 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start. Accepted on 2026-12-15 (`audits/performance.md`, #265).
-- Tight budgets: 3D scene 185486 of 185800 (ask before going past it: Task 9 will need a raise), helm 8653 of 8900, startup 107459 of
+- Tight budgets: 3D scene 186513 of 187500 (ask before going past it: Task 9 will need a raise), helm 8360 of 8900, startup 107459 of
   110628 (island 37594 of 40048), game 3754 of 4022.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.
@@ -82,6 +82,7 @@ only what applies everywhere goes below.
   before it hydrates isn't counted (#231, accepted).
 - Dependabot has 6 open alerts on main (2026-12-21), not triaged yet (Stage 9): cross-spawn (one critical, two high,
   dev only; Renovate's PR #138 may fix it) and css-what (three medium).
+- On phones the ship's `you` label lies over its white bow, so parts of it have almost no contrast (seen 2026-12-22, older).
 - Pods under 24px on the 2D map at 1024x700 and on phones (WCAG 2.5.8 exception).
 - Software-WebGL phones keep the 2D map, and CI has no GPU: 3D speed on a real phone is unmeasured.
 - Mumbai's two award markers sit on its node's back edge; on the 2D maps their triangles cross the outline.

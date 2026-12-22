@@ -2,6 +2,8 @@
 // The cluster stage (design doc §4.6): a fixed slot that holds the SVG map (stage-4 Task 4) and later the
 // WebGL scene (data-renderer), so swapping the renderer never moves the layout. Built from content only.
 // Scene colors (--scene-*) are allowed here (ADR 0002).
+import './scene3d/cursors.css';
+
 import ClusterMap from '@/components/cluster/ClusterMap.astro';
 import { button } from '@/components/ui/recipes';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';

@@ -1647,6 +1647,108 @@ test.describe('3D scene loader @dashboard', () => {
     });
   });
 
+  test.describe('harbor cursors (#333)', () => {
+    /** The drawing that shows, or the normal cursor. */
+    const cursorOf = (page: Page) =>
+      page.locator('[data-scene3d] canvas').evaluate((canvas) => {
+        const { cursor } = getComputedStyle(canvas);
+        return /\/(\w+)\.[^/]*\.svg/.exec(cursor)?.[1] ?? cursor;
+      });
+    /** Open water, at least 40px from anything a click picks or a button. */
+    const waterOf = async (page: Page) => {
+      const found = await page.evaluate(() => {
+        const free = (x: number, y: number) =>
+          document.elementFromPoint(x, y)?.tagName === 'CANVAS' && !window.__scene3d?.pick?.(x, y);
+        for (let y = innerHeight - 60; y > 150; y -= 20)
+          for (let x = 60; x < innerWidth - 60; x += 20)
+            if ([-40, 0, 40].every((by) => free(x + by, y) && free(x, y + by))) return { x, y };
+        return undefined;
+      });
+      if (!found) throw new Error('no open water in view');
+      return found;
+    };
+    const shipSpot = async (page: Page) => {
+      const found = await page.evaluate(() => {
+        for (let y = 150; y < innerHeight; y += 10)
+          for (let x = 30; x < innerWidth; x += 10)
+            if (
+              document.elementFromPoint(x, y)?.tagName === 'CANVAS' &&
+              window.__scene3d?.pick?.(x, y) === 'ship'
+            )
+              return { x, y };
+        return undefined;
+      });
+      if (!found) throw new Error('no ship in view');
+      return found;
+    };
+
+    test('shows the arrow, the hook, the cap, and the rope, each from its own file', async ({ page }) => {
+      /** The drawing is really there, under any base path. */
+      const drawing = async () => {
+        const status = await page.locator('[data-scene3d] canvas').evaluate(async (canvas) => {
+          const url = /url\("?([^")]+)/.exec(getComputedStyle(canvas).cursor)?.[1];
+          return url === undefined ? 0 : (await fetch(url)).status;
+        });
+        expect(status).toBe(200);
+      };
+      await drawn(page);
+      await still(page);
+      const water = await waterOf(page);
+      await page.mouse.move(water.x, water.y);
+      await expect.poll(() => cursorOf(page)).toBe('arrow');
+      await drawing();
+      const island = await spotOf(page, 'node:northeastern');
+      await page.mouse.move(island.x, island.y);
+      await expect.poll(() => cursorOf(page)).toBe('hook');
+      await drawing();
+      const ship = await shipSpot(page);
+      await page.mouse.move(ship.x, ship.y);
+      await expect.poll(() => cursorOf(page)).toBe('cap');
+      await drawing();
+      await page.mouse.move(water.x, water.y);
+      await page.mouse.down();
+      await page.mouse.move(water.x + 30, water.y, { steps: 3 });
+      await expect.poll(() => cursorOf(page)).toBe('rope');
+      await drawing();
+      await page.mouse.up();
+      await expect.poll(() => cursorOf(page)).not.toBe('rope');
+      // The buttons over the harbor keep theirs.
+      const helm = page.getByRole('button', { name: 'Take the helm' });
+      expect(await helm.evaluate((button) => getComputedStyle(button).cursor)).toBe('pointer');
+    });
+
+    test('shows the spyglass while looking around at the helm', async ({ page }) => {
+      await drawn(page);
+      await page.getByRole('button', { name: 'Take the helm' }).click();
+      await expect(page.getByRole('button', { name: 'Leave the helm' })).toBeVisible();
+      await still(page);
+      const water = await waterOf(page);
+      await page.mouse.move(water.x, water.y);
+      await page.mouse.down({ button: 'right' });
+      await page.mouse.move(water.x + 30, water.y, { steps: 3 });
+      await expect.poll(() => cursorOf(page)).toBe('spyglass');
+      await page.mouse.up({ button: 'right' });
+      await expect.poll(() => cursorOf(page)).not.toBe('spyglass');
+    });
+
+    test('keeps the normal cursors inside a container, and for more contrast', async ({ page }) => {
+      await page.emulateMedia({ contrast: 'more' });
+      await drawn(page);
+      await still(page);
+      const water = await waterOf(page);
+      await page.mouse.move(water.x, water.y);
+      await expect.poll(() => cursorOf(page)).toBe('grab');
+      const island = await spotOf(page, 'node:northeastern');
+      await page.mouse.move(island.x, island.y);
+      await expect.poll(() => cursorOf(page)).toBe('pointer');
+      await page.emulateMedia({ contrast: 'no-preference' });
+      await expect.poll(() => cursorOf(page)).toBe('hook');
+      await run(page, 'kubectl exec -it asktrace -- sh');
+      await expect.poll(() => page.evaluate(() => window.__scene3d?.room?.())).toBe('asktrace');
+      await expect.poll(() => cursorOf(page)).toMatch(/^(grab|pointer)$/);
+    });
+  });
+
   test.describe('at the helm (#329)', () => {
     const at = async (page: Page) => {
       const [x, , z] = (await shipOf(page)) ?? [NaN, 0, NaN];
