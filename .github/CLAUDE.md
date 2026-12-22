@@ -16,7 +16,7 @@
 - Budgets locally: build with the flags into `--outDir dist-dashboard`, then
   `node .github/scripts/check-budgets.mjs dist dist-dashboard`.
 - **Deps:** the minimatch override only matches `<11.0.1`, so Renovate's security PRs don't move copies
-  locked at 11.x.
+  locked at 11.x. The domutils override (GHSA-42h4-gpjh-8xhf) goes once svgo takes css-select 7.
 - `lychee.toml` skips Web3Forms'
   endpoint (405) and my LeetCode profile (403): both work, but the weekly check no longer watches them.
 - **Lighthouse (#286):** Lighthouse keeps the best of three runs for layout shift, so one lucky run hides a real one.
