@@ -4,6 +4,8 @@ import { aimed, courseOf, courseTo, createHelm, createWaters, dockNear, type Cou
 import type { SceneLayout } from '@/lib/scene/layout';
 import type { Sailor } from '@/lib/scene/sail';
 
+import { buildSearchlight, type LampScene } from './searchlight';
+
 import type { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 /**
@@ -44,6 +46,8 @@ interface HelmScene {
   /** How high it looks from, as an angle over the water. */
   rise: number;
   reduced: () => boolean;
+  /** What the searchlight needs. */
+  lamp: Omit<LampScene, 'camera' | 'reduced'>;
   /** It boosts, or no longer. */
   boost: (on: boolean) => void;
   /** Another dock is in reach, or none. */
@@ -102,6 +106,7 @@ export function startHelm(scene: HelmScene): Helm {
   const raycaster = new Raycaster();
   const point = new Vector2();
   const middle = new Vector3();
+  const searchlight = buildSearchlight({ ...scene.lamp, camera, reduced });
 
   const course = (): Course | undefined => {
     if (press?.steers) {
@@ -324,12 +329,18 @@ export function startHelm(scene: HelmScene): Helm {
       const behind = target.distanceTo(middle) > FOLLOW.near;
       target.lerp(middle, behind ? share : 1);
       camera.position.copy(target).add(offset);
-      const all = moves || behind || turning || (closing && !looking);
+      // The keys steer from the bow, so only a pointer has a spot to light, and there it's the cursor.
+      const points = press?.steers === true && !Number.isNaN(press.id);
+      canvas.classList.toggle('cursor-none!', points);
+      const shines = searchlight.step(points ? raycaster.ray : undefined, boosting, ms);
+      const all = moves || behind || turning || (closing && !looking) || shines;
       frame = all ? now : undefined;
       return all;
     },
     stop: () => {
       release();
+      searchlight.stop();
+      canvas.classList.remove('cursor-none!');
       events.abort();
       Object.assign(controls, { mouseButtons, touches, enableDamping: !reduced() });
     },

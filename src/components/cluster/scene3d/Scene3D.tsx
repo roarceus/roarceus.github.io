@@ -801,6 +801,12 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
               distance: focusDistance('node', arrangement),
               rise: helmRise(arrangement),
               reduced: () => $reducedMotion.get(),
+              lamp: {
+                ship: objects.ship.group,
+                world: objects.scene,
+                renderer,
+                palette,
+              },
               boost: (on) => {
                 objects.ship.rush(on);
                 setBoosting(on);

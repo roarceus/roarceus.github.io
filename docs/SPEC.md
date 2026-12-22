@@ -365,8 +365,9 @@ view in the panel, and a real command.
   under water isn't in its way. Taking the helm clears the selection and closes the details. Near a pier,
   `Dock` appears over it with its key, E (an anchor on touch screens), and parks the ship; only then is the island
   selected. `Leave the helm` or Esc ends it, and so does anything that selects. The keys never steer while the
-  prompt or another field has focus. With reduced or paused motion the ship still moves while steered, with no wake and
-  no gliding camera: the view cuts to the bow's direction instead of turning. Nothing needs it: every island is still a click or a command away. Not on the flat map or in a pod.
+  prompt or another field has focus. While the mouse or a finger steers, the ship's searchlight shines where it points, in
+  place of the cursor, and lights the water, pier, or island there; a quick click never flashes it. With reduced or paused motion the ship still moves while steered, with no wake and
+  no gliding camera: the view cuts to the bow's direction instead of turning, and the searchlight is there at once. Nothing needs it: every island is still a click or a command away. Not on the flat map or in a pod.
 - **Pods** = projects, drawn as containers in their status color, scheduled on the node where they were built. Pod
   status mirrors project status. Each live island has a crane that carries them in and out; a failing one smokes.
   Only planned projects (none today) and replicas a full node can't hold have no node: they wait as Pending pods ("unscheduled"), a replica on

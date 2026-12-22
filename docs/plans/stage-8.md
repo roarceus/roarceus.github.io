@@ -567,15 +567,18 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 - Looking around works while boosting. OrbitControls slides the view instead of turning it while Shift is down.
 - By hand the ship sails over a barge that's under water. They counted as solid, so every live island had a stretch of
   open water that stopped the ship. By itself it still keeps off them, since a run can raise one on its way.
+- A held pointer turns on the ship's searchlight, so we see where it steers to while the ship still turns. Tried as
+  mockups first and dropped: a line to a ball (flat), a buoy at the pointer (it slides over the water, so the ship seems
+  to chase it), buoys along the course (in the way), and the course lit on the water. The keys have no spot, so no light.
 
-**Files:** create `src/lib/scene/helm.ts`, `scene3d/helm.ts` (a lazy chunk), `scene3d/HelmButtons.tsx`,
+**Files:** create `src/lib/scene/helm.ts`, `scene3d/helm.ts` (a lazy chunk), `scene3d/searchlight.ts`, `scene3d/HelmButtons.tsx`,
 `scene3d/DockPrompt.tsx`, `scene3d/BoostButton.tsx`, and their tests; modify `sail.ts`, `ship.ts`, `Scene3D.tsx`, `pick.ts`, `types.ts`, the budgets, SPEC, and ADR 0014.
 
 - [x] **Step 1: failing tests for the steering math:** speed and heading, sliding, the harbor's edge, the dock in
       reach, and seeded random runs in both arrangements that check the hull on every frame.
 - [x] **Step 2: sailing from any spot:** each random run ends with a dock at every island, and the hull touches nothing.
 - [x] **Step 3: the lazy chunk, the buttons, and the scene,** with component tests for focus and keys.
-- [x] **Step 4: budgets** from measured sizes: `helmBytes`, and `sceneBytes` (ask above 184000).
+- [x] **Step 4: budgets** from measured sizes: `helmBytes`, and `sceneBytes` (ask above 185800).
 - [x] **Step 5: e2e** by keyboard, mouse, and touch, then the docs, `pnpm check`, and the PR.
 
 **Done differently, and learned:**

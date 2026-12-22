@@ -1634,10 +1634,15 @@ test.describe('3D scene loader @dashboard', () => {
       await drawn(page);
       await takeHelm(page);
       await still(page);
+      const cursor = () =>
+        page.locator('[data-scene3d] canvas').evaluate((canvas) => getComputedStyle(canvas).cursor);
       await page.mouse.move(120, 420);
       await page.mouse.down();
       await pastX(page, -2);
+      // The searchlight shows the spot instead.
+      expect(await cursor()).toBe('none');
       await page.mouse.up();
+      await expect.poll(cursor).not.toBe('none');
       await still(page);
       expect((await sceneState(page))?.selected).toBeUndefined();
       expect(await steering(page)).toBe(true);

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { MOUSE, PerspectiveCamera, TOUCH, Vector3 } from 'three';
+import { Group, MOUSE, PerspectiveCamera, Scene, SpotLight, TOUCH, Vector3 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Vec3 } from '@/lib/scene/layout';
@@ -7,6 +7,7 @@ import { createSailor } from '@/lib/scene/sail';
 import { LAYOUTS } from '@/lib/scene/test-harbor';
 
 import { startHelm, type Helm } from './helm';
+import { TOKENS, type Palette } from './palette';
 
 /** The element, dock, or layout that has to be there. */
 const sure = <T>(value: T | null | undefined): T => {
@@ -15,6 +16,7 @@ const sure = <T>(value: T | null | undefined): T => {
 };
 const layout = sure(LAYOUTS[0]?.[1]);
 const FRAME = 1000 / 60;
+const palette = Object.fromEntries(Object.keys(TOKENS).map((key) => [key, '#808080'])) as Palette;
 
 let helm: Helm | undefined;
 let reduced = false;
@@ -50,6 +52,9 @@ function setup() {
   camera.updateMatrixWorld();
   const sailor = createSailor(layout);
   const on = { dock: vi.fn(), docked: vi.fn(), leave: vi.fn(), wake: vi.fn(), boost: vi.fn() };
+  const world = new Scene();
+  const ship = new Group().add(new Group());
+  world.add(new Group().add(ship));
   const started = startHelm({
     canvas,
     camera,
@@ -60,6 +65,12 @@ function setup() {
     distance: 49,
     rise: 0.5,
     reduced: () => reduced,
+    lamp: {
+      ship,
+      world,
+      renderer: { compile: vi.fn(), info: { programs: [] } } as never,
+      palette,
+    },
     ...on,
   });
   helm = started;
@@ -77,7 +88,15 @@ function setup() {
     }
     return moves;
   };
-  return { canvas, camera, controls, sailor, run, helm: started, ...on };
+  /** How bright the searchlight is. */
+  const light = () => {
+    let power = NaN;
+    world.traverse((part) => {
+      if (part instanceof SpotLight) power = part.intensity;
+    });
+    return power;
+  };
+  return { canvas, camera, controls, sailor, run, light, helm: started, ...on };
 }
 
 const key = (type: 'keydown' | 'keyup', name: string, target: Element = document.body, init = {}) => {
@@ -550,5 +569,52 @@ describe('boosting', () => {
     expect(boost).toHaveBeenLastCalledWith(false);
     run(8000);
     expect(docked).toHaveBeenCalled();
+  });
+});
+
+describe('the searchlight', () => {
+  const hidden = (canvas: Element) => canvas.classList.contains('cursor-none!');
+
+  it('shines while the pointer steers, in place of the cursor', () => {
+    const { canvas, run, light } = setup();
+    pointer('pointerdown', canvas, 600, 300);
+    run(500);
+    expect(light()).toBeGreaterThan(0);
+    expect(hidden(canvas)).toBe(true);
+    pointer('pointerup', canvas, 600, 300);
+    run(500);
+    expect(light()).toBe(0);
+    expect(hidden(canvas)).toBe(false);
+  });
+
+  it('never flashes for a click, and stays dark for the keys', () => {
+    const { canvas, run, light } = setup();
+    pointer('pointerdown', canvas, 600, 300);
+    run(100);
+    expect(light()).toBe(0);
+    pointer('pointerup', canvas, 600, 300);
+    run(300);
+    expect(light()).toBe(0);
+    key('keydown', 'w');
+    run(300);
+    expect(light()).toBe(0);
+    expect(hidden(canvas)).toBe(false);
+  });
+
+  it('goes out for two fingers, and gives the cursor back when the helm is left', () => {
+    const { canvas, run, light, helm: started } = setup();
+    pointer('pointerdown', canvas, 600, 300);
+    run(500);
+    pointer('pointerdown', canvas, 300, 300, 2);
+    run(500);
+    expect(light()).toBe(0);
+    pointer('pointerup', canvas, 300, 300, 2);
+    pointer('pointerup', canvas, 600, 300);
+    pointer('pointerdown', canvas, 600, 300);
+    run(500);
+    expect(hidden(canvas)).toBe(true);
+    started.stop();
+    expect(hidden(canvas)).toBe(false);
+    expect(light()).toBeNaN();
   });
 });

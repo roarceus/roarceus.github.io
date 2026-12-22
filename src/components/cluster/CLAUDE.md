@@ -63,6 +63,10 @@
   `boost()` takes the button and Shift alike, and tells the scene, which lights the button and strengthens the wake. OrbitControls swaps turning and panning while Shift,
   Ctrl, or Cmd is down, so `beforeDown` swaps them first. Everything on the ship stays within `HULL`, tires and bridge
   wings too, or it cuts through piers; what must be bright from behind goes in `lit`.
+- **Searchlight (#329):** `searchlight.ts`, in the helm's chunk. One more light in the scene means other shaders for every
+  lit material, so it compiles them first and keeps the light hidden until they're ready: adding or showing a light any
+  other way stalls a frame by a third of a second. It finds what it hits by material (standard, not see-through, not
+  `decor`), never by `castShadow`, which phones have off. The cursor is hidden with a class, since `pick.ts` sets the style.
 - **Soft lights:** take their material from `shining` in `geometry.ts`, and per-instance fades from `fading`.
 - **Containers (#308):** one shape in grays times a material per phase. The focus outline is a child of the mesh, hidden
   at rest. Smoke is one `InstancedMesh` and idle motion, so it runs after `link.step` and casts no shadow.
