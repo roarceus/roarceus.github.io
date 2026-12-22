@@ -540,7 +540,7 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 
 ### Between Tasks 8 and 9: take the helm (#329)
 
-**Status:** built 2026-12-21, PR open. The design is in issue #329: visitors steer the ship themselves.
+**Status:** merged 2026-12-22 (PR #330, with the new ship, #331). The design is in issue #329: visitors steer the ship themselves.
 
 **Decided with the go (2026-12-21):**
 
@@ -598,6 +598,16 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
   runs in four parts now, and WebKit's in three.
 - A browser install ran for 14 minutes on a slow package mirror: after 2 minutes it now tries Ubuntu's own.
 - `Dock` has its island as hidden text in the button, not as an `aria-label`: axe wants the visible words in the name.
+
+### Between Tasks 8 and 9: the beam and the cursors (#332, #333)
+
+**Status:** designing. Both ship in one PR. The acceptance criteria and test approach are in the issues.
+
+- [ ] **Step 1: designs:** drawings of the cursor set and mockups of the beam, before and after. Nothing is built
+      until both are approved.
+- [ ] **Step 2: failing tests,** then the beam: its shape, turning, and rest.
+- [ ] **Step 3: failing tests,** then the cursors: which one shows when, and the searchlight still in its place.
+- [ ] **Step 4:** 3D e2e, screenshots at all sizes, budgets, SPEC, `pnpm check`, and the PR.
 
 ### Task 9: Inside a container (#311)
 
