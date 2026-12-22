@@ -109,10 +109,12 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
   poll for what it's about (`offBow`), not for full rest, which a drag's damping puts off by a hundred frames.
 - `data-scene3d="ready"` comes a moment before React draws the object list: `el?.click()` on a missing row does nothing
   and says nothing. Use a locator, which waits for it (`choose`, #329).
+- To measure how far the ship goes, read where it starts before the key goes down: with slow frames it had reached the
+  shore by the first read after it (#329). A `requestAnimationFrame` that blocks for 250 ms shows such a test failing.
 - CI's first 3D page once took 8 s, when two WebKit tests opened it together; alone it takes 1.2 to 2.1 s. Shader
   compiling may be why, which is a guess. So the dashboard job draws the scene once before its first test
   (`WARM_UP`, `tests/support/warm-up.ts`, #307).
-- The Chromium and WebKit dashboard specs run in three CI jobs each (#322, #329); `tests/static/ci-e2e.test.ts` checks that none is left out.
+- The Chromium dashboard specs run in four CI jobs and WebKit's in three (#322, #329); `tests/static/ci-e2e.test.ts` checks that none is left out.
 - CI's WebKit draws 3D in software: don't step fake time far at once (each fake frame is a real draw), and click
   "nothing" at a spot clear of every object right then (`emptySpot`), since the scene moves under a fixed spot.
 - Locally, WebKit's process rarely dies in no-JS tests (#176), and with 12 workers before a page opens (2 of 300, #292).

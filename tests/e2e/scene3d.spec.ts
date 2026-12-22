@@ -1679,41 +1679,42 @@ test.describe('3D scene loader @dashboard', () => {
       expect((await sceneState(page))?.selected).toBeUndefined();
     });
 
-    test('boosts with Shift and with its button, which sail on ahead by themselves', async ({ page }) => {
-      await page.emulateMedia({ reducedMotion: 'no-preference' });
-      await drawn(page);
-      await expect(button(page, 'Boost')).toHaveCount(0);
-      await takeHelm(page);
-      const boost = button(page, 'Boost');
-      const lit = page.locator('[data-boosting]');
-      const goes = async (far: number) => {
+    for (const by of ['Shift', 'its button'])
+      test(`boosts with ${by}, which sails on ahead by itself`, async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await drawn(page);
+        const boost = button(page, 'Boost');
+        await expect(boost).toHaveCount(0);
+        await takeHelm(page);
+        const lit = page.locator('[data-boosting]');
+        // Read before the boost: on a busy computer the ship is at the shore ahead by the next call.
         const from = await at(page);
-        const gone = async () => {
-          const now = await at(page);
-          return Math.hypot(now.x - from.x, now.z - from.z);
+        const heading = await page.evaluate(() => window.__scene3d?.heading?.() ?? NaN);
+        const sailsAhead = async () => {
+          await expect(lit).toHaveCount(1);
+          await expect
+            .poll(
+              async () => {
+                const { x, z } = await at(page);
+                return (x - from.x) * Math.cos(heading) - (z - from.z) * Math.sin(heading);
+              },
+              { intervals: [50], timeout: 15_000 },
+            )
+            .toBeGreaterThan(2);
         };
-        await expect.poll(gone, { intervals: [50], timeout: 15_000 }).toBeGreaterThan(far);
-      };
-      const sails = async () => {
-        await expect(lit).toHaveCount(1);
-        await goes(2);
-      };
-      await holdKey(page, 'Shift', sails);
-      await expect(lit).toHaveCount(0);
-      const box = await boost.boundingBox();
-      if (!box) throw new Error('no button');
-      // Back the other way: the lighthouse is ahead.
-      await holdKey(page, 's', () => goes(5));
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-      await page.mouse.down();
-      await sails();
-      await page.mouse.up();
-      await expect(lit).toHaveCount(0);
-      expect(await steering(page)).toBe(true);
-      expect((await sceneState(page))?.selected).toBeUndefined();
-      await page.keyboard.press('Escape');
-      await expect(boost).toHaveCount(0);
-    });
+        if (by === 'Shift') await holdKey(page, 'Shift', sailsAhead);
+        else {
+          await boost.hover();
+          await page.mouse.down();
+          await sailsAhead();
+          await page.mouse.up();
+        }
+        await expect(lit).toHaveCount(0);
+        expect(await steering(page)).toBe(true);
+        expect((await sceneState(page))?.selected).toBeUndefined();
+        await page.keyboard.press('Escape');
+        await expect(boost).toHaveCount(0);
+      });
 
     test('drops the selection and folds the details when the helm is taken again', async ({ page }) => {
       await drawn(page);
