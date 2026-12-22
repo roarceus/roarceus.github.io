@@ -127,4 +127,6 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
 - The Chromium dashboard specs run in four CI jobs and WebKit's in three (#322, #329); `tests/static/ci-e2e.test.ts` checks that none is left out.
 - CI's WebKit draws 3D in software: don't step fake time far at once (each fake frame is a real draw), and click
   "nothing" at a spot clear of every object right then (`emptySpot`), since the scene moves under a fixed spot.
+- Locally, `Page crashed` in WebKit's 3D tests means Windows ran out of virtual memory (event 2004 in its System log): one
+  WebKit GPU process takes up to 3.6 GB over a run. Use two workers for WebKit, not three (#311).
 - Locally, WebKit's process rarely dies in no-JS tests (#176), and with 12 workers before a page opens (2 of 300, #292).

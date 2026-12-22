@@ -285,7 +285,7 @@ describe('buildScene', () => {
 
   it("keeps its light out of a pod's room, and gives it back after (#332)", () => {
     const objects = buildScene(layout, 'high', palette);
-    const lamp = compiled(standard(objects.floor)).uniforms.sweepLamp?.value;
+    const lamp = compiled(standard(objects.controlPlaneGround)).uniforms.sweepLamp?.value;
     expect(lamp?.w).toBe(1);
     objects.inside(true);
     expect(lamp?.w).toBe(0);
@@ -407,21 +407,32 @@ describe('buildScene', () => {
     expect(own?.scale.x).toBeGreaterThan(resting);
   });
 
-  it('swaps the harbor for a plain floor inside a pod, and back (#307)', () => {
-    const { scene, cluster, water, floor, inside } = buildScene(layout, 'high', palette);
-    expect([water.parent, floor.parent]).toEqual([scene, scene]);
-    const seen = () => [cluster.visible, water.visible, floor.visible];
-    expect(seen()).toEqual([true, true, false]);
+  it('swaps the harbor for the dark inside a pod, and back (#307, #311)', () => {
+    const { scene, cluster, water, inside } = buildScene(layout, 'high', palette);
+    expect(water.parent).toBe(scene);
+    const seen = () => [cluster.visible, water.visible];
+    expect(seen()).toEqual([true, true]);
     const fog = () => (scene.fog as Fog).color.getHex();
     expect(fog()).toBe(hex(palette.haze));
     inside(true);
-    expect(seen()).toEqual([false, false, true]);
-    // With no sky to see, what's past the floor is the scene's own color, and the floor fades into it.
+    expect(seen()).toEqual([false, false]);
     expect((scene.background as Color).getHex()).toBe(hex(palette.bg));
     expect(fog()).toBe(hex(palette.bg));
     inside(false);
-    expect(seen()).toEqual([true, true, false]);
+    expect(seen()).toEqual([true, true]);
     expect(fog()).toBe(hex(palette.haze));
+  });
+
+  it('lights a pod from over the left shoulder, and the harbor from the west again after (#311)', () => {
+    const { scene, inside } = buildScene(layout, 'high', palette);
+    const sun = scene.children.find((child): child is DirectionalLight => child instanceof DirectionalLight);
+    if (!sun) throw new Error('no sun');
+    const from = () => sun.position.clone().sub(sun.target.position).normalize();
+    const west = from();
+    inside(true);
+    expect(from().distanceTo(new Vector3(-6, 14, 10).normalize())).toBeCloseTo(0);
+    inside(false);
+    expect(from().distanceTo(west)).toBeCloseTo(0);
   });
 
   it('moors a barge at every live node and hides it, and shows the raft for a project with no node (#306)', () => {

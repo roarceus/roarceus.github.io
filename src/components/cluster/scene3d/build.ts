@@ -51,9 +51,7 @@ export interface SceneObjects {
   /** Everything on the water: a pod's room (#191) hides it, and the sea with the sky. */
   cluster: Group;
   water: Group;
-  /** Plain ground, only there inside a pod. */
-  floor: Mesh;
-  /** Shows what a pod's room stands in, or the harbor again. */
+  /** Hides the harbor for a pod's room and lights that instead, or brings it back. */
   inside: (room: boolean) => void;
   /** The lighthouse island and its kubelet's hut; its parts are in `components` (#309). */
   controlPlane: Group;
@@ -95,10 +93,10 @@ export interface SceneObjects {
   dispose: () => void;
 }
 
-/** Just under a pod's room. */
-const GROUND_Y = -0.12;
 /** The sun, low in the west, from the middle of what it lights. */
 const SUN = new Vector3(-40, 38, 4).normalize();
+/** Inside a pod's container, over the left shoulder. */
+const SUN_INSIDE = new Vector3(-6, 14, 10).normalize();
 /** The tallest thing the sun lights: the lighthouse, taller than the cranes. */
 const TALL = Math.max(CRANE.jib + 0.6, PART_FOOT + PARTS['kube-apiserver'].height);
 
@@ -129,16 +127,12 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
 
   const outermost = Math.max(0, ...layout.nodes.map(({ position: [x, , z] }) => Math.hypot(x, z)));
   const sea = buildSea(palette, outermost, sweep.onWater, own);
-  // Drawn with the same program as a selected part of the lighthouse, so that one is ready before the first click on it.
-  const floor = new Mesh(
-    own(new CircleGeometry(720, 6)),
-    own(new MeshStandardMaterial({ color: palette.ground, roughness: 1 })),
-  );
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = GROUND_Y;
-  floor.receiveShadow = true;
-  floor.visible = false;
-  scene.add(sea.group, floor);
+  // Never drawn, only compiled with the rest: a selected part of the lighthouse uses the same program, so that one is
+  // ready before the first click on it.
+  const primer = new Mesh(own(new CircleGeometry(1, 3)), own(new MeshStandardMaterial({ roughness: 1 })));
+  primer.receiveShadow = true;
+  primer.visible = false;
+  scene.add(sea.group, primer);
 
   scene.add(new HemisphereLight(palette.sky, palette.seaLight, 1.55));
   // Owned too: disposing the light frees its shadow map (and the map's depth texture).
@@ -147,7 +141,8 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
   sun.target.position.copy(middle);
   // The target isn't in the scene, so nothing else places it.
   sun.target.updateMatrixWorld();
-  sun.position.copy(middle).addScaledVector(SUN, 2 * reach);
+  const shineFrom = (way: Vector3) => sun.position.copy(middle).addScaledVector(way, 2 * reach);
+  shineFrom(SUN);
   if (shadows) {
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -245,13 +240,12 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     scene,
     cluster,
     water: sea.group,
-    floor,
     inside: (room) => {
       cluster.visible = !room;
       sea.group.visible = !room;
-      floor.visible = room;
       if (room) sweep.lamp.w = 0;
-      // No sky in there: the floor fades into the scene's own color.
+      shineFrom(room ? SUN_INSIDE : SUN);
+      // No sky in there: what's past the room is the scene's own color.
       fog.color.set(room ? palette.bg : palette.haze);
     },
     controlPlane: lighthouse.group,
@@ -272,7 +266,7 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
       for (const island of islands.values()) island.ambient(seconds);
       lighthouse.ambient(seconds);
       // A pod's room is out of the beam.
-      if (floor.visible) sweep.lamp.w = 0;
+      if (!cluster.visible) sweep.lamp.w = 0;
       flags.ambient(seconds);
       ship.ambient(seconds);
     },

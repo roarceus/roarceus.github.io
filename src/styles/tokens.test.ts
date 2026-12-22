@@ -64,13 +64,23 @@ const UI_PAIRS: [string, string][] = [
   ...['accent-soft', 'accent', 'primary'].flatMap((fg) => SURFACES.map((bg): [string, string] => [fg, bg])),
 ];
 
-// What the 2D map and the room tell apart by color: pods in each phase, components, markers, and tiles.
+// What the 2D map and the room tell apart by color: pods in each phase, components, and markers. Then what each
+// thing in the room is known by: the app box, the chalk, the dial, the ring, and the logbook.
 const MAP_PAIRS: [string, string][] = [
   ...STATUSES.map((status): [string, string] => [`status-${status}`, 'scene-platform']),
-  ...['scene-component', 'scene-packet', 'accent-soft', 'cfg', 'sec', 'gold', 'scene-edge-selected'].map(
+  ...['scene-component', 'scene-packet', 'accent-soft', 'gold', 'scene-edge-selected'].map(
     (fg): [string, string] => [fg, 'scene-platform'],
   ),
-  // The focus stroke, on a platform and on a selected one.
+  ['status-running', 'scene-bg'],
+  ['status-completed', 'scene-bg'],
+  ['scene-room-chalk', 'scene-room-board'],
+  ['scene-lock', 'scene-room-safe'],
+  ['scene-ship-light', 'scene-bg'],
+  ['scene-ship-light', 'scene-room-plank-dark'],
+  // The focus stroke, on a platform and on a selected one, and in the room.
+  ['text', 'scene-bg'],
+  ['text', 'scene-room-plank'],
+  ['text', 'scene-room-wall'],
   ['text', 'scene-platform'],
   ['text', 'scene-platform-selected'],
 ];
@@ -194,7 +204,9 @@ describe('design tokens', () => {
     'scene-platform-edge',
     'scene-platform-selected',
     'scene-link',
-    'scene-ground',
+    'scene-room-wall',
+    'scene-room-frame',
+    'scene-room-plank',
     'scene-haze',
     'scene-sea',
     'scene-component',

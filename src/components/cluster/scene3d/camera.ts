@@ -2,7 +2,7 @@ import { PerspectiveCamera, Vector3 } from 'three';
 
 import { freeArea, type Box, type FreeArea, type Insets } from '@/lib/scene/insets';
 import type { Arrangement, Vec3 } from '@/lib/scene/layout';
-import { ROOM, ROOM_VIEW } from '@/lib/scene/room';
+import { ROOM_FIT, ROOM_VIEW } from '@/lib/scene/room';
 
 import { SKY } from './sea';
 
@@ -125,7 +125,7 @@ export function cameraLimits(distance: number, inside = false) {
   return {
     minDistance: inside ? 6 : 10,
     maxDistance: distance * 1.15,
-    maxPolarAngle: inside ? 1.25 : 1.42,
+    maxPolarAngle: inside ? 1.3 : 1.42,
   };
 }
 
@@ -165,8 +165,8 @@ function lookFrom(position: Vector3, target: Vector3, object: Vector3, distance:
 }
 
 /**
- * A step inside a pod (#191, the concept's dive): in close to the pod, then, in the room, back from just
- * over the container to the concept's view. With cards over the scene, or in a box too narrow for that view, it
+ * A step inside a pod (#191, the concept's dive): in close to the pod, then, in its container, back from just
+ * over the app box to the concept's view. With cards over the scene, or in a box too narrow for that view, it
  * backs out further along the same line, until the room fits the free `share` of the box.
  */
 export function roomViews(
@@ -184,10 +184,9 @@ export function roomViews(
     lens.position.copy(to);
     lens.lookAt(look);
     lens.updateMatrixWorld();
-    return Array.from({ length: 6 }, (_, i) => (i * Math.PI) / 3).every((angle) => {
-      const corner = new Vector3(ROOM.radius * Math.sin(angle), 0, ROOM.radius * Math.cos(angle));
-      return Math.abs(corner.project(lens).x) <= MARGIN * share.x;
-    });
+    // The room is the same to both sides.
+    const corner = new Vector3(ROOM_FIT.side, 0, ROOM_FIT.front).project(lens);
+    return Math.abs(corner.x) <= MARGIN * share.x;
   };
   const step = to.clone().sub(look).normalize().multiplyScalar(0.5);
   for (let tries = 0; tries < 200 && !fits(); tries++) to.add(step);

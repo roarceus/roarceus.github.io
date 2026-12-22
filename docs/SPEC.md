@@ -372,15 +372,19 @@ view in the panel, and a real command.
   It turns clockwise from above, as lighthouses usually do. It lights the water, islands, containers, and ship as it passes, and stands still with reduced or paused motion.
 - **Cursors (#333):** over the 3D harbor the mouse is a navy arrow with an orange edge, a crane hook over what a click
   picks, a captain's cap over the ship, a loop of rope while dragging, and a spyglass while looking around at the helm.
-  Each falls back on a normal cursor. The normal ones stay on buttons, links, text, the flat map, inside a pod, and for
-  anyone who asks for more contrast or forced colors.
+  Each falls back on a normal cursor. They work inside a pod too (#311). The normal ones stay on buttons, links, text, the
+  flat map, and for anyone who asks for more contrast or forced colors.
 - **Pods** = projects, drawn as containers in their status color, scheduled on the node where they were built. Pod
   status mirrors project status. Each live island has a crane that carries them in and out; a failing one smokes.
   Only planned projects (none today) and replicas a full node can't hold have no node: they wait as Pending pods ("unscheduled"), a replica on
   its node's barge and a project on a raft behind the control plane, and `describe` shows them on `Node: <none>`.
 - **Inside a pod** (`kubectl exec -it <pod> -- sh`): the container (name, purpose), a ConfigMap (the tech
   stack), a Secret (the project write-up, base64 until decoded), a Service (links as ports), and Events
-  (dates and related updates).
+  (dates and related updates). It's drawn as the inside of a container (#311): teal walls you see through from outside, a
+  plank floor, and an open door onto the dark. The app box in the middle has the pod's status color, joined by dotted
+  links to a chalkboard (ConfigMap), a safe (Secret), a life ring in the doorway (Service), and a barrel with a logbook
+  (Events). The ring turns slowly and dots flow along the links, never with reduced or paused motion. The flat map draws
+  the same room from the front. Labels leave out the pod's name on phones and wherever the flat map is drawn small.
 - **Skills** = labels: `get pods -l skill=<name>` lights up every pod that used it.
 - **Certifications** = gold flags on the lighthouse island, like cert-manager certificates; one still in progress flies
   at about half the pole.

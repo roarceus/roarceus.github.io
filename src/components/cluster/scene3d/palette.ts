@@ -4,7 +4,6 @@
  */
 export const TOKENS = {
   bg: 'scene-bg',
-  ground: 'scene-ground',
   platform: 'scene-platform',
   platformEdge: 'scene-platform-edge',
   /** The tanks' teal. */
@@ -21,7 +20,6 @@ export const TOKENS = {
   arrow: 'scene-arrow',
   ring: 'scene-ring',
   flagPole: 'scene-flag-pole',
-  link: 'scene-link',
   running: 'status-running',
   completed: 'status-completed',
   pending: 'status-pending',
@@ -95,13 +93,21 @@ export const TOKENS = {
   edgeSelected: 'scene-edge-selected',
   componentSelected: 'scene-component-selected',
   accent: 'accent-soft',
-  /** Inside a pod (#191): the ConfigMap, the Secret and its padlock, the Events, the floor and walls. */
+  /** Inside a pod's container (#311): the dots of the ConfigMap and the Secret, the safe's lock, and the room. */
   cfg: 'cfg',
   sec: 'sec',
   lock: 'scene-lock',
-  events: 'scene-events',
-  roomFloor: 'scene-room-floor',
   roomWall: 'scene-room-wall',
+  roomFrame: 'scene-room-frame',
+  roomPlank: 'scene-room-plank',
+  roomPlankDark: 'scene-room-plank-dark',
+  roomPallet: 'scene-room-pallet',
+  roomBoard: 'scene-room-board',
+  roomChalk: 'scene-room-chalk',
+  roomSafe: 'scene-room-safe',
+  roomSafeDoor: 'scene-room-safe-door',
+  roomBand: 'scene-room-band',
+  roomLink: 'scene-room-link',
 } as const;
 
 /** CSS color strings, one per scene part. */

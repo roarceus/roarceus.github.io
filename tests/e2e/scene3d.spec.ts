@@ -1779,7 +1779,9 @@ test.describe('3D scene loader @dashboard', () => {
       await expect.poll(() => cursorOf(page)).not.toBe('spyglass');
     });
 
-    test('keeps the normal cursors inside a container, and for more contrast', async ({ page }) => {
+    test('keeps the harbor cursors inside a container, and the normal ones for more contrast', async ({
+      page,
+    }) => {
       await page.emulateMedia({ contrast: 'more' });
       await drawn(page);
       await still(page);
@@ -1793,7 +1795,17 @@ test.describe('3D scene loader @dashboard', () => {
       await expect.poll(() => cursorOf(page)).toBe('hook');
       await run(page, 'kubectl exec -it asktrace -- sh');
       await inRoom(page, 'asktrace');
-      await expect.poll(() => cursorOf(page)).toMatch(/^(grab|pointer)$/);
+      await still(page);
+      const safe = await screenOf(page, 'room:secret');
+      await page.mouse.move(safe.x, safe.y);
+      await expect.poll(() => cursorOf(page)).toBe('hook');
+      // The floor between the app box and the barrel picks nothing.
+      const box = await screenOf(page, 'room:container');
+      const barrel = await screenOf(page, 'room:events');
+      await page.mouse.move((box.x + barrel.x) / 2, barrel.y);
+      await expect.poll(() => cursorOf(page)).toBe('arrow');
+      await page.emulateMedia({ contrast: 'more' });
+      await expect.poll(() => cursorOf(page)).toBe('grab');
     });
   });
 
@@ -2303,10 +2315,10 @@ test.describe('3D scene loader @dashboard', () => {
     test.describe.configure({ timeout: LONG_MS });
     const roomOf = (page: Page) => page.evaluate(() => window.__scene3d?.room?.());
     const labels = (page: Page) => page.locator('[data-scene-labels] [data-label]:not([data-hidden])');
-    /** Where the room's view stands: the concept's 0, 10, 15, back from its target by the free height. */
+    /** Where the room's view stands: 0, 7.7, 15.1, back from its target by the free height. */
     const roomPosition = async (page: Page) => {
       const share = await freeShare(page);
-      return [0, 1.3 + (10 - 1.3) / share, 15 / share].map((n) => Math.round(n * 10) / 10);
+      return [0, 2.7 + 5 / share, 16.1 / share - 1].map((n) => Math.round(n * 10) / 10);
     };
     const ROOM = {
       'room:container': 'kubectl describe pod asktrace',
@@ -2329,7 +2341,7 @@ test.describe('3D scene loader @dashboard', () => {
       await arrived(page);
       const camera = await cameraOf(page);
       expect(camera.position.map((n) => Math.round(n * 10) / 10)).toEqual(await roomPosition(page));
-      expect(camera.target.map((n) => Math.round(n * 10) / 10)).toEqual([0, 1.3, 0]);
+      expect(camera.target.map((n) => Math.round(n * 10) / 10)).toEqual([0, 2.7, -1]);
       // No button inside, every object labelled, and the keyboard list is the room's.
       await expect(stage.getByRole('button', { name: /^Step inside/ })).toHaveCount(0);
       await expect(labels(page)).toHaveText(
@@ -2368,7 +2380,7 @@ test.describe('3D scene loader @dashboard', () => {
     // The room's view refits to the box, one resize per page: on CI, WebKit has taken a second resize (back
     // from a tall box) without laying the page out again, so no resize reached the page (tests/e2e/CLAUDE.md).
     /** The room's distance in a box wide enough for it (its position and target, as the test above checks). */
-    const wideRoom = async (page: Page) => Math.hypot(10 - 1.3, 15) / (await freeShare(page));
+    const wideRoom = async (page: Page) => Math.hypot(5, 16.1) / (await freeShare(page));
     /** Polls the camera's distance; a failure says which resizes and refits the page saw. */
     const roomDistance = (page: Page) => {
       const poll = expect.poll(async () => (await cameraOf(page)).distance);
@@ -2650,6 +2662,35 @@ test.describe('3D scene loader @dashboard', () => {
         await expect(page.getByRole('heading', { level: 1, name: 'Sohan Patil' })).toBeVisible();
         await leave.press('Enter');
         await expect.poll(() => roomOf(page)).toBeUndefined();
+      });
+    }
+
+    // The longest names we have (#311).
+    for (const [width, height] of [
+      [320, 568],
+      [375, 812],
+      [812, 375],
+      [1280, 800],
+    ] as const) {
+      test(`shows all five labels without overlap at ${String(width)}x${String(height)}`, async ({
+        page,
+      }) => {
+        const slug = 'neu-grade-calculator';
+        await drawn(page, { width, height });
+        const pod = await screenOf(page, `pod:${slug}`);
+        await page.mouse.click(pod.x, pod.y);
+        await details(page).getByRole('link', { name: 'Step inside', exact: true }).press('Enter');
+        await inRoom(page, slug);
+        await arrived(page);
+        await details(page)
+          .getByRole('button', { name: /^(Close|Hide)$/ })
+          .press('Enter');
+        await expect(details(page)).toBeHidden();
+        await expect(async () => {
+          const boxes = await labelBoxes(page);
+          expect(boxes.labels.map(({ key }) => key).sort()).toEqual(Object.keys(ROOM).sort());
+          expectDecluttered(boxes);
+        }).toPass({ timeout: 10_000 });
       });
     }
 

@@ -630,20 +630,35 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 
 ### Task 9: Inside a container (#311)
 
-**Status:** in progress since 2026-12-22, on `feat/stage-8-inside-a-container`. The same PR first fixes the six 3D tests
+**Status:** in review since 2026-12-22 (PR #336). The same PR first fixes the six 3D tests
 that main's CI for PR #334 passed only on a retry (#335).
 
 - [x] **Step 0: the flaky tests (#335):** reproduced with frames slowed by 250 ms, at the lines CI had. `still` and
       `inRoom` count frames, the long tests wait for fewer, and those with motion have 90 s instead of 30. Slowing the
       whole file found fourteen more tests near the limit. Loading the scene gets 15 s: beside two other pages it took over 5.
       No check dropped, no retries added.
-- [ ] **Design:** mockups on the real page at every size, waiting for approval before Step 1.
-- [ ] **Step 1: failing `room.test.ts`:** the same objects and commands as today at the concept's places; no two
+- [x] **Design:** mockups on the real page at every size. Chosen on 2026-12-22: the plain dark doorway, as in the concept.
+      With the harbor's dusk behind it the life ring seemed to float, and a container usually opens on one side only.
+- [x] **Step 1: failing `room.test.ts`:** the same objects and commands as today at the concept's places; no two
       labels overlap at 320x568, 375x812, 812x375, and 1280x800.
-- [ ] **Step 2: build** the container's walls, doors, and floor, the app box in the pod's status color, the board, the
+- [x] **Step 2: build** the container's walls, doors, and floor, the app box in the pod's status color, the board, the
       safe, the life ring, and the barrel with its logbook, with links to the app box. Redraw the 2D room to match.
-- [ ] **Step 3:** the interior e2e passes, with `exec`, Esc, the crumbs, and `Leave` on phones. The room stays its own
+- [x] **Step 3:** the interior e2e passes, with `exec`, Esc, the crumbs, and `Leave` on phones. The room stays its own
       chunk (budget 1,180: set it to measured plus 10%). `pnpm check`, commit, open the PR.
+
+**As built (2026-12-22):**
+
+- The harbor cursors work inside too (approved with the design). For more contrast the normal ones stay.
+- The room has no light of its own: a new light compiles every shader again. The sun moves to over the left shoulder
+  inside, and back on leaving. The walls face inward only, so a camera turned outside looks through them.
+- The camera may tilt to 1.3 inside, not 1.25: the approved view is at 1.27, so the glide would have ended in a jump.
+- The flat room is the 3D one projected (`see` in `ClusterMap.astro`). Its labels drop the pod's name when it's drawn at
+  under 30 pixels a unit (`data-tight`): with the terminal open at 1024x700 two of the longest names ran together.
+- Fixed from the review: the flat life ring's focus was almost invisible (it gets a circle around it), and the flat app
+  box went black in a game phase like CrashLoopBackOff (it shows as pending, as in 3D).
+- The board and the safe are under 3:1 against the walls and the floor, as approved. Each has its name over it, and the
+  chalk and the dial pass 3:1.
+- Room chunk 1816 bytes (was 1073), limit 1998. The scene is 186778 of 187500.
 
 ### Task 10: The arrival (#312)
 

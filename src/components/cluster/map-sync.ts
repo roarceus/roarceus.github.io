@@ -214,13 +214,15 @@ function play(root: Element, live: ClusterSnapshot, places: ClonePlaces): boolea
 
 /**
  * Labels keep one on-screen size however large the map draws: `--u` is scene units per CSS pixel, and
- * the label styles multiply their pixel sizes by it. Runs on each resize and each change of view.
+ * the label styles multiply their pixel sizes by it. Drawn at under 30 pixels a unit, a pod's room has no space for
+ * the names in its labels. Runs on each resize and each change of view.
  */
 const labelSizer = (root: Element) => () => {
   if (!(root instanceof SVGSVGElement)) return;
   const { width, height } = root.viewBox.baseVal;
   const scale = Math.min(root.clientWidth / width, root.clientHeight / height);
   if (scale > 0) root.style.setProperty('--u', String(1 / scale));
+  root.toggleAttribute('data-tight', scale < 30);
 };
 
 export function startMapSync(root: Element): () => void {

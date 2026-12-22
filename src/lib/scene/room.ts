@@ -3,8 +3,8 @@ import type { Vec3 } from './layout';
 import type { SceneObject } from './objects';
 
 /**
- * The pod interior's room (concept L395, inventory §5): what sits where, what it says, and what a click
- * runs. The 3D room builds from it and the 2D map's room (`ClusterMap.astro`) takes its spots from it, so
+ * The inside of a pod's container (stage-8 #311, inventory §5): what sits where, what it says, and what a click
+ * runs. The 3D room builds from it, and the 2D map's room (`ClusterMap.astro`) draws it as the 3D camera sees it, so
  * both run the same commands at the same places.
  */
 
@@ -25,27 +25,31 @@ interface RoomPart {
   title: string;
 }
 
-/** The hex floor's radius and the walls' height. */
-export const ROOM = { radius: 8, wall: 6, container: 2.6 };
+/** Half the inside's width, its height, and where the door is. */
+export const ROOM = { side: 6.5, height: 7, door: -6.5 };
+/** What has to fit across the screen, to each side of the middle: the board and the barrel, this far forward. */
+export const ROOM_FIT = { side: 6.2, front: 3.4 };
 
-/** The concept's glides: in to the pod, then back from the container until the room shows. */
+/** In to the pod, then back from inside its container until the objects fit, at the concept's angle. */
 export const ROOM_VIEW = {
   approach: { distance: 7.2, ms: 700 },
-  from: [0, 3, 4] as Vec3,
-  to: [0, 10, 15] as Vec3,
-  target: [0, 1.3, 0] as Vec3,
+  from: [0, 3, 7] as Vec3,
+  to: [0, 7.7, 15.1] as Vec3,
+  target: [0, 2.7, -1] as Vec3,
   ms: 1100,
 };
 
-/** Labels sit this far over their objects, or this far in front of them. */
-const OVER = 1.5;
+/** Labels sit this far over the middle of their objects, or this far in front of them. */
+const OVER: Record<Part, number> = { container: 1.9, configmap: 2.6, secret: 2, service: 2.1, events: 1.8 };
 const IN_FRONT = 1.4;
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
 
 export function roomParts(slug: string): RoomPart[] {
   return [
     {
       part: 'container',
-      at: [0, ROOM.container / 2, 0],
+      at: [0, 1.4, 0],
       command: `kubectl describe pod ${slug}`,
       label: 'container: main',
       tone: 'component',
@@ -54,7 +58,7 @@ export function roomParts(slug: string): RoomPart[] {
     },
     {
       part: 'configmap',
-      at: [-4.6, 0.4, -1.6],
+      at: [-4.3, 1.6, -2],
       command: `kubectl get configmap ${slug}-config -o yaml`,
       label: `ConfigMap ${slug}-config`,
       tone: 'cfg',
@@ -63,7 +67,7 @@ export function roomParts(slug: string): RoomPart[] {
     },
     {
       part: 'secret',
-      at: [4.4, 0.9, -1.8],
+      at: [4.2, 1.15, -3.4],
       command: `kubectl get secret ${slug}-story -o yaml`,
       label: `Secret ${slug}-story`,
       tone: 'sec',
@@ -72,7 +76,7 @@ export function roomParts(slug: string): RoomPart[] {
     },
     {
       part: 'service',
-      at: [3.4, 1.1, 3.6],
+      at: [0, 4.4, -6],
       command: `kubectl describe svc ${slug}`,
       label: `Service ${slug}`,
       tone: 'svc',
@@ -81,7 +85,7 @@ export function roomParts(slug: string): RoomPart[] {
     },
     {
       part: 'events',
-      at: [-3.6, 0.5, 3.6],
+      at: [4.4, 0.8, 2.4],
       command: `kubectl get events --for pod/${slug}`,
       label: 'Events',
       tone: 'evt',
@@ -121,28 +125,33 @@ export function roomLabels(
       phase: undefined,
     })),
     spots: new Map(
-      parts.map(({ part, at: [x, y, z] }) => [
-        `room:${part}`,
-        // The container's tag sits just over its top; the others over their middles, or when that's
-        // crowded, on the floor in front, or (past a narrow screen's edge) half way to the container.
-        part === 'container'
-          ? [[x, ROOM.container + 0.7, z]]
-          : [
-              [x, y + OVER, z],
-              [x, 0, Math.round((z + IN_FRONT) * 100) / 100],
-              [x / 2, y + OVER, z / 2],
-            ],
-      ]),
+      parts.map(({ part, at: [x, y, z] }) => {
+        const over: Vec3 = [x, r2(y + OVER[part]), z];
+        // When that's crowded: outward, on the floor in front, or (past a narrow screen's edge) half way to the app
+        // box. The life ring's goes in the ring; the app box's stays.
+        const others: Partial<Record<Part, Vec3[]>> = { container: [], service: [[x, r2(y - 0.4), z]] };
+        return [
+          `room:${part}`,
+          [
+            over,
+            ...(others[part] ?? [
+              [r2(x * 1.3), r2(over[1] - 0.3), z],
+              [x, 0, r2(z + IN_FRONT)],
+              [x / 2, over[1], z / 2],
+            ]),
+          ],
+        ];
+      }),
     ),
   };
 }
 
-/** A link's curve (start, control, end): from just over a resource, up half way, to the container. */
+/** A link's curve (start, control, end): from just over a resource, up half way, to the top of the app box. */
 export function linkCurve([x, y, z]: Vec3): [Vec3, Vec3, Vec3] {
   return [
-    [x, Math.round((y + 0.3) * 100) / 100, z],
-    [x / 2, 2.6, z / 2],
-    [0, ROOM.container / 2, 0],
+    [x, r2(y + 0.6), z],
+    [x / 2, 3.6, z / 2],
+    [0, 2, 0],
   ];
 }
 

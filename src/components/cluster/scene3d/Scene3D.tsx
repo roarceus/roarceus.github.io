@@ -934,7 +934,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         roomAtView = true;
         room = module.buildRoom(slug, pods.get(slug)?.phase ?? 'Running', palette, shadows);
         objects.inside(true);
-        canvas.toggleAttribute('data-inside', true);
         shadowsDue = true;
         objects.scene.add(room.group);
         packets.clear();
@@ -997,7 +996,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         room.dispose();
         room = undefined;
         objects.inside(false);
-        canvas.toggleAttribute('data-inside', false);
         shadowsDue = true;
         pickKeys = clusterKeys;
         roomCommands = new Map();
@@ -1266,7 +1264,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         stopInside();
         cancelStep?.();
         room?.dispose();
-        canvas.toggleAttribute('data-inside', false);
         setRoomLabels(undefined);
         stopFollow();
         stopLists();

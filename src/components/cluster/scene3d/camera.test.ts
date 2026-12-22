@@ -154,7 +154,16 @@ describe('cameraLimits', () => {
   });
 
   it('comes closer inside a pod, whose room is smaller, and stays over its floor', () => {
-    expect(cameraLimits(100, true)).toMatchObject({ minDistance: 6, maxPolarAngle: 1.25 });
+    expect(cameraLimits(100, true)).toMatchObject({ minDistance: 6, maxPolarAngle: 1.3 });
+  });
+
+  it("leaves the room's own view alone, so the glide doesn't end in a jump (#311)", () => {
+    const { to } = roomViews(new Vector3(), new Vector3(0, 0, -1), new Vector3(), 1.6);
+    const polar = to.position
+      .clone()
+      .sub(to.target)
+      .angleTo(new Vector3(0, 1, 0));
+    expect(polar).toBeLessThan(cameraLimits(100, true).maxPolarAngle);
   });
 });
 
@@ -205,21 +214,21 @@ describe('roomViews', () => {
     expect(approach.position.distanceTo(approach.target)).toBeCloseTo(7.2);
   });
 
-  it('then backs out from (0, 3, 4) to (0, 10, 15), looking at the container', () => {
+  it("then backs out from (0, 3, 7) to the concept's view, looking just over the app box", () => {
     const { from, to } = roomViews(new Vector3(), new Vector3(0, 0, -1), new Vector3(), 1.6);
-    expect(from.position.toArray()).toEqual([0, 3, 4]);
-    expect(to.position.toArray()).toEqual([0, 10, 15]);
-    expect(from.target.toArray()).toEqual([0, 1.3, 0]);
-    expect(to.target.toArray()).toEqual([0, 1.3, 0]);
+    expect(from.position.toArray()).toEqual([0, 3, 7]);
+    expect(to.position.distanceTo(new Vector3(0, 7.7, 15.1))).toBeCloseTo(0);
+    expect(from.target.toArray()).toEqual([0, 2.7, -1]);
+    expect(to.target.toArray()).toEqual([0, 2.7, -1]);
   });
 
   it('backs out until the room fits what the cards leave free', () => {
     const { to } = roomViews(new Vector3(), new Vector3(0, 0, -1), new Vector3(), 1.6, { x: 0.5, y: 0.5 });
-    expect(to.position.distanceTo(to.target)).toBeCloseTo(2 * Math.hypot(8.7, 15));
+    expect(to.position.distanceTo(to.target)).toBeCloseTo(2 * Math.hypot(5, 16.1));
   });
 
   it.each([0.5, 0.75])(
-    'backs out further in a narrow box (%s), until the whole floor fits across',
+    'backs out further in a narrow box (%s), until the board, the safe, and the barrel fit across',
     (aspect) => {
       const { to } = roomViews(new Vector3(), new Vector3(0, 0, -1), new Vector3(), aspect);
       const camera = new PerspectiveCamera();
@@ -227,14 +236,14 @@ describe('roomViews', () => {
       camera.position.copy(to.position);
       camera.lookAt(to.target);
       camera.updateMatrixWorld();
-      const corners = Array.from({ length: 6 }, (_, i) => {
-        const angle = (i * Math.PI) / 3;
-        return new Vector3(8 * Math.sin(angle), 0, 8 * Math.cos(angle)).project(camera);
-      });
+      // The board's left edge, the safe's right one, and the barrel's.
+      const corners = [new Vector3(-5.6, 3.3, -2), new Vector3(5.5, 2.25, -3), new Vector3(5.4, 0, 2.4)].map(
+        (corner) => corner.project(camera),
+      );
       expect(Math.max(...corners.map((corner) => Math.abs(corner.x)))).toBeLessThanOrEqual(0.95);
       // Along the same line as the concept's view.
       const direction = to.position.clone().sub(to.target).normalize();
-      expect(direction.distanceTo(new Vector3(0, 8.7, 15).normalize())).toBeCloseTo(0);
+      expect(direction.distanceTo(new Vector3(0, 5, 16.1).normalize())).toBeCloseTo(0);
     },
   );
 });
