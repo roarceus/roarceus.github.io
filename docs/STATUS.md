@@ -14,9 +14,9 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 
 ## Next steps
 
-1. Tasks 1 to 8 are merged, and so are zero-flake CI (#322) and the helm with the new ship (#329, #331, PR #330).
-   In review: the lighthouse beam that lights the harbor (#332) and the harbor cursors (#333), in one PR. Next: Task 9
-   (inside a container, #311). See the [plan](plans/stage-8.md).
+1. Tasks 1 to 8 are merged, and so are zero-flake CI (#322), the helm with the new ship (#329, #331, PR #330), and the
+   lighthouse beam with the harbor cursors (#332, #333, PR #334). In progress: Task 9 (inside a container, #311), one PR
+   that first fixes six 3D tests that ran out of time on a slow CI runner (#335). See the [plan](plans/stage-8.md).
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
    Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).

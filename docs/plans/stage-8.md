@@ -601,7 +601,7 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 
 ### Between Tasks 8 and 9: the beam and the cursors (#332, #333)
 
-**Status:** built 2026-12-22, PR open. The acceptance criteria and test approach are in the issues.
+**Status:** merged 2026-12-22 (PR #334). The acceptance criteria and test approach are in the issues.
 
 - [x] **Step 1: designs:** drawings of the cursor set and mockups of the beam, before and after. Nothing is built
       until both are approved.
@@ -630,8 +630,13 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 
 ### Task 9: Inside a container (#311)
 
-**Files:** modify `src/lib/scene/room.ts`, `scene3d/room.ts`, `ClusterMap.astro` (the 2D room), `palette.ts`,
-`tokens.css`.
+**Status:** in progress since 2026-12-22, on `feat/stage-8-inside-a-container`. The same PR first fixes the six 3D tests
+that main's CI for PR #334 passed only on a retry (#335).
+
+- [ ] **Step 0: the flaky tests (#335):** reproduce them with slowed frames, then count frames where a step takes
+      frames, and shorten the two long tests. No check dropped, no retries added.
+      **Files:** modify `src/lib/scene/room.ts`, `scene3d/room.ts`, `ClusterMap.astro` (the 2D room), `palette.ts`,
+      `tokens.css`.
 
 **Interfaces:** `roomParts`, `roomObjects`, and `roomLabels` keep their signatures and keys.
 
