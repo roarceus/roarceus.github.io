@@ -1403,13 +1403,13 @@ test.describe('3D scene loader @dashboard', () => {
 
   test.describe("the visitor's ship (#310)", () => {
     const you = (page: Page) => page.locator('[data-label="you"]');
-    /** Runs an object's command from the object list, which works at every size. */
+    /** Runs an object's command from the object list, which works at every size and comes a moment after the scene. */
     const choose = (page: Page, key: string) =>
-      page.evaluate((k) => {
-        document
-          .querySelector<HTMLElement>(`[role="toolbar"][aria-label="Scene objects"] [data-object="${k}"]`)
-          ?.click();
-      }, key);
+      page
+        .locator(`[role="toolbar"][aria-label="Scene objects"] [data-object="${key}"]`)
+        .evaluate((row: HTMLElement) => {
+          row.click();
+        });
     /**
      * Chooses `key` and waits until the ship is well on its way there. All in one call: on a busy computer the ship had
      * already landed when a second one came to look where it left from.
@@ -1679,6 +1679,42 @@ test.describe('3D scene loader @dashboard', () => {
       expect((await sceneState(page))?.selected).toBeUndefined();
     });
 
+    test('boosts with Shift and with its button, which sail on ahead by themselves', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await drawn(page);
+      await expect(button(page, 'Boost')).toHaveCount(0);
+      await takeHelm(page);
+      const boost = button(page, 'Boost');
+      const lit = page.locator('[data-boosting]');
+      const goes = async (far: number) => {
+        const from = await at(page);
+        const gone = async () => {
+          const now = await at(page);
+          return Math.hypot(now.x - from.x, now.z - from.z);
+        };
+        await expect.poll(gone, { intervals: [50], timeout: 15_000 }).toBeGreaterThan(far);
+      };
+      const sails = async () => {
+        await expect(lit).toHaveCount(1);
+        await goes(2);
+      };
+      await holdKey(page, 'Shift', sails);
+      await expect(lit).toHaveCount(0);
+      const box = await boost.boundingBox();
+      if (!box) throw new Error('no button');
+      // Back the other way: the lighthouse is ahead.
+      await holdKey(page, 's', () => goes(5));
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await sails();
+      await page.mouse.up();
+      await expect(lit).toHaveCount(0);
+      expect(await steering(page)).toBe(true);
+      expect((await sceneState(page))?.selected).toBeUndefined();
+      await page.keyboard.press('Escape');
+      await expect(boost).toHaveCount(0);
+    });
+
     test('drops the selection and folds the details when the helm is taken again', async ({ page }) => {
       await drawn(page);
       await takeHelm(page);
@@ -1728,8 +1764,23 @@ test.describe('3D scene loader @dashboard', () => {
         await button(page, 'Take the helm').tap();
         await expect(button(page, 'Leave the helm')).toBeVisible();
         const cdp = await context.newCDPSession(page);
+        // The page lets go on the frame the ship is there, as `steerToNortheastern` does.
+        await page.evaluate(() => {
+          document.addEventListener(
+            'pointerdown',
+            ({ target, pointerId }) => {
+              const look = () => {
+                if ((window.__scene3d?.ship?.()[0] ?? 0) < -5)
+                  target?.dispatchEvent(new PointerEvent('pointercancel', { pointerId, bubbles: true }));
+                else requestAnimationFrame(look);
+              };
+              look();
+            },
+            { once: true },
+          );
+        });
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 30, y: 460 }] });
-        await pastX(page, -4);
+        await pastX(page, -5);
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         await still(page);
         expect((await sceneState(page))?.selected).toBeUndefined();
@@ -1873,7 +1924,7 @@ test.describe('3D scene loader @dashboard', () => {
             scene: scene && { left: scene.left, right: scene.right, bottom: scene.bottom },
           };
         });
-        expect(boxes.buttons).toHaveLength(3);
+        expect(boxes.buttons).toHaveLength(4);
         for (const [i, one] of boxes.buttons.entries()) {
           expect(one.right - one.left, one.name).toBeGreaterThanOrEqual(MIN_TARGET);
           expect(one.left, one.name).toBeGreaterThanOrEqual(boxes.scene?.left ?? 0);

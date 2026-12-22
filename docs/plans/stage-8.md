@@ -559,11 +559,13 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 - The right mouse button (two fingers on touch screens) looks around, and letting go returns behind the ship.
 - `Dock` stands over its pier with its own look, a key cap on a mooring post, instead of among the buttons.
 - Taking the helm at an island also clears its selection, on every screen: the ship is about to leave it.
+- `Boost`: Shift or a round hold button, 1.7 times the speed. Hold only: five taps on Shift open Windows' Sticky Keys.
+  The turning speed stays, so the view never spins. No fuel or cooldown, which would only get in the way of exploring.
 - By hand the ship sails over a barge that's under water. They counted as solid, so every live island had a stretch of
   open water that stopped the ship. By itself it still keeps off them, since a run can raise one on its way.
 
 **Files:** create `src/lib/scene/helm.ts`, `scene3d/helm.ts` (a lazy chunk), `scene3d/HelmButtons.tsx`,
-`scene3d/DockPrompt.tsx`, and their tests; modify `sail.ts`, `ship.ts`, `Scene3D.tsx`, `pick.ts`, `types.ts`, the budgets, SPEC, and ADR 0014.
+`scene3d/DockPrompt.tsx`, `scene3d/BoostButton.tsx`, and their tests; modify `sail.ts`, `ship.ts`, `Scene3D.tsx`, `pick.ts`, `types.ts`, the budgets, SPEC, and ADR 0014.
 
 - [x] **Step 1: failing tests for the steering math:** speed and heading, sliding, the harbor's edge, the dock in
       reach, and seeded random runs in both arrangements that check the hull on every frame.
@@ -581,6 +583,9 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 - Wide random runs found what the first ones didn't: one trip in thousands grazed a pier between two samples. Before
   changing the steering or the harbor, run more seeds than the committed two: `HELM_SEEDS=30`.
 - The bow turns at most 1.2 radians a second: the camera turns with it, and faster was dizzying.
+- At the helm the camera has no damping: a drag's leftover speed kept pushing the view off the bow after it let go.
+- CI's Chromium dashboard job ran into its 15 minutes on two slower runners (their warm-up took 1.65 s, not 1.07): it
+  runs in three parts now, as WebKit's does.
 - `Dock` has its island as hidden text in the button, not as an `aria-label`: axe wants the visible words in the name.
 
 ### Task 9: Inside a container (#311)

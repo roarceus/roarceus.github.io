@@ -34,7 +34,7 @@ const KEYS: Partial<Record<string, 'up' | 'down' | 'left' | 'right'>> = {
 interface HelmScene {
   canvas: HTMLElement;
   camera: PerspectiveCamera;
-  controls: Pick<OrbitControls, 'target' | 'mouseButtons' | 'touches'>;
+  controls: Pick<OrbitControls, 'target' | 'mouseButtons' | 'touches' | 'enableDamping' | 'update'>;
   layout: SceneLayout;
   ship: Pick<Sailor, 'at' | 'heading' | 'put' | 'go'>;
   /** The islands whose barge is up, which the ship sails around. */
@@ -44,6 +44,8 @@ interface HelmScene {
   /** How high it looks from, as an angle over the water. */
   rise: number;
   reduced: () => boolean;
+  /** It boosts, or no longer. */
+  boost: (on: boolean) => void;
   /** Another dock is in reach, or none. */
   dock: (name: string | undefined) => void;
   /** The ship lies at the dock it was sent to. */
@@ -59,6 +61,8 @@ export interface Helm {
   step: (now: number) => boolean;
   /** Parks at the dock in reach. */
   dock: () => void;
+  /** Holds the button down, or lets it go. */
+  boost: (on: boolean) => void;
   /** Whether the pointer steers, so letting go of it picks nothing. */
   holding: () => boolean;
   stop: () => void;
@@ -74,6 +78,8 @@ export function startHelm(scene: HelmScene): Helm {
   const atHand = () => createHelm(water, { at: ship.at(), heading: ship.heading() });
   let hand = atHand();
   const keys = new Set<string>();
+  /** What's held to boost: Shift, on either side, and the button. */
+  const boosts = new Set<string>();
   let press: { id: number; x: number; y: number; fromX: number; fromY: number; steers: boolean } | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const down = new Set<number>();
@@ -104,12 +110,24 @@ export function startHelm(scene: HelmScene): Helm {
     const pressed = Object.fromEntries([...keys].map((code) => [KEYS[code] ?? '', true]));
     return courseOf(pressed, ship.heading());
   };
+  const boost = (by: string, on: boolean) => {
+    const before = boosts.size > 0;
+    if (on) boosts.add(by);
+    else boosts.delete(by);
+    if (boosts.size > 0 === before) return;
+    scene.boost(!before);
+    wake();
+  };
+  const endBoost = () => {
+    for (const by of [...boosts]) boost(by, false);
+  };
   const letGo = () => {
     clearTimeout(timer);
     press = undefined;
   };
   const release = () => {
     keys.clear();
+    endBoost();
     letGo();
     looking = false;
     wake();
@@ -126,6 +144,8 @@ export function startHelm(scene: HelmScene): Helm {
   const dock = () => {
     if (inReach === undefined || docking !== undefined) return;
     docking = inReach;
+    // Still held, it would take the ship back at once.
+    endBoost();
     ship.go(docking, reduced());
     reach(undefined);
     wake();
@@ -148,10 +168,15 @@ export function startHelm(scene: HelmScene): Helm {
       if (arrow) event.preventDefault();
       keys.add(code);
       wake();
-    } else if (event.key.toLowerCase() === 'e' && !event.repeat) dock();
+    } else if (event.key === 'Shift') {
+      if (!event.repeat) boost(code, true);
+    } else if (event.key === 'Tab') endBoost();
+    else if (event.key.toLowerCase() === 'e' && !event.repeat) dock();
   };
-  const onKeyUp = ({ code }: KeyboardEvent) => {
+  const onKeyUp = ({ code, shiftKey }: KeyboardEvent) => {
     keys.delete(code);
+    // Windows says nothing of the first of two Shifts let go.
+    if (!shiftKey) for (const side of ['ShiftLeft', 'ShiftRight']) boost(side, false);
   };
   const onFocus = ({ target }: FocusEvent) => {
     if (inField(target)) release();
@@ -197,6 +222,11 @@ export function startHelm(scene: HelmScene): Helm {
   // The left button and one finger steer.
   controls.mouseButtons = { ...mouseButtons, LEFT: null, RIGHT: MOUSE.ROTATE };
   controls.touches = { ONE: null, TWO: TOUCH.DOLLY_ROTATE };
+  // A drag's leftover speed would keep pushing the view off the bow: spend it here, and have none at the helm.
+  const from = camera.position.clone();
+  controls.enableDamping = false;
+  controls.update();
+  camera.position.copy(from);
   const events = new AbortController();
   const { signal } = events;
   // On the body: after whatever has focus, and before the document, where the page's own keys are.
@@ -213,10 +243,18 @@ export function startHelm(scene: HelmScene): Helm {
 
   return {
     dock,
+    boost: (on) => {
+      boost('button', on);
+    },
     holding: () => press?.steers ?? false,
     step: (now) => {
       const ms = now - (frame ?? now);
-      const to = press && Number.isNaN(press.id) ? undefined : course();
+      const boosting = boosts.size > 0;
+      const heading = ship.heading();
+      // A boost alone sails on ahead.
+      const to =
+        (press && Number.isNaN(press.id) ? undefined : course()) ??
+        (boosting ? { x: Math.cos(heading), z: -Math.sin(heading) } : undefined);
       if (docking !== undefined && to) {
         // The visitor steers: they have the ship back.
         docking = undefined;
@@ -224,7 +262,7 @@ export function startHelm(scene: HelmScene): Helm {
       }
       let moves = docking !== undefined;
       if (docking === undefined) {
-        moves = hand.step(ms, to);
+        moves = hand.step(ms, to, boosting);
         if (moves) ship.put(hand.pose(), water.pilot);
         reach(dockNear(layout, ship.at()));
       } else if (ship.at() === layout.docks[docking]) {
@@ -262,7 +300,7 @@ export function startHelm(scene: HelmScene): Helm {
     stop: () => {
       release();
       events.abort();
-      Object.assign(controls, { mouseButtons, touches });
+      Object.assign(controls, { mouseButtons, touches, enableDamping: !reduced() });
     },
   };
 }

@@ -110,6 +110,19 @@ describe('buildShip (#310)', () => {
     expect(Math.max(...foam(wake))).toBe(0);
   });
 
+  it('leaves a stronger wake while it boosts', () => {
+    const { ship, wake } = build();
+    ship.go('acme');
+    ship.rush(true);
+    for (let i = 0; i < 60; i++) ship.step(FRAME, false);
+    expect(Math.max(...foam(wake))).toBeGreaterThan(0.5);
+    ship.rush(false);
+    ship.go(undefined);
+    for (let i = 0; i < 100; i++) ship.step(FRAME, false);
+    expect(wake.visible).toBe(true);
+    expect(Math.max(...foam(wake))).toBeLessThanOrEqual(0.42);
+  });
+
   it('is there at once, with no wake, under reduced motion and in a rebuilt scene', () => {
     const { ship, wake } = build();
     ship.go('acme');

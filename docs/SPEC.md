@@ -358,7 +358,8 @@ view in the panel, and a real command.
 - **Taking the helm (#329):** `Take the helm`, or a click on the ship, lets the visitor steer it: W, A, S, and D, the arrow
   keys, or the left mouse button or a finger held where it should go. From any view the camera goes behind the ship and
   looks where the bow points, and it turns with the ship: W sails ahead, A and D turn, and S backs up. Holding the right
-  mouse button, or two fingers, looks around; letting go returns behind the ship. The wheel and a pinch still zoom, and a
+  mouse button, or two fingers, looks around; letting go returns behind the ship. Holding Shift or the round `Boost`
+  button sails 1.7 times as fast with a stronger wake, straight ahead if nothing else steers. The wheel and a pinch still zoom, and a
   quick click or tap still selects. The ship slides along shores, piers, and barges and stays in the harbor; a barge
   under water isn't in its way. Taking the helm clears the selection and closes the details. Near a pier,
   `Dock` appears over it with its key, E (an anchor on touch screens), and parks the ship; only then is the island

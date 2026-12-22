@@ -30,9 +30,11 @@ import type { Texture } from 'three';
 /** Half the hull's width, and the curve of its bow: from here, by this point, to its tip. */
 const BOW = { side: HULL.beam / 2, from: 2.6, by: [5, 1.2], steps: 6 } as const;
 /** Soft patches of foam: how many, one every this many ms, from behind the stern, just over the water. */
-const WAKE = { patches: 12, every: 90, stern: -5.4, y: 0.12 };
+const WAKE = { patches: 22, every: 90, stern: -5.4, y: 0.12 };
 /** A patch in seconds: how long it lasts, how strong it starts, how big it is, and how fast it grows. */
 const PATCH = { life: 1.3, opacity: 0.42, size: 2.2, grow: 4 };
+/** With a boost (#329): patches come this often, and are this strong and this many times as big. */
+const RUSH = { every: 60, opacity: 0.75, size: 1.5 };
 /** The container on deck is the concept's: 1.12 times that is a pod. */
 const CRATE = POD.size / 1.12;
 
@@ -64,6 +66,8 @@ export interface Ship extends Pick<Sailor, 'go' | 'at' | 'heading' | 'put'> {
   /** The ship, at its place on the water, and the foam behind it. */
   group: Group;
   wake: InstancedMesh;
+  /** It boosts, or no longer: a stronger wake. */
+  rush: (on: boolean) => void;
   /** Sails on by this many ms; true while the ship moves or its wake still fades. */
   step: (ms: number, reduced: boolean) => boolean;
   /** Rocks it on the waves. */
@@ -120,9 +124,10 @@ export function buildShip(
   // It follows the ship, so three.js's idea of where it is would be wrong.
   wake.frustumCulled = false;
   wake.visible = false;
-  const patches = Array.from({ length: WAKE.patches }, () => ({ x: 0, z: 0, age: Infinity }));
+  const patches = Array.from({ length: WAKE.patches }, () => ({ x: 0, z: 0, age: Infinity, rush: false }));
   const matrix = new Matrix4();
   let since = 0;
+  let rushing = false;
   let next = 0;
 
   const sailor = createSailor(layout);
@@ -139,8 +144,8 @@ export function buildShip(
       spot.age += seconds;
       const alive = spot.age < PATCH.life;
       left ||= alive;
-      fade.setX(i, alive ? PATCH.opacity * (1 - spot.age / PATCH.life) : 0);
-      const size = alive ? PATCH.size + spot.age * PATCH.grow : 0;
+      fade.setX(i, alive ? (spot.rush ? RUSH : PATCH).opacity * (1 - spot.age / PATCH.life) : 0);
+      const size = alive ? (PATCH.size + spot.age * PATCH.grow) * (spot.rush ? RUSH.size : 1) : 0;
       wake.setMatrixAt(i, matrix.makeScale(size, 1, size).setPosition(spot.x, WAKE.y, spot.z));
     });
     fade.needsUpdate = true;
@@ -162,15 +167,18 @@ export function buildShip(
       place();
       spread(Infinity);
     },
+    rush: (on) => {
+      rushing = on;
+    },
     step: (ms, reduced) => {
       const sailing = sailor.step(ms, reduced);
       place();
       since += ms;
-      if (sailing && since > WAKE.every) {
+      if (sailing && since > (rushing ? RUSH : WAKE).every) {
         since = 0;
         const { x, z } = group.position;
         const [backX, , backZ] = turned([WAKE.stern, 0, 0], group.rotation.y);
-        patches[next] = { x: x + backX, z: z + backZ, age: 0 };
+        patches[next] = { x: x + backX, z: z + backZ, age: 0, rush: rushing };
         next = (next + 1) % WAKE.patches;
       }
       if (!sailing && !wake.visible) return false;

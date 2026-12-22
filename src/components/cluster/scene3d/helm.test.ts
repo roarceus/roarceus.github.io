@@ -38,12 +38,18 @@ function setup() {
     target: new Vector3(0, 0, 0),
     mouseButtons: { LEFT: MOUSE.ROTATE, RIGHT: MOUSE.PAN },
     touches: { ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_PAN },
+    enableDamping: true,
+    // What's left of a drag turns the camera.
+    update: vi.fn(() => {
+      camera.position.x += 5;
+      return true;
+    }),
   };
   camera.position.set(0, 60, 120);
   camera.lookAt(controls.target);
   camera.updateMatrixWorld();
   const sailor = createSailor(layout);
-  const on = { dock: vi.fn(), docked: vi.fn(), leave: vi.fn(), wake: vi.fn() };
+  const on = { dock: vi.fn(), docked: vi.fn(), leave: vi.fn(), wake: vi.fn(), boost: vi.fn() };
   const started = startHelm({
     canvas,
     camera,
@@ -401,6 +407,15 @@ describe('the camera', () => {
     expect(view(all).off).toBeLessThan(0.02);
   });
 
+  it('spends what is left of a drag, which would push the view off the bow', () => {
+    const { camera, controls, helm: at } = setup();
+    expect(controls.update).toHaveBeenCalledOnce();
+    expect(controls.enableDamping).toBe(false);
+    expect(camera.position.toArray()).toEqual([0, 60, 120]);
+    at.stop();
+    expect(controls.enableDamping).toBe(true);
+  });
+
   it('gives the drags back after the helm is left', () => {
     const { controls, helm: at, sailor, run } = setup();
     expect(controls.mouseButtons.LEFT).not.toBe(MOUSE.ROTATE);
@@ -413,5 +428,95 @@ describe('the camera', () => {
     key('keydown', 'd');
     run(300);
     expect(sailor.at()).toEqual(start);
+  });
+});
+
+describe('boosting', () => {
+  const shift = (type: 'keydown' | 'keyup', code = 'ShiftLeft', init = {}) => {
+    const event = new KeyboardEvent(type, {
+      key: 'Shift',
+      code,
+      shiftKey: type === 'keydown',
+      bubbles: true,
+      ...init,
+    });
+    document.body.dispatchEvent(event);
+  };
+  /** How far it goes in this long. */
+  const sails = ({ sailor, run }: ReturnType<typeof setup>, ms: number) => {
+    const from = sailor.at();
+    run(ms);
+    const { x, z } = went(from, sailor.at());
+    return Math.hypot(x, z);
+  };
+
+  it('sails faster with Shift held', () => {
+    const usual = setup();
+    key('keydown', 'w');
+    const slow = sails(usual, 500);
+    usual.helm.stop();
+    const all = setup();
+    key('keydown', 'w');
+    shift('keydown');
+    expect(all.boost).toHaveBeenLastCalledWith(true);
+    expect(sails(all, 500)).toBeGreaterThan(slow * 1.4);
+    shift('keyup');
+    expect(all.boost).toHaveBeenLastCalledWith(false);
+  });
+
+  it.each(['Shift', 'the button'])('sails on ahead with %s alone, until it is let go', (what) => {
+    const all = setup();
+    const { sailor, helm: at, run } = all;
+    const [start, heading] = [sailor.at(), sailor.heading()];
+    const hold = (on: boolean) => {
+      if (what === 'Shift') shift(on ? 'keydown' : 'keyup');
+      else at.boost(on);
+    };
+    hold(true);
+    expect(run(600)).toBe(true);
+    const { x, z } = went(start, sailor.at());
+    expect(x * Math.cos(heading) - z * Math.sin(heading)).toBeGreaterThan(5);
+    hold(false);
+    expect(run(5000)).toBe(false);
+  });
+
+  it('keeps going with one of the two let go, and ends when the window or the prompt takes over', () => {
+    const { helm: at, boost } = setup();
+    shift('keydown');
+    at.boost(true);
+    shift('keyup');
+    expect(boost).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new Event('blur'));
+    expect(boost).toHaveBeenLastCalledWith(false);
+    shift('keydown');
+    document.body.appendChild(document.createElement('input')).focus();
+    expect(boost).toHaveBeenLastCalledWith(false);
+  });
+
+  it('is not for Shift+Tab, or for a capital letter in the prompt', () => {
+    const { boost } = setup();
+    shift('keydown');
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', shiftKey: true, bubbles: true }),
+    );
+    expect(boost).toHaveBeenLastCalledWith(false);
+    shift('keydown', 'ShiftLeft', { repeat: true });
+    expect(boost).toHaveBeenCalledTimes(2);
+    const prompt = document.body.appendChild(document.createElement('input'));
+    prompt.focus();
+    prompt.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', code: 'ShiftLeft', bubbles: true }));
+    expect(boost).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives way to the dock, though it is still held', () => {
+    const { run, dock, docked, boost } = setup();
+    run(FRAME);
+    // A dock is in reach of the berth.
+    expect(dock.mock.lastCall?.[0]).toBeDefined();
+    shift('keydown');
+    key('keydown', 'e');
+    expect(boost).toHaveBeenLastCalledWith(false);
+    run(8000);
+    expect(docked).toHaveBeenCalled();
   });
 });

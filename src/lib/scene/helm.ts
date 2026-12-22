@@ -17,9 +17,11 @@ export interface Course {
   astern?: boolean;
 }
 
-/** Units a second, how fast it gets there and slows down (a share a second), and the bow's radians a second, as
- * fast as the view behind it can turn along without making anyone dizzy. */
-const SPEED = { top: 22, gain: 2.2, turn: 1.2 };
+/**
+ * Units a second, how many times that with a boost, how fast it gets there and slows down (a share a second), and the
+ * bow's radians a second, as fast as the view behind it can turn along without making anyone dizzy.
+ */
+const SPEED = { top: 22, boost: 1.7, gain: 2.2, turn: 1.2 };
 /**
  * How far off the bow a key or a held pointer steers, which is how sharp the ship turns: the camera turns with it. And
  * the share of the top speed for turning alone and for backing up.
@@ -652,7 +654,7 @@ export function dockNear({ docks }: Pick<SceneLayout, 'docks'>, [x, , z]: Vec3):
 
 export interface Helm {
   /** Moves the ship on by this many ms, on a course or coasting; true while it moves. */
-  step: (ms: number, course: Course | undefined) => boolean;
+  step: (ms: number, course: Course | undefined, boost?: boolean) => boolean;
   pose: () => Pose;
 }
 
@@ -663,10 +665,10 @@ export function createHelm({ slide, passed }: Pick<Waters, 'slide' | 'passed'>, 
   let [vx, vz] = [0, 0];
   /** The last course, which it coasts on. */
   let last: Course = { x: 0, z: 0 };
-  const move = (seconds: number, course: Course | undefined) => {
+  const move = (seconds: number, course: Course | undefined, top: number) => {
     const ease = 1 - Math.exp(-SPEED.gain * seconds);
-    vx += ((course?.x ?? 0) * SPEED.top - vx) * ease;
-    vz += ((course?.z ?? 0) * SPEED.top - vz) * ease;
+    vx += ((course?.x ?? 0) * top - vx) * ease;
+    vz += ((course?.z ?? 0) * top - vz) * ease;
     if (!course && Math.hypot(vx, vz) < STILL) [vx, vz] = [0, 0];
     const to = flat(pose.at[0] + vx * seconds, pose.at[2] + vz * seconds);
     let { heading } = pose;
@@ -689,12 +691,13 @@ export function createHelm({ slide, passed }: Pick<Waters, 'slide' | 'passed'>, 
   };
   return {
     pose: () => pose,
-    step: (ms, course) => {
+    step: (ms, course, boost = false) => {
       if (!course && !vx && !vz) return false;
       // Long frames in parts, so the ship covers as much water however few there are.
       const time = Math.min(LONGEST, ms);
       const parts = Math.ceil(time / 20);
-      for (let i = 0; i < parts; i++) move(time / parts / 1000, course);
+      for (let i = 0; i < parts; i++)
+        move(time / parts / 1000, course, SPEED.top * (boost ? SPEED.boost : 1));
       return true;
     },
   };

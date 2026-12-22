@@ -196,6 +196,26 @@ describe.each(LAYOUTS)('steering, %s', (_, layout) => {
     expect(fastest).toBeLessThan(1.3);
   });
 
+  it('goes faster with a boost, turns no quicker, and slows down after it', () => {
+    const open = { slide: (_from: Pose, to: Pose) => to, passed: () => undefined };
+    const helm = createHelm(open, { at: [0, 0, 0], heading: 0 });
+    const sail = (boost: boolean) => {
+      const from = helm.pose();
+      for (let i = 0; i < 120; i++) helm.step(FRAME, { x: 1, z: 0 }, boost);
+      return apart(helm.pose().at, from.at);
+    };
+    sail(false);
+    const usual = sail(false);
+    sail(true);
+    const boosted = sail(true);
+    expect(boosted / usual).toBeCloseTo(1.7, 1);
+    sail(false);
+    expect(sail(false)).toBeCloseTo(usual, 0);
+    const { heading } = helm.pose();
+    for (let i = 0; i < 30; i++) helm.step(FRAME, { x: 0, z: 1 }, true);
+    expect(turn(helm.pose().heading, heading)).toBeLessThan(0.65);
+  });
+
   it('covers as much water however slow the frames are', () => {
     const far = (ms: number) => {
       const helm = createHelm(waters, rest(layout));

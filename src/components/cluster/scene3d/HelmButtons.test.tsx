@@ -7,7 +7,7 @@ import { HelmButtons } from './HelmButtons';
 afterEach(cleanup);
 
 const setup = (props: { available?: boolean; steering?: boolean; dock?: string } = {}) => {
-  const actions = { onHelm: vi.fn() };
+  const actions = { boosting: false, onHelm: vi.fn(), onBoost: vi.fn() };
   const show = ({ available = true, steering = false, dock }: typeof props) => (
     <HelmButtons available={available} steering={steering} dock={dock} {...actions}>
       <button type="button">Pause motion</button>
@@ -32,6 +32,13 @@ describe('HelmButtons', () => {
     update({ steering: true });
     expect(screen.getByRole('button', { name: 'Leave the helm' })).toBe(document.activeElement);
     expect(screen.queryByRole('button', { name: 'Take the helm' })).toBeNull();
+  });
+
+  it('has a boost only at the helm', () => {
+    const { update } = setup();
+    expect(screen.queryByRole('button', { name: 'Boost' })).toBeNull();
+    update({ steering: true });
+    expect(screen.getByRole('button', { name: 'Boost' })).toBeTruthy();
   });
 
   it('has no helm to take inside a pod, where motion can still pause', () => {

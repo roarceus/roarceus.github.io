@@ -102,7 +102,7 @@ const FLOAT = 1.6;
 const OVER_SHIP = 6.6;
 /** How high over a pier `Dock` stands, and the room it keeps to the sides and over the buttons, in pixels. */
 const OVER_PIER = 1.6;
-const DOCK_ROOM = { side: 12, buttons: 64 };
+const DOCK_ROOM = { side: 12, buttons: 64, boost: 150 };
 
 /**
  * The 3D scene island (stage-4 Tasks 7 and 7b, ADR 0006): draws the cluster from the content snapshot,
@@ -141,7 +141,7 @@ const CORNER = `absolute z-dock right-3.5 bottom-[calc(var(--dock,0px)+0.75rem)]
 type RoomModule = typeof Interior;
 
 /** The open object list and our buttons: the labels stay off them, as they do off the crumbs and legend. */
-const OVERLAYS = '[role="toolbar"], [data-step-inside], [data-helm], [data-mooring]';
+const OVERLAYS = '[role="toolbar"], [data-step-inside], [data-helm] > *, [data-mooring]';
 /**
  * What floats over the scene from outside it: on desk the header (#305), the details, and the terminal; on phones
  * the details are a window, and the rest isn't over it.
@@ -170,6 +170,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
   /** The visitor steers the ship (#329), and the island whose dock is in reach. */
   const [steering, setSteering] = useState(false);
   const [dock, setDock] = useState<string>();
+  const [boosting, setBoosting] = useState(false);
   /** The helm's button, and `Dock` at its pier. */
   const leaveRef = useRef<HTMLButtonElement>(null);
   const mooringRef = useRef<HTMLDivElement>(null);
@@ -177,7 +178,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
   useEffect(() => {
     if (dock !== undefined) invalidateRef.current?.();
   }, [dock]);
-  const helmRef = useRef<{ toggle: () => void; dock: () => void }>(undefined);
+  const helmRef = useRef<{ toggle: () => void; dock: () => void; boost: (on: boolean) => void }>(undefined);
   /** Step inside pressed from the keyboard: once the room's list is in, focus goes to it. */
   const focusRoomRef = useRef(false);
   const boot = useStore($boot);
@@ -375,10 +376,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         const [wide, tall] = [prompt.offsetWidth, prompt.offsetHeight];
         const within = (value: number, least: number, most: number) => Math.max(least, Math.min(most, value));
         const left = within(pier.x - wide / 2, DOCK_ROOM.side, width - insets.right - wide - DOCK_ROOM.side);
+        const byBoost = left + wide > width - insets.right - DOCK_ROOM.boost;
         const top = within(
           pier.y - tall,
           insets.top + DOCK_ROOM.side,
-          height - insets.bottom - DOCK_ROOM.buttons - tall,
+          height - insets.bottom - (byBoost ? DOCK_ROOM.boost : DOCK_ROOM.buttons) - tall,
         );
         prompt.style.transform = `translate(${String(Math.round(left))}px, ${String(Math.round(top))}px)`;
         prompt.style.visibility = '';
@@ -799,6 +801,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
               distance: focusDistance('node', arrangement),
               rise: helmRise(arrangement),
               reduced: () => $reducedMotion.get(),
+              boost: (on) => {
+                objects.ship.rush(on);
+                setBoosting(on);
+              },
               dock: (name) => {
                 moored = name;
                 setDock(name);
@@ -876,7 +882,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       }, HEARTBEAT.every);
       // Turned on mid-motion: packets and pulses vanish, and a glide lands where it was going.
       const stopReduced = $reducedMotion.subscribe((reduced) => {
-        controls.enableDamping = !reduced;
+        controls.enableDamping = !reduced && !helm;
         shadowsDue = true;
         loop.invalidate();
         if (!reduced) return;
@@ -1176,6 +1182,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           else takeHelm();
         },
         dock: () => helm?.dock(),
+        boost: (on) => helm?.boost(on),
       };
       setObjects(sceneObjects(shown));
       setScene({ layout: shown, phone });
@@ -1370,13 +1377,15 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       {boot !== 'watching' && scene && (
         <div
           data-helm
-          className={`${CORNER} in-data-[renderer=svg]:hidden ${panelOpen ? 'phone:hidden' : ''}`}
+          className={`${CORNER} pointer-events-none flex flex-col items-end gap-2.5 *:pointer-events-auto in-data-[renderer=svg]:hidden ${panelOpen ? 'phone:hidden' : ''}`}
         >
           <HelmButtons
             ref={leaveRef}
             available={insidePod === undefined}
             steering={steering}
             dock={dock}
+            boosting={boosting}
+            onBoost={(on) => helmRef.current?.boost(on)}
             onHelm={() => helmRef.current?.toggle()}
           >
             {(paused || !reduced) && (
