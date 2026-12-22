@@ -1409,22 +1409,29 @@ test.describe('3D scene loader @dashboard', () => {
           .querySelector<HTMLElement>(`[role="toolbar"][aria-label="Scene objects"] [data-object="${k}"]`)
           ?.click();
       }, key);
-    /** Chooses `key` and waits, inside the page, until the ship is well on its way there. */
+    /**
+     * Chooses `key` and waits until the ship is well on its way there. All in one call: on a busy computer the ship had
+     * already landed when a second one came to look where it left from.
+     */
     const chooseAndSail = async (page: Page, key: string) => {
-      await choose(page, key);
-      await page.evaluate(
-        () =>
-          new Promise<void>((resolve) => {
-            const from = window.__scene3d?.ship?.() ?? [0, 0, 0];
+      const moving = await page.evaluate(
+        (k) =>
+          new Promise<boolean | undefined>((resolve) => {
+            const shipAt = () => window.__scene3d?.ship?.() ?? [NaN, 0, NaN];
+            const from = shipAt();
+            document
+              .querySelector<HTMLElement>(`[role="toolbar"][aria-label="Scene objects"] [data-object="${k}"]`)
+              ?.click();
             const look = () => {
-              const [x, , z] = window.__scene3d?.ship?.() ?? from;
-              if (Math.hypot(x - from[0], z - from[2]) > 4) resolve();
+              const [x, , z] = shipAt();
+              if (Math.hypot(x - from[0], z - from[2]) > 4) resolve(window.__scene3d?.moving?.());
               else requestAnimationFrame(look);
             };
             look();
           }),
+        key,
       );
-      expect(await page.evaluate(() => window.__scene3d?.moving?.())).toBe(true);
+      expect(moving).toBe(true);
     };
     /** Where the ship lies for `key`, once it's there. */
     const dockOf = async (page: Page, key: string) => {
@@ -1509,15 +1516,15 @@ test.describe('3D scene loader @dashboard', () => {
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         const stage = await drawn(page, from);
         await still(page);
-        await chooseAndSail(page, 'node:mastercontrol');
+        await chooseAndSail(page, 'node:mumbai');
         await page.setViewportSize(to);
         // The new arrangement has its own docks: the same one as when it's chosen again there.
-        await expect.poll(async () => (await sceneState(page))?.selected).toBe('node:mastercontrol');
+        await expect.poll(async () => (await sceneState(page))?.selected).toBe('node:mumbai');
         await still(page);
         const landed = await shipOf(page);
         await page.keyboard.press('Escape');
         await expect.poll(() => shipOf(page), { timeout: 10_000 }).toEqual(BERTH[berth]);
-        expect(await dockOf(page, 'node:mastercontrol')).toEqual(landed);
+        expect(await dockOf(page, 'node:mumbai')).toEqual(landed);
         await expect(stage.locator('canvas')).toHaveCount(1);
       });
     }

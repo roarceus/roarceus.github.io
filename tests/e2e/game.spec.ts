@@ -576,6 +576,9 @@ test.describe('chaos start in 3D @dashboard', () => {
       await expect(page.locator(`[data-label="pod:${SEEDED}"]`)).toContainText('CrashLoopBackOff');
       await expect.poll(async () => (await scene())?.smoking).toEqual([`pod:${SEEDED}`]);
       await expect.poll(() => page.evaluate(() => window.__scene3d?.gliding?.() ?? false)).toBe(false);
+      const moving = () => page.evaluate(() => window.__scene3d?.moving?.());
+      // The ship sails to the pod's island for longer than the camera glides (#310).
+      await expect.poll(moving, { timeout: 15_000 }).toBe(false);
       const drawn = () => page.evaluate(() => window.__scene3d?.frames?.().drawn ?? 0);
       const before = await drawn();
       if (motion === 'reduce') {
@@ -585,7 +588,7 @@ test.describe('chaos start in 3D @dashboard', () => {
       } else {
         await expect.poll(drawn).toBeGreaterThan(before + 3);
         // Idle motion, as the sea's: the pod itself stays put.
-        expect(await page.evaluate(() => window.__scene3d?.moving?.())).toBe(false);
+        expect(await moving()).toBe(false);
       }
     });
   }
