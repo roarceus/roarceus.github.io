@@ -124,7 +124,7 @@ export function shiftView(
 export function cameraLimits(distance: number, inside = false) {
   return {
     minDistance: inside ? 6 : 10,
-    maxDistance: distance * 1.15,
+    maxDistance: distance * (inside ? 1.5 : 1.15),
     maxPolarAngle: inside ? 1.3 : 1.42,
   };
 }

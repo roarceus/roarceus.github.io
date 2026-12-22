@@ -2315,10 +2315,10 @@ test.describe('3D scene loader @dashboard', () => {
     test.describe.configure({ timeout: LONG_MS });
     const roomOf = (page: Page) => page.evaluate(() => window.__scene3d?.room?.());
     const labels = (page: Page) => page.locator('[data-scene-labels] [data-label]:not([data-hidden])');
-    /** Where the room's view stands: 0, 7.7, 15.1, back from its target by the free height. */
+    /** Where the room's view stands: 0, 6.6, 11.56, back from its target by the free height. */
     const roomPosition = async (page: Page) => {
       const share = await freeShare(page);
-      return [0, 2.7 + 5 / share, 16.1 / share - 1].map((n) => Math.round(n * 10) / 10);
+      return [0, 2.7 + 3.9 / share, 12.56 / share - 1].map((n) => Math.round(n * 10) / 10);
     };
     const ROOM = {
       'room:container': 'kubectl describe pod asktrace',
@@ -2380,7 +2380,7 @@ test.describe('3D scene loader @dashboard', () => {
     // The room's view refits to the box, one resize per page: on CI, WebKit has taken a second resize (back
     // from a tall box) without laying the page out again, so no resize reached the page (tests/e2e/CLAUDE.md).
     /** The room's distance in a box wide enough for it (its position and target, as the test above checks). */
-    const wideRoom = async (page: Page) => Math.hypot(5, 16.1) / (await freeShare(page));
+    const wideRoom = async (page: Page) => Math.hypot(3.9, 12.56) / (await freeShare(page));
     /** Polls the camera's distance; a failure says which resizes and refits the page saw. */
     const roomDistance = (page: Page) => {
       const poll = expect.poll(async () => (await cameraOf(page)).distance);

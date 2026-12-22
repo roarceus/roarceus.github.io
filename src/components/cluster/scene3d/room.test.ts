@@ -146,8 +146,8 @@ describe('buildRoom', () => {
     const { min, max } = shell?.geometry.boundingBox ?? {};
     expect(max?.y).toBeCloseTo(7.15);
     expect([min?.x, max?.x]).toEqual([expect.closeTo(-6.7), expect.closeTo(6.7)]);
-    // Past the camera, so no size of window shows where it ends.
-    expect(max?.z).toBeGreaterThan(25);
+    // Past what the opening view shows, in any window.
+    expect(max?.z).toBeCloseTo(15.5);
   });
 
   it('has walls that only show from inside, so a turned camera looks through them', () => {
@@ -160,6 +160,47 @@ describe('buildRoom', () => {
     // From outside on the left, only the far wall, which faces us.
     expect(hits(-20, 1)).toBe(1);
     expect(hits(20, -1)).toBe(1);
+  });
+
+  it('has cargo along both walls, clear of the objects and not to pick (#311)', () => {
+    const { group, keys } = buildRoom('asktrace', 'Running', palette, true);
+    const cargo = group.getObjectByName('cargo') as Mesh;
+    expect([cargo.castShadow, keys.has(cargo)]).toEqual([true, false]);
+    const position = cargo.geometry.getAttribute('position');
+    const at = new Vector3();
+    for (let i = 0; i < position.count; i++) {
+      at.fromBufferAttribute(position, i);
+      // The way down the middle stays free, and the walls hold it in.
+      expect(Math.abs(at.x)).toBeGreaterThan(3);
+      expect(Math.abs(at.x)).toBeLessThan(6.6);
+      expect(at.z).toBeGreaterThan(3.4);
+      expect(at.z).toBeLessThan(15.5);
+    }
+  });
+
+  it('grows the object whose details show by 15%, and puts the last one back (the concept)', () => {
+    const room = buildRoom('asktrace', 'Running', palette, false);
+    const roots = byKey(room.keys);
+    const size = (key: string) => roots.get(key)?.scale.x;
+    room.pick('secret');
+    room.step(0.01, false);
+    expect(size('room:secret')).toBeGreaterThan(1);
+    expect(size('room:secret')).toBeLessThan(1.15);
+    for (let i = 0; i < 60; i++) room.step(0.05, false);
+    expect(size('room:secret')).toBeCloseTo(1.15);
+    room.pick('events');
+    for (let i = 0; i < 60; i++) room.step(0.05, false);
+    expect([size('room:secret'), size('room:events')]).toEqual([expect.closeTo(1), expect.closeTo(1.15)]);
+  });
+
+  it('grows it at once with reduced motion', () => {
+    const room = buildRoom('asktrace', 'Running', palette, false);
+    room.pick('container');
+    expect(room.step(0.01, true)).toBe(false);
+    expect(byKey(room.keys).get('room:container')?.scale.x).toBe(1.15);
+    room.pick(undefined);
+    room.step(0.01, true);
+    expect(byKey(room.keys).get('room:container')?.scale.x).toBe(1);
   });
 
   it('frees every geometry and material on dispose', () => {

@@ -9,6 +9,7 @@ import {
   type ClonePlaces,
 } from '@/lib/scene/clones';
 import { $game, $liveSnapshot } from '@/lib/state/game';
+import { $panel, pickedPart } from '@/lib/state/panel';
 import { $insidePod, $sceneFilter } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
 
@@ -251,6 +252,12 @@ export function startMapSync(root: Element): () => void {
     last = slug;
     size();
   });
+  const stopPicked = $panel.subscribe((panel) => {
+    const part = pickedPart(panel?.target);
+    for (const tile of root.querySelectorAll<HTMLElement>('[data-part]')) {
+      tile.toggleAttribute('data-picked', tile.dataset.part === part);
+    }
+  });
   const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(size);
   observer?.observe(root);
   return () => {
@@ -258,6 +265,7 @@ export function startMapSync(root: Element): () => void {
     stopFilter();
     stopGame();
     stopRoom();
+    stopPicked();
     observer?.disconnect();
   };
 }

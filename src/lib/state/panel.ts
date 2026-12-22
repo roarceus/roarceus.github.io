@@ -34,4 +34,10 @@ export function hideDetails(): void {
 }
 
 /** `top skills` keeps the camera where it is (inventory §1: "No Home"); other lists glide home. */
+/** Inside a pod, the object whose details show: both maps draw it larger. */
+export const pickedPart = (panel: PanelTarget | undefined) => {
+  if (panel?.kind !== 'interior') return undefined;
+  return panel.view.part === 'decoded' ? 'secret' : panel.view.part;
+};
+
 export const keepsCamera = (panel: PanelTarget | undefined): boolean => panel?.kind === 'skills';

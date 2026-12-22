@@ -8,7 +8,7 @@ import type { SceneObject } from './objects';
  * both run the same commands at the same places.
  */
 
-type Part = 'container' | 'configmap' | 'secret' | 'service' | 'events';
+export type Part = 'container' | 'configmap' | 'secret' | 'service' | 'events';
 
 interface RoomPart {
   part: Part;
@@ -28,13 +28,13 @@ interface RoomPart {
 /** Half the inside's width, its height, and where the door is. */
 export const ROOM = { side: 6.5, height: 7, door: -6.5 };
 /** What has to fit across the screen, to each side of the middle: the board and the barrel, this far forward. */
-export const ROOM_FIT = { side: 6.2, front: 3.4 };
+export const ROOM_FIT = { side: 5.6, front: 3.4 };
 
-/** In to the pod, then back from inside its container until the objects fit, at the concept's angle. */
+/** In to the pod, then back from inside its container until the objects fit: the concept's angle, a tenth further out. */
 export const ROOM_VIEW = {
   approach: { distance: 7.2, ms: 700 },
   from: [0, 3, 7] as Vec3,
-  to: [0, 7.7, 15.1] as Vec3,
+  to: [0, 6.6, 11.56] as Vec3,
   target: [0, 2.7, -1] as Vec3,
   ms: 1100,
 };

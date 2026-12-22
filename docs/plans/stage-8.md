@@ -661,7 +661,11 @@ that main's CI for PR #334 passed only on a retry (#335).
   box went black in a game phase like CrashLoopBackOff (it shows as pending, as in 3D).
 - The board and the safe are under 3:1 against the walls and the floor, as approved. Each has its name over it, and the
   chalk and the dial pass 3:1.
-- Room chunk 1816 bytes (was 1073), limit 1998. The scene is 186778 of 187500.
+- Asked for on the preview: the opening view stood 1.4 times as far back as the concept's, and now stands a tenth further
+  than it. The object whose details show is 15% larger, which we had missed. The container is 22 units long, not 34
+  (the concept's is 13, whose end would show in tall windows), with cargo along both walls. The camera backs out at most
+  half as far again as the opening view, not to the harbor's distance.
+- Room chunk 2238 bytes (was 1073), limit 2462. The scene is 186889 of 187500.
 
 ### Task 10: The arrival (#312)
 

@@ -146,11 +146,11 @@ describe('linkAt', () => {
 });
 
 describe('ROOM_VIEW', () => {
-  it("glides in to 7.2, then back from inside the room to the concept's angle (0.3)", () => {
+  it("glides in to 7.2, then back from inside the room to the concept's angle (0.3), a tenth further out", () => {
     expect(ROOM_VIEW).toEqual({
       approach: { distance: 7.2, ms: 700 },
       from: [0, 3, 7],
-      to: [0, 7.7, 15.1],
+      to: [0, 6.6, 11.56],
       target: [0, 2.7, -1],
       ms: 1100,
     });

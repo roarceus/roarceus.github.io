@@ -362,7 +362,12 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
         <path class="wire" d={wire} />
       ))}
     </g>
-    <a href={base} data-t={fills(container?.command ?? '', container?.title ?? '')} class="tile container">
+    <a
+      href={base}
+      data-t={fills(container?.command ?? '', container?.title ?? '')}
+      data-part="container"
+      class="tile container"
+    >
       <rect
         class="hit"
         x={r2(app.x - 1.6 * app.s)}
@@ -381,27 +386,34 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
           [-1.5, 0.35, 1.5],
         )}
       />
-      <polygon
-        class="shape"
-        points={drawn(
-          [-1.25, 0.35, 1.25],
-          [1.25, 0.35, 1.25],
-          [1.25, 2.45, 1.25],
-          [1.25, 2.45, -1.25],
-          [-1.25, 2.45, -1.25],
-          [-1.25, 2.45, 1.25],
-        )}
-      />
-      <polyline class="rib" points={drawn([-1.25, 2.45, 1.25], [1.25, 2.45, 1.25])} />
-      {[-0.9, -0.54, -0.18, 0.18, 0.54, 0.9].map((x) => (
-        <polyline class="rib" points={drawn([x, 0.5, 1.25], [x, 2.3, 1.25])} />
-      ))}
+      <g class="thing">
+        <polygon
+          class="shape"
+          points={drawn(
+            [-1.25, 0.35, 1.25],
+            [1.25, 0.35, 1.25],
+            [1.25, 2.45, 1.25],
+            [1.25, 2.45, -1.25],
+            [-1.25, 2.45, -1.25],
+            [-1.25, 2.45, 1.25],
+          )}
+        />
+        <polyline class="rib" points={drawn([-1.25, 2.45, 1.25], [1.25, 2.45, 1.25])} />
+        {[-0.9, -0.54, -0.18, 0.18, 0.54, 0.9].map((x) => (
+          <polyline class="rib" points={drawn([x, 0.5, 1.25], [x, 2.3, 1.25])} />
+        ))}
+      </g>
       <text x="0" y={see([0, 2.45, -1.25]).y} dy="-0.5em" text-anchor="middle">
         container: main
       </text>
     </a>
     {tiles.map(({ kind, name, run, title, top, labelX, x, y, s }) => (
-      <a href={base} data-t={fills(run, title)} class:list={['tile', kind.toLowerCase()]}>
+      <a
+        href={base}
+        data-t={fills(run, title)}
+        data-part={kind.toLowerCase()}
+        class:list={['tile', kind.toLowerCase()]}
+      >
         <rect
           class="hit"
           x={r2(x - HIT * s)}
@@ -410,36 +422,38 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
           height={r2(2 * HIT * s)}
         />
         <g transform={`translate(${String(x)} ${String(y)}) scale(${String(s)})`}>
-          {kind === 'ConfigMap' && (
-            <>
-              <path class="legs" d="M-1,-1V1.6M1,-1V1.6" />
-              <rect class="shape" x="-1.4" y="-1.75" width="2.8" height="1.9" rx="0.06" />
-              <path class="chalk" d="M-0.95,-1.35h1.2M-0.95,-0.95h1.7M-0.95,-0.55h1.4M-0.95,-0.15h1" />
-            </>
-          )}
-          {kind === 'Secret' && (
-            <>
-              <rect class="shape" x="-1.1" y="-1.1" width="2.2" height="2.2" rx="0.08" />
-              <rect class="face" x="-0.88" y="-0.88" width="1.76" height="1.76" rx="0.05" />
-              <circle class="dial" r="0.42" />
-              <path class="spokes" d="M-0.5,0H0.5M0,-0.5V0.5" />
-            </>
-          )}
-          {kind === 'Service' && (
-            <>
-              <circle class="shape ring" r="1.15" />
-              <circle class="bands" r="1.15" />
-              <circle class="halo" r="1.65" />
-            </>
-          )}
-          {kind === 'Events' && (
-            <>
-              <path class="shape" d="M-0.9,-0.75L-0.95,0.75A0.95,0.3 0 0 0 0.95,0.75L0.9,-0.75Z" />
-              <path class="hoop" d="M-0.95,-0.3A0.95,0.3 0 0 0 0.95,-0.3" />
-              <ellipse class="shape" cy="-0.75" rx="0.9" ry="0.3" />
-              <path class="book" d="M-0.6,-0.78L-0.35,-1.02L0.65,-0.92L0.45,-0.66Z" />
-            </>
-          )}
+          <g class="thing">
+            {kind === 'ConfigMap' && (
+              <>
+                <path class="legs" d="M-1,-1V1.6M1,-1V1.6" />
+                <rect class="shape" x="-1.4" y="-1.75" width="2.8" height="1.9" rx="0.06" />
+                <path class="chalk" d="M-0.95,-1.35h1.2M-0.95,-0.95h1.7M-0.95,-0.55h1.4M-0.95,-0.15h1" />
+              </>
+            )}
+            {kind === 'Secret' && (
+              <>
+                <rect class="shape" x="-1.1" y="-1.1" width="2.2" height="2.2" rx="0.08" />
+                <rect class="face" x="-0.88" y="-0.88" width="1.76" height="1.76" rx="0.05" />
+                <circle class="dial" r="0.42" />
+                <path class="spokes" d="M-0.5,0H0.5M0,-0.5V0.5" />
+              </>
+            )}
+            {kind === 'Service' && (
+              <>
+                <circle class="shape ring" r="1.15" />
+                <circle class="bands" r="1.15" />
+                <circle class="halo" r="1.65" />
+              </>
+            )}
+            {kind === 'Events' && (
+              <>
+                <path class="shape" d="M-0.9,-0.75L-0.95,0.75A0.95,0.3 0 0 0 0.95,0.75L0.9,-0.75Z" />
+                <path class="hoop" d="M-0.95,-0.3A0.95,0.3 0 0 0 0.95,-0.3" />
+                <ellipse class="shape" cy="-0.75" rx="0.9" ry="0.3" />
+                <path class="book" d="M-0.6,-0.78L-0.35,-1.02L0.65,-0.92L0.45,-0.66Z" />
+              </>
+            )}
+          </g>
         </g>
         <text x={labelX} y={r2(y - s * top)} text-anchor="middle">
           {name !== undefined && (
@@ -674,6 +688,15 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
   }
   .pallet {
     fill: var(--scene-room-pallet);
+  }
+  /* The one whose details show is larger, as in 3D. */
+  .thing {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: scale 200ms var(--ease-out);
+  }
+  [data-picked] .thing {
+    scale: 1.15;
   }
   /* The room's view is closer than the cluster's, so its outlines are sized in pixels, as labels are. */
   .room .wire {

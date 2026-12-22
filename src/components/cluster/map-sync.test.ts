@@ -2,8 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { SNAPSHOT } from '@/lib/commands/fixtures';
+import type { InteriorView } from '@/lib/commands/types';
 import { emptyGame, type GameState } from '@/lib/game/overlay';
 import { $game } from '@/lib/state/game';
+import { $panel } from '@/lib/state/panel';
 import { $insidePod, $sceneFilter } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
@@ -406,6 +408,27 @@ describe('startMapSync game state (#238)', () => {
     );
     expect(under()).toBe('0.05');
     $game.set(emptyGame());
+    stop();
+  });
+
+  it('marks the tile whose details show, the Secret for its decoded story too (#311)', () => {
+    const root = mapWithRoom();
+    const tiles = [...root.querySelectorAll<HTMLElement>('[data-room] a')];
+    const parts = ['container', 'secret'];
+    for (const [i, tile] of tiles.entries()) tile.dataset.part = parts[i];
+    const stop = startMapSync(root);
+    const picked = () => tiles.filter((tile) => tile.hasAttribute('data-picked')).map((t) => t.dataset.part);
+    const show = (part: InteriorView['part']) => {
+      const view = { part, pod: 'asktrace', run: '', title: '', blocks: [] };
+      $panel.set({ target: { kind: 'interior', view }, id: 1 });
+    };
+    expect(picked()).toEqual([]);
+    show('container');
+    expect(picked()).toEqual(['container']);
+    show('decoded');
+    expect(picked()).toEqual(['secret']);
+    $panel.set(undefined);
+    expect(picked()).toEqual([]);
     stop();
   });
 

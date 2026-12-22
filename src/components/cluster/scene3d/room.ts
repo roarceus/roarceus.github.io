@@ -18,9 +18,9 @@ import {
 
 import type { PodPhase } from '@/lib/content/cluster';
 import type { Vec3 } from '@/lib/scene/layout';
-import { linkAt, ROOM, roomParts } from '@/lib/scene/room';
+import { linkAt, ROOM, roomParts, type Part } from '@/lib/scene/room';
 
-import { merged, type Part } from './geometry';
+import { merged, type Part as Piece } from './geometry';
 
 import type { Palette } from './palette';
 import type { Object3D } from 'three';
@@ -67,15 +67,19 @@ export interface Room {
   keys: Map<Object3D, string>;
   /** One per link, flowing to the app box. */
   dots: Mesh[];
+  /** Draws the object whose details show larger, and the last one as it was. */
+  pick: (part: Part | undefined) => void;
   /** Moves things on by `dt` seconds; true while anything moves (never with reduced motion). */
   step: (dt: number, reduced: boolean) => boolean;
   dispose: () => void;
 }
 
-/** The concept's speeds: radians a second, and links a second for the dots. */
-const SPEED = { ring: 0.3, dot: 0.4 };
-/** From the door to past the camera, in any window. */
-const LONG = 34;
+/** The concept's speeds: radians a second, links a second for the dots, and how fast a picked object grows. */
+const SPEED = { ring: 0.3, dot: 0.4, grow: 8 };
+/** The concept's size of the picked object. */
+const PICKED = 1.15;
+/** From the door to past what the opening view shows, in any window. */
+const LONG = 22;
 /** How the walls are folded: a fold's width and depth. */
 const FOLD = { width: 0.4, depth: 0.16 };
 /** The app box is this much of its phase's color in the light, and glows with this much of it. */
@@ -97,10 +101,54 @@ function sheet(width: number): BufferGeometry {
   return geometry;
 }
 
+/** What fills the rest of the container: crates, drums, and coils of rope along both walls, the way down the middle free. */
+function cargo(c: RoomPalette): BufferGeometry {
+  const parts: Piece[] = [];
+  const crate = (x: number, z: number, size: number, turn = 0, y = 0) => {
+    const at = (up: number): Vec3 => [x, 0.05 + y + up * size, z];
+    const spin: Vec3 = [0, turn, 0];
+    parts.push({ geometry: box(size, size, size), color: c.roomPallet, at: at(0.5), turn: spin });
+    for (const up of [0.1, 0.9]) {
+      const band = box(size * 1.05, size * 0.14, size * 1.05);
+      parts.push({ geometry: band, color: c.trunk, at: at(up), turn: spin });
+    }
+  };
+  const barrel = (x: number, z: number) => {
+    parts.push({ geometry: drum(0.75, 0.75, 1.8, 12), color: c.roomBand, at: [x, 0.95, z] });
+    for (const y of [0.5, 1.4]) {
+      parts.push({ geometry: drum(0.79, 0.79, 0.12, 12), color: c.shipLight, at: [x, y, z] });
+    }
+  };
+  const rope = (x: number, z: number) => {
+    for (const [i, radius] of [0.75, 0.7, 0.6].entries()) {
+      const coil = new TorusGeometry(radius, 0.17, 6, 14);
+      parts.push({
+        geometry: coil,
+        color: c.shipLight,
+        at: [x, 0.22 + i * 0.28, z],
+        turn: [Math.PI / 2, 0, 0],
+      });
+    }
+  };
+  crate(-5.1, 5.1, 1.9, 0.1);
+  crate(-5.2, 5, 1.2, -0.3, 1.95);
+  rope(-4.9, 7.4);
+  barrel(-5.5, 9.3);
+  barrel(-4.3, 10.4);
+  crate(-5, 13, 2.2, -0.08);
+  rope(5, 5.5);
+  crate(5.1, 7.8, 1.8, -0.12);
+  crate(5, 10.2, 2.2, 0.06);
+  crate(5.1, 10.1, 1.3, 0.4, 2.25);
+  barrel(5.4, 12.6);
+  barrel(4.4, 13.9);
+  return merged(parts);
+}
+
 function shell(c: RoomPalette): BufferGeometry {
   const { side, height, door } = ROOM;
   const middle = height / 2;
-  const parts: Part[] = [
+  const parts: Piece[] = [
     // Over and under the open door.
     { geometry: box(13.4, 0.3, 0.5), color: c.roomFrame, at: [0, height, door + 0.1] },
     { geometry: box(6, 0.12, 0.5), color: c.roomFrame, at: [0, 0.08, door + 0.1] },
@@ -132,7 +180,7 @@ function shell(c: RoomPalette): BufferGeometry {
 
 /** The app box in grays, which take the phase's color. */
 function appBox(): BufferGeometry {
-  const parts: Part[] = [{ geometry: box(2.5, 2.1, 2.5), color: 'white' }];
+  const parts: Piece[] = [{ geometry: box(2.5, 2.1, 2.5), color: 'white' }];
   for (let i = -3; i <= 3; i++) {
     parts.push({ geometry: box(0.12, 1.8, 2.6), color: 'hsl(0, 0%, 63%)', at: [i * 0.36, 0, 0] });
   }
@@ -140,7 +188,7 @@ function appBox(): BufferGeometry {
 }
 
 function board(c: RoomPalette): BufferGeometry {
-  const parts: Part[] = [{ geometry: box(2.8, 1.9, 0.14), color: c.roomBoard, at: [0, 0.8, 0.12] }];
+  const parts: Piece[] = [{ geometry: box(2.8, 1.9, 0.14), color: c.roomBoard, at: [0, 0.8, 0.12] }];
   for (const x of [-1, 1]) parts.push({ geometry: box(0.14, 3.2, 0.14), color: c.trunk, at: [x, 0, 0] });
   [1, 1.9, 1.6, 1.3].forEach((width, i) => {
     parts.push({ geometry: box(width, 0.14, 0.04), color: c.roomChalk, at: [-0.4, 1.4 - i * 0.4, 0.22] });
@@ -158,7 +206,7 @@ const safe = (c: RoomPalette) =>
   ]);
 
 function lifeRing(c: RoomPalette): BufferGeometry {
-  const parts: Part[] = [{ geometry: new TorusGeometry(1.15, 0.3, 10, 24), color: c.shipLight }];
+  const parts: Piece[] = [{ geometry: new TorusGeometry(1.15, 0.3, 10, 24), color: c.shipLight }];
   for (let i = 0; i < 4; i++) {
     const angle = ((i + 0.5) * Math.PI) / 2;
     const at: Vec3 = [Math.cos(angle) * 1.15, Math.sin(angle) * 1.15, 0];
@@ -188,7 +236,11 @@ export function buildRoom(slug: string, phase: PodPhase, palette: RoomPalette, s
   const room = new Mesh(own(shell(palette)), painted);
   room.name = 'shell';
   room.receiveShadow = true;
-  group.add(room);
+  const load = new Mesh(own(cargo(palette)), painted);
+  load.name = 'cargo';
+  load.castShadow = shadows;
+  load.receiveShadow = true;
+  group.add(room, load);
 
   // A game phase (ADR 0011) shows as pending inside: the room is the pod's content, not its health.
   const app =
@@ -208,6 +260,8 @@ export function buildRoom(slug: string, phase: PodPhase, palette: RoomPalette, s
   const dotShape = own(new SphereGeometry(0.13, 8, 8));
   const flows: { at: Vec3; dot: Mesh; t: number }[] = [];
   let ring: Mesh | undefined;
+  let picked: Mesh | undefined;
+  const objects = new Map<Part, Mesh>();
 
   roomParts(slug).forEach(({ part, at }, i) => {
     const thing = part === 'container' ? undefined : things[part];
@@ -218,6 +272,7 @@ export function buildRoom(slug: string, phase: PodPhase, palette: RoomPalette, s
     mesh.receiveShadow = true;
     group.add(mesh);
     keys.set(mesh, `room:${part}`);
+    objects.set(part, mesh);
     if (!thing) return;
     if (part === 'service') {
       ring = mesh;
@@ -243,7 +298,16 @@ export function buildRoom(slug: string, phase: PodPhase, palette: RoomPalette, s
     group,
     keys,
     dots: flows.map(({ dot }) => dot),
+    pick: (part) => {
+      picked = part && objects.get(part);
+    },
     step: (dt, reduced) => {
+      for (const mesh of objects.values()) {
+        const size = mesh === picked ? PICKED : 1;
+        mesh.scale.setScalar(
+          reduced ? size : mesh.scale.x + (size - mesh.scale.x) * Math.min(1, dt * SPEED.grow),
+        );
+      }
       for (const flow of flows) flow.dot.visible = !reduced;
       if (reduced) return false;
       if (ring) ring.rotation.z += dt * SPEED.ring;

@@ -155,6 +155,8 @@ describe('cameraLimits', () => {
 
   it('comes closer inside a pod, whose room is smaller, and stays over its floor', () => {
     expect(cameraLimits(100, true)).toMatchObject({ minDistance: 6, maxPolarAngle: 1.3 });
+    // Half as far again as the room's own view, so it never looks like a box in the dark.
+    expect(cameraLimits(20, true).maxDistance).toBe(30);
   });
 
   it("leaves the room's own view alone, so the glide doesn't end in a jump (#311)", () => {
@@ -217,14 +219,14 @@ describe('roomViews', () => {
   it("then backs out from (0, 3, 7) to the concept's view, looking just over the app box", () => {
     const { from, to } = roomViews(new Vector3(), new Vector3(0, 0, -1), new Vector3(), 1.6);
     expect(from.position.toArray()).toEqual([0, 3, 7]);
-    expect(to.position.distanceTo(new Vector3(0, 7.7, 15.1))).toBeCloseTo(0);
+    expect(to.position.distanceTo(new Vector3(0, 6.6, 11.56))).toBeCloseTo(0);
     expect(from.target.toArray()).toEqual([0, 2.7, -1]);
     expect(to.target.toArray()).toEqual([0, 2.7, -1]);
   });
 
   it('backs out until the room fits what the cards leave free', () => {
     const { to } = roomViews(new Vector3(), new Vector3(0, 0, -1), new Vector3(), 1.6, { x: 0.5, y: 0.5 });
-    expect(to.position.distanceTo(to.target)).toBeCloseTo(2 * Math.hypot(5, 16.1));
+    expect(to.position.distanceTo(to.target)).toBeCloseTo(2 * Math.hypot(3.9, 12.56));
   });
 
   it.each([0.5, 0.75])(
@@ -243,7 +245,7 @@ describe('roomViews', () => {
       expect(Math.max(...corners.map((corner) => Math.abs(corner.x)))).toBeLessThanOrEqual(0.95);
       // Along the same line as the concept's view.
       const direction = to.position.clone().sub(to.target).normalize();
-      expect(direction.distanceTo(new Vector3(0, 5, 16.1).normalize())).toBeCloseTo(0);
+      expect(direction.distanceTo(new Vector3(0, 3.9, 12.56).normalize())).toBeCloseTo(0);
     },
   );
 });

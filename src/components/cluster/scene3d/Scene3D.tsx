@@ -35,7 +35,7 @@ import { $boot, bootSeen, skipBoot, startBoot } from '@/lib/state/boot';
 import { readRunParam } from '@/lib/state/deep-link';
 import { $game, $gameRoute, $liveSnapshot } from '@/lib/state/game';
 import { $motionPaused, $reducedMotion } from '@/lib/state/motion';
-import { $panel, $panelOpen, closePanel, keepsCamera } from '@/lib/state/panel';
+import { $panel, $panelOpen, closePanel, keepsCamera, pickedPart } from '@/lib/state/panel';
 import { $lastRun, runCommand } from '@/lib/state/run';
 import { $homeView, $insidePod, $sceneFilter } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
@@ -674,7 +674,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         }
         // A glide home from further out starts where the camera is, not at the new limit.
         const out = camera.position.distanceTo(controls.target);
-        Object.assign(controls, cameraLimits(Math.max(view.distance, atHome ? out : 0), room !== undefined));
+        const far = room ? roomReach() : Math.max(view.distance, atHome ? out : 0);
+        Object.assign(controls, cameraLimits(far, room !== undefined));
         return view;
       };
       /** The cards the last view was worked out with. */
@@ -849,6 +850,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       // A list with nothing selected changes no selection, but it opens the details: at home, the home view is
       // worked out again with them.
       const stopLists = $panel.listen((panel) => {
+        if (room) {
+          room.pick(pickedPart(panel?.target));
+          shadowsDue = true;
+          loop.invalidate();
+        }
         if (atHome && $selection.get() === undefined && !keepsCamera(panel?.target)) goHome();
       });
       const packets = createPackets(objects.scene, { clock, idle: idleClock }, palette, objects.glow, () =>
@@ -928,11 +934,17 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         const { width, height } = size();
         return roomViews(camera.position, controls.target, pod, width / (height || 1), cardShare());
       };
+      /** How far back the room's own view stands. */
+      const roomReach = () => {
+        const { to } = roomView();
+        return to.position.distanceTo(to.target);
+      };
       const canEnter = (slug: string) => pods.get(slug)?.node !== undefined;
       const open = (module: RoomModule, slug: string, cut: boolean) => {
         cancelStep = undefined;
         roomAtView = true;
         room = module.buildRoom(slug, pods.get(slug)?.phase ?? 'Running', palette, shadows);
+        room.pick(pickedPart($panel.get()?.target));
         objects.inside(true);
         shadowsDue = true;
         objects.scene.add(room.group);
@@ -944,7 +956,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         roomSpots = spots;
         setObjects(list);
         setRoomLabels(items);
-        Object.assign(controls, cameraLimits(home().distance, true));
+        Object.assign(controls, cameraLimits(roomReach(), true));
         stopGlide();
         atHome = false;
         aim(ROOM_VIEW.ms);
