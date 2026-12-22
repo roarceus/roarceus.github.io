@@ -268,8 +268,8 @@ Pills and alerts put the status color on its own dark fill: running `#10301F`, p
 completed `#182A36`. The other scene colors are in `src/styles/tokens.css`.
 
 **Orange is the visitor: the ship, the selection, and the main button** (links and focus rings use its soft shade).
-**Red, yellow, and green mean health:** pod status, the green kubelet heartbeats, and the amber buoys (3D) or edge (2D) of a
-cordoned node. Awards are gold.
+**Red, yellow, and green mean health:** pod status, the green message of a kubelet's heartbeat, and the amber buoys (3D) or edge (2D)
+of a cordoned node. Awards are gold.
 
 **Status colors are the site's state language.** Use them consistently: project status, cluster health,
 chaos, form validation.
@@ -745,7 +745,7 @@ and table names run in place without leaving `/` (section 4, "One playground").
 ### Stage 4: 3D cluster → v0.5.0
 The 3D scene ([ADR 0005](adr/0005-3d-cluster-one-screen.md)) behind the `cluster3d` flag, lazy-loaded where
 WebGL2 is available ([ADR 0008](adr/0008-3d-at-every-size.md)): hexagon nodes, pods, the control plane, cordoned past eras, unscheduled pods,
-certificates and achievement markers, request packets and kubelet heartbeats, selection with camera glide and
+certificates and achievement markers, request packets and kubelet heartbeats (a small gull with a message), selection with camera glide and
 a floating label, skills as label selectors, the boot sequence (section 9), going inside a pod (`exec`:
 container, ConfigMap, Secret, Service, Events), and two-way sync with the terminal, panel, and `?run=` URL.
 From [ADR 0007](adr/0007-concept-is-the-design.md) the whole page matches the concept: tokens, the terminal

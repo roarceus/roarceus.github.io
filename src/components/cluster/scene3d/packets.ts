@@ -13,22 +13,20 @@ import type { Clock } from '@/lib/scene/motion';
 import { MAX_IN_FLIGHT, packetAt, type heartbeats, type PacketPlan } from '@/lib/scene/packets';
 
 import { shining } from './geometry';
+import { gullKit, type GullPalette } from './gull';
 
 import type { Palette } from './palette';
 import type { Scene, Texture } from 'three';
 
 /**
  * Packets, pulses, and heartbeats in the scene (ADR 0007), on the motion clocks so the loop draws only
- * while one moves. Dots share a sphere and their materials; a pulse's ring fades, so it has its own.
+ * while one moves. Requests are dots, and a heartbeat is a gull (`gull.ts`). Dots share a sphere and their materials; a pulse's ring fades, so it has its own.
  * Routes and timing come from `@/lib/scene/packets`. The caller never sends under reduced motion, and
  * `clear` drops everything when it turns on.
  */
 
-/** A heartbeat's dot. */
-const DOT = 0.5;
-/** The concept's request: a smaller dot in a soft glow (#310). */
+/** The concept's request: a small dot in a soft glow (#310). */
 const REQUEST = { dot: 0.34, glow: 3.4, opacity: 0.9 };
-const FAINT = 0.45;
 /** The concept's hex ring: it grows by 6 a second and is gone after 1.2 s. */
 const RING = { inner: 1.35, outer: 1.9, ms: 1200, perMs: 6 / 1000 };
 
@@ -58,17 +56,16 @@ interface Clocks {
 export function createPackets(
   scene: Scene,
   { clock, idle }: Clocks,
-  colors: Pick<Palette, 'packet' | 'heartbeat' | 'gold'>,
+  colors: Pick<Palette, 'packet' | 'gold'> & GullPalette,
   glow: Texture,
   /** Where replies come back to now: the ship. */
   home: () => Vec3,
 ): Packets {
-  const sphere = new SphereGeometry(DOT, 12, 12);
+  const sphere = new SphereGeometry(REQUEST.dot, 12, 12);
   const ring = new RingGeometry(RING.inner, RING.outer, 6).rotateX(-Math.PI / 2);
   const packet = new MeshBasicMaterial({ color: colors.packet });
-  const heartbeat = new MeshBasicMaterial({ color: colors.heartbeat });
+  const gulls = gullKit(colors);
   const shine = new SpriteMaterial(shining(glow, colors.packet, REQUEST.opacity));
-  const faint = new MeshBasicMaterial({ color: colors.heartbeat, transparent: true, opacity: FAINT });
   /** The dots of each command in flight, oldest first. */
   let commands: Set<Effect>[] = [];
   const beats = new Set<Effect>();
@@ -107,20 +104,11 @@ export function createPackets(
     });
   };
 
-  const fly = (
-    { hops, after }: PacketPlan['flights'][number],
-    material: MeshBasicMaterial,
-    group: Set<Effect>,
-  ) => {
-    const mesh = new Mesh(sphere, material);
-    if (material === packet) {
-      // The dot is a heartbeat's made smaller, which would make its glow smaller too.
-      const share = REQUEST.dot / DOT;
-      mesh.scale.setScalar(share);
-      const halo = new Sprite(shine);
-      halo.scale.setScalar(REQUEST.glow / share);
-      mesh.add(halo);
-    }
+  const fly = ({ hops, after }: PacketPlan['flights'][number], group: Set<Effect>) => {
+    const mesh = new Mesh(sphere, packet);
+    const halo = new Sprite(shine);
+    halo.scale.setScalar(REQUEST.glow);
+    mesh.add(halo);
     mesh.position.set(...packetAt(hops, 0));
     const ms = hops.reduce((sum, hop) => sum + hop.ms, 0);
     play(mesh, { after, ms }, group, (elapsed) => {
@@ -169,13 +157,14 @@ export function createPackets(
         // The oldest goes, so a burst of commands never crowds the scene.
         while (commands.length >= MAX_IN_FLIGHT) drop(commands.shift() ?? new Set());
         const group = new Set<Effect>();
-        for (const flight of plan.flights) fly(flight, packet, group);
+        for (const flight of plan.flights) fly(flight, group);
         commands.push(group);
       }
       plan.pulses.forEach(pulse);
     },
-    beat: ({ hop, faint: isFaint }) => {
-      fly({ hops: [hop], after: 0 }, isFaint ? faint : heartbeat, beats);
+    beat: ({ hop, faint }) => {
+      const { mesh, fly: flap } = gulls.gull(faint, hop.ms, (elapsed) => packetAt([hop], elapsed));
+      play(mesh, { after: 0, ms: hop.ms }, beats, flap);
     },
     clear,
     count: () => ({
@@ -186,7 +175,7 @@ export function createPackets(
     }),
     dispose: () => {
       clear();
-      for (const resource of [sphere, ring, packet, heartbeat, faint, shine]) resource.dispose();
+      for (const resource of [sphere, ring, packet, shine, gulls]) resource.dispose();
     },
   };
 }

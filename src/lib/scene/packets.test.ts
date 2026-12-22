@@ -356,6 +356,6 @@ describe('heartbeats', () => {
     // From the light of each hut, or of a past island's post (#307).
     expect(beats.slice(1).map(({ hop }) => hop.from)).toEqual(cordoned.nodes.map(({ kubelet }) => kubelet));
     expect(beats[0]?.hop.from).toEqual(cordoned.controlPlane.kubelet);
-    for (const { hop } of beats) expect(hop).toMatchObject({ to: [0, 18, -7.6], ms: 900 });
+    for (const { hop } of beats) expect(hop).toMatchObject({ to: [0, 18, -7.6], ms: 4500 });
   });
 });

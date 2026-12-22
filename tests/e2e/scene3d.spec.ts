@@ -684,7 +684,8 @@ test.describe('3D scene loader @dashboard', () => {
     return (await cameraOf(page)).distance;
   };
   /** Heartbeats fly about half the time: checked often, or every check could land on one. */
-  const OFTEN = { intervals: [50], timeout: 10_000 };
+  /** Longer than two heartbeats, one every 6.5 s. */
+  const OFTEN = { intervals: [50], timeout: 15_000 };
   /**
    * Waits for a step that takes a number of drawn frames, not seconds: `room` to be the pod we're inside, or, with
    * none, nothing to move. It gives up after `ms`, or `frames` where those take longer: a slow CI runner draws three
@@ -1066,7 +1067,7 @@ test.describe('3D scene loader @dashboard', () => {
     await expect.poll(async () => (await packetsOf(page)).flying, { timeout: 4000 }).toBe(0);
     await expect.poll(async () => (await packetsOf(page)).pulses).toBe(0);
     await still(page);
-    // One kubelet beats every 1.8 s, which is idle motion too.
+    // One kubelet beats every 6.5 s, which is idle motion too.
     await expect.poll(async () => (await packetsOf(page)).heartbeats, OFTEN).toBeGreaterThan(0);
     await expect.poll(async () => (await packetsOf(page)).heartbeats, OFTEN).toBe(0);
     await still(page);
@@ -1132,9 +1133,9 @@ test.describe('3D scene loader @dashboard', () => {
       await expect.poll(async () => (await packetsOf(page)).heartbeats, OFTEN).toBeGreaterThan(0);
       await pause.press('Enter');
       await expect(resume).toBeFocused();
-      // Nothing beats for longer than two beats take (one every 1.8 s).
+      // Nothing beats for longer than the time between two beats (6.5 s).
       const beats: number[] = [];
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i < 75; i++) {
         beats.push((await packetsOf(page)).heartbeats);
         await page.waitForTimeout(100);
       }
@@ -1228,7 +1229,7 @@ test.describe('3D scene loader @dashboard', () => {
     await run(page, 'kubectl describe pod asktrace');
     await expect(echo(page, 'kubectl describe pod asktrace')).toHaveCount(1);
     // Past a heartbeat.
-    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 2500)));
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 7500)));
     expect(await packetsOf(page)).toMatchObject({ sent: 0, flying: 0, heartbeats: 0, pulses: 0 });
     expect(await movingFrames(page)).toBe(0);
   });

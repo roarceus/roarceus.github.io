@@ -12,7 +12,7 @@
   waves run in the shader, and the sky. A kubelet's place in the layout is its light, so packets end there.
 - **Idle motion (#307):** the sea, the huts' lights, and the heartbeats never rest. `draw` returns `ambient` while only
   they move, which the loop caps at 30 a second (`beating`: 60, while a heartbeat flies), and `__scene3d.moving()`
-  stays false. Heartbeats run on `idleClock`:
+  stays false. Heartbeats (`gull.ts`) run on `idleClock`:
   anything on `clock` draws every tick. The fps and sharpness checks read browser ticks (`onTick`), never draws.
   After a slow frame idle motion waits four times as long (`SLOW`), so the page stays quick in software rendering; those
   quick ticks in between (`resting`) count for neither check.

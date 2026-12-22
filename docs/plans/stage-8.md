@@ -667,7 +667,9 @@ that main's CI for PR #334 passed only on a retry (#335).
   half as far again as the opening view, not to the harbor's distance.
 - Also asked for: a heartbeat draws 60 frames a second while it flies, not 30, and a picked object grows up from the
   floor, not through it.
-- Room chunk 2319 bytes (was 1073), limit 2462. The scene is 186935 of 187500.
+- Asked for, and chosen from a rough version: a small gull carries each heartbeat, in place of the green ball. A gull
+  every 6.5 s takes 4.5 s to cross (the ball: 1.8 and 0.9), so it doesn't distract (ADR 0014, rule 6).
+- Room chunk 2319 bytes (was 1073), limit 2462. The scene is 187319 of 187500.
 
 ### Task 10: The arrival (#312)
 

@@ -12,8 +12,8 @@
 /** How long a requested frame may take before it's drawn without the browser. */
 const LATE_MS = 500;
 /**
- * Between idle motion's frames, whatever the screen can do (ADR 0014, rule 9). A heartbeat crosses the harbor in under
- * a second: at 30 frames it jumped further than it is wide.
+ * Between idle motion's frames, whatever the screen can do (ADR 0014, rule 9). A heartbeat is what the
+ * eye follows, and looked choppy at 30 a second.
  */
 const IDLE_MS = { ambient: 1000 / 30, beating: 1000 / 60 };
 /** A frame this much early is on time: a screen's ticks jitter, and waiting for the next one would stutter. */

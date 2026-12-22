@@ -1,4 +1,4 @@
-import { DataTexture, Mesh, Scene, Sprite } from 'three';
+import { Color, DataTexture, Mesh, Scene, Sprite, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Vec3 } from '@/lib/scene/layout';
@@ -7,9 +7,15 @@ import type { PacketPlan } from '@/lib/scene/packets';
 
 import { createPackets } from './packets';
 
-import type { MeshBasicMaterial } from 'three';
+import type { MeshBasicMaterial, Object3D } from 'three';
 
-const COLORS = { packet: '#000001', heartbeat: '#000002', gold: '#000003' };
+const COLORS = {
+  packet: '#000001',
+  gold: '#000003',
+  shipLight: '#000004',
+  hutLight: '#000005',
+  lighthouseIron: '#000006',
+};
 const HOPS: PacketPlan['flights'][number]['hops'] = [
   { from: [0, 0, 10], to: [0, 1, 0], ms: 300 },
   { from: [0, 1, 0], to: [-2, 1, -1], ms: 200 },
@@ -62,13 +68,13 @@ describe('createPackets', () => {
     expect(meshes()[0]?.position.z).toBeCloseTo(10, 1);
   });
 
-  it("gives a request the concept's soft glow, and a heartbeat none (#310)", () => {
+  it("gives a request the concept's soft glow, and a heartbeat's gull none (#310)", () => {
     const { packets, meshes } = setup();
     packets.send(plan());
     packets.beat(BEAT);
     const [request, beat] = meshes();
     expect(request?.children[0]).toBeInstanceOf(Sprite);
-    expect(beat?.children).toHaveLength(0);
+    expect(beat?.children.some((child) => child instanceof Sprite)).toBe(false);
   });
 
   it('keeps a later dot hidden until it leaves, and counts one command', () => {
@@ -123,7 +129,7 @@ describe('createPackets', () => {
     expect(clock.active()).toBe(false);
   });
 
-  it('flies a heartbeat in its own color, fainter from a cordoned node, not counted as a packet', () => {
+  it('sends a heartbeat by gull, fainter from a cordoned node, not counted as a packet', () => {
     const { clock, idle, packets, meshes, material } = setup();
     packets.beat(BEAT);
     packets.beat({ ...BEAT, faint: true });
@@ -131,11 +137,50 @@ describe('createPackets', () => {
     expect(clock.active()).toBe(false);
     expect(packets.count()).toMatchObject({ sent: 0, flying: 0, heartbeats: 2 });
     const [live, faint] = meshes();
-    expect(material(live).color.getHexString()).toBe('000002');
+    // Its message is green: the node is healthy.
+    const paint = live?.geometry.getAttribute('color');
+    const blues = Array.from({ length: paint?.count ?? 0 }, (_, i) => paint?.getZ(i));
+    expect(blues).toContain(Math.fround(new Color(COLORS.hutLight).b));
     expect(material(faint).opacity).toBeLessThan(material(live).opacity);
     idle.step(0);
     expect(idle.step(900)).toBe(false);
     expect(packets.count().heartbeats).toBe(0);
+  });
+
+  it('flies the gull nose first, out of the hut and into the lamp (#311)', () => {
+    const { idle, packets, meshes } = setup();
+    packets.beat(BEAT);
+    const [gull] = meshes();
+    if (!gull) throw new Error('gull');
+    idle.step(0);
+    const small = gull.scale.x;
+    idle.step(300);
+    const from = gull.position.clone();
+    const nose = gull.getWorldDirection(new Vector3());
+    expect(gull.scale.x).toBe(1);
+    expect(small).toBeLessThan(0.1);
+    idle.step(400);
+    expect(gull.position.clone().sub(from).normalize().dot(nose)).toBeGreaterThan(0.98);
+    idle.step(899);
+    expect(gull.scale.x).toBeLessThan(0.1);
+  });
+
+  it('flaps to climb, both wings alike, then glides', () => {
+    const { idle, packets, meshes } = setup();
+    packets.beat({ ...BEAT, hop: { ...BEAT.hop, ms: 4500 } });
+    const wings: Object3D[] = meshes()[0]?.children ?? [];
+    expect(wings).toHaveLength(2);
+    const lifts = (from: number, to: number) => {
+      const seen: number[] = [];
+      for (let at = from; at < to; at += 50) {
+        idle.step(at);
+        expect(wings[0]?.rotation.z).toBe(wings[1]?.rotation.z);
+        seen.push(wings[0]?.rotation.z ?? 0);
+      }
+      return Math.max(...seen) - Math.min(...seen);
+    };
+    expect(lifts(0, 1300)).toBeGreaterThan(0.8);
+    expect(lifts(2300, 4400)).toBe(0);
   });
 
   it('clear drops every dot and ring at once (reduced motion turned on)', () => {

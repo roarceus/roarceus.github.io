@@ -42,8 +42,11 @@ export interface PacketPlan {
 export const HOP_MS = 420;
 /** At most this many commands' packets fly at once; a new one drops the oldest. */
 export const MAX_IN_FLIGHT = 4;
-/** One kubelet at a time reports in, so with today's nodes each does about every 13 s (Kubernetes: 10). */
-export const HEARTBEAT = { every: 1800, ms: 900 } as const;
+/**
+ * One kubelet at a time reports in, by gull, so with today's nodes each does about every 45 s (Kubernetes: 10). Slower
+ * than the real ones on purpose: it never ends, so it must not distract (#311).
+ */
+export const HEARTBEAT = { every: 6500, ms: 4500 } as const;
 
 /** Between pulses (the concept's), and between streamed log lines (as the terminal prints them). */
 const STEP = { achievements: 350, updates: 300, lines: 120 };
