@@ -261,7 +261,8 @@ export function buildRoom(slug: string, phase: PodPhase, palette: RoomPalette, s
   const flows: { at: Vec3; dot: Mesh; t: number }[] = [];
   let ring: Mesh | undefined;
   let picked: Mesh | undefined;
-  const objects = new Map<Part, Mesh>();
+  /** Each object, how high its middle is, and how far under that it stands: the ring hangs, so nowhere. */
+  const objects = new Map<Part, { mesh: Mesh; y: number; foot: number }>();
 
   roomParts(slug).forEach(({ part, at }, i) => {
     const thing = part === 'container' ? undefined : things[part];
@@ -272,7 +273,9 @@ export function buildRoom(slug: string, phase: PodPhase, palette: RoomPalette, s
     mesh.receiveShadow = true;
     group.add(mesh);
     keys.set(mesh, `room:${part}`);
-    objects.set(part, mesh);
+    mesh.geometry.computeBoundingBox();
+    const foot = part === 'service' ? 0 : -(mesh.geometry.boundingBox?.min.y ?? 0);
+    objects.set(part, { mesh, y: at[1], foot });
     if (!thing) return;
     if (part === 'service') {
       ring = mesh;
@@ -299,14 +302,16 @@ export function buildRoom(slug: string, phase: PodPhase, palette: RoomPalette, s
     keys,
     dots: flows.map(({ dot }) => dot),
     pick: (part) => {
-      picked = part && objects.get(part);
+      picked = part && objects.get(part)?.mesh;
     },
     step: (dt, reduced) => {
-      for (const mesh of objects.values()) {
+      for (const { mesh, y, foot } of objects.values()) {
         const size = mesh === picked ? PICKED : 1;
         mesh.scale.setScalar(
           reduced ? size : mesh.scale.x + (size - mesh.scale.x) * Math.min(1, dt * SPEED.grow),
         );
+        // Up from the floor, never through it.
+        mesh.position.y = y + (mesh.scale.y - 1) * foot;
       }
       for (const flow of flows) flow.dot.visible = !reduced;
       if (reduced) return false;

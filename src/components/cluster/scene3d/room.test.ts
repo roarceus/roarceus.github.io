@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, Material, Raycaster, Vector3 } from 'three';
+import { Box3, BufferGeometry, Color, Material, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import type { PodPhase } from '@/lib/content/cluster';
@@ -191,6 +191,35 @@ describe('buildRoom', () => {
     room.pick('events');
     for (let i = 0; i < 60; i++) room.step(0.05, false);
     expect([size('room:secret'), size('room:events')]).toEqual([expect.closeTo(1), expect.closeTo(1.15)]);
+  });
+
+  it.each(['container', 'configmap', 'secret', 'events'] as const)(
+    'grows the %s up from the floor, not through it',
+    (part) => {
+      const room = buildRoom('asktrace', 'Running', palette, false);
+      const mesh = byKey(room.keys).get(`room:${part}`) as Mesh;
+      const bottom = () => new Box3().setFromObject(mesh).min.y;
+      const before = bottom();
+      room.pick(part);
+      room.step(0.1, false);
+      expect(mesh.scale.x).toBeGreaterThan(1);
+      expect(bottom()).toBeCloseTo(before);
+      room.step(0.1, true);
+      expect(mesh.scale.x).toBe(1.15);
+      expect(bottom()).toBeCloseTo(before);
+      room.pick(undefined);
+      room.step(0.1, true);
+      expect(bottom()).toBeCloseTo(before);
+    },
+  );
+
+  it('grows the ring from its middle: it hangs in the doorway', () => {
+    const room = buildRoom('asktrace', 'Running', palette, false);
+    const ring = byKey(room.keys).get('room:service');
+    const height = ring?.position.y;
+    room.pick('service');
+    room.step(0.1, true);
+    expect([ring?.scale.x, ring?.position.y]).toEqual([1.15, height]);
   });
 
   it('grows it at once with reduced motion', () => {

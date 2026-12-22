@@ -383,7 +383,7 @@ view in the panel, and a real command.
   (dates and related updates). It's drawn as the inside of a container (#311): teal walls you see through from outside, a
   plank floor, cargo along the walls, and an open door onto the dark. The app box in the middle has the pod's status color, joined by dotted
   links to a chalkboard (ConfigMap), a safe (Secret), a life ring in the doorway (Service), and a barrel with a logbook
-  (Events). The one whose details show is 15% larger, on both maps. The ring turns slowly and dots flow along the links, never with reduced or paused motion. The flat map draws
+  (Events). The one whose details show grows 15% up from the floor, on both maps. The ring turns slowly and dots flow along the links, never with reduced or paused motion. The flat map draws
   the same room from the front. Labels leave out the pod's name on phones and wherever the flat map is drawn small.
 - **Skills** = labels: `get pods -l skill=<name>` lights up every pod that used it.
 - **Certifications** = gold flags on the lighthouse island, like cert-manager certificates; one still in progress flies
