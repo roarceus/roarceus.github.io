@@ -630,10 +630,14 @@ test.describe('terminal @dashboard', () => {
         await details.getByRole('link', { name: 'Step inside', exact: true }).press('Enter');
       }
       await expect(map.locator('[data-room]')).toBeVisible();
-      // As wide as Linux draws the letters, whose names ran together where Windows' didn't.
+      // Linux rounds each letter's width up to whole pixels, so names ran together there and not on Windows. This
+      // rounds them everywhere, plus 0.42px to spare: added to Linux's own, it was a test only CI could fail.
       await map.evaluate((svg) => {
+        const u = Number((svg as SVGSVGElement).style.getPropertyValue('--u'));
         for (const text of svg.querySelectorAll<SVGTextElement>('[data-room] text')) {
-          text.style.letterSpacing = 'calc(0.42px * var(--u))';
+          const letter = text.getSubStringLength(0, 1) / u;
+          const spacing = Math.ceil(letter - 0.05) - letter + 0.42;
+          text.style.letterSpacing = `calc(${String(spacing)}px * var(--u))`;
         }
       });
       // Without the names' outlines, which Firefox counts in an element's box.
