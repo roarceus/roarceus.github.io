@@ -585,7 +585,8 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 - The bow turns at most 1.2 radians a second: the camera turns with it, and faster was dizzying.
 - At the helm the camera has no damping: a drag's leftover speed kept pushing the view off the bow after it let go.
 - CI's Chromium dashboard job ran into its 15 minutes on two slower runners (their warm-up took 1.65 s, not 1.07): it
-  runs in three parts now, as WebKit's does.
+  runs in four parts now, and WebKit's in three.
+- A browser install ran for 14 minutes on a slow package mirror: after 2 minutes it now tries Ubuntu's own.
 - `Dock` has its island as hidden text in the button, not as an `aria-label`: axe wants the visible words in the name.
 
 ### Task 9: Inside a container (#311)
