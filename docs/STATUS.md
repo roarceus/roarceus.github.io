@@ -70,12 +70,13 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start. Accepted on 2026-12-15 (`audits/performance.md`, #265).
-- Tight budgets (Task 7): 3D scene 176906 of 177930, startup 107341 of 110628 (island 37478 of 40048), game 3754 of 4022. Past 180000 scene bytes, stop and ask.
+- Tight budgets (Task 8): 3D scene 179977 of 180000 (23 bytes left: ask before Task 9 adds to it), startup 107440 of
+  110628 (island 37575 of 40048), game 3754 of 4022.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.
 - Not tested: Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`).
-- Until Task 10: the boot's watch prints into the folded terminal. Each scene task raises the 3D scene chunk's
-  budget to what it measures plus 1 KB, with the reason.
+- Until Task 10: the boot's watch prints into the folded terminal. Ubuntu's package mirror can be so slow
+  that a browser install uses up a CI job (main's run for PR #327, two WebKit jobs): no fix yet.
 - The dashboard's page view waits for the terminal island (`client:idle`), so a visit that leaves `/`
   before it hydrates isn't counted (#231, accepted).
 - Dependabot has 6 open alerts on main (2026-12-21), not triaged yet (Stage 9): cross-spawn (one critical, two high,
