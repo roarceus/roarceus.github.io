@@ -665,7 +665,9 @@ that main's CI for PR #334 passed only on a retry (#335).
   than it. The object whose details show is 15% larger, which we had missed. The container is 22 units long, not 34
   (the concept's is 13, whose end would show in tall windows), with cargo along both walls. The camera backs out at most
   half as far again as the opening view, not to the harbor's distance.
-- Room chunk 2238 bytes (was 1073), limit 2462. The scene is 186889 of 187500.
+- Also asked for: a heartbeat draws 60 frames a second while it flies, not 30, and a picked object grows up from the
+  floor, not through it.
+- Room chunk 2319 bytes (was 1073), limit 2462. The scene is 186935 of 187500.
 
 ### Task 10: The arrival (#312)
 

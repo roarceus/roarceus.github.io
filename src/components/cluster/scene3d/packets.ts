@@ -49,7 +49,7 @@ interface Packets {
   dispose: () => void;
 }
 
-/** `idle` runs the heartbeats: they never end, so they draw at the idle rate (ADR 0014, rule 9). */
+/** `idle` runs the heartbeats: they never end, so they draw at an idle rate (ADR 0014, rule 9). */
 interface Clocks {
   clock: Clock;
   idle: Clock;

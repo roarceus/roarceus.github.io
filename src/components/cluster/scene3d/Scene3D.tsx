@@ -122,8 +122,8 @@ const DOCK_ROOM = { side: 12, buttons: 64, boost: 150 };
  * Motion (#150, the concept's): a new selection glides the camera to its object, and clearing it glides
  * home (a drag takes over). The visitor's ship sails along to the selected island (#310). Commands send packets
  * from it along their real Kubernetes route, and every kubelet heartbeats in turn, which lights its hut. The sea
- * and the heartbeats never rest, so while only they move the loop draws at most 30 times a second (ADR 0014,
- * rule 9); under reduced motion nothing moves, and state lands at once. Shadows are drawn again only when something that casts one moved (#307).
+ * and the heartbeats never rest, so while only they move the loop draws at most 30 times a second, or 60 while a
+ * heartbeat flies (ADR 0014, rule 9); under reduced motion nothing moves, and state lands at once. Shadows are drawn again only when something that casts one moved (#307).
  *
  * The helm (#329): the visitor takes it with a button or a click on the ship, and steers until they leave it or select
  * something. Its code loads then (`helm.ts`).
@@ -469,7 +469,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         return room.step(dt, $reducedMotion.get());
       };
       // The low-fps check (design doc §10) counts only motion after the boot, never reduced motion. It reads the
-      // browser's frames, not ours: idle motion draws 30 a second on the fastest computer (#307).
+      // browser's frames, not ours: idle motion draws 30 or 60 a second on the fastest computer (#307).
       // The test build leaves it off unless a test sets its limits: CI draws in software.
       const limits = hook ? window.__fpsWatch : {};
       const fps = limits && watchFps(onSlow, limits);
@@ -515,9 +515,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         motion =
           gliding || working || settling || growing || sailing || steered
             ? 'moving'
-            : drifting || turning
-              ? 'ambient'
-              : 'still';
+            : drifting && packets.count().heartbeats > 0
+              ? 'beating'
+              : drifting || turning
+                ? 'ambient'
+                : 'still';
         return motion;
       };
       const loop = startLoop(draw, {
