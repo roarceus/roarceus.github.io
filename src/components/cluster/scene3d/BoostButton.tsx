@@ -9,7 +9,7 @@ interface Props {
 }
 
 /**
- * `Boost`, held down at the helm (stage-8 #329): a dial with a chevron, whose rim fills and which presses in while the
+ * `Boost`, held down at the helm (stage-8 #329): a dial with a chevron, whose rim and middle fill, with a dark gap between them, and which presses in while the
  * ship boosts. Its key cap is `Dock`'s, and touch screens show neither.
  */
 export function BoostButton({ boosting, onBoost }: Props) {
@@ -39,8 +39,12 @@ export function BoostButton({ boosting, onBoost }: Props) {
       onContextMenu={(event) => {
         event.preventDefault();
       }}
-      className={`group relative flex size-18 cursor-pointer touch-none flex-col items-center justify-center rounded-full bg-bg/90 font-sans text-xs font-semibold text-text transition duration-fast ease-out select-none [-webkit-touch-callout:none] hover:bg-accent-fill data-boosting:scale-94 data-boosting:bg-accent data-boosting:text-on-accent desk:size-16 ${focusRing}`}
+      className={`group relative isolate flex size-18 cursor-pointer touch-none flex-col items-center justify-center rounded-full bg-bg/90 font-sans text-xs font-semibold text-text transition duration-fast ease-out select-none [-webkit-touch-callout:none] hover:bg-accent-fill data-boosting:scale-94 data-boosting:bg-bg data-boosting:text-on-accent desk:size-16 ${focusRing}`}
     >
+      <span
+        aria-hidden="true"
+        className="absolute inset-1.5 -z-1 scale-75 rounded-full bg-accent opacity-0 transition duration-fast ease-out group-data-boosting:scale-100 group-data-boosting:opacity-100"
+      />
       <svg aria-hidden="true" viewBox="0 0 64 64" className="absolute inset-0 size-full fill-none">
         <circle cx="32" cy="32" r="30" className="stroke-accent/40 stroke-3" />
         {/* The gauge, open at the bottom. */}
@@ -56,7 +60,7 @@ export function BoostButton({ boosting, onBoost }: Props) {
       </svg>
       <span
         aria-hidden="true"
-        className="absolute -top-1.5 -left-3 rounded-md border-b-3 border-accent-soft bg-accent px-1.5 font-mono text-xs font-bold text-on-accent group-data-boosting:translate-y-0.5 group-data-boosting:border-b-0 pointer-coarse:hidden"
+        className="absolute -top-1.5 -left-3 rounded-md border-b-3 border-accent-soft bg-accent px-1.5 font-mono text-xs font-bold text-on-accent ring-2 ring-bg group-data-boosting:translate-y-0.5 group-data-boosting:border-b-0 pointer-coarse:hidden"
       >
         Shift
       </span>
