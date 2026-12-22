@@ -19,6 +19,7 @@ const palette = Object.fromEntries(Object.keys(TOKENS).map((key) => [key, '#8080
 /** One island to the right, with its pier toward us, and the lighthouse behind the berth. */
 const layout = {
   ship: [0, 0, 25],
+  pods: [],
   docks: { acme: [40, 0, 20] },
   controlPlane: { position: [0, 0, 0] },
   nodes: [

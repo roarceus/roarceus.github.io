@@ -85,9 +85,8 @@ export interface SceneObjects {
   removePod: (slug: string) => void;
   /** Where each live node's replicas wait for room (#306): under the water until one does. */
   barges: Map<string, Barge>;
-  /** The visitor's ship, which requests leave from, and the strings of lights (#310). */
+  /** The visitor's ship, which requests leave from (#310). */
   ship: Ship;
-  lights: Group;
   /** The soft round glow, for a request's light. */
   glow: Texture;
   /** Points the camera must keep in view (platform corners, tops of things). */
@@ -207,8 +206,7 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
   const containers = containerKit(palette, kit.glow, own);
   cluster.add(containers.shaft, containers.smoke.group);
   const ship = buildShip(layout, kit, containers.shape, palette, shadows, own);
-  const lights = buildLights(layout, kit.glow, palette, own);
-  cluster.add(ship.group, ship.wake, lights);
+  cluster.add(ship.group, ship.wake, buildLights(layout, kit.glow, palette, own));
   const pods = new Map<string, Mesh>();
   const addPod = (pod: SceneLayout['pods'][number]) => {
     const mesh = new Mesh(containers.shape, containers.material(pod.phase, pod.faded));
@@ -280,7 +278,6 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
       lighthouse.rest();
     },
     ship,
-    lights,
     glow: kit.glow,
     barges,
     components,

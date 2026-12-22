@@ -39,6 +39,15 @@ const LAYOUTS: [Arrangement, SceneLayout][] = [
   ['wide', sceneLayout(SNAPSHOT, 'wide')],
   ['upright', sceneLayout(SNAPSHOT, 'upright')],
 ];
+/** A planned project waits on the raft behind the lighthouse. */
+const PLANNED = {
+  ...SNAPSHOT,
+  unscheduled: [{ slug: 'planned', name: 'planned', phase: 'Pending' }],
+} as unknown as ClusterSnapshot;
+const WITH_RAFT: [string, SceneLayout][] = [
+  ['wide with a raft', sceneLayout(PLANNED, 'wide')],
+  ['upright with a raft', sceneLayout(PLANNED, 'upright')],
+];
 const HOME = 'berth';
 const ports = (layout: SceneLayout) => [undefined, ...layout.nodes.map(({ name }) => name)];
 const spot = (layout: SceneLayout, port: string | undefined): Vec3 =>
@@ -52,13 +61,17 @@ const pairs = (layout: SceneLayout) =>
 const apart = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 
 /** Piers and barges as boxes: the middle, the angle they point at, and half their width and length. */
-const boxes = ({ nodes }: SceneLayout) =>
-  nodes.flatMap(({ name, pier, barge }) => [
+const boxes = ({ nodes, pods, raft }: SceneLayout) => [
+  ...(pods.some((pod) => pod.node === undefined)
+    ? [{ name: 'the raft', at: raft, angle: 0, across: BARGE.width / 2, along: BARGE.depth / 2 }]
+    : []),
+  ...nodes.flatMap(({ name, pier, barge }) => [
     ...(pier ? [{ name: `${name}'s pier`, ...pier, across: 1.05, along: pier.length / 2 }] : []),
     ...(barge
       ? [{ name: `${name}'s barge`, ...barge, across: BARGE.width / 2, along: BARGE.depth / 2 }]
       : []),
-  ]);
+  ]),
+];
 /** How far a spot is from a box; 0 inside it. */
 const off = (box: ReturnType<typeof boxes>[number], [x, , z]: Vec3) => {
   const [dx, dz] = [x - box.at[0], z - box.at[2]];
@@ -82,7 +95,7 @@ const hull = (at: Vec3, heading: number): Vec3[] =>
     at[2] - x * Math.sin(heading) + z * Math.cos(heading),
   ]);
 
-describe.each(LAYOUTS)('sailPath, %s', (_, layout) => {
+describe.each([...LAYOUTS, ...WITH_RAFT])('sailPath, %s', (_, layout) => {
   const rounds = keepOut(layout);
   const islands = [
     ...layout.nodes.map(({ name, position, radius }) => ({ name, at: position, least: radius * 1.62 })),
@@ -176,6 +189,31 @@ describe.each(LAYOUTS)('the ship under way, %s', (_, layout) => {
     },
   );
 
+  // Both ends are then by the same pier, with hardly any way between them.
+  it.each(pairs(layout))('comes back smoothly when $name is undone on the way', ({ from, to }) => {
+    for (const frames of [2, 5, 10, 15, 20, 25, 30, 40]) {
+      const sailor = createSailor(layout);
+      sailor.go(from, true);
+      sailor.go(to);
+      for (let i = 0; i < frames; i++) sailor.step(FRAME, false);
+      sailor.go(from);
+      const seen = sail(sailor);
+      const what = `after ${String(frames)} frames`;
+      for (let i = 1; i < seen.length; i++) {
+        const turn = (seen[i]?.heading ?? 0) - (seen[i - 1]?.heading ?? 0);
+        expect(Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))), what).toBeLessThan((17 * Math.PI) / 180);
+      }
+      for (const box of boxes(layout)) {
+        const touches = seen.some(({ at, heading }) =>
+          hull(at, heading).some((point) => off(box, point) === 0),
+        );
+        expect(touches, `${box.name}, ${what}`).toBe(false);
+      }
+      expect(sailor.at()).toEqual(spot(layout, from));
+      expect(askew(layout, from, sailor.heading())).toBeCloseTo(0);
+    }
+  });
+
   it('starts at its berth, with its bow toward the lighthouse', () => {
     const sailor = createSailor(layout);
     const [x, , z] = layout.ship;
@@ -234,6 +272,21 @@ describe.each(LAYOUTS)('the ship under way, %s', (_, layout) => {
     expect(sailor.at()).toEqual(layout.docks.mastercontrol);
     expect(askew(layout, 'mastercontrol', sailor.heading())).toBeCloseTo(0);
     expect(sailor.step(FRAME, false)).toBe(false);
+  });
+});
+
+describe.each(WITH_RAFT)('the ship under way, %s', (_, layout) => {
+  it.each(pairs(layout))('keeps off the raft from $name', ({ from, to }) => {
+    const sailor = createSailor(layout);
+    sailor.go(from, true);
+    sailor.go(to);
+    const seen = sail(sailor, 2 * FRAME);
+    for (const box of boxes(layout)) {
+      const nearest = Math.min(
+        ...seen.flatMap(({ at, heading }) => hull(at, heading).map((point) => off(box, point))),
+      );
+      expect(nearest, box.name).toBeGreaterThan(0);
+    }
   });
 });
 

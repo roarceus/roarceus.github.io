@@ -3,9 +3,11 @@ import {
   BufferGeometry,
   Color,
   DirectionalLight,
+  InstancedMesh,
   Material,
   Mesh,
   PerspectiveCamera,
+  Points,
   Raycaster,
   Sprite,
   Texture,
@@ -365,8 +367,13 @@ describe('buildScene', () => {
   });
 
   it('puts the ship at its berth and moves it with the idle motion, on the water with the rest (#310)', () => {
-    const { ship, lights, cluster, ambient } = buildScene(layout, 'high', palette);
-    for (const object of [ship.group, ship.wake, lights]) expect(object.parent).toBe(cluster);
+    const { ship, cluster, ambient } = buildScene(layout, 'high', palette);
+    for (const object of [ship.group, ship.wake]) expect(object.parent).toBe(cluster);
+    // The strings of lights: one group with the bulbs and their glow.
+    const strings = cluster.children.filter(
+      ({ children: [bulbs, glow] }) => bulbs instanceof InstancedMesh && glow instanceof Points,
+    );
+    expect(strings).toHaveLength(1);
     expect(ship.group.position.toArray()).toEqual(layout.ship);
     const hull = ship.group.children[0];
     ambient(1);

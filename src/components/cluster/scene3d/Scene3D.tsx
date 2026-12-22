@@ -701,7 +701,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       };
       /** Sends the ship to the selection's island, or the pod's we're inside, or home to its berth (#310). */
       const steer = (atOnce = false) => {
-        objects.ship.go(portOf(shown, $selection.get(), $insidePod.get()), atOnce);
+        const now = atOnce || $reducedMotion.get();
+        objects.ship.go(portOf(shown, $selection.get(), $insidePod.get()), now);
+        // Until the next frame says whether it moves.
+        sailing ||= !now;
         loop.invalidate();
       };
       const stopFollow = $selection.listen((value) => {
