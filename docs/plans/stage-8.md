@@ -484,7 +484,7 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 
 ### Task 8: The ship and its requests (#310)
 
-**Status:** in progress since 2026-12-21.
+**Status:** merged as PR #328 (2026-12-21).
 
 **Decided with the go (2026-12-21):**
 
@@ -537,6 +537,30 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
   triangles 44,761 (limits 140 and 80,000).
 - At 320px there's no room for the `you` label beside the lighthouse's name, so it stays hidden. At 812x375 the chips
   cover the ship's stern.
+
+### Between Tasks 8 and 9: take the helm (#329)
+
+**Status:** in progress since 2026-12-21. The design is in issue #329: visitors steer the ship themselves.
+
+**Decided with the go (2026-12-21):**
+
+- Taking the helm brings the camera as close as a selected island (49, or 53 on an upright phone), then it follows.
+  From closer in it stays where it is.
+- The lighthouse has no `Dock`: it has no pier. Past islands have one, where the ship already stops.
+- Commands that select nothing (`get pods`) leave the helm alone. `cluster-info` and stepping inside a pod end steering.
+- After leaving the helm the ship stays put. Going home sends it to its berth only if that clears a selection.
+- Turning a phone or crossing 900px rebuilds the scene: steering ends, and the ship is at its dock or berth.
+- On a phone, taking the helm closes the details window, which would cover the buttons.
+
+**Files:** create `src/lib/scene/helm.ts`, `scene3d/helm.ts` (a lazy chunk), `scene3d/HelmButtons.tsx`, and their
+tests; modify `sail.ts`, `ship.ts`, `Scene3D.tsx`, `pick.ts`, `types.ts`, the budgets, SPEC, and ADR 0014.
+
+- [ ] **Step 1: failing tests for the steering math:** speed and heading, sliding, the harbor's edge, the dock in
+      reach, and seeded random runs in both arrangements that check the hull on every frame.
+- [ ] **Step 2: sailing from any spot:** each random run ends with a dock at every island, and the hull touches nothing.
+- [ ] **Step 3: the lazy chunk, the buttons, and the scene,** with component tests for focus and keys.
+- [ ] **Step 4: budgets** from measured sizes: `helmBytes`, and `sceneBytes` (ask above 182000).
+- [ ] **Step 5: e2e** by keyboard, mouse, and touch, then the docs, `pnpm check`, and the PR.
 
 ### Task 9: Inside a container (#311)
 
