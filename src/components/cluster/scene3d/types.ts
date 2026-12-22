@@ -94,6 +94,8 @@ declare global {
       frames?: () => { drawn: number; calls: number; triangles: number };
       /** Packets sent since the scene started, and what flies now (4c-2). */
       packets?: () => { sent: number; flying: number; heartbeats: number; pulses: number };
+      /** Where the visitor's ship is, on the water (#310). */
+      ship?: () => readonly [number, number, number];
     };
   }
 }

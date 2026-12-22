@@ -56,6 +56,14 @@ describe('labelItems', () => {
     ]);
   });
 
+  it('names the ship `you` when asked to, last in line for room (#310)', () => {
+    expect(labelItems(layout).some(({ key }) => key === 'you')).toBe(false);
+    for (const phone of [false, true]) {
+      const items = labelItems(layout, { phone, you: true });
+      expect(items.at(-1)).toEqual({ key: 'you', text: 'you', tone: 'you', rank: 4, phase: undefined });
+    }
+  });
+
   it('leaves SchedulingDisabled off on phones, which have no room for it', () => {
     const past = labelItems(layout, { phone: true }).find((one) => one.key === 'node:mumbai');
     expect(past).toMatchObject({ text: 'mumbai', tone: 'cordoned' });

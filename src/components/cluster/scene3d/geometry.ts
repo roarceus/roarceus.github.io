@@ -1,4 +1,5 @@
 import {
+  AdditiveBlending,
   BufferGeometry,
   Color,
   CylinderGeometry,
@@ -10,6 +11,8 @@ import {
 } from 'three';
 
 import type { Vec3 } from '@/lib/scene/layout';
+
+import type { Material, Texture } from 'three';
 
 /**
  * Static scenery in one geometry (stage-8 #307): one draw call for a whole island, colored per vertex, with
@@ -70,3 +73,35 @@ export function shore(top: number, bottom: number, height: number, seed: number)
   }
   return geometry;
 }
+
+/** Fades each instance by its own `fade`: three.js only fades a whole material. */
+export function fading<T extends Material>(material: T): T {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = `attribute float fade;\nvarying float ownFade;\n${shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nownFade = fade;',
+    )}`;
+    shader.fragmentShader = `varying float ownFade;\n${shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      '#include <color_fragment>\ndiffuseColor.a *= ownFade;',
+    )}`;
+  };
+  return material;
+}
+
+/** What every soft light is made of, for a sprite's or a point's material. */
+export const shining = (map: Texture, color: string, opacity: number) => ({
+  map,
+  color,
+  opacity,
+  transparent: true,
+  blending: AdditiveBlending,
+  depthWrite: false,
+});
+
+/** Turns a spot around y, as three.js does. */
+export const turned = ([x, y, z]: Vec3, angle: number): Vec3 => [
+  x * Math.cos(angle) + z * Math.sin(angle),
+  y,
+  z * Math.cos(angle) - x * Math.sin(angle),
+];

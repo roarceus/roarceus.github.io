@@ -24,6 +24,8 @@ export const LIGHT = 4.2;
 export const CRANE = { x: 0.8, z: -0.34, jib: 13.4, reach: 13.6, hook: { out: 9, drop: 3 } };
 /** A barge: its size, the top of its deck, and the spacing of the two rows of four on it. */
 export const BARGE = { width: 17, depth: 6.4, deck: 1.1, across: 4, deep: 2.8 };
+/** The visitor's ship (#310), from its middle: how far to the bow and to the stern, and how wide it is. */
+export const HULL = { bow: 6, stern: 5, beam: 3.8 };
 /** The lighthouse island: its deck, and its shore at the waterline. */
 export const LIGHTHOUSE = { radius: 10, shore: 13.8 };
 /** The top of the lighthouse island's deck, where its parts stand. */

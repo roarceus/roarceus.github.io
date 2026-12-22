@@ -23,6 +23,7 @@ import { objectCommand, sceneObjects, type SceneObject } from '@/lib/scene/objec
 import {
   HEARTBEAT,
   heartbeats,
+  kubectlPoint,
   packetPlan,
   routeOf,
   schedulerAt,
@@ -30,13 +31,14 @@ import {
   type Route,
 } from '@/lib/scene/packets';
 import { ROOM_VIEW } from '@/lib/scene/room';
+import { portOf } from '@/lib/scene/sail';
 import { $boot, bootSeen, skipBoot, startBoot } from '@/lib/state/boot';
 import { readRunParam } from '@/lib/state/deep-link';
 import { $game, $gameRoute, $liveSnapshot } from '@/lib/state/game';
 import { $motionPaused, $reducedMotion } from '@/lib/state/motion';
 import { $panel, $panelOpen, keepsCamera } from '@/lib/state/panel';
 import { $lastRun, runCommand } from '@/lib/state/run';
-import { $homeView, $insidePod } from '@/lib/state/scene';
+import { $homeView, $insidePod, $sceneFilter } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 
@@ -49,7 +51,7 @@ import { Labels, type LabelsHandle } from './Labels';
 import { startLoop, type Motion } from './loop';
 import { GLIDE_MS, glideCamera, type View } from './motion';
 import { ObjectList } from './ObjectList';
-import { createPackets, viewBottom } from './packets';
+import { createPackets } from './packets';
 import { readPalette } from './palette';
 import {
   createPicker,
@@ -83,6 +85,8 @@ const FITS_KEPT = 20;
 const SLIDE_MS = 300;
 /** A selected pod's floating label sits this far above it. */
 const FLOAT = 1.6;
+/** The ship's label is this far over the water, the concept's. */
+const OVER_SHIP = 6.6;
 
 /**
  * The 3D scene island (stage-4 Tasks 7 and 7b, ADR 0006): draws the cluster from the content snapshot,
@@ -100,10 +104,10 @@ const FLOAT = 1.6;
  * kept off each other and off the overlays.
  *
  * Motion (#150, the concept's): a new selection glides the camera to its object, and clearing it glides
- * home (a drag takes over). Commands send packets along their real Kubernetes route, and every kubelet
- * heartbeats in turn, which lights its hut. The sea and the heartbeats never rest, so while only they move the
- * loop draws at most 30 times a second (ADR 0014, rule 9); under reduced motion nothing moves, and state lands
- * at once. Shadows are drawn again only when something that casts one moved (#307).
+ * home (a drag takes over). The visitor's ship sails along to the selected island (#310). Commands send packets
+ * from it along their real Kubernetes route, and every kubelet heartbeats in turn, which lights its hut. The sea
+ * and the heartbeats never rest, so while only they move the loop draws at most 30 times a second (ADR 0014,
+ * rule 9); under reduced motion nothing moves, and state lands at once. Shadows are drawn again only when something that casts one moved (#307).
  *
  * Phones (ADR 0008): lighter graphics, and the upright arrangement on an upright screen, so turning the phone
  * rebuilds the scene.
@@ -164,6 +168,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
   const selection = useStore($selection);
   const insidePod = useStore($insidePod);
   const game = useStore($game);
+  const filtered = useStore($sceneFilter) !== undefined;
   // Pods with a node, as the panel's Step inside; never from inside one.
   const stepInto =
     scene && insidePod === undefined && selection?.kind === 'pod'
@@ -175,12 +180,16 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
   const clusterLabels = useMemo(
     () =>
       scene
-        ? labelItems(scene.layout, { phone: scene.phone, parts: partsShown(selection) }).map((item) => {
+        ? labelItems(scene.layout, {
+            phone: scene.phone,
+            parts: partsShown(selection),
+            you: selection === undefined && !filtered,
+          }).map((item) => {
             const phase = game.pods[item.key.slice(4)]?.phase;
             return item.phase !== undefined && phase !== undefined ? { ...item, phase } : item;
           })
         : [],
-    [scene, game, selection],
+    [scene, game, selection, filtered],
   );
   const labels = roomLabels ?? clusterLabels;
   const onLabelsLayout = useCallback(() => invalidateRef.current?.(), []);
@@ -312,6 +321,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         lifting: readonly string[],
       ): Vec3[] | undefined => {
         if (roomSpots) return roomSpots.get(key);
+        if (key === 'you') {
+          const [x, y, z] = objects.ship.at();
+          return [[x, y + OVER_SHIP, z]];
+        }
         const slug = key.startsWith('pod:') ? key.slice('pod:'.length) : undefined;
         // With another pod on top of it, its name goes over that one, unless the crane has it.
         const carried = lifting.some((lift) => lift.endsWith(`:${slug ?? ''}`));
@@ -363,6 +376,14 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       let settling = false;
       /** A crane works, or a pod hops or rises. */
       let working = false;
+      let sailing = false;
+      let sailFrame: number | undefined;
+      /** Moves the ship and its wake on; true while either moves. */
+      const sail = (now: number): boolean => {
+        const moves = objects.ship.step(now - (sailFrame ?? now), $reducedMotion.get());
+        sailFrame = moves ? now : undefined;
+        return moves;
+      };
       const clock = createClock({ reduced: () => $reducedMotion.get() });
       /** The heartbeats' own clock: they're idle motion. */
       const idleClock = createClock({ reduced: () => $reducedMotion.get() });
@@ -406,6 +427,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         sharp.scale();
       const draw = (now: number, _hidden: boolean, idle: boolean): Motion => {
         refit();
+        // Before the packets: a reply follows it.
+        sailing = sail(now);
         const gliding = clock.step(now);
         const turning = roomMoves(now);
         working = link.step(now, $reducedMotion.get());
@@ -415,7 +438,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         // Damping: a drag's leftover speed, until it's gone.
         settling = controls.update();
         // The last frame of a move still changes where things are, so one more counts.
-        const casting = working || growing || turning;
+        const casting = working || growing || turning || sailing;
         renderer.shadowMap.needsUpdate = shadowsDue || casting || castersMoving;
         shadowsDue = false;
         castersMoving = casting;
@@ -430,7 +453,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         }
         if (!turning) roomFrame = undefined;
         motion =
-          gliding || working || settling || growing ? 'moving' : drifting || turning ? 'ambient' : 'still';
+          gliding || working || settling || growing || sailing
+            ? 'moving'
+            : drifting || turning
+              ? 'ambient'
+              : 'still';
         return motion;
       };
       const loop = startLoop(draw, {
@@ -470,7 +497,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       let dragging = false;
       /** Whether the camera is on (or gliding to) the home view, which a resize refits. */
       let atHome = true;
-      /** Where a running glide ends: packets leave from the bottom of that view. */
+      /** Where a running glide ends. */
       let heading: View | undefined;
       /** Restarts the glide this press stopped, if the press turns out to be a click. */
       let resumeGlide: (() => void) | undefined;
@@ -672,29 +699,30 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           follow(value, from);
         };
       };
+      /** Sends the ship to the selection's island, or the pod's we're inside, or home to its berth (#310). */
+      const steer = (atOnce = false) => {
+        const now = atOnce || $reducedMotion.get();
+        objects.ship.go(portOf(shown, $selection.get(), $insidePod.get()), now);
+        // Until the next frame says whether it moves.
+        sailing ||= !now;
+        loop.invalidate();
+      };
       const stopFollow = $selection.listen((value) => {
         follow(value);
+        steer();
       });
       // A list with nothing selected changes no selection, but it opens the details: at home, the home view is
       // worked out again with them.
       const stopLists = $panel.listen((panel) => {
         if (atHome && $selection.get() === undefined && !keepsCamera(panel?.target)) goHome();
       });
-      const packets = createPackets(objects.scene, { clock, idle: idleClock }, palette);
+      const packets = createPackets(objects.scene, { clock, idle: idleClock }, palette, objects.glow, () =>
+        kubectlPoint(objects.ship.at()),
+      );
       const fly = (route: Route) => {
         // Inside a pod the cluster hides, and so would its packets.
         if ($reducedMotion.get() || room) return;
-        // kubectl is at the bottom of what the cards leave, toward the terminal; with a glide running, of the view it
-        // ends on.
-        let view: PerspectiveCamera = camera;
-        if (heading) {
-          view = camera.clone();
-          view.position.copy(heading.position);
-          view.lookAt(heading.target);
-          view.updateMatrixWorld();
-          shiftView(view, aimed, size());
-        }
-        packets.send(packetPlan(layout, route, viewBottom(view, size(), freeArea(size(), insets))));
+        packets.send(packetPlan(layout, route, kubectlPoint(objects.ship.at())));
         // The scheduler's arrow turns once when a packet reaches it (#309).
         const reaches = schedulerAt(route);
         if (reaches !== undefined) {
@@ -850,6 +878,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         loop.invalidate();
       };
       const stopInside = $insidePod.listen((slug) => {
+        steer();
         if (slug === inside) return;
         if (slug !== undefined) {
           enter(slug, false);
@@ -990,10 +1019,14 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         if (!room) pickKeys = clusterKeys;
         shown = next;
         anchors = labelSpots(next);
+        // The selected one may be a clone that a crane just took to another island.
+        steer(rebuilding);
         setScene({ layout: next, phone });
         if (inside === undefined) setObjects(sceneObjects(next));
         loop.invalidate();
       });
+      // A rebuilt scene (a turned phone) finds the ship where it belongs.
+      steer(true);
       rebuilding = false;
       // The first view is the home view. On phones the window may be open over what's selected (a link to it,
       // or a turned phone), so the camera goes there.
@@ -1013,10 +1046,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       setScene({ layout: shown, phone });
       if (hook) {
         hook.state = link.state;
-        hook.moving = () => clock.active() || working || settling || bootTime < BOOT_DONE;
+        hook.moving = () => clock.active() || working || sailing || settling || bootTime < BOOT_DONE;
         hook.boot = () => bootTime;
         hook.gliding = () => heading !== undefined || settling || due !== undefined;
         hook.packets = packets.count;
+        hook.ship = objects.ship.at;
         hook.frames = () => ({
           drawn: frames,
           calls: renderer.info.render.calls,
@@ -1095,6 +1129,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           delete hook.boot;
           delete hook.gliding;
           delete hook.packets;
+          delete hook.ship;
           delete hook.frames;
         }
         if (freed) hook?.memory.push({ baseline, drawn, freed: { ...renderer.info.memory } });

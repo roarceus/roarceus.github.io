@@ -576,6 +576,9 @@ test.describe('chaos start in 3D @dashboard', () => {
       await expect(page.locator(`[data-label="pod:${SEEDED}"]`)).toContainText('CrashLoopBackOff');
       await expect.poll(async () => (await scene())?.smoking).toEqual([`pod:${SEEDED}`]);
       await expect.poll(() => page.evaluate(() => window.__scene3d?.gliding?.() ?? false)).toBe(false);
+      const moving = () => page.evaluate(() => window.__scene3d?.moving?.());
+      // The ship sails to the pod's island for longer than the camera glides (#310).
+      await expect.poll(moving, { timeout: 15_000 }).toBe(false);
       const drawn = () => page.evaluate(() => window.__scene3d?.frames?.().drawn ?? 0);
       const before = await drawn();
       if (motion === 'reduce') {
@@ -585,7 +588,7 @@ test.describe('chaos start in 3D @dashboard', () => {
       } else {
         await expect.poll(drawn).toBeGreaterThan(before + 3);
         // Idle motion, as the sea's: the pod itself stays put.
-        expect(await page.evaluate(() => window.__scene3d?.moving?.())).toBe(false);
+        expect(await moving()).toBe(false);
       }
     });
   }
@@ -1365,6 +1368,37 @@ test.describe('cranes in 3D @dashboard (#308)', () => {
     // Nothing floats, and nothing is left beside its place.
     expect(await places(page)).toEqual(before);
   });
+
+  // A phone's size draws a new scene in the other arrangement, a smaller desk only fits this one again.
+  for (const size of [
+    { width: 1024, height: 700 },
+    { width: 600, height: 900 },
+  ]) {
+    test(`leaves nothing hanging when the window goes to ${String(size.width)}x${String(size.height)} mid-lift (#310)`, async ({
+      page,
+    }) => {
+      await page.addInitScript(() => {
+        window.__software3d = true;
+      });
+      const before = await stacked(page, 'no-preference');
+      await type(page, 'kubectl delete pod asktrace');
+      await page.waitForFunction(() => window.__scene3d?.state?.().lifting.includes('out:asktrace'));
+      await page.setViewportSize(size);
+      await expect
+        .poll(() => page.evaluate(() => window.__game?.state().pods.asktrace?.phase ?? 'none'), {
+          timeout: 20_000,
+        })
+        .toBe('Running');
+      await still(page);
+      const after = await places(page);
+      expect(after).toHaveLength(before.length);
+      // Every pod is where a scene drawn without any lift has it.
+      await setGame(page, { replicas: { asktrace: 4, huskyhub: 4 } });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await still(page);
+      expect(await places(page)).toEqual(after);
+    });
+  }
 
   test('ends the same with reduced motion', async ({ page }) => {
     const before = await stacked(page, 'reduce');

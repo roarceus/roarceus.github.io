@@ -17,6 +17,8 @@ export interface LabelItem {
     | 'certificate'
     | 'pod'
     | 'achievement'
+    // The visitor's ship (#310).
+    | 'you'
     // Inside a pod (#191): the ConfigMap, Secret, Service, and Events.
     | 'cfg'
     | 'sec'
@@ -33,6 +35,7 @@ const RANKS: Partial<Record<LabelItem['tone'], number>> = {
   cordoned: 1,
   component: 2,
   certificate: 3,
+  you: 4,
 };
 
 /** Layout label ids are `kind/id`; object keys are `kind:id`. */
@@ -47,11 +50,11 @@ export function partsShown(selection: { kind: string; name: string } | undefined
 
 /**
  * Phones have no room for a past node's `SchedulingDisabled`; its details say it. Nor for the control plane's part
- * names, until `parts`: the control plane or one of them is selected (#309).
+ * names, until `parts`: the control plane or one of them is selected (#309). `you` adds the ship's name (#310).
  */
 export function labelItems(
   layout: Pick<SceneLayout, 'nodes' | 'pods' | 'labels'>,
-  { phone = false, parts = false } = {},
+  { phone = false, parts = false, you = false } = {},
 ): LabelItem[] {
   const cordoned = new Set(layout.nodes.filter((node) => node.cordoned).map((node) => `node/${node.name}`));
   const phases = new Map(layout.pods.map((pod) => [`pod/${pod.slug}`, pod.phase]));
@@ -59,7 +62,7 @@ export function labelItems(
     if (id === 'unscheduled' || id.startsWith('barge/') || cordoned.has(id)) return 'cordoned';
     return id.slice(0, id.indexOf('/')) as LabelItem['tone'];
   };
-  return layout.labels.map(({ id, text }) => {
+  const items = layout.labels.map(({ id, text }): LabelItem => {
     const tone = toneOf(id);
     return {
       key: labelKey(id),
@@ -69,6 +72,8 @@ export function labelItems(
       phase: phases.get(id),
     };
   });
+  if (you) items.push({ key: 'you', text: 'you', tone: 'you', rank: RANKS.you, phase: undefined });
+  return items;
 }
 
 /** How far a crowded control plane label may move outward; a certificate's, then further. */

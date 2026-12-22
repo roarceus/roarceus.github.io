@@ -351,6 +351,10 @@ view in the panel, and a real command.
   and with no crane or pier, with their projects on them. A built-in `personal` node (`role=personal`) holds side projects.
 - **Kubelets** = the hut beside each island's pier. Its light blinks when the kubelet reports to the apiserver; a
   cordoned island only has a dim light on a post.
+- **`kubectl`** = the visitor's orange ship (#310), named `you` while nothing is selected and no skill filter is on. It
+  lies in front of the lighthouse and sails to the selected island, or to the island of the pod you're inside. A request leaves from
+  it as a glowing light, goes to the lighthouse and on, and its reply lands on the ship wherever that is by then. The
+  ship isn't clickable. Strings of lights join the lighthouse to each live island.
 - **Pods** = projects, drawn as containers in their status color, scheduled on the node where they were built. Pod
   status mirrors project status. Each live island has a crane that carries them in and out; a failing one smokes.
   Only planned projects (none today) and replicas a full node can't hold have no node: they wait as Pending pods ("unscheduled"), a replica on

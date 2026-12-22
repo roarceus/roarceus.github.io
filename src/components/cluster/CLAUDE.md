@@ -44,6 +44,13 @@
   interrupted lift leaves it there. One lift per island; a new one lands the one before. A taken pod stays in the scene,
   hidden, on its place, so its label stays; picking skips it. The camera goes to a pod's place (`podPlace`), not to its
   mesh. `lib/scene/lift.ts` has the times, which the game's steps wait for.
+- **Ship (#310):** `lib/scene/sail.ts` alone knows where the ship is: tell it a port (`steer` in Scene3D) and it ends
+  there, from wherever it was. Its rounds (`keepOut`) also cover barges that are under water, since one may come up.
+  After moving an island, pier, or barge, run `sail.test.ts`: it sails every trip in both arrangements, after every
+  earlier port, and fails if the hull touches one. The heading depends on where the ship came from, so test that too.
+  Either side may face the island: it's picked as the last turn starts, from how the ship lies then, or it spins.
+  A hop to `kubectl` is `home`: it ends at the ship's place now. Rocking is idle motion; sailing redraws shadows.
+- **Soft lights:** take their material from `shining` in `geometry.ts`, and per-instance fades from `fading`.
 - **Containers (#308):** one shape in grays times a material per phase. The focus outline is a child of the mesh, hidden
   at rest. Smoke is one `InstancedMesh` and idle motion, so it runs after `link.step` and casts no shadow.
 - `__scene3d.state()` has `smoking` (failing pods) and `lifting` (`out:asktrace`). The scene's floating pod labels read

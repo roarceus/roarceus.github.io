@@ -406,7 +406,7 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 
 ### Task 7: The lighthouse island (#309)
 
-**Status:** in review since 2026-12-20.
+**Status:** merged on 2026-12-21 (PR #327).
 
 **Decided with the go (2026-12-20):**
 
@@ -484,6 +484,22 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 
 ### Task 8: The ship and its requests (#310)
 
+**Status:** in progress since 2026-12-21.
+
+**Decided with the go (2026-12-21):**
+
+- The ship turns side-on to the pier during the last stretch. In the concept it stops the way it came, on many trips
+  with its bow over the pier.
+- It docks on whichever side it already faces (my feedback on PR #328): it used to pick one before it had finished
+  turning, and could spin nearly all the way round at the pier. Only its berth has a fixed heading.
+- A request leaves from where the ship was when the command ran, and its reply lands where the ship is by then. In the
+  concept the reply lands on the water it just left.
+- The ship also keeps off barges and piers: on wide screens some trips to the past islands went through a barge's place, and on
+  upright phones the ship clipped a pier. It slides straight off a pier before it turns, and up to one at the end, so
+  the path has a corner there, but the bow turns about as fast as the concept's: at most 17 degrees a frame, against 15.
+- The ship goes where the selection is, or to the island of the pod you're inside, else to its berth.
+- The strings of lights don't move, so `Pause motion` and reduced motion leave them on.
+
 **Files:** create `src/lib/scene/sail.ts` and its test, `scene3d/ship.ts`; modify `packets.ts` (both), `motion.ts`,
 `Scene3D.tsx`, `labels.ts`.
 
@@ -493,15 +509,34 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
   `sailMs(length: number): number` (`min(3600, 900 + 38 * length)`).
 - `kubectlPoint(layout)` becomes `kubectlPoint(ship: Vec3): Vec3`: 5 above the ship, wherever it is.
 
-- [ ] **Step 1: failing `sail` tests:** for every pair of docks in both arrangements the path stays outside every
-      island's radius times 1.62 and the lighthouse's 15, and turns no sharper than the concept's.
-- [ ] **Step 2: failing tests for interruptions** (Review Focus 5): a new selection mid-sail leaves from where the
+- [x] **Step 1: failing `sail` tests:** for every pair of docks in both arrangements the path stays outside every
+      island's radius times 1.62 and the lighthouse's 15, and the bow turns about as smoothly as the concept's.
+- [x] **Step 2: failing tests for interruptions** (Review Focus 5): a new selection mid-sail leaves from where the
       ship is; crossing 900px or turning a phone puts ship, containers, and cranes in the new layout at once; leaving a
       pod or going home sends it back to its berth.
-- [ ] **Step 3: build** the ship, its wake, its `you` label, and the light strings; packets and heartbeats use the
+- [x] **Step 3: build** the ship, its wake, its `you` label, and the light strings; packets and heartbeats use the
       routes we have with the new end points. A packet that started keeps its start when the ship moves.
-- [ ] **Step 4:** the route table test (`packets.test.ts`) passes unchanged but for `kubectl`'s place. Budgets, SPEC
+- [x] **Step 4:** the route table test (`packets.test.ts`) passes unchanged but for `kubectl`'s place. Budgets, SPEC
       §7, `pnpm check`, commit, open the PR.
+
+**As built (2026-12-21):**
+
+- `sail.ts` pushes a straight line out of every round (island, lighthouse, pier end, barge) and smooths it. A line through
+  the middle of something could end up half on each side, so it also tries one bent left and one bent right, and keeps
+  the shortest that crosses nothing. The tests sail all 42 trips in both arrangements from every earlier port.
+- A trip undone while the ship still slides off its pier goes straight back, and a short trip turns evenly from how the
+  ship lay to how it will lie: following such a path swung the bow up to 31 degrees a frame. The ship also keeps off
+  the raft, for when a planned project puts one behind the lighthouse.
+- `ship.ts` draws the hull by hand (no three.js curves), and its wake as one instanced mesh whose patches fade by
+  themselves, as the smoke does (`fading`). `lights.ts` draws all the strings in two draws.
+- Scene3D's `steer` sends the ship on a new selection, on stepping in or out of a pod, and when clones move. A rebuilt
+  scene (a turned phone, 900px) puts it at the right dock at once; any other resize lets it sail on.
+- `viewBottom` is gone: requests no longer leave from the bottom of the view.
+- The scene grew from 176906 to 179989 bytes, after one shared `shining` replaced six copies of the glow's material.
+  Its budget is 180000, not the measured size plus 1 KB: past 180000 we decide first. Draw calls at home are 79 and
+  triangles 44,761 (limits 140 and 80,000).
+- At 320px there's no room for the `you` label beside the lighthouse's name, so it stays hidden. At 812x375 the chips
+  cover the ship's stern.
 
 ### Task 9: Inside a container (#311)
 

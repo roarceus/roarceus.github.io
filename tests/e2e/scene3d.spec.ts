@@ -1398,6 +1398,150 @@ test.describe('3D scene loader @dashboard', () => {
     }
   });
 
+  test.describe("the visitor's ship (#310)", () => {
+    const BERTH = { wide: [7, 0, 25], upright: [6, 0, 25] };
+    const shipOf = (page: Page) => page.evaluate(() => window.__scene3d?.ship?.());
+    const you = (page: Page) => page.locator('[data-label="you"]');
+    /** Runs an object's command from the object list, which works at every size. */
+    const choose = (page: Page, key: string) =>
+      page.evaluate((k) => {
+        document
+          .querySelector<HTMLElement>(`[role="toolbar"][aria-label="Scene objects"] [data-object="${k}"]`)
+          ?.click();
+      }, key);
+    /**
+     * Chooses `key` and waits until the ship is well on its way there. All in one call: on a busy computer the ship had
+     * already landed when a second one came to look where it left from.
+     */
+    const chooseAndSail = async (page: Page, key: string) => {
+      const moving = await page.evaluate(
+        (k) =>
+          new Promise<boolean | undefined>((resolve) => {
+            const shipAt = () => window.__scene3d?.ship?.() ?? [NaN, 0, NaN];
+            const from = shipAt();
+            document
+              .querySelector<HTMLElement>(`[role="toolbar"][aria-label="Scene objects"] [data-object="${k}"]`)
+              ?.click();
+            const look = () => {
+              const [x, , z] = shipAt();
+              if (Math.hypot(x - from[0], z - from[2]) > 4) resolve(window.__scene3d?.moving?.());
+              else requestAnimationFrame(look);
+            };
+            look();
+          }),
+        key,
+      );
+      expect(moving).toBe(true);
+    };
+    /** Where the ship lies for `key`, once it's there. */
+    const dockOf = async (page: Page, key: string) => {
+      await choose(page, key);
+      await expect.poll(async () => (await sceneState(page))?.selected).toBe(key);
+      await still(page);
+      return shipOf(page);
+    };
+
+    test('sails to the selected island, turns for a new one on the way, and goes home', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await drawn(page);
+      await still(page);
+      expect(await shipOf(page)).toEqual(BERTH.wide);
+      await expect(you(page)).toBeVisible();
+      const mastercontrol = await dockOf(page, 'node:mastercontrol');
+      expect(mastercontrol).not.toEqual(BERTH.wide);
+      await expect(you(page)).toBeHidden();
+      await chooseAndSail(page, 'pod:asktrace');
+      // Its pod's island is the other way: it turns around from where it is.
+      expect(await dockOf(page, 'node:mastercontrol')).toEqual(mastercontrol);
+      await page.keyboard.press('Escape');
+      await expect.poll(() => shipOf(page), { timeout: 10_000 }).toEqual(BERTH.wide);
+      await expect(you(page)).toBeVisible();
+    });
+
+    test('is there at once under reduced motion, and lands when motion is paused on the way', async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await drawn(page);
+      await countMotion(page);
+      const dock = await dockOf(page, 'node:northeastern');
+      expect(dock).not.toEqual(BERTH.wide);
+      expect(await movingFrames(page)).toBe(0);
+      await page.keyboard.press('Escape');
+      await expect.poll(() => shipOf(page)).toEqual(BERTH.wide);
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await chooseAndSail(page, 'node:northeastern');
+      await page.getByRole('button', { name: 'Pause motion' }).click();
+      await expect.poll(() => shipOf(page)).toEqual(dock);
+      await still(page);
+    });
+
+    test('hides its name while a skill filter is on', async ({ page }) => {
+      await drawn(page);
+      await expect(you(page)).toBeVisible();
+      await run(page, 'kubectl get pods -l skill=kafka -n projects');
+      await expect(you(page)).toBeHidden();
+      await run(page, 'clear');
+      await expect(you(page)).toBeVisible();
+    });
+
+    test('waits at the island of the pod we are inside, and goes home when we leave', async ({ page }) => {
+      await drawn(page);
+      const dock = await dockOf(page, 'node:northeastern');
+      await run(page, 'kubectl exec -it asktrace -- sh');
+      await expect.poll(() => page.evaluate(() => window.__scene3d?.room?.())).toBe('asktrace');
+      // A list clears the selection, and we're still inside.
+      await run(page, 'kubectl get nodes');
+      await expect(echo(page, 'kubectl get nodes')).toHaveCount(1);
+      expect(await shipOf(page)).toEqual(dock);
+      await page.getByRole('banner').getByRole('link', { name: 'Contact' }).click();
+      await expect.poll(() => shipOf(page)).toEqual(BERTH.wide);
+    });
+
+    for (const { name, from, to, berth } of [
+      {
+        name: 'a phone turns',
+        from: { width: 375, height: 812 },
+        to: { width: 812, height: 375 },
+        berth: 'wide',
+      },
+      {
+        name: 'a window narrows to a phone',
+        from: { width: 1280, height: 800 },
+        to: { width: 600, height: 900 },
+        berth: 'upright',
+      },
+    ] as const) {
+      test(`is at the right dock when ${name} while it sails`, async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        const stage = await drawn(page, from);
+        await still(page);
+        await chooseAndSail(page, 'node:mumbai');
+        await page.setViewportSize(to);
+        // The new arrangement has its own docks: the same one as when it's chosen again there.
+        await expect.poll(async () => (await sceneState(page))?.selected).toBe('node:mumbai');
+        await still(page);
+        const landed = await shipOf(page);
+        await page.keyboard.press('Escape');
+        await expect.poll(() => shipOf(page), { timeout: 10_000 }).toEqual(BERTH[berth]);
+        expect(await dockOf(page, 'node:mumbai')).toEqual(landed);
+        await expect(stage.locator('canvas')).toHaveCount(1);
+      });
+    }
+
+    test('keeps sailing when the window only gets smaller', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await drawn(page);
+      const dock = await dockOf(page, 'node:northeastern');
+      await page.keyboard.press('Escape');
+      await expect.poll(() => shipOf(page), { timeout: 10_000 }).toEqual(BERTH.wide);
+      await chooseAndSail(page, 'node:northeastern');
+      await page.setViewportSize({ width: 1024, height: 700 });
+      await expect.poll(() => shipOf(page), { timeout: 10_000 }).toEqual(dock);
+      await still(page);
+    });
+  });
+
   test.describe('the pod room (#191)', () => {
     const roomOf = (page: Page) => page.evaluate(() => window.__scene3d?.room?.());
     /**

@@ -1,11 +1,11 @@
-import { Mesh, PerspectiveCamera, Scene, Vector3 } from 'three';
+import { DataTexture, Mesh, Scene, Sprite } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
-import { freeArea } from '@/lib/scene/insets';
+import type { Vec3 } from '@/lib/scene/layout';
 import { createClock } from '@/lib/scene/motion';
 import type { PacketPlan } from '@/lib/scene/packets';
 
-import { createPackets, viewBottom } from './packets';
+import { createPackets } from './packets';
 
 import type { MeshBasicMaterial } from 'three';
 
@@ -25,10 +25,14 @@ function setup() {
   const scene = new Scene();
   const clock = createClock({ reduced: () => false });
   const idle = createClock({ reduced: () => false });
-  const packets = createPackets(scene, { clock, idle }, COLORS);
+  let ship: Vec3 = [0, 0, 10];
+  const packets = createPackets(scene, { clock, idle }, COLORS, new DataTexture(), () => ship);
+  const sail = (to: Vec3) => {
+    ship = to;
+  };
   const meshes = () => scene.children.filter((child): child is Mesh => child instanceof Mesh);
   const material = (mesh: Mesh | undefined) => mesh?.material as MeshBasicMaterial;
-  return { clock, idle, packets, meshes, material };
+  return { clock, idle, packets, meshes, material, sail };
 }
 
 describe('createPackets', () => {
@@ -43,6 +47,28 @@ describe('createPackets', () => {
     expect(clock.step(500)).toBe(false);
     expect(meshes()).toHaveLength(0);
     expect(packets.count()).toMatchObject({ sent: 1, flying: 0 });
+  });
+
+  it('brings a reply back to the ship where it is now, though it sailed since (#310)', () => {
+    const { clock, packets, meshes, sail } = setup();
+    const back = { from: [-2, 1, -1], to: [0, 0, 10], ms: 300, home: true } as const;
+    packets.send(
+      plan({ flights: [{ hops: [...HOPS, { ...back, from: [-2, 1, -1], to: [0, 0, 10] }], after: 0 }] }),
+    );
+    clock.step(0);
+    sail([20, 0, 10]);
+    clock.step(799.999);
+    expect(meshes()[0]?.position.x).toBeCloseTo(20, 1);
+    expect(meshes()[0]?.position.z).toBeCloseTo(10, 1);
+  });
+
+  it("gives a request the concept's soft glow, and a heartbeat none (#310)", () => {
+    const { packets, meshes } = setup();
+    packets.send(plan());
+    packets.beat(BEAT);
+    const [request, beat] = meshes();
+    expect(request?.children[0]).toBeInstanceOf(Sprite);
+    expect(beat?.children).toHaveLength(0);
   });
 
   it('keeps a later dot hidden until it leaves, and counts one command', () => {
@@ -139,48 +165,5 @@ describe('createPackets', () => {
     packets.dispose();
     expect(meshes()).toHaveLength(0);
     for (const spy of freed) expect(spy).toHaveBeenCalled();
-  });
-});
-
-describe('viewBottom', () => {
-  const camera = (y: number, z: number, lookAt: [number, number, number]) => {
-    const view = new PerspectiveCamera(38, 1.6, 0.1, 500);
-    view.position.set(0, y, z);
-    view.lookAt(...lookAt);
-    view.updateMatrixWorld();
-    return view;
-  };
-
-  const box = { width: 1600, height: 1000 };
-  const whole = freeArea(box, { top: 0, right: 0, bottom: 0, left: 0 });
-
-  it('stays clear of the open cards: left of the details, above the terminal', () => {
-    const view = camera(27, 35, [0, 0, 0]);
-    const at = viewBottom(view, box, freeArea(box, { top: 0, right: 400, bottom: 300, left: 0 }));
-    if (!at) throw new Error('no point');
-    const seen = new Vector3(...at).project(view);
-    expect(((seen.x + 1) / 2) * box.width).toBeCloseTo(600, 3);
-    expect(((1 - seen.y) / 2) * box.height).toBeCloseTo(700 * 0.925, 3);
-  });
-
-  it('finds the ground under the bottom middle of the view, toward the terminal', () => {
-    const at = viewBottom(camera(27, 35, [0, 0, 0]), box, whole);
-    if (!at) throw new Error('no point');
-    expect(at[0]).toBeCloseTo(0, 5);
-    expect(at[1]).toBeCloseTo(0.6, 5);
-    // Nearer the camera than what it looks at, still in front of it.
-    expect(at[2]).toBeGreaterThan(0);
-    expect(at[2]).toBeLessThan(35);
-  });
-
-  it('follows the camera: a view of a far node starts there, not at the front edge', () => {
-    const at = viewBottom(camera(15, -10, [8, 0, -25]), box, whole);
-    if (!at) throw new Error('no point');
-    expect(at[2]).toBeLessThan(-10);
-    expect(at[0]).toBeGreaterThan(0);
-  });
-
-  it('gives up when the bottom of the view never meets the ground', () => {
-    expect(viewBottom(camera(1, 10, [0, 20, -10]), box, whole)).toBeUndefined();
   });
 });

@@ -34,6 +34,7 @@ const TONES: Record<LabelItem['tone'], string> = {
   component: 'border-(--scene-tag-component) text-label text-text',
   certificate: 'border-(--scene-tag-gold) text-tag text-gold',
   achievement: 'border-(--scene-tag-gold) text-tag text-gold',
+  you: 'border-transparent text-label text-accent-soft [text-shadow:0_0_5px_var(--bg),0_0_3px_var(--bg)]',
   cfg: 'border-(--scene-tag-cfg) text-label text-cfg',
   sec: 'border-(--scene-tag-sec) text-label text-sec',
   svc: 'border-border-strong text-label text-(--scene-packet)',
@@ -57,8 +58,8 @@ const POINTER = 10;
  * The scene's label layer (stage-4 design doc §9): HTML over the canvas, rendered once per scene.
  * Each drawn frame calls `update`, which projects the anchors, runs the declutter pass, and writes
  * positions and visibility straight to the spans, so a frame never re-renders React. Decorative like
- * the canvas: the object list and the panel carry the same names. Every label sits on the scene's
- * background at 85%, so even the muted note keeps AA contrast over a lit platform.
+ * the canvas: the object list and the panel carry the same names. Every label but the ship's sits on
+ * the scene's background at 85%, so even the muted note keeps AA contrast over a lit platform.
  */
 export const Labels = memo(function Labels({ items, ref, onLayout }: Props) {
   const spansRef = useRef(new Map<string, HTMLSpanElement>());
@@ -170,7 +171,7 @@ export const Labels = memo(function Labels({ items, ref, onLayout }: Props) {
           data-hidden=""
           data-look="plain"
           // No transitions: the global reduced-motion rule would have the old padding measured.
-          className={`group absolute top-0 left-0 rounded-md border bg-bg/85 px-2 py-0.75 font-mono leading-tight font-medium whitespace-nowrap transition-none data-hidden:invisible data-[look=focused]:border-accent-soft ${TONES[item.tone]}`}
+          className={`group absolute top-0 left-0 rounded-md border ${item.tone === 'you' ? '' : 'bg-bg/85'} px-2 py-0.75 font-mono leading-tight font-medium whitespace-nowrap transition-none data-hidden:invisible data-[look=focused]:border-accent-soft ${TONES[item.tone]}`}
         >
           {item.phase !== undefined && <span className="hidden group-data-[look=selected]:inline">pod/</span>}
           {item.text}
