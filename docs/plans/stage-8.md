@@ -654,6 +654,9 @@ that main's CI for PR #334 passed only on a retry (#335).
 - The camera may tilt to 1.3 inside, not 1.25: the approved view is at 1.27, so the glide would have ended in a jump.
 - The flat room is the 3D one projected (`see` in `ClusterMap.astro`). Its labels drop the pod's name when it's drawn at
   under 30 pixels a unit (`data-tight`): with the terminal open at 1024x700 two of the longest names ran together.
+- CI found two more on the flat map: Linux draws the letters about 6% wider, so two names touched at 812x375, and the
+  safe's target was 42px on a sideways iPhone 15. The wide view lost its empty margins, which draws everything about 25%
+  larger, and the test draws the names as wide as Linux does.
 - Fixed from the review: the flat life ring's focus was almost invisible (it gets a circle around it), and the flat app
   box went black in a game phase like CrashLoopBackOff (it shows as pending, as in 3D).
 - The board and the safe are under 3:1 against the walls and the floor, as approved. Each has its name over it, and the

@@ -606,6 +606,7 @@ test.describe('terminal @dashboard', () => {
   // With our longest names (#311). The smallest desk keeps the terminal open, which leaves the map the least.
   for (const [width, height] of [
     [320, 568],
+    [568, 320],
     [375, 812],
     [812, 375],
     [1024, 700],
@@ -629,6 +630,12 @@ test.describe('terminal @dashboard', () => {
         await details.getByRole('link', { name: 'Step inside', exact: true }).press('Enter');
       }
       await expect(map.locator('[data-room]')).toBeVisible();
+      // As wide as Linux draws the letters, whose names ran together where Windows' didn't.
+      await map.evaluate((svg) => {
+        for (const text of svg.querySelectorAll<SVGTextElement>('[data-room] text')) {
+          text.style.letterSpacing = 'calc(0.42px * var(--u))';
+        }
+      });
       // Without the names' outlines, which Firefox counts in an element's box.
       const measure = () =>
         map.evaluate((svg) => {
