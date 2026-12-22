@@ -50,6 +50,7 @@ function setup() {
     controls,
     layout,
     ship: sailor,
+    risen: () => new Set(),
     distance: 49,
     rise: 0.5,
     reduced: () => reduced,

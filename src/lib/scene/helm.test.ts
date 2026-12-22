@@ -36,15 +36,26 @@ const touched = (layout: SceneLayout) => {
   ];
   const things = boxes(layout);
   const { left, right, top, bottom } = edgeOf(layout);
-  return (pose: Pose): string | undefined => {
+  /** `without` are the barges it may sail over. */
+  return (pose: Pose, without: readonly string[] = []): string | undefined => {
     const points = outline(pose);
     return (
       land.find(({ at, radius }) => points.some((point) => apart(point, at) < radius))?.name ??
-      things.find((box) => points.some((point) => off(box, point) === 0))?.name ??
+      things.find(
+        ({ name, ...box }) =>
+          !without.includes(name) && points.some((point) => off({ name, ...box }, point) === 0),
+      )?.name ??
       (points.some(([x, , z]) => x < left || x > right || z < top || z > bottom) ? 'the edge' : undefined)
     );
   };
 };
+/** Every barge is up, or none. */
+const up = (layout: SceneLayout) => () => new Set(layout.nodes.map(({ name }) => name));
+const down = () => new Set<string>();
+const barges = (layout: SceneLayout) =>
+  boxes(layout)
+    .map(({ name }) => name)
+    .filter((name) => name.endsWith("'s barge"));
 const rest = (layout: SceneLayout, port?: string): Pose => {
   const sailor = createSailor(layout);
   sailor.go(port, true);
@@ -125,7 +136,7 @@ describe('courseTo', () => {
 });
 
 describe.each(LAYOUTS)('steering, %s', (_, layout) => {
-  const waters = createWaters(layout);
+  const waters = createWaters(layout, up(layout));
   const touches = touched(layout);
 
   it('speeds up and slows down, and turns the bow to follow', () => {
@@ -241,13 +252,64 @@ describe.each(LAYOUTS)('steering, %s', (_, layout) => {
 /** Random courses to try in each arrangement. Set HELM_SEEDS=30 after moving an island, a pier, or a barge. */
 const SEEDS = Number(process.env.HELM_SEEDS ?? 2);
 
+describe.each(LAYOUTS)('barges, %s', (_, layout) => {
+  const touches = touched(layout);
+  const live = layout.nodes.flatMap(({ name, barge }) => (barge ? [{ name, barge }] : []));
+  /** Beside the barge's outer long side, with the bow at it. */
+  const before = ({ at: [x, , z], angle }: (typeof live)[number]['barge']): Pose => ({
+    at: [x + 11 * Math.sin(angle), 0, z + 11 * Math.cos(angle)],
+    heading: angle + Math.PI / 2,
+  });
+  const ahead = ({ heading }: Pose): Course => ({ x: Math.cos(heading), z: -Math.sin(heading) });
+
+  it.each(live)("sails over $name's while it's under water, and not once it's up", ({ name, barge }) => {
+    const start = before(barge);
+    const sail = (risen: () => ReadonlySet<string>) => {
+      const helm = createHelm(createWaters(layout, risen), start);
+      for (let i = 0; i < 90; i++) helm.step(FRAME, ahead(start));
+      return apart(helm.pose().at, barge.at);
+    };
+    expect(sail(down)).toBeLessThan(5);
+    expect(sail(up(layout))).toBeGreaterThan(7);
+    expect(sail(() => new Set([name]))).toBeGreaterThan(7);
+  });
+
+  it.each(live)("leaves $name's by hand or by itself when it comes up under the ship", ({ name, barge }) => {
+    let risen = down();
+    const waters = createWaters(layout, () => risen);
+    const start = before(barge);
+    const helm = createHelm(waters, start);
+    for (let i = 0; i < 60; i++) helm.step(FRAME, ahead(start));
+    const over = helm.pose();
+    expect(touches(over)).toBe(`${name}'s barge`);
+    risen = new Set([name]);
+    helm.step(FRAME, undefined);
+    expect(apart(helm.pose().at, over.at)).toBeLessThan(1);
+    for (const port of ports(layout)) {
+      const sailor = createSailor(layout);
+      sailor.put(over, waters.pilot);
+      sailor.go(port);
+      let frames = 0;
+      while (sailor.step(FRAME, false) && frames < 900) frames++;
+      expect(apart(sailor.at(), spot(layout, port))).toBe(0);
+    }
+    const back = { x: -ahead(start).x, z: -ahead(start).z, astern: true };
+    for (let i = 0; i < 120; i++) helm.step(FRAME, back);
+    expect(touches(helm.pose())).toBeUndefined();
+    for (let i = 0; i < 120; i++) helm.step(FRAME, ahead(start));
+    expect(touches(helm.pose())).toBeUndefined();
+  });
+});
+
 describe.each([...LAYOUTS, ...WITH_RAFT])('steering at random, %s', (_, layout) => {
-  const waters = createWaters(layout);
   const touches = touched(layout);
 
   it.each(Array.from({ length: SEEDS }, (_seed, i) => i))(
     'never touches anything, and docks anywhere from there (seed %i)',
     (seed) => {
+      // Every other run with the barges under water.
+      const sunk = seed % 2 ? barges(layout) : [];
+      const waters = createWaters(layout, sunk.length ? down : up(layout));
       const next = random(seed * 7919 + 17);
       const docks = ports(layout);
       /** What went wrong, with enough to try it again; one check at the end, since one a frame took most of the time. */
@@ -262,12 +324,16 @@ describe.each([...LAYOUTS, ...WITH_RAFT])('steering at random, %s', (_, layout) 
           const time = next() * 3000;
           for (let at = 0; at < time; at += frame) {
             helm.step(frame, course);
-            const thing = touches(helm.pose());
+            const thing = touches(helm.pose(), sunk);
             if (thing) wrong.push(`steering, run ${String(run)}, leg ${String(leg)}: touches ${thing}`);
           }
         }
         // Wherever that left it, to every port.
         const left = helm.pose();
+        // It keeps off the others, which may come up on its way. Turning away may graze one it lay right beside.
+        const under = boxes(layout)
+          .filter((box) => sunk.includes(box.name) && outline(left).some((point) => off(box, point) < 0.15))
+          .map(({ name }) => name);
         for (const port of docks) {
           const sailor = createSailor(layout);
           sailor.put(left, waters.pilot);
@@ -278,7 +344,7 @@ describe.each([...LAYOUTS, ...WITH_RAFT])('steering at random, %s', (_, layout) 
           for (let moves = true; moves && frames < 900; frames++) {
             moves = sailor.step(FRAME, false);
             const now = { at: sailor.at(), heading: sailor.heading() };
-            const thing = touches(now);
+            const thing = touches(now, under);
             if (thing) said.add(`touches ${thing}`);
             if (apart(now.at, last.at) > 4) said.add('jumps');
             if (turn(now.heading, last.heading) > 0.45) said.add('spins');

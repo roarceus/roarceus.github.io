@@ -268,19 +268,8 @@ export interface Waters {
   pilot: Pilot;
 }
 
-export function createWaters(layout: SceneLayout): Waters {
-  const { nodes, controlPlane, pods, raft } = layout;
-  const shapes: Shape[] = [
-    round(controlPlane.position, LAND.lighthouse),
-    ...nodes.flatMap(({ position, radius, cordoned, pier, barge }) => [
-      round(position, radius * (cordoned ? LAND.buoys : LAND.island)),
-      ...(pier ? [box(pier.at, pier.angle, PIER, pier.length)] : []),
-      // It counts under water too: it may come up.
-      ...(barge ? [box(barge.at, barge.angle, BARGE.width, BARGE.depth)] : []),
-    ]),
-    ...(pods.some(({ node }) => !node) ? [box(raft, 0, BARGE.width, BARGE.depth)] : []),
-  ];
-  const edge = edgeOf(layout);
+/** The harbor with only these shapes in it. `trail` is the way into the tight spot the ship is in, oldest first. */
+function chart(edge: ReturnType<typeof edgeOf>, shapes: readonly Shape[], trail: readonly Pose[]) {
   /** The deepest the hull is in anything, or nearer to it than `GAP`, and the way out. */
   const deepest = ({ at: [x, , z], heading }: Pose): Depth => {
     const [cos, sin] = [Math.cos(heading), Math.sin(heading)];
@@ -421,8 +410,6 @@ export function createWaters(layout: SceneLayout): Waters {
     }
     return far;
   };
-  /** The way into the tight spot the ship is in, oldest first. */
-  let trail: Pose[] = [];
   /** The poses to go through, each straight to the next. */
   const route = (from: Pose, goals: readonly Pose[]): Pose[] | undefined => {
     const [goal] = goals;
@@ -534,18 +521,8 @@ export function createWaters(layout: SceneLayout): Waters {
   };
   return {
     slide,
-    passed: (pose) => {
-      const last = trail.at(-1);
-      const far = last ? Math.hypot(pose.at[0] - last.at[0], pose.at[2] - last.at[2]) : Infinity;
-      const turn = last ? Math.abs(shortWay(pose.heading - last.heading)) * bow : 0;
-      // In open water, or put somewhere else: nothing before it matters.
-      if (open(pose.at[0], pose.at[2]) > bow + GAP + GRID || far > STEP * 2) trail = [pose];
-      else if (far + turn > 0.05) {
-        trail.push(pose);
-        if (trail.length > REMEMBERED) trail.shift();
-      }
-    },
-    pilot: (from, goals) => {
+    open,
+    pilot: ((from, goals) => {
       const found = route(from, goals);
       if (!found) return undefined;
       const poses = smooth(found);
@@ -571,7 +548,56 @@ export function createWaters(layout: SceneLayout): Waters {
           },
         };
       };
+    }) satisfies Pilot,
+  };
+}
+
+/** `risen` are the islands whose barge is up: the others are under water, and the ship sails over them. */
+export function createWaters(layout: SceneLayout, risen: () => ReadonlySet<string>): Waters {
+  const { nodes, controlPlane, pods, raft } = layout;
+  const shapes: Shape[] = [
+    round(controlPlane.position, LAND.lighthouse),
+    ...nodes.flatMap(({ position, radius, cordoned, pier }) => [
+      round(position, radius * (cordoned ? LAND.buoys : LAND.island)),
+      ...(pier ? [box(pier.at, pier.angle, PIER, pier.length)] : []),
+    ]),
+    ...(pods.some(({ node }) => !node) ? [box(raft, 0, BARGE.width, BARGE.depth)] : []),
+  ];
+  const barges = nodes.flatMap(({ name, barge }) =>
+    barge ? [{ name, shape: box(barge.at, barge.angle, BARGE.width, BARGE.depth) }] : [],
+  );
+  const edge = edgeOf(layout);
+  const trail: Pose[] = [];
+  const charts = new Map<string, ReturnType<typeof chart>>();
+  const chartWith = (up: typeof barges) => {
+    const key = up.map(({ name }) => name).join();
+    const found = charts.get(key) ?? chart(edge, [...shapes, ...up.map(({ shape }) => shape)], trail);
+    charts.set(key, found);
+    return found;
+  };
+  const every = () => chartWith(barges);
+  /** Without the ones the ship is over: one that comes up under it lets it sail away. */
+  const clear = ({ at: [x, , z], heading }: Pose) =>
+    barges.filter(({ shape }) => depthIn(shape, x, z, Math.cos(heading), Math.sin(heading)).deep <= 0);
+  return {
+    slide: (from, to) => {
+      const up = risen();
+      return chartWith(up.size ? clear(from).filter(({ name }) => up.has(name)) : []).slide(from, to);
     },
+    passed: (pose) => {
+      const last = trail.at(-1);
+      const far = last ? Math.hypot(pose.at[0] - last.at[0], pose.at[2] - last.at[2]) : Infinity;
+      const turn = last ? Math.abs(shortWay(pose.heading - last.heading)) * bow : 0;
+      // In open water, or put somewhere else: nothing before it matters.
+      if (every().open(pose.at[0], pose.at[2]) > bow + GAP + GRID || far > STEP * 2)
+        trail.splice(0, trail.length, pose);
+      else if (far + turn > 0.05) {
+        trail.push(pose);
+        if (trail.length > REMEMBERED) trail.shift();
+      }
+    },
+    // By itself it keeps off the ones under water too: they may come up on its way.
+    pilot: (from, goals) => chartWith(clear(from)).pilot(from, goals),
   };
 }
 

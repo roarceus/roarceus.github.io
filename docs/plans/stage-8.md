@@ -550,7 +550,7 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 - Commands that select nothing (`get pods`) leave the helm alone. `cluster-info` and stepping inside a pod end steering.
 - After leaving the helm the ship stays put. Going home sends it to its berth only if that clears a selection.
 - Turning a phone or crossing 900px rebuilds the scene: steering ends, and the ship is at its dock or berth.
-- On a phone, taking the helm closes the details window, which would cover the buttons.
+- Taking the helm closes the details, which on a phone would cover the buttons.
 
 **Changed after trying the preview (2026-12-21):**
 
@@ -558,6 +558,9 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
   was no seeing ahead. Steering is from the bow now, not the screen: W ahead, A and D turn, S backs up.
 - The right mouse button (two fingers on touch screens) looks around, and letting go returns behind the ship.
 - `Dock` stands over its pier with its own look, a key cap on a mooring post, instead of among the buttons.
+- Taking the helm at an island also clears its selection, on every screen: the ship is about to leave it.
+- By hand the ship sails over a barge that's under water. They counted as solid, so every live island had a stretch of
+  open water that stopped the ship. By itself it still keeps off them, since a run can raise one on its way.
 
 **Files:** create `src/lib/scene/helm.ts`, `scene3d/helm.ts` (a lazy chunk), `scene3d/HelmButtons.tsx`,
 `scene3d/DockPrompt.tsx`, and their tests; modify `sail.ts`, `ship.ts`, `Scene3D.tsx`, `pick.ts`, `types.ts`, the budgets, SPEC, and ADR 0014.

@@ -1666,17 +1666,31 @@ test.describe('3D scene loader @dashboard', () => {
       // The scene seen from the side.
       await drag('left', 250);
       await page.mouse.up();
-      await still(page);
-      expect(await offBow(page)).toBeGreaterThan(0.5);
+      // Not until nothing moves: a drag dies out over a hundred frames, which take CI's slow WebKit over 10 s.
+      const view = () => expect.poll(() => offBow(page), { intervals: [50], timeout: 15_000 });
+      await view().toBeGreaterThan(0.5);
       await takeHelm(page);
-      await still(page);
-      expect(await offBow(page)).toBeLessThan(0.05);
+      await view().toBeLessThan(0.05);
       await drag('right', 250);
-      await expect.poll(() => offBow(page)).toBeGreaterThan(0.5);
+      await view().toBeGreaterThan(0.5);
       expect(await steering(page)).toBe(true);
       await page.mouse.up({ button: 'right' });
-      await expect.poll(() => offBow(page)).toBeLessThan(0.05);
+      await view().toBeLessThan(0.05);
       expect((await sceneState(page))?.selected).toBeUndefined();
+    });
+
+    test('drops the selection and folds the details when the helm is taken again', async ({ page }) => {
+      await drawn(page);
+      await takeHelm(page);
+      await button(page, 'Dock at mastercontrol').click();
+      await docked(page, 'mastercontrol');
+      const there = await at(page);
+      await takeHelm(page);
+      await expect.poll(async () => (await sceneState(page))?.selected).toBeUndefined();
+      await expect(page.locator('[data-details]')).toBeHidden();
+      await still(page);
+      expect(await steering(page)).toBe(true);
+      expect(await at(page)).toEqual(there);
     });
 
     test('shows Dock over its pier', async ({ page }) => {

@@ -795,6 +795,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
               controls,
               layout,
               ship: objects.ship,
+              risen: () => risen,
               distance: focusDistance('node', arrangement),
               rise: helmRise(arrangement),
               reduced: () => $reducedMotion.get(),
@@ -813,8 +814,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
               },
             });
             setSteering(true);
-            // The phone's window would cover the buttons.
-            if (phone) closePanel();
+            // The ship leaves the island it was at, and a phone's window would cover the buttons.
+            closePanel();
           })
           // Offline, or after a deploy: the ship stays where it is.
           .catch(() => {
@@ -1103,6 +1104,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       // already had come back at their size.
       let shown = layout;
       let waiting = '';
+      /** The islands whose barge is up. */
+      let risen: ReadonlySet<string> = new Set();
       let rebuilding = true;
       const stopClones = $liveSnapshot.subscribe((snapshot) => {
         if (!snapshot) return;
@@ -1116,7 +1119,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         const queued = [...queues].join();
         if (same && had.size === has.size && queued === waiting) return;
         waiting = queued;
-        link.moor(new Set(queues.keys()), rebuilding);
+        risen = new Set(queues.keys());
+        link.moor(risen, rebuilding);
         // A new map, never the same one changed: picking keeps its list of targets until the map changes.
         clusterKeys = new Map(clusterKeys);
         for (const slug of had.keys()) {

@@ -37,6 +37,8 @@ interface HelmScene {
   controls: Pick<OrbitControls, 'target' | 'mouseButtons' | 'touches'>;
   layout: SceneLayout;
   ship: Pick<Sailor, 'at' | 'heading' | 'put' | 'go'>;
+  /** The islands whose barge is up, which the ship sails around. */
+  risen: () => ReadonlySet<string>;
   /** The camera comes at least this close. */
   distance: number;
   /** How high it looks from, as an angle over the water. */
@@ -67,7 +69,7 @@ const waters = new WeakMap<SceneLayout, ReturnType<typeof createWaters>>();
 
 export function startHelm(scene: HelmScene): Helm {
   const { canvas, camera, controls, layout, ship, reduced, wake } = scene;
-  const water = waters.get(layout) ?? createWaters(layout);
+  const water = waters.get(layout) ?? createWaters(layout, scene.risen);
   waters.set(layout, water);
   const atHand = () => createHelm(water, { at: ship.at(), heading: ship.heading() });
   let hand = atHand();
