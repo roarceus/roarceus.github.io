@@ -8,8 +8,8 @@ import { $terminal } from '@/lib/state/terminal';
  * - On load, a read-only `?run=` runs (anything else is ignored).
  * - Every run updates the URL: a `describe` adds a history entry (so Back steps through views),
  *   other read-only commands replace it, and anything a link must not run drops `run`. So does closing
- *   the details (`clear`, Esc, the phone window's close button): nothing on screen is left to link to.
- *   Folding them (`Hide`) keeps it: the selection still shows.
+ *   the details for the start (`clear`, Esc): nothing on screen is left to link to. Folding them (`Hide`, or
+ *   `Close` on a phone) keeps it: the selection still shows.
  * - Back and Forward run the command in the URL without adding history; a URL without `run` goes
  *   back to the about panel.
  * Returns a function that stops all of it.

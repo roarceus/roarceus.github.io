@@ -58,6 +58,7 @@ describe('startSceneKeys', () => {
     $sceneFilter.set({ skill: 'go' });
     press();
     expect($panelOpen.get()).toBe(false);
+    expect($selection.get()).toBeDefined();
     expect($sceneFilter.get()).toEqual({ skill: 'go' });
     press();
     expect($sceneFilter.get()).toBeUndefined();

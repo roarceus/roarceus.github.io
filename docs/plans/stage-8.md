@@ -570,6 +570,8 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 - A held pointer turns on the ship's searchlight, so we see where it steers to while the ship still turns. Tried as
   mockups first and dropped: a line to a ball (flat), a buoy at the pointer (it slides over the water, so the ship seems
   to chase it), buoys along the course (in the way), and the course lit on the water. The keys have no spot, so no light.
+- `Close` on a phone keeps the selection, the view, and the ship, as `Hide` does on the desk. It cleared them (Task 2),
+  so a tour of the islands started over after each one. `About` goes home, and so does a second Esc.
 
 **Files:** create `src/lib/scene/helm.ts`, `scene3d/helm.ts` (a lazy chunk), `scene3d/searchlight.ts`, `scene3d/HelmButtons.tsx`,
 `scene3d/DockPrompt.tsx`, `scene3d/BoostButton.tsx`, and their tests; modify `sail.ts`, `ship.ts`, `Scene3D.tsx`, `pick.ts`, `types.ts`, the budgets, SPEC, and ADR 0014.

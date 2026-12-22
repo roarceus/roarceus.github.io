@@ -105,8 +105,12 @@ test.describe('phone details window @dashboard', () => {
 
     await details(page).getByRole('button', { name: 'Close' }).click();
     await expect(details(page)).toBeHidden();
-    expect(run(page)).toBeNull();
-    await expect(stage(page).locator('[data-selected]')).toHaveCount(0);
+    // It's still selected, so its link stays, and another tap opens it again.
+    expect(run(page)).toBe('kubectl describe pod asktrace');
+    await expect(object(page, 'pod:asktrace')).toHaveAttribute('data-selected', '');
+    // By its tap area: WebKit counts the highlight in a selected pod's box, whose middle is then beside the pod.
+    await object(page, 'pod:asktrace').locator('.hit').first().click();
+    await expect(details(page).getByText('describe pod/asktrace')).toBeVisible();
   });
 
   test('closes with Esc, and focus goes back to the button that opened it', async ({ page }) => {

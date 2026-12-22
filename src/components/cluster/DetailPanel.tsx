@@ -14,7 +14,7 @@ import type { PodPhase } from '@/lib/content/cluster';
 import { explored } from '@/lib/game/badges';
 import { echoOf } from '@/lib/parser/parse';
 import { $liveSnapshot } from '@/lib/state/game';
-import { $panel, $panelOpen, closePanel, hideDetails } from '@/lib/state/panel';
+import { $panel, $panelOpen, hideDetails } from '@/lib/state/panel';
 import { $progress } from '@/lib/state/progress';
 import { $terminal, $terminalOpen } from '@/lib/state/terminal';
 import { url } from '@/lib/utils/url';
@@ -668,7 +668,7 @@ export function DetailPanel({ initial, base }: Props) {
       {!desk && (
         <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 font-mono text-panel text-text-muted print:hidden desk:hidden">
           {paging}
-          <button type="button" onClick={closePanel} className={`${pagerButton} ml-auto`}>
+          <button type="button" onClick={hideDetails} className={`${pagerButton} ml-auto`}>
             Close
           </button>
         </div>

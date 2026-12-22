@@ -594,6 +594,17 @@ describe('DetailPanel', () => {
       expect(document.activeElement).toBe(opener);
     });
 
+    it('keeps what is selected as it closes, so a tour goes on from there', async () => {
+      setup();
+      await run('kubectl describe node mastercontrol');
+      close();
+      expect($panelOpen.get()).toBe(false);
+      expect($selection.get()).toEqual({ kind: 'node', name: 'mastercontrol' });
+      expect($panel.get()?.target).toEqual({ kind: 'node', name: 'mastercontrol' });
+      await run('kubectl describe node mastercontrol');
+      expect($panelOpen.get()).toBe(true);
+    });
+
     it('gives focus to the cluster heading when what opened it cannot take it', async () => {
       setup();
       await run('kubectl describe pod asktrace');
@@ -625,12 +636,11 @@ describe('DetailPanel', () => {
       expect(screen.getByText('2 / 3')).toBeTruthy();
     });
 
-    it('clears the selection on Close, and has no Show or Hide button', async () => {
+    it('has no Show or Hide button', async () => {
       setup();
       await run('kubectl describe pod asktrace');
       expect(screen.queryByRole('button', { name: 'Hide' })).toBeNull();
       close();
-      expect($selection.get()).toBeUndefined();
       expect(screen.queryByRole('button', { name: 'Show details' })).toBeNull();
     });
 
