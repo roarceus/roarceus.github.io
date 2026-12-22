@@ -52,29 +52,37 @@ test.describe('accessibility of the 3D scene @dashboard', () => {
     );
   });
 
+  /** Opens the 3D scene at this size. */
+  const open3D = async (page: Page, viewport: (typeof SIZES)[number]) => {
+    await page.addInitScript(() => {
+      window.__software3d = true;
+    });
+    await page.setViewportSize(viewport);
+    await page.goto('./');
+    const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
+    test.skip(!webgl2, 'this browser has no WebGL2 here');
+    const stage = stageOf(page);
+    await expect(stage).toHaveAttribute('data-scene3d', 'ready');
+    await expect(stage).toHaveAttribute('data-renderer', 'webgl');
+    return stage;
+  };
+
   for (const viewport of SIZES) {
     const size = `${String(viewport.width)}x${String(viewport.height)}`;
 
+    // Two tests: axe takes seconds a state at the largest size, and in one they took most of a test's 30 s.
     test(`3D scene at ${size}`, async ({ page }) => {
-      await page.addInitScript(() => {
-        window.__software3d = true;
-      });
-      await page.setViewportSize(viewport);
-      await page.goto('./');
-      const webgl2 = await page.evaluate(
-        () => document.createElement('canvas').getContext('webgl2') !== null,
-      );
-      test.skip(!webgl2, 'this browser has no WebGL2 here');
-      const stage = stageOf(page);
-      await expect(stage).toHaveAttribute('data-scene3d', 'ready');
-      await expect(stage).toHaveAttribute('data-renderer', 'webgl');
+      const stage = await open3D(page, viewport);
       await expectNoHorizontalOverflow(page);
       await expectNoSeriousA11yViolations(page);
 
       // The keyboard object list shows as a strip when it takes focus.
       await stage.getByRole('toolbar', { name: 'Scene objects' }).getByRole('button').first().focus();
       await expectNoSeriousA11yViolations(page);
+    });
 
+    test(`a pod, its room, and a lost 3D scene at ${size}`, async ({ page }) => {
+      const stage = await open3D(page, viewport);
       await podAndRoom(
         page,
         async () => (await page.evaluate(() => window.__scene3d?.room?.())) === 'asktrace',

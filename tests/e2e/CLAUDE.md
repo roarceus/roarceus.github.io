@@ -105,10 +105,14 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
   `playwright-report-dashboard-<part>`) from the run and open its `trace.zip` with
   `pnpm exec playwright show-trace`. Traces have page snapshots but no screenshots, which slowed WebKit's 3D
   tests too much, so the 3D canvas isn't in them (#292).
+- CI's runners differ: on some, the warm-up and every test take half as long again (#329). A test needs room for that:
+  poll for what it's about (`offBow`), not for full rest, which a drag's damping puts off by a hundred frames.
+- `data-scene3d="ready"` comes a moment before React draws the object list: `el?.click()` on a missing row does nothing
+  and says nothing. Use a locator, which waits for it (`choose`, #329).
 - CI's first 3D page once took 8 s, when two WebKit tests opened it together; alone it takes 1.2 to 2.1 s. Shader
   compiling may be why, which is a guess. So the dashboard job draws the scene once before its first test
   (`WARM_UP`, `tests/support/warm-up.ts`, #307).
-- The WebKit dashboard specs run in three CI jobs; `tests/static/ci-e2e.test.ts` checks that none is left out.
+- The Chromium and WebKit dashboard specs run in three CI jobs each (#322, #329); `tests/static/ci-e2e.test.ts` checks that none is left out.
 - CI's WebKit draws 3D in software: don't step fake time far at once (each fake frame is a real draw), and click
   "nothing" at a spot clear of every object right then (`emptySpot`), since the scene moves under a fixed spot.
 - Locally, WebKit's process rarely dies in no-JS tests (#176), and with 12 workers before a page opens (2 of 300, #292).

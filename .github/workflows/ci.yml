@@ -196,11 +196,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # WebKit draws 3D in software and takes the longest, most of it in webkit-1280, so it runs in three
-        # parts (#322). `--shard` over every project would put nearly all of it in the first half.
+        # Chromium and WebKit draw 3D in software, most of it at 1280, so each runs in three parts (#322, #329):
+        # Chromium in one took 9 to 11 minutes, and past the 15 allowed on slower runners. `--shard` over every project would put nearly all of it in the first half.
         # `tests/static/ci-e2e.test.ts` checks that every project runs in one part.
         include:
-          - { part: chromium, engine: chromium, args: --project=chromium-* }
+          - { part: chromium-1280-1, engine: chromium, args: --project=chromium-1280 --shard=1/2 }
+          - { part: chromium-1280-2, engine: chromium, args: --project=chromium-1280 --shard=2/2 }
+          - { part: chromium-rest, engine: chromium, args: --project=chromium-1920 --project=chromium-p* }
           - { part: firefox, engine: firefox, args: --project=firefox-* }
           - { part: webkit-1280-1, engine: webkit, args: --project=webkit-1280 --shard=1/2 }
           - { part: webkit-1280-2, engine: webkit, args: --project=webkit-1280 --shard=2/2 }
