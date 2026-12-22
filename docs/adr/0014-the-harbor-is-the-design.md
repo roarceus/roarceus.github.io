@@ -56,7 +56,8 @@ These rules carry over from ADR 0007 or replace its exceptions:
     barges moved to the islands' outer sides, and the right islands' cranes are mirrored, so each crane reaches its
     barge (#308).
 12. **Visitors can steer the ship** (added 2026-12-21, #329). In the concept it only sails by itself. It stays an extra:
-    it starts with a button or a click on the ship, nothing needs it, and its code loads only then.
+    it starts with a button or a click on the ship, nothing needs it, and its code loads only then. The camera stays
+    behind the ship meanwhile, and `Dock` floats over the pier it means.
 
 ## Alternatives considered
 

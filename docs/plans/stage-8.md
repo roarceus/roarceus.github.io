@@ -552,8 +552,15 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 - Turning a phone or crossing 900px rebuilds the scene: steering ends, and the ship is at its dock or berth.
 - On a phone, taking the helm closes the details window, which would cover the buttons.
 
-**Files:** create `src/lib/scene/helm.ts`, `scene3d/helm.ts` (a lazy chunk), `scene3d/HelmButtons.tsx`, and their
-tests; modify `sail.ts`, `ship.ts`, `Scene3D.tsx`, `pick.ts`, `types.ts`, the budgets, SPEC, and ADR 0014.
+**Changed after trying the preview (2026-12-21):**
+
+- The camera goes behind the ship from any view and looks along the bow. It kept the angle it had, so from above there
+  was no seeing ahead. Steering is from the bow now, not the screen: W ahead, A and D turn, S backs up.
+- The right mouse button (two fingers on touch screens) looks around, and letting go returns behind the ship.
+- `Dock` stands over its pier with its own look, a key cap on a mooring post, instead of among the buttons.
+
+**Files:** create `src/lib/scene/helm.ts`, `scene3d/helm.ts` (a lazy chunk), `scene3d/HelmButtons.tsx`,
+`scene3d/DockPrompt.tsx`, and their tests; modify `sail.ts`, `ship.ts`, `Scene3D.tsx`, `pick.ts`, `types.ts`, the budgets, SPEC, and ADR 0014.
 
 - [x] **Step 1: failing tests for the steering math:** speed and heading, sliding, the harbor's edge, the dock in
       reach, and seeded random runs in both arrangements that check the hull on every frame.
@@ -570,7 +577,8 @@ tests; modify `sail.ts`, `ship.ts`, `Scene3D.tsx`, `pick.ts`, `types.ts`, the bu
 - The hull is checked exactly (separating axes). Points sampled along it let a pier's corner slip between two of them.
 - Wide random runs found what the first ones didn't: one trip in thousands grazed a pier between two samples. Before
   changing the steering or the harbor, run more seeds than the committed two: `HELM_SEEDS=30`.
-- `Dock [E]` has its island as hidden text in the button, not as an `aria-label`: axe wants the visible words in the name.
+- The bow turns at most 1.2 radians a second: the camera turns with it, and faster was dizzying.
+- `Dock` has its island as hidden text in the button, not as an `aria-label`: axe wants the visible words in the name.
 
 ### Task 9: Inside a container (#311)
 

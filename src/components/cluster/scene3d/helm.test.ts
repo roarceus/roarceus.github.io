@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { PerspectiveCamera, Vector3 } from 'three';
+import { MOUSE, PerspectiveCamera, TOUCH, Vector3 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Vec3 } from '@/lib/scene/layout';
@@ -34,7 +34,11 @@ function setup() {
   canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 600 }) as DOMRect;
   document.body.append(canvas);
   const camera = new PerspectiveCamera(42, 800 / 600, 0.1, 1000);
-  const controls = { target: new Vector3(0, 0, 0), enableRotate: true };
+  const controls = {
+    target: new Vector3(0, 0, 0),
+    mouseButtons: { LEFT: MOUSE.ROTATE, RIGHT: MOUSE.PAN },
+    touches: { ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_PAN },
+  };
   camera.position.set(0, 60, 120);
   camera.lookAt(controls.target);
   camera.updateMatrixWorld();
@@ -47,6 +51,7 @@ function setup() {
     layout,
     ship: sailor,
     distance: 49,
+    rise: 0.5,
     reduced: () => reduced,
     ...on,
   });
@@ -74,28 +79,36 @@ const key = (type: 'keydown' | 'keyup', name: string, target: Element = document
   target.dispatchEvent(event);
   return event;
 };
-const pointer = (type: string, canvas: Element, x: number, y: number, pointerId = 1) => {
+const pointer = (type: string, canvas: Element, x: number, y: number, pointerId = 1, button = 0) => {
   canvas.dispatchEvent(
-    Object.assign(new Event(type, { bubbles: true }), { clientX: x, clientY: y, button: 0, pointerId }),
+    Object.assign(new Event(type, { bubbles: true }), { clientX: x, clientY: y, button, pointerId }),
   );
 };
 const went = (from: Vec3, to: Vec3) => ({ x: to[0] - from[0], z: to[2] - from[2] });
 
 describe('steering by keys', () => {
+  // How far ahead it goes, and to the right.
   it.each([
-    ['d', 'x', 1],
-    ['ArrowRight', 'x', 1],
-    ['a', 'x', -1],
-    ['ArrowLeft', 'x', -1],
-    ['s', 'z', 1],
-    ['ArrowDown', 'z', 1],
-  ] as const)('%s sails that way on the screen until it is let go', (name, axis, sign) => {
+    ['w', 1, 0],
+    ['ArrowUp', 1, 0],
+    ['d', 1, 1],
+    ['ArrowRight', 1, 1],
+    ['a', 1, -1],
+    ['ArrowLeft', 1, -1],
+    ['s', -1, 0],
+    ['ArrowDown', -1, 0],
+  ] as const)('%s sails from the bow until it is let go', (name, ahead, right) => {
     const { sailor, run, wake } = setup();
-    const start = sailor.at();
+    const [start, heading] = [sailor.at(), sailor.heading()];
     key('keydown', name);
     expect(wake).toHaveBeenCalled();
     expect(run(800)).toBe(true);
-    expect(went(start, sailor.at())[axis] * sign).toBeGreaterThan(4);
+    const { x, z } = went(start, sailor.at());
+    const [cos, sin] = [Math.cos(heading), Math.sin(heading)];
+    expect((x * cos - z * sin) * ahead).toBeGreaterThan(2);
+    const side = x * sin + z * cos;
+    if (right) expect(side * right).toBeGreaterThan(1);
+    else expect(Math.abs(side)).toBeLessThan(0.5);
     key('keyup', name);
     expect(run(5000)).toBe(false);
   });
@@ -211,11 +224,11 @@ describe('steering by holding', () => {
     expect(at.holding()).toBe(true);
     const start = sailor.at();
     run(600);
-    expect(went(start, sailor.at()).x).toBeLessThan(-3);
+    expect(went(start, sailor.at()).x).toBeLessThan(-1);
     pointer('pointermove', canvas, 400, 1);
     const middle = sailor.at();
     run(1200);
-    expect(went(middle, sailor.at()).z).toBeLessThan(-3);
+    expect(Math.hypot(...Object.values(went(middle, sailor.at())))).toBeGreaterThan(5);
   });
 
   it.each(['pointercancel', 'a second finger'])('stops on %s', (what) => {
@@ -233,13 +246,13 @@ describe('docking', () => {
   const near = () => {
     const all = setup();
     const dock = sure(layout.docks.northeastern);
-    // By hand to near the dock: hold a key at a time.
-    for (let i = 0; i < 40 && all.dock.mock.lastCall?.[0] !== 'northeastern'; i++) {
+    // By hand to near the dock: ahead, turning toward it.
+    for (let i = 0; i < 80 && all.dock.mock.lastCall?.[0] !== 'northeastern'; i++) {
       const [x, , z] = all.sailor.at();
-      const name =
-        Math.abs(dock[0] - x) > Math.abs(dock[2] - z) ? (dock[0] < x ? 'a' : 'd') : dock[2] < z ? 'w' : 's';
+      const way = Math.sin(Math.atan2(z - dock[2], dock[0] - x) - all.sailor.heading());
+      const name = way > 0 ? 'a' : 'd';
       key('keydown', name);
-      all.run(250);
+      all.run(150);
       key('keyup', name);
     }
     expect(all.dock.mock.lastCall).toEqual(['northeastern']);
@@ -278,23 +291,60 @@ describe('docking', () => {
 });
 
 describe('the camera', () => {
-  const angle = (camera: PerspectiveCamera, target: Vector3) => {
-    const { x, y, z } = camera.position.clone().sub(target).normalize();
-    return [x, y, z];
+  /** How far the view is turned from straight along the bow, and how high it looks from. */
+  const view = ({ camera, controls, sailor }: ReturnType<typeof setup>) => {
+    const { x, y, z } = camera.position.clone().sub(controls.target);
+    const off = Math.atan2(z, -x) - sailor.heading();
+    return { off: Math.abs(Math.atan2(Math.sin(off), Math.cos(off))), rise: Math.atan2(y, Math.hypot(x, z)) };
   };
 
-  it('comes closer and follows the ship without turning', () => {
-    const { camera, controls, sailor, run } = setup();
-    const before = angle(camera, controls.target);
+  it.each([
+    [0, 60, 120],
+    [90, 90, -10],
+    [1, 200, 0],
+    [-60, 10, -60],
+  ])('goes behind the ship and looks along its bow, from %i, %i, %i', (x, y, z) => {
+    const all = setup();
+    all.camera.position.set(x, y, z);
+    all.run(4000);
+    expect(view(all).off).toBeLessThan(0.02);
+    expect(view(all).rise).toBeCloseTo(0.5, 1);
     key('keydown', 'd');
-    run(2500);
+    all.run(1500);
     key('keyup', 'd');
-    run(5000);
-    expect(camera.position.distanceTo(controls.target)).toBeCloseTo(49, 0);
-    expect(controls.target.distanceTo(new Vector3(...sailor.at()))).toBeLessThan(0.1);
-    angle(camera, controls.target).forEach((part, i) => {
-      expect(part).toBeCloseTo(before[i] ?? 0, 3);
-    });
+    all.run(5000);
+    expect(view(all).off).toBeLessThan(0.02);
+    expect(all.camera.position.distanceTo(all.controls.target)).toBeCloseTo(49, 0);
+    expect(all.controls.target.distanceTo(new Vector3(...all.sailor.at()))).toBeLessThan(0.1);
+  });
+
+  it.each([
+    ['the right button', 'pointerup'],
+    ['two fingers', 'pointerup'],
+    ['the right button', 'blur'],
+  ])('looks around with %s, and goes back behind the ship on %s', (what, end) => {
+    const all = setup();
+    const { canvas, camera, controls, run, helm: held } = all;
+    run(3000);
+    if (what === 'two fingers') pointer('pointerdown', canvas, 300, 300, 2);
+    pointer('pointerdown', canvas, 400, 300, 1, what === 'two fingers' ? 0 : 2);
+    // What OrbitControls does with the drag.
+    camera.position
+      .sub(controls.target)
+      .applyAxisAngle(new Vector3(0, 1, 0), 1.2)
+      .add(controls.target);
+    key('keydown', 'w');
+    run(500);
+    expect(view(all).off).toBeCloseTo(1.2, 1);
+    key('keyup', 'w');
+    expect(held.holding()).toBe(false);
+    if (end === 'blur') window.dispatchEvent(new Event('blur'));
+    else {
+      pointer(end, canvas, 400, 300, 1, 2);
+      if (what === 'two fingers') pointer(end, canvas, 300, 300, 2);
+    }
+    run(4000);
+    expect(view(all).off).toBeLessThan(0.02);
   });
 
   it('leaves the zoom to the visitor once it is there', () => {
@@ -328,11 +378,36 @@ describe('the camera', () => {
     expect(controls.target.distanceTo(new Vector3(...sailor.at()))).toBeCloseTo(0);
   });
 
-  it('turns with a drag again after the helm is left', () => {
+  it('turns in steps under reduced motion, never along with the ship', () => {
+    reduced = true;
+    const all = setup();
+    all.run(FRAME);
+    expect(view(all).off).toBeLessThan(0.02);
+    key('keydown', 'd');
+    let turns = 0;
+    let before = all.camera.position.clone().sub(all.controls.target);
+    for (let i = 0; i < 120; i++) {
+      all.run(FRAME);
+      const now = all.camera.position.clone().sub(all.controls.target);
+      if (now.distanceTo(before) > 0.01) turns++;
+      before = now;
+      expect(view(all).off).toBeLessThan(Math.PI / 4 + 0.1);
+    }
+    expect(turns).toBeGreaterThan(0);
+    expect(turns).toBeLessThan(6);
+    key('keyup', 'd');
+    all.run(5000);
+    expect(view(all).off).toBeLessThan(0.02);
+  });
+
+  it('gives the drags back after the helm is left', () => {
     const { controls, helm: at, sailor, run } = setup();
-    expect(controls.enableRotate).toBe(false);
+    expect(controls.mouseButtons.LEFT).not.toBe(MOUSE.ROTATE);
+    expect(controls.mouseButtons.RIGHT).toBe(MOUSE.ROTATE);
+    expect(controls.touches).toEqual({ ONE: null, TWO: TOUCH.DOLLY_ROTATE });
     at.stop();
-    expect(controls.enableRotate).toBe(true);
+    expect(controls.mouseButtons).toEqual({ LEFT: MOUSE.ROTATE, RIGHT: MOUSE.PAN });
+    expect(controls.touches).toEqual({ ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_PAN });
     const start = sailor.at();
     key('keydown', 'd');
     run(300);

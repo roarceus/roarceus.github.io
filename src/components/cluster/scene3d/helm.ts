@@ -1,8 +1,10 @@
-import { Raycaster, Vector2, Vector3, type PerspectiveCamera } from 'three';
+import { MOUSE, Raycaster, TOUCH, Vector2, Vector3, type PerspectiveCamera } from 'three';
 
-import { courseOf, courseTo, createHelm, createWaters, dockNear, type Course } from '@/lib/scene/helm';
+import { aimed, courseOf, courseTo, createHelm, createWaters, dockNear, type Course } from '@/lib/scene/helm';
 import type { SceneLayout } from '@/lib/scene/layout';
 import type { Sailor } from '@/lib/scene/sail';
+
+import type { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 /**
  * Steering the ship (stage-8 #329): the keys, the held pointer, and the camera that follows. A lazy chunk: only taking
@@ -12,7 +14,9 @@ import type { Sailor } from '@/lib/scene/sail';
 /** A press this long steers, and so does one that moves this far; anything less is a click. */
 const HOLD = { ms: 180, px: 5 };
 /** The camera's catching up, a share a second, and what counts as there. */
-const FOLLOW = { rate: 4, near: 0.02 };
+const FOLLOW = { rate: 4, near: 0.02, turned: 0.005 };
+/** Under reduced motion the view never turns along: it cuts to the bow's direction once it's this far off, or at rest. */
+const CUT = Math.PI / 4;
 const FIELD = 'input, textarea, select, [contenteditable]';
 /** Where the arrow keys already move something. */
 const ARROWS_TAKEN = '[role="toolbar"], [data-details], [data-dock]';
@@ -30,11 +34,13 @@ const KEYS: Partial<Record<string, 'up' | 'down' | 'left' | 'right'>> = {
 interface HelmScene {
   canvas: HTMLElement;
   camera: PerspectiveCamera;
-  controls: { target: Vector3; enableRotate: boolean };
+  controls: Pick<OrbitControls, 'target' | 'mouseButtons' | 'touches'>;
   layout: SceneLayout;
   ship: Pick<Sailor, 'at' | 'heading' | 'put' | 'go'>;
   /** The camera comes at least this close. */
   distance: number;
+  /** How high it looks from, as an angle over the water. */
+  rise: number;
   reduced: () => boolean;
   /** Another dock is in reach, or none. */
   dock: (name: string | undefined) => void;
@@ -74,6 +80,8 @@ export function startHelm(scene: HelmScene): Helm {
   let frame: number | undefined;
   /** Comes closer until it's there, or the visitor zooms by wheel or pinch. */
   let closing = true;
+  /** The right button or two fingers turn the view, which goes back behind the ship when they let go. */
+  let looking = false;
   const raycaster = new Raycaster();
   const point = new Vector2();
   const middle = new Vector3();
@@ -87,15 +95,12 @@ export function startHelm(scene: HelmScene): Helm {
       // Above the water's far edge there's no spot to sail to, only a way to go.
       const far = direction.y < -0.02 ? -origin.y / direction.y : 1e4;
       const [x, , z] = ship.at();
-      return direction.y < -0.02
-        ? courseTo([x, 0, z], [origin.x + direction.x * far, 0, origin.z + direction.z * far])
-        : courseTo([x, 0, z], [x + direction.x * far, 0, z + direction.z * far]);
+      const [fromX, fromZ] = direction.y < -0.02 ? [origin.x, origin.z] : [x, z];
+      const to = courseTo([x, 0, z], [fromX + direction.x * far, 0, fromZ + direction.z * far]);
+      return aimed(to, ship.heading());
     }
     const pressed = Object.fromEntries([...keys].map((code) => [KEYS[code] ?? '', true]));
-    return courseOf(
-      pressed,
-      Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z),
-    );
+    return courseOf(pressed, ship.heading());
   };
   const letGo = () => {
     clearTimeout(timer);
@@ -104,6 +109,8 @@ export function startHelm(scene: HelmScene): Helm {
   const release = () => {
     keys.clear();
     letGo();
+    looking = false;
+    wake();
   };
   const inField = (target: EventTarget | null) => target instanceof Element && target.closest(FIELD) !== null;
   const leaveField = () => {
@@ -155,8 +162,10 @@ export function startHelm(scene: HelmScene): Helm {
       // Two fingers zoom. What they were steering before still counts as held, so lifting one picks nothing.
       if (press) press.id = NaN;
       closing = false;
+      looking = true;
       return;
     }
+    looking = event.button === 2;
     if (event.button !== 0) return;
     const { clientX: x, clientY: y } = event;
     press = { id: event.pointerId, x, y, fromX: x, fromY: y, steers: false };
@@ -173,6 +182,8 @@ export function startHelm(scene: HelmScene): Helm {
   };
   const onUp = (event: PointerEvent) => {
     down.delete(event.pointerId);
+    looking = false;
+    wake();
     if (down.size === 0 || press?.id === event.pointerId) letGo();
   };
   const onWheel = () => {
@@ -180,7 +191,10 @@ export function startHelm(scene: HelmScene): Helm {
   };
 
   leaveField();
-  controls.enableRotate = false;
+  const { mouseButtons, touches } = controls;
+  // The left button and one finger steer.
+  controls.mouseButtons = { ...mouseButtons, LEFT: null, RIGHT: MOUSE.ROTATE };
+  controls.touches = { ONE: null, TWO: TOUCH.DOLLY_ROTATE };
   const events = new AbortController();
   const { signal } = events;
   // On the body: after whatever has focus, and before the document, where the page's own keys are.
@@ -222,19 +236,31 @@ export function startHelm(scene: HelmScene): Helm {
       const offset = camera.position.clone().sub(target);
       const far = offset.length();
       closing &&= far - scene.distance > FOLLOW.near;
-      if (closing) offset.setLength(far + (scene.distance - far) * share);
+      const long = closing && !looking ? far + (scene.distance - far) * share : far;
+      // Behind the ship, looking where its bow points.
+      const [yaw, rise] = [Math.atan2(offset.x, offset.z), Math.asin(offset.y / (far || 1))];
+      const off = ship.heading() - Math.PI / 2 - yaw;
+      const turn = Math.atan2(Math.sin(off), Math.cos(off));
+      const lift = scene.rise - rise;
+      let turning = !looking && Math.max(Math.abs(turn), Math.abs(lift)) > FOLLOW.turned;
+      if (turning && reduced() && moves && Math.abs(turn) < CUT) turning = false;
+      if (turning) {
+        const [to, up] = [yaw + turn * share, rise + lift * share];
+        offset.set(Math.sin(to) * Math.cos(up), Math.sin(up), Math.cos(to) * Math.cos(up));
+      }
+      offset.setLength(long);
       middle.set(...ship.at());
       const behind = target.distanceTo(middle) > FOLLOW.near;
       target.lerp(middle, behind ? share : 1);
       camera.position.copy(target).add(offset);
-      const all = moves || behind || closing;
+      const all = moves || behind || turning || (closing && !looking);
       frame = all ? now : undefined;
       return all;
     },
     stop: () => {
       release();
       events.abort();
-      controls.enableRotate = true;
+      Object.assign(controls, { mouseButtons, touches });
     },
   };
 }

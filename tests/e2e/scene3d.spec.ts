@@ -1582,6 +1582,14 @@ test.describe('3D scene loader @dashboard', () => {
       await still(page);
       await expect(button(page, 'Dock at northeastern')).toBeVisible();
     };
+    /** How far the view is turned from straight along the bow. */
+    const offBow = async (page: Page) => {
+      const heading = await page.evaluate(() => window.__scene3d?.heading?.() ?? NaN);
+      const { position, target } = await cameraOf(page);
+      const [x, z] = [(position[0] ?? 0) - (target[0] ?? 0), (position[2] ?? 0) - (target[2] ?? 0)];
+      const off = Math.atan2(z, -x) - heading;
+      return Math.abs(Math.atan2(Math.sin(off), Math.cos(off)));
+    };
     const docked = async (page: Page, island: string) => {
       await expect
         .poll(async () => (await sceneState(page))?.selected, { timeout: 10_000 })
@@ -1626,7 +1634,6 @@ test.describe('3D scene loader @dashboard', () => {
       await drawn(page);
       await takeHelm(page);
       await still(page);
-      const before = await cameraOf(page);
       await page.mouse.move(120, 420);
       await page.mouse.down();
       await pastX(page, -2);
@@ -1634,19 +1641,53 @@ test.describe('3D scene loader @dashboard', () => {
       await still(page);
       expect((await sceneState(page))?.selected).toBeUndefined();
       expect(await steering(page)).toBe(true);
-      // The camera follows without turning.
+      // Behind the ship, however it has turned.
+      expect(await offBow(page)).toBeLessThan(0.05);
       const after = await cameraOf(page);
-      expect(after.polar).toBeCloseTo(before.polar, 2);
-      expect((after.position[0] ?? 0) - (after.target[0] ?? 0)).toBeCloseTo(
-        (before.position[0] ?? 0) - (before.target[0] ?? 0),
-        0,
-      );
       await page.mouse.wheel(0, 400);
       await expect.poll(async () => (await cameraOf(page)).distance).toBeGreaterThan(after.distance + 1);
       await still(page);
       const spot = await spotOf(page, 'node:northeastern');
       await page.mouse.click(spot.x, spot.y);
       await docked(page, 'northeastern');
+    });
+
+    test('looks along the bow from any view, and around with the right button', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await drawn(page);
+      await still(page);
+      const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+      const [x, y] = [width / 2, height / 2];
+      const drag = async (button: 'left' | 'right', by: number) => {
+        await page.mouse.move(x, y);
+        await page.mouse.down({ button });
+        await page.mouse.move(x + by, y, { steps: 5 });
+      };
+      // The scene seen from the side.
+      await drag('left', 250);
+      await page.mouse.up();
+      await still(page);
+      expect(await offBow(page)).toBeGreaterThan(0.5);
+      await takeHelm(page);
+      await still(page);
+      expect(await offBow(page)).toBeLessThan(0.05);
+      await drag('right', 250);
+      await expect.poll(() => offBow(page)).toBeGreaterThan(0.5);
+      expect(await steering(page)).toBe(true);
+      await page.mouse.up({ button: 'right' });
+      await expect.poll(() => offBow(page)).toBeLessThan(0.05);
+      expect((await sceneState(page))?.selected).toBeUndefined();
+    });
+
+    test('shows Dock over its pier', async ({ page }) => {
+      await drawn(page);
+      await takeHelm(page);
+      await steerToNortheastern(page);
+      const prompt = await page.locator('[data-mooring]').boundingBox();
+      const pier = await page.evaluate(() => window.__scene3d?.mooring?.());
+      if (!prompt || !pier) throw new Error('no prompt');
+      expect(Math.abs(prompt.x + prompt.width / 2 - pier.x)).toBeLessThan(2);
+      expect(Math.abs(prompt.y + prompt.height - pier.y)).toBeLessThan(2);
     });
 
     test('takes the helm with a click on the ship', async ({ page }) => {
@@ -1681,7 +1722,7 @@ test.describe('3D scene loader @dashboard', () => {
         const dock = button(page, 'Dock at northeastern');
         await expect(dock).toBeVisible();
         // A finger has no E key.
-        await expect(dock.getByText('[E]')).toBeHidden();
+        await expect(dock.getByText('E', { exact: true })).toBeHidden();
         await dock.tap();
         await docked(page, 'northeastern');
       } finally {
@@ -1764,10 +1805,12 @@ test.describe('3D scene loader @dashboard', () => {
         if (!stays) expect(await shipOf(page)).toEqual(BERTH.wide);
         // And it can still be steered.
         if (!stays) await takeHelm(page);
-        const { x } = await at(page);
-        await holdKey(page, 'd', () =>
-          expect.poll(async () => (await at(page)).x, { timeout: 15_000 }).toBeGreaterThan(x + 3),
-        );
+        const { x, z } = await at(page);
+        const sailed = async () => {
+          const now = await at(page);
+          return Math.hypot(now.x - x, now.z - z);
+        };
+        await holdKey(page, 'd', () => expect.poll(sailed, { timeout: 15_000 }).toBeGreaterThan(3));
       });
     }
 
@@ -1809,7 +1852,7 @@ test.describe('3D scene loader @dashboard', () => {
           };
           const scene = document.querySelector('[data-scene3d] canvas')?.getBoundingClientRect();
           return {
-            buttons: [...document.querySelectorAll('[data-helm] button')].map(area),
+            buttons: [...document.querySelectorAll('[data-helm] button, [data-mooring] button')].map(area),
             others: [...document.querySelectorAll('[aria-label="Legend"], [data-show-details]:not([hidden])')]
               .filter((element) => element.getBoundingClientRect().width > 0)
               .map(area),

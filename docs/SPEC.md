@@ -356,12 +356,14 @@ view in the panel, and a real command.
   it as a glowing light, goes to the lighthouse and on, and its reply lands on the ship wherever that is by then. Strings
   of lights join the lighthouse to each live island.
 - **Taking the helm (#329):** `Take the helm`, or a click on the ship, lets the visitor steer it: W, A, S, and D, the arrow
-  keys, or a mouse button or finger held where it should go. Directions are the screen's, and the camera follows without
-  turning; the wheel and a pinch still zoom, and a quick click or tap still selects. The ship slides along shores, piers,
-  and barges and stays in the harbor. Near a pier, `Dock [E]` (`Dock` on touch screens) parks it, and only then is the
-  island selected. `Leave the helm` or Esc ends it, and so does anything that selects. The keys never steer while the
+  keys, or the left mouse button or a finger held where it should go. From any view the camera goes behind the ship and
+  looks where the bow points, and it turns with the ship: W sails ahead, A and D turn, and S backs up. Holding the right
+  mouse button, or two fingers, looks around; letting go returns behind the ship. The wheel and a pinch still zoom, and a
+  quick click or tap still selects. The ship slides along shores, piers, and barges and stays in the harbor. Near a pier,
+  `Dock` appears over it with its key, E (an anchor on touch screens), and parks the ship; only then is the island
+  selected. `Leave the helm` or Esc ends it, and so does anything that selects. The keys never steer while the
   prompt or another field has focus. With reduced or paused motion the ship still moves while steered, with no wake and
-  no gliding camera. Nothing needs it: every island is still a click or a command away. Not on the flat map or in a pod.
+  no gliding camera: the view cuts to the bow's direction instead of turning. Nothing needs it: every island is still a click or a command away. Not on the flat map or in a pod.
 - **Pods** = projects, drawn as containers in their status color, scheduled on the node where they were built. Pod
   status mirrors project status. Each live island has a crane that carries them in and out; a failing one smokes.
   Only planned projects (none today) and replicas a full node can't hold have no node: they wait as Pending pods ("unscheduled"), a replica on

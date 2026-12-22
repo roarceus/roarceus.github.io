@@ -98,6 +98,9 @@ declare global {
       ship?: () => readonly [number, number, number];
       /** Whether the visitor steers it (#329). */
       steering?: () => boolean;
+      /** Where the ship's bow points (`sail.ts`), and where on the page the pier is that `Dock` stands over. */
+      heading?: () => number;
+      mooring?: () => { x: number; y: number } | undefined;
     };
   }
 }

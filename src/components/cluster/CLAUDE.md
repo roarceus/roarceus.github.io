@@ -56,7 +56,9 @@
   for the next trip. `adrift` in Scene3D keeps a ship left by hand where it is until a selection moves it. Everything
   that selects, goes home, steps inside, or rebuilds must call `leaveHelm`. The helm's Esc runs on the body and uses
   the event up, before the page's own on the document. `helm.test.ts` steers at random and then docks: after moving an
-  island, pier, or barge, run it with `HELM_SEEDS=30`. The buttons sit in `[data-helm]`, which the labels keep clear of.
+  island, pier, or barge, run it with `HELM_SEEDS=30`. The buttons sit in `[data-helm]`
+  and `Dock` in `[data-mooring]`, which `placeDock` moves over the pier each frame; the labels keep clear of both. At the
+  helm OrbitControls gets other `mouseButtons` and `touches` (the right button turns), which `stop()` puts back.
 - **Soft lights:** take their material from `shining` in `geometry.ts`, and per-instance fades from `fading`.
 - **Containers (#308):** one shape in grays times a material per phase. The focus outline is a child of the mesh, hidden
   at rest. Smoke is one `InstancedMesh` and idle motion, so it runs after `link.step` and casts no shadow.

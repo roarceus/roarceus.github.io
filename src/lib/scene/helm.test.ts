@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { courseOf, courseTo, createHelm, createWaters, dockNear, edgeOf, type Course } from './helm';
+import { aimed, courseOf, courseTo, createHelm, createWaters, dockNear, edgeOf, type Course } from './helm';
 import { createSailor, keepOut, sailPath, type Pose } from './sail';
 import { apart, boxes, HOME, hull, LAYOUTS, off, ports, spot, WITH_RAFT } from './test-harbor';
 
@@ -58,22 +58,58 @@ const random = (seed: number) => () => {
 const RIGHT: Course = { x: 1, z: 0 };
 const turn = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
+/** Which way a course goes from the bow: 0 ahead, more to the left. */
+const offBow = (course: Course | undefined, heading: number) =>
+  course
+    ? Math.atan2(
+        Math.sin(Math.atan2(-course.z, course.x) - heading),
+        Math.cos(Math.atan2(-course.z, course.x) - heading),
+      )
+    : NaN;
+
 describe('courseOf', () => {
-  it.each([
-    ['right', { right: true }, 0, [1, 0]],
-    ['up', { up: true }, 0, [0, -1]],
-    ['down and left', { down: true, left: true }, 0, [-Math.SQRT1_2, Math.SQRT1_2]],
-    ['right, seen from the right side', { right: true }, Math.PI / 2, [0, -1]],
-    ['up, seen from the right side', { up: true }, Math.PI / 2, [-1, 0]],
-  ])("sails %s by the screen's directions", (_, keys, azimuth, [x = 0, z = 0]) => {
-    const course = courseOf(keys, azimuth);
-    expect(course?.x).toBeCloseTo(x);
-    expect(course?.z).toBeCloseTo(z);
+  describe.each([0, Math.PI / 2, 2.5])('with the bow at %f', (heading) => {
+    it('goes ahead, and turns to either side', () => {
+      expect(offBow(courseOf({ up: true }, heading), heading)).toBeCloseTo(0);
+      for (const up of [true, false]) {
+        const left = offBow(courseOf({ up, left: true }, heading), heading);
+        expect(left).toBeGreaterThan(0.2);
+        expect(left).toBeLessThan(0.7);
+        expect(offBow(courseOf({ up, right: true }, heading), heading)).toBeCloseTo(-left);
+      }
+    });
+
+    it('backs up slower, and its stern goes to the side of the key, as a car does', () => {
+      const back = courseOf({ down: true }, heading);
+      expect(Math.abs(offBow(back, heading))).toBeCloseTo(Math.PI);
+      expect(back?.astern).toBe(true);
+      expect(Math.hypot(back?.x ?? 0, back?.z ?? 0)).toBeLessThan(0.7);
+      const right = offBow(courseOf({ down: true, right: true }, heading), heading);
+      expect(right).toBeLessThan(-Math.PI / 2);
+      expect(right).toBeGreaterThan(-Math.PI + 0.1);
+    });
   });
 
   it('goes nowhere with no key, or with two that undo each other', () => {
     expect(courseOf({}, 0)).toBeUndefined();
     expect(courseOf({ left: true, right: true }, 0)).toBeUndefined();
+  });
+});
+
+describe('aimed', () => {
+  it('turns no harder than it can follow, however far to the side the spot is', () => {
+    expect(aimed(undefined, 0)).toBeUndefined();
+    expect(offBow(aimed({ x: 1, z: 0 }, 0), 0)).toBeCloseTo(0);
+    const side = offBow(aimed({ x: 0, z: -0.5 }, 0), 0);
+    expect(side).toBeGreaterThan(0.2);
+    expect(side).toBeLessThan(0.7);
+    expect(aimed({ x: 0, z: -0.5 }, 0)?.astern).toBe(false);
+  });
+
+  it('backs up toward a spot behind', () => {
+    const back = aimed({ x: -1, z: 0 }, 0);
+    expect(back?.astern).toBe(true);
+    expect(back?.x).toBeLessThan(0);
   });
 });
 
@@ -107,8 +143,46 @@ describe.each(LAYOUTS)('steering, %s', (_, layout) => {
     while (helm.step(FRAME, undefined)) frames++;
     expect(frames).toBeGreaterThan(5);
     expect(frames).toBeLessThan(150);
+  });
+
+  it('brings the bow around to the way it goes', () => {
+    const helm = createHelm(
+      { slide: (_from, to) => to, passed: () => undefined },
+      { at: [0, 0, 0], heading: 1 },
+    );
+    for (let i = 0; i < 200; i++) helm.step(FRAME, { x: 0, z: 1 });
     // A heading of -90 degrees points the bow at the viewer.
-    expect(turn(helm.pose().heading, -Math.PI / 2)).toBeLessThan(0.6);
+    expect(turn(helm.pose().heading, -Math.PI / 2)).toBeLessThan(0.02);
+  });
+
+  it('backs up without turning around, also from full speed ahead', () => {
+    const helm = createHelm(waters, { ...rest(layout), heading: -Math.PI / 2 });
+    const steer = (keys: Parameters<typeof courseOf>[0], frames: number) => {
+      for (let i = 0; i < frames; i++) helm.step(FRAME, courseOf(keys, helm.pose().heading));
+    };
+    steer({ up: true }, 60);
+    const { at } = helm.pose();
+    steer({ down: true }, 90);
+    expect(helm.pose().at[2]).toBeLessThan(at[2]);
+    expect(turn(helm.pose().heading, -Math.PI / 2)).toBeLessThan(0.3);
+    while (helm.step(FRAME, undefined));
+    steer({ up: true }, 60);
+    expect(turn(helm.pose().heading, -Math.PI / 2)).toBeLessThan(0.3);
+  });
+
+  it('comes around in a wide turn, at a pace the view can follow', () => {
+    const open: Pose = { at: [0, 0, 0], heading: 0 };
+    const helm = createHelm({ slide: (_from, to) => to, passed: () => undefined }, open);
+    let fastest = 0;
+    let last = 0;
+    for (let i = 0; i < 300; i++) {
+      helm.step(FRAME, courseOf({ up: true, left: true }, helm.pose().heading));
+      const { heading } = helm.pose();
+      fastest = Math.max(fastest, (turn(heading, last) * 1000) / FRAME);
+      last = heading;
+    }
+    expect(last).toBeGreaterThan(2);
+    expect(fastest).toBeLessThan(1.3);
   });
 
   it('covers as much water however slow the frames are', () => {

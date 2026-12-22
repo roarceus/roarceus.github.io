@@ -13,10 +13,20 @@ import { sailMs, type Pilot, type Pose } from './sail';
 export interface Course {
   x: number;
   z: number;
+  /** Backing up: the bow points the other way. */
+  astern?: boolean;
 }
 
-/** Units a second, how fast it gets there and slows down (a share a second), and the bow's radians a second. */
-const SPEED = { top: 22, gain: 2.2, turn: 2.6 };
+/** Units a second, how fast it gets there and slows down (a share a second), and the bow's radians a second, as
+ * fast as the view behind it can turn along without making anyone dizzy. */
+const SPEED = { top: 22, gain: 2.2, turn: 1.2 };
+/**
+ * How far off the bow a key or a held pointer steers, which is how sharp the ship turns: the camera turns with it. And
+ * the share of the top speed for turning alone and for backing up.
+ */
+const RUDDER = { key: 0.4, pointer: 0.5, slow: 0.5 };
+/** A spot further around than this is behind the ship, which then backs up. */
+const BEHIND = 2.1;
 /** Slower than this it lies still. */
 const STILL = 0.15;
 /** The ship slows down this far from the pointer, and stops this far from it. */
@@ -565,17 +575,33 @@ export function createWaters(layout: SceneLayout): Waters {
   };
 }
 
-/** Which way the pressed keys go on the screen, seen by a camera turned `azimuth` around the ship. */
+/** A course this far off the bow (more is further left), or off the stern. */
+const offBow = (heading: number, off: number, speed: number, astern: boolean): Course => {
+  const way = heading + off + (astern ? Math.PI : 0);
+  return { x: Math.cos(way) * speed, z: -Math.sin(way) * speed, astern };
+};
+
+/** Where the pressed keys steer: ahead, to either side, or back, as in a car. The camera is behind the ship. */
 export function courseOf(
   keys: { up?: boolean; down?: boolean; left?: boolean; right?: boolean },
-  azimuth: number,
+  heading: number,
 ): Course | undefined {
-  const right = Number(keys.right ?? false) - Number(keys.left ?? false);
+  const left = Number(keys.left ?? false) - Number(keys.right ?? false);
   const up = Number(keys.up ?? false) - Number(keys.down ?? false);
-  const length = Math.hypot(right, up);
-  if (!length) return undefined;
-  const [cos, sin] = [Math.cos(azimuth), Math.sin(azimuth)];
-  return { x: (right * cos - up * sin) / length, z: (-right * sin - up * cos) / length };
+  if (!left && !up) return undefined;
+  const astern = up < 0;
+  // Backing up, the stern goes to the key's side.
+  return offBow(heading, left * RUDDER.key * (astern ? -1 : 1), up > 0 ? 1 : RUDDER.slow, astern);
+}
+
+/** A course to any side as the ship can take it: turning toward it, or backing up when it's behind. */
+export function aimed(course: Course | undefined, heading: number): Course | undefined {
+  if (!course) return undefined;
+  const to = shortWay(Math.atan2(-course.z, course.x) - heading);
+  const astern = Math.abs(to) > BEHIND;
+  const off = astern ? shortWay(to - Math.PI) : to;
+  const speed = Math.hypot(course.x, course.z) * (astern ? RUDDER.slow : 1);
+  return offBow(heading, Math.min(RUDDER.pointer, Math.max(-RUDDER.pointer, off)), speed, astern);
 }
 
 /** The way from the ship to a spot on the water, slower close to it. */
@@ -609,6 +635,8 @@ export function createHelm({ slide, passed }: Pick<Waters, 'slide' | 'passed'>, 
   let pose = from;
   passed(pose);
   let [vx, vz] = [0, 0];
+  /** The last course, which it coasts on. */
+  let last: Course = { x: 0, z: 0 };
   const move = (seconds: number, course: Course | undefined) => {
     const ease = 1 - Math.exp(-SPEED.gain * seconds);
     vx += ((course?.x ?? 0) * SPEED.top - vx) * ease;
@@ -616,10 +644,15 @@ export function createHelm({ slide, passed }: Pick<Waters, 'slide' | 'passed'>, 
     if (!course && Math.hypot(vx, vz) < STILL) [vx, vz] = [0, 0];
     const to = flat(pose.at[0] + vx * seconds, pose.at[2] + vz * seconds);
     let { heading } = pose;
+    if (course) last = course;
     // The bow follows the way the ship goes: not the way it's steered, or it would lean on every shore it slides along.
-    if (Math.hypot(vx, vz) > 1) {
+    // While it still goes the other way (from ahead to astern, or back) the bow stays, or it would turn right around.
+    if (Math.hypot(vx, vz) > 1 && vx * last.x + vz * last.z > 0) {
       const most = SPEED.turn * seconds;
-      heading += Math.min(most, Math.max(-most, shortWay(Math.atan2(-vz, vx) - heading)));
+      heading += Math.min(
+        most,
+        Math.max(-most, shortWay(Math.atan2(-vz, vx) + (last.astern ? Math.PI : 0) - heading)),
+      );
     }
     const next = slide(pose, { at: to, heading });
     // What a shore took off the speed is gone.

@@ -48,12 +48,14 @@ import {
   cameraLimits,
   focusDistance,
   focusView,
+  helmRise,
   homeView,
   phoneHome,
   roomViews,
   setLens,
   shiftView,
 } from './camera';
+import { DockPrompt } from './DockPrompt';
 import { countsFrame, sharpness, watchFps } from './fps';
 import { HelmButtons } from './HelmButtons';
 import { Labels, type LabelsHandle } from './Labels';
@@ -98,6 +100,9 @@ const SLIDE_MS = 300;
 const FLOAT = 1.6;
 /** The ship's label is this far over the water, the concept's. */
 const OVER_SHIP = 6.6;
+/** How high over a pier `Dock` stands, and the room it keeps to the sides and over the buttons, in pixels. */
+const OVER_PIER = 1.6;
+const DOCK_ROOM = { side: 12, buttons: 64 };
 
 /**
  * The 3D scene island (stage-4 Tasks 7 and 7b, ADR 0006): draws the cluster from the content snapshot,
@@ -136,7 +141,7 @@ const CORNER = `absolute z-dock right-3.5 bottom-[calc(var(--dock,0px)+0.75rem)]
 type RoomModule = typeof Interior;
 
 /** The open object list and our buttons: the labels stay off them, as they do off the crumbs and legend. */
-const OVERLAYS = '[role="toolbar"], [data-step-inside], [data-helm]';
+const OVERLAYS = '[role="toolbar"], [data-step-inside], [data-helm], [data-mooring]';
 /**
  * What floats over the scene from outside it: on desk the header (#305), the details, and the terminal; on phones
  * the details are a window, and the rest isn't over it.
@@ -165,6 +170,13 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
   /** The visitor steers the ship (#329), and the island whose dock is in reach. */
   const [steering, setSteering] = useState(false);
   const [dock, setDock] = useState<string>();
+  /** The helm's button, and `Dock` at its pier. */
+  const leaveRef = useRef<HTMLButtonElement>(null);
+  const mooringRef = useRef<HTMLDivElement>(null);
+  const toLeave = useCallback(() => leaveRef.current?.focus(), []);
+  useEffect(() => {
+    if (dock !== undefined) invalidateRef.current?.();
+  }, [dock]);
   const helmRef = useRef<{ toggle: () => void; dock: () => void }>(undefined);
   /** Step inside pressed from the keyboard: once the room's list is in, focus goes to it. */
   const focusRoomRef = useRef(false);
@@ -319,6 +331,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       /** Inside a pod, where the room's labels go. */
       let roomSpots: Map<string, Vec3[]> | undefined;
       const point = new Vector3();
+      /** The island whose dock is in reach. */
+      let moored: string | undefined;
       const top = new Vector3();
       const chrome = canvas.closest('section')?.querySelectorAll('[data-scene-overlay]') ?? [];
       /** The selected pod's label follows it as it rises, and as a crane carries it. */
@@ -341,8 +355,37 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         top.copy(pod.position);
         return [[top.x, top.y + FLOAT, top.z]];
       };
+      /** Where the pier in reach is in the picture; a past island has only the spot the ship stops at. */
+      const pierPoint = () => {
+        const at = layout.nodes.find(({ name }) => name === moored)?.pier?.at ?? layout.docks[moored ?? ''];
+        if (!at) return undefined;
+        const { width, height } = size();
+        point.set(at[0], OVER_PIER, at[2]).project(camera);
+        // Behind the camera it comes out upside down: it's below the picture then.
+        return point.z < 1
+          ? { x: ((point.x + 1) / 2) * width, y: ((1 - point.y) / 2) * height }
+          : { x: width / 2, y: height };
+      };
+      /** Puts `Dock` over it, or as near as the header, the cards, and the buttons leave room. */
+      const placeDock = () => {
+        const prompt = mooringRef.current;
+        const pier = pierPoint();
+        if (!prompt || !pier) return;
+        const { width, height } = size();
+        const [wide, tall] = [prompt.offsetWidth, prompt.offsetHeight];
+        const within = (value: number, least: number, most: number) => Math.max(least, Math.min(most, value));
+        const left = within(pier.x - wide / 2, DOCK_ROOM.side, width - insets.right - wide - DOCK_ROOM.side);
+        const top = within(
+          pier.y - tall,
+          insets.top + DOCK_ROOM.side,
+          height - insets.bottom - DOCK_ROOM.buttons - tall,
+        );
+        prompt.style.transform = `translate(${String(Math.round(left))}px, ${String(Math.round(top))}px)`;
+        prompt.style.visibility = '';
+      };
       // Reads every rect first, then the label layer writes: one layout per frame.
       const placeLabels = () => {
+        placeDock();
         const handle = labelsRef.current;
         if (!handle) return;
         const box = canvas.getBoundingClientRect();
@@ -731,6 +774,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         helm?.stop();
         helm = undefined;
         steered = false;
+        moored = undefined;
         setSteering(false);
         setDock(undefined);
       };
@@ -752,8 +796,12 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
               layout,
               ship: objects.ship,
               distance: focusDistance('node', arrangement),
+              rise: helmRise(arrangement),
               reduced: () => $reducedMotion.get(),
-              dock: setDock,
+              dock: (name) => {
+                moored = name;
+                setDock(name);
+              },
               docked: (name) => {
                 leaveHelm();
                 const command = objectCommand(`node:${name}`);
@@ -1136,6 +1184,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         hook.packets = packets.count;
         hook.ship = objects.ship.at;
         hook.steering = () => helm !== undefined;
+        hook.heading = objects.ship.heading;
+        hook.mooring = () => {
+          const [pier, box] = [pierPoint(), canvas.getBoundingClientRect()];
+          return pier && { x: box.left + pier.x, y: box.top + pier.y };
+        };
         hook.frames = () => ({
           drawn: frames,
           calls: renderer.info.render.calls,
@@ -1218,6 +1271,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           delete hook.packets;
           delete hook.ship;
           delete hook.steering;
+          delete hook.heading;
+          delete hook.mooring;
           delete hook.frames;
         }
         if (freed) hook?.memory.push({ baseline, drawn, freed: { ...renderer.info.memory } });
@@ -1311,14 +1366,14 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       {boot !== 'watching' && scene && (
         <div
           data-helm
-          className={`${CORNER} flex flex-col items-end gap-2.5 in-data-[renderer=svg]:hidden ${panelOpen ? 'phone:hidden' : ''}`}
+          className={`${CORNER} in-data-[renderer=svg]:hidden ${panelOpen ? 'phone:hidden' : ''}`}
         >
           <HelmButtons
+            ref={leaveRef}
             available={insidePod === undefined}
             steering={steering}
             dock={dock}
             onHelm={() => helmRef.current?.toggle()}
-            onDock={() => helmRef.current?.dock()}
           >
             {(paused || !reduced) && (
               <button
@@ -1333,6 +1388,17 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             )}
           </HelmButtons>
         </div>
+      )}
+      {dock !== undefined && scene && (
+        <DockPrompt
+          // A new pier gets a new one, which comes in there.
+          key={dock}
+          ref={mooringRef}
+          dock={dock}
+          onDock={() => helmRef.current?.dock()}
+          onGone={toLeave}
+          className={`in-data-[renderer=svg]:hidden ${panelOpen ? 'phone:hidden' : ''}`}
+        />
       )}
       {labels.length > 0 && (
         <div className="contents in-data-[renderer=svg]:hidden">
