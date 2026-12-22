@@ -15,7 +15,7 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 ## Next steps
 
 1. Tasks 1 to 8 are merged (the last, the ship, #310, PR #328), and zero-flake CI (#322, PR #323).
-   Take the helm (#329) is in review. Next: Task 9 (inside a container, #311). See the [plan](plans/stage-8.md).
+   Take the helm (#329) and the new ship (#331) are in review. Next: Task 9 (inside a container, #311). See the [plan](plans/stage-8.md).
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
    Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).
@@ -70,7 +70,7 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start. Accepted on 2026-12-15 (`audits/performance.md`, #265).
-- Tight budgets: 3D scene 182554 of 183000 (ask before going past it: Task 9 will need a raise), helm 6337 of 6740, startup 107441 of
+- Tight budgets: 3D scene 183731 of 184000 (ask before going past it: Task 9 will need a raise), helm 6518 of 6740, startup 107441 of
   110628 (island 37576 of 40048), game 3754 of 4022.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.

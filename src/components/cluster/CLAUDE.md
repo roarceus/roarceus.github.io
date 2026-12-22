@@ -60,7 +60,9 @@
   and `Dock` in `[data-mooring]`, which `placeDock` moves over the pier each frame; the labels keep clear of both. At the
   helm OrbitControls gets other `mouseButtons` and `touches` (the right button turns), which `stop()` puts back. Only
   barges that are up (`risen`) stop the ship, except one that comes up under it; its own trips keep off all of them.
-  `boost()` takes the button and Shift alike, and tells the scene, which lights the button and strengthens the wake.
+  `boost()` takes the button and Shift alike, and tells the scene, which lights the button and strengthens the wake. OrbitControls swaps turning and panning while Shift,
+  Ctrl, or Cmd is down, so `beforeDown` swaps them first. Everything on the ship stays within `HULL`, tires and bridge
+  wings too, or it cuts through piers; what must be bright from behind goes in `lit`.
 - **Soft lights:** take their material from `shining` in `geometry.ts`, and per-instance fades from `fading`.
 - **Containers (#308):** one shape in grays times a material per phase. The focus outline is a child of the mesh, hidden
   at rest. Smoke is one `InstancedMesh` and idle motion, so it runs after `link.step` and casts no shadow.

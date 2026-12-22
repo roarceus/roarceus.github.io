@@ -86,6 +86,8 @@ export const TOKENS = {
   shipLight: 'scene-ship-light',
   shipWindow: 'scene-ship-window',
   shipCrate: 'scene-ship-crate',
+  shipPort: 'scene-ship-port',
+  shipStarboard: 'scene-ship-starboard',
   wake: 'scene-wake',
   bulb: 'scene-bulb',
   bulbGlow: 'scene-bulb-glow',

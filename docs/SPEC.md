@@ -351,7 +351,8 @@ view in the panel, and a real command.
   and with no crane or pier, with their projects on them. A built-in `personal` node (`role=personal`) holds side projects.
 - **Kubelets** = the hut beside each island's pier. Its light blinks when the kubelet reports to the apiserver; a
   cordoned island only has a dim light on a post.
-- **`kubectl`** = the visitor's orange ship (#310), named `you` while nothing is selected and no skill filter is on. It
+- **`kubectl`** = the visitor's orange ship (#310), a small feeder ship with its name on the stern, a bridge, two
+  containers, and lights: red to port, green to starboard, white on the mast (#331). It's named `you` while nothing is selected and no skill filter is on. It
   lies in front of the lighthouse and sails to the selected island, or to the island of the pod you're inside. A request leaves from
   it as a glowing light, goes to the lighthouse and on, and its reply lands on the ship wherever that is by then. Strings
   of lights join the lighthouse to each live island.
@@ -359,7 +360,7 @@ view in the panel, and a real command.
   keys, or the left mouse button or a finger held where it should go. From any view the camera goes behind the ship and
   looks where the bow points, and it turns with the ship: W sails ahead, A and D turn, and S backs up. Holding the right
   mouse button, or two fingers, looks around; letting go returns behind the ship. Holding Shift or the round `Boost`
-  button sails 1.7 times as fast with a stronger wake, straight ahead if nothing else steers. The wheel and a pinch still zoom, and a
+  button sails 1.7 times as fast with a stronger wake, smoke from the funnel, and the bow up, straight ahead if nothing else steers. The wheel and a pinch still zoom, and a
   quick click or tap still selects. The ship slides along shores, piers, and barges and stays in the harbor; a barge
   under water isn't in its way. Taking the helm clears the selection and closes the details. Near a pier,
   `Dock` appears over it with its key, E (an anchor on touch screens), and parks the ship; only then is the island

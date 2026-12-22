@@ -98,8 +98,8 @@ const FITS_KEPT = 20;
 const SLIDE_MS = 300;
 /** A selected pod's floating label sits this far above it. */
 const FLOAT = 1.6;
-/** The ship's label is this far over the water, the concept's. */
-const OVER_SHIP = 6.6;
+/** The ship's label is this far over the water, clear of its mast. */
+const OVER_SHIP = 7.4;
 /** How high over a pier `Dock` stands, and the room it keeps to the sides and over the buttons, in pixels. */
 const OVER_PIER = 1.6;
 const DOCK_ROOM = { side: 12, buttons: 64, boost: 150 };

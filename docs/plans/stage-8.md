@@ -561,6 +561,10 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 - Taking the helm at an island also clears its selection, on every screen: the ship is about to leave it.
 - `Boost`: Shift or a round hold button, 1.7 times the speed. Hold only: five taps on Shift open Windows' Sticky Keys.
   The turning speed stays, so the view never spins. No fuel or cooldown, which would only get in the way of exploring.
+- The ship is a small feeder ship (#331), approved from a mockup: at the helm we look at its stern, which was a blank
+  box. It's as long and wide as before, so nothing about steering changed. Two containers, not the mockup's three, which
+  hid the view from the bridge. The windows and the name are unlit material, since the stern is always in shade.
+- Looking around works while boosting. OrbitControls slides the view instead of turning it while Shift is down.
 - By hand the ship sails over a barge that's under water. They counted as solid, so every live island had a stretch of
   open water that stopped the ship. By itself it still keeps off them, since a run can raise one on its way.
 
@@ -571,7 +575,7 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
       reach, and seeded random runs in both arrangements that check the hull on every frame.
 - [x] **Step 2: sailing from any spot:** each random run ends with a dock at every island, and the hull touches nothing.
 - [x] **Step 3: the lazy chunk, the buttons, and the scene,** with component tests for focus and keys.
-- [x] **Step 4: budgets** from measured sizes: `helmBytes`, and `sceneBytes` (ask above 182000).
+- [x] **Step 4: budgets** from measured sizes: `helmBytes`, and `sceneBytes` (ask above 184000).
 - [x] **Step 5: e2e** by keyboard, mouse, and touch, then the docs, `pnpm check`, and the PR.
 
 **Done differently, and learned:**
