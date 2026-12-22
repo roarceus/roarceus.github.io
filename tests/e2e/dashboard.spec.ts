@@ -630,13 +630,13 @@ test.describe('terminal @dashboard', () => {
         await details.getByRole('link', { name: 'Step inside', exact: true }).press('Enter');
       }
       await expect(map.locator('[data-room]')).toBeVisible();
-      // Linux rounds each letter's width up to whole pixels, so names ran together there and not on Windows. This
-      // rounds them everywhere, plus 0.42px to spare: added to Linux's own, it was a test only CI could fail.
+      // Linux rounds each letter's width to whole pixels, 6.6 to 7, so names ran together there and not on Windows.
+      // This rounds them everywhere, plus 0.42px to spare. To the nearest one: Firefox says 6.05 where others say 6.
       await map.evaluate((svg) => {
         const u = Number((svg as SVGSVGElement).style.getPropertyValue('--u'));
         for (const text of svg.querySelectorAll<SVGTextElement>('[data-room] text')) {
           const letter = text.getSubStringLength(0, 1) / u;
-          const spacing = Math.ceil(letter - 0.05) - letter + 0.42;
+          const spacing = Math.round(letter) - letter + 0.42;
           text.style.letterSpacing = `calc(${String(spacing)}px * var(--u))`;
         }
       });
