@@ -490,6 +490,8 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 
 - The ship turns side-on to the pier during the last stretch. In the concept it stops the way it came, on many trips
   with its bow over the pier.
+- It docks on whichever side it already faces (my feedback on PR #328): it used to pick one before it had finished
+  turning, and could spin nearly all the way round at the pier. Only its berth has a fixed heading.
 - A request leaves from where the ship was when the command ran, and its reply lands where the ship is by then. In the
   concept the reply lands on the water it just left.
 - The ship also keeps off barges and piers: on wide screens some trips to the past islands went through a barge's place, and on

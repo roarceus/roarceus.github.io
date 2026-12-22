@@ -48,6 +48,7 @@
   there, from wherever it was. Its rounds (`keepOut`) also cover barges that are under water, since one may come up.
   After moving an island, pier, or barge, run `sail.test.ts`: it sails every trip in both arrangements, after every
   earlier port, and fails if the hull touches one. The heading depends on where the ship came from, so test that too.
+  Either side may face the island: it's picked as the last turn starts, from how the ship lies then, or it spins.
   A hop to `kubectl` is `home`: it ends at the ship's place now. Rocking is idle motion; sailing redraws shadows.
 - **Soft lights:** take their material from `shining` in `geometry.ts`, and per-instance fades from `fading`.
 - **Containers (#308):** one shape in grays times a material per phase. The focus outline is a child of the mesh, hidden

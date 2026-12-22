@@ -167,7 +167,10 @@ export interface Sailor {
  * between the same two before it arrives, so neither end swings into the pier. The concept's bow follows the path a
  * little late instead, which took it over piers and barges.
  */
-const TURN = { side: 2, free: 14 };
+const SIDE = 2;
+const FREE = 14;
+/** A pier's slide is shorter than this. */
+const SLIDE = 6;
 
 /** The ship's place and heading. Told where to go, it always ends there: nothing else holds its position. */
 export function createSailor(layout: SceneLayout): Sailor {
@@ -208,18 +211,14 @@ export function createSailor(layout: SceneLayout): Sailor {
         trip = undefined;
         if (!sailLength([at, to])) return;
         const path = sailPath(at, to, rounds);
-        const length = sailLength(path);
-        const arrives = along(path, length).heading;
         const island = layout.nodes.find(({ name }) => name === next)?.position;
-        // Side-on to its island, whichever way it's nearly pointing already.
-        const angle = island ? Math.atan2(to[0] - island[0], to[2] - island[2]) : berthed;
-        const back = island && Math.cos(arrives - angle) < 0;
         trip = {
           path,
-          length,
+          length: sailLength(path),
           time: 0,
           from: heading,
-          to: back ? angle + Math.PI : angle,
+          // Side-on to its island.
+          to: island ? Math.atan2(to[0] - island[0], to[2] - island[2]) : berthed,
           off: 0,
           side: 0,
         };
@@ -235,16 +234,22 @@ export function createSailor(layout: SceneLayout): Sailor {
         return false;
       }
       const far = trip.length * easeInOutCubic(done);
-      const here = along(trip.path, far);
-      at = here.at;
-      const near = (left: number) => Math.min(1, Math.max(0, (TURN.free - left) / (TURN.free - TURN.side)));
+      at = along(trip.path, far).at;
+      // Sliding off a pier or up to one, the bow keeps to the course.
+      const course = along(trip.path, Math.max(SLIDE, Math.min(trip.length - SLIDE, far))).heading;
+      const near = (left: number) => Math.min(1, Math.max(0, (FREE - left) / (FREE - SIDE)));
       // The same way round as on the frame before, so it never flips over half a turn.
-      trip.off += shortWay(here.heading - trip.from - trip.off);
+      trip.off += shortWay(course - trip.from - trip.off);
       const loose = trip.from + trip.off * (1 - near(far));
-      trip.side += shortWay(trip.to - loose - trip.side);
-      // A short trip hardly follows its path: it turns evenly from how the ship lay to how it will lie.
-      const share = Math.min(1, far / Math.min(TURN.free, trip.length));
-      heading = loose + trip.side * near(trip.length - far) * share;
+      // A short trip hardly follows its path: it turns evenly from how the ship lay to how it will lie, and is done a
+      // bit before the pier.
+      const share = Math.min(1, far / Math.min(FREE, trip.length * 0.8));
+      const turn = near(trip.length - far) * share;
+      // At a pier either side will do: the one it nearly shows already as it starts to turn.
+      if (!trip.side && port && Math.cos(trip.to - loose) < 0) trip.to += Math.PI;
+      // Counted only from where the turn starts, or it would unwind every turn of the trip at the dock.
+      trip.side = turn && trip.side + shortWay(trip.to - loose - trip.side);
+      heading = loose + trip.side * turn;
       return true;
     },
   };

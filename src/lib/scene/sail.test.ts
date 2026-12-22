@@ -189,9 +189,29 @@ describe.each(LAYOUTS)('the ship under way, %s', (_, layout) => {
     },
   );
 
+  // It used to spin nearly all the way round at the pier. It docks on the side it already faces, so it's never much more
+  // than a quarter turn from how it will lie. At its berth it always lies the same way, which can take half a turn.
+  it.each(pairs(layout))('docks without a spin from $name', ({ from, to }) => {
+    const sailor = createSailor(layout);
+    sailor.go(from, true);
+    sailor.go(to);
+    const seen = sail(sailor);
+    let [left, most] = [0, 0];
+    for (
+      let i = seen.length - 1;
+      i > 0 && apart(seen[i - 1]?.at ?? layout.ship, spot(layout, to)) < 14;
+      i--
+    ) {
+      const turn = (seen[i]?.heading ?? 0) - (seen[i - 1]?.heading ?? 0);
+      left += Math.atan2(Math.sin(turn), Math.cos(turn));
+      most = Math.max(most, Math.abs(left));
+    }
+    expect((most * 180) / Math.PI).toBeLessThan(to === undefined ? 190 : 100);
+  });
+
   // Both ends are then by the same pier, with hardly any way between them.
   it.each(pairs(layout))('comes back smoothly when $name is undone on the way', ({ from, to }) => {
-    for (const frames of [2, 5, 10, 15, 20, 25, 30, 40]) {
+    for (const frames of [2, 5, 10, 15, 20, 25, 30, 41]) {
       const sailor = createSailor(layout);
       sailor.go(from, true);
       sailor.go(to);
