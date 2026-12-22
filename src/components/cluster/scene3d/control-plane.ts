@@ -49,9 +49,9 @@ export interface ControlPlane {
 
 /**
  * The beam (#332), from the lamp room both ways: this wide at the lamp and at its far end, this many radians down, so it
- * ends at the water, and turning this fast.
+ * ends at the water, and turning this fast, clockwise from above as lighthouses usually do.
  */
-const BEAM = { at: 15.8, near: 0.5, far: 7.5, length: 74, sides: 48, tip: 0.2, start: 0.5, turn: 0.22 };
+const BEAM = { at: 15.8, near: 0.5, far: 7.5, length: 74, sides: 48, tip: 0.2, start: 0.5, turn: -0.22 };
 const BEAM_LOOK = { rim: 2.2, near: 1, far: 0.18, fades: 0.35 };
 const BEAM_POWER = 0.6;
 /** The lamp room's glass, brighter than white, and its halo. */

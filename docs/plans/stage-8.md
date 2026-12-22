@@ -612,6 +612,7 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 **Decided (2026-12-22):**
 
 - The beam lights the harbor it passes. The other choice was the same beam lighting nothing.
+- It turns clockwise from above, as lighthouses usually do. It turned the other way before.
 - All five cursors as drawn. The cap has a small arrow, so it's clear which spot a click picks.
 - The 3D scene's limit goes up, to the measured size plus 1 KB.
 - Custom cursors ignore a visitor's larger system cursor, and a page can't tell. So whoever asks for more contrast or

@@ -214,7 +214,8 @@ describe('buildScene', () => {
     const before = turned(objects);
     objects.ambient(1);
     const after = turned(objects);
-    expect(after.beam).not.toBeCloseTo(before.beam ?? 0);
+    // Clockwise from above, as lighthouses usually turn.
+    expect(after.beam).toBeLessThan(before.beam ?? 0);
     expect(after.ring).toBeDefined();
     expect(after.ring).not.toBeCloseTo(before.ring ?? 0);
     objects.ambient(0);
