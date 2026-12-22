@@ -10,7 +10,6 @@ import {
   MeshStandardMaterial,
   PlaneGeometry,
   Raycaster,
-  ShaderMaterial,
   SpotLight,
   Sprite,
   SpriteMaterial,
@@ -25,6 +24,7 @@ import {
 import type { Vec3 } from '@/lib/scene/layout';
 
 import { merged, shining, type Part } from './geometry';
+import { haze } from './haze';
 
 import type { Palette } from './palette';
 
@@ -67,24 +67,8 @@ export interface Searchlight {
   stop: () => void;
 }
 
-/** The beam in the evening air: thick in the middle and nothing at its rim, whichever side it's seen from. */
-const HAZE = {
-  vertexShader: `varying vec3 side; varying vec3 eye; varying float along;
-void main() {
-  along = -position.y;
-  vec4 at = modelViewMatrix * vec4(position, 1.0);
-  eye = -at.xyz;
-  side = normalMatrix * normal;
-  gl_Position = projectionMatrix * at;
-}`,
-  fragmentShader: `varying vec3 side; varying vec3 eye; varying float along;
-uniform float power; uniform vec3 color;
-void main() {
-  float face = abs(dot(normalize(side), normalize(eye)));
-  float air = mix(1.15, 0.34, sqrt(along)) * smoothstep(1.0, 0.72, along);
-  gl_FragColor = vec4(color * pow(face, 1.7) * air * power, 1.0);
-}`,
-};
+/** The beam in the evening air. */
+const BEAM_LOOK = { rim: 1.7, near: 1.15, far: 0.34, fades: 0.72 };
 
 /**
  * A round light that fades evenly to its rim. The harbor's own glow is a bright dot with a faint ring, right for a bulb
@@ -163,25 +147,16 @@ export function buildSearchlight(scene: LampScene): Searchlight {
 
   const glow = evenGlow();
   const light = new SpotLight(palette.beam, 0, 0, 0.1, 0.75, 0);
-  const uniforms = { power: { value: 0 }, color: { value: new Color(palette.beam) } };
   const soft = shining(glow, palette.ship, 1);
-  const haze = new Mesh(
-    new CylinderGeometry(0.06, 1, 1, 40, 1, true).translate(0, -0.5, 0),
-    new ShaderMaterial({
-      ...HAZE,
-      uniforms,
-      transparent: true,
-      depthWrite: false,
-      blending: soft.blending,
-    }),
-  );
-  haze.name = 'haze';
+  const air = haze(palette.beam, BEAM_LOOK);
+  const beam = new Mesh(new CylinderGeometry(0.06, 1, 1, 40, 1, true).translate(0, -0.5, 0), air);
+  beam.name = 'haze';
   // On the water, where the light itself hardly shows.
   const pool = new Mesh(new PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new MeshBasicMaterial(soft));
   pool.name = 'pool';
   const flare = new Sprite(new SpriteMaterial(shining(glow, palette.beam, 1)));
-  const parts = [light, light.target, haze, pool, flare];
-  for (const part of [haze, pool, flare]) {
+  const parts = [light, light.target, beam, pool, flare];
+  for (const part of [beam, pool, flare]) {
     part.userData.decor = true;
     part.visible = false;
   }
@@ -246,7 +221,7 @@ export function buildSearchlight(scene: LampScene): Searchlight {
       const goal = ray ? 1 : 0;
       power = still ? goal : Math.min(1, Math.max(0, power + (ray ? ms / TIME.on : -ms / TIME.off)));
       const on = power > 0;
-      haze.visible = flare.visible = on;
+      beam.visible = flare.visible = on;
       pool.visible = on && wet;
       const strength = power * (boosting ? LIGHT.boost : 1);
       light.intensity = (LIGHT.water + (LIGHT.land - LIGHT.water) * land) * strength;
@@ -265,17 +240,17 @@ export function buildSearchlight(scene: LampScene): Searchlight {
       light.target.position.copy(spot);
       light.distance = long * 1.8;
       light.angle = Math.atan(wide / long);
-      haze.position.copy(source).addScaledVector(way, FRONT);
-      haze.quaternion.setFromUnitVectors(down, way);
-      haze.scale.set(wide, long, wide);
-      uniforms.power.value = strength;
+      beam.position.copy(source).addScaledVector(way, FRONT);
+      beam.quaternion.setFromUnitVectors(down, way);
+      beam.scale.set(wide, long, wide);
+      air.uniforms.power.value = strength;
       pool.position.set(spot.x, POOL_Y, spot.z);
       pool.rotation.y = Math.atan2(-way.z, way.x);
       // Longer the flatter the beam comes in.
       const across = wide * 1.25;
       pool.scale.set(across * Math.min(1.7, 1 / Math.max(0.3, -way.y)), 1, across);
       pool.material.opacity = 0.95 * Math.min(1.3, strength);
-      flare.position.copy(haze.position);
+      flare.position.copy(beam.position);
       flare.scale.setScalar(2.4 * strength);
       return swings || power !== goal;
     },
@@ -285,7 +260,7 @@ export function buildSearchlight(scene: LampScene): Searchlight {
       light.dispose();
       glow.dispose();
       flare.material.dispose();
-      for (const part of [yoke, haze, pool])
+      for (const part of [yoke, beam, pool])
         part.traverse((mesh) => {
           if (!(mesh instanceof Mesh)) return;
           (mesh.geometry as BoxGeometry).dispose();

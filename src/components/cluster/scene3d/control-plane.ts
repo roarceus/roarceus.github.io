@@ -1,12 +1,7 @@
 import {
-  AdditiveBlending,
   BoxGeometry,
-  BufferGeometry,
-  Color,
   ConeGeometry,
   CylinderGeometry,
-  DoubleSide,
-  Float32BufferAttribute,
   Group,
   Mesh,
   MeshBasicMaterial,
@@ -20,9 +15,12 @@ import type { SceneLayout } from '@/lib/scene/layout';
 import { LIGHTHOUSE_HUT } from '@/lib/scene/places';
 
 import { merged, type Part, shining, shore } from './geometry';
+import { haze } from './haze';
 
 import type { islandKit } from './islands';
 import type { Palette } from './palette';
+import type { Sweep } from './sweep';
+import type { BufferGeometry } from 'three';
 
 /**
  * The control plane as the concept's lighthouse island (stage-8 #309): the apiserver is the lighthouse, etcd three
@@ -49,8 +47,13 @@ export interface ControlPlane {
   spin: (share: number) => void;
 }
 
-/** The concept's beam: a cone from the lamp room, fading out along its length, turning this fast. */
-const BEAM = { at: 15.8, radius: 5.5, length: 46, sides: 20, glow: 0.05, start: 0.5, turn: 0.22 };
+/**
+ * The beam (#332), from the lamp room both ways: this wide at the lamp and at its far end, this many radians down, so it
+ * ends at the water, and turning this fast.
+ */
+const BEAM = { at: 15.8, near: 0.5, far: 7.5, length: 74, sides: 48, tip: 0.2, start: 0.5, turn: 0.22 };
+const BEAM_LOOK = { rim: 2.2, near: 1, far: 0.18, fades: 0.35 };
+const BEAM_POWER = 0.6;
 /** The lamp room's glass, brighter than white, and its halo. */
 const LAMP = { radius: 1.15, height: 2.1, bright: 1.6, halo: 17, haloOpacity: 0.75 };
 const RING_TURN = 0.6;
@@ -141,36 +144,6 @@ const MOVING_AT = {
   'kube-controller-manager': { y: 2.5, name: 'ring' },
 };
 
-/**
- * The beam: two cones back to back, wide at the lamp and narrowing outward, colored from a glow at the lamp to
- * nothing at their tips. As one geometry, so one draw.
- */
-function beamGeometry(color: string, own: Own): BufferGeometry {
-  const cone = new ConeGeometry(BEAM.radius, BEAM.length, BEAM.sides, 1, true)
-    .rotateZ(Math.PI / 2)
-    .translate(-BEAM.length / 2, 0, 0);
-  const back = cone.clone().rotateY(Math.PI);
-  const glow = new Color(color);
-  const both = own(new BufferGeometry());
-  const positions: number[] = [];
-  const colors: number[] = [];
-  for (const geometry of [cone, back]) {
-    const flat = geometry.toNonIndexed();
-    const position = flat.getAttribute('position');
-    for (let i = 0; i < position.count; i++) {
-      positions.push(position.getX(i), position.getY(i), position.getZ(i));
-      // The base of each cone is at the lamp: |x| under 1.
-      const k = Math.abs(position.getX(i)) < 1 ? BEAM.glow : 0;
-      colors.push(glow.r * k, glow.g * k, glow.b * k);
-    }
-    flat.dispose();
-    geometry.dispose();
-  }
-  both.setAttribute('position', new Float32BufferAttribute(positions, 3));
-  both.setAttribute('color', new Float32BufferAttribute(colors, 3));
-  return both;
-}
-
 type Own = <T extends { dispose: () => void }>(resource: T) => T;
 
 /** Things that light up but are no part of what a click picks. */
@@ -185,6 +158,7 @@ export function buildControlPlane(
   kit: ReturnType<typeof islandKit>,
   palette: Palette,
   shadows: boolean,
+  sweep: Pick<Sweep, 'lamp' | 'way'>,
   own: Own,
 ): ControlPlane {
   const [cx, , cz] = layout.position;
@@ -250,29 +224,36 @@ export function buildControlPlane(
   own(halo.geometry);
   halo.position.set(0, BEAM.at, 0.5);
   halo.scale.setScalar(LAMP.halo);
-  const beam = decor(
-    new Mesh(
-      beamGeometry(palette.beam, own),
-      own(
-        new MeshBasicMaterial({
-          vertexColors: true,
-          transparent: true,
-          blending: AdditiveBlending,
-          depthWrite: false,
-          side: DoubleSide,
-          fog: false,
-        }),
-      ),
-    ),
+  const cone = own(
+    new CylinderGeometry(BEAM.near, BEAM.far, BEAM.length, BEAM.sides, 1, true)
+      .translate(0, -BEAM.length / 2, 0)
+      .rotateZ(Math.PI / 2 - BEAM.tip),
   );
+  const air = own(haze(palette.beam, BEAM_LOOK, BEAM_POWER));
+  const beam = new Group();
+  for (const turn of [0, Math.PI]) {
+    const side = decor(new Mesh(cone, air));
+    side.rotation.y = turn;
+    beam.add(side);
+  }
   beam.name = 'beam';
   beam.position.y = BEAM.at;
-  beam.rotation.y = BEAM.start;
   tower?.add(glass, halo, beam);
+  /** Turns the beam, and the light it throws, to where they are after `time`. */
+  const aim = () => {
+    const angle = (beam.rotation.y = BEAM.start + time * BEAM.turn);
+    const flat = Math.cos(BEAM.tip);
+    sweep.way.set(Math.cos(angle) * flat, -Math.sin(BEAM.tip), -Math.sin(angle) * flat);
+    if (!tower) return;
+    // The boot raises the lighthouse, and its light with it.
+    const { x, y, z } = tower.position;
+    sweep.lamp.set(x, y + BEAM.at * tower.scale.y, z, tower.scale.y);
+  };
 
   const ring = moving.get('ring');
   const arrow = moving.get('arrow');
   let time = 0;
+  aim();
   return {
     group,
     ground,
@@ -281,9 +262,8 @@ export function buildControlPlane(
     beat: lamp.beat,
     ambient: (seconds) => {
       lamp.ambient(seconds);
-      if (seconds === 0) return;
       time += seconds;
-      beam.rotation.y = BEAM.start + time * BEAM.turn;
+      aim();
       if (ring) ring.rotation.z = time * RING_TURN;
     },
     rest: () => {

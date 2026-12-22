@@ -26,6 +26,7 @@ import { islandKit, type Island } from './islands';
 import { buildLights } from './lights';
 import { buildSea } from './sea';
 import { buildShip, type Ship } from './ship';
+import { createSweep } from './sweep';
 
 import type { Crane } from './cranes';
 import type { Palette } from './palette';
@@ -103,22 +104,18 @@ const TALL = Math.max(CRANE.jib + 0.6, PART_FOOT + PARTS['kube-apiserver'].heigh
 
 export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): SceneObjects {
   const owned = new Set<{ dispose: () => void }>();
+  const sweep = createSweep(palette.beam);
   const own = <T extends { dispose: () => void }>(resource: T): T => {
     owned.add(resource);
+    // The lighthouse's beam lights everything solid in the harbor (#332). The sea adds it to its waves' shader.
+    if (resource instanceof MeshStandardMaterial && !resource.transparent)
+      resource.onBeforeCompile = (shader) => {
+        sweep.onLand(shader);
+      };
     return resource;
   };
   const shadows = tier === 'high';
   const scene = new Scene();
-
-  const standard = (color: string, options: { opacity?: number; roughness?: number } = {}) =>
-    own(
-      new MeshStandardMaterial({
-        color,
-        roughness: options.roughness ?? 0.85,
-        transparent: options.opacity !== undefined,
-        opacity: options.opacity ?? 1,
-      }),
-    );
 
   const material = {
     podFocus: own(new LineBasicMaterial({ color: palette.accent })),
@@ -131,8 +128,12 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
   };
 
   const outermost = Math.max(0, ...layout.nodes.map(({ position: [x, , z] }) => Math.hypot(x, z)));
-  const sea = buildSea(palette, outermost, own);
-  const floor = new Mesh(own(new CircleGeometry(720, 6)), standard(palette.ground, { roughness: 1 }));
+  const sea = buildSea(palette, outermost, sweep.onWater, own);
+  // Drawn with the same program as a selected part of the lighthouse, so that one is ready before the first click on it.
+  const floor = new Mesh(
+    own(new CircleGeometry(720, 6)),
+    own(new MeshStandardMaterial({ color: palette.ground, roughness: 1 })),
+  );
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = GROUND_Y;
   floor.receiveShadow = true;
@@ -195,7 +196,7 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
   }
 
   const { controlPlane } = layout;
-  const lighthouse = buildControlPlane(controlPlane, kit, palette, shadows, own);
+  const lighthouse = buildControlPlane(controlPlane, kit, palette, shadows, sweep, own);
   cluster.add(lighthouse.group, ...lighthouse.parts.values());
   frame(controlPlane.position, controlPlane.radius, false);
   const components = lighthouse.parts;
@@ -249,6 +250,7 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
       cluster.visible = !room;
       sea.group.visible = !room;
       floor.visible = room;
+      if (room) sweep.lamp.w = 0;
       // No sky in there: the floor fades into the scene's own color.
       fog.color.set(room ? palette.bg : palette.haze);
     },
@@ -269,6 +271,8 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
       containers.smoke.step(seconds);
       for (const island of islands.values()) island.ambient(seconds);
       lighthouse.ambient(seconds);
+      // A pod's room is out of the beam.
+      if (floor.visible) sweep.lamp.w = 0;
       flags.ambient(seconds);
       ship.ambient(seconds);
     },

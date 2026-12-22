@@ -23,7 +23,7 @@ import { TOKENS } from './palette';
 import { pickable } from './pick';
 
 import type { Palette } from './palette';
-import type { MeshStandardMaterial, Object3D, Fog } from 'three';
+import type { MeshStandardMaterial, Object3D, Fog, Vector4 } from 'three';
 
 /** A different color for every part, so a test can tell them apart. */
 const palette = Object.fromEntries(
@@ -227,6 +227,104 @@ describe('buildScene', () => {
       });
       expect(casting).toEqual([]);
     }
+  });
+
+  /** The beam's two sides, one mesh each. */
+  const sides = (objects: SceneObjects) =>
+    all(objects.scene.getObjectByName('beam') ?? objects.scene, (o): o is Mesh => o instanceof Mesh);
+
+  it('starts the beam narrow at the lamp and widens it outward, both ways and a little down (#332)', () => {
+    const objects = buildScene(layout, 'high', palette);
+    objects.scene.updateMatrixWorld(true);
+    const lamp = objects.scene.getObjectByName('beam')?.getWorldPosition(new Vector3()) ?? new Vector3();
+    const ends = sides(objects).map((side) => {
+      const position = side.geometry.getAttribute('position');
+      const points = Array.from({ length: position.count }, (_, i) =>
+        side.localToWorld(new Vector3().fromBufferAttribute(position, i)).sub(lamp),
+      );
+      const near = points.filter((point) => point.length() < 10);
+      const far = points.filter((point) => point.length() >= 10);
+      const middle = (of: Vector3[]) =>
+        of.reduce((sum, point) => sum.add(point), new Vector3()).divideScalar(of.length);
+      const width = (of: Vector3[]) => Math.max(...of.map((point) => point.distanceTo(middle(of))));
+      expect(width(near)).toBeLessThan(1);
+      expect(width(far)).toBeGreaterThan(5);
+      return middle(far);
+    });
+    expect(ends).toHaveLength(2);
+    const [one, other] = ends as [Vector3, Vector3];
+    for (const end of ends) expect(end.y).toBeLessThan(-8);
+    expect(one.x).toBeCloseTo(-other.x);
+    expect(one.z).toBeCloseTo(-other.z);
+  });
+
+  /** What three.js would compile for this material: its shader once ours has added to it. */
+  const compiled = (material: MeshStandardMaterial) => {
+    const shader = {
+      uniforms: {} as Record<string, { value: Vector3 & Vector4 }>,
+      vertexShader: '',
+      fragmentShader: 'void main() {\n#include <opaque_fragment>\n}',
+    };
+    material.onBeforeCompile(shader as never, undefined as never);
+    return shader;
+  };
+  const seaOf = (objects: SceneObjects) => standard(objects.water.children[1] as Mesh);
+
+  it('lights the sea, the islands, the containers, the flags, and the ship as the beam passes (#332)', () => {
+    const objects = buildScene(layout, 'high', palette);
+    const lit = all(
+      objects.scene,
+      (o): o is Mesh => o instanceof Mesh && (o.material as Material).type === 'MeshStandardMaterial',
+    ).filter((mesh) => !standard(mesh).transparent);
+    expect(lit.length).toBeGreaterThan(8);
+    for (const mesh of lit) expect(compiled(standard(mesh)).fragmentShader).toContain('sweepLamp');
+    // A phase the game brings later, too.
+    expect(compiled(objects.podMaterial('CrashLoopBackOff', false)).fragmentShader).toContain('sweepLamp');
+  });
+
+  it("keeps its light out of a pod's room, and gives it back after (#332)", () => {
+    const objects = buildScene(layout, 'high', palette);
+    const lamp = compiled(standard(objects.floor)).uniforms.sweepLamp?.value;
+    expect(lamp?.w).toBe(1);
+    objects.inside(true);
+    expect(lamp?.w).toBe(0);
+    objects.ambient(1);
+    expect(lamp?.w).toBe(0);
+    objects.inside(false);
+    objects.ambient(0);
+    expect(lamp?.w).toBe(1);
+  });
+
+  it('lights where the beam points, and only as much as the lighthouse stands (#332)', () => {
+    const objects = buildScene(layout, 'high', palette);
+    const { sweepLamp: from, sweepWay: way } = compiled(seaOf(objects)).uniforms;
+    const beam = objects.scene.getObjectByName('beam');
+    const pointing = () => {
+      objects.scene.updateMatrixWorld(true);
+      const [side] = sides(objects);
+      const position = side?.geometry.getAttribute('position');
+      const end = new Vector3();
+      for (let i = 0; i < (position?.count ?? 0); i++)
+        end.add(new Vector3().fromBufferAttribute(position as never, i));
+      return side?.localToWorld(end.normalize()).sub(beam?.getWorldPosition(new Vector3()) ?? end);
+    };
+    for (const seconds of [0, 1, 4]) {
+      objects.ambient(seconds);
+      // Either side: the light goes both ways.
+      const to = pointing();
+      expect(Math.abs((to?.x ?? 0) * (way?.value.x ?? 0) + (to?.z ?? 0) * (way?.value.z ?? 0))).toBeCloseTo(
+        Math.hypot(to?.x ?? 0, to?.z ?? 0) ** 2,
+      );
+      expect(way?.value.y).toBeCloseTo(to?.y ?? 0);
+    }
+    const lamp = beam?.getWorldPosition(new Vector3());
+    expect(from?.value.x).toBeCloseTo(lamp?.x ?? 0);
+    expect(from?.value.y).toBeCloseTo(lamp?.y ?? 0);
+    expect(from?.value.w).toBe(1);
+    // The boot raises the lighthouse from nothing.
+    objects.components.get('kube-apiserver-control-plane')?.scale.setScalar(0);
+    objects.ambient(0);
+    expect(from?.value.w).toBe(0);
   });
 
   it("spins the scheduler's arrow once around, and back where it pointed (#309)", () => {

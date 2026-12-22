@@ -188,6 +188,9 @@ export function connectScene(
     let found = made.get(key);
     if (found) return found;
     found = base.clone();
+    // A copy leaves this out, and with it the lighthouse's light (#332).
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- the same function, so no new program is made
+    found.onBeforeCompile = base.onBeforeCompile;
     if (
       look !== undefined &&
       part === 'edge' &&

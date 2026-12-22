@@ -11,6 +11,7 @@ import {
 } from 'three';
 
 import type { Palette } from './palette';
+import type { Sweep } from './sweep';
 
 /** The sea and the sky at dusk (stage-8 #307), as the concept draws them. The waves move in the shader. */
 
@@ -52,6 +53,8 @@ export interface Sea {
 export function buildSea(
   palette: SeaPalette,
   reach: number,
+  /** Adds the lighthouse's light to the water's shader (#332). */
+  light: Sweep['onWater'],
   own: <T extends { dispose: () => void }>(resource: T) => T,
 ): Sea {
   const group = new Group();
@@ -112,6 +115,7 @@ export function buildSea(
     new MeshStandardMaterial({ color: palette.sea, roughness: 0.3, metalness: 0.3, flatShading: true }),
   );
   water.onBeforeCompile = (shader) => {
+    light(shader);
     shader.uniforms.tide = tide;
     shader.vertexShader = `uniform float tide;\n${shader.vertexShader.replace('#include <begin_vertex>', WAVES)}`;
   };

@@ -1,5 +1,5 @@
 import { Color, Raycaster, Vector3 } from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { TOKENS, type Palette } from './palette';
 import { buildSea } from './sea';
@@ -9,7 +9,8 @@ import type { Mesh, MeshStandardMaterial } from 'three';
 const palette = Object.fromEntries(
   Object.keys(TOKENS).map((key, i) => [key, `#${(0x100000 + i * 0x010305).toString(16)}`]),
 ) as Palette;
-const sea = (reach = 100) => buildSea(palette, reach, (resource) => resource);
+const light = vi.fn();
+const sea = (reach = 100) => buildSea(palette, reach, light, (resource) => resource);
 const parts = (reach?: number) => {
   const { group } = sea(reach);
   return { sky: group.children[0] as Mesh, water: group.children[1] as Mesh };
@@ -46,6 +47,8 @@ describe('buildSea', () => {
     expect(shader.vertexShader).toContain('uniform float tide;');
     expect(shader.vertexShader).not.toContain('#include <begin_vertex>');
     expect(shader.uniforms.tide?.value).toBe(0);
+    // The lighthouse's light, which the water's shader adds (#332).
+    expect(light).toHaveBeenCalledExactlyOnceWith(shader);
     flow(2);
     expect(shader.uniforms.tide?.value).toBeCloseTo(2.2);
   });
