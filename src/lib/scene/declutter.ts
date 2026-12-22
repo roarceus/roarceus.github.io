@@ -4,7 +4,7 @@
  * a spot that would overlap a label already placed, cover a reserved area (the crumbs, the legend,
  * the open list), or leave the scene box is skipped, and a label with no spot left is dropped. A kept label
  * (the selection, the focus) is pulled back inside the box and below any overlay or earlier kept label
- * instead; it drops only when it is behind the camera.
+ * instead, or above it with no room below; it drops only when it is behind the camera.
  */
 
 export interface Spot {
@@ -47,27 +47,26 @@ const clamp = (value: number, min: number, max: number) => Math.min(Math.max(val
 
 /**
  * A kept label pulled inside the box, then below whatever it landed on: an overlay (the crumbs, the
- * open list) or a kept label placed before it. Each move goes further down, so this ends.
+ * open list) or a kept label placed before it. With no room down to the edge (a phone's buttons), above it.
  */
 function keepInside(wanted: Rect, box: { width: number; height: number }, taken: readonly Rect[]): Rect {
-  const inside = (rect: Rect): Rect => ({
-    ...rect,
-    left: clamp(rect.left, MARGIN, box.width - MARGIN - rect.width),
-    top: clamp(rect.top, MARGIN, box.height - MARGIN - rect.height),
-  });
-  let rect = inside(wanted);
-  // One move per obstacle at most.
-  let moves = taken.length;
-  while (moves > 0) {
-    moves -= 1;
-    const under = taken.find((area) => overlaps(rect, area, 0));
-    if (!under) break;
-    const below = inside({ ...rect, top: under.top + under.height + GAP });
-    // Pinned to the bottom edge already: stay rather than loop.
-    if (below.top <= rect.top) break;
-    rect = below;
-  }
-  return rect;
+  const start = {
+    ...wanted,
+    left: clamp(wanted.left, MARGIN, box.width - MARGIN - wanted.width),
+    top: clamp(wanted.top, MARGIN, box.height - MARGIN - wanted.height),
+  };
+  const clear = (down: boolean): Rect | undefined => {
+    let rect = start;
+    // Each move goes further the same way, so this ends.
+    for (;;) {
+      const under = taken.find((area) => overlaps(rect, area, 0));
+      if (!under) return rect;
+      const top = down ? under.top + under.height + GAP : under.top - rect.height - GAP;
+      if (top < MARGIN || top > box.height - MARGIN - rect.height) return undefined;
+      rect = { ...rect, top };
+    }
+  };
+  return clear(true) ?? clear(false) ?? start;
 }
 
 /** Where each shown label's top left goes, in rank order; a dropped label has no entry. */

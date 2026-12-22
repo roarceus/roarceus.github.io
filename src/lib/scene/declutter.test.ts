@@ -111,4 +111,22 @@ describe('declutter', () => {
     const placed = declutter([label('selected', 0, 390, 5, { keep: true })], box, reserved);
     expect(placed.get('selected')).toEqual({ left: 356, top: 42 });
   });
+
+  it('moves a kept label above a reserved area with no room below it', () => {
+    // A phone's row of buttons over its bottom edge, and the crumbs right over them.
+    const buttons = { left: 0, top: box.height - 40, width: 400, height: 36 };
+    const crumbs = { left: 0, top: box.height - 70, width: 400, height: 28 };
+    const selected = label('selected', 0, 100, box.height - 10, { keep: true });
+    const { height } = selected;
+    expect(declutter([selected], box, [buttons]).get('selected')?.top).toBe(buttons.top - height - 2);
+    expect(declutter([selected], box, [buttons, crumbs]).get('selected')?.top).toBe(crumbs.top - height - 2);
+  });
+
+  it('keeps a kept label in the box when nothing in it is free', () => {
+    const all = { left: 0, top: 0, width: box.width, height: box.height };
+    expect(declutter([label('selected', 0, 100, 100, { keep: true })], box, [all]).get('selected')).toEqual({
+      left: 80,
+      top: 90,
+    });
+  });
 });

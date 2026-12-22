@@ -280,6 +280,44 @@ test.describe('3D scene loader @dashboard', () => {
     });
   }
 
+  for (const [width, height] of [
+    [320, 568],
+    [375, 667],
+    [375, 812],
+    [812, 375],
+  ] as const) {
+    test(`keeps a selected name clear of the buttons at ${String(width)}x${String(height)}`, async ({
+      page,
+    }) => {
+      await drawn(page, { width, height });
+      for (const key of ['node:northeastern', 'node:mastercontrol', 'pod:asktrace']) {
+        await page
+          .locator(`[role="toolbar"][aria-label="Scene objects"] [data-object="${key}"]`)
+          .evaluate((row: HTMLElement) => {
+            row.click();
+          });
+        await expect(details(page)).toBeVisible();
+        await details(page).getByRole('button', { name: 'Close' }).click();
+        await still(page);
+        const name = await page.locator(`[data-label="${key}"]`).boundingBox();
+        if (!name) throw new Error('no name');
+        for (const button of ['Take the helm', 'Pause motion', 'Step inside asktrace']) {
+          const box = await page
+            .getByRole('button', { name: button, exact: true })
+            .boundingBox({ timeout: 500 })
+            .catch(() => null);
+          if (!box) continue;
+          const clear =
+            name.x >= box.x + box.width ||
+            box.x >= name.x + name.width ||
+            name.y >= box.y + box.height ||
+            box.y >= name.y + name.height;
+          expect(clear, `${key} and ${button}`).toBe(true);
+        }
+      }
+    });
+  }
+
   test('tours the islands on a phone: closing the details keeps the ship and the view there', async ({
     page,
   }) => {
