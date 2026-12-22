@@ -106,8 +106,8 @@ const OVER_SHIP = 6.6;
  * Motion (#150, the concept's): a new selection glides the camera to its object, and clearing it glides
  * home (a drag takes over). The visitor's ship sails along to the selected island (#310). Commands send packets
  * from it along their real Kubernetes route, and every kubelet heartbeats in turn, which lights its hut. The sea
- * and the heartbeats never rest, so while only they move the loop draws at most 30 times a second (ADR 0014, rule 9); under reduced motion nothing moves, and state lands
- * at once. Shadows are drawn again only when something that casts one moved (#307).
+ * and the heartbeats never rest, so while only they move the loop draws at most 30 times a second (ADR 0014,
+ * rule 9); under reduced motion nothing moves, and state lands at once. Shadows are drawn again only when something that casts one moved (#307).
  *
  * Phones (ADR 0008): lighter graphics, and the upright arrangement on an upright screen, so turning the phone
  * rebuilds the scene.

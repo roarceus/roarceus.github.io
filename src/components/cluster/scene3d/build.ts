@@ -34,8 +34,8 @@ import type { MeshBasicMaterial, Texture, BufferGeometry } from 'three';
 /**
  * Builds the static cluster from the shared layout: the sea and the sky (`sea.ts`), the islands
  * (`islands.ts`) with their cranes (`cranes.ts`), the pods (`containers.ts`), the lighthouse island with the
- * control plane's parts (`control-plane.ts`), the gold flags (`flags.ts`), and the visitor's ship (`ship.ts`). Geometries and materials are shared
- * between objects of one kind, and every one of them is freed by `dispose`.
+ * control plane's parts (`control-plane.ts`), the gold flags (`flags.ts`), and the visitor's ship (`ship.ts`).
+ * Geometries and materials are shared between objects of one kind, and every one of them is freed by `dispose`.
  */
 
 type Tier = 'high' | 'low';

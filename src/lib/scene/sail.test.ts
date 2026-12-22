@@ -163,6 +163,19 @@ describe.each(LAYOUTS)('the ship under way, %s', (_, layout) => {
     }
   });
 
+  it.each(ports(layout).map((port) => [port ?? HOME, port] as const))(
+    'stays put when it is sent from %s and back before it moves',
+    (_name, port) => {
+      const sailor = createSailor(layout);
+      sailor.go(port, true);
+      const [at, heading] = [sailor.at(), sailor.heading()];
+      sailor.go(port === undefined ? 'northeastern' : undefined);
+      sailor.go(port);
+      expect(sailor.step(FRAME, false)).toBe(false);
+      expect([sailor.at(), sailor.heading()]).toEqual([at, heading]);
+    },
+  );
+
   it('starts at its berth, with its bow toward the lighthouse', () => {
     const sailor = createSailor(layout);
     const [x, , z] = layout.ship;

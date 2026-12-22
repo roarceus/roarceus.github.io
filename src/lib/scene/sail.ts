@@ -198,6 +198,9 @@ export function createSailor(layout: SceneLayout): Sailor {
       if (next !== port) {
         port = next;
         const to = (next === undefined ? undefined : layout.docks[next]) ?? layout.ship;
+        // Sent away and back before it moved: it's there.
+        trip = undefined;
+        if (at[0] === to[0] && at[2] === to[2]) return;
         const path = sailPath(at, to, rounds);
         const length = sailLength(path);
         const arrives = along(path, length).heading;
