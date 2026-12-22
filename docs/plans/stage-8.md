@@ -522,12 +522,15 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 - `sail.ts` pushes a straight line out of every round (island, lighthouse, pier end, barge) and smooths it. A line through
   the middle of something could end up half on each side, so it also tries one bent left and one bent right, and keeps
   the shortest that crosses nothing. The tests sail all 42 trips in both arrangements from every earlier port.
+- A trip undone while the ship still slides off its pier goes straight back, and a short trip turns evenly from how the
+  ship lay to how it will lie: following such a path swung the bow up to 31 degrees a frame. The ship also keeps off
+  the raft, for when a planned project puts one behind the lighthouse.
 - `ship.ts` draws the hull by hand (no three.js curves), and its wake as one instanced mesh whose patches fade by
   themselves, as the smoke does (`fading`). `lights.ts` draws all the strings in two draws.
 - Scene3D's `steer` sends the ship on a new selection, on stepping in or out of a pod, and when clones move. A rebuilt
   scene (a turned phone, 900px) puts it at the right dock at once; any other resize lets it sail on.
 - `viewBottom` is gone: requests no longer leave from the bottom of the view.
-- The scene grew from 176906 to 179977 bytes, after one shared `shining` replaced six copies of the glow's material.
+- The scene grew from 176906 to 179989 bytes, after one shared `shining` replaced six copies of the glow's material.
   Its budget is 180000, not the measured size plus 1 KB: past 180000 we decide first. Draw calls at home are 79 and
   triangles 44,761 (limits 140 and 80,000).
 - At 320px there's no room for the `you` label beside the lighthouse's name, so it stays hidden. At 812x375 the chips
