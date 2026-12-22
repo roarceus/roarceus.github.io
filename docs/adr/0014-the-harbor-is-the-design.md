@@ -55,6 +55,8 @@ These rules carry over from ADR 0007 or replace its exceptions:
     left, front right, then back right. Each place keeps the concept's pier. On wide screens the
     barges moved to the islands' outer sides, and the right islands' cranes are mirrored, so each crane reaches its
     barge (#308).
+12. **Visitors can steer the ship** (added 2026-12-21, #329). In the concept it only sails by itself. It stays an extra:
+    it starts with a button or a click on the ship, nothing needs it, and its code loads only then.
 
 ## Alternatives considered
 
@@ -62,7 +64,7 @@ These rules carry over from ADR 0007 or replace its exceptions:
 - **A cluster-first scene without the harbor, or a blend of both:** I tried mockups of each. The harbor was the one I
   wanted to click on.
 - **A world you drive around in, like bruno-simon.com:** fun, but a recruiter would have to learn to drive before
-  reading anything. A drivable ship may come with Missions.
+  reading anything. The ship can be steered since #329, but nothing depends on it.
 - **Build it behind a flag and switch once:** both scenes would ship to every visitor until then (design §3).
 
 ## Consequences

@@ -131,3 +131,26 @@ describe('buildShip (#310)', () => {
     expect(ship.group.position.toArray()).toEqual(layout.ship);
   });
 });
+
+describe('steered by hand (#329)', () => {
+  it('is drawn where it is put, with foam behind it only while it moves', () => {
+    const { ship } = build();
+    ship.put({ at: [3, 0, 30], heading: 1 }, () => undefined);
+    expect(ship.step(100, false)).toBe(true);
+    expect(ship.group.position.toArray()).toEqual([3, 0, 30]);
+    expect(ship.group.rotation.y).toBe(1);
+    expect(ship.wake.visible).toBe(true);
+    // Not put anywhere again: only the foam is left, and it fades.
+    for (let i = 0; i < 20; i++) ship.step(100, false);
+    expect(ship.wake.visible).toBe(false);
+    expect(ship.step(100, false)).toBe(false);
+  });
+
+  it('leaves no foam under reduced motion', () => {
+    const { ship } = build();
+    ship.put({ at: [3, 0, 30], heading: 1 }, () => undefined);
+    ship.step(100, true);
+    expect(ship.at()).toEqual([3, 0, 30]);
+    expect(ship.wake.visible).toBe(false);
+  });
+});

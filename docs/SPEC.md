@@ -194,7 +194,7 @@ Mobile is a first-class target, not an afterthought. Build mobile-first and scal
     ([ADR 0014](adr/0014-the-harbor-is-the-design.md)): the details on the right (372px wide, 420px from 1800px),
     and the terminal along the bottom (the prompt, ten buttons, and a 124px output). The buttons show names only,
     with the command as a tooltip; the three that act (`Step inside a pod`, `Break something`, `Self-heal`) are
-    outlined. The legend, `Pause motion`, and `Show details` sit just above the terminal. The details and the output
+    outlined. The legend, `Take the helm`, `Pause motion`, and `Show details` sit just above the terminal. The details and the output
     start folded, each with a pair of buttons (`Show details` and `Hide`, `Show terminal` and `Hide terminal`).
     A run with a view opens the details; a typed run, a game command, or one that only prints text opens the
     output. `Hide` keeps the selection. The cluster centers in what the open cards leave free. Nothing scrolls,
@@ -353,8 +353,15 @@ view in the panel, and a real command.
   cordoned island only has a dim light on a post.
 - **`kubectl`** = the visitor's orange ship (#310), named `you` while nothing is selected and no skill filter is on. It
   lies in front of the lighthouse and sails to the selected island, or to the island of the pod you're inside. A request leaves from
-  it as a glowing light, goes to the lighthouse and on, and its reply lands on the ship wherever that is by then. The
-  ship isn't clickable. Strings of lights join the lighthouse to each live island.
+  it as a glowing light, goes to the lighthouse and on, and its reply lands on the ship wherever that is by then. Strings
+  of lights join the lighthouse to each live island.
+- **Taking the helm (#329):** `Take the helm`, or a click on the ship, lets the visitor steer it: W, A, S, and D, the arrow
+  keys, or a mouse button or finger held where it should go. Directions are the screen's, and the camera follows without
+  turning; the wheel and a pinch still zoom, and a quick click or tap still selects. The ship slides along shores, piers,
+  and barges and stays in the harbor. Near a pier, `Dock [E]` (`Dock` on touch screens) parks it, and only then is the
+  island selected. `Leave the helm` or Esc ends it, and so does anything that selects. The keys never steer while the
+  prompt or another field has focus. With reduced or paused motion the ship still moves while steered, with no wake and
+  no gliding camera. Nothing needs it: every island is still a click or a command away. Not on the flat map or in a pod.
 - **Pods** = projects, drawn as containers in their status color, scheduled on the node where they were built. Pod
   status mirrors project status. Each live island has a crane that carries them in and out; a failing one smokes.
   Only planned projects (none today) and replicas a full node can't hold have no node: they wait as Pending pods ("unscheduled"), a replica on
@@ -777,6 +784,8 @@ effects (off by default).
 
 ## Changelog
 
+- **2026-12-21** (Stage 8, #329): visitors can steer the ship and dock it. Changed section 4's buttons and the ship in
+  section 7.
 - **2026-12-20** (Stage 8 Task 7, #309): the control plane is the lighthouse island, certificates and awards are gold
   flags, and the island is the `control-plane` node. Changed the mapping in section 7.
 - **2026-12-16** (Stage 8 Task 2, #304): the scene fills the desk screen, and the details and the terminal output

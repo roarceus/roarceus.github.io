@@ -10,6 +10,8 @@ export interface Measured {
   sceneBytes: number;
   /** The pod room's chunk (#191), which the scene loads on a step inside, beyond the scene's own code. */
   roomBytes: number;
+  /** The ship's steering (#329), which taking the helm loads, beyond the scene's own code. */
+  helmBytes: number;
   /** The game commands' chunk (Stage 6), which the first game verb loads, beyond startup. */
   gameBytes: number;
   /** Startup scripts per production page, keyed by its path in `dist/`. */
@@ -103,6 +105,11 @@ export function checkBudgets(measured: Measured, budgets: Budgets): string[] {
   else if (measured.roomBytes > budgets.roomBytes)
     problems.push(
       `3D room chunk is ${String(measured.roomBytes)} bytes gzipped, over the ${String(budgets.roomBytes)} budget`,
+    );
+  if (measured.helmBytes === 0) problems.push('the helm chunk was not found in the dashboard build');
+  else if (measured.helmBytes > budgets.helmBytes)
+    problems.push(
+      `helm chunk is ${String(measured.helmBytes)} bytes gzipped, over the ${String(budgets.helmBytes)} budget`,
     );
   if (measured.gameBytes === 0) problems.push('the game chunk was not found in the dashboard build');
   else if (measured.gameBytes > budgets.gameBytes)

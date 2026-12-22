@@ -134,6 +134,8 @@ const FOCUS: Partial<Record<string, number>> = { node: 49, certificate: 32 };
 const FOCUS_OBJECT = 39;
 /** On an upright phone even a pod is seen from this far, so its whole node fits the narrow screen. */
 const FOCUS_UPRIGHT = 53;
+export const focusDistance = (kind: string, arrangement: Arrangement): number =>
+  arrangement === 'upright' ? FOCUS_UPRIGHT : (FOCUS[kind] ?? FOCUS_OBJECT);
 /** The camera ends at least this share of the distance above the object. */
 const LEAST_RISE = 0.35;
 
@@ -149,8 +151,7 @@ export function focusView(
   arrangement: Arrangement = 'wide',
   share = 1,
 ): View {
-  const distance = arrangement === 'upright' ? FOCUS_UPRIGHT : (FOCUS[kind] ?? FOCUS_OBJECT);
-  return lookFrom(position, target, object, distance / share);
+  return lookFrom(position, target, object, focusDistance(kind, arrangement) / share);
 }
 
 /** Looking at `object` from `distance` away, along the camera's current angle, and never from too low. */

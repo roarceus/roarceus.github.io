@@ -60,7 +60,7 @@ function layer(height: number, share: number): BufferGeometry {
   return new BufferGeometry().setAttribute('position', new Float32BufferAttribute(points, 3));
 }
 
-export interface Ship extends Pick<Sailor, 'go' | 'at'> {
+export interface Ship extends Pick<Sailor, 'go' | 'at' | 'heading' | 'put'> {
   /** The ship, at its place on the water, and the foam behind it. */
   group: Group;
   wake: InstancedMesh;
@@ -154,6 +154,8 @@ export function buildShip(
     group,
     wake,
     at: sailor.at,
+    heading: sailor.heading,
+    put: sailor.put,
     go: (port, atOnce = false) => {
       sailor.go(port, atOnce);
       if (!atOnce) return;

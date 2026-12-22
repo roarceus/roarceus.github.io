@@ -57,6 +57,15 @@ function click(surface: EventTarget, from: [number, number], to = from) {
   surface.dispatchEvent(pointer('pointerup', ...to));
 }
 
+describe('pickable', () => {
+  it("has the visitor's ship when the scene has one (#329)", () => {
+    const none = { nodes: new Map(), components: new Map(), pods: new Map(), markers: new Map() };
+    const ship = { group: new Group() };
+    expect([...pickable({ ...none, ship })]).toEqual([[ship.group, 'ship']]);
+    expect(pickable(none).size).toBe(0);
+  });
+});
+
 describe('startPicking', () => {
   it('picks from the objects that show now: inside a pod, only the room', () => {
     const { surface, onPick, targets, pod } = setup();

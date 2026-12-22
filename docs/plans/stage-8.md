@@ -540,7 +540,7 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 
 ### Between Tasks 8 and 9: take the helm (#329)
 
-**Status:** in progress since 2026-12-21. The design is in issue #329: visitors steer the ship themselves.
+**Status:** built 2026-12-21, PR open. The design is in issue #329: visitors steer the ship themselves.
 
 **Decided with the go (2026-12-21):**
 
@@ -555,12 +555,22 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 **Files:** create `src/lib/scene/helm.ts`, `scene3d/helm.ts` (a lazy chunk), `scene3d/HelmButtons.tsx`, and their
 tests; modify `sail.ts`, `ship.ts`, `Scene3D.tsx`, `pick.ts`, `types.ts`, the budgets, SPEC, and ADR 0014.
 
-- [ ] **Step 1: failing tests for the steering math:** speed and heading, sliding, the harbor's edge, the dock in
+- [x] **Step 1: failing tests for the steering math:** speed and heading, sliding, the harbor's edge, the dock in
       reach, and seeded random runs in both arrangements that check the hull on every frame.
-- [ ] **Step 2: sailing from any spot:** each random run ends with a dock at every island, and the hull touches nothing.
-- [ ] **Step 3: the lazy chunk, the buttons, and the scene,** with component tests for focus and keys.
-- [ ] **Step 4: budgets** from measured sizes: `helmBytes`, and `sceneBytes` (ask above 182000).
-- [ ] **Step 5: e2e** by keyboard, mouse, and touch, then the docs, `pnpm check`, and the PR.
+- [x] **Step 2: sailing from any spot:** each random run ends with a dock at every island, and the hull touches nothing.
+- [x] **Step 3: the lazy chunk, the buttons, and the scene,** with component tests for focus and keys.
+- [x] **Step 4: budgets** from measured sizes: `helmBytes`, and `sceneBytes` (ask above 182000).
+- [x] **Step 5: e2e** by keyboard, mouse, and touch, then the docs, `pnpm check`, and the PR.
+
+**Done differently, and learned:**
+
+- The ship's own way around (`sailPath`, #310) only works from a dock or the berth: from odd spots it got stuck or
+  touched a pier. From the helm it searches over places and headings instead (A*, usually 10 to 50 ms, once per trip).
+  Where there's no room to turn it first backs out the way it came in.
+- The hull is checked exactly (separating axes). Points sampled along it let a pier's corner slip between two of them.
+- Wide random runs found what the first ones didn't: one trip in thousands grazed a pier between two samples. Before
+  changing the steering or the harbor, run more seeds than the committed two: `HELM_SEEDS=30`.
+- `Dock [E]` has its island as hidden text in the button, not as an `aria-label`: axe wants the visible words in the name.
 
 ### Task 9: Inside a container (#311)
 

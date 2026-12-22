@@ -10,7 +10,6 @@ import {
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-import { focusRing } from '@/components/ui/recipes';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { advanceBoot, BOOT_DONE, shouldBoot, watchLines } from '@/lib/scene/boot';
 import { cloneSlots, stacks, waitingOn, type ClonePlaces } from '@/lib/scene/clones';
@@ -36,7 +35,7 @@ import { $boot, bootSeen, skipBoot, startBoot } from '@/lib/state/boot';
 import { readRunParam } from '@/lib/state/deep-link';
 import { $game, $gameRoute, $liveSnapshot } from '@/lib/state/game';
 import { $motionPaused, $reducedMotion } from '@/lib/state/motion';
-import { $panel, $panelOpen, keepsCamera } from '@/lib/state/panel';
+import { $panel, $panelOpen, closePanel, keepsCamera } from '@/lib/state/panel';
 import { $lastRun, runCommand } from '@/lib/state/run';
 import { $homeView, $insidePod, $sceneFilter } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
@@ -45,8 +44,18 @@ import { $snapshot } from '@/lib/state/snapshot-loader';
 import { connectScene } from './adapter';
 import { riseScene } from './boot';
 import { buildScene, pickTier } from './build';
-import { cameraLimits, focusView, homeView, phoneHome, roomViews, setLens, shiftView } from './camera';
+import {
+  cameraLimits,
+  focusDistance,
+  focusView,
+  homeView,
+  phoneHome,
+  roomViews,
+  setLens,
+  shiftView,
+} from './camera';
 import { countsFrame, sharpness, watchFps } from './fps';
+import { HelmButtons } from './HelmButtons';
 import { Labels, type LabelsHandle } from './Labels';
 import { startLoop, type Motion } from './loop';
 import { GLIDE_MS, glideCamera, type View } from './motion';
@@ -63,8 +72,10 @@ import {
   startPicking,
   targetBox,
 } from './pick';
+import { SCENE_BUTTON } from './scene-button';
 import { sceneScreen, watchScreen } from './screen';
 
+import type { Helm } from './helm';
 import type * as Interior from './room';
 import type { Room } from './room';
 import type { SceneFit, SceneProps } from './types';
@@ -109,6 +120,9 @@ const OVER_SHIP = 6.6;
  * and the heartbeats never rest, so while only they move the loop draws at most 30 times a second (ADR 0014,
  * rule 9); under reduced motion nothing moves, and state lands at once. Shadows are drawn again only when something that casts one moved (#307).
  *
+ * The helm (#329): the visitor takes it with a button or a click on the ship, and steers until they leave it or select
+ * something. Its code loads then (`helm.ts`).
+ *
  * Phones (ADR 0008): lighter graphics, and the upright arrangement on an upright screen, so turning the phone
  * rebuilds the scene.
  *
@@ -116,24 +130,13 @@ const OVER_SHIP = 6.6;
  * camera looks at is in the middle of what they leave free, and the home view fits the cluster in there.
  */
 
-/**
- * The scene's 36px buttons. Not the `button()` recipe, whose `relative` would win over `absolute`. The hit area
- * grows to 44px, as the recipe's does.
- */
-const BUTTON = [
-  'absolute z-dock inline-flex min-h-9 min-w-11 cursor-pointer items-center',
-  'rounded-md border border-border-strong bg-(--card) px-3 font-sans text-[0.8125rem] text-text',
-  "hover:border-accent-soft hover:text-accent-soft after:absolute after:inset-x-0 after:-inset-y-1.25 after:content-['']",
-  focusRing,
-].join(' ');
-
 /** At the bottom right, above the desk's terminal card (`--dock`) and left of `Show details` while that shows. */
-const SKIP_BUTTON = `${BUTTON} right-3.5 bottom-[calc(var(--dock,0px)+0.75rem)] desk:right-6 desk:in-[main:has([data-show-details]:not([hidden]))]:right-37`;
+const CORNER = `absolute z-dock right-3.5 bottom-[calc(var(--dock,0px)+0.75rem)] desk:right-6 desk:in-[main:has([data-show-details]:not([hidden]))]:right-37`;
 
 type RoomModule = typeof Interior;
 
 /** The open object list and our buttons: the labels stay off them, as they do off the crumbs and legend. */
-const OVERLAYS = '[role="toolbar"], [data-step-inside], [data-pause]';
+const OVERLAYS = '[role="toolbar"], [data-step-inside], [data-helm]';
 /**
  * What floats over the scene from outside it: on desk the header (#305), the details, and the terminal; on phones
  * the details are a window, and the rest isn't over it.
@@ -159,6 +162,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
   const invalidateRef = useRef<() => void>(undefined);
   const labelsRef = useRef<LabelsHandle>(null);
   const topRef = useRef<HTMLDivElement>(null);
+  /** The visitor steers the ship (#329), and the island whose dock is in reach. */
+  const [steering, setSteering] = useState(false);
+  const [dock, setDock] = useState<string>();
+  const helmRef = useRef<{ toggle: () => void; dock: () => void }>(undefined);
   /** Step inside pressed from the keyboard: once the room's list is in, focus goes to it. */
   const focusRoomRef = useRef(false);
   const boot = useStore($boot);
@@ -377,6 +384,12 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       /** A crane works, or a pod hops or rises. */
       let working = false;
       let sailing = false;
+      /** The ship's steering, while the visitor has the helm (#329). */
+      let helm: Helm | undefined;
+      /** It moves the ship or the camera. */
+      let steered = false;
+      /** The visitor left the ship where it is: it stays there until something is selected. */
+      let adrift = false;
       let sailFrame: number | undefined;
       /** Moves the ship and its wake on; true while either moves. */
       const sail = (now: number): boolean => {
@@ -427,6 +440,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         sharp.scale();
       const draw = (now: number, _hidden: boolean, idle: boolean): Motion => {
         refit();
+        steered = helm?.step(now) ?? false;
         // Before the packets: a reply follows it.
         sailing = sail(now);
         const gliding = clock.step(now);
@@ -453,7 +467,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         }
         if (!turning) roomFrame = undefined;
         motion =
-          gliding || working || settling || growing || sailing
+          gliding || working || settling || growing || sailing || steered
             ? 'moving'
             : drifting || turning
               ? 'ambient'
@@ -664,7 +678,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       // Esc and `cluster-info` bring the camera home, refitted if it's already there with other cards open.
       // Inside a pod the room keeps the camera (#293).
       const stopHome = $homeView.listen(() => {
-        if (inside === undefined) goHome();
+        if (inside !== undefined) return;
+        leaveHelm();
+        goHome();
       });
       /** A pod's place, wherever a crane has it now. */
       const podPlace = (slug: string) => {
@@ -702,12 +718,65 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       /** Sends the ship to the selection's island, or the pod's we're inside, or home to its berth (#310). */
       const steer = (atOnce = false) => {
         const now = atOnce || $reducedMotion.get();
+        adrift = false;
         objects.ship.go(portOf(shown, $selection.get(), $insidePod.get()), now);
         // Until the next frame says whether it moves.
         sailing ||= !now;
         loop.invalidate();
       };
+      /** Its code is loading: whatever ends steering ends this too. */
+      let boarding = false;
+      const leaveHelm = () => {
+        boarding = false;
+        helm?.stop();
+        helm = undefined;
+        steered = false;
+        setSteering(false);
+        setDock(undefined);
+      };
+      const takeHelm = () => {
+        if (helm || boarding || inside !== undefined) return;
+        boarding = true;
+        import('./helm')
+          .then(({ startHelm }) => {
+            if (!boarding || !live) return;
+            boarding = false;
+            stopGlide();
+            due = late = undefined;
+            atHome = false;
+            adrift = true;
+            helm = startHelm({
+              canvas,
+              camera,
+              controls,
+              layout,
+              ship: objects.ship,
+              distance: focusDistance('node', arrangement),
+              reduced: () => $reducedMotion.get(),
+              dock: setDock,
+              docked: (name) => {
+                leaveHelm();
+                const command = objectCommand(`node:${name}`);
+                if (command !== undefined) void runCommand(command, 'link');
+              },
+              leave: leaveHelm,
+              wake: () => {
+                loop.invalidate();
+              },
+            });
+            setSteering(true);
+            // The phone's window would cover the buttons.
+            if (phone) closePanel();
+          })
+          // Offline, or after a deploy: the ship stays where it is.
+          .catch(() => {
+            boarding = false;
+          });
+      };
       const stopFollow = $selection.listen((value) => {
+        // A command that selects nothing leaves the helm, the ship, and the camera to the visitor.
+        if (value) leaveHelm();
+        else if (helm) return;
         follow(value);
         steer();
       });
@@ -878,6 +947,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         loop.invalidate();
       };
       const stopInside = $insidePod.listen((slug) => {
+        leaveHelm();
         steer();
         if (slug === inside) return;
         if (slug !== undefined) {
@@ -901,6 +971,12 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             dragging = false;
             resumeGlide?.();
             catchUp();
+            // Letting go after steering (#329), which is no click.
+            if (helm?.holding()) return;
+            if (key === 'ship') {
+              takeHelm();
+              return;
+            }
             // A second click on a pod steps inside it (the concept's double click), as its Step inside does.
             const double = isDouble(key, when, at, count);
             const pod = double?.startsWith('pod:') ? double.slice('pod:'.length) : undefined;
@@ -1020,7 +1096,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         shown = next;
         anchors = labelSpots(next);
         // The selected one may be a clone that a crane just took to another island.
-        steer(rebuilding);
+        if (!adrift) steer(rebuilding);
         setScene({ layout: next, phone });
         if (inside === undefined) setObjects(sceneObjects(next));
         loop.invalidate();
@@ -1042,15 +1118,24 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       invalidateRef.current = () => {
         loop.invalidate();
       };
+      helmRef.current = {
+        toggle: () => {
+          if (helm) leaveHelm();
+          else takeHelm();
+        },
+        dock: () => helm?.dock(),
+      };
       setObjects(sceneObjects(shown));
       setScene({ layout: shown, phone });
       if (hook) {
         hook.state = link.state;
-        hook.moving = () => clock.active() || working || sailing || settling || bootTime < BOOT_DONE;
+        hook.moving = () =>
+          clock.active() || working || sailing || steered || settling || bootTime < BOOT_DONE;
         hook.boot = () => bootTime;
         hook.gliding = () => heading !== undefined || settling || due !== undefined;
         hook.packets = packets.count;
         hook.ship = objects.ship.at;
+        hook.steering = () => helm !== undefined;
         hook.frames = () => ({
           drawn: frames,
           calls: renderer.info.render.calls,
@@ -1094,6 +1179,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         fit = undefined;
         focusRef.current = undefined;
         invalidateRef.current = undefined;
+        helmRef.current = undefined;
+        leaveHelm();
         setObjects([]);
         setScene(undefined);
         stopPicking();
@@ -1130,6 +1217,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           delete hook.gliding;
           delete hook.packets;
           delete hook.ship;
+          delete hook.steering;
           delete hook.frames;
         }
         if (freed) hook?.memory.push({ baseline, drawn, freed: { ...renderer.info.memory } });
@@ -1213,24 +1301,38 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             // object list instead of the page. A mouse click leaves the list closed.
             if (event.detail === 0) topRef.current?.querySelector<HTMLElement>('button')?.focus();
           }}
-          className={SKIP_BUTTON}
+          className={`${CORNER} ${SCENE_BUTTON}`}
         >
           Skip boot
         </button>
       )}
       {/* The heartbeats never end, so the page has its own way to stop them (WCAG 2.2.2), in Skip boot's
           corner after it. On phones the open details window covers that corner. */}
-      {boot !== 'watching' && scene && (paused || !reduced) && (
-        <button
-          type="button"
-          data-pause
-          onClick={() => {
-            $motionPaused.set(!paused);
-          }}
-          className={`${SKIP_BUTTON} in-data-[renderer=svg]:hidden ${panelOpen ? 'phone:hidden' : ''}`}
+      {boot !== 'watching' && scene && (
+        <div
+          data-helm
+          className={`${CORNER} flex flex-col items-end gap-2.5 in-data-[renderer=svg]:hidden ${panelOpen ? 'phone:hidden' : ''}`}
         >
-          {paused ? 'Resume motion' : 'Pause motion'}
-        </button>
+          <HelmButtons
+            available={insidePod === undefined}
+            steering={steering}
+            dock={dock}
+            onHelm={() => helmRef.current?.toggle()}
+            onDock={() => helmRef.current?.dock()}
+          >
+            {(paused || !reduced) && (
+              <button
+                type="button"
+                onClick={() => {
+                  $motionPaused.set(!paused);
+                }}
+                className={`relative ${SCENE_BUTTON}`}
+              >
+                {paused ? 'Resume motion' : 'Pause motion'}
+              </button>
+            )}
+          </HelmButtons>
+        </div>
       )}
       {labels.length > 0 && (
         <div className="contents in-data-[renderer=svg]:hidden">
@@ -1258,7 +1360,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
                 focusRoomRef.current = event.detail === 0;
                 void runCommand(`kubectl exec -it ${stepInto} -- sh`, 'link');
               }}
-              className={`${BUTTON} pointer-events-auto top-0 right-0`}
+              className={`absolute z-dock ${SCENE_BUTTON} pointer-events-auto top-0 right-0`}
             >
               Step inside {stepInto}
             </button>

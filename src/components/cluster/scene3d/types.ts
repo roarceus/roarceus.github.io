@@ -96,6 +96,8 @@ declare global {
       packets?: () => { sent: number; flying: number; heartbeats: number; pulses: number };
       /** Where the visitor's ship is, on the water (#310). */
       ship?: () => readonly [number, number, number];
+      /** Whether the visitor steers it (#329). */
+      steering?: () => boolean;
     };
   }
 }

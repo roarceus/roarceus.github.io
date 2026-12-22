@@ -50,6 +50,13 @@
   earlier port, and fails if the hull touches one. The heading depends on where the ship came from, so test that too.
   Either side may face the island: it's picked as the last turn starts, from how the ship lies then, or it spins.
   A hop to `kubectl` is `home`: it ends at the ship's place now. Rocking is idle motion; sailing redraws shadows.
+- **Helm (#329):** `lib/scene/helm.ts` has the water, the steering, and the way to a dock from any spot; `scene3d/helm.ts`
+  has the keys, the held pointer, and the camera. Both load only when someone takes the helm: import nothing but types
+  from them in the scene. The ship is put somewhere only through the sailor's `put`, which also gives it the pilot
+  for the next trip. `adrift` in Scene3D keeps a ship left by hand where it is until a selection moves it. Everything
+  that selects, goes home, steps inside, or rebuilds must call `leaveHelm`. The helm's Esc runs on the body and uses
+  the event up, before the page's own on the document. `helm.test.ts` steers at random and then docks: after moving an
+  island, pier, or barge, run it with `HELM_SEEDS=30`. The buttons sit in `[data-helm]`, which the labels keep clear of.
 - **Soft lights:** take their material from `shining` in `geometry.ts`, and per-instance fades from `fading`.
 - **Containers (#308):** one shape in grays times a material per phase. The focus outline is a child of the mesh, hidden
   at rest. Smoke is one `InstancedMesh` and idle motion, so it runs after `link.step` and casts no shadow.
