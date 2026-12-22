@@ -111,6 +111,10 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
   and says nothing. Use a locator, which waits for it (`choose`, #329).
 - To measure how far the ship goes, read where it starts before the key goes down: with slow frames it had reached the
   shore by the first read after it (#329). A `requestAnimationFrame` that blocks for 250 ms shows such a test failing.
+- At the helm, let go of a press in the page (`letGoOnceSailing`): on a slow runner one frame sails up to six units
+  and the ship coasts six more. Never expect it to stop near one island, or an island to be in view: ask `anyIsland`.
+- A press ended with `pointercancel` never counts as a click, so it can't show that letting go picks nothing: send
+  `pointerup`.
 - CI's first 3D page once took 8 s, when two WebKit tests opened it together; alone it takes 1.2 to 2.1 s. Shader
   compiling may be why, which is a guess. So the dashboard job draws the scene once before its first test
   (`WARM_UP`, `tests/support/warm-up.ts`, #307).
