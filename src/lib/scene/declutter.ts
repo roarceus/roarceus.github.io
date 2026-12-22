@@ -61,8 +61,10 @@ function keepInside(wanted: Rect, box: { width: number; height: number }, taken:
     for (;;) {
       const under = taken.find((area) => overlaps(rect, area, 0));
       if (!under) return rect;
-      const top = down ? under.top + under.height + GAP : under.top - rect.height - GAP;
-      if (top < MARGIN || top > box.height - MARGIN - rect.height) return undefined;
+      const wants = down ? under.top + under.height + GAP : under.top - rect.height - GAP;
+      // Up to the edge with less of a gap, but no further.
+      const top = clamp(wants, MARGIN, box.height - MARGIN - rect.height);
+      if (down ? top <= rect.top : top >= rect.top) return undefined;
       rect = { ...rect, top };
     }
   };

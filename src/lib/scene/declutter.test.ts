@@ -122,6 +122,17 @@ describe('declutter', () => {
     expect(declutter([selected], box, [buttons, crumbs]).get('selected')?.top).toBe(crumbs.top - height - 2);
   });
 
+  it('takes less of a gap when the whole one does not fit', () => {
+    // Over a phone's open details, with a pixel too few under the Step inside button.
+    const step = { left: 0, top: 12, width: 400, height: 36 };
+    const placed = declutter(
+      [label('selected', 0, 100, 40, { keep: true, height: 38 })],
+      { width: 400, height: 91 },
+      [step],
+    );
+    expect(placed.get('selected')).toEqual({ left: 80, top: 49 });
+  });
+
   it('keeps a kept label in the box when nothing in it is free', () => {
     const all = { left: 0, top: 0, width: box.width, height: box.height };
     expect(declutter([label('selected', 0, 100, 100, { keep: true })], box, [all]).get('selected')).toEqual({

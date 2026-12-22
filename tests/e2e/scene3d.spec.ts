@@ -290,6 +290,31 @@ test.describe('3D scene loader @dashboard', () => {
       page,
     }) => {
       await drawn(page, { width, height });
+      /** The buttons over the name, read in one go once the frame after the last change is drawn. */
+      const covering = (key: string) =>
+        page.evaluate(async (name) => {
+          for (let frame = 0; frame < 2; frame += 1)
+            await new Promise((done) => {
+              requestAnimationFrame(done);
+            });
+          const label = document.querySelector(`[data-label="${name}"]`);
+          if (!label || getComputedStyle(label).visibility === 'hidden') return ['no name'];
+          const at = label.getBoundingClientRect();
+          return [
+            ...document.querySelectorAll('[data-step-inside], [data-helm] button, [data-scene-overlay]'),
+          ]
+            .filter((button) => {
+              const box = button.getBoundingClientRect();
+              return (
+                box.width > 1 &&
+                at.left < box.right &&
+                box.left < at.right &&
+                at.top < box.bottom &&
+                box.top < at.bottom
+              );
+            })
+            .map((button) => button.textContent.trim());
+        }, key);
       for (const key of ['node:northeastern', 'node:mastercontrol', 'pod:asktrace']) {
         await page
           .locator(`[role="toolbar"][aria-label="Scene objects"] [data-object="${key}"]`)
@@ -297,23 +322,14 @@ test.describe('3D scene loader @dashboard', () => {
             row.click();
           });
         await expect(details(page)).toBeVisible();
-        await details(page).getByRole('button', { name: 'Close' }).click();
+        if (key.startsWith('pod:'))
+          await expect(page.getByRole('button', { name: 'Step inside asktrace', exact: true })).toBeVisible();
         await still(page);
-        const name = await page.locator(`[data-label="${key}"]`).boundingBox();
-        if (!name) throw new Error('no name');
-        for (const button of ['Take the helm', 'Pause motion', 'Step inside asktrace']) {
-          const box = await page
-            .getByRole('button', { name: button, exact: true })
-            .boundingBox({ timeout: 500 })
-            .catch(() => null);
-          if (!box) continue;
-          const clear =
-            name.x >= box.x + box.width ||
-            box.x >= name.x + name.width ||
-            name.y >= box.y + box.height ||
-            box.y >= name.y + name.height;
-          expect(clear, `${key} and ${button}`).toBe(true);
-        }
+        await expect.poll(() => covering(key), { message: `${key}, details open` }).toEqual([]);
+        await details(page).getByRole('button', { name: 'Close' }).click();
+        await expect(details(page)).toBeHidden();
+        await still(page);
+        await expect.poll(() => covering(key), { message: `${key}, details closed` }).toEqual([]);
       }
     });
   }
