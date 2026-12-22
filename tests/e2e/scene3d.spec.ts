@@ -1716,6 +1716,34 @@ test.describe('3D scene loader @dashboard', () => {
         await expect(boost).toHaveCount(0);
       });
 
+    for (const by of ['Shift', 'its button'])
+      test(`looks around with the right button while ${by} boosts`, async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await drawn(page);
+        await takeHelm(page);
+        const view = () => expect.poll(() => offBow(page), { intervals: [50], timeout: 15_000 });
+        await view().toBeLessThan(0.05);
+        const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+        if (by === 'Shift') {
+          await page.mouse.move(width / 2, height / 2);
+          await page.keyboard.down('Shift');
+        } else {
+          await button(page, 'Boost').hover();
+          await page.mouse.down();
+        }
+        await expect(page.locator('[data-boosting]')).toHaveCount(1);
+        await page.mouse.down({ button: 'right' });
+        await page.mouse.move(width / 2 - 250, height / 2, { steps: 5 });
+        await view().toBeGreaterThan(0.5);
+        await expect(page.locator('[data-boosting]')).toHaveCount(1);
+        await page.mouse.up({ button: 'right' });
+        await view().toBeLessThan(0.05);
+        if (by === 'Shift') await page.keyboard.up('Shift');
+        else await page.mouse.up();
+        await expect(page.locator('[data-boosting]')).toHaveCount(0);
+        expect(await steering(page)).toBe(true);
+      });
+
     test('drops the selection and folds the details when the helm is taken again', async ({ page }) => {
       await drawn(page);
       await takeHelm(page);

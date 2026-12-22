@@ -493,6 +493,38 @@ describe('boosting', () => {
     expect(boost).toHaveBeenLastCalledWith(false);
   });
 
+  it.each([
+    ['Shift', { shiftKey: true }, MOUSE.PAN],
+    ['nothing', {}, MOUSE.ROTATE],
+  ])('leaves the right button to turn the view with %s held', (_, held, action) => {
+    const { canvas, controls } = setup();
+    // OrbitControls listens first, and swaps turning for panning while Shift is down.
+    canvas.dispatchEvent(Object.assign(new Event('pointerdown'), { button: 2, pointerId: 1, ...held }));
+    expect(controls.mouseButtons.RIGHT).toBe(action);
+  });
+
+  it('turns the view by the pointer that holds the button, and back once it lets go', () => {
+    const { camera, controls, helm: at, run } = setup();
+    run(5000);
+    const view = () => {
+      const { x, z } = camera.position.clone().sub(controls.target);
+      return Math.atan2(x, z);
+    };
+    const [start, far] = [view(), camera.position.distanceTo(controls.target)];
+    at.look({ x: 400, y: 300 });
+    expect(view()).toBeCloseTo(start);
+    at.look({ x: 500, y: 300 });
+    run(500);
+    // A third of the canvas's height is a third of a turn's half.
+    expect(Math.abs(Math.sin(view() - start))).toBeCloseTo(Math.sin((2 * Math.PI * 100) / 600), 1);
+    expect(camera.position.distanceTo(controls.target)).toBeCloseTo(far, 1);
+    at.look({ x: 500, y: 99999 });
+    expect(camera.position.y).toBeGreaterThan(controls.target.y);
+    at.look();
+    run(5000);
+    expect(view()).toBeCloseTo(start, 1);
+  });
+
   it('is not for Shift+Tab, or for a capital letter in the prompt', () => {
     const { boost } = setup();
     shift('keydown');

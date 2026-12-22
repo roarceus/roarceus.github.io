@@ -178,7 +178,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
   useEffect(() => {
     if (dock !== undefined) invalidateRef.current?.();
   }, [dock]);
-  const helmRef = useRef<{ toggle: () => void; dock: () => void; boost: (on: boolean) => void }>(undefined);
+  const helmRef = useRef<Pick<Helm, 'dock' | 'boost' | 'look'> & { toggle: () => void }>(undefined);
   /** Step inside pressed from the keyboard: once the room's list is in, focus goes to it. */
   const focusRoomRef = useRef(false);
   const boot = useStore($boot);
@@ -1183,6 +1183,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         },
         dock: () => helm?.dock(),
         boost: (on) => helm?.boost(on),
+        look: (at) => helm?.look(at),
       };
       setObjects(sceneObjects(shown));
       setScene({ layout: shown, phone });
@@ -1386,6 +1387,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             dock={dock}
             boosting={boosting}
             onBoost={(on) => helmRef.current?.boost(on)}
+            onLook={(at) => helmRef.current?.look(at)}
             onHelm={() => helmRef.current?.toggle()}
           >
             {(paused || !reduced) && (

@@ -1,4 +1,4 @@
-import { MOUSE, Raycaster, TOUCH, Vector2, Vector3, type PerspectiveCamera } from 'three';
+import { MOUSE, Raycaster, Spherical, TOUCH, Vector2, Vector3, type PerspectiveCamera } from 'three';
 
 import { aimed, courseOf, courseTo, createHelm, createWaters, dockNear, type Course } from '@/lib/scene/helm';
 import type { SceneLayout } from '@/lib/scene/layout';
@@ -56,6 +56,12 @@ interface HelmScene {
   wake: () => void;
 }
 
+/** On the page. */
+export interface Spot {
+  x: number;
+  y: number;
+}
+
 export interface Helm {
   /** Moves the ship and the camera on, before a frame is drawn; true while either moves. */
   step: (now: number) => boolean;
@@ -63,6 +69,8 @@ export interface Helm {
   dock: () => void;
   /** Holds the button down, or lets it go. */
   boost: (on: boolean) => void;
+  /** Turns the view with a pointer that's on the button, now here; nowhere ends it. */
+  look: (at?: Spot) => void;
   /** Whether the pointer steers, so letting go of it picks nothing. */
   holding: () => boolean;
   stop: () => void;
@@ -90,6 +98,7 @@ export function startHelm(scene: HelmScene): Helm {
   let closing = true;
   /** The right button or two fingers turn the view, which goes back behind the ship when they let go. */
   let looking = false;
+  let seen: Spot | undefined;
   const raycaster = new Raycaster();
   const point = new Vector2();
   const middle = new Vector3();
@@ -130,6 +139,22 @@ export function startHelm(scene: HelmScene): Helm {
     endBoost();
     letGo();
     looking = false;
+    seen = undefined;
+    wake();
+  };
+  const look = (at?: Spot) => {
+    if (!at && !seen) return;
+    if (at && seen) {
+      // As far as OrbitControls turns for a drag on the harbor.
+      const turn = (2 * Math.PI) / canvas.getBoundingClientRect().height;
+      const { target } = controls;
+      const view = new Spherical().setFromVector3(camera.position.clone().sub(target));
+      view.theta -= (at.x - seen.x) * turn;
+      view.phi = Math.min(Math.max(view.phi - (at.y - seen.y) * turn, 0.1), 1.5);
+      camera.position.setFromSpherical(view).add(target);
+    }
+    seen = at;
+    looking = at !== undefined;
     wake();
   };
   const inField = (target: EventTarget | null) => target instanceof Element && target.closest(FIELD) !== null;
@@ -180,6 +205,10 @@ export function startHelm(scene: HelmScene): Helm {
   };
   const onFocus = ({ target }: FocusEvent) => {
     if (inField(target)) release();
+  };
+  /** OrbitControls pans instead of turning while one of these is held, and the other way round: Shift boosts here. */
+  const beforeDown = ({ shiftKey, ctrlKey, metaKey }: PointerEvent) => {
+    controls.mouseButtons.RIGHT = shiftKey || ctrlKey || metaKey ? MOUSE.PAN : MOUSE.ROTATE;
   };
   const onDown = (event: PointerEvent) => {
     leaveField();
@@ -234,6 +263,7 @@ export function startHelm(scene: HelmScene): Helm {
   window.addEventListener('keyup', onKeyUp, { signal });
   window.addEventListener('blur', release, { signal });
   document.addEventListener('focusin', onFocus, { signal });
+  canvas.addEventListener('pointerdown', beforeDown, { signal, capture: true });
   canvas.addEventListener('pointerdown', onDown, { signal });
   canvas.addEventListener('pointermove', onMove, { signal });
   canvas.addEventListener('pointerup', onUp, { signal });
@@ -246,6 +276,7 @@ export function startHelm(scene: HelmScene): Helm {
     boost: (on) => {
       boost('button', on);
     },
+    look,
     holding: () => press?.steers ?? false,
     step: (now) => {
       const ms = now - (frame ?? now);

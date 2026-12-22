@@ -7,7 +7,7 @@ import { HelmButtons } from './HelmButtons';
 afterEach(cleanup);
 
 const setup = (props: { available?: boolean; steering?: boolean; dock?: string } = {}) => {
-  const actions = { boosting: false, onHelm: vi.fn(), onBoost: vi.fn() };
+  const actions = { boosting: false, onHelm: vi.fn(), onBoost: vi.fn(), onLook: vi.fn() };
   const show = ({ available = true, steering = false, dock }: typeof props) => (
     <HelmButtons available={available} steering={steering} dock={dock} {...actions}>
       <button type="button">Pause motion</button>

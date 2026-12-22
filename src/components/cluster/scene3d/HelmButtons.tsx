@@ -1,6 +1,7 @@
 import { BoostButton } from './BoostButton';
 import { SCENE_BUTTON } from './scene-button';
 
+import type { Spot } from './helm';
 import type { ReactNode, Ref } from 'react';
 
 interface Props {
@@ -12,6 +13,7 @@ interface Props {
   boosting: boolean;
   onHelm: () => void;
   onBoost: (on: boolean) => void;
+  onLook: (at?: Spot) => void;
   /** The helm's button, which takes over the focus of a `Dock` that goes. */
   ref?: Ref<HTMLButtonElement>;
   /** `Pause motion`, beside it. */
@@ -22,7 +24,17 @@ interface Props {
  * The buttons over the scene's bottom right corner (stage-8 #329): `Take the helm`, which becomes `Leave the helm`. What
  * a screen reader hears about the docks is here too, since `Dock` itself (`DockPrompt`) comes and goes.
  */
-export function HelmButtons({ available, steering, dock, boosting, onHelm, onBoost, ref, children }: Props) {
+export function HelmButtons({
+  available,
+  steering,
+  dock,
+  boosting,
+  onHelm,
+  onBoost,
+  onLook,
+  ref,
+  children,
+}: Props) {
   return (
     <>
       <p role="status" className="sr-only">
@@ -35,7 +47,7 @@ export function HelmButtons({ available, steering, dock, boosting, onHelm, onBoo
       {available && steering && (
         // Beside the details, which cover the corner over the buttons.
         <div className="desk:mr-[max(0px,calc(var(--details-cover,0px)-1.5rem))]">
-          <BoostButton boosting={boosting} onBoost={onBoost} />
+          <BoostButton boosting={boosting} onBoost={onBoost} onLook={onLook} />
         </div>
       )}
       <div className="flex gap-2 whitespace-nowrap">

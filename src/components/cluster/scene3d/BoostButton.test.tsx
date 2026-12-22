@@ -7,11 +7,12 @@ import { BoostButton } from './BoostButton';
 afterEach(cleanup);
 
 const setup = (boosting = false) => {
-  const onBoost = vi.fn();
-  render(<BoostButton boosting={boosting} onBoost={onBoost} />);
+  const [onBoost, onLook] = [vi.fn(), vi.fn()];
+  render(<BoostButton boosting={boosting} onBoost={onBoost} onLook={onLook} />);
   const button = screen.getByRole('button');
   button.setPointerCapture = vi.fn();
-  return { button, onBoost };
+  button.hasPointerCapture = () => true;
+  return { button, onBoost, onLook };
 };
 
 describe('BoostButton', () => {
@@ -41,6 +42,19 @@ describe('BoostButton', () => {
     fireEvent.keyDown(button, { key: 'w' });
     fireEvent.pointerDown(button, { button: 2 });
     expect(onBoost).not.toHaveBeenCalled();
+  });
+
+  it('looks around with the right button while the left one holds it', () => {
+    const { button, onBoost, onLook } = setup();
+    fireEvent.pointerDown(button, { button: 0, buttons: 1 });
+    fireEvent.pointerMove(button, { buttons: 3, clientX: 40, clientY: 50 });
+    expect(onLook).toHaveBeenLastCalledWith({ x: 40, y: 50 });
+    fireEvent.pointerMove(button, { buttons: 1, clientX: 60, clientY: 50 });
+    expect(onLook).toHaveBeenLastCalledWith(undefined);
+    expect(onBoost).toHaveBeenCalledTimes(1);
+    // The left one let go first: a mouse says so in a move, not in a pointerup.
+    fireEvent.pointerMove(button, { buttons: 2, clientX: 60, clientY: 50 });
+    expect(onBoost).toHaveBeenLastCalledWith(false);
   });
 
   it('opens no menu when a finger stays on it', () => {

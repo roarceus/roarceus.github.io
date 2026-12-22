@@ -1,23 +1,27 @@
 import { focusRing } from '@/components/ui/recipes';
 
+import type { Spot } from './helm';
 import type { KeyboardEvent } from 'react';
 
 interface Props {
   /** By this button or by Shift. */
   boosting: boolean;
   onBoost: (on: boolean) => void;
+  /** The mouse that holds it turns the view with its right button, now here; nowhere ends it. */
+  onLook: (at?: Spot) => void;
 }
 
 /**
  * `Boost`, held down at the helm (stage-8 #329): a dial with a chevron, whose rim and middle fill, with a dark gap between them, and which presses in while the
  * ship boosts. Its key cap is `Dock`'s, and touch screens show neither.
  */
-export function BoostButton({ boosting, onBoost }: Props) {
+export function BoostButton({ boosting, onBoost, onLook }: Props) {
   const onKey = (on: boolean) => (event: KeyboardEvent) => {
     if (event.key === ' ' || event.key === 'Enter') onBoost(on);
   };
   const end = () => {
     onBoost(false);
+    onLook();
   };
   return (
     <button
@@ -29,6 +33,12 @@ export function BoostButton({ boosting, onBoost }: Props) {
         // A thumb that slides off the button still holds it.
         event.currentTarget.setPointerCapture(event.pointerId);
         onBoost(true);
+      }}
+      onPointerMove={({ buttons, clientX: x, clientY: y, currentTarget, pointerId }) => {
+        // A mouse's second button, down or up, comes as a move.
+        if (!currentTarget.hasPointerCapture(pointerId)) return;
+        if (!(buttons & 1)) onBoost(false);
+        onLook(buttons & 2 ? { x, y } : undefined);
       }}
       onPointerUp={end}
       onPointerCancel={end}
