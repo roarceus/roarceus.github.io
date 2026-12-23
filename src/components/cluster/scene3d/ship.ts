@@ -271,6 +271,8 @@ function trail(
 export interface Ship extends Pick<Sailor, 'go' | 'at' | 'heading' | 'put'> {
   /** The ship, at its place on the water, and the foam behind it. */
   group: Group;
+  /** What rocks on the water inside it: the arrival's container stands on it (#312). */
+  hull: Group;
   wake: InstancedMesh;
   /** From the funnel, while it boosts. */
   smoke: InstancedMesh;
@@ -390,6 +392,7 @@ export function buildShip(
   let time = 0;
   return {
     group,
+    hull,
     wake: foam.mesh,
     smoke: smoke.mesh,
     at: sailor.at,

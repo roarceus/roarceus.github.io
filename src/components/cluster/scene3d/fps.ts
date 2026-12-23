@@ -15,20 +15,20 @@ const STALL = 100;
 const STREAK = 2;
 
 /**
- * Whether a frame counts toward the frame rate: it follows motion, after the boot, with motion on, and
+ * Whether a frame counts toward the frame rate: it follows motion, after the arrival, with motion on, and
  * the tab wasn't hidden since the frame before it.
  */
 export const countsFrame = ({
   moved,
-  booted,
+  arrived,
   reduced,
   hidden,
 }: {
   moved: boolean;
-  booted: boolean;
+  arrived: boolean;
   reduced: boolean;
   hidden: boolean;
-}) => moved && booted && !reduced && !hidden;
+}) => moved && arrived && !reduced && !hidden;
 
 export function watchFps(onLow: () => void, { below = 25, forMs = 3000 } = {}) {
   const gaps: number[] = [];

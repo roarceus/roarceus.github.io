@@ -11,7 +11,6 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
-import { advanceBoot, BOOT_DONE, shouldBoot, watchLines } from '@/lib/scene/boot';
 import { cloneSlots, stacks, waitingOn, type ClonePlaces } from '@/lib/scene/clones';
 import { cardInsets, freeArea } from '@/lib/scene/insets';
 import type { LabelItem } from '@/lib/scene/labels';
@@ -31,8 +30,7 @@ import {
 } from '@/lib/scene/packets';
 import { ROOM_VIEW } from '@/lib/scene/room';
 import { portOf } from '@/lib/scene/sail';
-import { $boot, bootSeen, skipBoot, startBoot } from '@/lib/state/boot';
-import { readRunParam } from '@/lib/state/deep-link';
+import { $arrival, arrivalEvent, endArrival } from '@/lib/state/arrival';
 import { $game, $gameRoute, $liveSnapshot } from '@/lib/state/game';
 import { $motionPaused, $reducedMotion } from '@/lib/state/motion';
 import { $panel, $panelOpen, closePanel, keepsCamera, pickedPart } from '@/lib/state/panel';
@@ -42,7 +40,6 @@ import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 
 import { connectScene } from './adapter';
-import { riseScene } from './boot';
 import { buildScene, pickTier } from './build';
 import {
   cameraLimits,
@@ -77,6 +74,7 @@ import {
 import { SCENE_BUTTON } from './scene-button';
 import { sceneScreen, watchScreen } from './screen';
 
+import type { Flight } from './flight';
 import type { Helm } from './helm';
 import type * as Interior from './room';
 import type { Room } from './room';
@@ -181,7 +179,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
   const helmRef = useRef<Pick<Helm, 'dock' | 'boost' | 'look'> & { toggle: () => void }>(undefined);
   /** Step inside pressed from the keyboard: once the room's list is in, focus goes to it. */
   const focusRoomRef = useRef(false);
-  const boot = useStore($boot);
   const paused = useStore($motionPaused);
   const reduced = useStore($reducedMotion);
   const panelOpen = useStore($panelOpen);
@@ -284,32 +281,16 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const palette = readPalette(canvas);
       const layout = sceneLayout(data, arrangement);
       const objects = buildScene(layout, tier, palette);
-      // The boot (SPEC §9): on the first scene of a session only. A scene rebuilt mid-boot (a turned
-      // phone, a restored context) rises again while the watch goes on.
-      const booting =
-        $boot.get() === 'watching' ||
-        ($boot.get() === 'off' &&
-          shouldBoot({
-            scene3d: true,
-            reduced: $reducedMotion.get(),
-            run: readRunParam(window.location.search) !== undefined,
-            seen: bootSeen(),
-          }));
-      if (booting && $boot.get() === 'off') startBoot({ lines: watchLines(layout), print: !phone });
-      const rising = booting ? riseScene(objects, layout) : undefined;
-      rising?.apply(0);
-      let bootTime = booting ? 0 : BOOT_DONE;
-      let bootFrame: number | undefined;
-      /** Sizes the rising objects for this frame; true while any still grows. */
-      const rise = (now: number): boolean => {
-        if (!rising || bootTime >= BOOT_DONE) return false;
-        const dt = bootFrame === undefined ? 0 : Math.min(0.05, (now - bootFrame) / 1000);
-        bootFrame = now;
-        const phase = $boot.get();
-        bootTime = phase === 'skipped' ? BOOT_DONE : advanceBoot(bootTime, dt, phase === 'watching');
-        rising.apply(bootTime);
-        return bootTime < BOOT_DONE;
-      };
+      // The arrival (SPEC §9): the page is still in the container. A scene rebuilt after the doors opened (a turned
+      // phone) shows the harbor.
+      if ($arrival.get() === 'opening') endArrival();
+      arrivalEvent(
+        'Created',
+        `${String(layout.nodes.length)} islands, ${String(layout.pods.length)} containers`,
+      );
+      /** The way out of the container, until the camera is home. */
+      let flight: Flight | undefined;
+      let tookOff: number | undefined;
       const size = () => ({ width: canvas.clientWidth, height: canvas.clientHeight });
       const readInsets = () =>
         cardInsets(
@@ -468,7 +449,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         roomFrame = now;
         return room.step(dt, $reducedMotion.get());
       };
-      // The low-fps check (design doc §10) counts only motion after the boot, never reduced motion. It reads the
+      // The low-fps check (design doc §10) counts only motion after the arrival, never reduced motion. It reads the
       // browser's frames, not ours: idle motion draws 30 or 60 a second on the fastest computer (#307).
       // The test build leaves it off unless a test sets its limits: CI draws in software.
       const limits = hook ? window.__fpsWatch : {};
@@ -483,6 +464,15 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const pixelRatio = () =>
         Math.min(window.devicePixelRatio, phone ? MAX_PIXEL_RATIO.phone : MAX_PIXEL_RATIO.desk) *
         sharp.scale();
+      /** Flies out once the doors may open (#312); true while it does. */
+      const arrive = (now: number): boolean => {
+        if (!flight) return false;
+        const opening = $arrival.get() === 'opening';
+        if (opening) tookOff ??= now;
+        if (flight.step((now - (tookOff ?? now)) / 1000)) return opening;
+        endArrival();
+        return true;
+      };
       const draw = (now: number, _hidden: boolean, idle: boolean): Motion => {
         refit();
         steered = helm?.step(now) ?? false;
@@ -492,20 +482,20 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         const turning = roomMoves(now);
         working = link.step(now, $reducedMotion.get());
         // After the pods: the smoke follows them.
-        const growing = rise(now);
-        // After the boot: the beam's light goes by how far the lighthouse has risen.
         const drifting = drift(now);
-        // Damping: a drag's leftover speed, until it's gone.
-        settling = controls.update();
+        // Damping: a drag's leftover speed, until it's gone. During the arrival the flight has the camera.
+        settling = flight ? false : controls.update();
+        // After the sea: the container rocks with the ship.
+        const flying = arrive(now);
         // The last frame of a move still changes where things are, so one more counts.
-        const casting = working || growing || turning || sailing;
+        const casting = working || turning || sailing;
         renderer.shadowMap.needsUpdate = shadowsDue || casting || castersMoving;
         shadowsDue = false;
         castersMoving = casting;
         renderer.render(objects.scene, camera);
         frames++;
         // Nothing the labels follow moves with the sea.
-        if (!idle) placeLabels();
+        if (!idle && !flight) placeLabels();
         if (!ready) {
           ready = true;
           drawn = { ...renderer.info.memory };
@@ -513,7 +503,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         }
         if (!turning) roomFrame = undefined;
         motion =
-          gliding || working || settling || growing || sailing || steered
+          gliding || working || settling || flying || sailing || steered
             ? 'moving'
             : drifting && packets.count().heartbeats > 0
               ? 'beating'
@@ -531,7 +521,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           }
           fps?.frame(
             now,
-            countsFrame({ moved, booted: bootTime >= BOOT_DONE, reduced: $reducedMotion.get(), hidden }),
+            countsFrame({ moved, arrived: flight === undefined, reduced: $reducedMotion.get(), hidden }),
           );
         },
       });
@@ -680,6 +670,15 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         Object.assign(controls, cameraLimits(far, room !== undefined));
         return view;
       };
+      /** Out of the container, wherever the flight is: the camera is home, and the visitor's. */
+      const land = () => {
+        if (!flight) return;
+        flight.dispose();
+        flight = undefined;
+        controls.enabled = true;
+        atHome = true;
+        fit?.('draw');
+      };
       /** The cards the last view was worked out with. */
       let fitted = insets;
       const sameCards = () => fitted.right === insets.right && fitted.bottom === insets.bottom;
@@ -746,6 +745,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       ) => {
         // Inside a pod (or stepping in) the room has the camera; leaving hands it back.
         due = undefined;
+        // A command during the arrival: the glide starts from home, not from the container.
+        land();
         if (inside !== undefined) return;
         // Cleared: home, unless that glide already started, or the panel's list
         // keeps the camera (`top skills`, inventory §1).
@@ -891,7 +892,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const beats = heartbeats(layout);
       let beat = 0;
       const beating = setInterval(() => {
-        if ($boot.get() === 'watching') return;
+        if (flight) return;
         if ($reducedMotion.get() || document.hidden || packets.count().heartbeats > 0) return;
         if (inside !== undefined) return;
         const next = beats[beat++ % beats.length];
@@ -908,7 +909,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         packets.clear();
         objects.rest();
         clock.finish();
-        skipBoot({ closing: true });
+        endArrival();
       });
       // The pod interior (#191, the concept's dive): `exec` (its Step inside, a double click) sets the pod the
       // terminal is in. The camera glides in close, the cluster hides, the room appears, and the camera backs
@@ -1128,7 +1129,35 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         fit?.('draw');
       };
       // Off the main thread where the browser can. A failure shows up (or not) when the scene draws.
-      renderer.compileAsync(objects.scene, camera).then(begin, begin);
+      const compile = () => {
+        renderer.compileAsync(objects.scene, camera).then(begin, begin);
+      };
+      const stopArrival = $arrival.listen((phase) => {
+        if (phase === 'done') land();
+        loop.invalidate();
+      });
+      // The container joins the scene before the shaders compile, so the first frame has it.
+      if ($arrival.get() === 'loading') {
+        import('./flight')
+          .then(({ buildFlight, readCellPaint }) => {
+            if (!live || $arrival.get() !== 'loading') return;
+            controls.enabled = false;
+            flight = buildFlight({
+              hull: objects.ship.hull,
+              camera,
+              paint: readCellPaint(canvas),
+              home: () => ({ ...home(), middle: freeArea(size(), insets) }),
+              box: size,
+            });
+          })
+          // Offline, or after a deploy: the harbor without the flight.
+          .catch(() => {
+            endArrival();
+          })
+          .finally(() => {
+            if (live) compile();
+          });
+      } else compile();
       // The game's clones (#249) on their node's free slots, as on the 2D map: a crane sets each one where
       // `cloneSlots` puts it (#308), with a pick target, a label, and a row in the object list. One waiting for
       // room (#280) stands on its island's barge, which comes up from under the water only then (#308).
@@ -1216,8 +1245,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       if (hook) {
         hook.state = link.state;
         hook.moving = () =>
-          clock.active() || working || sailing || steered || settling || bootTime < BOOT_DONE;
-        hook.boot = () => bootTime;
+          clock.active() || working || sailing || steered || settling || flight !== undefined;
         hook.gliding = () => heading !== undefined || settling || due !== undefined;
         hook.packets = packets.count;
         hook.ship = objects.ship.at;
@@ -1287,6 +1315,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         stopGameRoutes();
         stopClones();
         clearInterval(beating);
+        stopArrival();
+        flight?.dispose();
         packets.dispose();
         stopGlide();
         cancelShift?.();
@@ -1304,7 +1334,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           delete hook.screen;
           delete hook.camera;
           delete hook.moving;
-          delete hook.boot;
           delete hook.gliding;
           delete hook.packets;
           delete hook.ship;
@@ -1326,10 +1355,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
 
     // A lost context (the GPU reset, out of memory) would leave a dead canvas: hand the stage to the map
     // and stop drawing. preventDefault tells the browser we can restore, so it may give the context back.
-    // A press on the scene skips the boot, as the Skip boot button does.
-    const skipOnPress = () => {
-      skipBoot({ closing: true });
-    };
     const lost = (event: Event) => {
       event.preventDefault();
       contextLost = true;
@@ -1353,7 +1378,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
     });
     canvas.addEventListener('webglcontextlost', lost);
     canvas.addEventListener('webglcontextrestored', restored);
-    canvas.addEventListener('pointerdown', skipOnPress);
 
     // The cluster comes from the snapshot the terminal loads; until it's there, the map stays.
     // (subscribe calls back at once with the current state.)
@@ -1368,7 +1392,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       stopScreen();
       canvas.removeEventListener('webglcontextlost', lost);
       canvas.removeEventListener('webglcontextrestored', restored);
-      canvas.removeEventListener('pointerdown', skipOnPress);
       observer.disconnect();
       cardsObserver.disconnect();
       stop?.(true);
@@ -1385,23 +1408,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 hidden h-8 bg-linear-to-b from-(--scene-bg) to-transparent upright:block"
       />
-      {boot === 'watching' && scene && (
-        <button
-          type="button"
-          onClick={(event) => {
-            skipBoot({ closing: true });
-            // The button goes; from the keyboard (a click with no pointer), focus moves on to the scene's
-            // object list instead of the page. A mouse click leaves the list closed.
-            if (event.detail === 0) topRef.current?.querySelector<HTMLElement>('button')?.focus();
-          }}
-          className={`${CORNER} ${SCENE_BUTTON}`}
-        >
-          Skip boot
-        </button>
-      )}
-      {/* The heartbeats never end, so the page has its own way to stop them (WCAG 2.2.2), in Skip boot's
-          corner after it. On phones the open details window covers that corner. */}
-      {boot !== 'watching' && scene && (
+      {/* The heartbeats never end, so the page has its own way to stop them (WCAG 2.2.2). On phones the open details
+          window covers that corner. */}
+      {scene && (
         <div
           data-helm
           className={`${CORNER} pointer-events-none flex flex-col items-end gap-2.5 *:pointer-events-auto in-data-[renderer=svg]:hidden ${panelOpen ? 'phone:hidden' : ''}`}

@@ -204,15 +204,15 @@ describe('watchFps', () => {
 });
 
 describe('countsFrame', () => {
-  const moving = { moved: true, booted: true, reduced: false, hidden: false };
+  const moving = { moved: true, arrived: true, reduced: false, hidden: false };
 
-  it('counts a frame that follows motion after the boot', () => {
+  it('counts a frame that follows motion after the arrival', () => {
     expect(countsFrame(moving)).toBe(true);
   });
 
-  it('never counts render on demand, the boot, reduced motion, or a hidden tab', () => {
+  it('never counts render on demand, the arrival, reduced motion, or a hidden tab', () => {
     expect(countsFrame({ ...moving, moved: false })).toBe(false);
-    expect(countsFrame({ ...moving, booted: false })).toBe(false);
+    expect(countsFrame({ ...moving, arrived: false })).toBe(false);
     expect(countsFrame({ ...moving, reduced: true })).toBe(false);
     expect(countsFrame({ ...moving, hidden: true })).toBe(false);
   });

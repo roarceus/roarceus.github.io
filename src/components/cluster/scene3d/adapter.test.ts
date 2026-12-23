@@ -521,8 +521,7 @@ describe('connectScene game state (#238)', () => {
     expect(api.visible).toBe(true);
   });
 
-  it('keeps every pod at its own size when it connects mid-boot, while the pods are still flat', () => {
-    // The boot (boot.ts) grows each pod from 0 to its size; the scene connects before it does.
+  it('keeps every pod at its own size when it connects while they are drawn flat', () => {
     const { objects } = fakeScene();
     for (const mesh of objects.pods.values()) mesh.scale.setScalar(0);
     const link = connectScene(objects, {
@@ -542,7 +541,7 @@ describe('connectScene game state (#238)', () => {
       podMaterial: () => new MeshStandardMaterial(),
       invalidate: vi.fn(),
     });
-    // The boot ends: every pod has its size again. A click wakes the loop, and nothing may shrink.
+    // Every pod has its size again. A click wakes the loop, and nothing may shrink.
     const api = objects.pods.get('api');
     const web = objects.pods.get('web');
     api?.scale.setScalar(1);

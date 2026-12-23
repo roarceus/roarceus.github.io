@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { createElement, useEffect } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { $arrival } from '@/lib/state/arrival';
 import { $sceneMode } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
@@ -591,5 +592,130 @@ describe('startScene3d switching and fallback', () => {
     expect(load).not.toHaveBeenCalled();
     expect(notice.hidden).toBe(true);
     stop();
+  });
+});
+
+describe('the arrival (#312)', () => {
+  const root = document.documentElement;
+  /** What the head script does when it's asked to end. */
+  const headScript = () => {
+    if (!root.hasAttribute('data-arrival')) return;
+    root.removeAttribute('data-arrival');
+    document.dispatchEvent(new Event('arrival:ended'));
+  };
+  const events = () => [...document.querySelectorAll('[data-arrival-events] li')].map((li) => li.textContent);
+  let props: SceneProps;
+  let stop: (() => void) | undefined;
+  const loaded: SceneModule = {
+    default: (given) => {
+      props = given;
+      return createElement('canvas', { 'aria-hidden': 'true' });
+    },
+  };
+  const start = (load: () => Promise<SceneModule>, win = fakeWindow().win) => {
+    stop = startScene3d(document.querySelector('section') ?? document.body, { load, win });
+  };
+
+  beforeEach(() => {
+    document.body.replaceChildren(
+      document.createRange()
+        .createContextualFragment(`<section><div data-scene-slot></div><div data-scene-notice hidden><p data-scene-notice-text></p></div></section>
+      <ul data-arrival-events></ul>`),
+    );
+    $snapshot.set({ status: 'idle' });
+    $terminal.set({ entries: [], history: [], announcement: '' });
+    $arrival.set('off');
+    root.setAttribute('data-hold3d', '');
+    root.setAttribute('data-arrival', 'loading');
+    document.addEventListener('arrival:end', headScript);
+  });
+  afterEach(() => {
+    stop?.();
+    document.dispatchEvent(new Event('arrival:end'));
+    document.removeEventListener('arrival:end', headScript);
+    for (const name of ['data-hold3d', 'data-arrival', 'data-locks']) root.removeAttribute(name);
+    document.body.replaceChildren();
+  });
+
+  it('says when the 3D code is asked for, and how long it really took', async () => {
+    let arrive: (module: SceneModule) => void = () => undefined;
+    start(() => new Promise((done) => (arrive = done)));
+    expect($arrival.get()).toBe('loading');
+    expect(events()).toEqual(['Normal Pulling image "harbor"']);
+    arrive(loaded);
+    await vi.waitFor(() => {
+      expect(events()[1]).toMatch(/^Normal Pulled image "harbor" in \d+ms$/);
+    });
+  });
+
+  it('opens the doors only after the first frame', async () => {
+    start(() => Promise.resolve(loaded));
+    await vi.waitFor(() => {
+      expect(root.dataset.locks).toBe('2');
+    });
+    expect(events()).toHaveLength(2);
+    props.onReady();
+    await vi.waitFor(() => {
+      expect($arrival.get()).toBe('opening');
+    });
+    expect(events().at(-1)).toBe('Normal Started opening the doors');
+  });
+
+  const fails: [string, () => void | Promise<void>, string | undefined][] = [
+    [
+      'the download fails',
+      () => {
+        start(() => Promise.reject(new Error('offline')));
+      },
+      NOTICE.failed,
+    ],
+    [
+      "3D can't start",
+      async () => {
+        start(() => Promise.resolve(loaded));
+        await vi.waitFor(() => {
+          expect(document.querySelector('canvas')).not.toBeNull();
+        });
+        props.onError();
+      },
+      NOTICE.error,
+    ],
+    [
+      'the graphics context is lost',
+      async () => {
+        start(() => Promise.resolve(loaded));
+        await vi.waitFor(() => {
+          expect(document.querySelector('canvas')).not.toBeNull();
+        });
+        props.onLost();
+      },
+      NOTICE.lost,
+    ],
+    [
+      "the browser can't draw 3D",
+      () => {
+        start(() => Promise.resolve(loaded), fakeWindow({ gl: false }).win);
+      },
+      undefined,
+    ],
+    [
+      'the data file fails',
+      () => {
+        start(() => new Promise(() => undefined));
+        $snapshot.set({ status: 'error' });
+      },
+      undefined,
+    ],
+  ];
+  it.each(fails)('ends at once and shows the map when %s', async (_, fail, notice) => {
+    await fail();
+    await vi.waitFor(() => {
+      expect(root.hasAttribute('data-arrival')).toBe(false);
+    });
+    expect(root.hasAttribute('data-hold3d')).toBe(false);
+    // The notice says what happened; no closing lines claim the harbor is there.
+    expect($terminal.get().entries).toEqual([]);
+    if (notice !== undefined)
+      expect(document.querySelector('[data-scene-notice-text]')?.textContent).toBe(notice);
   });
 });

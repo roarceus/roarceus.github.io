@@ -71,8 +71,8 @@ interface Options {
   /** Lowercased skills per pod slug, as the map's `data-skills`. */
   podSkills: ReadonlyMap<string, readonly string[]>;
   /**
-   * Each pod's own size (the layout's). Not read from the meshes: the boot connects the scene while it
-   * holds every pod flat, so their scale then is 0.
+   * Each pod's own size (the layout's). Not read from the meshes: one that's drawn flat as the scene
+   * connects (#242) would stay flat.
    */
   podSizes: ReadonlyMap<string, number>;
   /** The scene's shared material for a pod in a game phase (`buildScene`'s `podMaterial`). */
