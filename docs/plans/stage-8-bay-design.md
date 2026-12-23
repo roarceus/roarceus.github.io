@@ -1,7 +1,6 @@
 # The bay design
 
-_Written 2026-12-22. The look and the behavior are approved, from a mock I sailed around in. This text and the plan
-wait for my go._
+_Written and approved 2026-12-22, from a mock I sailed around in, with the plan, the bottle's text, and the limits._
 
 Part of [Stage 8](stage-8-design.md), between Tasks 10 and 11: issues #339, #340, and #341.
 
@@ -109,7 +108,7 @@ Measured alone, minified and gzipped, from the mock:
 | Losing the connection                   | 3,413  | At the helm            |
 
 New limits: `bayBytes` and `signalBytes`, each set to what we measure plus 10%. The scene has 833 bytes left, and it
-needs hooks for the bigger sea and sky, so **I'm asking to raise its limit from 187,500 to at most 190,000**. The helm goes from 8,900 to at
+needs hooks for the bigger sea and sky, so **its limit may go from 187,500 to at most 190,000**. The helm goes from 8,900 to at
 most 11,000 for the solid things, the camera, and the way home.
 
 The mock ran at about 145 frames a second on my RTX 4050. A real phone isn't measured. On phones the bay has fewer

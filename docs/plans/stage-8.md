@@ -752,7 +752,7 @@ replace the rule of #333 that buttons, links, and text keep the normal ones. Mor
 ### Tasks 10a to 10c: the bay (#339, #340, #341)
 
 **Design:** [`stage-8-bay-design.md`](stage-8-bay-design.md), with the mock, `docs/concepts/bay-mock.patch`. "As the mock"
-means its numbers. Added 2026-12-22, after I sailed the mock. **Status:** waiting for the go.
+means its numbers. Added 2026-12-22, after I sailed the mock. **Status:** approved 2026-12-22, with the bottle's text and the limits.
 
 **For all three:** scenery and animals are pure rules in `src/lib/scene/` and drawing in `scene3d/`. Randomness comes in as
 a `random: () => number` and time as `dt`, so every test can repeat. Colors are `--scene-*` tokens. Each PR attaches

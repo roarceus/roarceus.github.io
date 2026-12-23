@@ -3,6 +3,8 @@ import { easeInOutCubic } from './motion';
 import { BARGE, HULL } from './places';
 import { sailMs, type Pilot, type Pose } from './sail';
 
+import type { Bay } from './bay';
+
 /**
  * Steering the visitor's ship by hand (stage-8 #329). `sail.ts` keeps where the ship is; this says where it goes next.
  * It checks the ship's own outline against what's in the harbor, not rounds it stays out of: by hand it may come as
@@ -55,7 +57,7 @@ const LONGEST = 400;
 const flat = (x: number, z: number): Vec3 => [x, 0, z];
 const shortWay = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
-/** The harbor's edge: a box around everything in it. */
+/** The harbor's edge: a box around everything in it. Without the bay (#339) the ship stays in it. */
 export function edgeOf({ nodes, docks, ship }: SceneLayout) {
   const spots = [
     ship,
@@ -270,8 +272,28 @@ export interface Waters {
   pilot: Pilot;
 }
 
+/** Sailing in from the bay: how far apart the places on its map are, and how far inside the harbor's edge it goes. */
+const BAY = { grid: 6, inside: 10 };
+/** A circle the whole hull turns in. */
+const CIRCLE = bow + GAP;
+/** The shore wanders: this share of the water straight outward is open on every side. */
+const SLANT = 0.7;
+/** Getting clear of a shore or a rock: how sharp the ship may turn (radians a unit), and how far it goes at most. */
+const LOOSE = { turns: [0, 0.05, -0.05, 0.1, -0.1, 0.16, -0.16], far: 60, step: 1 };
+/** A search hands back after this many poses, a few ms, and goes on in the next frame. */
+const PART = 1200;
+type Search<T> = Generator<undefined, T>;
+
 /** The harbor with only these shapes in it. `trail` is the way into the tight spot the ship is in, oldest first. */
-function chart(edge: ReturnType<typeof edgeOf>, shapes: readonly Shape[], trail: readonly Pose[]) {
+function chart(
+  edge: ReturnType<typeof edgeOf>,
+  shapes: readonly Shape[],
+  trail: readonly Pose[],
+  bay: Bay | undefined,
+) {
+  /** How far a spot is from where the water ends, or a bit less. */
+  const room = (x: number, z: number) =>
+    bay ? bay.room(x, z) * SLANT : Math.min(x - edge.left, edge.right - x, z - edge.top, edge.bottom - z);
   /** The deepest the hull is in anything, or nearer to it than `GAP`, and the way out. */
   const deepest = ({ at: [x, , z], heading }: Pose): Depth => {
     const [cos, sin] = [Math.cos(heading), Math.sin(heading)];
@@ -283,10 +305,15 @@ function chart(edge: ReturnType<typeof edgeOf>, shapes: readonly Shape[], trail:
       const [dx, dz] = [x - shape.at[0], z - shape.at[1]];
       if (dx * dx + dz * dz < (shape.reach + bow + GAP) ** 2) take(depthIn(shape, x, z, cos, sin));
     }
-    const near = Math.min(x - edge.left, edge.right - x, z - edge.top, edge.bottom - z);
-    if (near < bow + GAP)
+    if (room(x, z) < CIRCLE)
       for (const [a, b] of OUTLINE) {
         const [px, pz] = [x + a * cos + b * sin, z + b * cos - a * sin];
+        if (bay) {
+          const far = bay.farOf(px, pz) || 1;
+          const [inX, inZ] = [(bay.middle[0] - px) / far, (bay.middle[1] - pz) / far];
+          take({ deep: -bay.room(px, pz), x: inX, z: inZ });
+          continue;
+        }
         take({ deep: edge.left - px, x: 1, z: 0 });
         take({ deep: px - edge.right, x: -1, z: 0 });
         take({ deep: edge.top - pz, x: 0, z: 1 });
@@ -308,7 +335,7 @@ function chart(edge: ReturnType<typeof edgeOf>, shapes: readonly Shape[], trail:
   const near = (a: Pose, b: Pose) => Math.hypot(a.at[0] - b.at[0], a.at[2] - b.at[2]) < STEP * 3;
   /** How far a spot is from the nearest thing. */
   const open = (x: number, z: number) => {
-    let least = Math.min(x - edge.left, edge.right - x, z - edge.top, edge.bottom - z);
+    let least = room(x, z);
     for (const shape of shapes) least = Math.min(least, offFrom(shape, x, z));
     return least;
   };
@@ -353,12 +380,15 @@ function chart(edge: ReturnType<typeof edgeOf>, shapes: readonly Shape[], trail:
     const cell = (Math.round(z / GRID) - top) * wide + Math.round(x / GRID) - left;
     return [cell, ...AROUND.flatMap(([dx, dz]) => beside(cell, dx, dz) ?? [])];
   };
-  /** How much water is around the middle of each cell. */
-  const water = Float32Array.from({ length: wide * deep }, (_, cell) => {
-    const [x, , z] = spotOf(cell);
-    return open(x, z);
-  });
-  const waterAt = (cell: number) => water[cell] ?? 0;
+  /** How much water is around the middle of each cell, worked out for the first trip. */
+  let water: Float32Array | undefined;
+  const waterAt = (cell: number) => {
+    water ??= Float32Array.from({ length: wide * deep }, (_, at) => {
+      const [x, , z] = spotOf(at);
+      return open(x, z);
+    });
+    return water[cell] ?? 0;
+  };
   /** How much longer a step to this cell counts, for being close to something. */
   const close = (cell: number) => 1 + WATER.close * Math.max(0, 1 - waterAt(cell) / WATER.best);
   const poseOf = (state: number): Pose => ({
@@ -366,12 +396,12 @@ function chart(edge: ReturnType<typeof edgeOf>, shapes: readonly Shape[], trail:
     heading: (state % WAYS) * WAY,
   });
   /** Whether the ship can go straight from one pose to the other. */
-  const goes = (from: Pose, to: Pose, room = open(from.at[0], from.at[2])): boolean => {
+  const goes = (from: Pose, to: Pose, clear = open(from.at[0], from.at[2])): boolean => {
     const turn = shortWay(to.heading - from.heading);
     const [dx, dz] = [to.at[0] - from.at[0], to.at[2] - from.at[2]];
     const long = Math.sqrt(dx * dx + dz * dz);
     // So much open water that any way of lying is fine, which is most of the harbor.
-    if (room - long > bow + GAP) return true;
+    if (clear - long > CIRCLE) return true;
     const steps = Math.ceil((long + Math.abs(turn) * bow) / LOOK);
     for (let i = steps; i > 0; i--) {
       const t = i / steps;
@@ -413,7 +443,7 @@ function chart(edge: ReturnType<typeof edgeOf>, shapes: readonly Shape[], trail:
     return far;
   };
   /** The poses to go through, each straight to the next. */
-  const route = (from: Pose, goals: readonly Pose[]): Pose[] | undefined => {
+  const route = function* (from: Pose, goals: readonly Pose[]): Search<Pose[] | undefined> {
     const [goal] = goals;
     if (!goal) return undefined;
     const direct = goals.find(
@@ -421,6 +451,7 @@ function chart(edge: ReturnType<typeof edgeOf>, shapes: readonly Shape[], trail:
     );
     if (direct) return [from, direct];
     const far = farFrom(goal.at, from.at);
+    yield;
     const cost = new Float32Array(far.length * WAYS).fill(Infinity);
     /** The state before each, or -1. */
     const before = new Int32Array(cost.length).fill(-1);
@@ -466,7 +497,9 @@ function chart(edge: ReturnType<typeof edgeOf>, shapes: readonly Shape[], trail:
       if (end) ends.set(state, end);
     }
     const done = new Uint8Array(cost.length);
+    let looked = 0;
     for (let state = queue.pop(); state !== undefined || attach(); state = queue.pop()) {
+      if (++looked % PART === 0) yield;
       if (state === undefined) continue;
       if (done[state]) continue;
       done[state] = 1;
@@ -504,9 +537,10 @@ function chart(edge: ReturnType<typeof edgeOf>, shapes: readonly Shape[], trail:
     }
     return undefined;
   };
-  const smooth = (route: readonly Pose[]): Pose[] => {
+  const smooth = function* (route: readonly Pose[]): Search<Pose[]> {
     const poses = [...route];
     for (let pass = 0; pass < SMOOTH; pass++) {
+      if (pass % 8 === 7) yield;
       for (let i = 1; i < poses.length - 1; i++) {
         const [a, pose, b] = [poses[i - 1], poses[i], poses[i + 1]];
         if (!a || !pose || !b) continue;
@@ -521,26 +555,170 @@ function chart(edge: ReturnType<typeof edgeOf>, shapes: readonly Shape[], trail:
     }
     return poses;
   };
+  /** In the harbor's own water, where every pier and barge is, and the exact search can go. */
+  const inHarbor = ([x, , z]: Vec3, by = 0) =>
+    x > edge.left + by && x < edge.right - by && z > edge.top + by && z < edge.bottom - by;
+  /** Whether the ship can go straight there however it lies. */
+  const isClear = ([ax, , az]: Vec3, [bx, , bz]: Vec3): boolean => {
+    const long = Math.hypot(bx - ax, bz - az);
+    for (let at = 0; ;) {
+      const t = long ? Math.min(1, at / long) : 1;
+      const left = open(ax + (bx - ax) * t, az + (bz - az) * t) - CIRCLE;
+      if (left < 0) return false;
+      if (t === 1) return true;
+      at += Math.max(left, 0.2);
+    }
+  };
+  /** Ahead or astern, straight or in a bow, until there's water all around: the shortest way out of a tight spot. */
+  const getClear = (from: Pose): Pose[] | undefined => {
+    if (open(from.at[0], from.at[2]) > CIRCLE) return [from];
+    let tries = [1, -1].flatMap((way) => LOOSE.turns.map((bend) => ({ way, bend, poses: [from] })));
+    for (let far = 0; far < LOOSE.far && tries.length; far += LOOSE.step) {
+      const left: typeof tries = [];
+      for (const { way, bend, poses } of tries) {
+        const last = poses.at(-1) ?? from;
+        const { heading } = last;
+        const next = {
+          at: flat(
+            last.at[0] + Math.cos(heading) * way * LOOSE.step,
+            last.at[2] - Math.sin(heading) * way * LOOSE.step,
+          ),
+          heading: heading + bend * LOOSE.step,
+        };
+        if (!goes(last, next)) continue;
+        poses.push(next);
+        if (open(next.at[0], next.at[2]) > CIRCLE) return poses;
+        left.push({ way, bend, poses });
+      }
+      tries = left;
+    }
+    // Back the way it came in, which began in open water.
+    const back = [from];
+    for (let i = trail.length - 1; i >= 0; i--) {
+      const pose = trail[i] ?? from;
+      back.push(pose);
+      if (open(pose.at[0], pose.at[2]) > CIRCLE) return back;
+    }
+    return undefined;
+  };
+  /**
+   * The bay as a coarse map, made for the first trip from out there: from each open place, the next one on the shortest
+   * way into the harbor. Places are far enough from everything that the ship can lie any way in them.
+   */
+  let map:
+    | { near: (at: Vec3) => number[]; next: Int32Array; far: Float32Array; at: (cell: number) => Vec3 }
+    | undefined;
+  const mapBay = ({ middle, radius }: Bay) => {
+    const size = 2 * Math.ceil((radius * 1.6) / BAY.grid) + 1;
+    const corner = (n: 0 | 1) => middle[n] - ((size - 1) / 2) * BAY.grid;
+    const at = (cell: number) =>
+      flat(corner(0) + (cell % size) * BAY.grid, corner(1) + Math.floor(cell / size) * BAY.grid);
+    const far = new Float32Array(size * size).fill(Infinity);
+    const next = new Int32Array(far.length).fill(-1);
+    const free = Uint8Array.from(far, (_, cell) => {
+      const [x, , z] = at(cell);
+      return Number(open(x, z) > CIRCLE + BAY.grid / Math.SQRT2);
+    });
+    const queue = createQueue();
+    free.forEach((is, cell) => {
+      if (!is || !inHarbor(at(cell), BAY.inside)) return;
+      far[cell] = 0;
+      queue.push(0, cell);
+    });
+    for (let cell = queue.pop(); cell !== undefined; cell = queue.pop())
+      for (const [dx, dz] of AROUND) {
+        const other = cell + dz * size + dx;
+        const total = (far[cell] ?? 0) + Math.hypot(dx, dz) * BAY.grid;
+        if (!free[other] || total >= (far[other] ?? 0)) continue;
+        far[other] = total;
+        next[other] = cell;
+        queue.push(total, other);
+      }
+    /** The places around a spot, the best first. */
+    const near = (from: Vec3) => {
+      const [x, z] = [(from[0] - corner(0)) / BAY.grid, (from[2] - corner(1)) / BAY.grid].map(Math.round);
+      const cells: [number, number][] = [];
+      for (let dz = -5; dz <= 5; dz++)
+        for (let dx = -5; dx <= 5; dx++) {
+          const cell = ((z ?? 0) + dz) * size + (x ?? 0) + dx;
+          const total = (far[cell] ?? Infinity) + Math.hypot(dx, dz) * BAY.grid;
+          if (total < Infinity) cells.push([total, cell]);
+        }
+      return cells.sort(([a], [b]) => a - b).map(([, cell]) => cell);
+    };
+    return { near, next, far, at };
+  };
+  /** From out in the bay to just inside the harbor, along the shortest open way. */
+  const comeIn = function* (from: Pose, bay: Bay): Search<Pose[] | undefined> {
+    const start = getClear(from);
+    const last = start?.at(-1);
+    if (!start || !last) return undefined;
+    yield;
+    map ??= mapBay(bay);
+    yield;
+    const { near, next, at } = map;
+    const first = near(last.at).find((cell) => isClear(last.at, at(cell)));
+    if (first === undefined) return undefined;
+    const way = [last.at];
+    for (let cell = first; cell >= 0; cell = next[cell] ?? -1) way.push(at(cell));
+    const poses = [...start];
+    let heading = last.heading;
+    for (let i = 0; i < way.length - 1;) {
+      // Straight to the furthest place it can see.
+      let to = way.length - 1;
+      const here = way[i] ?? last.at;
+      while (to > i + 1 && !isClear(here, way[to] ?? here)) to--;
+      const [x, , z] = way[to] ?? here;
+      const [dx, dz] = [x - here[0], z - here[2]];
+      const steps = Math.ceil(Math.hypot(dx, dz) / BAY.grid);
+      heading = steps ? Math.atan2(-dz, dx) : heading;
+      for (let n = 1; n <= steps; n++)
+        poses.push({ at: flat(here[0] + (dx * n) / steps, here[2] + (dz * n) / steps), heading });
+      i = to;
+    }
+    return poses;
+  };
+  const plan = function* (from: Pose, goals: readonly Pose[]): Search<Pose[] | undefined> {
+    const out = bay && !inHarbor(from.at) ? yield* comeIn(from, bay) : [from];
+    const inside = out?.at(-1);
+    if (!out || !inside) return undefined;
+    const found = yield* route(inside, goals);
+    return found && (yield* smooth([...out, ...found.slice(1)]));
+  };
   return {
     slide,
     open,
     pilot: ((from, goals) => {
-      const found = route(from, goals);
-      if (!found) return undefined;
-      const poses = smooth(found);
-      const lengths = poses.slice(1).map((pose, i) => {
-        const last = poses[i] ?? pose;
-        const long = Math.hypot(pose.at[0] - last.at[0], pose.at[2] - last.at[2]);
-        return Math.max(long, Math.abs(shortWay(pose.heading - last.heading)) * TURN);
-      });
-      const length = lengths.reduce((sum, leg) => sum + leg, 0);
+      const [goal] = goals;
+      if (!goal) return undefined;
+      const search = plan(from, goals);
+      let poses: Pose[] | undefined;
+      let lengths: number[] = [];
+      let length = 0;
+      /** When the ship left: it waits while the way is worked out, a part a frame. */
+      let left = 0;
       return (ms) => {
-        const share = Math.min(1, ms / sailMs(length));
-        let left = length * easeInOutCubic(share);
+        if (!poses) {
+          const part = search.next();
+          if (!part.done) {
+            left = ms;
+            return { pose: from, done: false };
+          }
+          // No way at all, which no test has found: it's there at once.
+          poses = part.value ?? [goal];
+          lengths = poses.slice(1).map((pose, i) => {
+            const last = poses?.[i] ?? pose;
+            const long = Math.hypot(pose.at[0] - last.at[0], pose.at[2] - last.at[2]);
+            return Math.max(long, Math.abs(shortWay(pose.heading - last.heading)) * TURN);
+          });
+          length = lengths.reduce((sum, leg) => sum + leg, 0);
+        }
+        const share = length ? Math.min(1, (ms - left) / sailMs(length)) : 1;
+        let ahead = length * easeInOutCubic(share);
         let i = 0;
-        while (i < lengths.length - 1 && left > (lengths[i] ?? 0)) left -= lengths[i++] ?? 0;
+        while (i < lengths.length - 1 && ahead > (lengths[i] ?? 0)) ahead -= lengths[i++] ?? 0;
         const [a, b] = [poses[i] ?? from, poses[i + 1] ?? from];
-        const t = Math.min(1, left / Math.max(lengths[i] ?? 0, 0.001));
+        const t = Math.min(1, ahead / Math.max(lengths[i] ?? 0, 0.001));
         const pose = share < 1 ? undefined : poses.at(-1);
         return {
           done: share === 1,
@@ -554,8 +732,11 @@ function chart(edge: ReturnType<typeof edgeOf>, shapes: readonly Shape[], trail:
   };
 }
 
-/** `risen` are the islands whose barge is up: the others are under water, and the ship sails over them. */
-export function createWaters(layout: SceneLayout, risen: () => ReadonlySet<string>): Waters {
+/**
+ * `risen` are the islands whose barge is up: the others are under water, and the ship sails over them. With a `bay` the
+ * water goes on to its shore.
+ */
+export function createWaters(layout: SceneLayout, risen: () => ReadonlySet<string>, bay?: Bay): Waters {
   const { nodes, controlPlane, pods, raft } = layout;
   const shapes: Shape[] = [
     round(controlPlane.position, LAND.lighthouse),
@@ -564,6 +745,7 @@ export function createWaters(layout: SceneLayout, risen: () => ReadonlySet<strin
       ...(pier ? [box(pier.at, pier.angle, PIER, pier.length)] : []),
     ]),
     ...(pods.some(({ node }) => !node) ? [box(raft, 0, BARGE.width, BARGE.depth)] : []),
+    ...(bay?.solids ?? []).map(({ x, z, r }) => round(flat(x, z), r)),
   ];
   const barges = nodes.flatMap(({ name, barge }) =>
     barge ? [{ name, shape: box(barge.at, barge.angle, BARGE.width, BARGE.depth) }] : [],
@@ -573,7 +755,7 @@ export function createWaters(layout: SceneLayout, risen: () => ReadonlySet<strin
   const charts = new Map<string, ReturnType<typeof chart>>();
   const chartWith = (up: typeof barges) => {
     const key = up.map(({ name }) => name).join();
-    const found = charts.get(key) ?? chart(edge, [...shapes, ...up.map(({ shape }) => shape)], trail);
+    const found = charts.get(key) ?? chart(edge, [...shapes, ...up.map(({ shape }) => shape)], trail, bay);
     charts.set(key, found);
     return found;
   };
