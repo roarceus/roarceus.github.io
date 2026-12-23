@@ -772,18 +772,28 @@ pictures beside the mock at 1280x800 and 390x844.
   `Circle = { x, z, r }`. Without a bay it is today's water.
 - `buildBay(...)` returns `{ group, step(dt, ship), dispose() }`; `buoys.push(ship, dt)` moves them.
 
-- [ ] **Step 1: failing tests for the shape,** in both arrangements: every island, pier, barge, and trip lies inside the
+- [x] **Step 1: failing tests for the shape,** in both arrangements: every island, pier, barge, and trip lies inside the
       shore; no find or rock overlaps another, a lane, or the opening; `ground` is 0 at sea and rises inland.
-- [ ] **Step 2: failing tests for the water:** seeded random runs along the shores and at every solid, with the exact hull
+- [x] **Step 2: failing tests for the water:** seeded random runs along the shores and at every solid, with the exact hull
       on each frame (`HELM_SEEDS=30` before the PR). The bow at full boost straight at each one stops short. Until 10c
       the opening is closed at the last buoys.
-- [ ] **Step 3: failing tests for the way home:** from 200 random spots in the bay the ship reaches every dock, and no
+- [x] **Step 3: failing tests for the way home:** from 200 random spots in the bay the ship reaches every dock, and no
       step of the search runs past 8 ms of work before it hands back (counted in nodes, not in time, so it can't flake).
-- [ ] **Step 4: the camera:** tests that it is over `ground` by 2 at every spot along the shore, in every direction.
-- [ ] **Step 5: draw it** as the mock: land, sky, sun, buoys, finds, brick lighthouse. It loads after the first frame and
+- [x] **Step 4: the camera:** tests that it is over `ground` by 2 at every spot along the shore, in every direction.
+- [x] **Step 5: draw it** as the mock: land, sky, sun, buoys, finds, brick lighthouse. It loads after the first frame and
       fades in. Tests: a failed chunk leaves today's harbor; a rebuild (turned phone) disposes everything.
-- [ ] **Step 6:** 3D e2e (sail to a shore, a command from there, reduced motion), contrast from screenshots, frame times
+- [x] **Step 6:** 3D e2e (sail to a shore, a command from there, reduced motion), contrast from screenshots, frame times
       against `main`, budgets, SPEC §7, `pnpm check`, the PR.
+
+**Done differently:** `createWaters(layout, risen, bay?)` takes the bay as a third argument, and `movers` waits for 10b. The way home from
+out in the bay uses a coarse map of it, then the exact search from the harbor's edge; it hands back every 1200 places it tried. The camera
+rule became its own file, `land-view.ts`: sailing the real build showed the camera jumping over the lighthouse in one frame. The drawing is
+five files (`bay.ts`, `bay-kit.ts`, `bay-land.ts`, `bay-sky.ts`, `bay-finds.ts`) plus `buoys.ts`.
+
+**Measured (Chromium, 1280x800):** a frame at the helm takes 6.7 ms with the bay and 5.2 without on a GPU (7.5 and 6.4 at 2560x1300), and in
+software 191 against 144 ms. Draw calls 121 and 80. In software the time between idle frames grows more, since the loop rests in proportion.
+
+**Also fixed:** the arrival's doors lost their shine in a built site, where the build writes `#ffffff` as `#fff`.
 
 #### Task 10b: The animals (#340)
 

@@ -341,7 +341,7 @@ view in the panel, and a real command.
 - **Cluster** = Sohan's career. Name: `sohan-cluster`. The **control plane** (apiserver, etcd, scheduler,
   controller-manager, and a kubelet that runs them) sits in the middle and animates real request flows. In the terminal they are the
   kubeadm static pods in `kube-system` (`etcd-control-plane` and so on; short names work too). In 3D it is the
-  lighthouse island (#309): the apiserver is the lighthouse, cream and teal, whose beam turns; etcd is the tanks; the
+  lighthouse island (#309): the apiserver is the lighthouse, brick red and white (#339), whose beam turns; etcd is the tanks; the
   scheduler is a mast whose arrow spins once when a route passes it; the controller manager is a turning ring; and its
   kubelet is the hut. The island is the `control-plane` node: `describe node control-plane` selects it.
 - **Nodes** = organizations/eras, drawn as islands at dusk ([ADR 0014](adr/0014-the-harbor-is-the-design.md)): `capgemini`, `northeastern`, `mastercontrol`
@@ -360,14 +360,19 @@ view in the panel, and a real command.
   keys, or the left mouse button or a finger held where it should go. From any view the camera goes behind the ship and
   looks where the bow points, and it turns with the ship: W sails ahead, A and D turn, and S backs up. Holding the right
   mouse button, or two fingers, looks around; letting go returns behind the ship. Holding Shift or the round `Boost`
-  button sails 1.7 times as fast with a stronger wake, smoke from the funnel, and the bow up, straight ahead if nothing else steers. The wheel and a pinch still zoom, and a
-  quick click or tap still selects. The ship slides along shores, piers, and barges and stays in the harbor; a barge
+  button sails 1.7 times as fast with a stronger wake, a little smoke from the funnel, and the bow up, straight ahead if nothing else steers. The wheel and a pinch still zoom, and a
+  quick click or tap still selects. The ship slides along shores, piers, rocks, and barges and can go anywhere in the bay; a barge
   under water isn't in its way. Taking the helm clears the selection and closes the details. Near a pier,
   `Dock` appears over it with its key, E (an anchor on touch screens), and parks the ship; only then is the island
   selected. `Leave the helm` or Esc ends it, and so does anything that selects. The keys never steer while the
   prompt or another field has focus. While the mouse or a finger steers, the ship's searchlight shines where it points, in
   place of the cursor, and lights the water, pier, or island there; a quick click never flashes it. With reduced or paused motion the ship still moves while steered, with no wake and
   no gliding camera: the view cuts to the bow's direction instead of turning, and the searchlight is there at once. Nothing needs it: every island is still a click or a command away. Not on the flat map or in a pod.
+- **The bay (#339):** the harbor lies in a wide bay with a shore all around: beaches, cliffs, pines, a village, and hills, with
+  the setting sun in its one opening, which buoys close. Lit buoys line the ways out and move aside for the ship. A shipwreck, a sea cave, a
+  camp, and a bottle are there to find; they're scenery, and hold nothing that isn't elsewhere. The ship and its camera never go
+  through land, and a selection or a command sails the ship home from anywhere. The bay loads after the harbor shows and
+  fades in; without it (offline, say) the ship stays in the harbor. With reduced or paused motion it's all there, and still. Not on the flat map.
 - **The beam (#332):** the lighthouse shines both ways, narrow at the lamp and wider and softer outward, a little down.
   It turns clockwise from above, as lighthouses usually do. It lights the water, islands, containers, and ship as it passes, and stands still with reduced or paused motion.
 - **Cursors (#333, #338):** no browser cursor shows on any page, and each of ours says what the thing under it does. Over the 3D harbor the mouse is a navy arrow with an orange edge, a crane hook over what a click
@@ -810,6 +815,8 @@ effects (off by default).
 
 ## Changelog
 
+- **2026-12-23** (Stage 8 Task 10a, #339): the harbor lies in a bay the ship can sail, and the lighthouse is brick red and
+  white. Changed the ship and the control plane in section 7.
 - **2026-12-21** (Stage 8, #329): visitors can steer the ship and dock it. Changed section 4's buttons and the ship in
   section 7.
 - **2026-12-20** (Stage 8 Task 7, #309): the control plane is the lighthouse island, certificates and awards are gold
