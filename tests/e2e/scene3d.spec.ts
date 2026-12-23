@@ -799,6 +799,8 @@ test.describe('3D scene loader @dashboard', () => {
   });
 
   test('reaches every object from the keyboard list and runs its command with Enter', async ({ page }) => {
+    // A slow runner took 28 s for the whole list.
+    test.setTimeout(LONG_MS);
     const stage = await drawn(page);
     const toolbar = stage.getByRole('toolbar', { name: 'Scene objects' });
     const buttons = toolbar.getByRole('button');
@@ -1490,6 +1492,8 @@ test.describe('3D scene loader @dashboard', () => {
       test(`reaches every part, certificate, and award from the object list at ${String(viewport.width)}`, async ({
         page,
       }) => {
+        // A slow runner takes over three seconds for each.
+        test.setTimeout(LONG_MS);
         const stage = await drawn(page, viewport);
         const toolbar = stage.getByRole('toolbar', { name: 'Scene objects' });
         for (const key of await smallKeys(page)) {
