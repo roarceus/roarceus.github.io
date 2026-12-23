@@ -21,8 +21,6 @@
 - axe waits on timers, so it hangs on a paused `page.clock`: check axe mid-sequence on a real clock
   (delete pod's Terminating lasts about 3.4 s), and pause only for state checks (#152).
 - WebKit's Tab skips links (on Windows Alt+Tab too): check a link's `tabIndex` there, Tab elsewhere.
-- With the clock paused and nothing moving, CI's WebKit didn't tell the page that `emulateMedia` changed a setting (#312):
-  it seems to need a frame. Let one through (`clock.runFor(16)`) in each look at the result.
 - Motion tests call `emulateMedia`, wait for `__scene3d.gliding()` to be false, and freeze time with
   `page.clock`. Phone 3D needs `window.__software3d = true` (`addInitScript`).
 - An installed clock keeps running, page load included. Tests that time something from the start
@@ -87,7 +85,8 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
   `requestAnimationFrame` for a 16 ms timer. The 3D scene then draws 60 frames a second however few the browser can
   show; on CI's WebKit (software WebGL) they piled up until the page froze for 1 to 3 s at a time. That was behind
   most of the WebKit flakes of Stages 5 to 8. The fixture now fixes `Date` only (`fixDate`). Install the clock in a
-  test that has to stop time, and keep its scene small.
+  test that has to stop time, keep its scene small, and call `arrivedBefore` first: a whole arrival drawn that way left
+  the page deaf for seconds, so it missed a changed `prefers-reduced-motion` (#312).
 - Desktop WebKit runs at 1 pixel per CSS pixel (`playwright.config.ts`), as the other desktop projects do: at
   Playwright's own 2, a frame on CI took 200 to 600 ms, against 45 to 60 ms.
 - `ResizeObserver loop completed with undelivered notifications` means a size really jumps: find what jumps. In

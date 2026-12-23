@@ -1,3 +1,4 @@
+import { ARRIVAL } from '../../src/lib/scene/arrival';
 import { expect } from './fixtures';
 
 import type { Page } from '@playwright/test';
@@ -44,6 +45,20 @@ export async function drawnUntil(
 
 /** Waits until nothing moves but the sea and the gulls. A trip takes up to 30 frames, a drag's end 100. */
 export const still = (page: Page) => drawnUntil(page, 'coming to rest', { ms: 10_000, frames: 150 });
+
+/**
+ * Opens as for a visitor who already saw the arrival in this session. For a test that installs the clock before the
+ * page: the clock swaps the browser's frames for a timer, and on CI's software WebGL a whole flight drawn that way piles
+ * up, so the page answers seconds late (#312).
+ */
+export const arrivedBefore = (page: Page) =>
+  page.addInitScript((seen) => {
+    try {
+      sessionStorage.setItem(seen, '1');
+    } catch {
+      // No storage on this page, so no arrival either.
+    }
+  }, ARRIVAL.seen);
 
 /**
  * Waits until the arrival is over (SPEC §9), which a test with motion gets on its first page: the harbor is there and

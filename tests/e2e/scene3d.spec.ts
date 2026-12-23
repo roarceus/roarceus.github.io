@@ -6,7 +6,7 @@ import {
   unfold,
 } from '../support/checks';
 import { expect, test } from '../support/fixtures';
-import { drawnUntil, landed, LONG_MS, still } from '../support/scene';
+import { arrivedBefore, drawnUntil, landed, LONG_MS, still } from '../support/scene';
 
 import type { Page } from '@playwright/test';
 
@@ -1150,6 +1150,7 @@ test.describe('3D scene loader @dashboard', () => {
 
   test('drops the packets in flight when reduced motion turns on', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await arrivedBefore(page);
     await page.clock.install();
     await drawn(page);
     // Both packets fly together for only about a second, so time stops: they can't land by themselves.
@@ -1158,14 +1159,7 @@ test.describe('3D scene loader @dashboard', () => {
     await run(page, 'kubectl describe node mastercontrol');
     await expect.poll(async () => (await packetsOf(page)).flying).toBe(2);
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    // CI's WebKit seems to tell the page about the setting with its next frame, and nothing draws while time stands
-    // still. So each look lets one frame through: they still can't land in that time.
-    await expect
-      .poll(async () => {
-        await page.clock.runFor(16);
-        return packetsOf(page);
-      })
-      .toMatchObject({ sent: 2, flying: 0, heartbeats: 0, pulses: 0 });
+    await expect.poll(() => packetsOf(page)).toMatchObject({ sent: 2, flying: 0, heartbeats: 0, pulses: 0 });
     await page.clock.resume();
     await still(page);
   });
