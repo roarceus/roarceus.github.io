@@ -381,6 +381,7 @@ test.describe('in the container @dashboard', () => {
       page,
     }) => {
       // The browser may paint before the command buttons under the harbor have arrived.
+      await needsWebgl(page);
       await holdScene(page);
       await visit(page, { viewport });
       const place = () => events(page).evaluate((el) => el.getBoundingClientRect().bottom);
