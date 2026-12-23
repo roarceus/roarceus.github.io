@@ -87,6 +87,9 @@ export interface Helm {
 /** What the ship may not touch, and its way in there, for as long as the scene stays. */
 const waters = new WeakMap<SceneLayout, { bay: Bay | undefined; water: ReturnType<typeof createWaters> }>();
 
+/** How the camera gave way to land when the helm was left, and how far it was: taken again there, it goes on from that. */
+const givenWay = new WeakMap<PerspectiveCamera, { far: number; share: number; up: number }>();
+
 export function startHelm(scene: HelmScene): Helm {
   const { canvas, camera, controls, layout, ship, reduced, wake, bay } = scene;
   const known = waters.get(layout);
@@ -112,8 +115,11 @@ export function startHelm(scene: HelmScene): Helm {
   const point = new Vector2();
   const middle = new Vector3();
   /** How the camera gives way to land, from where it would be. */
-  const landView = createLandView(bay?.ground ?? (() => -Infinity));
-  let given = { share: 1, up: 0, moves: false };
+  const last = givenWay.get(camera);
+  // Zoomed since, it's where the visitor wants it.
+  const same = last && Math.abs(camera.position.distanceTo(controls.target) - last.far) < FOLLOW.near;
+  let given = { share: same ? last.share : 1, up: same ? last.up : 0, moves: false };
+  const landView = createLandView(bay?.cover ?? (() => -Infinity), given);
   const searchlight = buildSearchlight({ ...scene.lamp, camera, reduced });
 
   const course = (): Course | undefined => {
@@ -351,6 +357,8 @@ export function startHelm(scene: HelmScene): Helm {
     },
     stop: () => {
       release();
+      const { share, up } = given;
+      givenWay.set(camera, { far: camera.position.distanceTo(controls.target), share, up });
       searchlight.stop();
       canvas.classList.remove('cursor-none!');
       events.abort();

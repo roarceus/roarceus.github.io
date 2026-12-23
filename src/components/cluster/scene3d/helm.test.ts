@@ -37,26 +37,34 @@ afterEach(() => {
 /** Where the camera looks: the ship's bridge. */
 const bridge = (sailor: Sailor) => new Vector3(...sailor.at()).setY(HELM_EYE);
 
-function setup({ bay, from }: { bay?: Bay; from?: Pose } = {}) {
+interface View {
+  camera: PerspectiveCamera;
+  controls: ReturnType<typeof viewControls>;
+  sailor: Sailor;
+}
+const viewControls = (camera: PerspectiveCamera) => ({
+  target: new Vector3(0, 0, 0),
+  mouseButtons: { LEFT: MOUSE.ROTATE, RIGHT: MOUSE.PAN },
+  touches: { ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_PAN },
+  enableDamping: true,
+  // What's left of a drag turns the camera.
+  update: vi.fn(() => {
+    camera.position.x += 5;
+    return true;
+  }),
+});
+
+/** `again` takes the helm once more, with the view and the ship as they were left. */
+function setup({ bay, from, again }: { bay?: Bay; from?: Pose; again?: View } = {}) {
   const canvas = document.createElement('canvas');
   canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 600 }) as DOMRect;
   document.body.append(canvas);
-  const camera = new PerspectiveCamera(42, 800 / 600, 0.1, 1000);
-  const controls = {
-    target: new Vector3(0, 0, 0),
-    mouseButtons: { LEFT: MOUSE.ROTATE, RIGHT: MOUSE.PAN },
-    touches: { ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_PAN },
-    enableDamping: true,
-    // What's left of a drag turns the camera.
-    update: vi.fn(() => {
-      camera.position.x += 5;
-      return true;
-    }),
-  };
-  camera.position.set(0, 60, 120);
+  const camera = again?.camera ?? new PerspectiveCamera(42, 800 / 600, 0.1, 1000);
+  const controls = again?.controls ?? viewControls(camera);
+  if (!again) camera.position.set(0, 60, 120);
   camera.lookAt(controls.target);
   camera.updateMatrixWorld();
-  const sailor = createSailor(layout);
+  const sailor = again?.sailor ?? createSailor(layout);
   if (from) sailor.put(from, () => undefined);
   const on = { dock: vi.fn(), docked: vi.fn(), leave: vi.fn(), wake: vi.fn(), boost: vi.fn() };
   const world = new Scene();
@@ -397,6 +405,29 @@ describe('the camera', () => {
     key('keyup', 'w');
     run(4000);
     expect(camera.position.distanceTo(controls.target)).toBeCloseTo(49, 0);
+  });
+
+  it('is as far away as ever when the helm is taken again with the shore behind it', () => {
+    const bay = bayOf(layout);
+    const at = bay.at(1.8, bay.rim(1.8) - 8);
+    const heading = Math.atan2(-(bay.middle[1] - at[2]), bay.middle[0] - at[0]);
+    let view = setup({ bay, from: { at, heading } });
+    view.run(4000);
+    const near = view.camera.position.distanceTo(view.controls.target);
+    for (let i = 0; i < 3; i++) {
+      view.helm.stop();
+      view = setup({ bay, again: view });
+      const before = view.camera.position.clone();
+      view.run(FRAME * 2);
+      expect(view.camera.position.distanceTo(before)).toBeLessThan(0.5);
+      view.run(3000);
+    }
+    expect(view.camera.position.distanceTo(view.controls.target)).toBeCloseTo(near, 0);
+    key('keydown', 'w');
+    view.run(5000);
+    key('keyup', 'w');
+    view.run(4000);
+    expect(view.camera.position.distanceTo(view.controls.target)).toBeCloseTo(49, 0);
   });
 
   it('leaves the zoom to the visitor once it is there', () => {

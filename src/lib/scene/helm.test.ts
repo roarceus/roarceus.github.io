@@ -457,6 +457,27 @@ describe.each(LAYOUTS)('the bay, %s', (_, layout) => {
     expect(trip?.(FRAME)).toEqual({ pose: from, done: false });
   });
 
+  it("does no more in the first trip's parts than a frame has time for", () => {
+    // Every look at the water asks the bay how much there is.
+    let looks = 0;
+    const room = (x: number, z: number) => {
+      looks++;
+      return bay.room(x, z);
+    };
+    const fresh = createWaters(layout, () => new Set(), { ...bay, room });
+    for (const { near } of Object.values(bay.finds)) {
+      const trip = fresh.pilot({ at: near, heading: 1 }, [{ at: layout.ship, heading: 0 }]);
+      let most = 0;
+      for (let i = 0; i < 400; i++) {
+        looks = 0;
+        const { pose } = trip?.(i * FRAME) ?? {};
+        most = Math.max(most, looks);
+        if (pose && apart(pose.at, near) > 1) break;
+      }
+      expect(most).toBeLessThan(8000);
+    }
+  });
+
   it.each(Array.from({ length: SEEDS }, (_seed, i) => i))(
     'never touches anything out there, and sails home from anywhere (seed %i)',
     (seed) => {

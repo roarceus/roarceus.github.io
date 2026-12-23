@@ -2,6 +2,7 @@ import {
   BufferGeometry,
   Color,
   ConeGeometry,
+  CylinderGeometry,
   DoubleSide,
   Float32BufferAttribute,
   Group,
@@ -14,7 +15,7 @@ import {
   Vector3,
 } from 'three';
 
-import { MOUTH, SLOPE, smoothstep, type Bay } from '@/lib/scene/bay';
+import { hills, MOUTH, seeded, SLOPE, smoothstep, type Bay } from '@/lib/scene/bay';
 import type { Vec3 } from '@/lib/scene/layout';
 
 import { blend, box, pole, stone, type Kit } from './bay-kit';
@@ -24,8 +25,9 @@ import type { Material } from 'three';
 
 /** The shore all around the bay (stage-8 #339): beaches, cliffs, pines, a village, hills behind, and the rocks. */
 
-/** The shore's pieces around the bay. */
+/** The shore's pieces around the bay, and how many of them are drawn together, if any is in view. */
 const PIECES = 380;
+const TOGETHER = 95;
 /** The two ranges of hills behind: how far back, how high at least and at most more, and how low on the viewer's side. */
 const RANGES = [
   { back: 95, least: 14, more: 24, low: 0.75, wave: 1.4, seed: 4, paint: ['bay-hills-low', 'bay-hills-top'] },
@@ -38,34 +40,20 @@ const HILL: typeof SLOPE = [
   { out: 38, rise: 0, share: 1 },
   { out: 70, rise: -4, share: 0 },
 ];
-const TREES = { desk: 620, phone: 280 };
-/** The village: its houses, from this angle on, and how far apart. */
-const VILLAGE = { homes: 11, from: 1.42, apart: 0.034 };
-
-const hills = (angle: number, seed: number) =>
-  (Math.sin(angle * 5 + seed) +
-    0.6 * Math.sin(angle * 11 + seed * 2.3) +
-    0.35 * Math.sin(angle * 23 + seed * 4.1) +
-    1.95) /
-  3.9;
+/** In this many woods around the bay: only the ones in view are drawn. */
+const TREES = { desk: 620, phone: 280, woods: 10 };
 /** From -1 to 1, the same every time. */
 const rough = (i: number, row: number) => (Math.sin(i * 12.9898 + row * 78.233) * 43758.5453) % 1;
 
-/** The same numbers every time, from 0 to 1. */
-export function seeded(seed: number): () => number {
-  return () => {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
-  };
-}
-
-export function buildLand(kit: Kit, bay: Bay, phone: boolean) {
+/** In parts, since all of it at once holds up a frame. */
+export function* buildLand(kit: Kit, bay: Bay, phone: boolean) {
   const { paint, own, fades, solid, dry, wet, mesh, lights } = kit;
   const group = new Group();
   const random = seeded(11);
 
   /** A strip of land along the whole shore, open at the way out. */
   const strip = (
+    name: string,
     back: number,
     slope: typeof SLOPE,
     tall: (angle: number) => number,
@@ -83,33 +71,41 @@ export function buildLand(kit: Kit, bay: Bay, phone: boolean) {
       const height = rise + share * tall(angle) * (1 + (row > 2 ? 0.22 * off : 0));
       return bay.at(angle, far, on < 0.04 ? -6 : height * on - 3 * (1 - on));
     };
-    const [positions, colors]: [number[], number[]] = [[], []];
     const tint = new Color();
-    for (let i = 0; i < PIECES; i++) {
-      const angle = (i / PIECES) * 2 * Math.PI;
-      if (bay.land(angle) < 0.02) continue;
-      for (let row = 0; row < slope.length - 1; row++) {
-        const [a, b, c, d] = [corner(i, row), corner(i + 1, row), corner(i + 1, row + 1), corner(i, row + 1)];
-        for (const [p, q, r] of [
-          [a, b, c],
-          [a, c, d],
-        ] as const) {
-          positions.push(...p, ...q, ...r);
-          tint.set(color(row, (p[1] + r[1]) / 2, angle));
-          for (let n = 0; n < 3; n++) colors.push(...tint.toArray());
+    for (let first = 0; first < PIECES; first += TOGETHER) {
+      const [positions, colors]: [number[], number[]] = [[], []];
+      for (let i = first; i < first + TOGETHER; i++) {
+        const angle = (i / PIECES) * 2 * Math.PI;
+        if (bay.land(angle) < 0.02) continue;
+        for (let row = 0; row < slope.length - 1; row++) {
+          const [a, b, c, d] = [
+            corner(i, row),
+            corner(i + 1, row),
+            corner(i + 1, row + 1),
+            corner(i, row + 1),
+          ];
+          for (const [p, q, r] of [
+            [a, b, c],
+            [a, c, d],
+          ] as const) {
+            positions.push(...p, ...q, ...r);
+            tint.set(color(row, (p[1] + r[1]) / 2, angle));
+            for (let n = 0; n < 3; n++) colors.push(...tint.toArray());
+          }
         }
       }
+      const geometry = own(new BufferGeometry());
+      geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+      geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+      geometry.computeVertexNormals();
+      const land = new Mesh(geometry, material);
+      land.name = name;
+      group.add(land);
     }
-    const geometry = own(new BufferGeometry());
-    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-    geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
-    geometry.computeVertexNormals();
-    const land = new Mesh(geometry, material);
-    group.add(land);
-    return land;
   };
   const vary = (angle: number, row: number) => (Math.sin(angle * 190 + row * 5) + 1) / 2;
   strip(
+    'land',
     0,
     SLOPE,
     bay.tall,
@@ -121,7 +117,8 @@ export function buildLand(kit: Kit, bay: Bay, phone: boolean) {
         : blend(paint['bay-grass'], paint['bay-grass-dark'], vary(angle, row) * 0.45);
     },
     solid({ vertexColors: true, roughness: 0.95, side: DoubleSide }),
-  ).name = 'land';
+  );
+  yield;
   // Behind it two ranges in the dusk, one lighter than the other. No haze on them: their colors have it.
   const far = fades(new MeshBasicMaterial({ vertexColors: true, fog: false, side: DoubleSide }));
   for (const { back, least, more, low, wave, seed, paint: ends } of RANGES) {
@@ -133,18 +130,29 @@ export function buildLand(kit: Kit, bay: Bay, phone: boolean) {
         (least + more * hills(angle * wave, seed)) * (1 - low * bay.front(angle)) * bay.land(angle) * ends
       );
     };
-    strip(back, HILL, tall, 0.8, (_, height) => blend(from, to, Math.min(1, Math.max(0, height / 34))), far);
+    strip(
+      'hills',
+      back,
+      HILL,
+      tall,
+      0.8,
+      (_, height) => blend(from, to, Math.min(1, Math.max(0, height / 34))),
+      far,
+    );
+    yield;
   }
 
-  const places: Matrix4[] = [];
+  const woods: Matrix4[][] = Array.from({ length: TREES.woods }, () => []);
+  let planted = 0;
   const upright = new Vector3(0, 1, 0);
-  for (let i = 0; i < 6000 && places.length < (phone ? TREES.phone : TREES.desk); i++) {
+  for (let i = 0; i < 6000 && planted < (phone ? TREES.phone : TREES.desk); i++) {
     const angle = random() * 2 * Math.PI;
     // In woods, with clearings between them.
     if (bay.land(angle) < 0.75 || Math.sin(angle * 9 + 2) + Math.sin(angle * 21) < -0.4) continue;
     const [x, , z] = bay.at(angle, bay.shore(angle) + 13 + random() * 30);
     const size = 0.8 + random() * 0.9;
-    places.push(
+    planted++;
+    woods[Math.floor((angle / 2 / Math.PI) * TREES.woods)]?.push(
       new Matrix4().compose(
         new Vector3(x, bay.ground(x, z) - 0.8, z),
         new Quaternion().setFromAxisAngle(upright, random() * 6),
@@ -154,25 +162,24 @@ export function buildLand(kit: Kit, bay: Bay, phone: boolean) {
   }
   const pine = own(
     merged([
-      { geometry: pole(0.22, 0.3, 1.4, 5), color: paint.trunk, at: [0, 0.7, 0] },
+      { geometry: new CylinderGeometry(0.22, 0.3, 1.4, 5, 1, true), color: paint.trunk, at: [0, 0.7, 0] },
       { geometry: new ConeGeometry(1.5, 2.6, 6), color: paint['bay-pine'], at: [0, 2.3, 0] },
       { geometry: new ConeGeometry(1.1, 2.2, 6), color: paint['bay-pine-top'], at: [0, 3.7, 0] },
     ]),
   );
-  const forest = own(new InstancedMesh(pine, dry, places.length));
-  places.forEach((place, i) => {
-    forest.setMatrixAt(i, place);
-  });
-  group.add(forest);
+  for (const places of woods) {
+    const wood = own(new InstancedMesh(pine, dry, places.length));
+    places.forEach((place, i) => {
+      wood.setMatrixAt(i, place);
+    });
+    group.add(wood);
+  }
+  yield;
 
-  // A village in the east, its windows lit toward the harbor.
+  // The village's windows are lit toward the harbor.
   const homes: Part[] = [];
   const windows: { at: Vec3; color: string; bright: number }[] = [];
-  for (let i = 0; i < VILLAGE.homes; i++) {
-    const angle = VILLAGE.from + i * VILLAGE.apart + random() * 0.012;
-    const [x, , z] = bay.at(angle, bay.shore(angle) + 4 + (i % 3) * 3.4);
-    const y = Math.max(0.6, bay.ground(x, z) - 0.9);
-    const turn = random() * 0.5 - angle;
+  bay.homes.forEach(({ at: [x, y, z], angle, turn }, i) => {
     const [inX, inZ] = [-Math.sin(angle), Math.cos(angle)];
     homes.push(
       {
@@ -195,8 +202,11 @@ export function buildLand(kit: Kit, bay: Bay, phone: boolean) {
       },
     );
     windows.push({ at: [x + inX * 2.2, y + 2, z + inZ * 2.2], color: paint['bulb-glow'], bright: 0.55 });
-  }
-  group.add(mesh(homes), lights(windows, 5.5));
+  });
+  const village = mesh(homes);
+  village.name = 'village';
+  group.add(village, lights(windows, 5.5));
+  yield;
 
   // Rocks and sea stacks, each with a pale rim of foam; the seals' are flat.
   const [stones, foam]: [Part[], Part[]] = [[], []];

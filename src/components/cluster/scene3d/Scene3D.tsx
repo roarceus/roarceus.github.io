@@ -456,13 +456,13 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         if ($reducedMotion.get()) {
           idleFrame = undefined;
           objects.ambient(0);
-          bay?.step(0, shipAt());
+          bay?.step(0, shipAt(), controls.target.toArray());
           return false;
         }
         const dt = idleFrame === undefined ? 0 : Math.min(IDLE_STEP, (now - idleFrame) / 1000);
         idleFrame = now;
         objects.ambient(dt);
-        bay?.step(dt, shipAt());
+        bay?.step(dt, shipAt(), controls.target.toArray());
         return true;
       };
       // Paused until the shaders are compiled, so the first frame (which hides the map) never holds up the page.

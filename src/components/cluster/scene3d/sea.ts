@@ -105,8 +105,10 @@ export function buildSea(
   );
   const sky = new Mesh(
     dome,
-    own(new MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false })),
+    own(new MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false, depthWrite: false })),
   );
+  // Drawn before everything, so the bay's furthest hills (#339) show in front of it wherever the ship is.
+  sky.renderOrder = -10;
 
   const radius = Math.max(SEA.least, reach + SEA.past);
   const grid = own(new PlaneGeometry(2 * radius, 2 * radius, SEA.cells, SEA.cells).rotateX(-Math.PI / 2));

@@ -17,13 +17,21 @@ import type { Material, Object3D } from 'three';
 const paint = Object.fromEntries(BAY_COLORS.map((name) => [name, '#808080'])) as BayPaint;
 const palette = Object.fromEntries(Object.keys(TOKENS).map((key) => [key, '#808080'])) as Palette;
 
+/** All its parts at once. */
+const finish = <T>(parts: Generator<undefined, T>): T => {
+  for (;;) {
+    const part = parts.next();
+    if (part.done) return part.value;
+  }
+};
+
 const setup = (layout = LAYOUTS[0]?.[1], phone = false) => {
   if (!layout) throw new Error('missing');
   const sea = buildSea(palette, 100, vi.fn(), (resource) => resource);
   const cluster = new Group();
   const onLand = vi.fn();
   const bay = bayOf(layout);
-  const built = buildBay({ bay, sea, cluster, paint, glow: new Texture(), onLand, phone });
+  const built = finish(buildBay({ bay, sea, cluster, paint, glow: new Texture(), onLand, phone }));
   const all: Object3D[] = [];
   const list = () => {
     all.length = 0;
@@ -33,6 +41,7 @@ const setup = (layout = LAYOUTS[0]?.[1], phone = false) => {
   return { bay, sea, cluster, onLand, built, list };
 };
 const HOME = { at: [0, 0, 30] as Vec3, heading: 0 };
+const MIDDLE: Vec3 = [0, 0, 0];
 
 describe.each(LAYOUTS)('the bay as drawn, %s', (_, layout) => {
   const { bay, cluster, built } = setup(layout);
@@ -45,6 +54,12 @@ describe.each(LAYOUTS)('the bay as drawn, %s', (_, layout) => {
     caster.set(new Vector3(x, 200, z), down);
     const solid = cluster.getObjectsByProperty('name', 'land');
     return caster.intersectObjects(solid, false)[0]?.point.y ?? -Infinity;
+  };
+
+  const tallest = (x: number, z: number) => {
+    caster.set(new Vector3(x, 200, z), down);
+    const homes = cluster.getObjectsByProperty('name', 'village');
+    return caster.intersectObjects(homes, false)[0]?.point.y ?? NaN;
   };
 
   it('has its land where the ship and the camera find it', () => {
@@ -62,6 +77,10 @@ describe.each(LAYOUTS)('the bay as drawn, %s', (_, layout) => {
       expect(height(x, z)).toBeLessThan(-1);
     }
     expect(checked).toBeGreaterThan(300);
+    // The village's roofs too, which only the camera has to clear.
+    const village = bay.homes.map(({ at: [x, , z] }) => tallest(x, z) - bay.cover(x, z));
+    expect(village).toHaveLength(11);
+    expect(Math.max(...village)).toBeLessThan(1);
     // The camera keeps 2 over the ground, so what's drawn may stand out by less.
     expect(off).toBeLessThan(5);
   });
@@ -99,14 +118,22 @@ describe('buildBay', () => {
     expect(sea.group.children).toContain(sea.sky);
   });
 
-  it('takes the sea and the sky along with a ship far out, and leaves them at home', () => {
+  it('leaves the harbor its sea and sky while the view is there, however far out the ship is', () => {
+    const { bay, sea, built } = setup();
+    const before = sea.water.position.clone();
+    built.show();
+    built.step(0.1, { at: bay.spot(2.4, 0.9), heading: 0 }, MIDDLE);
+    expect(sea.water.position.distanceTo(before)).toBe(0);
+  });
+
+  it('takes the sea and the sky along with a view far out, and leaves them at home', () => {
     const { bay, sea, built } = setup();
     const [x, y, z] = sea.water.position.toArray();
     built.show();
-    built.step(0.1, HOME);
+    built.step(0.1, HOME, MIDDLE);
     expect(sea.water.position.toArray()).toEqual([x, y, z]);
     const at = bay.spot(1, 0.9);
-    built.step(0.1, { at, heading: 0 });
+    built.step(0.1, { at, heading: 0 }, at);
     const moved = sea.water.position.clone().sub(new Vector3(x, y, z));
     expect(moved.length()).toBeGreaterThan(40);
     // By whole cells, and the waves stay where they were.
@@ -115,15 +142,31 @@ describe('buildBay', () => {
     expect(sea.sky.position.distanceTo(moved)).toBeCloseTo(0);
   });
 
+  it('has no gap in the wide sea, out to the horizon', () => {
+    const { sea, built } = setup();
+    built.show();
+    sea.group.updateMatrixWorld(true);
+    const caster = new Raycaster();
+    const pieces = sea.water.children;
+    const covered = (angle: number, far: number) => {
+      const [x, , z] = sea.water.position.toArray();
+      const spot = new Vector3(x + Math.sin(angle) * far, 50, z - Math.cos(angle) * far);
+      caster.set(spot, new Vector3(0, -1, 0));
+      return caster.intersectObjects(pieces, true).length > 0;
+    };
+    for (let angle = -3.1; angle < 3.1; angle += 0.0637)
+      for (let far = sea.radius; far < 895; far += 7.3) expect(covered(angle, far)).toBe(true);
+  });
+
   it('holds still without motion', () => {
     const { built, list } = setup();
     built.show();
-    built.step(0, HOME);
+    built.step(0, HOME, MIDDLE);
     const places = () => list().map((part) => [...part.position.toArray(), part.rotation.y]);
     const before = places();
-    built.step(0, HOME);
+    built.step(0, HOME, MIDDLE);
     expect(places()).toEqual(before);
-    built.step(0.5, HOME);
+    built.step(0.5, HOME, MIDDLE);
     expect(places()).not.toEqual(before);
   });
 
@@ -131,11 +174,12 @@ describe('buildBay', () => {
     const trees = (phone: boolean) => {
       const { cluster, built } = setup(undefined, phone);
       built.show();
-      return Math.max(
-        ...cluster.children
-          .flatMap((part) => (part instanceof Group ? part.children : [part]))
-          .map((part) => (part instanceof InstancedMesh ? part.count : 0)),
-      );
+      const woods = cluster.children
+        .flatMap((part) => (part instanceof Group ? part.children : []))
+        .filter((part) => part instanceof InstancedMesh);
+      // In pieces, so the ones behind the camera aren't drawn.
+      expect(woods.length).toBeGreaterThan(5);
+      return woods.reduce((sum, wood) => sum + wood.count, 0);
     };
     expect(trees(true)).toBeLessThan(trees(false) * 0.6);
   });
@@ -156,7 +200,7 @@ describe('buildBay', () => {
         thing.addEventListener('dispose', () => freed.add(thing));
       }
     }
-    built.step(0.1, { at: [400, 0, 0], heading: 0 });
+    built.step(0.1, HOME, [400, 0, 0]);
     built.dispose();
     expect(freed.size).toBe(made.size);
     expect(cluster.children).toHaveLength(0);

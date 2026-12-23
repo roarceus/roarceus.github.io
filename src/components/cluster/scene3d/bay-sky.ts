@@ -15,17 +15,19 @@ import {
   type MeshStandardMaterial,
 } from 'three';
 
-import { MOUTH, type Bay } from '@/lib/scene/bay';
+import { MOUTH, seeded, type Bay } from '@/lib/scene/bay';
 
 import { type BayPaint, type Kit } from './bay-kit';
-import { seeded } from './bay-land';
 import { SEA_AT, type Sea } from './sea';
 
 /** The sun in the bay's opening, the first stars, banks of fog, and the sea out to the horizon (stage-8 #339). */
 
-/** How far out the wide sea goes, how far it overlaps the harbor's, how much lower it is, and its grid. */
-const WIDE = { to: 900, over: 9, y: -0.3, around: 150, out: 34 };
-/** Further than this from the sea's middle, the sea and the sky come along with the ship. */
+/**
+ * The wide sea: how far it overlaps the harbor's, how much lower it is, how many cells go around, and how many outward
+ * up to where, the last ones long: out there its waves are too small to see.
+ */
+const WIDE = { over: 9, y: -0.3, around: 152, near: { to: 460, cells: 14 }, to: 900, cells: 19 };
+/** Further than this from the sea's middle, the sea and the sky come along with the view. */
 const FOLLOW = 85;
 const STARS = { count: 420, far: 570 };
 
@@ -122,12 +124,34 @@ export function buildSky({ paint, own, fades, halo, light }: Kit, bay: Bay, sea:
 
   // The harbor's sea ends where the camera at home stops seeing it. This one has the same waves, in bigger steps.
   const water = sea.water.material as MeshStandardMaterial;
-  const wide = new Mesh(
-    own(new RingGeometry(sea.radius - WIDE.over, WIDE.to, WIDE.around, WIDE.out).rotateX(-Math.PI / 2)),
-    fades(water.clone(), (shader) => {
-      water.onBeforeCompile(shader as never, undefined as never);
-    }),
-  );
+  const waves = fades(water.clone(), (shader) => {
+    water.onBeforeCompile(shader as never, undefined as never);
+  });
+  const wide = new Group();
+  const inner = sea.radius - WIDE.over;
+  const reach = (row: number) =>
+    row < WIDE.near.cells
+      ? inner + ((WIDE.near.to - inner) * row) / WIDE.near.cells
+      : WIDE.near.to + ((WIDE.to - WIDE.near.to) * (row - WIDE.near.cells)) / (WIDE.cells - WIDE.near.cells);
+  // In pieces: only the ones in view are drawn.
+  for (let i = 0; i < 4; i++) {
+    const ring = new RingGeometry(
+      1,
+      1 + WIDE.cells,
+      WIDE.around / 4,
+      WIDE.cells,
+      (i * Math.PI) / 2,
+      Math.PI / 2,
+    );
+    const position = ring.getAttribute('position');
+    for (let n = 0; n < position.count; n++) {
+      const [x, y] = [position.getX(n), position.getY(n)];
+      const row = Math.hypot(x, y);
+      const out = reach(Math.round(row - 1)) / row;
+      position.setXY(n, x * out, y * out);
+    }
+    wide.add(new Mesh(own(ring.rotateX(-Math.PI / 2)), waves));
+  }
   wide.position.y = WIDE.y;
 
   const put = (x: number, z: number) => {
@@ -139,7 +163,7 @@ export function buildSky({ paint, own, fades, halo, light }: Kit, bay: Bay, sea:
     sky,
     wide,
     banks: banks.map(({ bank }) => bank),
-    /** Keeps the sea under a ship that sails far, by whole cells, so its waves stay where they are. */
+    /** Keeps the sea under a view that goes far, by whole cells, so its waves stay where they are. */
     follow: (x: number, z: number) => {
       const [dx, dz] = [x - SEA_AT[0], z - SEA_AT[2]];
       const far = Math.hypot(dx, dz);

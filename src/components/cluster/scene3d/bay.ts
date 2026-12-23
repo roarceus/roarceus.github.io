@@ -1,5 +1,5 @@
 import { bayOf, type Bay } from '@/lib/scene/bay';
-import type { SceneLayout } from '@/lib/scene/layout';
+import type { SceneLayout, Vec3 } from '@/lib/scene/layout';
 
 import { buildFinds } from './bay-finds';
 import { createKit, readBayPaint, type BayPaint } from './bay-kit';
@@ -38,22 +38,35 @@ export interface BayScene {
   show: () => void;
   /** How much of it shows, from 0 to 1. */
   fade: (share: number) => void;
-  /** Moves it on by this many seconds, with the ship where it is now; none under reduced motion. */
-  step: (dt: number, ship: ShipAt) => void;
+  /**
+   * Moves it on by this many seconds, none under reduced motion, with the ship and what the camera looks at where they
+   * are now. A ship left far out must not take the sea and the sky from a view of the harbor.
+   */
+  step: (dt: number, ship: ShipAt, look: Vec3) => void;
   dispose: () => void;
 }
 
-export function buildBay({ bay, sea, cluster, paint, glow, onLand, phone }: BayDeps): BayScene {
+/** In parts: whoever builds it can let the page breathe between them. */
+export function* buildBay({
+  bay,
+  sea,
+  cluster,
+  paint,
+  glow,
+  onLand,
+  phone,
+}: BayDeps): Generator<undefined, BayScene> {
   const kit = createKit({ paint, glow, onLand });
-  const land = buildLand(kit, bay, phone);
+  const land = yield* buildLand(kit, bay, phone);
   const finds = buildFinds(kit, bay);
+  yield;
   const sky = buildSky(kit, bay, sea);
   const buoys = buildBuoys(kit, bay.lanes);
   const ashore = [land.group, finds.group, ...sky.banks, ...buoys.parts];
   let time = 0;
-  const step = (dt: number, ship: ShipAt) => {
+  const step = (dt: number, ship: ShipAt, look: Vec3) => {
     time += dt;
-    sky.follow(ship.at[0], ship.at[2]);
+    sky.follow(look[0], look[2]);
     for (const part of [land, finds, sky]) part.step(time);
     buoys.step(dt, ship);
   };
@@ -94,7 +107,14 @@ export async function raiseBay({
   phone: boolean;
 }): Promise<BayScene> {
   const paint = readBayPaint(canvas);
-  const built = buildBay({ bay: bayOf(layout), sea, cluster, paint, glow, onLand, phone });
+  const parts = buildBay({ bay: bayOf(layout), sea, cluster, paint, glow, onLand, phone });
+  let part = parts.next();
+  while (!part.done) {
+    // A frame may come in between.
+    await new Promise((resolve) => setTimeout(resolve));
+    part = parts.next();
+  }
+  const built = part.value;
   await Promise.all(built.parts.map((part) => renderer.compileAsync(part, camera, scene)));
   return built;
 }

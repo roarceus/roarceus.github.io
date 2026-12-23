@@ -17,6 +17,8 @@ const GATE = { buoys: [0.66, 0.84], closed: 0.95 };
 const ROCKS = { most: 24, apart: 27 };
 /** The fishing boat's round (#340), which the rocks leave free: from and to an angle, at this share of the way out. */
 const ROUND = { from: -1.6, to: -0.4, share: 0.66, wide: 0.11 };
+/** The village: its houses, from this angle on, how far apart, and how wide and tall each is to the camera. */
+const VILLAGE = { homes: 11, from: 1.42, apart: 0.034, wide: 3, tall: 5.4 };
 /** How far a buoy lane starts from the middle, and how far its buoys stand off its line. */
 const LANE = { from: 118, off: 5, count: 4 };
 
@@ -43,12 +45,20 @@ const shortWay = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle))
 /** From the way out, in radians to either side. */
 const offMouth = (angle: number) => Math.abs(shortWay(angle - MOUTH.at));
 /** Hills, from 0 to 1, that go on without a seam around the bay. */
-const hills = (angle: number, seed: number) =>
+export const hills = (angle: number, seed: number) =>
   (Math.sin(angle * 5 + seed) +
     0.6 * Math.sin(angle * 11 + seed * 2.3) +
     0.35 * Math.sin(angle * 23 + seed * 4.1) +
     1.95) /
   3.9;
+
+/** The same numbers every time, from 0 to 1. */
+export function seeded(seed: number): () => number {
+  return () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+}
 
 /** Something round that stops the ship, and how high it stands for the camera. */
 export interface Solid {
@@ -153,11 +163,7 @@ export function bayOf(layout: SceneLayout) {
     ...Object.values(finds).flatMap((place) => [[place.at, 26] as const, [place.near, 20] as const]),
   ];
   const apart = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[2] - b[2]);
-  let seed = 7;
-  const random = () => {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
-  };
+  const random = seeded(7);
   const rocks: Rock[] = [];
   for (let i = 0; i < 400 && rocks.length < ROCKS.most; i++) {
     const angle = random() * 2 * Math.PI - Math.PI;
@@ -193,7 +199,7 @@ export function bayOf(layout: SceneLayout) {
   const tallest = [{ x: towerX, z: towerZ, r: 5, height: 26 }, ...solids].sort((a, b) => b.height - a.height);
   /** No shore is nearer than this: its waves are at most a tenth of the way. */
   const nearest = radius * 0.89;
-  /** How high it is there, for the camera and what stands on it: at sea, the floor. */
+  /** How high it is there, for what stands on it: at sea, the floor. */
   const ground = (x: number, z: number) => {
     let top = FLOOR;
     const far = farOf(x, z);
@@ -215,6 +221,28 @@ export function bayOf(layout: SceneLayout) {
     return top;
   };
 
+  /** The village in the east. */
+  const turned = seeded(5);
+  const homes = Array.from({ length: VILLAGE.homes }, (_, i) => {
+    const angle = VILLAGE.from + i * VILLAGE.apart + turned() * 0.012;
+    const [x, , z] = at(angle, shore(angle) + 4 + (i % 3) * 3.4);
+    return {
+      at: at(angle, farOf(x, z), Math.max(0.6, ground(x, z) - 0.9)),
+      angle,
+      turn: turned() * 0.5 - angle,
+    };
+  });
+  const [square, edge] = [homes[Math.floor(VILLAGE.homes / 2)]?.at ?? middle, 70];
+  /** As `ground`, with the village's roofs, for the camera. */
+  const cover = (x: number, z: number) => {
+    let top = ground(x, z);
+    if (Math.abs(x - square[0]) < edge && Math.abs(z - (square[2] ?? 0)) < edge)
+      for (const { at: home } of homes)
+        if ((x - home[0]) ** 2 + (z - home[2]) ** 2 < VILLAGE.wide ** 2)
+          top = Math.max(top, home[1] + VILLAGE.tall);
+    return top;
+  };
+
   return {
     middle,
     radius,
@@ -225,6 +253,8 @@ export function bayOf(layout: SceneLayout) {
     room,
     tall,
     ground,
+    cover,
+    homes,
     at,
     spot,
     angleOf,

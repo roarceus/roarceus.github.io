@@ -370,8 +370,8 @@ view in the panel, and a real command.
   no gliding camera: the view cuts to the bow's direction instead of turning, and the searchlight is there at once. Nothing needs it: every island is still a click or a command away. Not on the flat map or in a pod.
 - **The bay (#339):** the harbor lies in a wide bay with a shore all around: beaches, cliffs, pines, a village, and hills, with
   the setting sun in its one opening, which buoys close. Lit buoys line the ways out and move aside for the ship. A shipwreck, a sea cave, a
-  camp, and a bottle are there to find; they're scenery, and hold nothing that isn't elsewhere. The ship and its camera never go
-  through land, and a selection or a command sails the ship home from anywhere. The bay loads after the harbor shows and
+  camp, and a bottle are there to find; they're scenery, and hold nothing that isn't elsewhere. The ship never goes
+  through land, nor does the camera at its helm, and selecting anything sails the ship home from anywhere. The bay loads after the harbor shows and
   fades in; without it (offline, say) the ship stays in the harbor. With reduced or paused motion it's all there, and still. Not on the flat map.
 - **The beam (#332):** the lighthouse shines both ways, narrow at the lamp and wider and softer outward, a little down.
   It turns clockwise from above, as lighthouses usually do. It lights the water, islands, containers, and ship as it passes, and stands still with reduced or paused motion.

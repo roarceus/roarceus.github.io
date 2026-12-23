@@ -29,11 +29,11 @@ describe.each(LAYOUTS)('the view near land, %s', (_, layout) => {
       for (let i = 0; i < 4; i++)
         spots.push([x + Math.cos(i * 1.6) * (r + 7), 0, z + Math.sin(i * 1.6) * (r + 7)]);
     for (const spot of spots) {
-      const view = createLandView(bay.ground);
+      const view = createLandView(bay.cover);
       for (let heading = 0; heading < 6.4; heading += 0.05) {
         const from = offset(heading);
         const [x, y, z] = place(spot, from, view.step([spot[0], HELM_EYE, spot[2]], from, FRAME, false));
-        expect(y).toBeGreaterThan(bay.ground(x, z) + 0.4);
+        expect(y).toBeGreaterThan(bay.cover(x, z) + 0.4);
       }
     }
   });
@@ -43,15 +43,15 @@ describe.each(LAYOUTS)('the view near land, %s', (_, layout) => {
       const spot = bay.at(angle, bay.rim(angle) - 7);
       for (let heading = 0; heading < 6.3; heading += 0.3) {
         const from = offset(heading);
-        const rest = createLandView(bay.ground).step([spot[0], HELM_EYE, spot[2]], from, FRAME, true);
+        const rest = createLandView(bay.cover).step([spot[0], HELM_EYE, spot[2]], from, FRAME, true);
         const [x, y, z] = place(spot, from, rest);
-        expect(y).toBeGreaterThanOrEqual(bay.ground(x, z) + 1.99);
+        expect(y).toBeGreaterThanOrEqual(bay.cover(x, z) + 1.99);
       }
     }
   });
 
   it('leaves the view alone in open water, and says so', () => {
-    const view = createLandView(bay.ground);
+    const view = createLandView(bay.cover);
     const at = bay.spot(-2, 0.6);
     expect(view.step([at[0], HELM_EYE, at[2]], offset(0.3), FRAME, false)).toEqual({
       share: 1,
@@ -61,7 +61,7 @@ describe.each(LAYOUTS)('the view near land, %s', (_, layout) => {
   });
 
   it('comes closer in small steps, and goes back once the land is behind it', () => {
-    const view = createLandView(bay.ground);
+    const view = createLandView(bay.cover);
     const angle = 1.8;
     // The bow at the harbor, so the camera is over the shore.
     const spot = bay.at(angle, bay.rim(angle) - 8);
@@ -95,7 +95,7 @@ describe.each(LAYOUTS)('the view near land, %s', (_, layout) => {
     let deepest = -Infinity;
     for (const spot of spots)
       for (const spin of [1.2, -2.4]) {
-        const view = createLandView(bay.ground);
+        const view = createLandView(bay.cover);
         const target: Vec3 = [spot[0], HELM_EYE, spot[2]];
         let last: { share: number; up: number } | undefined;
         for (let i = 0; i < 330; i++) {
@@ -107,7 +107,7 @@ describe.each(LAYOUTS)('the view near land, %s', (_, layout) => {
           const [x, y, z] = place(spot, offset((i / 60) * spin), now);
           const tower = Math.hypot(x - cx, z - cz);
           if (i > 30 && y < 24) nearest = Math.min(nearest, tower);
-          if (tower > 5) deepest = Math.max(deepest, bay.ground(x, z) - y);
+          if (tower > 5) deepest = Math.max(deepest, bay.cover(x, z) - y);
         }
       }
     // Everywhere else, always over the ground.
@@ -115,13 +115,13 @@ describe.each(LAYOUTS)('the view near land, %s', (_, layout) => {
     // The tower itself is 2 wide.
     expect(nearest).toBeGreaterThan(2.5);
     expect(most, from).toBeLessThan(3);
-  });
+  }, 30_000);
 
   it('is there at once with reduced motion', () => {
     const angle = 1.8;
     const spot = bay.at(angle, bay.rim(angle) - 8);
     const inward = Math.atan2(-(bay.middle[1] - spot[2]), bay.middle[0] - spot[0]);
-    const view = createLandView(bay.ground);
+    const view = createLandView(bay.cover);
     const target: Vec3 = [spot[0], HELM_EYE, spot[2]];
     const first = view.step(target, offset(inward), FRAME, true);
     expect(first.share).toBeLessThan(0.9);

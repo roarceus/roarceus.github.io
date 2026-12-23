@@ -281,7 +281,9 @@ const SLANT = 0.7;
 /** Getting clear of a shore or a rock: how sharp the ship may turn (radians a unit), and how far it goes at most. */
 const LOOSE = { turns: [0, 0.05, -0.05, 0.1, -0.1, 0.16, -0.16], far: 60, step: 1 };
 /** A search hands back after this many poses, a few ms, and goes on in the next frame. */
-const PART = 1200;
+const PART = 1000;
+/** The same for a look at how much water there is, which is quicker. */
+const LOOKS = 3000;
 type Search<T> = Generator<undefined, T>;
 
 /** The harbor with only these shapes in it. `trail` is the way into the tight spot the ship is in, oldest first. */
@@ -382,13 +384,17 @@ function chart(
   };
   /** How much water is around the middle of each cell, worked out for the first trip. */
   let water: Float32Array | undefined;
-  const waterAt = (cell: number) => {
-    water ??= Float32Array.from({ length: wide * deep }, (_, at) => {
-      const [x, , z] = spotOf(at);
-      return open(x, z);
-    });
-    return water[cell] ?? 0;
+  const sound = function* (): Search<void> {
+    if (water) return;
+    const found = new Float32Array(wide * deep);
+    for (let cell = 0; cell < found.length; cell++) {
+      if (cell % LOOKS === LOOKS - 1) yield;
+      const [x, , z] = spotOf(cell);
+      found[cell] = open(x, z);
+    }
+    water = found;
   };
+  const waterAt = (cell: number) => water?.[cell] ?? 0;
   /** How much longer a step to this cell counts, for being close to something. */
   const close = (cell: number) => 1 + WATER.close * Math.max(0, 1 - waterAt(cell) / WATER.best);
   const poseOf = (state: number): Pose => ({
@@ -450,6 +456,8 @@ function chart(
       (to) => Math.hypot(to.at[0] - from.at[0], to.at[2] - from.at[2]) < GRID && goes(from, to),
     );
     if (direct) return [from, direct];
+    yield* sound();
+    yield;
     const far = farFrom(goal.at, from.at);
     yield;
     const cost = new Float32Array(far.length * WAYS).fill(Infinity);
@@ -540,7 +548,7 @@ function chart(
   const smooth = function* (route: readonly Pose[]): Search<Pose[]> {
     const poses = [...route];
     for (let pass = 0; pass < SMOOTH; pass++) {
-      if (pass % 8 === 7) yield;
+      if (pass % 4 === 3) yield;
       for (let i = 1; i < poses.length - 1; i++) {
         const [a, pose, b] = [poses[i - 1], poses[i], poses[i + 1]];
         if (!a || !pose || !b) continue;
@@ -608,17 +616,20 @@ function chart(
   let map:
     | { near: (at: Vec3) => number[]; next: Int32Array; far: Float32Array; at: (cell: number) => Vec3 }
     | undefined;
-  const mapBay = ({ middle, radius }: Bay) => {
+  const mapBay = function* ({ middle, radius }: Bay): Search<NonNullable<typeof map>> {
     const size = 2 * Math.ceil((radius * 1.6) / BAY.grid) + 1;
     const corner = (n: 0 | 1) => middle[n] - ((size - 1) / 2) * BAY.grid;
     const at = (cell: number) =>
       flat(corner(0) + (cell % size) * BAY.grid, corner(1) + Math.floor(cell / size) * BAY.grid);
     const far = new Float32Array(size * size).fill(Infinity);
     const next = new Int32Array(far.length).fill(-1);
-    const free = Uint8Array.from(far, (_, cell) => {
+    const free = new Uint8Array(far.length);
+    for (let cell = 0; cell < free.length; cell++) {
+      if (cell % LOOKS === LOOKS - 1) yield;
       const [x, , z] = at(cell);
-      return Number(open(x, z) > CIRCLE + BAY.grid / Math.SQRT2);
-    });
+      free[cell] = Number(open(x, z) > CIRCLE + BAY.grid / Math.SQRT2);
+    }
+    yield;
     const queue = createQueue();
     free.forEach((is, cell) => {
       if (!is || !inHarbor(at(cell), BAY.inside)) return;
@@ -654,7 +665,7 @@ function chart(
     const last = start?.at(-1);
     if (!start || !last) return undefined;
     yield;
-    map ??= mapBay(bay);
+    map ??= yield* mapBay(bay);
     yield;
     const { near, next, at } = map;
     const first = near(last.at).find((cell) => isClear(last.at, at(cell)));
@@ -680,6 +691,7 @@ function chart(
   };
   const plan = function* (from: Pose, goals: readonly Pose[]): Search<Pose[] | undefined> {
     const out = bay && !inHarbor(from.at) ? yield* comeIn(from, bay) : [from];
+    yield;
     const inside = out?.at(-1);
     if (!out || !inside) return undefined;
     const found = yield* route(inside, goals);

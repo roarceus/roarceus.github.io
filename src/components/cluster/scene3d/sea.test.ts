@@ -53,6 +53,12 @@ describe('buildSea', () => {
     expect(shader.uniforms.tide?.value).toBeCloseTo(2.2);
   });
 
+  it('has its sky behind everything, hills further than the sky too', () => {
+    const { sky, water } = parts();
+    expect((sky.material as MeshStandardMaterial).depthWrite).toBe(false);
+    expect(sky.renderOrder).toBeLessThan(water.renderOrder);
+  });
+
   it('puts the sunset low in the sky and the night on top, out of the haze', () => {
     const { sky } = parts();
     const material = sky.material as MeshStandardMaterial;

@@ -32,9 +32,12 @@ interface LandView {
   ) => { share: number; up: number; moves: boolean };
 }
 
-export function createLandView(ground: (x: number, z: number) => number): LandView {
-  let share = 1;
-  let up = 0;
+/** From where it is, which is as far out as it goes unless it was left near land. */
+export function createLandView(
+  ground: (x: number, z: number) => number,
+  from = { share: 1, up: 0 },
+): LandView {
+  let { share, up } = from;
   let started = false;
   return {
     step: ([x, y, z], [dx, dy, dz], ms, atOnce) => {

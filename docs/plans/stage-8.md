@@ -786,12 +786,19 @@ pictures beside the mock at 1280x800 and 390x844.
       against `main`, budgets, SPEC §7, `pnpm check`, the PR.
 
 **Done differently:** `createWaters(layout, risen, bay?)` takes the bay as a third argument, and `movers` waits for 10b. The way home from
-out in the bay uses a coarse map of it, then the exact search from the harbor's edge; it hands back every 1200 places it tried. The camera
+out in the bay uses a coarse map of it, then the exact search from the harbor's edge; it hands back every 1000 places it tried. The camera
 rule became its own file, `land-view.ts`: sailing the real build showed the camera jumping over the lighthouse in one frame. The drawing is
 five files (`bay.ts`, `bay-kit.ts`, `bay-land.ts`, `bay-sky.ts`, `bay-finds.ts`) plus `buoys.ts`.
 
 **Measured (Chromium, 1280x800):** a frame at the helm takes 6.7 ms with the bay and 5.2 without on a GPU (7.5 and 6.4 at 2560x1300), and in
-software 191 against 144 ms. Draw calls 121 and 80. In software the time between idle frames grows more, since the loop rests in proportion.
+software 191 against 144 ms. At home it draws 131 calls and about 75,000 triangles
+(limits 140 and 80,000), which took drawing the woods, shore, and sea in pieces, since only the ones in view are drawn. 10b has
+little room left there. In software the time between idle frames grows more, since the loop rests in proportion.
+
+**From the review:** the sea and the sky go with the view and not the ship (a ship left far out took them from the harbor), the sky
+no longer hides the furthest hills, taking the helm again by a shore keeps the camera's distance, the camera clears the village's
+roofs, and the bay is built and a trip planned in smaller parts. Left alone: after leaving the helm a visitor can still turn the view
+into a hill, and at the helm the camera can brush a pine.
 
 **Also fixed:** the arrival's doors lost their shine in a built site, where the build writes `#ffffff` as `#fff`.
 
