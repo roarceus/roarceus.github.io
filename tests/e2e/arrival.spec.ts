@@ -48,6 +48,14 @@ async function expectClearOfSkip(page: Page) {
   expect(right).toBeLessThanOrEqual(button.x);
   expect(top).toBeGreaterThanOrEqual(card.y);
   expect(bottom).toBeLessThanOrEqual(card.y + card.height);
+  // On a narrow phone the message wraps, but never the event's name.
+  const name = row.locator('span').nth(1);
+  const lines = await name.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
+  });
+  expect(lines).toBe(1);
 }
 
 /** The same place, within a pixel or a unit: rounded numbers would differ where one is at a half. */
@@ -310,6 +318,7 @@ test.describe('in the container @dashboard', () => {
   ]) {
     const size = `${String(viewport.width)}x${String(viewport.height)}`;
     test(`shows my name, Plain view, Resume, the events, and Skip at ${size}`, async ({ page }) => {
+      await needsWebgl(page);
       await holdScene(page);
       await visit(page, { viewport });
       await expect(events(page)).toContainText('Pulling image "harbor"');
@@ -356,6 +365,15 @@ test.describe('in the container @dashboard', () => {
     open();
     await ready(page);
     await expect(html(page)).not.toHaveAttribute('data-arrival');
+  });
+
+  test('never breaks the name of an event on a narrow phone', async ({ page }) => {
+    // The first event stays: it has the longest name and a message that wraps.
+    await page.route(/\.js$/, () => new Promise<void>(() => undefined));
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto('./', { waitUntil: 'commit' });
+    await expect(events(page).getByRole('listitem')).toContainText('Scheduled');
+    await expectClearOfSkip(page);
   });
 
   test('Skip and Esc work before any island has run', async ({ page }) => {
