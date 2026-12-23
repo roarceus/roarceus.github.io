@@ -16,11 +16,15 @@ const pokes: Record<string, (page: Page) => Promise<unknown>> = {
   'a forced layout': (page) => page.evaluate(() => document.body.offsetHeight),
   'a mouse move': (page) => page.mouse.move(640, 300),
   'the clock again': (page) => page.clock.resume(),
+  'a clock that never paused': () => Promise.resolve(),
+  'no arrival, just as old': () => Promise.resolve(),
+  'no arrival, new': () => Promise.resolve(),
+  'an arrival, 5 s later': () => Promise.resolve(),
 };
 
 test('probe @dashboard', async ({ page, browserName }) => {
   test.skip(browserName !== 'webkit');
-  test.setTimeout(240_000);
+  test.setTimeout(400_000);
   await page.addInitScript(() => {
     Object.assign(window, { heard: 0 });
     matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => {
@@ -30,16 +34,29 @@ test('probe @dashboard', async ({ page, browserName }) => {
   await page.clock.install();
   for (const [name, poke] of Object.entries(pokes)) {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.goto('about:blank');
+    await page.goto('./plain/');
+    await page.evaluate(
+      (none) => {
+        sessionStorage.clear();
+        if (none) sessionStorage.setItem(none, '1');
+      },
+      name.startsWith('no arrival') ? 'arrived' : '',
+    );
     await page.goto('./');
+    const arrival = await page.locator('html').getAttribute('data-arrival');
     await expect(page.locator('[data-scene3d="ready"]')).toBeAttached({ timeout: 20_000 });
     await landed(page);
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    if (name.endsWith('old') || name.endsWith('later'))
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+    if (name !== 'a clock that never paused')
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     const look = () =>
       page.evaluate(() => ({
         heard: (window as Window & { heard?: number }).heard,
         moving: window.__scene3d?.moving?.(),
         frames: window.__scene3d?.frames?.().drawn,
+        // Moves on with the browser's real frames, which the clock doesn't touch.
+        timeline: Math.round(Number(document.timeline.currentTime)),
       }));
     const before = await look();
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -47,7 +64,9 @@ test('probe @dashboard', async ({ page, browserName }) => {
     await poke(page);
     // Real time, which the paused clock doesn't have.
     await new Promise((resolve) => setTimeout(resolve, 1500));
-    process.stdout.write(`PROBE ${name}: ${JSON.stringify({ before, told, after: await look() })}\n`);
+    process.stdout.write(
+      `PROBE ${name}: ${JSON.stringify({ arrival, before, told, after: await look() })}\n`,
+    );
     await page.clock.resume();
   }
 });
