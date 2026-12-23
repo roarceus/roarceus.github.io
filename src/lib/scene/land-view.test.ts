@@ -92,6 +92,7 @@ describe.each(LAYOUTS)('the view near land, %s', (_, layout) => {
     ];
     let [most, from] = [0, ''];
     let nearest = Infinity;
+    let deepest = -Infinity;
     for (const spot of spots)
       for (const spin of [1.2, -2.4]) {
         const view = createLandView(bay.ground);
@@ -104,9 +105,13 @@ describe.each(LAYOUTS)('the view near land, %s', (_, layout) => {
           if (jump > most) [most, from] = [jump, `${spot.join()} at ${String(i)}`];
           last = now;
           const [x, y, z] = place(spot, offset((i / 60) * spin), now);
-          if (i > 30 && y < 24) nearest = Math.min(nearest, Math.hypot(x - cx, z - cz));
+          const tower = Math.hypot(x - cx, z - cz);
+          if (i > 30 && y < 24) nearest = Math.min(nearest, tower);
+          if (tower > 5) deepest = Math.max(deepest, bay.ground(x, z) - y);
         }
       }
+    // Everywhere else, always over the ground.
+    expect(deepest).toBeLessThan(0);
     // The tower itself is 2 wide.
     expect(nearest).toBeGreaterThan(2.5);
     expect(most, from).toBeLessThan(3);

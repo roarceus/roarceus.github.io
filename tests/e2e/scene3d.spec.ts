@@ -6,7 +6,7 @@ import {
   unfold,
 } from '../support/checks';
 import { expect, test } from '../support/fixtures';
-import { arrivedBefore, drawnUntil, landed, LONG_MS, still } from '../support/scene';
+import { arrivedBefore, drawnUntil, FRAMED, landed, LONG_MS, still } from '../support/scene';
 
 import type { Page } from '@playwright/test';
 
@@ -2778,6 +2778,109 @@ test.describe('3D scene loader @dashboard', () => {
       await page.goto('./');
       await expect(page.locator('[data-cluster-map="wide"]')).toBeVisible();
       await context.close();
+    });
+  });
+
+  test.describe('the bay around the harbor (#339)', () => {
+    test.describe.configure({ timeout: LONG_MS });
+    const inTheBay = (page: Page) =>
+      expect.poll(() => page.evaluate(() => window.__scene3d?.bay?.() !== undefined), FRAMED).toBe(true);
+    const takeHelm = async (page: Page) => {
+      await page.getByRole('button', { name: 'Take the helm' }).click();
+      await expect(page.getByRole('button', { name: 'Leave the helm' })).toBeVisible();
+    };
+
+    test('sails out to the bottle, past where the harbor ends, and home from there', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await drawn(page);
+      await inTheBay(page);
+      await takeHelm(page);
+      // The keys go down and up in the page, on the frame they should: at three frames a second, one frame of a full
+      // turn is most of a quarter.
+      const there = page.evaluate(
+        () =>
+          new Promise<number>((resolve) => {
+            const key = (type: 'keydown' | 'keyup', code: string) =>
+              document.body.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true }));
+            const held = new Set<string>();
+            const hold = (code: string, on: boolean) => {
+              if (held.has(code) === on) return;
+              if (on) held.add(code);
+              else held.delete(code);
+              key(on ? 'keydown' : 'keyup', code);
+            };
+            const from = window.__scene3d?.frames?.().drawn ?? 0;
+            const look = () => {
+              const [x, , z] = window.__scene3d?.ship?.() ?? [NaN, 0, NaN];
+              const [gx, , gz] = window.__scene3d?.bay?.()?.finds.bottle.near ?? [NaN, 0, NaN];
+              const far = Math.hypot(gx - x, gz - z);
+              if (far < 20 || (window.__scene3d?.frames?.().drawn ?? 0) - from > 1500) {
+                for (const code of ['KeyW', 'KeyA', 'KeyD']) hold(code, false);
+                resolve(far);
+                return;
+              }
+              const off = Math.atan2(z - gz, gx - x) - (window.__scene3d?.heading?.() ?? 0);
+              const turn = Math.atan2(Math.sin(off), Math.cos(off));
+              hold('KeyW', true);
+              hold('KeyA', turn > 0.12);
+              hold('KeyD', turn < -0.12);
+              requestAnimationFrame(look);
+            };
+            look();
+          }),
+      );
+      expect(await there).toBeLessThan(20);
+      await run(page, 'kubectl describe node mastercontrol');
+      await expect.poll(async () => (await sceneState(page))?.selected, FRAMED).toBe('node:mastercontrol');
+      await expect(page.getByRole('button', { name: 'Leave the helm' })).toHaveCount(0);
+      await still(page);
+      const home = await page.evaluate(() => {
+        const [x, , z] = window.__scene3d?.ship?.() ?? [NaN, 0, NaN];
+        return Math.hypot(x, z);
+      });
+      expect(home).toBeLessThan(60);
+    });
+
+    test('is there and lies still with reduced motion', async ({ page }) => {
+      await drawn(page);
+      await inTheBay(page);
+      await still(page);
+      const frames = () => page.evaluate(() => window.__scene3d?.frames?.().drawn ?? 0);
+      const before = await frames();
+      await page.waitForTimeout(600);
+      expect(await frames()).toBe(before);
+    });
+
+    test('is there again in the other arrangement, once the window turns', async ({ page }) => {
+      await drawn(page);
+      await inTheBay(page);
+      const wide = await page.evaluate(() => window.__scene3d?.bay?.()?.middle);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect
+        .poll(() => page.evaluate(() => window.__scene3d?.bay?.()?.middle ?? null), FRAMED)
+        .not.toEqual(wide);
+      await inTheBay(page);
+      await expect(page.locator('[data-scene3d] canvas')).toHaveCount(1);
+    });
+
+    test.describe('when its chunk fails to load', () => {
+      test.use({
+        expectedConsoleError:
+          /Failed to load resource|Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/,
+      });
+
+      test('keeps the harbor, and the helm in it', async ({ page }) => {
+        let aborted = false;
+        await page.route(/\/bay\.[^/]*\.js$/, async (route) => {
+          aborted = true;
+          await route.abort();
+        });
+        const stage = await drawn(page);
+        await expect.poll(() => aborted, FRAMED).toBe(true);
+        await takeHelm(page);
+        await expect(stage).toHaveAttribute('data-renderer', 'webgl');
+        expect(await page.evaluate(() => window.__scene3d?.bay?.() === undefined)).toBe(true);
+      });
     });
   });
 
