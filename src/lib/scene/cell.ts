@@ -79,7 +79,7 @@ export const HINGE = 0.93;
 export const RODS = [-0.63, -0.27, 0.27, 0.63] as const;
 
 /** From `a` to `b`, by `k` between 0 and 1. */
-export function mix(a: string, b: string, k: number): string {
+function mix(a: string, b: string, k: number): string {
   const channel = (color: string, i: number) => Number.parseInt(color.slice(i, i + 2), 16);
   const share = Math.max(0, Math.min(1, k));
   const at = (i: number) => {
