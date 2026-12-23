@@ -727,7 +727,22 @@ on the ship, whose four door locks open as real loading steps finish, then the d
 - The flight's frames count for the sharpness (a slow scene draws fewer pixels from the start), not for the low-fps check.
 - The review found that a button tapped on a phone mid-flight took its view from the camera on its way out, and that `Skip`
   waited for the flight's code. Both fixed, with tests that fail without the fix.
+- A test that installed the clock before the page drew the whole flight on a timer, and CI's WebKit then answered seconds
+  late. Such tests now start after the arrival (`arrivedBefore`).
 - Also fixed: on wide screens the header's second line covered `Try 3D again` in the 3D notice, on `main` too.
+
+### Between Tasks 10 and 11: a cursor for every control (#338)
+
+**Status:** designed and approved 2026-12-22, starts once Task 10 merges, in its own PR. The acceptance criteria and test
+approach are in the issue.
+
+- [x] **Step 1: designs:** [`harbor-cursors.html`](../concepts/harbor-cursors.html), all 20 as drawn.
+- [ ] **Step 2: failing tests,** then one list of what each control does and its cursor.
+- [ ] **Step 3: failing tests,** then every page, with text, disabled, and waiting states.
+- [ ] **Step 4:** e2e, screenshots, budgets, SPEC, `pnpm check`, and the PR.
+
+**Decided (2026-12-22):** no browser cursors anywhere on the site, each one shows what the control does, and they
+replace the rule of #333 that buttons, links, and text keep the normal ones. More contrast and forced colors still do.
 
 ### Task 11: The flat harbor (#313)
 
