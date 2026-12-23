@@ -284,7 +284,7 @@ name in the header 26px (32px from 1800px, 21px on phones). Sizes in rem so 200%
 stays and the hit area grows invisibly (gap audit §6).
 
 **Motion:** quick for UI (150 to 300ms); the scene's timings are the concept's (inventory §4 to §7).
-With `prefers-reduced-motion`: no boot, packets, heartbeats, pulses, or glides; every state change lands
+With `prefers-reduced-motion`: no arrival, packets, heartbeats, pulses, or glides; every state change lands
 at once. The 3D scene's Pause motion button does the same until the page reloads (WCAG 2.2.2).
 
 **Trademarks:** the Kubernetes name and logo belong to the Linux Foundation / CNCF. Use "Kubernetes" and
@@ -475,17 +475,25 @@ state is an overlay on the content ([ADR 0011](adr/0011-game-state-overlay.md)),
 
 ---
 
-## 9. Boot sequence (Stage 4)
+## 9. The arrival (Stage 8)
 
-As in the concept (inventory §7): on load of the desk layout with the 3D scene, the control plane rises,
-then the components, the nodes, and the pods (about 2 seconds), while the terminal streams
-`$ kubectl get nodes --watch`, one line every 400 ms (`control-plane`, each node `Ready` or
-`Ready,SchedulingDisabled`, `pods <n> scheduled`, `cluster sohan-cluster Ready`). Then it prints
-`$ kubectl cluster-info`, `Kubernetes control plane is running`, and
-`Try a chip below, or double-click a pod to step inside it`. The `Skip boot` button, a press on the scene,
-or running any command skips it. The about panel shows from the first frame, and nothing is blocked
-behind the animation. No boot with reduced motion, with `?run=`, on the 2D map, or on a repeat visit in
-the same session (gap audit §8).
+The loading screen of `/` ([ADR 0014](adr/0014-the-harbor-is-the-design.md), rule 8). On the first visit of a session
+the visitor starts inside a closed container on the ship. It's in the page's HTML as a drawing, so it shows at the first
+paint, with my name, `Plain view`, `Resume`, and `Skip` over it.
+
+- **Events for `pod/visitor`**, each printed when it really happened. Four of them open one of the four door locks,
+  always one after another: `Scheduled` (the page is here), `Pulled` (the 3D code is, with the measured time), `Created`
+  (the harbor is built), and `Started` (its first frame is drawn). `Pulling` opens none; after 6 seconds it says
+  `still pulling image "harbor"`. Desk lists them all; phones show the latest one.
+- **Then** the doors open (0.6 s) and the camera flies out over the harbor to the home view (2.2 s). Nothing else is
+  added to the loading time. On desk the terminal gets `$ kubectl cluster-info`,
+  `Kubernetes control plane is running`, and `Try a chip below, or double-click a pod to step inside it`.
+- **It ends at any point** with `Skip`, Esc, any command, or coming back to the tab. `Skip` from the keyboard moves focus
+  to my name.
+- **When the harbor can't come** (no graphics, a failed download, start, or data file), the flat map shows at once. After
+  15 seconds of loading it shows too, and 3D takes over if it still arrives.
+- **Never** with reduced motion, with `?run=`, without WebGL2, or on a repeat visit in the same session. Those wait for
+  3D for up to 6 seconds, as before.
 
 ---
 
@@ -746,7 +754,7 @@ and table names run in place without leaving `/` (section 4, "One playground").
 The 3D scene ([ADR 0005](adr/0005-3d-cluster-one-screen.md)) behind the `cluster3d` flag, lazy-loaded where
 WebGL2 is available ([ADR 0008](adr/0008-3d-at-every-size.md)): hexagon nodes, pods, the control plane, cordoned past eras, unscheduled pods,
 certificates and achievement markers, request packets and kubelet heartbeats (a small gull with a message), selection with camera glide and
-a floating label, skills as label selectors, the boot sequence (section 9), going inside a pod (`exec`:
+a floating label, skills as label selectors, a boot sequence (the arrival since Stage 8, section 9), going inside a pod (`exec`:
 container, ConfigMap, Secret, Service, Events), and two-way sync with the terminal, panel, and `?run=` URL.
 From [ADR 0007](adr/0007-concept-is-the-design.md) the whole page matches the concept: tokens, the terminal
 and proportions, panel content, chips, legend, crumbs, scene motion, and the phone view, in the PRs

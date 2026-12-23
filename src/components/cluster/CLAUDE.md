@@ -80,8 +80,14 @@
   at rest. Smoke is one `InstancedMesh` and idle motion, so it runs after `link.step` and casts no shadow.
 - `__scene3d.state()` has `smoking` (failing pods) and `lifting` (`out:asktrace`). The scene's floating pod labels read
   the game's phase too (#244).
-- The boot shrinks every object to 0 before the adapter connects, so the adapter takes pod sizes from
-  the layout (`podSizes`), never from the meshes (#242: pods vanished on a click after the boot).
+- **Arrival (#312):** the head script (`hold.ts`) alone starts and ends it, before any island: ask with
+  `endArrival()`, never by taking `data-arrival` off. `lib/state/arrival.ts` prints the events and opens the locks in
+  line, each timed from when the last one really opened. `lib/scene/cell.ts` has one list of faces for the page's drawing
+  (`cell-drawing.ts`, build time only) and the 3D doors (`flight.ts`, its own chunk), so a change to one shows in both;
+  the turned arms' lengths are numbers in `Arrival.astro`, which `flight.test.ts` checks. Its colors carry its light: no
+  real one. While `flight` exists it has the camera, and `land()` gives it back: anything that moves the camera calls
+  that first. `astro.config.mjs` loads `hold.ts` with plain Node to hash the script, so it imports by relative path.
+- The adapter takes pod sizes from the layout (`podSizes`), never from the meshes (#242: pods vanished on a click).
 - Low fps (#235): the loop draws nothing while the tab is hidden, so in a draw `document.hidden` is always
   false; use the draw's second argument (hidden since the last frame) instead.
 - **Room (#311):** `lib/scene/room.ts` serves both maps; `__scene3d.room()` says when 3D shows it; the 2D map

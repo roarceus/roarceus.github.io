@@ -24,11 +24,10 @@
 - Motion tests call `emulateMedia`, wait for `__scene3d.gliding()` to be false, and freeze time with
   `page.clock`. Phone 3D needs `window.__software3d = true` (`addInitScript`).
 - An installed clock keeps running, page load included. Tests that time something from the start
-  (the boot's watch, the 3D hold) use `drawnOnPausedClock(page)` or `install({ time: 0 })` with
-  `pauseAt(1000)` before `goto`. Pausing later uses `pauseSoon(page, ms)` (a plain `pauseAt` can land in
+  (the 3D hold, the arrival's limits) use `install({ time: 0 })` with `pauseAt(1000)` before `goto`. Pausing later uses `pauseSoon(page, ms)` (a plain `pauseAt` can land in
   the past). React renders in a real-time MessageChannel task: flush one before reading the DOM on a paused
   clock.
-- Scene state that changes in a frame (`boot()`, the camera mid-glide, packets in flight) is polled, never
+- Scene state that changes in a frame (the camera mid-glide, packets in flight) is polled, never
   read once after a DOM wait: on CI's software WebGL, the DOM can update a frame or more before the scene.
 - One `setViewportSize` per page after it loads. On CI, WebKit has taken a second one (back from a tall
   box) without laying the page out: `innerWidth` changed, but no resize event or ResizeObserver fired. To
@@ -36,10 +35,12 @@
 - Panel rows past page 1 (Step inside, pod chips on phones and at 1024x700) click unreliably in WebKit:
   press Enter on them instead.
 - The pod room's tile targets are their `.hit` rects: click and measure those, not the link's box.
-- Motion-on `@dashboard` tests boot on first load. The config reduces motion for every test
+- With motion on, the first load of `/` starts with the arrival (#312), which hides the buttons and the prompt:
+  `drawn` waits for its end, others call `landed(page)` (`tests/support/scene.ts`). `arrival.spec.ts` keeps the 3D
+  chunk waiting (`holdScene`) to look inside the container, and leaves the clock alone. The config reduces motion for every test
   (`contextOptions`), so a test that needs motion calls `emulateMedia({ reducedMotion: 'no-preference' })`.
 - The low-fps check is off in the `fixtures` build unless an init script sets `window.__fpsWatch`
-  (`{ below, forMs }`); `{ below: 1000, forMs: 200 }` makes any motion after the boot fall back.
+  (`{ below, forMs }`); `{ below: 1000, forMs: 200 }` makes any motion after the arrival fall back.
 - Screenshots: 1280x800 and 1024x700, scripts under `test-results/` (an e2e run wipes it); `addStyleTag`
   needs `bypassCSP: true`; software WebGL needs `--use-angle=swiftshader`.
 
@@ -70,7 +71,7 @@
   fixture; deleting `WebGL2RenderingContext` alone still loads the scene.
 - The page axe matrix (#211, `a11y.spec.ts`) runs only in the `*-1280` projects and sets its own
   viewports. A reload runs no page transition, so its motion-on pass checks pages as they load; on
-  `/` it skips the boot and runs a command so the fades run, then waits for every animation that ends
+  `/` it skips the arrival and runs a command so the fades run, then waits for every animation that ends
   (endless ones excluded) before axe, so contrast is never read mid-fade. It reads project and update slugs from `dist/`.
 - `expectNoSeriousA11yViolations` fails on any WCAG A or AA rule; pass `targetSize` for
   2.5.8, which axe leaves off. One tab that loads `/` about 25
@@ -98,9 +99,9 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
 - A pager's page count comes a moment after its view: no count yet isn't "one page" (`toLastPage`).
 - A selection cuts or glides the camera, then the opening card slides the picture: read `screen()` again each try.
 - A step that takes a number of frames isn't timed in seconds: a slow runner draws three a second (#308, #335). Wait
-  with `inRoom` (13 to 22 frames) and `still` (`tests/support/scene.ts`; the boot and a trip up to 30, a drag's end
+  with `inRoom` (13 to 22 frames) and `still` (`tests/support/scene.ts`; a trip up to 30, a drag's end
   100), which count them, and poll the scene with `FRAMED`. Don't
-  skip the boot to save time there: its first frames are what makes a slow scene draw fewer pixels, and without them
+  skip the arrival to save time there: its frames are what makes a slow scene draw fewer pixels, and without them
   stepping inside took up to 11 s.
 - Every call to a page this slow waits for a frame of its own, each `steps` of a mouse move and each key press too: do
   it in one `evaluate`, one move, or one held key. Long motion tests have `LONG_MS` for the same

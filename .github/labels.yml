@@ -5,7 +5,7 @@
   description: 'Accessibility'
 - name: 'area: boot'
   color: '0e8a16'
-  description: 'Boot sequence'
+  description: 'The arrival on / (SPEC section 9)'
 - name: 'area: ci'
   color: '0e8a16'
   description: 'Workflows and automation'
