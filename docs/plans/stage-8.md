@@ -800,6 +800,11 @@ no longer hides the furthest hills, taking the helm again by a shore keeps the c
 roofs, and the bay is built and a trip planned in smaller parts. Left alone: after leaving the helm a visitor can still turn the view
 into a hill, and at the helm the camera can brush a pine.
 
+**From the tests:** steering with 30 seeds found a spot by the wreck from which the trip home backed along its whole way in, far too
+fast; it now takes the few moves that get it clear. Without a GPU the bay's shaders hold the page up for about half a second more
+once, so a test that must catch a packet in flight waits for `inTheBay`. On Windows, Playwright's WebKit hung for 15 s on a page's
+first WebGL call in 2 of 592 tests, before any of our scripts loaded; 20 repeats passed.
+
 **Also fixed:** the arrival's doors lost their shine in a built site, where the build writes `#ffffff` as `#fff`.
 
 #### Task 10b: The animals (#340)
