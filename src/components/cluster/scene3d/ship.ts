@@ -63,10 +63,10 @@ const SMOKE: Trail = {
   count: 18,
   every: 60,
   from: [-3.65, 5.3, 0],
-  life: 1,
-  opacity: 0.8,
-  size: 0.4,
-  grow: 0.9,
+  life: 0.8,
+  opacity: 0.3,
+  size: 0.32,
+  grow: 0.6,
   rise: 2.4,
 };
 const LIFT = 0.045;

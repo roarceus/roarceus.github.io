@@ -94,6 +94,8 @@ declare global {
       packets?: () => { sent: number; flying: number; heartbeats: number; pulses: number };
       /** Where the visitor's ship is, on the water (#310). */
       ship?: () => readonly [number, number, number];
+      /** Whether the bay around the harbor shows, all of it (#339). */
+      bay?: () => boolean;
       /** Whether the visitor steers it (#329). */
       steering?: () => boolean;
       /** Where the ship's bow points (`sail.ts`), and where on the page the pier is that `Dock` stands over. */

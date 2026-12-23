@@ -44,7 +44,7 @@ interface HelmScene {
   /** The islands whose barge is up, which the ship sails around. */
   risen: () => ReadonlySet<string>;
   /** The bay around the harbor (#339); without it the water ends where the harbor does. */
-  bay?: Bay;
+  bay: Bay | undefined;
   /** The camera comes at least this close. */
   distance: number;
   /** How high it looks from, as an angle over the water. */
@@ -85,7 +85,7 @@ export interface Helm {
 }
 
 /** What the ship may not touch, and its way in there, for as long as the scene stays. */
-const waters = new WeakMap<SceneLayout, { bay?: Bay | undefined; water: ReturnType<typeof createWaters> }>();
+const waters = new WeakMap<SceneLayout, { bay: Bay | undefined; water: ReturnType<typeof createWaters> }>();
 
 export function startHelm(scene: HelmScene): Helm {
   const { canvas, camera, controls, layout, ship, reduced, wake, bay } = scene;

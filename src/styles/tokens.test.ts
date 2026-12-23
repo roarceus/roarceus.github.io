@@ -211,7 +211,7 @@ describe('design tokens', () => {
     'scene-sea',
     'scene-component',
     'scene-lighthouse-cream',
-    'scene-lighthouse-teal',
+    'scene-lighthouse-brick',
     'scene-beam',
     'scene-ring',
     'scene-flag-pole',

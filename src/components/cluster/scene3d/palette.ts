@@ -12,7 +12,7 @@ export const TOKENS = {
   lighthouseRim: 'scene-lighthouse-rim',
   lighthouseYard: 'scene-lighthouse-yard',
   lighthouseCream: 'scene-lighthouse-cream',
-  lighthouseTeal: 'scene-lighthouse-teal',
+  lighthouseBrick: 'scene-lighthouse-brick',
   lighthouseIron: 'scene-lighthouse-iron',
   lighthouseLamp: 'scene-lighthouse-lamp',
   beam: 'scene-beam',

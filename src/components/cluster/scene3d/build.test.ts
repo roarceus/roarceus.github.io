@@ -193,11 +193,11 @@ describe('buildScene', () => {
     return found;
   };
 
-  it('paints the lighthouse in cream and teal stripes, never red (#309)', () => {
+  it('paints the lighthouse in cream and dark brick stripes, never the red of a failing pod (#309, #339)', () => {
     const { components } = buildScene(layout, 'high', palette);
     const tower = paints(components.get('kube-apiserver-control-plane'));
     expect(tower.has(hex(palette.lighthouseCream))).toBe(true);
-    expect(tower.has(hex(palette.lighthouseTeal))).toBe(true);
+    expect(tower.has(hex(palette.lighthouseBrick))).toBe(true);
     for (const red of [palette.failed, palette.buoy]) expect(tower.has(hex(red))).toBe(false);
     // The teal of the tanks is the old parts' color (#307).
     expect(paints(components.get('etcd-control-plane')).has(hex(palette.component))).toBe(true);

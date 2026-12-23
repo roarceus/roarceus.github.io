@@ -74,6 +74,7 @@ import {
 import { SCENE_BUTTON } from './scene-button';
 import { sceneScreen, watchScreen } from './screen';
 
+import type { BayScene } from './bay';
 import type { Flight } from './flight';
 import type { Helm } from './helm';
 import type * as Interior from './room';
@@ -84,6 +85,8 @@ import type { SceneFit, SceneProps } from './types';
 const FOG = { near: 1.15, far: 2.9 };
 /** OrbitControls' damping: a drag settles instead of stopping dead. */
 const DAMPING = 0.08;
+/** The bay comes out of the dusk in this long. */
+const BAY_MS = 1600;
 /** The concept's: dusk is dark, so it's brightened a little. */
 const EXPOSURE = 1.3;
 /** Idle motion moves on by at most this many seconds a frame, after a pause too. */
@@ -427,17 +430,39 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       /** The heartbeats' own clock: they're idle motion. */
       const idleClock = createClock({ reduced: () => $reducedMotion.get() });
       let idleFrame: number | undefined;
+      /** The land around the harbor (#339). */
+      let bay: BayScene | undefined;
+      let bayLoads: Promise<BayScene | undefined> | undefined;
+      const shipAt = () => ({ at: objects.ship.at(), heading: objects.ship.heading() });
+      /** Loads the bay, once; without it (offline, or after a deploy) the harbor ends where it did. */
+      const loadBay = () =>
+        (bayLoads ??= import('./bay')
+          .then(({ raiseBay }) => raiseBay({ objects, layout, renderer, camera, canvas, phone }))
+          .then((raised) => {
+            if (!live) {
+              raised.dispose();
+              return undefined;
+            }
+            bay = raised;
+            raised.show();
+            clock.add({ duration: BAY_MS, apply: raised.fade });
+            loop.invalidate();
+            return raised;
+          })
+          .catch(() => undefined));
       /** Moves the sea, the smoke, the lights, and the heartbeats on; true unless motion is off. */
       const drift = (now: number): boolean => {
         idleClock.step(now);
         if ($reducedMotion.get()) {
           idleFrame = undefined;
           objects.ambient(0);
+          bay?.step(0, shipAt());
           return false;
         }
         const dt = idleFrame === undefined ? 0 : Math.min(IDLE_STEP, (now - idleFrame) / 1000);
         idleFrame = now;
         objects.ambient(dt);
+        bay?.step(dt, shipAt());
         return true;
       };
       // Paused until the shaders are compiled, so the first frame (which hides the map) never holds up the page.
@@ -500,6 +525,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           ready = true;
           drawn = { ...renderer.info.memory };
           onReady();
+          void loadBay();
         }
         if (!turning) roomFrame = undefined;
         motion =
@@ -789,8 +815,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const takeHelm = () => {
         if (helm || boarding || inside !== undefined) return;
         boarding = true;
-        import('./helm')
-          .then(({ startHelm }) => {
+        // The bay too: it's where the ship can go.
+        Promise.all([import('./helm'), loadBay()])
+          .then(([{ startHelm }, raised]) => {
             if (!boarding || !live) return;
             boarding = false;
             stopGlide();
@@ -804,6 +831,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
               layout,
               ship: objects.ship,
               risen: () => risen,
+              bay: raised?.plan,
               distance: focusDistance('node', arrangement),
               rise: helmRise(arrangement),
               reduced: () => $reducedMotion.get(),
@@ -1255,6 +1283,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         hook.packets = packets.count;
         hook.ship = objects.ship.at;
         hook.steering = () => helm !== undefined;
+        hook.bay = () => bay !== undefined && !clock.active();
         hook.heading = objects.ship.heading;
         hook.mooring = () => {
           const [pier, box] = [pierPoint(), canvas.getBoundingClientRect()];
@@ -1332,6 +1361,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         controls.dispose();
         loop.dispose();
         link.stop();
+        bay?.dispose();
+        bay = undefined;
         objects.dispose();
         if (hook) {
           delete hook.state;
@@ -1343,6 +1374,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           delete hook.packets;
           delete hook.ship;
           delete hook.steering;
+          delete hook.bay;
           delete hook.heading;
           delete hook.mooring;
           delete hook.frames;

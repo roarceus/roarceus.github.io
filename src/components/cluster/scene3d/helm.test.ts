@@ -69,7 +69,7 @@ function setup({ bay, from }: { bay?: Bay; from?: Pose } = {}) {
     layout,
     ship: sailor,
     risen: () => new Set(),
-    ...(bay && { bay }),
+    bay,
     distance: 49,
     rise: bay ? helmRise('wide') : 0.5,
     reduced: () => reduced,
