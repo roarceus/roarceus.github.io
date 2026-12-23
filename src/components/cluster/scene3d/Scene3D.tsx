@@ -44,10 +44,11 @@ import { buildScene, pickTier } from './build';
 import {
   cameraLimits,
   focusDistance,
+  farthest,
   focusView,
   helmRise,
   homeView,
-  phoneHome,
+  islandAngle,
   roomViews,
   setLens,
   shiftView,
@@ -82,7 +83,7 @@ import type { Room } from './room';
 import type { SceneFit, SceneProps } from './types';
 
 /** The concept's fog, in home view distances: the far water fades out. */
-const FOG = { near: 1.15, far: 2.9 };
+const FOG = { near: 1.15, far: 2.9, least: 104 };
 /** OrbitControls' damping: a drag settles instead of stopping dead. */
 const DAMPING = 0.08;
 /** The bay comes out of the dusk in this long. */
@@ -282,7 +283,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const tier = pickTier(renderer.capabilities, phone);
       renderer.shadowMap.enabled = tier === 'high';
       const palette = readPalette(canvas);
-      const layout = sceneLayout(data, arrangement);
+      const layout = sceneLayout(data);
       const objects = buildScene(layout, tier, palette);
       // The arrival (SPEC §9): the page is still in the container. A scene rebuilt after the doors opened (a turned
       // phone) shows the harbor.
@@ -302,10 +303,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         );
       /** What the cards cover, as last measured. */
       let insets = readInsets();
-      const home = () =>
-        phone
-          ? phoneHome(objects.extent, size(), insets, arrangement)
-          : homeView(objects.extent, size(), insets);
+      const lighthouse = layout.controlPlane.position;
+      const newest = layout.nodes.find(({ cordoned }) => !cordoned)?.position ?? layout.ship;
+      const home = () => homeView(lighthouse, newest, size(), insets, arrangement);
       let ready = false;
       let live = true;
       let compiled = false;
@@ -681,20 +681,28 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         const free = freeArea(box, insets);
         return phone ? { x: 1, y: 1 } : { x: free.width / box.width, y: free.height / box.height };
       };
-      /** The lens, the fog, and the limits go with the home view's distance. */
+      /**
+       * From above, the camera goes out until the whole harbor fits, and the fog thins out with it; from low down it
+       * stops short of the shore (#343). A room has its own limits, and at the helm the ship has the camera.
+       */
+      const reach = () => {
+        if (room !== undefined) return;
+        const { fog } = objects.scene;
+        if (fog && 'near' in fog) {
+          const from = Math.max(FOG.least, camera.position.distanceTo(controls.target) * 1.3);
+          fog.near = FOG.near * from;
+          fog.far = FOG.far * from;
+        }
+        if (!helm) controls.maxDistance = farthest(controls.getPolarAngle());
+      };
+      controls.addEventListener('change', reach);
+      /** The lens and the limits, for the box and where the camera is. */
       const takeHome = () => {
         const { width, height } = size();
-        const view = home();
-        setLens(camera, width / height, view.distance);
-        if (objects.scene.fog && 'near' in objects.scene.fog) {
-          objects.scene.fog.near = FOG.near * view.distance;
-          objects.scene.fog.far = FOG.far * view.distance;
-        }
-        // A glide home from further out starts where the camera is, not at the new limit.
-        const out = camera.position.distanceTo(controls.target);
-        const far = room ? roomReach() : Math.max(view.distance, atHome ? out : 0);
-        Object.assign(controls, cameraLimits(far, room !== undefined));
-        return view;
+        setLens(camera, width / height, arrangement);
+        Object.assign(controls, cameraLimits(room ? roomReach() : undefined));
+        reach();
+        return home();
       };
       /** Out of the container, wherever the flight is: the camera is home, and the visitor's. */
       const land = () => {
@@ -786,7 +794,20 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         // To a pod's place, wherever a crane has it now.
         const key = `${value.kind}:${value.name}`;
         const at = (value.kind === 'pod' ? podPlace(value.name) : undefined) ?? focusAt(root, key);
-        glideTo(focusView(from.position, from.target, at, value.kind, arrangement, cardShare().y));
+        // An island, and what stands on it, is seen from its front, which looks at the lighthouse (#343).
+        const island =
+          value.kind === 'node'
+            ? value.name
+            : (shown.pods.find(({ slug }) => value.kind === 'pod' && slug === value.name)?.node ??
+              layout.markers.find(({ kind, id }) => kind === value.kind && id === value.name)?.node);
+        const spot = layout.nodes.find(({ name }) => name === island);
+        const onLighthouse =
+          value.name === 'control-plane' ||
+          value.kind === 'component' ||
+          (value.kind === 'certificate' && island === undefined);
+        const angle = spot || onLighthouse ? islandAngle(lighthouse, spot?.position) : from;
+        const kind = value.name === 'control-plane' ? value.name : value.kind;
+        glideTo(focusView(angle.position, angle.target, at, kind, arrangement, cardShare().y));
         due = () => {
           follow(value, from);
         };
@@ -962,7 +983,14 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       /** The step inside, with the room's view fitted to what the cards leave. */
       const roomView = (pod = controls.target) => {
         const { width, height } = size();
-        return roomViews(camera.position, controls.target, pod, width / (height || 1), cardShare());
+        return roomViews(
+          camera.position,
+          controls.target,
+          pod,
+          width / (height || 1),
+          cardShare(),
+          arrangement,
+        );
       };
       /** How far back the room's own view stands. */
       const roomReach = () => {
@@ -986,7 +1014,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         roomSpots = spots;
         setObjects(list);
         setRoomLabels(items);
-        Object.assign(controls, cameraLimits(roomReach(), true));
+        Object.assign(controls, cameraLimits(roomReach()));
         stopGlide();
         atHome = false;
         aim(ROOM_VIEW.ms);
@@ -1032,7 +1060,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         cancelStep = undefined;
         const slug = inside;
         inside = undefined;
-        Object.assign(controls, cameraLimits(home().distance));
+        Object.assign(controls, cameraLimits());
+        reach();
         if (!room || slug === undefined) return;
         objects.scene.remove(room.group);
         room.dispose();
@@ -1356,6 +1385,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         cancelShift?.();
         onCards = undefined;
         controls.removeEventListener('change', moved);
+        controls.removeEventListener('change', reach);
         controls.removeEventListener('start', dragStart);
         controls.removeEventListener('end', dragEnd);
         controls.dispose();

@@ -1,14 +1,17 @@
+import type { ClusterNode } from '@/lib/content/cluster';
+
 /**
- * Where the islands stand (stage-8 #306): the concept's `LAYOUTS`, in its units, which the whole layout
- * uses. Pure numbers; `layout.ts` puts the nodes on them.
+ * Where the harbor's islands stand, and how big things are on them (stage-8 #306, #343), in the concept's units.
+ * `layout.ts` puts the nodes on them; the 2D map has its own, in `flat-plan.ts`.
  */
 
-/** Islands around the lighthouse, or in two columns on an upright phone. */
+/** What the camera looks at best: a wide screen, or an upright phone. */
 export type Arrangement = 'wide' | 'upright';
 
-/** The concept's island: its radius, and the pods' size and spacing that go with it. */
-export const ISLAND = 9.5;
-export const POD = { size: 2.32, across: 4.6, deep: 3.9 };
+/** An island's radius, a past one's, and the size of the pods that go with it (1.4 and 1.2 times the concept's). */
+export const ISLAND = 13.3;
+export const PAST_ISLAND = 11;
+export const POD = { size: 2.784, across: 5.5, deep: 4.7 };
 /** The top of an island and of the lighthouse's rock. */
 export const DECK = 2.2;
 /**
@@ -21,9 +24,9 @@ export const LIGHT = 4.2;
  * The crane's mast, as shares of the radius from the middle (`x` to the island's outer side); the jib's height,
  * how far the hook goes out on it, and where the hook is parked.
  */
-export const CRANE = { x: 0.8, z: -0.34, jib: 13.4, reach: 13.6, hook: { out: 9, drop: 3 } };
+export const CRANE = { x: 0.8, z: -0.16, jib: 15.6, reach: 19.6, hook: { out: 13, drop: 3 } };
 /** A barge: its size, the top of its deck, and the spacing of the two rows of four on it. */
-export const BARGE = { width: 17, depth: 6.4, deck: 1.1, across: 4, deep: 2.8 };
+export const BARGE = { width: 20.4, depth: 7.68, deck: 1.1, across: 4.8, deep: 3.36 };
 /** The visitor's ship (#310), from its middle: how far to the bow and to the stern, and how wide it is. */
 export const HULL = { bow: 6, stern: 5, beam: 3.8 };
 /** The lighthouse island: its deck, and its shore at the waterline. */
@@ -65,8 +68,8 @@ export const TREES = [
   [1.75, 1.03, 1],
 ] as const;
 export const TREE_GAP = 0.2;
-/** How far past the rim a barge's middle lies: in open water, or where the crane reaches all of its deck (#308). */
-const BARGE_OUT = { open: 9.975, crane: 8.775 };
+/** How far past the rim a barge's middle lies, where the crane reaches all of its deck (#308). */
+const BARGE_OUT = 10.5;
 /**
  * How far from its middle an island of this radius has things, as in the concept. A bigger island's shore
  * grows with it; the ship and the barges don't, so they stay as far from the rim as that shore lets them.
@@ -79,69 +82,127 @@ export const REACH = {
   dock: (radius: number) => radius + 10.45,
   /** A past island has no pier; the ship stays a bit further out. */
   pastDock: (radius: number) => radius + 11.4,
-  barge: (radius: number, out = BARGE_OUT.open) => Math.max(radius + out, radius * 1.25 + 3.9),
+  barge: (radius: number) => Math.max(radius + BARGE_OUT, radius * 1.25 + 4.6),
 };
+
+/** The harbor's middle, and where the sun sets from there: clockwise from straight back, as home looks (#343). */
+export const LIGHTHOUSE_AT = [0, -6] as const;
+export const SUNSET = -0.5;
+
+type Spot = readonly [number, number];
+/** `far` from the lighthouse, `turn` clockwise of the sunset. */
+const out = (turn: number, far: number): Spot => {
+  const angle = SUNSET + turn;
+  const round = (n: number) => Math.round(n * 100) / 100;
+  return [round(LIGHTHOUSE_AT[0] + Math.sin(angle) * far), round(LIGHTHOUSE_AT[1] - Math.cos(angle) * far)];
+};
+/** Where the visitor's ship lies while nothing is selected. */
+export const BERTH = out(0.92, 31);
+/** Projects with no node at all: open water. */
+export const RAFT = out(1.5, 60);
 
 /** Angles are in radians from the z axis (toward the viewer), as three.js turns things around y. */
 export interface Place {
-  at: readonly [number, number];
+  at: Spot;
   radius: number;
+  /** Which way its yard faces: to the lighthouse, give or take. */
+  front: number;
+  /** Its crane's side, seen from the lighthouse; the pier and the barge are on it too. */
+  side: 1 | -1;
   /** Past islands have neither. */
-  pier?: number;
-  barge?: number;
+  pier: number | undefined;
+  barge: number | undefined;
 }
 
-interface Places {
-  controlPlane: readonly [number, number];
-  /** Where the visitor's ship lies while nothing is selected. */
-  ship: readonly [number, number];
-  /** Projects with no node at all: open water behind the lighthouse. */
-  raft: readonly [number, number];
-  /**
-   * In recency order: front left, front right, back right. The concept has the last two the other way round;
-   * here the more recent job stands in front (ADR 0014, rule 11).
-   */
-  live: readonly Place[];
-  /** Back left. */
-  personal: readonly Place[];
-  past: readonly Place[];
-  /** How far past the rim the barges lie. */
-  bargeOut: number;
+type Kind = 'work' | 'education' | 'personal';
+/** One place: how far clockwise of the sunset, how far out, and how far its front is turned off the lighthouse. */
+type Stand = readonly [turn: number, far: number, twist: number];
+interface Sector {
+  /** The newest first. Every distance, gap, and turn is its own: balanced, never mirrored. */
+  stands: readonly Stand[];
+  /** Where more of them go, from here to there and from this far out: the first spot that has room. */
+  more: { from: number; to: number; far: number };
 }
-
-export const PLACES: Record<Arrangement, Places> = {
-  wide: {
-    controlPlane: [0, -6],
-    ship: [7, 25],
-    raft: [0, -28],
-    live: [
-      { at: [-32, 8], radius: ISLAND, pier: 0.95, barge: -1.96 },
-      { at: [32, 8], radius: ISLAND, pier: -0.95, barge: 1.96 },
-      { at: [29, -45], radius: ISLAND, pier: -0.5, barge: 1.96 },
+/** The direction is the kind of work, and the distance is age. */
+const LIVE: Record<Kind, Sector> = {
+  work: {
+    stands: [
+      [-0.58, 104, 0.3],
+      [-1.95, 90, 0.18],
     ],
-    personal: [{ at: [-29, -45], radius: ISLAND, pier: 0.5, barge: -1.96 }],
-    past: [
-      { at: [-66, -84], radius: 10.5 },
-      { at: [66, -84], radius: ISLAND },
-    ],
-    // Beside the cranes, on the outer sides, so they lift from the barges (#308).
-    bargeOut: BARGE_OUT.crane,
+    more: { from: -1.2, to: -2.6, far: 88 },
   },
-  upright: {
-    controlPlane: [0, -2],
-    ship: [6, 25],
-    raft: [0, -56],
-    live: [
-      { at: [-16, 47], radius: ISLAND, pier: 2.68, barge: -2.75 },
-      { at: [16, 47], radius: ISLAND, pier: -2.68, barge: 2.75 },
-      { at: [16, -38], radius: ISLAND, pier: -0.5, barge: 0.36 },
-    ],
-    personal: [{ at: [-16, -38], radius: ISLAND, pier: 0.5, barge: -0.36 }],
-    past: [
-      { at: [-18, -84], radius: 10.5 },
-      { at: [18, -84], radius: ISLAND },
-    ],
-    // Beside the cranes they'd stick out past the columns, and everything would be drawn smaller.
-    bargeOut: BARGE_OUT.open,
-  },
+  education: { stands: [[0.56, 74, -0.22]], more: { from: 1.1, to: 1.9, far: 92 } },
+  personal: { stands: [[2.3, 84, -0.25]], more: { from: 2, to: 3.1, far: 96 } },
 };
+const PAST: Record<Kind, Sector> = {
+  work: { stands: [[-0.2, 148, 0]], more: { from: -0.55, to: -0.95, far: 160 } },
+  education: { stands: [[0.22, 163, 0]], more: { from: 0.55, to: 0.95, far: 158 } },
+  personal: { stands: [], more: { from: 0.55, to: 0.95, far: 158 } },
+};
+/** Nodes put there by the way, by twist, so they don't stand in rank and file. */
+const TWISTS = [0.24, -0.16, 0.1, -0.28];
+/** How far around an island its pier, its barge, and a moored ship go, past the rim, and the water between two. */
+const AROUND = 17.5;
+const CLEAR = 2;
+const kindOf = (role: ClusterNode['role']): Kind => (role === 'teaching' ? 'education' : role);
+
+/**
+ * Where each node stands, by its role and its place in `nodes`, which come newest first; never by its name. One that
+ * has no stand left, or grew too big for its own, goes to the first spot in its sector that has room.
+ */
+export function placesOf(
+  nodes: readonly { name: string; role: ClusterNode['role']; cordoned: boolean; radius: number }[],
+): Map<string, Place> {
+  const taken: { at: Spot; reach: number }[] = [
+    { at: LIGHTHOUSE_AT, reach: 38 },
+    { at: RAFT, reach: BARGE.width / 2 },
+  ];
+  const places = new Map<string, Place>();
+  const take = (node: (typeof nodes)[number], [turn, far, twist]: Stand): boolean => {
+    const { radius, cordoned } = node;
+    const at = out(turn, far);
+    const reach = Math.max(radius + AROUND, radius * 1.25 + 12);
+    if (
+      taken.some(
+        (other) => Math.hypot(at[0] - other.at[0], at[1] - other.at[1]) < reach + other.reach + CLEAR,
+      )
+    )
+      return false;
+    taken.push({ at, reach });
+    const angle = SUNSET + turn;
+    const front = Math.atan2(-Math.sin(angle), Math.cos(angle)) + twist;
+    // Beside the sunset the cranes stand on the outer side; behind home, on the side away from it.
+    const side = cordoned || turn > 0 === Math.abs(turn) < Math.PI / 2 ? 1 : -1;
+    places.set(node.name, {
+      at,
+      radius,
+      front,
+      side,
+      pier: cordoned ? undefined : front + 0.5 * side,
+      barge: cordoned ? undefined : front + 1.9 * side,
+    });
+    return true;
+  };
+
+  const counts = new Map<Sector, number>();
+  const left = nodes.filter((node) => {
+    const sector = (node.cordoned ? PAST : LIVE)[kindOf(node.role)];
+    const index = counts.get(sector) ?? 0;
+    counts.set(sector, index + 1);
+    const stand = sector.stands[index];
+    return !stand || !take(node, stand);
+  });
+  left.forEach((node, i) => {
+    const { from, to, far } = (node.cordoned ? PAST : LIVE)[kindOf(node.role)].more;
+    const twist = node.cordoned ? 0 : (TWISTS[i % TWISTS.length] ?? 0);
+    const steps = Math.ceil(Math.abs(to - from) / 0.1);
+    for (let step = 0; ; step++) {
+      const turn = from + ((to - from) * (step % (steps + 1))) / steps;
+      // Each step out is its own length, so the next one isn't level with it.
+      if (take(node, [turn, far + 7 * Math.floor(step / (steps + 1)) + 3 * (step % (steps + 1)), twist]))
+        return;
+    }
+  });
+  return places;
+}

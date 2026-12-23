@@ -3,18 +3,20 @@ import { describe, expect, it } from 'vitest';
 
 import type { ClusterNode, Pod } from '@/lib/content/cluster';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
+import { declutter } from '@/lib/scene/declutter';
 import { freeArea, type Box, type Insets } from '@/lib/scene/insets';
-import { sceneLayout, type Arrangement } from '@/lib/scene/layout';
+import { labelItems, labelSpots } from '@/lib/scene/labels';
+import { sceneLayout, type Arrangement, type Vec3 } from '@/lib/scene/layout';
 
 import { buildScene } from './build';
-import { focusView, homeView, phoneHome, setLens, shiftView } from './camera';
+import { focusView, homeView, islandAngle, setLens, shiftView } from './camera';
 import { TOKENS, type Palette } from './palette';
 import { createPicker, focusAt, homesOf, pickable, reachable, targetBox } from './pick';
 
 /**
- * Target sizes (#309, WCAG 2.5.5): every control plane part, certificate, and award picks from a square at least 44
- * pixels across, at the home view at 1280x800. On a phone the lighthouse island is 94 pixels wide at home, too small
- * for six such squares, so a tap on an island glides the camera to it, and there they're 44 pixels or more.
+ * Target sizes (#309, WCAG 2.5.5): every control plane part and certificate picks from a square at least 44 pixels
+ * across, at home at 1280x800, and on a phone once the island is selected. An award does at its own island, which
+ * stands far off at home (#343): a click there glides the camera to it.
  */
 
 const palette = Object.fromEntries(Object.keys(TOKENS).map((key) => [key, '#808080'])) as Palette;
@@ -33,7 +35,7 @@ const node = (
 ): ClusterNode => ({
   name,
   label: name,
-  role: cordoned ? 'education' : role,
+  role,
   cordoned,
   pods: pods(name, count),
 });
@@ -50,11 +52,11 @@ const award = (id: string, at: string) => ({
 /** Shaped like today's content. */
 const SNAPSHOT = {
   nodes: [
-    node('northeastern', 5),
+    node('northeastern', 5, false, 'education'),
     node('mastercontrol', 2),
     node('personal', 2, false, 'personal'),
     node('capgemini', 2),
-    node('mumbai', 6, true),
+    node('mumbai', 6, true, 'education'),
     node('sparks-foundation', 1, true),
   ],
   unscheduled: [],
@@ -84,25 +86,31 @@ describe('pick targets (#309)', () => {
     'gives every part, certificate, and award a square of its own at %s',
     (_, box, insets, arrangement, phone) => {
       const side = SIDE;
-      const layout = sceneLayout(SNAPSHOT, arrangement);
+      const layout = sceneLayout(SNAPSHOT);
       const objects = buildScene(layout, 'low', palette);
       objects.scene.updateMatrixWorld(true);
-      const home = phone
-        ? phoneHome(objects.extent, box, insets, arrangement)
-        : homeView(objects.extent, box, insets);
+      const lighthouse = layout.controlPlane.position;
+      const home = homeView(lighthouse, layout.nodes[0]?.position ?? lighthouse, box, insets, arrangement);
       const camera = new PerspectiveCamera();
-      /** The camera at home, or on a phone glided to the island `key` is on. */
+      /** The camera at home, or glided to the island `key` is on: an award's, or on a phone any. */
       const look = (key: string) => {
-        let view = { position: home.position, target: home.target };
-        if (phone) {
-          const node = layout.markers.find((marker) => `${marker.kind}:${marker.id}` === key)?.node;
-          const island = node === undefined ? objects.controlPlaneGround : objects.nodes.get(node);
-          if (island) {
-            const at = focusAt(island, `node:${node ?? 'control-plane'}`);
-            view = focusView(home.position, home.target, at, 'node', arrangement);
-          }
+        let view = home;
+        const node = layout.markers.find((marker) => `${marker.kind}:${marker.id}` === key)?.node;
+        const island = node === undefined ? objects.controlPlaneGround : objects.nodes.get(node);
+        if (island && (phone || node !== undefined)) {
+          const at = focusAt(island, `node:${node ?? 'control-plane'}`);
+          const position = layout.nodes.find(({ name }) => name === node)?.position;
+          const from = islandAngle(lighthouse, position);
+          view = focusView(
+            from.position,
+            from.target,
+            at,
+            node === undefined ? 'control-plane' : 'node',
+            arrangement,
+            freeArea(box, insets).height / box.height,
+          );
         }
-        setLens(camera, box.width / box.height, view.position.distanceTo(view.target));
+        setLens(camera, box.width / box.height, arrangement);
         camera.position.copy(view.position);
         camera.lookAt(view.target);
         shiftView(camera, freeArea(box, insets), box);
@@ -190,70 +198,109 @@ const LABEL = {
   },
 } as const;
 
-describe('control plane labels (#309)', () => {
-  it.each([
+describe('control plane labels (#309, #343)', () => {
+  const WINDOWS = [
     SIZES[0],
-    // Phones show the parts' names once the island is selected, with its details window open, which keeps the
-    // island's name just over it: there's no room under the wheel then, so it's left out, as other labels that don't
-    // fit, and the window lists the island's parts.
     ['1024x700', { width: 1024, height: 700 }, { ...NONE, bottom: 182 }, 'wide', false],
     ['1920x1080', { width: 1920, height: 1080 }, { ...NONE, bottom: 182 }, 'wide', false],
     ['2560x1440', { width: 2560, height: 1440 }, { ...NONE, bottom: 182 }, 'wide', false],
-  ] as typeof SIZES)(
-    "keeps the controller manager's name clear of the island's and the flags' at %s",
-    (_, box, insets, arrangement, phone) => {
-      const layout = sceneLayout(SNAPSHOT, arrangement);
-      const objects = buildScene(layout, 'low', palette);
-      objects.scene.updateMatrixWorld(true);
-      const home = phone
-        ? phoneHome(objects.extent, box, insets, arrangement)
-        : homeView(objects.extent, box, insets);
-      const view = phone
-        ? focusView(
-            home.position,
-            home.target,
-            focusAt(objects.controlPlaneGround, 'node:control-plane'),
-            'node',
-            arrangement,
-          )
-        : home;
-      const camera = new PerspectiveCamera();
-      setLens(camera, box.width / box.height, view.position.distanceTo(view.target));
-      camera.position.copy(view.position);
-      camera.lookAt(view.target);
-      shiftView(camera, freeArea(box, insets), box);
-      camera.updateMatrixWorld();
-      const boxOf = (id: keyof typeof LABEL.width) => {
-        const anchor = layout.labels.find((label) => label.id === id)?.anchor;
-        if (!anchor) throw new Error(id);
-        const at = new Vector3(...anchor).project(camera);
-        const [x, y] = [((at.x + 1) / 2) * box.width, ((1 - at.y) / 2) * box.height];
-        const width = LABEL.width[id];
-        return { left: x - width / 2, right: x + width / 2, top: y - LABEL.height, bottom: y };
-      };
-      // A selected island's name stays over the window, and nothing else goes under it.
+  ] as typeof SIZES;
+  /** The page's labels at home, or with the control plane selected. */
+  function page(box: Box, insets: Insets, arrangement: Arrangement, selected: boolean) {
+    const layout = sceneLayout(SNAPSHOT);
+    const objects = buildScene(layout, 'low', palette);
+    objects.scene.updateMatrixWorld(true);
+    const lighthouse = layout.controlPlane.position;
+    const home = homeView(lighthouse, layout.nodes[0]?.position ?? lighthouse, box, insets, arrangement);
+    const free = freeArea(box, insets);
+    const at = focusAt(objects.controlPlaneGround, 'node:control-plane');
+    const { position, target } = islandAngle(lighthouse);
+    const view = selected
+      ? focusView(position, target, at, 'control-plane', arrangement, free.height / box.height)
+      : home;
+    const camera = new PerspectiveCamera();
+    setLens(camera, box.width / box.height, arrangement);
+    camera.position.copy(view.position);
+    camera.lookAt(view.target);
+    shiftView(camera, free, box);
+    camera.updateMatrixWorld();
+    const place = (point: Vec3) => {
+      const seen = new Vector3(...point).project(camera);
+      return { x: ((seen.x + 1) / 2) * box.width, y: ((1 - seen.y) / 2) * box.height };
+    };
+    const boxOf = (id: string, width: number) => {
+      const anchor = layout.labels.find((label) => label.id === id)?.anchor;
+      if (!anchor) throw new Error(id);
+      const { x, y } = place(anchor);
+      return { left: x - width / 2, right: x + width / 2, top: y - LABEL.height, bottom: y };
+    };
+    return { layout, place, boxOf };
+  }
+  type Drawn = ReturnType<ReturnType<typeof page>['boxOf']>;
+  const cover = (a: Drawn, b: Drawn) =>
+    a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+  it.each(WINDOWS)(
+    "keeps the controller manager's name clear of the island's and the flags' once it's selected, at %s",
+    (_, box, insets, arrangement) => {
+      const { layout, place, boxOf } = page(box, insets, arrangement, true);
       const free = box.height - insets.bottom;
-      const ring = boxOf('component/kube-controller-manager-control-plane');
+      const id = 'component/kube-controller-manager-control-plane';
+      const ring = boxOf(id, LABEL.width[id]);
       expect(ring.bottom).toBeLessThanOrEqual(free);
       // Under the wheel, not over its foot (#309).
       const wheel = layout.controlPlane.components.find(({ name }) => name.includes('controller-manager'));
       if (!wheel) throw new Error('no wheel');
-      const foot = new Vector3(...wheel.position).project(camera);
-      expect(ring.top).toBeGreaterThanOrEqual(((1 - foot.y) / 2) * box.height + 4);
+      expect(ring.top).toBeGreaterThanOrEqual(place(wheel.position).y + 4);
       const overlapping = (['node/control-plane', 'certificate/cka', 'certificate/ckad'] as const).filter(
-        (id) => {
-          const found = boxOf(id);
-          const lift = id === 'node/control-plane' ? Math.max(0, found.bottom - free) : 0;
-          const other = { ...found, top: found.top - lift, bottom: found.bottom - lift };
-          return (
-            ring.left < other.right &&
-            other.left < ring.right &&
-            ring.top < other.bottom &&
-            other.top < ring.bottom
-          );
+        (other) => {
+          const found = boxOf(other, LABEL.width[other]);
+          // A selected island's name stays over the window, and nothing else goes under it.
+          const lift = other === 'node/control-plane' ? Math.max(0, found.bottom - free) : 0;
+          return cover(ring, { ...found, top: found.top - lift, bottom: found.bottom - lift });
         },
       );
       expect(overlapping).toEqual([]);
+    },
+  );
+
+  it.each([
+    ...WINDOWS,
+    ['375x812', { width: 375, height: 812 }, NONE, 'upright', true],
+    ['320x568', { width: 320, height: 568 }, NONE, 'upright', true],
+    // The folded card as the page draws it now, with room under it for the page's own edge.
+    ['1280x800, folded card', { width: 1280, height: 800 }, { ...NONE, bottom: 132 }, 'wide', false],
+    ['1024x700, folded card', { width: 1024, height: 700 }, { ...NONE, bottom: 132 }, 'wide', false],
+    ['1920x1080, folded card', { width: 1920, height: 1080 }, { ...NONE, bottom: 132 }, 'wide', false],
+    ['812x375', { width: 812, height: 375 }, NONE, 'wide', true],
+  ] as typeof SIZES)(
+    "shows the control plane's and both certificates' names at home, whatever else is named, at %s",
+    (_, box, insets, arrangement, phone) => {
+      const { layout, place } = page(box, insets, arrangement, false);
+      const spots = labelSpots(layout);
+      const candidates = labelItems(layout, { phone })
+        .filter(({ rank }) => rank !== undefined)
+        .map(({ key, text, rank = 0 }) => ({
+          id: key,
+          rank,
+          // The page's font: about 7.3 pixels a letter, and the padding.
+          width: text.length * 7.3 + 18,
+          height: LABEL.height,
+          spots: (spots.get(key) ?? []).map((spot) => ({ ...place(spot), front: true })),
+        }));
+      const shown = declutter(candidates, box, [
+        { left: 0, top: box.height - insets.bottom, width: box.width, height: insets.bottom },
+        // The legend over the desk's card, and the buttons across from it.
+        ...(phone
+          ? []
+          : [
+              { left: 24, top: box.height - insets.bottom - 42, width: 500, height: 28 },
+              { left: box.width - 380, top: box.height - insets.bottom - 48, width: 356, height: 36 },
+            ]),
+      ]);
+      expect([...shown.keys()]).toEqual(
+        expect.arrayContaining(['node:control-plane', 'certificate:cka', 'certificate:ckad']),
+      );
     },
   );
 });

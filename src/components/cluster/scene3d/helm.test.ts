@@ -617,9 +617,10 @@ describe('boosting', () => {
   });
 
   it('gives way to the dock, though it is still held', () => {
-    const { run, dock, docked, boost } = setup();
+    // Just off northeastern's dock.
+    const [x, , z] = layout.docks.northeastern ?? [0, 0, 0];
+    const { run, dock, docked, boost } = setup({ from: { at: [x, 0, z + 6], heading: 0 } });
     run(FRAME);
-    // A dock is in reach of the berth.
     expect(dock.mock.lastCall?.[0]).toBeDefined();
     shift('keydown');
     key('keydown', 'e');

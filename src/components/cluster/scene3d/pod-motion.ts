@@ -35,6 +35,7 @@ const OVER = 3;
 /** A raised pod covers `dt * 8` of the way each frame (the concept's). */
 const EASE = 8;
 const SETTLED = 0.005;
+const shortWay = (turn: number) => Math.atan2(Math.sin(turn), Math.cos(turn));
 /** The shaft of light shows once a pod is raised this much. */
 const SHAFT = 0.3;
 
@@ -162,7 +163,11 @@ export function podMotion({
       path: berth
         ? bargePath(
             crane.pose(),
-            { ...crane.aim(berth.from[0], berth.from[2]), height: hooked(berth.from[1]), turn: berth.turn },
+            {
+              ...crane.aim(berth.from[0], berth.from[2]),
+              height: hooked(berth.from[1]),
+              turn: shortWay(berth.turn - pod.turn),
+            },
             slot,
           )
         : cranePath(dir, crane.pose(), crane.yard, slot),
@@ -189,7 +194,8 @@ export function podMotion({
       bottom + (pod.size * at.size) / 2,
       under.z + (z - end.z) * near,
     );
-    pod.body.rotation.y = at.turn;
+    // A lift's turn counts from how the container stands on its place.
+    pod.body.rotation.y = pod.turn + at.turn;
     pod.body.scale.setScalar(pod.size * at.size);
     pod.body.visible = at.size > 0;
   };
@@ -372,7 +378,11 @@ export function podMotion({
           const into = now - (lift.start ?? now) - (lift.berth ? BARGE_LATER : 0);
           const { rise, aside } = hopAside(lift.dir, into);
           const unit = size / POD.size;
-          body.position.set(lower[0], lower[1] + rise * size + pod.raised, lower[2] + aside * unit);
+          body.position.set(
+            lower[0] + aside * unit * Math.sin(pod.turn),
+            lower[1] + rise * size + pod.raised,
+            lower[2] + aside * unit * Math.cos(pod.turn),
+          );
         } else {
           stand();
           body.visible = pod.here && pod.share > 0;

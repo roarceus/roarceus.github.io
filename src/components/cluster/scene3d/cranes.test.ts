@@ -19,6 +19,7 @@ const node = {
   pier: { angle: Math.PI / 2, at: [30, 0, 10] as [number, number, number], length: 7 },
   barge: undefined,
   crane: { at: [12, 0, 6.6] as [number, number, number], angle: 0 },
+  front: 0,
   trees: [],
 };
 const build = (shadows = true) => {

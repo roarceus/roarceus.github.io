@@ -17,7 +17,7 @@ import type { Palette } from './palette';
 /** From under the water to its place, or back. */
 export const SURFACE_MS = 1100;
 /** How deep it waits: what stands on it is under the waves there too. */
-const DEPTH = 4.8;
+const DEPTH = 5.2;
 /** The water stirs at once, and calms down slower. */
 const STIR = { up: 200, down: 1400 };
 /** How far from the hull the rings go, the patch's grid, and how far it's over the sea, whose faces are flat. */

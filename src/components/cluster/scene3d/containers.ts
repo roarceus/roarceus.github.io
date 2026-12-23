@@ -20,7 +20,6 @@ import {
 } from 'three';
 
 import type { PodPhase } from '@/lib/content/cluster';
-import { POD } from '@/lib/scene/places';
 
 import { fading, merged, type Part, shining } from './geometry';
 
@@ -32,8 +31,8 @@ import type { Object3D, Texture, BufferGeometry } from 'three';
  * smoke of the failing ones, and the orange light a selected one rises on.
  */
 
-/** The concept's container, in a mesh whose scale is the pod's size, with its middle in the middle. */
-const SHARE = 1.12 / POD.size;
+/** The concept's container, in a mesh whose scale is the pod's size (2.32 there), with its middle in the middle. */
+const SHARE = 1.12 / 2.32;
 /** A container on a past island is this much of that island's gray. */
 const PAST = 0.45;
 /** Every material glows this much in its own color. */
@@ -118,7 +117,7 @@ export function containerKit(
 
   const shaft = new Mesh(
     // Square, and 1 high from the bottom up, so its scale is how high the container hangs.
-    own(new CylinderGeometry(1.7, 2.1, 1, 4).rotateY(Math.PI / 4).translate(0, 0.5, 0)),
+    own(new CylinderGeometry(2.04, 2.52, 1, 4).rotateY(Math.PI / 4).translate(0, 0.5, 0)),
     own(
       new MeshBasicMaterial({
         color: palette.edgeSelected,

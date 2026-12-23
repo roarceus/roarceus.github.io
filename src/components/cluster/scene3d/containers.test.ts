@@ -29,11 +29,12 @@ const build = () => {
 const puffsOf = ({ group }: ReturnType<typeof build>['smoke']) => group.children[0] as InstancedMesh;
 
 describe('containerKit', () => {
+  // 1.2 times the concept's, as everything on a yard is (#343).
   it("is the concept's container at a pod's size, standing on the pod's bottom", () => {
     const { container } = build();
     const { min, max } = new Box3().setFromObject(container());
-    expect(max.x - min.x).toBeCloseTo(3.11 * 1.12, 1);
-    expect(max.z - min.z).toBeCloseTo(2 * 1.12);
+    expect(max.x - min.x).toBeCloseTo(3.11 * 1.12 * 1.2, 1);
+    expect(max.z - min.z).toBeCloseTo(2 * 1.12 * 1.2);
     expect(min.y).toBeCloseTo(10 - POD.size / 2);
     // Lower than a level, so two high don't touch.
     expect(max.y - min.y).toBeLessThan(POD.size);

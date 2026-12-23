@@ -1,4 +1,5 @@
-import { DECK, POD, type Arrangement } from './places';
+import { POD } from './flat-plan';
+import { DECK, type Arrangement } from './places';
 
 import type { SceneLayout, Vec3 } from './layout';
 

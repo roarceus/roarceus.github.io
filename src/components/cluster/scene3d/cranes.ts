@@ -49,7 +49,7 @@ export function craneKit(
       { geometry: box(15.4, 0.42, 0.5), color: palette.crane, at: [6.2, 0, 0] },
       { geometry: box(1.4, 1.2, 1.4), color: palette.craneCab, at: [0, -0.9, 0] },
       { geometry: box(1.6, 1, 1), color: palette.craneWeight, at: [-1.6, -0.3, 0] },
-    ]),
+    ]).scale(1.45, 1.2, 1.2),
   );
   const line = own(merged([{ geometry: box(0.07, 1, 0.07), color: palette.craneCable }]));
   const block = own(merged([{ geometry: box(1.4, 0.18, 0.9), color: palette.craneCable }]));

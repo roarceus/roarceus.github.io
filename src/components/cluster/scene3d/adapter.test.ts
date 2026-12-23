@@ -14,9 +14,9 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PanelTarget, Selection } from '@/lib/commands/types';
 import type { PodPhase } from '@/lib/content/cluster';
 import { emptyGame, type GameState } from '@/lib/game/overlay';
-import { HOP_MS } from '@/lib/scene/crane';
+import { HOOK, HOP_MS } from '@/lib/scene/crane';
 import { LIFT_MS } from '@/lib/scene/lift';
-import { POD } from '@/lib/scene/places';
+import { BARGE, DECK, POD } from '@/lib/scene/places';
 
 import { connectScene } from './adapter';
 import { bargeKit, SURFACE_MS } from './barges';
@@ -715,6 +715,7 @@ function harbor() {
       pier: { angle: 0.95, at: [0, 0, 0], length: 7 },
       barge: undefined,
       crane: { at: [-7.6, 0, -3.23], angle: 0 },
+      front: 0,
       trees: [],
     });
     objects.cranes.set('acme', crane);
@@ -746,9 +747,9 @@ function harbor() {
     },
   };
 }
-const API = [0, 3.36, 0] as const;
+const API = [0, DECK + POD.size / 2, 0] as const;
 /** On top of `api`. */
-const WEB = [0, 3.36 + POD.size, 0] as const;
+const WEB = [0, 6.376, 0] as const;
 const phase = (slug: string, size: number): GameState => ({
   pods: { [slug]: { phase: size === 1 ? 'ContainerCreating' : 'Terminating', size } },
   replicas: {},
@@ -766,7 +767,7 @@ describe('connectScene cranes (#308)', () => {
     run(500);
     expect(crane.pose().height).toBeGreaterThan(hook.height);
     expect(api.visible).toBe(true);
-    expect(api.position.y).toBeCloseTo(crane.pose().height - 2.3 + POD.size / 2);
+    expect(api.position.y).toBeCloseTo(crane.pose().height - HOOK + POD.size / 2);
     const { x, z } = crane.under(crane.pose());
     expect([api.position.x, api.position.z]).toEqual([expect.closeTo(x, 0), expect.closeTo(z, 0)]);
     run(LIFT_MS.out - 1200 + 40);
@@ -793,11 +794,38 @@ describe('connectScene cranes (#308)', () => {
       run(LIFT_MS.out + 100, () => {
         const at = api.position.toArray();
         if (last && api.visible) {
-          expect(Math.hypot(...at.map((value, i) => value - (last?.[i] ?? 0)))).toBeLessThan(1.2);
+          expect(Math.hypot(...at.map((value, i) => value - (last?.[i] ?? 0)))).toBeLessThan(POD.size * 0.52);
         }
         last = api.visible ? at : undefined;
       });
     }
+  });
+
+  it('keeps a container in line with its yard while the crane has it (#343)', () => {
+    for (const size of [0.05, 1]) {
+      const { game, link, api, run } = harbor();
+      link.move('api', [...API], 0.7);
+      run(700);
+      game.set(phase('api', size));
+      run(LIFT_MS.out + 600, () => {
+        if (api.visible) expect(api.rotation.y).toBeCloseTo(0.7);
+      });
+    }
+  });
+
+  it('steps aside to the front of its own yard, whichever way that faces (#343)', () => {
+    const { game, link, web, run } = harbor();
+    link.move('web', [...WEB], Math.PI / 2);
+    link.stack(new Map([['web', 'api']]));
+    run(700);
+    game.set(phase('api', 0.05));
+    let [furthest, astray] = [0, 0];
+    run(LIFT_MS.out + 50, () => {
+      furthest = Math.max(furthest, web.position.x);
+      astray = Math.max(astray, Math.abs(web.position.z));
+    });
+    expect(furthest).toBeGreaterThan(2);
+    expect(astray).toBeLessThan(0.01);
   });
 
   it('picks a raised pod up from its place, and raises it again after', () => {
@@ -894,7 +922,7 @@ describe('connectScene cranes (#308)', () => {
   it('leaves the crane by the pier when a clone is scaled away, as the game drops it first', () => {
     const { game, link, crane, run } = harbor();
     const body = new Mesh(box, new MeshStandardMaterial());
-    body.position.set(4.6, 3.36, 0);
+    body.position.set(POD.across, API[1], 0);
     game.set({ pods: {}, replicas: { api: 2 } });
     link.add('api-r2', body, 'api', false);
     game.set({ pods: { 'api-r2': { phase: 'Terminating', size: 0.05 } }, replicas: { api: 2 } });
@@ -940,14 +968,14 @@ describe('connectScene cranes (#308)', () => {
   it('lets a container finish its hop before the crane takes it', () => {
     const { game, link, api, run } = harbor();
     run(16);
-    link.move('api', [4.6, 3.36, 0]);
+    link.move('api', [POD.across, API[1], 0]);
     game.set(phase('api', 0.05));
     let last = 0;
     run(660, () => {
       expect(api.position.x - last).toBeLessThan(1);
       last = api.position.x;
     });
-    expect(round(api)).toEqual([4.6, 3.36, 0]);
+    expect(round(api)).toEqual([POD.across, API[1], 0]);
     run(LIFT_MS.out);
     expect(api.visible).toBe(false);
   });
@@ -966,7 +994,7 @@ describe('connectScene cranes (#308)', () => {
     const { game, link, run } = harbor();
     const body = () => {
       const mesh = new Mesh(box, new MeshStandardMaterial());
-      mesh.position.set(4.6, 3.36, 0);
+      mesh.position.set(POD.across, API[1], 0);
       return mesh;
     };
     game.set({ pods: {}, replicas: { api: 3 } });
@@ -978,7 +1006,7 @@ describe('connectScene cranes (#308)', () => {
     run(100);
     expect([kept.visible, brought.visible]).toEqual([true, false]);
     run(LIFT_MS.in);
-    expect([brought.visible, round(brought)]).toEqual([true, [4.6, 3.36, 0]]);
+    expect([brought.visible, round(brought)]).toEqual([true, [POD.across, API[1], 0]]);
   });
 
   it("leaves a scene rebuilt mid-lift with what the game says, and doesn't lift it again", () => {
@@ -1009,13 +1037,13 @@ describe('connectScene cranes (#308)', () => {
     // Nothing lifts it: it stands on the barge.
     expect([mesh.visible, link.state().lifting]).toEqual([true, []]);
     game.set({ pods: {}, replicas: { api: 2 }, waiting: [] });
-    link.move('api-r2', [4.6, 3.36, 0], 0);
+    link.move('api-r2', [POD.across, API[1], 0], 0);
     run(100);
     // It shrinks off its barge while the hook swings to the pier.
     expect([mesh.visible, mesh.position.z, link.state().lifting]).toEqual([true, -20, ['in:api-r2']]);
     expect(mesh.scale.x).toBeLessThan(POD.size);
     run(LIFT_MS.in);
-    expect([round(mesh), mesh.rotation.y]).toEqual([[4.6, 3.36, 0], 0]);
+    expect([round(mesh), mesh.rotation.y]).toEqual([[POD.across, API[1], 0], 0]);
   });
 
   it('raises the pods a filter matches, and they stay still', () => {
@@ -1027,7 +1055,7 @@ describe('connectScene cranes (#308)', () => {
   });
 
   describe('the barge', () => {
-    const DECK_Y = 2.26;
+    const DECK_Y = BARGE.deck + POD.size / 2;
     const queue = (waiting: string[], count = 2): GameState => ({
       pods: {},
       replicas: { api: count },
@@ -1093,7 +1121,7 @@ describe('connectScene cranes (#308)', () => {
         const next = second(all, 4);
         run(50);
         game.set(queue(['api-r3'], 3));
-        link.move('api-r2', [4.6, 3.36, 0]);
+        link.move('api-r2', [POD.across, API[1], 0]);
         link.move('api-r3', [0, DECK_Y, -20]);
         run(LIFT_MS.barge, () => {
           if (!body.visible) return;
@@ -1106,6 +1134,24 @@ describe('connectScene cranes (#308)', () => {
         expect(round(next)).toEqual([0, DECK_Y, -20]);
       },
     );
+
+    it('turns a container from how the barge lies to how its yard does, the short way (#343)', () => {
+      const { game, link, crane, body, run } = waits(true);
+      Object.assign(crane, { overBarge: true });
+      const [berth, yard] = [2.6, -2.9];
+      link.move('api-r2', [0, DECK_Y, -20], berth);
+      run(600);
+      game.set(queue([]));
+      link.move('api-r2', [POD.across, API[1], 0], yard);
+      const turns: number[] = [];
+      run(LIFT_MS.barge + 600, () => turns.push(body.rotation.y));
+      const off = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+      expect(off(turns[0] ?? 0, berth)).toBeLessThan(0.01);
+      expect(off(turns.at(-1) ?? 0, yard)).toBeLessThan(0.01);
+      // Never further from either end than they are from each other.
+      for (const turn of turns)
+        expect(off(turn, berth) + off(turn, yard)).toBeLessThan(off(berth, yard) + 0.01);
+    });
 
     it('hops over the others to the front row', () => {
       const all = waits(true);
@@ -1137,13 +1183,17 @@ describe('connectScene cranes (#308)', () => {
       const { game, link, barge, body, run } = waits(true);
       game.set(queue([]));
       link.moor(new Set());
-      link.move('api-r2', [4.6, 3.36, 0]);
+      link.move('api-r2', [POD.across, API[1], 0]);
       run(280);
       expect([barge.y(), body.position.z]).toEqual([0, -20]);
       run(300);
       expect(barge.y()).toBeLessThan(0);
       run(LIFT_MS.in + 2000);
-      expect([barge.group.visible, round(body), body.scale.x]).toEqual([false, [4.6, 3.36, 0], POD.size]);
+      expect([barge.group.visible, round(body), body.scale.x]).toEqual([
+        false,
+        [POD.across, API[1], 0],
+        POD.size,
+      ]);
     });
 
     it('is lifted from the deck to its place where the crane reaches the barge', () => {
@@ -1157,7 +1207,7 @@ describe('connectScene cranes (#308)', () => {
       link.add('api-r2', body, 'api', false);
       game.set(queue([]));
       link.moor(new Set());
-      link.move('api-r2', [4.6, 3.36, 0]);
+      link.move('api-r2', [POD.across, API[1], 0]);
       run(600);
       // The hook is on its way down: the container still stands there, all of it.
       expect([body.visible, body.scale.x, body.position.y, body.rotation.y]).toEqual([
@@ -1181,7 +1231,7 @@ describe('connectScene cranes (#308)', () => {
       expect(highest).toBeGreaterThan(9);
       // Nothing is left on the barge, so it's on its way down.
       expect(barge.y()).toBeLessThan(-0.5);
-      expect([round(body), body.rotation.y, link.state().lifting]).toEqual([[4.6, 3.36, 0], 0, []]);
+      expect([round(body), body.rotation.y, link.state().lifting]).toEqual([[POD.across, API[1], 0], 0, []]);
     });
 
     it('lets one that is scaled away shrink first', () => {
@@ -1206,9 +1256,13 @@ describe('connectScene cranes (#308)', () => {
       expect([barge.y(), body.position.y]).toEqual([0, DECK_Y]);
       game.set(queue([]));
       link.moor(new Set());
-      link.move('api-r2', [4.6, 3.36, 0]);
+      link.move('api-r2', [POD.across, API[1], 0]);
       run(32, undefined, true);
-      expect([barge.group.visible, body.visible, round(body)]).toEqual([false, true, [4.6, 3.36, 0]]);
+      expect([barge.group.visible, body.visible, round(body)]).toEqual([
+        false,
+        true,
+        [POD.across, API[1], 0],
+      ]);
     });
   });
 

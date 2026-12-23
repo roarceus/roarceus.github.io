@@ -28,7 +28,7 @@ export interface CraneKey extends CranePose {
 type Dir = 'in' | 'out';
 
 /** The hook is this far over the bottom of the container it holds. */
-export const HOOK = 2.3;
+export const HOOK = 2.76;
 /** Where a crane's hook is until its first lift, on the left side of its island. */
 export const PARKED: CranePose = { angle: 0, reach: CRANE.hook.out, height: CRANE.jib - CRANE.hook.drop };
 /** The hook's height while the jib swings. */
@@ -126,8 +126,8 @@ interface Move {
   start: number;
   end: number;
 }
-/** Two levels up and a row's width toward the viewer, clear of the crane and of two containers in front. */
-const CLEAR = { rise: 2.05, aside: 2.4 };
+/** Two levels up and a row's width to the front of the yard, clear of the crane and of two containers in front. */
+const CLEAR = { rise: 2.05, aside: 2.9 };
 const HOPS: Record<Dir, Hop> = {
   // Away before the hook is down, back over the place once the other is up, then down.
   out: {
@@ -167,7 +167,7 @@ const moved = (moves: readonly Move[], ms: number): number => {
 
 /**
  * The container on top of one that's lifted, `ms` into that lift: `rise` in levels over the ground, and how
- * far `aside` toward the viewer, in a normal island's units. Straight down and up, it would pass through the
+ * far `aside` toward the front of its yard, in a normal island's units. Straight down and up, it would pass through the
  * other one.
  */
 export const hopAside = (dir: Dir, ms: number): { rise: number; aside: number } => ({

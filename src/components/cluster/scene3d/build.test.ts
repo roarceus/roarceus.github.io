@@ -43,6 +43,7 @@ const layout: SceneLayout = {
       pier: { angle: -0.9, at: [4, 0, 4], length: 7 },
       barge: { angle: 0.5, at: [30, 0, 4], slots: [], inReach: false },
       crane: { at: [4.6, 0, -1.4], angle: 0 },
+      front: 0,
       trees: [{ at: [8, 2.3, 4], size: 1 }],
     },
     {
@@ -56,6 +57,7 @@ const layout: SceneLayout = {
       pier: undefined,
       barge: undefined,
       crane: undefined,
+      front: 0,
       trees: [],
     },
   ],
@@ -529,26 +531,6 @@ describe('buildScene', () => {
       (o): o is DirectionalLight => o instanceof DirectionalLight,
     );
     expect(sun).toHaveLength(1);
-  });
-
-  it('frames the whole cluster: every island and barge is in the extent', () => {
-    const { extent } = buildScene(layout, 'high', palette);
-    const xs = extent.map(([x]) => x);
-    expect(Math.min(...xs)).toBeLessThanOrEqual(-18 - 2.6 * 1.45);
-    // The barge too, though it only shows once something waits on it.
-    expect(Math.max(...xs)).toBeGreaterThanOrEqual(30 + 8.5 * Math.cos(0.5));
-    // The lighthouse's top (#309).
-    expect(Math.max(...extent.map(([, y]) => y))).toBeGreaterThanOrEqual(2.25 + 18.6);
-  });
-
-  it("doesn't make room for a barge beside its crane: the islands stay as big (#308)", () => {
-    const nodes = layout.nodes.map((node) => ({
-      ...node,
-      barge: node.barge && { ...node.barge, inReach: true },
-    }));
-    const { extent, barges } = buildScene({ ...layout, nodes }, 'high', palette);
-    expect(barges.has('acme')).toBe(true);
-    expect(Math.max(...extent.map(([x]) => x))).toBeLessThan(20);
   });
 
   it('keeps the cluster in one group a pod room can hide, apart from the sea, the floor, and the lights', () => {

@@ -41,17 +41,14 @@ import type { View } from './motion';
 const ON_DECK = { x: 2.05, y: 3.08, scale: 0.784 };
 /** How far the doors turn. */
 const OPEN = 1.95;
-/** The way out, in the container's own units: through the doors, up over the bow, and back over the ship. */
+/** The way out, in the container's own units: just out of the doors, then up and back to home in one line (#343). */
 const WAY_OUT = [
   [2.6, 1, 0],
-  [6, 4.5, 0],
-  [2, 17, 3],
+  [4.6, 4.8, 0],
+  [1, 12, 0],
 ] as const;
-/** Then this share of the way from high over the ship to home, and on. */
-const OVER = [0, 24, 0] as const;
-const SHARE = 0.4;
-/** Halfway it looks here, at the lighthouse. */
-const LIGHTHOUSE = new Vector3(0, 9, 0);
+/** Past the last of them, this share of the way home, which keeps the line straight. */
+const SHARE = 0.45;
 /** From this share of the flight on the camera is well out of the container, which goes. */
 const GONE = 0.42;
 
@@ -176,14 +173,18 @@ export function buildFlight({ hull, camera, paint, home, box }: FlightDeps): Fli
           [
             at(...EYE),
             ...WAY_OUT.map(([x, y, z]) => at(x, y, z)),
-            position.clone().lerp(at(...OVER), SHARE),
+            at(...WAY_OUT[2]).lerp(position, SHARE),
             position,
           ],
           share,
         ),
       );
-      const ahead = at(EYE[0] + 8 * Math.cos(PITCH), EYE[1] + 8 * Math.sin(PITCH), 0);
-      camera.lookAt(ahead.lerp(LIGHTHOUSE, Math.min(1, share * 2)).lerp(target, Math.max(0, share * 2 - 1)));
+      // From the way the container looks to the way home does, evenly.
+      const ahead = at(EYE[0] + 8 * Math.cos(PITCH), EYE[1] + 8 * Math.sin(PITCH), 0)
+        .sub(at(...EYE))
+        .normalize();
+      ahead.lerp(target.clone().sub(position).normalize(), share);
+      camera.lookAt(ahead.multiplyScalar(50).add(camera.position));
       camera.fov = LENS + (lens - LENS) * Math.min(1, share * 1.6);
       // From the middle of the box, as the page's picture has it, to the middle of what the cards leave free.
       const { width, height } = box();

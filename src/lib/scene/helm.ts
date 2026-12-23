@@ -223,8 +223,8 @@ const SLACK = 0.05;
 const REMEMBERED = 5000;
 /** How often a route is smoothed. */
 const SMOOTH = 40;
-/** A radian's turn takes as long as this many units. */
-const TURN = 6;
+/** A radian's turn takes as long as this many units: at a trip's fastest the ship still turns, not spins. */
+const TURN = 13;
 
 /** The least comes out first. */
 function createQueue() {

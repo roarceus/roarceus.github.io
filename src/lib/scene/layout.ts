@@ -5,6 +5,7 @@ import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { GROUND_PLACES, NODE_PODS, placeUnder, WAITING_SHOWN, waitingText, type ClonePlaces } from './clones';
 import {
   BARGE,
+  BERTH,
   CRANE,
   DECK,
   FLAG,
@@ -12,15 +13,17 @@ import {
   ISLAND,
   LIGHT,
   LIGHTHOUSE,
+  LIGHTHOUSE_AT,
   LIGHTHOUSE_HUT,
   PART_FOOT,
   PARTS,
-  PLACES,
+  PAST_ISLAND,
+  placesOf,
   POD,
+  RAFT,
   REACH,
   TREE_GAP,
   TREES,
-  type Arrangement,
   type Place,
 } from './places';
 
@@ -28,8 +31,8 @@ export type { Arrangement } from './places';
 
 /**
  * Where everything in the cluster sits (design doc stage-4 §5): pure math shared by the 2D map and the 3D
- * scene, so both show the same arrangement. Units are scene units on the ground plane (x, z) with y up;
- * the 2D map draws x and z from above. The places and units are the harbor concept's (`places.ts`).
+ * scene, each from its own `Plan`. Units are scene units on the ground plane (x, z) with y up;
+ * the 2D map draws x and z from above. The units are the harbor concept's (`places.ts`).
  */
 
 export type Vec3 = readonly [number, number, number];
@@ -57,6 +60,8 @@ export interface SceneLayout {
     crane: { at: Vec3; angle: number } | undefined;
     /** Where its trees stand on the ground, and how big each is; a past island has none. */
     trees: { at: Vec3; size: number }[];
+    /** Which way its yard faces. */
+    front: number;
   }[];
   controlPlane: {
     position: Vec3;
@@ -75,7 +80,7 @@ export interface SceneLayout {
     faded: boolean;
     /** A game clone's pod (#249): `withClones` adds them. */
     cloneOf?: string;
-    /** How far it's turned around y, on a barge. */
+    /** How far it's turned around y, with its island's yard or its barge. */
     turn?: number;
   }[];
   /** Projects with no node (none today) stand on a raft behind the lighthouse. */
@@ -110,14 +115,6 @@ export interface SceneLayout {
 const certText = ({ id, name, status }: ClusterSnapshot['certifications'][number]) =>
   `${/\((\w+)\)/.exec(name)?.[1] ?? id} ${status}`;
 
-/** The least clear water between two things in the harbor. */
-const CLEAR = 0.5;
-/** More between neighbors on the rings, and room there for the raft and the ship around the lighthouse. */
-const RING = { gap: 4, inner: 26, ship: 17.5 };
-/** The rings: the most recent node to the right and behind, past eras to the left. */
-const FIRST_ANGLE = -50;
-const CORDONED_ANGLE = -165;
-
 /** The 2D map's shapes for the parts, until Task 11 draws the lighthouse there. */
 const SHAPES: Record<string, Shape> = {
   'kube-apiserver': 'prism',
@@ -127,7 +124,9 @@ const SHAPES: Record<string, Shape> = {
 };
 /** Names lie in the water in front of their island, past the shallows or the buoys, as shares of its radius. */
 const NAME_Y = 0;
-const NAME_OUT = { live: 1.62, past: 2.05 };
+const NAME_OUT = { live: 1.5, past: 1.75, aside: 0.35 };
+/** How far a parked jib points to the front of the yard, in radians. */
+const JIB_AHEAD = 0.35;
 /**
  * The concept's names on the lighthouse island (#309): the island's, in the water; the controller manager's, on the
  * rock under the deck's front edge, as far out and as high as `ring`, so it's clear of the wheel and of the island's
@@ -137,6 +136,10 @@ const NAME_OUT = { live: 1.62, past: 2.05 };
  */
 const LIGHTHOUSE_NAMES = {
   node: 14.5,
+  shore: [
+    [7, 13],
+    [5, 10.5],
+  ],
   ring: [10.2, 0.9],
   tower: [12.5, 8],
   towerOut: [1.3, 1.7],
@@ -145,30 +148,6 @@ const COMPONENT_ORDER = ['kube-apiserver', 'etcd', 'kube-scheduler', 'kube-contr
 
 const round = (n: number): number => Math.round(n * 100) / 100 + 0;
 const vec = (x: number, y: number, z: number): Vec3 => [round(x), round(y), round(z)];
-const rad = (degrees: number) => (degrees * Math.PI) / 180;
-
-/**
- * Places on a hex lattice around the middle: the seven nearest from back to front, left before right (the
- * concept's order), then the next nearest ones.
- */
-function groundSlots(count: number): [number, number][] {
-  const points: { x: number; z: number; d: number }[] = [];
-  // Enough rings that the nearest `count` points are all in the lattice.
-  const rings = Math.ceil(1.2 * Math.sqrt(count)) + 2;
-  for (let i = -rings; i <= rings; i++) {
-    for (let j = -rings; j <= rings; j++) {
-      const x = (i + j / 2) * POD.across;
-      const z = j * POD.deep;
-      const d = round(Math.hypot(x, z));
-      // The six around the middle count as equally near.
-      points.push({ x, z, d: d > 0 && d <= POD.across ? POD.across : d });
-    }
-  }
-  return points
-    .sort((p, q) => p.d - q.d || p.z - q.z || p.x - q.x)
-    .slice(0, count)
-    .map(({ x, z }) => [x, z]);
-}
 
 /**
  * Where a flag's pennant can reach as it waves (#309): a disc this far to the right of its pole, this big. A flag
@@ -254,212 +233,135 @@ function standingOn(node: SceneLayout['nodes'][number]): Standing[] {
 }
 
 /** A live island's trees: the concept's, less any in the way of its pier or its hut. */
-function treesOf(at: Spot, radius: number, pier: number, hut: Spot): SceneLayout['nodes'][number]['trees'] {
+function treesOf(
+  { at, radius, front }: Placed,
+  pier: number,
+  hut: Spot,
+): SceneLayout['nodes'][number]['trees'] {
   const hutAngle = facing(at, hut);
-  return TREES.filter(([angle]) =>
-    [pier, hutAngle].every((taken) => Math.cos(angle - taken) <= Math.cos(TREE_GAP)),
-  ).map(([angle, out, size]) => {
-    const [x, z] = toward(at, angle, radius * out);
-    return { at: vec(x, 0, z), size };
-  });
+  return TREES.map(([angle, out, size]) => [angle + front, out, size] as const)
+    .filter(([angle]) => [pier, hutAngle].every((taken) => Math.cos(angle - taken) <= Math.cos(TREE_GAP)))
+    .map(([angle, out, size]) => {
+      const [x, z] = toward(at, angle, radius * out);
+      return { at: vec(x, 0, z), size };
+    });
+}
+
+export type Spot = readonly [number, number];
+interface Sizes {
+  pod: { size: number; across: number; deep: number };
+  crane: { x: number; z: number; reach: number };
+  barge: { across: number; deep: number };
+}
+/** An island of its own radius, and the places for pods on it, from its middle with its front toward +z. */
+export interface Island {
+  radius: number;
+  size: number;
+  slots: Vec3[];
+  ground: number;
+}
+export interface Placed extends Island, Omit<Place, 'radius'> {
+  node: ClusterSnapshot['nodes'][number];
+  /** How far from its middle its barge lies. */
+  bargeFar: number;
+}
+export interface Harbor {
+  controlPlane: Spot;
+  ship: Spot;
+  raft: Spot;
+  islands: Placed[];
+}
+/** What the scene and the 2D map each have of their own: the sizes, and where the nodes go. */
+export interface Plan {
+  sizes: Sizes;
+  harbor: (nodes: ClusterSnapshot['nodes']) => Harbor;
 }
 
 /**
- * An island of at least `base` in radius that fits `count` pods of its own on the ground, and its places:
- * the ones on the ground, then enough on a second level for `NODE_PODS`. A bigger `base` draws everything
- * on it bigger, as the concept does.
+ * The places on an island for `count` pods of its own: `spots` on the ground, then enough on a second level for
+ * `NODE_PODS`. `reach` is how far from the middle the ground ones go.
  */
-function island(count: number, base: number) {
-  const scale = base / ISLAND;
-  const size = POD.size * scale;
-  const ground = Math.max(GROUND_PLACES, count);
-  const spots = groundSlots(ground);
+export function yard(count: number, size: number, scale: number, spots: readonly Spot[]) {
   const slots = Array.from({ length: Math.max(NODE_PODS, count) }, (_, slot): Vec3 => {
-    const under = placeUnder(slot, ground);
+    const under = placeUnder(slot, spots.length);
     const [x, z] = spots[under ?? slot] ?? [0, 0];
     return [x * scale, DECK + size / 2 + (under === undefined ? 0 : size), z * scale];
   });
   const reach = Math.max(...spots.map(([x, z]) => Math.hypot(x, z) * scale)) + size * 0.75;
-  return { size, slots, ground, radius: round(Math.max(base, reach / Math.cos(Math.PI / 6) + 0.9)) };
+  return { size, slots, ground: spots.length, reach };
 }
 
-/** Angles (degrees) for platforms of `radii` on a ring of `ring`, `step` at least what keeps them apart. */
-function spread(radii: number[], ring: number, start: number, centered: boolean): number[] {
-  const steps = radii.slice(1).map((r, i) => {
-    const chord = (radii[i] ?? 0) + r + RING.gap;
-    return (2 * Math.asin(Math.min(1, chord / (2 * ring))) * 180) / Math.PI;
-  });
-  const even = radii.length > 0 ? 360 / radii.length : 0;
-  const angles = [start];
-  for (const step of steps) angles.push((angles.at(-1) ?? start) + (centered ? step : Math.max(step, even)));
-  if (!centered) return angles;
-  const shift = ((angles.at(-1) ?? start) - start) / 2;
-  return angles.map((angle) => angle - shift);
+/** The yard is the front of an island, and its landmark stands behind it (#343): four at the back, three in front. */
+const YARD: readonly Spot[] = [
+  [-2.75, 2],
+  [2.75, 2],
+  [-5.5, 6.7],
+  [5.5, 6.7],
+  [0, 6.7],
+  [-8.25, 2],
+  [8.25, 2],
+];
+/** The yard's places, then the next nearest ones on longer and further rows. */
+function yardSpots(count: number): Spot[] {
+  const more: Spot[] = [];
+  const rows = Math.ceil(Math.sqrt(count)) + 1;
+  for (let row = 0; row < rows; row++) {
+    for (let i = -rows; i <= rows; i++) {
+      const [x, z] = [(i + (row % 2 === 0 ? 0.5 : 0)) * POD.across, 2 + row * POD.deep];
+      if (!YARD.some(([yx, yz]) => Math.hypot(yx - x, yz - z) < 0.1)) more.push([x, z]);
+    }
+  }
+  const far = ([x, z]: Spot) => Math.hypot(x, z);
+  return [...YARD, ...more.sort((a, b) => far(a) - far(b) || a[0] - b[0])].slice(0, count);
+}
+function islandOf(count: number, base: number): Island {
+  const scale = base / ISLAND;
+  const { reach, ...rest } = yard(count, POD.size * scale, scale, yardSpots(Math.max(GROUND_PLACES, count)));
+  return { ...rest, radius: round(Math.max(base, reach / Math.cos(Math.PI / 6) + 0.85 * scale)) };
 }
 
-/** The ring radius, at least `inner`, at which neighbors of these radii don't touch around a full turn. */
-function ringFor(radii: number[], inner: number): number {
-  const widest = Math.max(0, ...radii);
-  const around = radii.reduce((sum, r) => sum + 2 * r + RING.gap, 0) / (2 * Math.PI);
-  const n = radii.length;
-  const pair = n > 1 ? (2 * widest + RING.gap) / (2 * Math.sin(Math.PI / n)) : 0;
-  return Math.max(inner, around, pair);
-}
-
-type Spot = readonly [number, number];
-interface Placed extends ReturnType<typeof island> {
-  node: ClusterSnapshot['nodes'][number];
-  at: Spot;
-  pier: number | undefined;
-  barge: number | undefined;
-}
-interface Harbor {
-  controlPlane: Spot;
-  ship: Spot;
-  raft: Spot;
-  /** How far past the rim the barges lie. */
-  bargeOut: number | undefined;
-  islands: Placed[];
-}
+/** The scene's harbor: islands all around the lighthouse, by role and age (#343). */
+const HARBOR: Plan = {
+  sizes: { pod: POD, crane: CRANE, barge: BARGE },
+  harbor: (nodes) => {
+    const islands = nodes.map((node) => ({
+      node,
+      ...islandOf(node.pods.length, node.cordoned ? PAST_ISLAND : ISLAND),
+    }));
+    const places = placesOf(islands.map(({ node, radius }) => ({ ...node, radius })));
+    return {
+      controlPlane: LIGHTHOUSE_AT,
+      ship: BERTH,
+      raft: RAFT,
+      islands: islands.flatMap((island) => {
+        const place = places.get(island.node.name);
+        return place ? [{ ...island, ...place, bargeFar: REACH.barge(island.radius) }] : [];
+      }),
+    };
+  },
+};
 
 /** `distance` away from a spot at an angle, as three.js turns things around y. */
 export const toward = ([x, z]: Spot, angle: number, distance: number): Spot => [
   x + Math.sin(angle) * distance,
   z + Math.cos(angle) * distance,
 ];
-const facing = ([x, z]: Spot, [tx, tz]: Spot): number => Math.atan2(tx - x, tz - z);
+export const facing = ([x, z]: Spot, [tx, tz]: Spot): number => Math.atan2(tx - x, tz - z);
 /** Where the ship moors: past the pier, or on the side that faces the lighthouse. */
-const dockOf = ({ at, radius, pier }: Placed, lighthouse: Spot): Spot =>
+export const dockOf = (
+  { at, radius, pier }: Pick<Placed, 'at' | 'radius' | 'pier'>,
+  lighthouse: Spot,
+): Spot =>
   pier === undefined
     ? toward(at, facing(at, lighthouse), REACH.pastDock(radius))
     : toward(at, pier, REACH.dock(radius));
 
-type Disc = readonly [x: number, z: number, radius: number];
-const SHIP = 2.5;
-const discGap = (a: Disc, b: Disc) => Math.hypot(a[0] - b[0], a[1] - b[1]) - a[2] - b[2];
-/** A barge (or the raft) as three discs that cover it. */
-const bargeDiscs = (at: Spot, angle: number): Disc[] =>
-  [-5.5, 0, 5.5].map((along) => [...toward(at, angle + Math.PI / 2, along), 4.4]);
-/** Clear water between a barge and a disc. */
-function bargeGap([bx, bz]: Spot, angle: number, [x, z, radius]: Disc): number {
-  const [dx, dz] = [x - bx, z - bz];
-  const across = Math.abs(dx * Math.cos(angle) - dz * Math.sin(angle)) - BARGE.width / 2;
-  const deep = Math.abs(dx * Math.sin(angle) + dz * Math.cos(angle)) - BARGE.depth / 2;
-  return Math.hypot(Math.max(0, across), Math.max(0, deep)) - radius;
-}
-
-/** How many angles around its island a barge tries. */
-const BARGE_TURNS = 64;
-
-/**
- * The harbor with every barge in open water, or undefined when islands or docks touch, or a barge has
- * nowhere to go. A barge keeps its place's angle unless its own island or a neighbor grew into it.
- */
-function moored(harbor: Harbor): Harbor | undefined {
-  const { controlPlane, raft, bargeOut, islands } = harbor;
-  const land: Disc[] = [
-    [...controlPlane, LIGHTHOUSE.shore],
-    ...islands.map(({ at, radius }): Disc => [...at, REACH.shore(radius)]),
-  ];
-  const docks = islands.map((each): Disc => [...dockOf(each, controlPlane), SHIP]);
-  const apart =
-    land.every((a, i) => land.slice(i + 1).every((b) => discGap(a, b) >= CLEAR)) &&
-    docks.every((dock) => land.every((shore) => discGap(dock, shore) >= CLEAR));
-  if (!apart) return undefined;
-
-  const piers = islands.map(({ at, radius, pier }) =>
-    pier === undefined
-      ? []
-      : [0.15, 0.5, 0.85].map((along): Disc => {
-          const [from, to] = [REACH.pierFrom(radius), REACH.pierTo(radius)];
-          return [...toward(at, pier, from + (to - from) * along), 1.5];
-        }),
-  );
-  // Where a pier grew into the ship's place, the ship lies at that pier's dock.
-  const reached = piers.findIndex((pier) =>
-    pier.some((disc) => discGap(disc, [...harbor.ship, SHIP]) < CLEAR),
-  );
-  const at = docks[reached];
-  const ship: Spot = at ? [at[0], at[1]] : harbor.ship;
-  const taken: Disc[] = [...land, ...docks, ...piers.flat(), [...ship, SHIP], ...bargeDiscs(raft, 0)];
-  const angles = new Map<string, number>();
-  // The islands that grew look for a spot last.
-  for (const { node, at, radius, barge } of [...islands].sort((a, b) => a.radius - b.radius)) {
-    if (barge === undefined) continue;
-    const spot = (angle: number) => toward(at, angle, REACH.barge(radius, bargeOut));
-    const angle = Array.from(
-      { length: BARGE_TURNS },
-      (_, i) => barge + (Math.ceil(i / 2) * (i % 2 === 0 ? -1 : 1) * 2 * Math.PI) / BARGE_TURNS,
-    ).find((turned) => taken.every((disc) => bargeGap(spot(turned), turned, disc) >= CLEAR));
-    if (angle === undefined) return undefined;
-    angles.set(node.name, angle);
-    taken.push(...bargeDiscs(spot(angle), angle));
-  }
-  return {
-    ...harbor,
-    ship,
-    islands: islands.map((each) => ({ ...each, barge: angles.get(each.node.name) })),
-  };
-}
-
-/** The nodes on the arrangement's places; undefined when there are too many, or two things would touch. */
-function onPlaces(nodes: ClusterSnapshot['nodes'], arrangement: Arrangement): Harbor | undefined {
-  const { live, personal, past, controlPlane, ship, raft, bargeOut } = PLACES[arrangement];
-  const free = { live: [...live], personal: [...personal], past: [...past] };
-  const islands: Placed[] = [];
-  for (const node of nodes) {
-    const kind = node.cordoned ? 'past' : node.role === 'personal' ? 'personal' : 'live';
-    const place: Place | undefined = free[kind].shift();
-    if (!place) return undefined;
-    const { at, pier, barge } = place;
-    islands.push({ ...island(node.pods.length, place.radius), node, at, pier, barge });
-  }
-  return moored({ controlPlane, ship, raft, bargeOut, islands });
-}
-
-/**
- * Any number of nodes of any size around the lighthouse: live ones ringed by recency, with their piers
- * toward it and their barges outside, past eras further out.
- */
-function onRings(nodes: ClusterSnapshot['nodes'], arrangement: Arrangement): Harbor {
-  const { controlPlane } = PLACES[arrangement];
-  const plates = nodes.map((node) => ({ ...island(node.pods.length, ISLAND), node }));
-  const live = plates.filter((plate) => !plate.node.cordoned);
-  const past = plates.filter((plate) => plate.node.cordoned);
-  const shores = (list: typeof plates) => list.map((plate) => REACH.shore(plate.radius));
-  const widest = (list: typeof plates) => Math.max(0, ...list.map((plate) => plate.radius));
-
-  const liveRing = ringFor(shores(live), RING.inner + REACH.dock(widest(live)));
-  const outside = liveRing + REACH.barge(widest(live)) + BARGE.depth;
-  const pastRing = ringFor(shores(past), outside + REACH.pastDock(widest(past)) + SHIP + RING.gap);
-  const liveAngles = spread(shores(live), liveRing, FIRST_ANGLE, false);
-  const pastAngles = spread(shores(past), pastRing, CORDONED_ANGLE, true);
-  const around = (plate: (typeof plates)[number], ring: number, degrees = 0): Placed => {
-    const at: Spot = [
-      controlPlane[0] + Math.cos(rad(degrees)) * ring,
-      controlPlane[1] + Math.sin(rad(degrees)) * ring,
-    ];
-    const inward = plate.node.cordoned ? undefined : facing(at, controlPlane);
-    return { ...plate, at, pier: inward, barge: inward === undefined ? undefined : inward + Math.PI };
-  };
-  return {
-    controlPlane,
-    ship: toward(controlPlane, 0, RING.ship),
-    raft: toward(controlPlane, Math.PI, RING.ship + CLEAR),
-    bargeOut: undefined,
-    islands: [
-      ...live.map((plate, i) => around(plate, liveRing, liveAngles[i])),
-      ...past.map((plate, i) => around(plate, pastRing, pastAngles[i])),
-    ],
-  };
-}
-
 /** Where things stand on a barge at `at`: two rows of four, turned with it. */
-const deckSlots = (at: Spot, angle: number): Vec3[] =>
+const deckSlots = (at: Spot, angle: number, { pod, barge }: Sizes): Vec3[] =>
   Array.from({ length: WAITING_SHOWN }, (_, i) => {
-    const along = toward(at, angle + Math.PI / 2, ((i % 4) - 1.5) * BARGE.across);
-    const [x, z] = toward(along, angle, (i < 4 ? -0.5 : 0.5) * BARGE.deep);
-    return vec(x, BARGE.deck + POD.size / 2, z);
+    const along = toward(at, angle + Math.PI / 2, ((i % 4) - 1.5) * barge.across);
+    const [x, z] = toward(along, angle, (i < 4 ? -0.5 : 0.5) * barge.deep);
+    return vec(x, BARGE.deck + pod.size / 2, z);
   });
 
 /** A pod's name, floating over it. */
@@ -478,8 +380,8 @@ const waitingLabel = (id: string, [x, , z]: Vec3, count: number): SceneLayout['l
   priority: 1,
 });
 
-export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement = 'wide'): SceneLayout {
-  const harbor = onPlaces(snapshot.nodes, arrangement) ?? onRings(snapshot.nodes, arrangement);
+export function sceneLayout(snapshot: ClusterSnapshot, { sizes, harbor: plan }: Plan = HARBOR): SceneLayout {
+  const harbor = plan(snapshot.nodes);
   const [cx, cz] = harbor.controlPlane;
 
   const layout: SceneLayout = {
@@ -492,7 +394,7 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement 
     },
     pods: [],
     raft: vec(harbor.raft[0], 0, harbor.raft[1]),
-    waiting: deckSlots(harbor.raft, 0),
+    waiting: deckSlots(harbor.raft, 0, sizes),
     ship: vec(harbor.ship[0], 0, harbor.ship[1]),
     docks: Object.fromEntries(
       harbor.islands.map((each) => {
@@ -506,26 +408,36 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement 
         id: 'node/control-plane',
         text: 'control-plane',
         anchor: vec(cx, NAME_Y, cz + LIGHTHOUSE_NAMES.node),
+        // On its shore when the legend or the card is right under it (#343).
+        fallbacks: LIGHTHOUSE_NAMES.shore.map(([x, z]) => vec(cx + x, NAME_Y, cz + z)),
         priority: 1,
       },
     ],
   };
 
-  for (const { node, at, radius, size, ground, pier, barge, ...each } of harbor.islands) {
+  for (const placed of harbor.islands) {
+    const { node, at, radius, size, ground, pier, barge, front, side } = placed;
     const [x, z] = at;
-    const slots = each.slots.map(([dx, y, dz]) => vec(x + dx, y, z + dz));
+    /** From the island's own right and front to the harbor's. */
+    const own = (right: number, ahead: number): Spot => [
+      x + right * Math.cos(front) + ahead * Math.sin(front),
+      z + ahead * Math.cos(front) - right * Math.sin(front),
+    ];
+    const slots = placed.slots.map(([right, y, ahead]) => {
+      const [sx, sz] = own(right, ahead);
+      return vec(sx, y, sz);
+    });
     // A live kubelet's hut stands beside the pier; a past one's post on the edge facing the control plane.
     const [kx, kz] =
       pier === undefined
         ? toward(at, facing(at, harbor.controlPlane), radius - 1.8)
         : toward(toward(at, pier, radius * HUT.out), pier + Math.PI / 2, HUT.aside);
     const [px, pz] = toward(at, pier ?? 0, (REACH.pierFrom(radius) + REACH.pierTo(radius)) / 2);
-    const trees = pier === undefined ? [] : treesOf(at, radius, pier, [kx, kz]);
-    const bargeAt = toward(at, barge ?? 0, REACH.barge(radius, harbor.bargeOut));
-    const deck = deckSlots(bargeAt, barge ?? 0);
-    // Left islands have it on the left, and right ones on the right.
-    const outer = x < cx ? -1 : 1;
-    const mast = vec(x + outer * CRANE.x * radius, 0, z + CRANE.z * radius);
+    const trees = pier === undefined ? [] : treesOf(placed, pier, [kx, kz]);
+    const bargeAt = toward(at, barge ?? 0, placed.bargeFar);
+    const deck = deckSlots(bargeAt, barge ?? 0, sizes);
+    const [mx, mz] = own(side * sizes.crane.x * radius, sizes.crane.z * radius);
+    const mast = vec(mx, 0, mz);
     layout.nodes.push({
       name: node.name,
       position: vec(x, 0, z),
@@ -545,15 +457,26 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement 
               angle: barge,
               at: vec(bargeAt[0], 0, bargeAt[1]),
               slots: deck,
-              inReach: deck.every((spot) => Math.hypot(spot[0] - mast[0], spot[2] - mast[2]) <= CRANE.reach),
+              inReach: deck.every(
+                (spot) => Math.hypot(spot[0] - mast[0], spot[2] - mast[2]) <= sizes.crane.reach,
+              ),
             },
-      crane: node.cordoned ? undefined : { at: mast, angle: outer < 0 ? 0 : Math.PI },
+      // Parked, the jib points over the yard, a little to its front.
+      crane: node.cordoned
+        ? undefined
+        : { at: mast, angle: front + (side < 0 ? -JIB_AHEAD : Math.PI + JIB_AHEAD) },
       trees,
+      front,
     });
+    // In the water in front, off to the side that has no pier.
+    const [ax, az] = own(
+      -side * radius * NAME_OUT.aside,
+      radius * (node.cordoned ? NAME_OUT.past : NAME_OUT.live),
+    );
     layout.labels.push({
       id: `node/${node.name}`,
       text: node.name,
-      anchor: vec(x, NAME_Y, z + radius * (node.cordoned ? NAME_OUT.past : NAME_OUT.live)),
+      anchor: vec(ax, NAME_Y, az),
       priority: 1,
     });
     node.pods.forEach((pod, i) => {
@@ -565,6 +488,7 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement 
         size,
         phase: pod.phase,
         faded: node.cordoned,
+        ...(front !== 0 && { turn: front }),
       });
       layout.labels.push(podLabel(pod.slug, position, size));
     });
@@ -608,11 +532,11 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement 
       slug: pod.slug,
       node: undefined,
       position,
-      size: POD.size,
+      size: sizes.pod.size,
       phase: pod.phase,
       faded: false,
     });
-    layout.labels.push(podLabel(pod.slug, position, POD.size));
+    layout.labels.push(podLabel(pod.slug, position, sizes.pod.size));
   });
   if (snapshot.unscheduled.length > 0) {
     layout.labels.push(waitingLabel('unscheduled', layout.raft, snapshot.unscheduled.length));
@@ -659,7 +583,7 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement 
     const [x, z] = flagSpot(
       center,
       home.radius * FLAG.out,
-      flagStart('award', taken.length),
+      flagStart('award', taken.length) + home.front,
       standingOn(home),
       taken,
     );

@@ -4,6 +4,7 @@ import type { ClusterNode, Pod } from '@/lib/content/cluster';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 
 import { flatMap } from './flat';
+import { FLAT } from './flat-plan';
 import { sceneLayout } from './layout';
 
 const pods = (prefix: string, count: number): Pod[] =>
@@ -39,7 +40,7 @@ const CASES = [
 
 describe('flatMap', () => {
   it.each(CASES)('keeps the islands and the control plane apart (%s, %s)', (arrangement, _, nodes) => {
-    const layout = sceneLayout(snapshot([...nodes]), arrangement);
+    const layout = sceneLayout(snapshot([...nodes]), FLAT[arrangement]);
     const flat = flatMap(layout, arrangement);
     const discs = [
       { ...flat.middle(layout.controlPlane), radius: layout.controlPlane.radius },
@@ -56,7 +57,10 @@ describe('flatMap', () => {
     'keeps every kubelet on its platform, clear of the pods and awards (%s, %s)',
     (arrangement, _, nodes) => {
       const awards = nodes.slice(0, 4).map(({ name }) => ({ id: name, title: name, org: name, node: name }));
-      const layout = sceneLayout({ ...snapshot([...nodes]), achievements: awards } as never, arrangement);
+      const layout = sceneLayout(
+        { ...snapshot([...nodes]), achievements: awards } as never,
+        FLAT[arrangement],
+      );
       const flat = flatMap(layout, arrangement);
       for (const each of layout.nodes) {
         const [dot, middle] = [flat.kubelet(each), flat.middle(each)];
@@ -78,7 +82,7 @@ describe('flatMap', () => {
   );
 
   it('draws an island from straight above, so its pods stay as far apart as they are', () => {
-    const layout = sceneLayout(snapshot());
+    const layout = sceneLayout(snapshot(), FLAT.wide);
     const flat = flatMap(layout, 'wide');
     for (const each of layout.nodes) {
       const ground = each.slots.slice(0, each.ground).map((slot) => flat.on(each, slot));
@@ -91,7 +95,7 @@ describe('flatMap', () => {
   });
 
   it('draws a second-level pod shifted up, so the one under it still shows', () => {
-    const layout = sceneLayout(snapshot());
+    const layout = sceneLayout(snapshot(), FLAT.wide);
     const flat = flatMap(layout, 'wide');
     const [home] = layout.nodes;
     if (!home) throw new Error('no node');
@@ -106,7 +110,7 @@ describe('flatMap', () => {
     ['wide', 'today', TODAY],
     ['upright', 'today', TODAY],
   ] as const)('moors each barge clear of every island and barge (%s, %s)', (arrangement, _, nodes) => {
-    const layout = sceneLayout(snapshot([...nodes]), arrangement);
+    const layout = sceneLayout(snapshot([...nodes]), FLAT[arrangement]);
     const flat = flatMap(layout, arrangement);
     const barges = layout.nodes.flatMap((each) => {
       const barge = flat.barge(each);
@@ -146,7 +150,7 @@ describe('flatMap', () => {
   });
 
   it('keeps the past islands close to the back row on a wide screen, which has no height to spare', () => {
-    const layout = sceneLayout(snapshot());
+    const layout = sceneLayout(snapshot(), FLAT.wide);
     const flat = flatMap(layout, 'wide');
     const of = (name: string) => {
       const found = layout.nodes.find((each) => each.name === name);
@@ -158,7 +162,7 @@ describe('flatMap', () => {
   });
 
   it('gives a past island no barge', () => {
-    const layout = sceneLayout(snapshot());
+    const layout = sceneLayout(snapshot(), FLAT.wide);
     const flat = flatMap(layout, 'wide');
     expect(layout.nodes.filter((each) => each.cordoned).map((each) => flat.barge(each))).toEqual([
       undefined,

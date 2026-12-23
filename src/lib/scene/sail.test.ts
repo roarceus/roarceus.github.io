@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { sceneLayout, type SceneLayout } from './layout';
+import { SUNSET } from './places';
 import { createSailor, keepOut, portOf, sailLength, sailMs, sailPath } from './sail';
 import {
   apart,
@@ -36,9 +37,16 @@ describe.each([...LAYOUTS, ...WITH_RAFT])('sailPath, %s', (_, layout) => {
 });
 
 describe('sailMs', () => {
+  it('never sails faster than 5.5 units a frame, however far it goes (#343)', () => {
+    // Half way, where it's fastest: three times its mean speed.
+    for (const far of [100, 390, 500, 900]) expect((3 * far * FRAME) / sailMs(far)).toBeLessThan(5.51);
+    expect(sailMs(390)).toBe(3600);
+    expect(sailMs(500)).toBeGreaterThan(4500);
+  });
+
   it("is the concept's: longer trips take longer, up to 3.6 s", () => {
     expect(sailMs(10)).toBe(1280);
-    expect(sailMs(500)).toBe(3600);
+    expect(sailMs(300)).toBe(3600);
     expect(
       sailLength([
         [0, 0, 0],
@@ -155,12 +163,12 @@ describe.each(LAYOUTS)('the ship under way, %s', (_, layout) => {
     }
   });
 
-  it('starts at its berth, with its bow toward the lighthouse', () => {
+  // As home looks, so the arrival's camera hardly turns (#343).
+  it('starts at its berth, with its bow toward the sunset', () => {
     const sailor = createSailor(layout);
-    const [x, , z] = layout.ship;
-    const [cx, , cz] = layout.controlPlane.position;
     expect(sailor.at()).toEqual(layout.ship);
-    expect(Math.cos(sailor.heading())).toBeCloseTo((cx - x) / Math.hypot(cx - x, cz - z));
+    expect(Math.cos(sailor.heading())).toBeCloseTo(Math.sin(SUNSET));
+    expect(-Math.sin(sailor.heading())).toBeCloseTo(-Math.cos(SUNSET));
     expect(sailor.step(FRAME, false)).toBe(false);
   });
 
@@ -232,7 +240,7 @@ describe.each(WITH_RAFT)('the ship under way, %s', (_, layout) => {
 });
 
 describe('portOf', () => {
-  const layout = sceneLayout(SNAPSHOT, 'wide');
+  const layout = sceneLayout(SNAPSHOT);
   const clone = { ...layout.pods[0], slug: 'copy', node: undefined, cloneOf: 'northeastern-0' };
   const shown = { ...layout, pods: [...layout.pods, clone as SceneLayout['pods'][number]] };
   it.each([
