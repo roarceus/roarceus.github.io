@@ -716,8 +716,8 @@ on the ship, whose four door locks open as real loading steps finish, then the d
 
 **As built (2026-12-22):**
 
-- The 3D scene got 1.2 KB smaller without the boot (186159 of 187500), so the limit stays. The flight is a chunk of its
-  own, 3736 bytes, limit 4110. The drawing adds about 6 KB gzipped to the page's HTML.
+- The 3D scene got 0.6 KB smaller without the boot (186667 of 187500), so the limit stays. The flight is a chunk of its
+  own, 3710 bytes, limit 4110. The drawing adds about 6 KB gzipped to the page's HTML.
 - Timed on a computer with a GPU (one run each): the harbor is there after 4.1 s on 50 Mbps and 6.6 s on slow 4G, of
   which 2.8 s are the doors and the flight.
 - Locks wait in line, each counted from when the one before really opened. With a timer each, a page busy building the
@@ -725,6 +725,9 @@ on the ship, whose four door locks open as real loading steps finish, then the d
 - `Skip` takes the visitor to the harbor as a repeat visit gets it. A phone with no usable GPU sees the container for a
   moment, then the flat map: only the loader finds that out.
 - The flight's frames count for the sharpness (a slow scene draws fewer pixels from the start), not for the low-fps check.
+- The review found that a button tapped on a phone mid-flight took its view from the camera on its way out, and that `Skip`
+  waited for the flight's code. Both fixed, with tests that fail without the fix.
+- Also fixed: on wide screens the header's second line covered `Try 3D again` in the 3D notice, on `main` too.
 
 ### Task 11: The flat harbor (#313)
 

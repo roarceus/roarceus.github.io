@@ -50,6 +50,12 @@ async function expectClearOfSkip(page: Page) {
   expect(bottom).toBeLessThanOrEqual(card.y + card.height);
 }
 
+/** The same place, within a pixel or a unit: rounded numbers would differ where one is at a half. */
+function expectSame(at: number[], other: number[]) {
+  expect(at.length).toBeGreaterThan(0);
+  expect(Math.max(...at.map((n, i) => Math.abs(n - (other[i] ?? Infinity))))).toBeLessThan(1);
+}
+
 /** Keeps the 3D chunk from answering until the returned function lets it through. */
 async function holdScene(page: Page): Promise<() => void> {
   let open: () => void = () => undefined;
@@ -137,7 +143,7 @@ test.describe('the arrival @dashboard', () => {
         page.evaluate(() => {
           const spot = window.__scene3d?.screen?.('node:kubernetes');
           const lamp = window.__scene3d?.screen?.('component:kube-apiserver');
-          return [spot?.x, spot?.y, lamp?.x, lamp?.y].map((at) => Math.round(at ?? -1));
+          return [spot?.x, spot?.y, lamp?.x, lamp?.y].map((at) => at ?? -1);
         });
       await visit(page, { viewport });
       await ready(page);
@@ -146,7 +152,7 @@ test.describe('the arrival @dashboard', () => {
       await finishLoading(page);
       await page.reload();
       await ready(page);
-      expect(await view()).toEqual(flown);
+      expectSame(await view(), flown);
     });
   }
 
@@ -252,7 +258,7 @@ test.describe('the arrival @dashboard', () => {
       await expect.poll(() => page.evaluate(() => window.__scene3d?.state?.().selected)).toMatch(/^cert/);
       await drawnUntil(page, 'coming to rest', { ms: 10_000, frames: 150 });
       const at = await page.evaluate(() => window.__scene3d?.camera?.().position);
-      return at?.map(Math.round);
+      return at ?? [];
     };
     await visit(page, { viewport: PHONE });
     await expect.poll(async () => (await seenIn(page))?.before, { timeout: 20_000 }).toBe('opening');
@@ -262,7 +268,7 @@ test.describe('the arrival @dashboard', () => {
     await page.goto('./');
     await ready(page);
     await page.locator('[data-dock]').getByRole('link', { name: 'Certifications' }).press('Enter');
-    expect(await view()).toEqual(flown);
+    expectSame(await view(), flown);
   });
 
   test('Step inside mid-flight glides to the pod first', async ({ page }) => {
