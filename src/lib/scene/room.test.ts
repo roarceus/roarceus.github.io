@@ -3,13 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { linkAt, linkCurve, roomLabels, roomObjects, roomParts, ROOM_VIEW } from './room';
 
 describe('roomParts', () => {
-  it("puts the container in the middle and the four resources at the concept's spots", () => {
+  it("puts the app box in the middle and the board, safe, ring, and barrel at the concept's spots", () => {
     expect(roomParts('asktrace').map(({ part, at }) => [part, at])).toEqual([
-      ['container', [0, 1.3, 0]],
-      ['configmap', [-4.6, 0.4, -1.6]],
-      ['secret', [4.4, 0.9, -1.8]],
-      ['service', [3.4, 1.1, 3.6]],
-      ['events', [-3.6, 0.5, 3.6]],
+      ['container', [0, 1.4, 0]],
+      ['configmap', [-4.3, 1.6, -2]],
+      ['secret', [4.2, 1.15, -3.4]],
+      ['service', [0, 4.4, -6]],
+      ['events', [4.4, 0.8, 2.4]],
     ]);
   });
 
@@ -77,7 +77,7 @@ describe('roomObjects', () => {
 });
 
 describe('roomLabels', () => {
-  it('shows every label 1.5 above its object (the container just over its top), else in front', () => {
+  it('always shows every label, just over its object', () => {
     const { items, spots } = roomLabels('asktrace');
     expect(items.map(({ key, rank }) => [key, rank])).toEqual([
       ['room:container', 1],
@@ -86,13 +86,28 @@ describe('roomLabels', () => {
       ['room:service', 1],
       ['room:events', 1],
     ]);
-    expect(spots.get('room:container')).toEqual([[0, 3.3, 0]]);
-    // A crowded resource's tag goes in front of it instead, on the floor, or (past a phone's edge) half
-    // way to the container.
-    expect(spots.get('room:configmap')).toEqual([
-      [-4.6, 1.9, -1.6],
-      [-4.6, 0, -0.2],
-      [-2.3, 1.9, -0.8],
+    expect([...spots].map(([key, [first]]) => [key, first])).toEqual([
+      ['room:container', [0, 3.3, 0]],
+      ['room:configmap', [-4.3, 4.2, -2]],
+      ['room:secret', [4.2, 3.15, -3.4]],
+      ['room:service', [0, 6.5, -6]],
+      ['room:events', [4.4, 2.6, 2.4]],
+    ]);
+  });
+
+  it("moves a crowded one outward or to the floor in front, and the ring's into the ring", () => {
+    const { spots } = roomLabels('asktrace');
+    expect(spots.get('room:container')).toHaveLength(1);
+    expect(spots.get('room:secret')).toEqual([
+      [4.2, 3.15, -3.4],
+      [5.46, 2.85, -3.4],
+      [4.2, 0, -2],
+      [2.1, 3.15, -1.7],
+    ]);
+    // On the floor its name would read as the app box's.
+    expect(spots.get('room:service')).toEqual([
+      [0, 6.5, -6],
+      [0, 4, -6],
     ]);
   });
 });
@@ -110,34 +125,36 @@ describe('roomLabels on phones', () => {
 });
 
 describe('linkCurve', () => {
-  it("bends from just over the resource, up through half way, to the container's middle", () => {
-    expect(linkCurve([-4.6, 0.4, -1.6])).toEqual([
-      [-4.6, 0.7, -1.6],
-      [-2.3, 2.6, -0.8],
-      [0, 1.3, 0],
+  it('bends from just over the resource, up through half way, to the top of the app box', () => {
+    expect(linkCurve([-4.3, 1.6, -2])).toEqual([
+      [-4.3, 2.2, -2],
+      [-2.15, 3.6, -1],
+      [0, 2, 0],
     ]);
   });
 });
 
 describe('linkAt', () => {
-  it('follows the curve: the resource at 0, the container at 1, and over the middle half way', () => {
-    expect(linkAt([-4.6, 0.4, -1.6], 0)).toEqual([-4.6, 0.7, -1.6]);
-    expect(linkAt([-4.6, 0.4, -1.6], 1)).toEqual([0, 1.3, 0]);
-    const [x, y, z] = linkAt([-4, 0.4, -2], 0.5);
+  it('follows the curve: the resource at 0, the app box at 1, and over the middle half way', () => {
+    expect(linkAt([-4.3, 1.6, -2], 0)).toEqual([-4.3, 2.2, -2]);
+    expect(linkAt([-4.3, 1.6, -2], 1)).toEqual([0, 2, 0]);
+    const [x, y, z] = linkAt([-4, 1.6, -2], 0.5);
     expect(x).toBeCloseTo(-2);
-    expect(y).toBeCloseTo(0.25 * 0.7 + 0.5 * 2.6 + 0.25 * 1.3);
+    expect(y).toBeCloseTo(0.25 * 2.2 + 0.5 * 3.6 + 0.25 * 2);
     expect(z).toBeCloseTo(-1);
   });
 });
 
 describe('ROOM_VIEW', () => {
-  it("keeps the concept's glides: 700 ms in to 7.2, then (0, 3, 4) back to (0, 10, 15) over 1100 ms", () => {
+  it("glides in to 7.2, then back from inside the room to the concept's angle (0.3), a tenth further out", () => {
     expect(ROOM_VIEW).toEqual({
       approach: { distance: 7.2, ms: 700 },
-      from: [0, 3, 4],
-      to: [0, 10, 15],
-      target: [0, 1.3, 0],
+      from: [0, 3, 7],
+      to: [0, 6.6, 11.56],
+      target: [0, 2.7, -1],
       ms: 1100,
     });
+    const { to, target } = ROOM_VIEW;
+    expect(Math.atan2(to[1] - target[1], to[2] - target[2])).toBeCloseTo(0.3, 2);
   });
 });

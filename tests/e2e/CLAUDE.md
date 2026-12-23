@@ -97,9 +97,16 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
   have landed by the second one. On phones the berth and mastercontrol's dock are only 4 apart: sail further.
 - A pager's page count comes a moment after its view: no count yet isn't "one page" (`toLastPage`).
 - A selection cuts or glides the camera, then the opening card slides the picture: read `screen()` again each try.
-- A step that takes a number of frames isn't timed in seconds: stepping into a pod takes 13 to 22 frames anywhere, but
-  a slow runner draws three a second (`inRoom`, #308). Don't skip the boot to save time there: its first frames are
-  what makes a slow scene draw fewer pixels, and without them the step took up to 11 s.
+- A step that takes a number of frames isn't timed in seconds: a slow runner draws three a second (#308, #335). Wait
+  with `inRoom` (13 to 22 frames) and `still` (`tests/support/scene.ts`; the boot and a trip up to 30, a drag's end
+  100), which count them, and poll the scene with `FRAMED`. Don't
+  skip the boot to save time there: its first frames are what makes a slow scene draw fewer pixels, and without them
+  stepping inside took up to 11 s.
+- Every call to a page this slow waits for a frame of its own, each `steps` of a mouse move and each key press too: do
+  it in one `evaluate`, one move, or one held key. Long motion tests have `LONG_MS` for the same
+  reason (#335).
+- To see which tests a slow runner would fail, add an init script to `fixtures.ts` that blocks the first
+  `requestAnimationFrame` callback of each frame for 250 ms, and run the file: it failed at the lines CI had (#335).
 - Reproduce a CI-only flake on CI: a temporary workflow that repeats the test with `--retries=0 --repeat-each=N` (#234).
 - CI keeps a trace of every failed first try, flaky tests included: download `playwright-report-<engine>` (or
   `playwright-report-dashboard-<part>`) from the run and open its `trace.zip` with
@@ -121,4 +128,6 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
 - The Chromium dashboard specs run in four CI jobs and WebKit's in three (#322, #329); `tests/static/ci-e2e.test.ts` checks that none is left out.
 - CI's WebKit draws 3D in software: don't step fake time far at once (each fake frame is a real draw), and click
   "nothing" at a spot clear of every object right then (`emptySpot`), since the scene moves under a fixed spot.
+- Locally, `Page crashed` in WebKit's 3D tests means Windows ran out of virtual memory (event 2004 in its System log): one
+  WebKit GPU process takes up to 3.6 GB over a run. Use two workers for WebKit, not three (#311).
 - Locally, WebKit's process rarely dies in no-JS tests (#176), and with 12 workers before a page opens (2 of 300, #292).

@@ -1,6 +1,6 @@
 /*
  * The harbor's cursors (#333). Each has its hot spot after it and a normal cursor to fall back on. `pick.ts` says which
- * one shows. Inside a container, and for anyone who asked for more contrast, the normal ones stay.
+ * one shows. For anyone who asked for more contrast, the normal ones stay.
  */
 [data-harbor-cursor] {
   cursor: grab;
@@ -20,7 +20,7 @@
 }
 
 @media not ((prefers-contrast: more) or (forced-colors: active)) {
-  [data-harbor-cursor]:not([data-inside]) {
+  [data-harbor-cursor] {
     cursor:
       url('./cursors/arrow.svg') 3 3,
       default;

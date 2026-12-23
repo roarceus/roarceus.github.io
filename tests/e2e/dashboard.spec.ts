@@ -573,16 +573,114 @@ test.describe('terminal @dashboard', () => {
       await expect(details.getByText(shown, { exact: true })).toBeVisible();
     }
     // By keyboard too, with the tile's focus showing.
+    const halo = room.locator('.halo');
+    await expect(halo).toBeHidden();
+    // A key press first, so the browser shows focus after all those clicks.
+    await page.keyboard.press('Tab');
+    await tile('Service asktrace').focus();
+    await expect(halo).toBeVisible();
     await tile('container main').focus();
     await page.keyboard.press('Enter');
     await expect(details.getByText(/^describe pod\/asktrace\s+container main$/)).toBeVisible();
     await expectNoHorizontalOverflow(page);
+
+    // A phase the game brings has a color of its own, never SVG's black.
+    const fill = () =>
+      tile('container main')
+        .locator('.shape')
+        .evaluate((el) => getComputedStyle(el).fill);
+    const before = await fill();
+    await page.evaluate(() => {
+      window.__game?.set({ pods: { asktrace: { phase: 'CrashLoopBackOff', size: 1 } } });
+    });
+    await expect(room).toHaveAttribute('data-phase', 'crashloopbackoff');
+    expect(await fill()).not.toBe('rgb(0, 0, 0)');
+    expect(await fill()).not.toBe(before);
 
     await input.fill('exit');
     await input.press('Enter');
     await expect(room).toBeHidden();
     await expect(map.locator('[data-object="pod:asktrace"]')).toBeVisible();
   });
+
+  // With our longest names (#311). The smallest desk keeps the terminal open, which leaves the map the least.
+  for (const [width, height] of [
+    [320, 568],
+    [568, 320],
+    [375, 812],
+    [812, 375],
+    [1024, 700],
+    [1280, 800],
+  ] as const) {
+    test(`keeps the flat room's names and targets apart at ${String(width)}x${String(height)}`, async ({
+      page,
+    }) => {
+      test.skip(isMobile(page), 'sets its own sizes');
+      await page.setViewportSize({ width, height });
+      await page.goto('./');
+      await expectHydrated(page);
+      const map = page.locator('[data-cluster-map]:visible');
+      if (width === 1024) {
+        const input = page.getByRole('textbox').first();
+        await input.fill('kubectl exec -it neu-grade-calculator -- sh');
+        await input.press('Enter');
+      } else {
+        await map.locator('[data-object="pod:neu-grade-calculator"]').press('Enter');
+        const details = page.getByRole('region', { name: 'Details' });
+        await details.getByRole('link', { name: 'Step inside', exact: true }).press('Enter');
+      }
+      await expect(map.locator('[data-room]')).toBeVisible();
+      // Linux rounds each letter's width to whole pixels, 6.6 to 7, so names ran together there and not on Windows.
+      // This rounds them everywhere, plus 0.42px to spare. To the nearest one: Firefox says 6.05 where others say 6.
+      await map.evaluate((svg) => {
+        const u = Number((svg as SVGSVGElement).style.getPropertyValue('--u'));
+        for (const text of svg.querySelectorAll<SVGTextElement>('[data-room] text')) {
+          const letter = text.getSubStringLength(0, 1) / u;
+          const spacing = Math.round(letter) - letter + 0.42;
+          text.style.letterSpacing = `calc(${String(spacing)}px * var(--u))`;
+        }
+      });
+      // Without the names' outlines, which Firefox counts in an element's box.
+      const measure = () =>
+        map.evaluate((svg) => {
+          const boxOf = (el: SVGGraphicsElement) => {
+            const { x, y, width: w, height: h } = el.getBBox();
+            const by = el.getScreenCTM() ?? new DOMMatrix();
+            const from = new DOMPoint(x, y).matrixTransform(by);
+            const to = new DOMPoint(x + w, y + h).matrixTransform(by);
+            return { name: el.textContent.trim(), left: from.x, top: from.y, right: to.x, bottom: to.y };
+          };
+          const all = (selector: string) =>
+            [...svg.querySelectorAll<SVGGraphicsElement>(`[data-room] ${selector}`)].map(boxOf);
+          const { left, right, top, bottom } = svg.getBoundingClientRect();
+          return { names: all('text'), targets: all('.hit'), stage: { left, right, top, bottom } };
+        });
+      await expect(async () => {
+        const { names, targets, stage } = await measure();
+        expect([names.length, targets.length]).toEqual([5, 5]);
+        // The pod's name is in the labels where there's space for it.
+        expect(await map.getByText('neu-grade-calculator-config').isVisible()).toBe(width === 1280);
+        for (const list of [names, targets]) {
+          list.forEach((a, i) => {
+            for (const b of list.slice(i + 1)) {
+              const apart = a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+              expect(apart, `${JSON.stringify(a)} / ${JSON.stringify(b)}`).toBe(true);
+            }
+          });
+        }
+        for (const name of names) {
+          expect(name.left, name.name).toBeGreaterThanOrEqual(stage.left);
+          expect(name.right, name.name).toBeLessThanOrEqual(stage.right);
+          expect(name.top, name.name).toBeGreaterThanOrEqual(stage.top);
+        }
+        for (const target of targets) {
+          expect(Math.min(target.right - target.left, target.bottom - target.top)).toBeGreaterThanOrEqual(
+            MIN_TARGET,
+          );
+        }
+      }).toPass({ timeout: 5000 });
+    });
+  }
 
   test('runs typed commands and prints real kubectl output', async ({ page }) => {
     const { input, terminal } = await open(page);

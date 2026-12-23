@@ -182,6 +182,24 @@ describe('startLoop while only the sea moves (#307)', () => {
     expect(draw.mock.calls.length).toBeGreaterThanOrEqual(118);
   });
 
+  it.each([60, 75, 120, 144, 240])('draws a heartbeat about 60 times a second on a %i Hz screen', (rate) => {
+    const { draw } = idle(rate, 10, 'beating');
+    expect(draw.mock.calls.length / 10).toBeLessThanOrEqual(61);
+    expect(draw.mock.calls.length / 10).toBeGreaterThanOrEqual(55);
+  });
+
+  it('slows down again once the heartbeat lands', () => {
+    let motion: Motion = 'beating';
+    const draw = vi.fn((): Motion => motion);
+    const { flush } = setup(draw);
+    for (let i = 0; i < 60; i++) flush(1000 + (i * 1000) / 60);
+    motion = 'ambient';
+    flush(2000);
+    draw.mockClear();
+    for (let i = 1; i <= 60; i++) flush(2000 + (i * 1000) / 60);
+    expect(draw.mock.calls.length).toBeLessThanOrEqual(31);
+  });
+
   it('draws every tick while something else moves', () => {
     expect(idle(60, 2, 'moving').draw).toHaveBeenCalledTimes(120);
   });

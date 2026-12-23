@@ -1,0 +1,46 @@
+import { expect } from './fixtures';
+
+import type { Page } from '@playwright/test';
+
+/**
+ * For the tests with motion that take up to 150 drawn frames from the boot on, the ship's, the cranes', and the pod
+ * room's among them: a slow runner draws three a second (#335). Each wait inside a test keeps its own, shorter limit.
+ */
+export const LONG_MS = 90_000;
+
+/** For `expect.poll` on something the scene does over a number of frames, in a test with `LONG_MS`. */
+export const FRAMED = { timeout: 30_000 };
+
+/**
+ * Waits for a step that takes a number of drawn frames, not seconds: `room` to be the pod we're inside, or, with
+ * none, nothing to move or hang from a crane. It gives up after `ms`, or `frames` where those take longer: a slow CI
+ * runner draws three a second (#308, #335).
+ */
+export async function drawnUntil(
+  page: Page,
+  what: string,
+  limit: { ms: number; frames: number; room?: string },
+): Promise<void> {
+  // All in one call: each call to a busy page waits for a frame of its own.
+  const done = await page.evaluate(
+    ({ ms, frames, room }) =>
+      new Promise<boolean>((resolve) => {
+        const drawn = () => window.__scene3d?.frames?.().drawn ?? 0;
+        const from = { frame: drawn(), time: performance.now() };
+        const look = () => {
+          const scene = window.__scene3d;
+          const rests = () => !scene?.moving?.() && !scene?.state?.().lifting.length;
+          if (room === undefined ? rests() : scene?.room?.() === room) resolve(true);
+          else if (performance.now() - from.time > ms && drawn() - from.frame > frames) resolve(false);
+          // Heartbeats fly most of the time: looked at often, or every look could land on one.
+          else setTimeout(look, 50);
+        };
+        look();
+      }),
+    limit,
+  );
+  expect(done, what).toBe(true);
+}
+
+/** Waits until nothing moves but the sea and the gulls. The boot and a trip take up to 30 frames, a drag's end 100. */
+export const still = (page: Page) => drawnUntil(page, 'coming to rest', { ms: 10_000, frames: 150 });

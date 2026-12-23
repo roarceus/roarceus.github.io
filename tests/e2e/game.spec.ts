@@ -7,6 +7,7 @@ import {
   unfold,
 } from '../support/checks';
 import { expect, test } from '../support/fixtures';
+import { FRAMED, LONG_MS, still } from '../support/scene';
 
 import type { Page } from '@playwright/test';
 
@@ -298,6 +299,7 @@ test.describe('delete pod @dashboard', () => {
 });
 
 test.describe('delete pod in 3D @dashboard', () => {
+  test.describe.configure({ timeout: LONG_MS });
   test.skip(() => !test.info().project.name.endsWith('-1280'), 'one desktop project per engine');
 
   test('sends a request, then packets to the controller-manager, the scheduler, and the kubelet', async ({
@@ -317,10 +319,10 @@ test.describe('delete pod in 3D @dashboard', () => {
     await expect(label).toHaveAttribute('data-look', 'selected');
     await expect(label).toContainText('Terminating');
     // They leave one by one (the steps' unit tests time them); a slow runner can read past the first.
-    await expect.poll(sent).toBeGreaterThanOrEqual(before + 1);
-    await expect.poll(sent, { timeout: 10_000 }).toBe(before + 4);
-    await expect(log(page).getByText(FINAL[2] ?? '', { exact: true })).toBeVisible({ timeout: 10_000 });
-    await expect.poll(() => phaseOf(page, 'safehaven')).toBe('Running');
+    await expect.poll(sent, FRAMED).toBeGreaterThanOrEqual(before + 1);
+    await expect.poll(sent, FRAMED).toBe(before + 4);
+    await expect(log(page).getByText(FINAL[2] ?? '', { exact: true })).toBeVisible(FRAMED);
+    await expect.poll(() => phaseOf(page, 'safehaven'), FRAMED).toBe('Running');
     await expect(label).toContainText('Running');
   });
 });
@@ -551,6 +553,7 @@ test.describe('Self-heal @dashboard', () => {
 });
 
 test.describe('chaos start in 3D @dashboard', () => {
+  test.describe.configure({ timeout: LONG_MS });
   test.skip(() => !test.info().project.name.endsWith('-1280'), 'one desktop project per engine');
 
   for (const motion of ['no-preference', 'reduce'] as const) {
@@ -572,13 +575,15 @@ test.describe('chaos start in 3D @dashboard', () => {
       await type(page, 'kubectl chaos start');
 
       const scene = () => page.evaluate(() => window.__scene3d?.state?.());
-      await expect.poll(async () => (await scene())?.selected).toBe(`pod:${SEEDED}`);
+      await expect.poll(async () => (await scene())?.selected, FRAMED).toBe(`pod:${SEEDED}`);
       await expect(page.locator(`[data-label="pod:${SEEDED}"]`)).toContainText('CrashLoopBackOff');
-      await expect.poll(async () => (await scene())?.smoking).toEqual([`pod:${SEEDED}`]);
-      await expect.poll(() => page.evaluate(() => window.__scene3d?.gliding?.() ?? false)).toBe(false);
+      await expect.poll(async () => (await scene())?.smoking, FRAMED).toEqual([`pod:${SEEDED}`]);
+      await expect
+        .poll(() => page.evaluate(() => window.__scene3d?.gliding?.() ?? false), FRAMED)
+        .toBe(false);
       const moving = () => page.evaluate(() => window.__scene3d?.moving?.());
       // The ship sails to the pod's island for longer than the camera glides (#310).
-      await expect.poll(moving, { timeout: 15_000 }).toBe(false);
+      await expect.poll(moving, FRAMED).toBe(false);
       const drawn = () => page.evaluate(() => window.__scene3d?.frames?.().drawn ?? 0);
       const before = await drawn();
       if (motion === 'reduce') {
@@ -586,7 +591,7 @@ test.describe('chaos start in 3D @dashboard', () => {
         await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 500)));
         expect((await drawn()) - before).toBeLessThanOrEqual(2);
       } else {
-        await expect.poll(drawn).toBeGreaterThan(before + 3);
+        await expect.poll(drawn, FRAMED).toBeGreaterThan(before + 3);
         // Idle motion, as the sea's: the pod itself stays put.
         expect(await moving()).toBe(false);
       }
@@ -1170,6 +1175,7 @@ test.describe('scale @dashboard', () => {
 });
 
 test.describe('scale in 3D @dashboard', () => {
+  test.describe.configure({ timeout: LONG_MS });
   test.skip(
     () => !test.info().project.name.endsWith('-1280'),
     'each test sets its own viewport, so one desktop project per engine runs them',
@@ -1233,13 +1239,15 @@ test.describe('scale in 3D @dashboard', () => {
       }
       await pressScale(page);
       // Each clone joins the scene as ContainerCreating, then turns Running.
-      await expect.poll(() => screenOf(page, 'pod:asktrace-r2'), { timeout: 10_000 }).not.toBeNull();
-      await expect.poll(() => phaseOf(page, 'asktrace-r3'), { timeout: 10_000 }).toBe('Running');
+      await expect.poll(() => screenOf(page, 'pod:asktrace-r2'), FRAMED).not.toBeNull();
+      await expect.poll(() => phaseOf(page, 'asktrace-r3'), FRAMED).toBe('Running');
       expect(await screenOf(page, 'pod:asktrace-r3')).not.toBeNull();
-      await expect.poll(() => selected(page)).toBe('node:northeastern');
+      await expect.poll(() => selected(page), FRAMED).toBe('node:northeastern');
       await expect(listed(page)).toHaveCount(2);
       // A clone is a pick target: a click on it at 1280, its object list row on phones.
-      await expect.poll(() => page.evaluate(() => window.__scene3d?.gliding?.() ?? false)).toBe(false);
+      await expect
+        .poll(() => page.evaluate(() => window.__scene3d?.gliding?.() ?? false), FRAMED)
+        .toBe(false);
       if (viewport.width >= 1024) {
         const point = await screenOf(page, 'pod:asktrace-r2');
         if (!point) throw new Error('asktrace-r2 is not in the scene');
@@ -1248,7 +1256,7 @@ test.describe('scale in 3D @dashboard', () => {
         await listed(page).first().focus();
         await page.keyboard.press('Enter');
       }
-      await expect.poll(() => selected(page)).toBe('pod:asktrace-r2');
+      await expect.poll(() => selected(page), FRAMED).toBe('pod:asktrace-r2');
       await expect(page.locator('[data-label="pod:asktrace-r2"]')).toContainText('Running');
       await expect(
         page.getByRole('region', { name: 'Details' }).getByText('describe pod/asktrace-r2'),
@@ -1265,15 +1273,18 @@ test.describe('scale in 3D @dashboard', () => {
   }) => {
     await drawn(page, { width: 1280, height: 800 });
     await setGame(page, { replicas: { asktrace: 3 } });
-    await expect.poll(() => screenOf(page, 'pod:asktrace-r3')).not.toBeNull();
+    await expect.poll(() => screenOf(page, 'pod:asktrace-r3'), FRAMED).not.toBeNull();
     await expect(listed(page)).toHaveCount(2);
     await type(page, 'kubectl scale deploy/asktrace --replicas=1');
     // The scene's pod label reads the game's phase (#244).
     await expect
-      .poll(() => page.locator('[data-label="pod:asktrace-r3"]').textContent(), { intervals: [50] })
+      .poll(() => page.locator('[data-label="pod:asktrace-r3"]').textContent(), {
+        ...FRAMED,
+        intervals: [50],
+      })
       .toContain('Terminating');
     try {
-      await expect.poll(() => screenOf(page, 'pod:asktrace-r2')).toBeNull();
+      await expect.poll(() => screenOf(page, 'pod:asktrace-r2'), FRAMED).toBeNull();
     } catch (error) {
       // Says why it stayed: a timer that came late, a tab that counted as hidden, or where the game stopped.
       const why = await page.evaluate(async () => {
@@ -1294,6 +1305,7 @@ test.describe('scale in 3D @dashboard', () => {
 });
 
 test.describe('cranes in 3D @dashboard (#308)', () => {
+  test.describe.configure({ timeout: LONG_MS });
   test.skip(
     () => !test.info().project.name.endsWith('-1280'),
     'the scene is the same at every size, so one desktop project per engine runs them',
@@ -1313,18 +1325,6 @@ test.describe('cranes in 3D @dashboard (#308)', () => {
     await still(page);
     return places(page);
   }
-  /** Waits until no crane, pod, or camera moves. */
-  const still = (page: Page) =>
-    expect
-      .poll(
-        () =>
-          page.evaluate(() => {
-            const scene = window.__scene3d;
-            return scene?.state?.().lifting.length === 0 && !scene.moving?.() && !scene.gliding?.();
-          }),
-        { timeout: 15_000 },
-      )
-      .toBe(true);
   /** Where every pod on northeastern is on screen. */
   const places = (page: Page) =>
     page.evaluate(() =>
@@ -1361,7 +1361,7 @@ test.describe('cranes in 3D @dashboard (#308)', () => {
     expect(before).toHaveLength(11);
     await watch(page);
     await type(page, 'kubectl delete pod asktrace');
-    await expect(log(page).getByText(/^asktrace .*Running$/)).toBeVisible({ timeout: 20_000 });
+    await expect(log(page).getByText(/^asktrace .*Running$/)).toBeVisible(FRAMED);
     await still(page);
     // The crane and the terminal tell the same story.
     expect(await lifts(page)).toEqual(['out:asktrace Terminating', 'in:asktrace ContainerCreating']);
@@ -1385,9 +1385,7 @@ test.describe('cranes in 3D @dashboard (#308)', () => {
       await page.waitForFunction(() => window.__scene3d?.state?.().lifting.includes('out:asktrace'));
       await page.setViewportSize(size);
       await expect
-        .poll(() => page.evaluate(() => window.__game?.state().pods.asktrace?.phase ?? 'none'), {
-          timeout: 20_000,
-        })
+        .poll(() => page.evaluate(() => window.__game?.state().pods.asktrace?.phase ?? 'none'), FRAMED)
         .toBe('Running');
       await still(page);
       const after = await places(page);
@@ -1410,6 +1408,7 @@ test.describe('cranes in 3D @dashboard (#308)', () => {
 });
 
 test.describe('pending pods in 3D @dashboard', () => {
+  test.describe.configure({ timeout: LONG_MS });
   test.skip(
     () => !test.info().project.name.endsWith('-1280'),
     'each test sets its own viewport, so one desktop project per engine runs them',
@@ -1436,33 +1435,29 @@ test.describe('pending pods in 3D @dashboard', () => {
         const [a, b] = [of(name), of('asktrace')];
         return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : null;
       }, slug);
-    await expect.poll(() => gap('huskyhub-r2')).not.toBeNull();
+    await expect.poll(() => gap('huskyhub-r2'), FRAMED).not.toBeNull();
     await expect(page.locator('[data-label="barge:northeastern"]')).toHaveText('unscheduled');
     // Its barge came up from under the water for it (#308).
     const barges = () => page.evaluate(() => window.__scene3d?.state?.().barges);
     expect(await barges()).toEqual(['northeastern']);
 
     await type(page, 'kubectl scale deploy/safehaven --replicas=3');
-    await expect(log(page).getByText(/Scheduled {2}pod\/huskyhub-r2 {2}Successfully assigned/)).toBeVisible({
-      timeout: 15_000,
-    });
-    await expect.poll(() => phaseOf(page, 'huskyhub-r2'), { timeout: 10_000 }).toBe('Running');
+    await expect(log(page).getByText(/Scheduled {2}pod\/huskyhub-r2 {2}Successfully assigned/)).toBeVisible(
+      FRAMED,
+    );
+    await expect.poll(() => phaseOf(page, 'huskyhub-r2'), FRAMED).toBe('Running');
     await expect(listed('huskyhub-r2')).toHaveAccessibleName(/on northeastern/);
     await expect(listed('huskyhub-r3')).toHaveAccessibleName(/Pending, unscheduled/);
     expect(await page.evaluate(() => window.__game?.state().waiting)).toEqual(WAITING.slice(1));
     // On the node now: nearer to asktrace than the one still waiting.
     await expect
-      .poll(async () => ((await gap('huskyhub-r2')) ?? Infinity) < ((await gap('huskyhub-r3')) ?? 0), {
-        timeout: 15_000,
-      })
+      .poll(async () => ((await gap('huskyhub-r2')) ?? Infinity) < ((await gap('huskyhub-r3')) ?? 0), FRAMED)
       .toBe(true);
     // One still waits, so the barge stays; with none it sinks, and then the scene is still.
     expect(await barges()).toEqual(['northeastern']);
     await setGame(page, { pods: {}, replicas: {} });
-    await expect.poll(barges).toEqual([]);
-    await expect
-      .poll(() => page.evaluate(() => window.__scene3d?.moving?.()), { timeout: 15_000 })
-      .toBe(false);
+    await expect.poll(barges, FRAMED).toEqual([]);
+    await expect.poll(() => page.evaluate(() => window.__scene3d?.moving?.()), FRAMED).toBe(false);
   });
 });
 

@@ -11,7 +11,8 @@
   be recolored: a selected or focused node shows `objects.outlines`, the hex around its yard. `sea.ts` is the sea, whose
   waves run in the shader, and the sky. A kubelet's place in the layout is its light, so packets end there.
 - **Idle motion (#307):** the sea, the huts' lights, and the heartbeats never rest. `draw` returns `ambient` while only
-  they move, which the loop caps at 30 a second, and `__scene3d.moving()` stays false. Heartbeats run on `idleClock`:
+  they move, which the loop caps at 30 a second (`beating`: 60, while a heartbeat flies), and `__scene3d.moving()`
+  stays false. Heartbeats (`gull.ts`) run on `idleClock`:
   anything on `clock` draws every tick. The fps and sharpness checks read browser ticks (`onTick`), never draws.
   After a slow frame idle motion waits four times as long (`SLOW`), so the page stays quick in software rendering; those
   quick ticks in between (`resting`) count for neither check.
@@ -70,7 +71,8 @@
 - **Beam (#332):** `sweep.ts` adds the lighthouse's light to a material's shader. `own` in `build.ts` gives it to every
   solid standard material, so one that sets its own `onBeforeCompile` (the sea) must call it there. `clone()` leaves
   `onBeforeCompile` out: copy it, the same function, or three.js makes another program. A selected part's program is
-  the floor's, which is compiled before the scene shows: a change to either one's material can stall the first click. `haze.ts` is the air in both beams.
+  the hidden `primer`'s (`build.ts`), which is compiled before the scene shows: a change to either one's material can stall
+  the first click. `haze.ts` is the air in both beams.
 - **Cursors (#333):** `pick.ts` sets `data-cursor` on the canvas and `cursors.css` draws it. OrbitControls sets
   `style.cursor` when it lets go of the canvas, which beats any stylesheet: clear it after making new controls.
 - **Soft lights:** take their material from `shining` in `geometry.ts`, and per-instance fades from `fading`.
@@ -82,8 +84,10 @@
   the layout (`podSizes`), never from the meshes (#242: pods vanished on a click after the boot).
 - Low fps (#235): the loop draws nothing while the tab is hidden, so in a draw `document.hidden` is always
   false; use the draw's second argument (hidden since the last frame) instead.
-- **Room:** `lib/scene/room.ts` serves both maps; `__scene3d.room()` says when 3D shows it; the 2D map
-  sets `data-inside` and swaps its viewBox for the room's.
+- **Room (#311):** `lib/scene/room.ts` serves both maps; `__scene3d.room()` says when 3D shows it; the 2D map
+  sets `data-inside` and swaps its viewBox for the room's, drawn as the 3D camera sees it (`see`). Drawn small it gets
+  `data-tight`, which hides the names. The room's view must stay within `cameraLimits` inside, or the glide ends in a jump.
+  It adds no light, which would compile every shader again: `inside()` moves the sun instead.
 - **Cards (#304):** `insets.ts` says what the open cards leave free. Scene3D reads every `[data-details]`,
   `[data-dock]`, and `[data-scene-header]` (a card at the scene's top takes the top, #305), so a new floating card
   needs one of those. `--header` on the body (header-size.ts) is the header's height: the object list starts under it. A card that folds alone only slides the picture;

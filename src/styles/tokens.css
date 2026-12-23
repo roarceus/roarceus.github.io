@@ -122,8 +122,7 @@
   --scene-platform-selected: #4a2614;
   --scene-edge-selected: #ff8a4c;
   --scene-link: #42636f;
-  /* The 3D scene: the floor around a pod's room, the control plane and its parts, and the gold flags. */
-  --scene-ground: #0a2029;
+  /* The 3D scene: the control plane and its parts, and the gold flags. */
   --scene-component: #2f93a3;
   --scene-component-selected: #ff8a4c;
   --scene-gold: #ebcb6d;
@@ -213,12 +212,20 @@
   /* Label edges: control plane components and certificates. */
   --scene-tag-component: #2b6371;
   --scene-tag-gold: #5b4c22;
-  /* The pod interior's room (#191): its tags, floor, walls, and Events. */
+  /* Inside a pod's container (#311): its tags, the walls, the floor, and what stands there. */
   --scene-tag-cfg: #1d5a45;
   --scene-tag-sec: #3f3a7a;
-  --scene-room-floor: #0f2833;
-  --scene-room-wall: #3a6170;
-  --scene-events: #a9bfc6;
+  --scene-room-wall: #2f6a80;
+  --scene-room-frame: #ff8a4c;
+  --scene-room-plank: #94694a;
+  --scene-room-plank-dark: #8a6240;
+  --scene-room-pallet: #8a6a48;
+  --scene-room-board: #1d6b55;
+  --scene-room-chalk: #a8f0d6;
+  --scene-room-safe: #6d5cc9;
+  --scene-room-safe-door: #8675e0;
+  --scene-room-band: #3f9fd0;
+  --scene-room-link: #bfd6dc;
   --scene-lock: #e6e0ff;
 }
 

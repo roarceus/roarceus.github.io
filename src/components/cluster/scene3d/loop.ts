@@ -3,16 +3,19 @@
  * (and once at the start), several requests in one frame draw once, and nothing is drawn while the
  * tab is hidden. When the tab shows again, a request made while it was hidden draws then. While
  * something moves (4c's motion clock), `draw` returns 'moving' and the next frame follows; while only the
- * sea and the huts' lights do, it returns 'ambient' and draws about 30 times a second (#307); once it
- * returns 'still' the loop is idle again. Once the page swaps out for the next one, nothing draws: the
+ * sea and the huts' lights do, it returns 'ambient' and draws about 30 times a second (#307), or 'beating' and
+ * about 60 while a heartbeat flies (#311); once it returns 'still' the loop is idle again. Once the page swaps out for the next one, nothing draws: the
  * browser needs a quick frame for the view transition's snapshot, and skips the transition without one.
  * A frame that never comes (CI's WebKit can drop one under software WebGL) is drawn half a second later
  * anyway: one lost callback must not leave the scene frozen mid-motion.
  */
 /** How long a requested frame may take before it's drawn without the browser. */
 const LATE_MS = 500;
-/** Idle motion's frames: 30 a second, whatever the screen can do (ADR 0014, rule 9). */
-const AMBIENT_MS = 1000 / 30;
+/**
+ * Between idle motion's frames, whatever the screen can do (ADR 0014, rule 9). A heartbeat is what the
+ * eye follows, and looked choppy at 30 a second.
+ */
+const IDLE_MS = { ambient: 1000 / 30, beating: 1000 / 60 };
 /** A frame this much early is on time: a screen's ticks jitter, and waiting for the next one would stutter. */
 const EARLY_MS = 4;
 /**
@@ -22,8 +25,8 @@ const EARLY_MS = 4;
  */
 const SLOW = { ms: 50, times: 4, most: 500 };
 
-/** What a drawn frame leaves moving: something the visitor started, the harbor by itself, or nothing. */
-export type Motion = 'still' | 'ambient' | 'moving';
+/** What a drawn frame leaves moving: something the visitor started, the harbor by itself (also a heartbeat), or nothing. */
+export type Motion = 'still' | 'ambient' | 'beating' | 'moving';
 
 interface Loop {
   /** Something changed: draw on the next frame. */
@@ -102,11 +105,12 @@ export function startLoop(
         owed = false;
         drawnAt = now;
         longest = 0;
-        // From when this one was due, not from now, so the jitter doesn't add up; from now after a pause or motion.
-        const next = due + AMBIENT_MS;
-        due = next < now ? now + AMBIENT_MS : Math.min(next, now + AMBIENT_MS + EARLY_MS);
         const motion = draw(now, hidden, idle);
-        ambient = motion === 'ambient';
+        ambient = motion === 'ambient' || motion === 'beating';
+        const wait = IDLE_MS[motion === 'beating' ? motion : 'ambient'];
+        // From when this one was due, not from now, so the jitter doesn't add up; from now after a pause or motion.
+        const next = due + wait;
+        due = next < now ? now + wait : Math.min(next, now + wait + EARLY_MS);
         // A request made during the draw stays; a moving draw asks for the next frame itself.
         if (motion === 'moving') dirty = true;
       }

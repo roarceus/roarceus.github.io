@@ -14,9 +14,9 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 
 ## Next steps
 
-1. Tasks 1 to 8 are merged, and so are zero-flake CI (#322) and the helm with the new ship (#329, #331, PR #330).
-   In review: the lighthouse beam that lights the harbor (#332) and the harbor cursors (#333), in one PR. Next: Task 9
-   (inside a container, #311). See the [plan](plans/stage-8.md).
+1. Tasks 1 to 8 are merged, and so are zero-flake CI (#322), the helm with the new ship (#329, #331, PR #330), and the
+   lighthouse beam with the harbor cursors (#332, #333, PR #334). In review: Task 9 (inside a container, #311, PR #336), which
+   also fixes six 3D tests that ran out of time on a slow CI runner (#335). Then Task 10 (the arrival, #312). See the [plan](plans/stage-8.md).
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
    Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).
@@ -71,8 +71,8 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start. Accepted on 2026-12-15 (`audits/performance.md`, #265).
-- Tight budgets: 3D scene 186513 of 187500 (ask before going past it: Task 9 will need a raise), helm 8360 of 8900, startup 107459 of
-  110628 (island 37594 of 40048), game 3754 of 4022.
+- Tight budgets: 3D scene 187319 of 187500 (ask before going past it: Task 10 will need a raise), helm 8360 of 8900, startup 107551 of
+  110628 (island 37687 of 40048), game 3754 of 4022.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.
 - Not tested: Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`).

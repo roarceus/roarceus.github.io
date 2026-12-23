@@ -35,7 +35,7 @@ import { $boot, bootSeen, skipBoot, startBoot } from '@/lib/state/boot';
 import { readRunParam } from '@/lib/state/deep-link';
 import { $game, $gameRoute, $liveSnapshot } from '@/lib/state/game';
 import { $motionPaused, $reducedMotion } from '@/lib/state/motion';
-import { $panel, $panelOpen, closePanel, keepsCamera } from '@/lib/state/panel';
+import { $panel, $panelOpen, closePanel, keepsCamera, pickedPart } from '@/lib/state/panel';
 import { $lastRun, runCommand } from '@/lib/state/run';
 import { $homeView, $insidePod, $sceneFilter } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
@@ -122,8 +122,8 @@ const DOCK_ROOM = { side: 12, buttons: 64, boost: 150 };
  * Motion (#150, the concept's): a new selection glides the camera to its object, and clearing it glides
  * home (a drag takes over). The visitor's ship sails along to the selected island (#310). Commands send packets
  * from it along their real Kubernetes route, and every kubelet heartbeats in turn, which lights its hut. The sea
- * and the heartbeats never rest, so while only they move the loop draws at most 30 times a second (ADR 0014,
- * rule 9); under reduced motion nothing moves, and state lands at once. Shadows are drawn again only when something that casts one moved (#307).
+ * and the heartbeats never rest, so while only they move the loop draws at most 30 times a second, or 60 while a
+ * heartbeat flies (ADR 0014, rule 9); under reduced motion nothing moves, and state lands at once. Shadows are drawn again only when something that casts one moved (#307).
  *
  * The helm (#329): the visitor takes it with a button or a click on the ship, and steers until they leave it or select
  * something. Its code loads then (`helm.ts`).
@@ -469,7 +469,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         return room.step(dt, $reducedMotion.get());
       };
       // The low-fps check (design doc §10) counts only motion after the boot, never reduced motion. It reads the
-      // browser's frames, not ours: idle motion draws 30 a second on the fastest computer (#307).
+      // browser's frames, not ours: idle motion draws 30 or 60 a second on the fastest computer (#307).
       // The test build leaves it off unless a test sets its limits: CI draws in software.
       const limits = hook ? window.__fpsWatch : {};
       const fps = limits && watchFps(onSlow, limits);
@@ -515,9 +515,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         motion =
           gliding || working || settling || growing || sailing || steered
             ? 'moving'
-            : drifting || turning
-              ? 'ambient'
-              : 'still';
+            : drifting && packets.count().heartbeats > 0
+              ? 'beating'
+              : drifting || turning
+                ? 'ambient'
+                : 'still';
         return motion;
       };
       const loop = startLoop(draw, {
@@ -674,7 +676,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         }
         // A glide home from further out starts where the camera is, not at the new limit.
         const out = camera.position.distanceTo(controls.target);
-        Object.assign(controls, cameraLimits(Math.max(view.distance, atHome ? out : 0), room !== undefined));
+        const far = room ? roomReach() : Math.max(view.distance, atHome ? out : 0);
+        Object.assign(controls, cameraLimits(far, room !== undefined));
         return view;
       };
       /** The cards the last view was worked out with. */
@@ -849,6 +852,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       // A list with nothing selected changes no selection, but it opens the details: at home, the home view is
       // worked out again with them.
       const stopLists = $panel.listen((panel) => {
+        if (room) {
+          room.pick(pickedPart(panel?.target));
+          shadowsDue = true;
+          loop.invalidate();
+        }
         if (atHome && $selection.get() === undefined && !keepsCamera(panel?.target)) goHome();
       });
       const packets = createPackets(objects.scene, { clock, idle: idleClock }, palette, objects.glow, () =>
@@ -928,13 +936,18 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         const { width, height } = size();
         return roomViews(camera.position, controls.target, pod, width / (height || 1), cardShare());
       };
+      /** How far back the room's own view stands. */
+      const roomReach = () => {
+        const { to } = roomView();
+        return to.position.distanceTo(to.target);
+      };
       const canEnter = (slug: string) => pods.get(slug)?.node !== undefined;
       const open = (module: RoomModule, slug: string, cut: boolean) => {
         cancelStep = undefined;
         roomAtView = true;
         room = module.buildRoom(slug, pods.get(slug)?.phase ?? 'Running', palette, shadows);
+        room.pick(pickedPart($panel.get()?.target));
         objects.inside(true);
-        canvas.toggleAttribute('data-inside', true);
         shadowsDue = true;
         objects.scene.add(room.group);
         packets.clear();
@@ -945,7 +958,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         roomSpots = spots;
         setObjects(list);
         setRoomLabels(items);
-        Object.assign(controls, cameraLimits(home().distance, true));
+        Object.assign(controls, cameraLimits(roomReach(), true));
         stopGlide();
         atHome = false;
         aim(ROOM_VIEW.ms);
@@ -997,7 +1010,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         room.dispose();
         room = undefined;
         objects.inside(false);
-        canvas.toggleAttribute('data-inside', false);
         shadowsDue = true;
         pickKeys = clusterKeys;
         roomCommands = new Map();
@@ -1266,7 +1278,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         stopInside();
         cancelStep?.();
         room?.dispose();
-        canvas.toggleAttribute('data-inside', false);
         setRoomLabels(undefined);
         stopFollow();
         stopLists();

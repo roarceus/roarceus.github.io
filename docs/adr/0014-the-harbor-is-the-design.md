@@ -42,13 +42,16 @@ These rules carry over from ADR 0007 or replace its exceptions:
 4. **Our commands and their output stay** exactly as they are. The concept shortens some.
 5. **Packets follow real Kubernetes, per command** (ADR 0007, exception 6). `kubectl` is the ship.
 6. **The control plane has a kubelet, kubelets heartbeat in turn, and a cordoned node's kubelet still reports,
-   fainter** (exceptions 7 and 9). Past islands show it as a dim light on a post.
+   fainter** (exceptions 7 and 9). Past islands show it as a dim light on a post. Since 2026-12-22 (#311) a small gull
+   carries each one, with a green message, where a plain ball flew. It never ends, so it must not distract: one gull at a
+   time, every 6.5 seconds, slow, and without a glow. Each node reports about every 45 seconds, not every 13.
 7. **A node holds 12 pods:** seven on the ground, then five on a second level. My projects always stand on the ground.
    Extra replicas wait on their island's barge. This replaces exception 10.
 8. **The arrival replaces the boot** (exception 8): once per session, skippable, never longer than the loading plus
    its own short flight, and none with reduced motion, `?run=`, or the flat map.
 9. **Pause motion stays** (exception 11) and now covers the sea, the beam, and the ring too. When only those move, the
-   scene draws at most 30 frames a second.
+   scene draws at most 30 frames a second, or 60 while a heartbeat flies (changed 2026-12-22, #311): at 30 it looked
+   choppy.
 10. **No trademarks:** no Docker whale, no Kubernetes wheel (SPEC §5).
 11. **The more recent job stands in front** (added 2026-12-18, #306). The concept has capgemini front right and
     mastercontrol back right. We swap them, in both arrangements: the places go to the live nodes by recency, front
@@ -73,7 +76,7 @@ These rules carry over from ADR 0007 or replace its exceptions:
 - The scene's parts are replaced one PR at a time on `main`. Each PR works by itself, but the look is mixed until the
   last one, so nothing is released between 0.8.2 and 0.9.0.
 - The 3D download grows. I expect 165 to 180 KB against 159.5 KB today. Past 180,000 bytes we stop and decide.
-- The scene never stands still by itself, so it uses more battery than today's. The 30 frames a second cap, pausing
+- The scene never stands still by itself, so it uses more battery than today's. The cap on its frames, pausing
   in hidden tabs, and `Pause motion` limit that.
 - `docs/concepts/cluster-3d-concept.html` and its audit stay as a record.
 - Every UI PR is compared with the harbor concept side by side at 1280x800 and 375x812, and lists what differs.
