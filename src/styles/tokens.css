@@ -227,6 +227,52 @@
   --scene-room-band: #3f9fd0;
   --scene-room-link: #bfd6dc;
   --scene-lock: #e6e0ff;
+
+  /* The container of the arrival (#312, lib/scene/cell.ts): dark is where its lamp does not reach. */
+  --scene-cell-dark: #050b10;
+  --scene-cell-under-floor: #1a0f08;
+  --scene-cell-ceiling: #2c2115;
+  --scene-cell-ceiling-beam: #3b2d1c;
+  --scene-cell-wood-1: #f0944d;
+  --scene-cell-wood-2: #e08541;
+  --scene-cell-wood-3: #ea8e47;
+  --scene-cell-wood-4: #d67d3b;
+  --scene-cell-wood-5: #f39a55;
+  --scene-cell-wood-edge: #ffd2a0;
+  --scene-cell-wood-joint: #2a170c;
+  --scene-cell-floor-shade: #2b170b;
+  --scene-cell-behind-wall: #1d2322;
+  --scene-cell-groove: #72675a;
+  --scene-cell-crest: #948169;
+  --scene-cell-slant: #2d3f4a;
+  --scene-cell-rail: #7d7463;
+  --scene-cell-rail-top: #c2b296;
+  --scene-cell-rail-ceiling: #3a3630;
+  --scene-cell-post: #5a5a52;
+  --scene-cell-post-side: #30342f;
+  --scene-cell-lintel: #2f302b;
+  --scene-cell-lintel-under: #15191a;
+  --scene-cell-sill: #4a4b46;
+  --scene-cell-door: #4b5354;
+  --scene-cell-door-crest: #626864;
+  --scene-cell-door-slant: #31393c;
+  --scene-cell-door-foot: #565951;
+  --scene-cell-door-head: #25292a;
+  --scene-cell-door-edge: #62645c;
+  --scene-cell-rubber: #0b0f11;
+  --scene-cell-rod-shadow: #04080a;
+  --scene-cell-guide: #83857b;
+  --scene-cell-guide-under: #151a1b;
+  --scene-cell-keeper: #8a897c;
+  --scene-cell-keeper-side: #74746a;
+  --scene-cell-keeper-mouth: #0d1213;
+  --scene-cell-locked-rod: #99978b;
+  --scene-cell-locked-handle: #a19f93;
+  --scene-cell-locked-hook: #8d8b80;
+  --scene-cell-open-rod: #ffe3bd;
+  --scene-cell-open-handle: #ff8a4c;
+  --scene-cell-open-hook: #ffe0b8;
+  --scene-cell-shine: #ffffff;
 }
 
 @media (min-width: 112.5rem) {
