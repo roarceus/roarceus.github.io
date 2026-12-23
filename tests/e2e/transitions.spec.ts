@@ -1,6 +1,6 @@
 import { expectHydrated, finishLoading, unfold } from '../support/checks';
 import { expect, test } from '../support/fixtures';
-import { landed } from '../support/scene';
+import { landed, LOAD_MS } from '../support/scene';
 
 import type { Locator, Page } from '@playwright/test';
 
@@ -121,7 +121,9 @@ test.describe('leaving / while the 3D scene moves @dashboard', () => {
 
   test('mid-glide', async ({ page }) => {
     await page.goto('./');
-    await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready');
+    await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready', {
+      timeout: LOAD_MS,
+    });
     await landed(page);
     // WebKit reports the terminal's data file, cut off mid-load, as a page error (checks.ts).
     await finishLoading(page);

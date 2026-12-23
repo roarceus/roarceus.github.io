@@ -7,7 +7,7 @@ import {
   finishLoading,
 } from '../support/checks';
 import { expect, test } from '../support/fixtures';
-import { landed } from '../support/scene';
+import { landed, LOAD_MS } from '../support/scene';
 
 import type { Page } from '@playwright/test';
 
@@ -63,7 +63,7 @@ test.describe('accessibility of the 3D scene @dashboard', () => {
     const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
     test.skip(!webgl2, 'this browser has no WebGL2 here');
     const stage = stageOf(page);
-    await expect(stage).toHaveAttribute('data-scene3d', 'ready');
+    await expect(stage).toHaveAttribute('data-scene3d', 'ready', { timeout: LOAD_MS });
     await expect(stage).toHaveAttribute('data-renderer', 'webgl');
     return stage;
   };

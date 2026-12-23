@@ -6,7 +6,16 @@ import {
   unfold,
 } from '../support/checks';
 import { expect, test } from '../support/fixtures';
-import { arrivedBefore, drawnUntil, FRAMED, landed, LONG_MS, still } from '../support/scene';
+import {
+  arrivedBefore,
+  drawnUntil,
+  FRAMED,
+  inTheBay,
+  landed,
+  LOAD_MS,
+  LONG_MS,
+  still,
+} from '../support/scene';
 
 import type { Page } from '@playwright/test';
 
@@ -80,7 +89,7 @@ test.describe('3D scene loader @dashboard', () => {
     const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
     test.skip(!webgl2, 'this browser has no WebGL2 here');
     const stage = page.getByRole('region', { name: 'Cluster map' });
-    await expect(stage).toHaveAttribute('data-scene3d', 'ready');
+    await expect(stage).toHaveAttribute('data-scene3d', 'ready', { timeout: LOAD_MS });
     expect(requested).toHaveLength(1);
     await expect(stage.locator('[data-scene3d] canvas')).toHaveAttribute('aria-hidden', 'true');
     // The scene drew the cluster, so the map fades out and leaves the tab order (Task 7).
@@ -121,7 +130,7 @@ test.describe('3D scene loader @dashboard', () => {
     const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
     test.skip(!webgl2, 'this browser has no WebGL2 here');
     const stage = page.getByRole('region', { name: 'Cluster map' });
-    await expect(stage).toHaveAttribute('data-scene3d', 'ready');
+    await expect(stage).toHaveAttribute('data-scene3d', 'ready', { timeout: LOAD_MS });
     await context(page, 'loseContext');
     await expect(stage).toHaveAttribute('data-renderer', 'svg');
     await expect(stage.locator('[data-cluster-map="wide"]')).toBeVisible();
@@ -142,7 +151,7 @@ test.describe('3D scene loader @dashboard', () => {
     const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
     test.skip(!webgl2, 'this browser has no WebGL2 here');
     const stage = page.getByRole('region', { name: 'Cluster map' });
-    await expect(stage).toHaveAttribute('data-scene3d', 'ready');
+    await expect(stage).toHaveAttribute('data-scene3d', 'ready', { timeout: LOAD_MS });
     await context(page, 'loseContext');
     const retry = stage.getByRole('button', { name: 'Try 3D again' });
     await retry.focus();
@@ -165,7 +174,7 @@ test.describe('3D scene loader @dashboard', () => {
     const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
     test.skip(!webgl2, 'this browser has no WebGL2 here');
     const stage = page.getByRole('region', { name: 'Cluster map' });
-    await expect(stage).toHaveAttribute('data-scene3d', 'ready');
+    await expect(stage).toHaveAttribute('data-scene3d', 'ready', { timeout: LOAD_MS });
     await landed(page);
     return stage;
   }
@@ -207,7 +216,7 @@ test.describe('3D scene loader @dashboard', () => {
     const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
     test.skip(!webgl2, 'this browser has no WebGL2 here');
     const stage = page.getByRole('region', { name: 'Cluster map' });
-    await expect(stage).toHaveAttribute('data-scene3d', 'ready');
+    await expect(stage).toHaveAttribute('data-scene3d', 'ready', { timeout: LOAD_MS });
     // Nothing selected at first (the about panel, #143), as on the map.
     await expect(stage.locator('[data-cluster-map="wide"] [data-object][data-selected]')).toHaveCount(0);
     expect((await sceneState(page))?.selected).toBeUndefined();
@@ -381,7 +390,9 @@ test.describe('3D scene loader @dashboard', () => {
       window.__software3d = true;
     });
     await page.goto('./');
-    await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready');
+    await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready', {
+      timeout: LOAD_MS,
+    });
     const pod = await screenOf(page, 'pod:asktrace');
     await page.touchscreen.tap(pod.x, pod.y);
     await expect(details(page).getByText('describe pod/asktrace')).toBeVisible();
@@ -459,11 +470,11 @@ test.describe('3D scene loader @dashboard', () => {
       await page.waitForTimeout(at);
       await page.setViewportSize({ width: 375, height: 812 });
       const stage = page.getByRole('region', { name: 'Cluster map' });
-      await expect(stage).toHaveAttribute('data-scene3d', 'ready');
+      await expect(stage).toHaveAttribute('data-scene3d', 'ready', { timeout: LOAD_MS });
       // Past the screen watch's 250 ms debounce and a rebuilt scene's first draw.
       await page.waitForTimeout(1500);
       await expect(stage).toHaveAttribute('data-renderer', 'webgl');
-      await expect(stage).toHaveAttribute('data-scene3d', 'ready');
+      await expect(stage).toHaveAttribute('data-scene3d', 'ready', { timeout: LOAD_MS });
       await expect(stage.locator('[data-scene3d] canvas')).toHaveCount(1);
       await expect(page.locator('[data-cluster-map]:visible')).toHaveCount(0);
       await expect(stage.locator('[data-scene-notice]')).toBeHidden();
@@ -503,7 +514,7 @@ test.describe('3D scene loader @dashboard', () => {
     const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
     test.skip(!webgl2, 'this browser has no WebGL2 here');
     const stage = page.getByRole('region', { name: 'Cluster map' });
-    await expect(stage).toHaveAttribute('data-scene3d', 'ready');
+    await expect(stage).toHaveAttribute('data-scene3d', 'ready', { timeout: LOAD_MS });
     for (let i = 0; i < 5; i++) {
       await page.evaluate(() => {
         window.__scene3d?.stop();
@@ -513,7 +524,7 @@ test.describe('3D scene loader @dashboard', () => {
       await page.evaluate(() => {
         window.__scene3d?.start();
       });
-      await expect(stage).toHaveAttribute('data-scene3d', 'ready');
+      await expect(stage).toHaveAttribute('data-scene3d', 'ready', { timeout: LOAD_MS });
     }
     await expect(stage.locator('canvas')).toHaveCount(1);
     const memory = await page.evaluate(() => window.__scene3d?.memory ?? []);
@@ -530,11 +541,6 @@ test.describe('3D scene loader @dashboard', () => {
     expect(new Set(memory.map(({ drawn }) => JSON.stringify(drawn))).size).toBe(1);
   });
 
-  /**
-   * The scene's first frame compiles its shaders, on the processor where there's no GPU: beside two other such pages
-   * that took over 5 s (#335). The page's own 6 s limit has a test of its own.
-   */
-  const LOAD_MS = 15_000;
   /**
    * Pauses the installed clock just ahead of the page's time. A slow runner can pass that time before the
    * pause lands ("Cannot fast-forward to the past"), so each try reads the time again.
@@ -1028,6 +1034,7 @@ test.describe('3D scene loader @dashboard', () => {
   test('logs reads the updates through the control plane kubelet', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await drawn(page);
+    await inTheBay(page);
     await run(page, 'kubectl logs updates');
     // Often: neither lasts as long as the second between two of the usual checks.
     await expect.poll(async () => (await packetsOf(page)).flying, OFTEN).toBe(1);
@@ -2785,8 +2792,6 @@ test.describe('3D scene loader @dashboard', () => {
 
   test.describe('the bay around the harbor (#339)', () => {
     test.describe.configure({ timeout: LONG_MS });
-    const inTheBay = (page: Page) =>
-      expect.poll(() => page.evaluate(() => window.__scene3d?.bay?.() !== undefined), FRAMED).toBe(true);
     const takeHelm = async (page: Page) => {
       await page.getByRole('button', { name: 'Take the helm' }).click();
       await expect(page.getByRole('button', { name: 'Leave the helm' })).toBeVisible();
