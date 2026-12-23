@@ -85,10 +85,10 @@ import type * as Interior from './room';
 import type { Room } from './room';
 import type { SceneFit, SceneProps } from './types';
 
-/** The concept's fog, in home view distances: the far water fades out. */
+/** The fog, in how far the camera is, but never closer than `least`: the far water fades out. */
+const FOG = { near: 1.15, far: 2.9, least: 104 };
 /** The lines around the kinds of islands show from this height, all of them this much higher; their tags from `tags`. */
 const GROUPS = { from: 70, over: 45, tags: 90 };
-const FOG = { near: 1.15, far: 2.9, least: 104 };
 /** OrbitControls' damping: a drag settles instead of stopping dead. */
 const DAMPING = 0.08;
 /** The bay comes out of the dusk in this long. */

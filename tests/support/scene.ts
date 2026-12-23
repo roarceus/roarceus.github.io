@@ -74,11 +74,19 @@ export const landed = (page: Page) =>
   expect(page.locator('html'), 'the arrival ends').not.toHaveAttribute('data-arrival', { timeout: 20_000 });
 
 /**
- * Waits for the bay around the harbor (#339), which loads after the first frame. Where there's no GPU its shaders hold
+ * Waits for the bay around the harbor (#339) and what stands on the islands (#343), which load after the first frame. Where there's no GPU its shaders hold
  * the page up for a second or so: a test that must catch something short in flight starts after that.
  */
 export const inTheBay = (page: Page) =>
-  expect.poll(() => page.evaluate(() => window.__scene3d?.bay?.() !== undefined), FRAMED).toBe(true);
+  expect
+    .poll(
+      () =>
+        page.evaluate(
+          () => window.__scene3d?.bay?.() !== undefined && window.__scene3d.landmarks?.() === true,
+        ),
+      FRAMED,
+    )
+    .toBe(true);
 
 /**
  * From here on the page's time moves at most a tenth of a second at once. Motion is timed in seconds, so where one frame

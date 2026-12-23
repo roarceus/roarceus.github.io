@@ -322,6 +322,38 @@ describe('startPicking', () => {
     expect(end()).toBe(false);
   });
 
+  describe('a second click, on what the first one opened there (#343)', () => {
+    /** A card's button under the pointer, clicked at a place and time after the scene was. */
+    const later = (ms: number, x = 60, y = 70) => {
+      const { surface, onPick, stop } = setup();
+      const card = document.body.appendChild(document.createElement('button'));
+      const pressed = vi.fn();
+      card.addEventListener('click', pressed);
+      click(surface, [60, 70]);
+      const [, , when] = onPick.mock.calls[0] ?? [];
+      const second = new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y });
+      Object.defineProperty(second, 'timeStamp', { value: (when ?? NaN) + ms });
+      card.dispatchEvent(second);
+      card.remove();
+      stop();
+      return { onPick, pressed };
+    };
+
+    it('is still a click on the scene, and presses nothing', () => {
+      const { onPick, pressed } = later(120);
+      expect(onPick).toHaveBeenCalledTimes(2);
+      expect(onPick).toHaveBeenLastCalledWith(undefined, { x: 60, y: 70 }, expect.any(Number), 0);
+      expect(pressed).not.toHaveBeenCalled();
+    });
+
+    it('is the button when it comes later, or somewhere else', () => {
+      for (const { onPick, pressed } of [later(400), later(120, 90)]) {
+        expect(onPick).toHaveBeenCalledTimes(1);
+        expect(pressed).toHaveBeenCalledTimes(1);
+      }
+    });
+  });
+
   it('stops listening when stopped', () => {
     const { surface, onPick, stop } = setup();
     stop();

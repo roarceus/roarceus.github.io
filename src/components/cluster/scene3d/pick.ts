@@ -9,6 +9,9 @@ import type { BufferGeometry, Camera, Object3D } from 'three';
  * nothing. The caller turns a key into a command; this module never touches the stores.
  */
 
+/** The concept's double click: a second click this soon after the first, and about where it was. */
+const DOUBLE_MS = 350;
+
 /** How far a pointer may move between down and up and still count as a click, in CSS pixels. */
 const CLICK_SLOP = 5;
 /**
@@ -269,6 +272,8 @@ export function startPicking(
   const active = new Set<number>();
   let down: { id: number; x: number; y: number } | undefined;
   let hovered: string | undefined;
+  /** The last click on the scene. */
+  let picked: { spot: Point; when: number } | undefined;
   /** Where any button went down, for the cursor; it drags once it's moved further than a click may. */
   let press: { x: number; y: number; left: boolean; drags: boolean } | undefined;
   const keyAt = ({ clientX, clientY }: PointerLike): string | undefined =>
@@ -312,12 +317,22 @@ export function startPicking(
     down = undefined;
     if (pointer.button !== 0) return;
     if (Math.hypot(pointer.clientX - start.x, pointer.clientY - start.y) > CLICK_SLOP) return;
-    onPick(
-      keyAt(pointer),
-      { x: pointer.clientX, y: pointer.clientY },
-      pointer.timeStamp ?? performance.now(),
-      pointer.detail ?? 0,
-    );
+    const [spot, when] = [{ x: pointer.clientX, y: pointer.clientY }, pointer.timeStamp ?? performance.now()];
+    picked = { spot, when };
+    onPick(keyAt(pointer), spot, when, pointer.detail ?? 0);
+  };
+  /**
+   * The first click of a double click can open the details right under the pointer, and the second one then lands on
+   * them: it's still the scene's, and presses nothing there (#343).
+   */
+  const onClick = (event: Event) => {
+    const { clientX: x, clientY: y, timeStamp, target } = event as MouseEvent;
+    if (!picked || target === surface || timeStamp - picked.when >= DOUBLE_MS) return;
+    if (Math.hypot(x - picked.spot.x, y - picked.spot.y) > CLICK_SLOP) return;
+    picked = undefined;
+    event.preventDefault();
+    event.stopPropagation();
+    onPick(undefined, { x, y }, timeStamp, 0);
   };
   const onMove = (event: Event) => {
     const pointer = event as unknown as PointerLike;
@@ -351,7 +366,9 @@ export function startPicking(
   surface.addEventListener('pointerleave', onLeave);
   surface.addEventListener('pointercancel', onCancel);
   surface.addEventListener('touchend', cancelClick);
+  document.addEventListener('click', onClick, true);
   const stop = () => {
+    document.removeEventListener('click', onClick, true);
     surface.removeEventListener('touchend', cancelClick);
     surface.removeEventListener('pointercancel', onCancel);
     surface.removeEventListener('pointerdown', onDown);
@@ -362,9 +379,6 @@ export function startPicking(
   };
   return { stop, showCursor };
 }
-
-/** The concept's double click: a second click this soon after the first, and about where it was. */
-const DOUBLE_MS = 350;
 
 /**
  * Says which object each click double-clicks, if any: the first click's, so a camera that glided after it

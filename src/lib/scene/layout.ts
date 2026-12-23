@@ -139,6 +139,7 @@ const LIGHTHOUSE_NAMES = {
   shore: [
     [7, 13],
     [5, 10.5],
+    [15, -4],
   ],
   ring: [10.2, 0.9],
   tower: [12.5, 8],

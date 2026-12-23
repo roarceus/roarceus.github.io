@@ -272,6 +272,14 @@ describe('control plane labels (#309, #343)', () => {
     ['1280x800, folded card', { width: 1280, height: 800 }, { ...NONE, bottom: 132 }, 'wide', false],
     ['1024x700, folded card', { width: 1024, height: 700 }, { ...NONE, bottom: 132 }, 'wide', false],
     ['1920x1080, folded card', { width: 1920, height: 1080 }, { ...NONE, bottom: 132 }, 'wide', false],
+    // And with the header over the top, which moves the picture down.
+    ...([900, 1024, 1100, 1280, 1440, 1920, 2560] as const).map((width) => [
+      `${String(width)} wide, under the header`,
+      { width, height: Math.max(700, Math.round((width * 10) / 16)) },
+      { ...NONE, top: width < 960 ? 149 : width < 1280 ? 129 : 115, bottom: 132 },
+      'wide',
+      false,
+    ]),
     ['812x375', { width: 812, height: 375 }, NONE, 'wide', true],
   ] as typeof SIZES)(
     "shows the control plane's and both certificates' names at home, whatever else is named, at %s",
@@ -294,7 +302,10 @@ describe('control plane labels (#309, #343)', () => {
         ...(phone
           ? []
           : [
-              { left: 24, top: box.height - insets.bottom - 42, width: 500, height: 28 },
+              // In two lines on a narrow page.
+              box.width < 960
+                ? { left: 24, top: box.height - insets.bottom - 62, width: 462, height: 50 }
+                : { left: 24, top: box.height - insets.bottom - 42, width: 500, height: 28 },
               { left: box.width - 380, top: box.height - insets.bottom - 48, width: 356, height: 36 },
             ]),
       ]);
