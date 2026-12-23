@@ -402,7 +402,7 @@ const touchedInBay = (layout: SceneLayout) => {
   };
 };
 
-describe.each(LAYOUTS)('the bay, %s', (_, layout) => {
+describe.each(LAYOUTS)('the bay, %s', (name, layout) => {
   const bay = bayOf(layout);
   const waters = createWaters(layout, up(layout), bay);
   const touches = touchedInBay(layout);
@@ -451,6 +451,26 @@ describe.each(LAYOUTS)('the bay, %s', (_, layout) => {
     }
   });
 
+  it('works its way out of a tight spot it never sailed into, with more than one turn', () => {
+    // Between the wreck and the rocks beside it, where no single bow gets it clear (seed 29 of the runs below).
+    const [x, z] = name === 'wide' ? [191.84, -142.24] : [191.27, -122.67];
+    const from: Pose = { at: [x, 0, z], heading: name === 'wide' ? 8.12 : 8.09 };
+    expect(touches(from)).toBeUndefined();
+    const sailor = createSailor(layout);
+    sailor.put(from, createWaters(layout, () => new Set(), bay).pilot);
+    sailor.go('mumbai');
+    let last = from.at;
+    let most = 0;
+    for (let i = 0, moves = true; moves && i < 1500; i++) {
+      moves = sailor.step(FRAME, false);
+      expect(touches({ at: sailor.at(), heading: sailor.heading() })).toBeUndefined();
+      most = Math.max(most, apart(sailor.at(), last));
+      last = sailor.at();
+    }
+    expect(apart(last, spot(layout, 'mumbai'))).toBe(0);
+    expect(most).toBeLessThan(6);
+  });
+
   it('plans a trip in parts, so no frame waits for all of it', () => {
     const from: Pose = { at: bay.finds.bottle.near, heading: 1 };
     const trip = waters.pilot(from, [{ at: layout.ship, heading: 0 }]);
@@ -478,7 +498,8 @@ describe.each(LAYOUTS)('the bay, %s', (_, layout) => {
     }
   });
 
-  it.each(Array.from({ length: SEEDS }, (_seed, i) => i))(
+  // 29 slides 90 units along the shore into a spot no single bow gets it out of: a few moves do, not all the way back.
+  it.each([...new Set([...Array.from({ length: SEEDS }, (_seed, i) => i), 29])])(
     'never touches anything out there, and sails home from anywhere (seed %i)',
     (seed) => {
       const next = random(seed * 104729 + 5);

@@ -280,6 +280,8 @@ const CIRCLE = bow + GAP;
 const SLANT = 0.7;
 /** Getting clear of a shore or a rock: how sharp the ship may turn (radians a unit), and how far it goes at most. */
 const LOOSE = { turns: [0, 0.05, -0.05, 0.1, -0.1, 0.16, -0.16], far: 60, step: 1 };
+/** Where one bow won't do: its steps, how alike two places are, after how many it gives up, and how many a frame. */
+const WORK = { step: 1.5, grid: 1, turn: 0.2, most: 4000, part: 80 };
 /** A search hands back after this many poses, a few ms, and goes on in the next frame. */
 const PART = 1000;
 /** The same for a look at how much water there is, which is quicker. */
@@ -600,12 +602,44 @@ function chart(
       }
       tries = left;
     }
-    // Back the way it came in, which began in open water.
+    return undefined;
+  };
+  /** Back the way it came in, which began in open water. */
+  const goBack = (from: Pose): Pose[] | undefined => {
     const back = [from];
     for (let i = trail.length - 1; i >= 0; i--) {
       const pose = trail[i] ?? from;
       back.push(pose);
       if (open(pose.at[0], pose.at[2]) > CIRCLE) return back;
+    }
+    return undefined;
+  };
+  /** As `getClear`, with as many moves as it takes, ahead, astern, and to either side, the fewest first. */
+  const workClear = function* (from: Pose): Search<Pose[] | undefined> {
+    const keyOf = ({ at: [x, , z], heading }: Pose) =>
+      [x / WORK.grid, z / WORK.grid, shortWay(heading) / WORK.turn].map(Math.round).join();
+    const seen = new Set([keyOf(from)]);
+    const queue: { pose: Pose; before: number }[] = [{ pose: from, before: -1 }];
+    for (let i = 0; i < queue.length && i < WORK.most; i++) {
+      if (i % WORK.part === WORK.part - 1) yield;
+      const { pose } = queue[i] ?? { pose: from };
+      if (open(pose.at[0], pose.at[2]) > CIRCLE) {
+        const poses: Pose[] = [];
+        for (let at = i; at >= 0; at = queue[at]?.before ?? -1) poses.unshift(queue[at]?.pose ?? from);
+        return poses;
+      }
+      for (const side of [0, Math.PI, Math.PI / 2, -Math.PI / 2])
+        for (const bend of [0, WORK.turn, -WORK.turn]) {
+          const way = pose.heading + side;
+          const next = {
+            at: flat(pose.at[0] + Math.cos(way) * WORK.step, pose.at[2] - Math.sin(way) * WORK.step),
+            heading: pose.heading + bend,
+          };
+          const key = keyOf(next);
+          if (seen.has(key) || !goes(pose, next)) continue;
+          seen.add(key);
+          queue.push({ pose: next, before: i });
+        }
     }
     return undefined;
   };
@@ -661,7 +695,7 @@ function chart(
   };
   /** From out in the bay to just inside the harbor, along the shortest open way. */
   const comeIn = function* (from: Pose, bay: Bay): Search<Pose[] | undefined> {
-    const start = getClear(from);
+    const start = getClear(from) ?? (yield* workClear(from)) ?? goBack(from);
     const last = start?.at(-1);
     if (!start || !last) return undefined;
     yield;

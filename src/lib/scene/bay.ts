@@ -61,19 +61,19 @@ export function seeded(seed: number): () => number {
 }
 
 /** Something round that stops the ship, and how high it stands for the camera. */
-export interface Solid {
+interface Solid {
   x: number;
   z: number;
   r: number;
   height: number;
 }
-export interface Rock {
+interface Rock {
   at: Vec3;
   size: number;
   /** Low and flat, for the seals (#340). */
   seal?: boolean;
 }
-export type FindName = 'cave' | 'wreck' | 'camp' | 'bottle';
+type FindName = 'cave' | 'wreck' | 'camp' | 'bottle';
 
 /** The cave's stones, from its middle: [x, z, radius, height], with the opening toward +z. */
 const CAVE: readonly (readonly [number, number, number, number])[] = [

@@ -12,7 +12,7 @@ import { BAY_COLORS, type BayPaint } from './bay-kit';
 import { TOKENS, type Palette } from './palette';
 import { buildSea } from './sea';
 
-import type { Material, Object3D } from 'three';
+import type { BufferGeometry, Material, Object3D } from 'three';
 
 const paint = Object.fromEntries(BAY_COLORS.map((name) => [name, '#808080'])) as BayPaint;
 const palette = Object.fromEntries(Object.keys(TOKENS).map((key) => [key, '#808080'])) as Palette;
@@ -145,17 +145,28 @@ describe('buildBay', () => {
   it('has no gap in the wide sea, out to the horizon', () => {
     const { sea, built } = setup();
     built.show();
-    sea.group.updateMatrixWorld(true);
-    const caster = new Raycaster();
-    const pieces = sea.water.children;
-    const covered = (angle: number, far: number) => {
-      const [x, , z] = sea.water.position.toArray();
-      const spot = new Vector3(x + Math.sin(angle) * far, 50, z - Math.cos(angle) * far);
-      caster.set(spot, new Vector3(0, -1, 0));
-      return caster.intersectObjects(pieces, true).length > 0;
-    };
-    for (let angle = -3.1; angle < 3.1; angle += 0.0637)
-      for (let far = sea.radius; far < 895; far += 7.3) expect(covered(angle, far)).toBe(true);
+    // Where a side belongs to one triangle only the sea ends: that may only be under the harbor's and at the horizon.
+    const sides = new Map<string, { far: number; count: number }>();
+    sea.water.traverse((part) => {
+      if (part === sea.water || !(part instanceof Mesh)) return;
+      const geometry = part.geometry as BufferGeometry;
+      const [position, index] = [geometry.getAttribute('position'), geometry.getIndex()];
+      const corner = (i: number) => {
+        const n = index?.getX(i) ?? i;
+        return [position.getX(n), position.getZ(n)] as const;
+      };
+      for (let i = 0; i < (index?.count ?? position.count); i++) {
+        const [a, b] = [corner(i), corner(i % 3 === 2 ? i - 2 : i + 1)];
+        const key = [a, b]
+          .map((spot) => spot.map((v) => Math.round(v * 20)).join())
+          .sort()
+          .join(' ');
+        const far = Math.min(Math.hypot(...a), Math.hypot(...b));
+        sides.set(key, { far, count: (sides.get(key)?.count ?? 0) + 1 });
+      }
+    });
+    const ends = [...sides.values()].filter(({ count }) => count === 1).map(({ far }) => Math.round(far));
+    expect(new Set(ends)).toEqual(new Set([Math.round(sea.radius - 9), 900]));
   });
 
   it('holds still without motion', () => {
