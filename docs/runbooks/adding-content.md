@@ -13,7 +13,8 @@ Field reference and writing rules: [`docs/content-guide.md`](../content-guide.md
      `links`, `featured`, `order` (renumber neighbors if you insert), optional `start`/`end`; body is the
      description.
    - **Role:** `src/content/experience/<slug>.yaml` with `org`, `role`, `type`, `location`, `start`, `end`
-     (`present` if ongoing), `summary`, `highlights`, `tech`, `node`. A new org gets a new node name.
+     (`present` if ongoing), `summary`, `highlights`, `tech`, `node`. A new org gets a new node name, and can pick a
+     `landmark` for its island.
    - **Certification passed:** in `src/content/certifications.yaml`, set `status: issued`, add `date` and
      `credentialUrl`.
 4. Run `pnpm build`. Schema errors name the file and field; integrity errors (unknown node, featured

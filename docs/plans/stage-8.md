@@ -817,27 +817,27 @@ first WebGL call in 2 of 592 tests, before any of our scripts loaded; 20 repeats
 
 #### Task 10d: The islands (#343)
 
-**Files:** create `scene3d/landmarks.ts` and `scene3d/pools.ts` (one lazy chunk), and tests; modify `lib/scene/places.ts`,
+**Files:** create `scene3d/landmarks.ts` and `scene3d/groups.ts` (one lazy chunk), `lib/scene/groups.ts`, `lib/content/landmarks.ts`, and tests; modify `lib/scene/places.ts`,
 `layout.ts`, `sail.ts`, `bay.ts`, `labels.ts`, `scene3d/islands.ts`, `camera.ts`, `control-plane.ts`, `cranes.ts`,
 `pod-motion.ts`, `flight.ts`, `pick.ts`, `Labels.tsx`, `Scene3D.tsx`, the content schema and `src/content/`, `tokens.css`,
 the budgets and `check-budgets.mjs`, SPEC §7, `docs/content-guide.md`.
 
 **Interfaces:**
 
-- `placesOf(nodes: { name, role, start, cordoned }[]): Map<string, Place>`. `Place` gains `front` and `side`.
+- `placesOf(nodes: { name, role, cordoned }[]): Map<string, Place>`, newest first as the snapshot has them. `Place` gains `front` and `side`.
 - `landmark` in the content: one of the drawn names, default `office`.
 - `onScreen(object, camera, width, height)` is `undefined` for anything behind the camera.
 
 - [x] **Step 1: failing tests for picking:** a small thing behind the camera never picks, and one in front picks only over its
       own island. From each island's view, a grid of points finds that island, its things, or nothing.
-- [ ] **Step 2: failing tests for the places:** by role and age, no overlaps, also with one more job of each role; barges,
+- [x] **Step 2: failing tests for the places:** by role and age, no overlaps, also with one more job of each role; barges,
       piers, `personal`'s deck, and the shore stay apart. Tests pinned to today's places are updated, each with its reason.
-- [ ] **Step 3: failing tests for the ship:** every trip from every earlier port, and `HELM_SEEDS=30` for the helm and its docks.
-- [ ] **Step 4: the camera and the arrival:** the lighthouse island is all in the free part of the page from 320 to 2560 wide;
+- [x] **Step 3: failing tests for the ship:** every trip from every earlier port, and `HELM_SEEDS=30` for the helm and its docks.
+- [x] **Step 4: the camera and the arrival:** the lighthouse island is all in the free part of the page from 320 to 2560 wide;
       the arrival's camera never turns back.
-- [ ] **Step 5: names and cranes:** failing tests that certificates always have a label and a part has one only when pointed
+- [x] **Step 5: names and cranes:** failing tests that certificates always have a label and a part has one only when pointed
       at, focused, or selected (it or the island), at desk and phone sizes. A container has its place's angle at the end of a lift, and its barge's at the start.
-- [ ] **Step 6: draw it** as the mock: the islands and yards in the scene, the landmarks and group lines after the first picture.
+- [x] **Step 6: draw it** as the mock: the islands and yards in the scene, the landmarks and group lines after the first picture.
       A failed chunk leaves plain islands. Raw colors become `--scene-*` tokens.
 - [ ] **Step 7:** 3D e2e, contrast from screenshots, frame times against `main`, budgets, SPEC, `pnpm check`, the PR.
 
@@ -845,6 +845,11 @@ the budgets and `check-budgets.mjs`, SPEC §7, `docs/content-guide.md`.
 touched it, and 11 is right. The fog has to thin out with the camera's height, or the view from above is gray. The ship's
 berth must point at the sunset, or the arrival swings around. A container's turn on a crane goes the short way, relative to
 its place.
+
+**Changed while building:** containers are 1.2 times their size as the design says, where the mock still drew them at
+today's. The raft moved with the islands. Trips are longer, so the ship takes longer for them (never over 5.5 units a frame), and at
+the helm it turns a little slower. The view from above goes out to 520 and slides, so the past islands and their lines are under the
+header no more.
 
 #### Task 10e: The booth (#344)
 

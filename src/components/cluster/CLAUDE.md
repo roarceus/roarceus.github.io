@@ -5,10 +5,16 @@
   their meshes (`addPod`, `removePod`), pick targets, labels, and object list rows; the adapter's `add`
   gives a clone its pod's node, skills, and size, and a crane brings it. `__scene3d.screen('pod:<clone>')`
   is null until it's drawn. The phone window pages the pod row, so its hit areas are checked at 1280.
-- **Places (#306):** `places.ts` has the islands' tables, filled in order of recency: to move a job, change the order
-  of the places, never name a node. One unit is the concept's.
+- **Places (#306, #343):** `places.ts` puts islands around the lighthouse by role (direction) and recency (distance): never name a
+  node there. A place has a `front`, and all on the island is turned by it. One unit is the concept's. After any change run
+  `sail.test.ts`, `helm.test.ts` with `HELM_SEEDS=30`, `targets.test.ts`, and `camera.test.ts`.
+- **Landmarks (#343):** `landmarks.ts` and `groups.ts` are a lazy chunk that loads after the bay, with its own list of tokens and
+  the bay's kit (`bay-kit.ts`). A landmark is a child of its island, so it picks as it. Its one moving thing casts no
+  shadow, and only `drift` steps it. The lighthouse's railing is `decor` with no raycast, or it changes the tower's pick square.
+- **From above (#343):** `overviewSlide` slides the picture as the camera goes out, since the lighthouse it turns around isn't
+  the harbor's middle. It works from `applyShift`, so anything else that shifts the view goes through that.
 - **Islands (#307):** `islands.ts` draws an island's scenery as one mesh with a color per vertex (`merged`), so it can't
-  be recolored: a selected or focused node shows `objects.outlines`, the hex around its yard. `sea.ts` is the sea, whose
+  be recolored: a selected or focused node shows `objects.outlines`, a ring along the edge of its grass (#343). `sea.ts` is the sea, whose
   waves run in the shader, and the sky. A kubelet's place in the layout is its light, so packets end there.
 - **Idle motion (#307):** the sea, the huts' lights, and the heartbeats never rest. `draw` returns `ambient` while only
   they move, which the loop caps at 30 a second (`beating`: 60, while a heartbeat flies), and `__scene3d.moving()`
@@ -37,7 +43,7 @@
   pick square (44px or more); etcd is exactly 44 on the desk, so a move of a part or flag can fail it. It also checks
   the controller manager's name stays under the wheel and over the island's. A label's `fallbacks` (the apiserver's,
   down the tower) replace the spot outward that `labelSpots` gives other parts.
-- **The 2D map's spots** come from `lib/scene/flat.ts`, not from the 3D ones: islands tilt, what's on them doesn't.
+- **The 2D map's spots** come from `lib/scene/flat.ts` and `flat-plan.ts`, not from the 3D ones: islands tilt, what's on them doesn't.
 - **Reach (#343):** a small thing picks from around it only while all of it is in front of the camera (`onScreen`), and over
   an island only if it stands there (`standsOn`). Behind the camera a box projects mirrored and covered the page.
 - Picking caches its targets until `targets()` returns a new map: replace `clusterKeys`, never change it
