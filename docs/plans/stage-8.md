@@ -50,8 +50,8 @@ frontend-design and ui-ux-pro-max for Tasks 2, 3, 10, and 12.
    ground. Test: Task 6 Step 2.
 3. **A slow computer that the idle sea keeps busy:** it still falls back to the flat map, and a healthy one capped at
    30 frames a second never does. Test: Task 5 Step 2.
-4. **Loading fails or stalls during the arrival** (offline, no data file, 6 s): the overlay goes, the map shows, and
-   nothing stays hidden or unreachable. Test: Task 10 Step 2.
+4. **Loading fails or stalls during the arrival** (offline, no data file, 15 s): the overlay goes, the map shows, and
+   nothing stays hidden or unreachable. Test: Task 10 Step 1 and 4.
 5. **Turning a phone or resizing across 900px** with the details open, a ship at sea, or a crane mid-lift: islands,
    ship, and containers land in the new layout, and nothing is stuck or lost. Test: Task 8 Step 2.
 
@@ -630,7 +630,7 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 
 ### Task 9: Inside a container (#311)
 
-**Status:** in review since 2026-12-22 (PR #336). The same PR first fixes the six 3D tests
+**Status:** done, merged 2026-12-22 (PR #336). The same PR first fixes the six 3D tests
 that main's CI for PR #334 passed only on a retry (#335).
 
 - [x] **Step 0: the flaky tests (#335):** reproduced with frames slowed by 250 ms, at the lines CI had. `still` and
@@ -673,34 +673,76 @@ that main's CI for PR #334 passed only on a retry (#335).
 
 ### Task 10: The arrival (#312)
 
+**Design (approved 2026-12-22 on a playable mockup).** The arrival is the loading screen. It starts inside a container
+on the ship, whose four door locks open as real loading steps finish, then the doors open and the camera flies out.
+
+- **Locks:** 1 when the page opens (`Scheduled`), 2 when the 3D code is here (`Pulled`), 3 when the harbor is built
+  (`Created`), 4 when its first frame is drawn (`Started`). A lock turns in 220ms and waits for the one before it.
+  Handles are short enough that no two overlap in any of the 16 combinations.
+- **Then** the doors open in 0.6 s and the flight takes 2.2 s. Nothing else is added to the loading time.
+- **Limit:** 15 s, since it's a loading screen: a slow network isn't a failed one. After 6 s the event says
+  `still pulling image "harbor"`. Past 15 s the map shows, and 3D takes over if it arrives.
+- **Ends at any point** on `Skip`, Esc, or a command. A failed download, start, or data file shows the map at once. A tab left
+  and come back to ends it. Repeat visits, `?run=`, and reduced motion never get it and keep the 6 s hold.
+- **Desk:** the events card bottom left, `Skip` bottom right, only my name, role, `Plain view`, and `Resume` besides.
+  **Phones and upright tablets:** one line with the latest event and `Skip`; the row of buttons stays usable.
+- **First paint:** the container is an SVG in the page, drawn at build time from the same faces as the 3D one
+  (`lib/scene/cell.ts`), so 3D takes over from it unseen. Its light is baked in: a new light would compile every shader again.
+
 **Files:**
 
-- Create `src/lib/scene/arrival.ts`, `src/lib/state/arrival.ts`, `src/components/cluster/Arrival.astro`,
-  `scene3d/arrival.ts` (its own chunk), and tests.
+- Create `src/lib/scene/cell.ts` (the faces), `src/lib/scene/cell-drawing.ts` (the SVG, build time only),
+  `src/lib/scene/arrival.ts` (names and times), `src/lib/state/arrival.ts`, `src/components/cluster/Arrival.astro`,
+  `scene3d/flight.ts` (its own chunk), and tests.
 - Remove `lib/scene/boot.ts`, `lib/state/boot.ts`, `scene3d/boot.ts`, and their tests.
-- Modify `hold.ts`, `load.ts`, `Scene3D.tsx`, `index.astro`, `crumbs.ts`, SPEC §9.
+- Modify `hold.ts`, `load.ts`, `Scene3D.tsx`, `ship.ts`, `ClusterStage.astro`, `index.astro`, `tokens.css`, budgets, SPEC §9.
 
 **Interfaces:**
 
-- `shouldArrive({ webgl, reduced, run, seen }: { webgl: boolean; reduced: boolean; run: boolean; seen: boolean }): boolean`.
-- `$arrival: WritableAtom<'off' | 'loading' | 'opening' | 'done'>`, `arrivalEvent(reason: EventReason, message: string): void`
-  (`Scheduled`, `Pulling`, `Pulled`, `Created`, or `Started`), `endArrival(): void` (safe to call at any point, twice too).
-- The session key is `arrived`. Storage that throws counts as not seen.
+- The head script (`HOLD_SCRIPT`) decides, since it runs before the first paint: `<html data-arrival="loading">`, later
+  `"opening"`, and `data-locks` (1 to 4). It owns the end too, so `Skip` and Esc work before any island: it listens for
+  `arrival:end` on the document and answers with `arrival:ended`.
+- `$arrival: 'off' | 'loading' | 'opening' | 'done'`, `startArrival()`, `arrivalEvent(reason, message)` (each reason once),
+  `endArrival({ closing? })` (safe at any point, twice too).
+- The session key is `arrived`, written when it starts. Storage that throws counts as not seen.
 
-- [ ] **Step 1: failing tests:** `shouldArrive` is true only with WebGL2, motion on, no `?run=`, and not seen. The
-      events are real: `Pulling` when the scene chunk is asked for, `Pulled` with the measured milliseconds, `Created`
-      when the snapshot and scene are built, `Started` at the first frame. They print once each, in order.
-- [ ] **Step 2: failing tests for trouble** (Review Focus 4): a failed chunk, a failed data file, a lost context, and
-      the 6 s hold each end the arrival and show the map with its notice; Skip, Esc, and any run end it at any phase; a
-      hidden tab ends it on return; focus on `Skip` moves to the first button.
-- [ ] **Step 3: the overlay** is in the page's HTML, hidden, and the head script shows it before the first paint, so
-      there is no flash of the map. Name, role, `Plain view`, and `Resume` stay visible and usable. The events are a
-      polite log.
-- [ ] **Step 4: the flight:** doors 1,000ms, camera 3,000ms, as the concept, starting on the first drawn frame. Then the
-      terminal holds `$ kubectl cluster-info` and `Kubernetes control plane is running`, with one hint line.
-- [ ] **Step 5: e2e** (the old boot tests move here): first visit, reload, `?run=`, reduced motion, no WebGL, Skip by
-      mouse and keyboard, offline chunk, and axe on the overlay. Lighthouse: LCP and CLS no worse than `main`.
-- [ ] **Step 6:** budgets, the CSP hash, SPEC §9, the old boot out of every doc, `pnpm check`, commit, open the PR.
+- [x] **Step 1: failing tests** for the head script (each reason not to arrive, Skip, Esc, 15 s, coming back, focus), the
+      state (order, once each, gaps, patience, closing lines, every end), the loader (each failure), and the faces.
+- [x] **Step 2: the state, the drawing, and the overlay**, with a polite log.
+- [x] **Step 3: the flight** in its own chunk, and the old boot out.
+- [x] **Step 4: e2e:** first visit, reload, `?run=`, reduced motion, no WebGL, Skip by mouse and keyboard, a command, offline
+      chunk, a failed data file, phone, and axe on the overlay. Lighthouse: LCP and CLS no worse than `main`.
+- [x] **Step 5:** budgets, SPEC §9, the old boot out of every doc, `pnpm check`, commit, open the PR.
+
+**As built (2026-12-22):**
+
+- The 3D scene got 0.6 KB smaller without the boot (186667 of 187500), so the limit stays. The flight is a chunk of its
+  own, 3710 bytes, limit 4110. The drawing adds about 6 KB gzipped to the page's HTML.
+- Timed on a computer with a GPU (one run each): the harbor is there after 4.1 s on 50 Mbps and 6.6 s on slow 4G, of
+  which 2.8 s are the doors and the flight.
+- Locks wait in line, each counted from when the one before really opened. With a timer each, a page busy building the
+  scene ran two late ones together, or the 4th before the 3rd.
+- `Skip` takes the visitor to the harbor as a repeat visit gets it. A phone with no usable GPU sees the container for a
+  moment, then the flat map: only the loader finds that out.
+- The flight's frames count for the sharpness (a slow scene draws fewer pixels from the start), not for the low-fps check.
+- The review found that a button tapped on a phone mid-flight took its view from the camera on its way out, and that `Skip`
+  waited for the flight's code. Both fixed, with tests that fail without the fix.
+- A test that installed the clock before the page drew the whole flight on a timer, and CI's WebKit then answered seconds
+  late. Such tests now start after the arrival (`arrivedBefore`).
+- Also fixed: on wide screens the header's second line covered `Try 3D again` in the 3D notice, on `main` too.
+
+### With Task 10: a cursor for every control (#338)
+
+**Status:** designed, approved, and built 2026-12-22 in Task 10's PR. The acceptance criteria and test
+approach are in the issue.
+
+- [x] **Step 1: designs:** [`harbor-cursors.html`](../concepts/harbor-cursors.html), all 20 as drawn.
+- [x] **Step 2: failing tests,** then one list of what each control does and its cursor (`lib/utils/cursor.ts`).
+- [x] **Step 3: failing tests,** then every page, with text, disabled, and waiting states.
+- [x] **Step 4:** e2e, budgets, SPEC, and `pnpm check`.
+
+**Decided (2026-12-22):** no browser cursors anywhere on the site, each one shows what the control does, and they
+replace the rule of #333 that buttons, links, and text keep the normal ones. More contrast and forced colors still do.
 
 ### Task 11: The flat harbor (#313)
 

@@ -27,6 +27,7 @@ export function BoostButton({ boosting, onBoost, onLook }: Props) {
     <button
       type="button"
       aria-keyshortcuts="Shift"
+      data-cursor="steam"
       data-boosting={boosting ? '' : undefined}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
@@ -49,7 +50,7 @@ export function BoostButton({ boosting, onBoost, onLook }: Props) {
       onContextMenu={(event) => {
         event.preventDefault();
       }}
-      className={`group relative isolate flex size-18 cursor-pointer touch-none flex-col items-center justify-center rounded-full bg-bg/90 font-sans text-xs font-semibold text-text transition duration-fast ease-out select-none [-webkit-touch-callout:none] hover:bg-accent-fill data-boosting:scale-94 data-boosting:bg-bg data-boosting:text-on-accent desk:size-16 ${focusRing}`}
+      className={`group relative isolate flex size-18 touch-none flex-col items-center justify-center rounded-full bg-bg/90 font-sans text-xs font-semibold text-text transition duration-fast ease-out select-none [-webkit-touch-callout:none] hover:bg-accent-fill data-boosting:scale-94 data-boosting:bg-bg data-boosting:text-on-accent desk:size-16 ${focusRing}`}
     >
       <span
         aria-hidden="true"

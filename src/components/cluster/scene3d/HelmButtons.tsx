@@ -52,7 +52,13 @@ export function HelmButtons({
       )}
       <div className="flex gap-2 whitespace-nowrap">
         {available && (
-          <button ref={ref} type="button" onClick={onHelm} className={`relative ${SCENE_BUTTON}`}>
+          <button
+            ref={ref}
+            type="button"
+            data-cursor={steering ? 'anchor' : 'cap'}
+            onClick={onHelm}
+            className={`relative ${SCENE_BUTTON}`}
+          >
             {steering ? 'Leave the helm' : 'Take the helm'}
           </button>
         )}

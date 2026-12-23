@@ -36,8 +36,9 @@ export function DockPrompt({ dock, onDock, onGone, ref, className = '' }: Props)
           ref={buttonRef}
           type="button"
           aria-keyshortcuts="E"
+          data-cursor="anchor"
           onClick={onDock}
-          className={`group pointer-events-auto flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 border-accent bg-bg/90 py-1 pr-4 pl-1.5 font-sans text-sm font-semibold whitespace-nowrap text-text hover:bg-accent-fill ${focusRing}`}
+          className={`group pointer-events-auto flex min-h-11 items-center gap-2 rounded-full border-2 border-accent bg-bg/90 py-1 pr-4 pl-1.5 font-sans text-sm font-semibold whitespace-nowrap text-text hover:bg-accent-fill ${focusRing}`}
         >
           <span
             aria-hidden="true"

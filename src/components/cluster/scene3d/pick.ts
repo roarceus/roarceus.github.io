@@ -24,7 +24,7 @@ const REACH = 24;
 const FLAG_REACH = 12;
 const isFlag = (key: string) => key.startsWith('certificate:') || key.startsWith('achievement:');
 
-/** The harbor's cursors but the plain arrow, drawn in `cursors/` (#333); `cursors.css` shows the one in `data-cursor`. */
+/** The harbor's cursors but the plain arrow, from `lib/utils/cursor.ts` (#333); `styles/cursors.css` shows the one in `data-cursor`. */
 type Cursor = 'hook' | 'cap' | 'rope' | 'spyglass';
 
 /** What picking needs from the canvas: events, its box, and its cursor. */

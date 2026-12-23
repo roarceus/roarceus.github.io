@@ -1,0 +1,125 @@
+---
+// The arrival's overlay (stage-8 #312, SPEC §9): the events of `pod/visitor`, and Skip, over the container that
+// ClusterStage draws. In the page's HTML but hidden: the head script (scene3d/hold.ts) shows it before the first paint
+// by marking `<html data-arrival>`, and Skip and Esc work from then on. The state prints the events
+// (lib/state/arrival.ts); the first one is true as soon as the page is here.
+// On desk a card with every event at the left and Skip at the right; else one line with the latest one, without its
+// type.
+import { button } from '@/components/ui/recipes';
+---
+
+<div
+  data-arrival-overlay
+  class="pointer-events-none relative z-sheet print:hidden desk:col-start-1 desk:row-span-2 desk:row-start-1 phone:col-start-1 phone:row-start-1"
+>
+  <div
+    role="log"
+    aria-label="Events for pod/visitor"
+    class="absolute rounded-[0.875rem] border border-border bg-(--card) font-mono text-text desk:bottom-4.5 desk:left-6 desk:px-4.25 desk:py-3.25 desk:text-[0.78125rem]/[1.75] phone:inset-x-3 phone:bottom-3 phone:flex phone:min-h-14 phone:items-center phone:pr-21 phone:pl-3.5 phone:text-panel"
+  >
+    <p aria-hidden="true" class="text-text-muted phone:hidden">
+      Events for pod/visitor:
+    </p>
+    <ul
+      data-arrival-events
+      role="list"
+      class="desk:min-h-[calc(5*1.75em)] desk:[&>li]:grid desk:[&>li]:grid-cols-[6ch_9ch_auto] desk:[&>li]:gap-[2ch] phone:[&>li]:flex phone:[&>li]:gap-[1.5ch] phone:[&>li:not(:last-child)]:hidden phone:[&>li>:first-child]:hidden phone:[&>li>:nth-child(2)]:shrink-0 phone:leading-normal"
+    >
+      <li>
+        <span>Normal</span> <span>Scheduled</span> <span>assigned to sohan-cluster</span>
+      </li>
+    </ul>
+  </div>
+  <button
+    type="button"
+    data-arrival-skip
+    data-cursor="ahead"
+    class:list={[
+      button('secondary'),
+      'pointer-events-auto absolute bg-surface-1 desk:right-6 desk:bottom-4.5 phone:right-4.5 phone:bottom-4.5',
+    ]}
+  >
+    <span>Skip</span>
+  </button>
+</div>
+
+<style is:global>
+  [data-arrival-overlay],
+  [data-cell] {
+    display: none;
+  }
+
+  @media screen {
+    html[data-arrival] [data-arrival-overlay] {
+      display: block;
+    }
+
+    /* The container, scaled by the box's height alone, as the camera sees it. Over the canvas, whose own container
+       takes over as the doors open. */
+    html[data-arrival] [data-cell] {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      display: block;
+      height: 100%;
+      aspect-ratio: 1;
+      overflow: visible;
+      translate: -50% 0;
+      transition: opacity 180ms;
+    }
+    html[data-arrival='opening'] [data-cell] {
+      opacity: 0;
+    }
+    html[data-arrival] [data-scene-slot] {
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    /* Nothing else is there yet: only my name, my role, Plain view, Resume, and a phone's row of buttons. They keep
+       their room, so nothing moves when they come. */
+    html[data-arrival]
+      :is(
+        [data-intro],
+        [data-health-pill],
+        [data-health-pill] + span,
+        [data-scene-overlay],
+        [data-show-details],
+        [data-scene-header] a[href*='contact']
+      ),
+    html[data-arrival] [data-scene-slot] [data-scene3d] > :not(canvas) {
+      visibility: hidden !important;
+    }
+  }
+
+  /* A lock turns, then shows its open colors. A turned arm ends on the rod's other side, a little shorter:
+     the outer rods' and the inner ones' share (scene3d/flight.test.ts checks them against the 3D ones). */
+  [data-lock] {
+    --turned: -0.938;
+  }
+  :is([data-lock='2'], [data-lock='3']) {
+    --turned: -0.857;
+  }
+  [data-lock] [data-look='open'] {
+    opacity: 0;
+  }
+  [data-lock] [data-look] {
+    transition: opacity 200ms;
+  }
+  [data-lock] [data-arm] {
+    transition: transform 220ms cubic-bezier(0.4, 0, 0.3, 1.15);
+  }
+  html[data-locks] [data-lock='1'],
+  html:is([data-locks='2'], [data-locks='3'], [data-locks='4']) [data-lock='2'],
+  html:is([data-locks='3'], [data-locks='4']) [data-lock='3'],
+  html[data-locks='4'] [data-lock='4'] {
+    [data-look='open'] {
+      opacity: 1;
+    }
+    [data-look='locked'] {
+      opacity: 0;
+    }
+    [data-arm] {
+      transform: scaleX(var(--turned));
+    }
+  }
+</style>

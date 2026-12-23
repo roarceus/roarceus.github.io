@@ -322,7 +322,7 @@ describe('buildScene', () => {
     expect(from?.value.x).toBeCloseTo(lamp?.x ?? 0);
     expect(from?.value.y).toBeCloseTo(lamp?.y ?? 0);
     expect(from?.value.w).toBe(1);
-    // The boot raises the lighthouse from nothing.
+    // A lighthouse drawn at nothing gives no light.
     objects.components.get('kube-apiserver-control-plane')?.scale.setScalar(0);
     objects.ambient(0);
     expect(from?.value.w).toBe(0);

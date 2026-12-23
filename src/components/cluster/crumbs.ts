@@ -61,6 +61,7 @@ function draw(nav: HTMLElement, crumbs: Crumb[], inside: boolean): void {
     link.type = 'button';
     link.textContent = crumb.label;
     link.dataset.run = crumb.run;
+    link.dataset.cursor = 'astern';
     // Crumbs are navigation: they leave a pod the terminal is in (#259).
     link.dataset.leave = '';
     parts.push(link);
@@ -70,6 +71,7 @@ function draw(nav: HTMLElement, crumbs: Crumb[], inside: boolean): void {
     exit.type = 'button';
     exit.textContent = 'exit';
     exit.dataset.leavePod = '';
+    exit.dataset.cursor = 'astern';
     parts.push(exit);
   }
   nav.replaceChildren(...parts);

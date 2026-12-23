@@ -245,7 +245,7 @@ export function buildControlPlane(
     const flat = Math.cos(BEAM.tip);
     sweep.way.set(Math.cos(angle) * flat, -Math.sin(BEAM.tip), -Math.sin(angle) * flat);
     if (!tower) return;
-    // The boot raises the lighthouse, and its light with it.
+    // Its light goes with its place and its size.
     const { x, y, z } = tower.position;
     sweep.lamp.set(x, y + BEAM.at * tower.scale.y, z, tower.scale.y);
   };

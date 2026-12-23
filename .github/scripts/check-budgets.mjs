@@ -55,6 +55,11 @@ const measured = {
     dashboard,
     lazyGraph(scene, /\/helm\./, reader(dashboard)).filter((url) => !atStartup.includes(url)),
   ),
+  // The flight out of the container (#312), which only a first visit loads.
+  arrivalBytes: sum(
+    dashboard,
+    lazyGraph(scene, /\/flight\./, reader(dashboard)).filter((url) => !atStartup.includes(url)),
+  ),
   // The game commands (Stage 6), which the first game verb loads.
   gameBytes: sum(dashboard, lazyGraph(atStartup, /\/game\./, reader(dashboard))),
   pages: Object.fromEntries(['index.html', 'plain/index.html'].map((page) => [page, startup(prod, page)])),
@@ -72,6 +77,7 @@ const rows = [
   ['3D scene chunk (lazy)', measured.sceneBytes, budgets.sceneBytes],
   ['3D room chunk (lazy)', measured.roomBytes, budgets.roomBytes],
   ['Helm chunk (lazy)', measured.helmBytes, budgets.helmBytes],
+  ['Arrival chunk (lazy)', measured.arrivalBytes, budgets.arrivalBytes],
   ['Game chunk (lazy)', measured.gameBytes, budgets.gameBytes],
   ...Object.entries(measured.pages).map(([page, bytes]) => [
     `Production ${page}`,

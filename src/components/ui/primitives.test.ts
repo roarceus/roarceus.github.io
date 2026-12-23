@@ -40,8 +40,9 @@ describe('Button', () => {
   });
 
   it('renders a type="button" button otherwise', async () => {
-    const html = await render(Button, {}, { default: 'Open' });
+    const html = await render(Button, { cursor: 'open' }, { default: 'Open' });
     expect(html).toMatch(/<button[^>]*type="button"/);
+    expect(html).toContain('data-cursor="open"');
   });
 
   it('passes submit through', async () => {

@@ -236,7 +236,8 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
           if (window.getSelection()?.isCollapsed === false) return;
           pager.advance();
         }}
-        className={`desk:flex desk:h-31 desk:flex-col desk:px-2 desk:pt-1 phone:hidden ${desk && pager.pages > 1 ? 'desk:cursor-pointer' : ''}`}
+        data-cursor={desk && pager.pages > 1 ? 'ahead' : undefined}
+        className="desk:flex desk:h-31 desk:flex-col desk:px-2 desk:pt-1 phone:hidden"
       >
         {/* Paging keys on the focusable log, the way the arrow keys scroll a scroll box. */}
         {/* eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions */}
@@ -274,8 +275,9 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
           // tap target is the whole output box above it (the click handler on the frame).
           <button
             type="button"
+            data-cursor="ahead"
             onClick={pager.advance}
-            className={`terminal-output hidden cursor-pointer self-start font-mono text-sm leading-5 whitespace-pre text-accent-soft desk:block ${focusRing}`}
+            className={`terminal-output hidden self-start font-mono text-sm leading-5 whitespace-pre text-accent-soft desk:block ${focusRing}`}
           >
             {`-- more (${String(pager.page + 1)}/${String(pager.pages)}) -- Space for next page`}
           </button>
@@ -292,6 +294,7 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
             <button
               type="button"
               aria-disabled={retrying || undefined}
+              data-cursor={retrying ? 'glass' : 'ring'}
               onClick={(event) => {
                 if (retrying) return;
                 refocusRef.current = document.activeElement === event.currentTarget;
@@ -300,7 +303,7 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
                   setRetrying(false);
                 });
               }}
-              className={`${button('secondary')} shrink-0 aria-disabled:cursor-progress aria-disabled:opacity-70`}
+              className={`${button('secondary')} shrink-0 aria-disabled:opacity-70`}
             >
               Retry
             </button>
@@ -318,6 +321,7 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
               type="button"
               aria-expanded={open}
               aria-controls={`${outputId}-box`}
+              data-cursor={open ? 'shut' : 'open'}
               onClick={() => {
                 $terminalOpen.set(!open);
               }}

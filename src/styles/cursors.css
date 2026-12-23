@@ -1,0 +1,169 @@
+/*
+ * The site's cursors (#333, #338): each shows what the thing under it does. `lib/utils/cursor.ts` lists them, and
+ * `tests/static/cursors.test.ts` fails for a button without one. After each drawing come its hot spot and the normal
+ * cursor to fall back on. A drawing loads once something on the page uses it, and none does without a mouse. Whoever
+ * asks for more contrast keeps the normal cursors: a page can't tell how large the system's are.
+ */
+@media (any-hover: hover) and (any-pointer: fine) and (not (prefers-contrast: more)) and (forced-colors: none) {
+  :root {
+    --cursor-arrow: url('./cursors/arrow.svg') 3 3, default;
+    --cursor-hook: url('./cursors/hook.svg') 4 8, pointer;
+    --cursor-text: url('./cursors/text.svg') 16 16, text;
+    --cursor-cap: url('./cursors/cap.svg') 2 2, pointer;
+    --cursor-doors: url('./cursors/doors.svg') 2 2, pointer;
+    --cursor-storm: url('./cursors/storm.svg') 2 2, pointer;
+    --cursor-ring: url('./cursors/ring.svg') 2 2, pointer;
+    --cursor-anchor: url('./cursors/anchor.svg') 2 2, pointer;
+    --cursor-steam: url('./cursors/steam.svg') 2 2, pointer;
+    --cursor-open: url('./cursors/open.svg') 2 2, pointer;
+    --cursor-shut: url('./cursors/shut.svg') 2 2, pointer;
+    --cursor-ahead: url('./cursors/ahead.svg') 2 2, pointer;
+    --cursor-astern: url('./cursors/astern.svg') 2 2, pointer;
+    --cursor-chart: url('./cursors/chart.svg') 2 2, pointer;
+    --cursor-bottle: url('./cursors/bottle.svg') 2 2, pointer;
+    --cursor-away: url('./cursors/away.svg') 2 2, pointer;
+    --cursor-rope: url('./cursors/rope.svg') 15 13, grabbing;
+    --cursor-spyglass: url('./cursors/spyglass.svg') 16 16, move;
+    --cursor-glass: url('./cursors/glass.svg') 16 16, wait;
+    --cursor-closed: url('./cursors/closed.svg') 2 2, not-allowed;
+  }
+}
+
+@layer base {
+  :root {
+    cursor: var(--cursor-arrow, auto);
+  }
+
+  /* Text to read and select, but not the words on something to click. */
+  :where(
+    h1,
+    h2,
+    h3,
+    h4,
+    p,
+    dt,
+    dd,
+    th,
+    td,
+    pre,
+    code,
+    span,
+    time,
+    blockquote,
+    [role='log'],
+    li:not(:has(a, button))
+  ):not(:where(a, button, summary, label, [data-cursor]) *),
+  :where(input, textarea) {
+    cursor: var(--cursor-text, auto);
+  }
+
+  :where(a[href], button, summary, label, [role='button']) {
+    cursor: var(--cursor-hook, pointer);
+  }
+
+  :where(a[target='_blank']) {
+    cursor: var(--cursor-away, pointer);
+  }
+
+  :where(a[href$='.pdf']) {
+    cursor: var(--cursor-chart, pointer);
+  }
+
+  :where(a[href^='mailto:'], a[href$='#contact']) {
+    cursor: var(--cursor-bottle, pointer);
+  }
+
+  [data-cursor='arrow'] {
+    cursor: var(--cursor-arrow, default);
+  }
+
+  [data-cursor='hook'] {
+    cursor: var(--cursor-hook, pointer);
+  }
+
+  [data-cursor='text'] {
+    cursor: var(--cursor-text, text);
+  }
+
+  [data-cursor='cap'] {
+    cursor: var(--cursor-cap, pointer);
+  }
+
+  [data-cursor='doors'] {
+    cursor: var(--cursor-doors, pointer);
+  }
+
+  [data-cursor='storm'] {
+    cursor: var(--cursor-storm, pointer);
+  }
+
+  [data-cursor='ring'] {
+    cursor: var(--cursor-ring, pointer);
+  }
+
+  [data-cursor='anchor'] {
+    cursor: var(--cursor-anchor, pointer);
+  }
+
+  [data-cursor='steam'] {
+    cursor: var(--cursor-steam, pointer);
+  }
+
+  [data-cursor='open'] {
+    cursor: var(--cursor-open, pointer);
+  }
+
+  [data-cursor='shut'] {
+    cursor: var(--cursor-shut, pointer);
+  }
+
+  [data-cursor='ahead'] {
+    cursor: var(--cursor-ahead, pointer);
+  }
+
+  [data-cursor='astern'] {
+    cursor: var(--cursor-astern, pointer);
+  }
+
+  [data-cursor='chart'] {
+    cursor: var(--cursor-chart, pointer);
+  }
+
+  [data-cursor='bottle'] {
+    cursor: var(--cursor-bottle, pointer);
+  }
+
+  [data-cursor='away'] {
+    cursor: var(--cursor-away, pointer);
+  }
+
+  [data-cursor='rope'] {
+    cursor: var(--cursor-rope, grabbing);
+  }
+
+  [data-cursor='spyglass'] {
+    cursor: var(--cursor-spyglass, move);
+  }
+
+  [data-cursor='glass'] {
+    cursor: var(--cursor-glass, wait);
+  }
+
+  [data-cursor='closed'] {
+    cursor: var(--cursor-closed, not-allowed);
+  }
+
+  /* The harbor can be dragged. */
+  [data-harbor-cursor]:not([data-cursor]) {
+    cursor: var(--cursor-arrow, grab);
+  }
+
+  details[open] > summary {
+    cursor: var(--cursor-shut, pointer);
+  }
+
+  /* Unless it waits. */
+  :is(:disabled, [aria-disabled='true']):not([data-cursor='glass']) {
+    cursor: var(--cursor-closed, not-allowed);
+  }
+}

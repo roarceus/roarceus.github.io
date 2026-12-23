@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { $arrival, arrivalEvent, endArrival, startArrival } from '@/lib/state/arrival';
 import { $sceneMode } from '@/lib/state/scene';
 import type { SceneMode } from '@/lib/state/scene';
 import { $snapshot } from '@/lib/state/snapshot-loader';
@@ -16,7 +17,8 @@ import type { SceneModule } from './types';
  * code) loads only with WebGL2 (three.js r187 needs it), at every window size (ADR 0008), except
  * phones whose browser would draw it in software (no GPU, or one it won't use), where it would hold up
  * the page. Everyone else keeps the server-rendered 2D map. A lost context, a chunk that fails to load,
- * or a failed start falls back to the map with a notice. This file never imports three.js itself.
+ * or a failed start falls back to the map with a notice. During the arrival (#312) each loading step it takes is an event,
+ * and each failure ends it. This file never imports three.js itself.
  */
 
 /** Where the browser has no idle callbacks (Safari), phones wait this long after the page has loaded. */
@@ -35,7 +37,14 @@ export const NOTICE = {
   restored: '3D view restored.',
 } as const;
 
-const loadScene = (): Promise<SceneModule> => import('./Scene3D');
+/** What the arrival's events call the 3D scene. */
+const IMAGE = 'image "harbor"';
+
+const loadScene = (): Promise<SceneModule> => {
+  // Together with the scene, whose first frame needs it (#312). The scene asks again, and deals with a failure.
+  if ($arrival.get() === 'loading') import('./flight').catch(() => undefined);
+  return import('./Scene3D');
+};
 
 /** Renderers that draw on the processor: Chrome's fallback, Mesa's, and Windows' (no GPU, or one it won't use). */
 const SOFTWARE = /swiftshader|llvmpipe|softpipe|basic render/i;
@@ -221,9 +230,23 @@ export function startScene3d(
     if (done) queueMicrotask(done);
   };
 
+  /** 3D won't come (or not now): the map, at once. The arrival's closing lines would say otherwise. */
+  const giveUp = () => {
+    release();
+    endArrival({ closing: false });
+  };
+  /** Loads the scene, and says so in the arrival. */
+  const pull = async () => {
+    const from = performance.now();
+    arrivalEvent('Pulling', IMAGE);
+    const module = await load();
+    arrivalEvent('Pulled', `${IMAGE} in ${String(Math.round(performance.now() - from))}ms`);
+    return module;
+  };
+
   const mount = () => {
     if (!canUse3d(win, { software })) {
-      release();
+      giveUp();
       return;
     }
     const id = ++generation;
@@ -231,19 +254,20 @@ export function startScene3d(
     const fail = (reason: 'failed' | 'error' | 'slow') => {
       if (id === generation) unmount = undefined;
       set({ mode: '2d', reason });
-      release();
+      giveUp();
       announce(NOTICE[reason]);
     };
-    void mountScene(stage, load, () => stopped || id !== generation, {
+    void mountScene(stage, pull, () => stopped || id !== generation, {
       onReady: () => {
         const restored = fallback() === 'lost';
         set({ mode: '3d' });
         release();
+        arrivalEvent('Started', 'opening the doors');
         if (restored) announce(NOTICE.restored);
       },
       onLost: () => {
         set({ mode: '2d', reason: 'lost' });
-        release();
+        giveUp();
         announce(NOTICE.lost);
       },
       onError: () => {
@@ -268,10 +292,11 @@ export function startScene3d(
   };
 
   retry?.addEventListener('click', onRetry);
+  startArrival();
   const cancel = whenSettled(win, mount);
   // 3D can't draw without the data file, so a failed one lets the map show now, not when the hold ends.
   const unwatch = $snapshot.subscribe(({ status }) => {
-    if (status === 'error') release();
+    if (status === 'error') giveUp();
   });
 
   return () => {

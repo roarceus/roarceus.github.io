@@ -75,7 +75,8 @@ const inputClass = `min-h-11 w-full scroll-mt-[calc(var(--jumpbar-h)+2.5rem)] ro
   <div class="flex flex-col gap-3">
     <button
       type="submit"
-      class="inline-flex min-h-11 items-center justify-center self-start rounded-md bg-primary px-5 font-mono text-sm font-semibold text-on-accent hover:bg-primary-hover disabled:cursor-wait disabled:opacity-70"
+      data-cursor="bottle"
+      class="inline-flex min-h-11 items-center justify-center self-start rounded-md bg-primary px-5 font-mono text-sm font-semibold text-on-accent hover:bg-primary-hover disabled:opacity-70"
     >
       Send message
     </button>
@@ -178,6 +179,7 @@ const inputClass = `min-h-11 w-full scroll-mt-[calc(var(--jumpbar-h)+2.5rem)] ro
 
       sending = true;
       button.disabled = true;
+      button.dataset.cursor = 'glass';
       button.textContent = 'Sending...';
       void sendContact(endpoint, contactPayload(result.value, accessKey)).then((outcome) => {
         const submitResult = toSubmitResult(outcome);
@@ -185,6 +187,7 @@ const inputClass = `min-h-11 w-full scroll-mt-[calc(var(--jumpbar-h)+2.5rem)] ro
         if (submitResult === 'sent') form.reset();
         sending = false;
         button.disabled = false;
+        button.dataset.cursor = 'bottle';
         button.textContent = LABEL;
       });
     });

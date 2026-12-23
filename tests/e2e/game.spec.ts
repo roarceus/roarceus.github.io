@@ -7,7 +7,7 @@ import {
   unfold,
 } from '../support/checks';
 import { expect, test } from '../support/fixtures';
-import { FRAMED, LONG_MS, still } from '../support/scene';
+import { arrivedBefore, FRAMED, LONG_MS, still } from '../support/scene';
 
 import type { Page } from '@playwright/test';
 
@@ -225,6 +225,7 @@ test.describe('delete pod @dashboard', () => {
 
   test('runs get pods at once mid-delete, then prints the final lines once', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await arrivedBefore(page);
     await page.clock.install();
     await page.goto('./');
     await expectHydrated(page);

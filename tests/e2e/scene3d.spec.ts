@@ -6,7 +6,7 @@ import {
   unfold,
 } from '../support/checks';
 import { expect, test } from '../support/fixtures';
-import { drawnUntil, LONG_MS, still } from '../support/scene';
+import { arrivedBefore, drawnUntil, landed, LONG_MS, still } from '../support/scene';
 
 import type { Page } from '@playwright/test';
 
@@ -156,7 +156,7 @@ test.describe('3D scene loader @dashboard', () => {
   async function slowScene(page: Page, reducedMotion: 'reduce' | 'no-preference') {
     // The config reduces motion for every test; the check needs motion to measure.
     await page.emulateMedia({ reducedMotion });
-    // Under 1000 fps for 200 ms of motion: every machine, as soon as something moves after the boot.
+    // Under 1000 fps for 200 ms of motion: every machine, as soon as something moves after the arrival.
     await page.addInitScript(() => {
       window.__fpsWatch = { below: 1000, forMs: 200 };
     });
@@ -166,6 +166,7 @@ test.describe('3D scene loader @dashboard', () => {
     test.skip(!webgl2, 'this browser has no WebGL2 here');
     const stage = page.getByRole('region', { name: 'Cluster map' });
     await expect(stage).toHaveAttribute('data-scene3d', 'ready');
+    await landed(page);
     return stage;
   }
 
@@ -173,8 +174,7 @@ test.describe('3D scene loader @dashboard', () => {
     page,
   }) => {
     const stage = await slowScene(page, 'no-preference');
-    // Focus in the terminal skips the boot, and the describe glides the camera: motion to measure.
-    await run(page, 'kubectl describe pod asktrace');
+    // The sea moves: motion to measure. (No command here: its own announcement would replace the notice's.)
     await expect(stage).toHaveAttribute('data-renderer', 'svg');
     await expect(stage.locator('[data-cluster-map="wide"]')).toBeVisible();
     const notice = stage.locator('[data-scene-notice]');
@@ -535,7 +535,6 @@ test.describe('3D scene loader @dashboard', () => {
    * that took over 5 s (#335). The page's own 6 s limit has a test of its own.
    */
   const LOAD_MS = 15_000;
-  /** Opens the dashboard at `viewport` and waits for the scene; skips where WebGL2 isn't available. */
   /**
    * Pauses the installed clock just ahead of the page's time. A slow runner can pass that time before the
    * pause lands ("Cannot fast-forward to the past"), so each try reads the time again.
@@ -546,6 +545,10 @@ test.describe('3D scene loader @dashboard', () => {
     }).toPass({ intervals: [0] });
   }
 
+  /**
+   * Opens the dashboard at `viewport` and waits for the scene, after the arrival where there is one; skips where WebGL2
+   * isn't available.
+   */
   async function drawn(page: Page, viewport = { width: 1280, height: 800 }, path = './') {
     await page.setViewportSize(viewport);
     await page.goto(path);
@@ -553,31 +556,7 @@ test.describe('3D scene loader @dashboard', () => {
     test.skip(!webgl2, 'this browser has no WebGL2 here');
     const stage = page.getByRole('region', { name: 'Cluster map' });
     await expect(stage).toHaveAttribute('data-scene3d', 'ready', { timeout: LOAD_MS });
-    return stage;
-  }
-
-  /**
-   * `drawn` on a clock that stands still from the first script on: only this steps it, a frame at a
-   * time, until the scene has drawn. Whatever runs on the clock (the boot's watch) has then barely
-   * started, however long a slow runner took to draw, and no pause has to race a busy page.
-   */
-  async function drawnOnPausedClock(page: Page, viewport = { width: 1280, height: 800 }) {
-    await page.clock.install({ time: 0 });
-    await page.clock.pauseAt(1000);
-    await page.setViewportSize(viewport);
-    await page.goto('./');
-    const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
-    test.skip(!webgl2, 'this browser has no WebGL2 here');
-    const stage = page.getByRole('region', { name: 'Cluster map' });
-    await expect
-      .poll(
-        async () => {
-          await page.clock.runFor(16);
-          return stage.getAttribute('data-scene3d');
-        },
-        { intervals: [0], timeout: LOAD_MS },
-      )
-      .toBe('ready');
+    await landed(page);
     return stage;
   }
 
@@ -686,7 +665,7 @@ test.describe('3D scene loader @dashboard', () => {
   };
   /** Checked often, for longer than two heartbeats take (one every 6.5 s), or every check could land on one. */
   const OFTEN = { intervals: [50], timeout: 15_000 };
-  /** Waits until the scene is inside `slug`: from a page still booting that takes 13 to 22 frames on any computer. */
+  /** Waits until the scene is inside `slug`: from a page that just drew that takes 13 to 22 frames on any computer. */
   const inRoom = (page: Page, slug: string) =>
     drawnUntil(page, `stepping into ${slug}`, { ms: 5000, frames: 40, room: slug });
   /** Goes home by keyboard at any size: on a phone the first Esc closes the details, which keeps the selection. */
@@ -706,12 +685,14 @@ test.describe('3D scene loader @dashboard', () => {
       page,
     }) => {
       await page.emulateMedia({ reducedMotion });
-      // What a click on a pod would hit, from the swap on and for the next frames.
+      // What a click on a pod would hit, from the swap on (with motion, from the arrival's end) and for the next frames.
       await page.addInitScript(() => {
         const hits: (string | undefined)[] = [];
         Object.assign(window, { hitsAfterSwap: hits });
         const sample = () => {
-          const swapped = document.querySelector('[data-renderer="webgl"]') !== null;
+          const swapped =
+            document.querySelector('[data-renderer="webgl"]') !== null &&
+            !document.documentElement.hasAttribute('data-arrival');
           const pod = swapped ? window.__scene3d?.screen?.('pod:asktrace') : undefined;
           if (!pod || hits.length >= 10) return;
           const hit = document.elementFromPoint(pod.x, pod.y);
@@ -720,7 +701,7 @@ test.describe('3D scene loader @dashboard', () => {
         };
         new MutationObserver(sample).observe(document, {
           attributes: true,
-          attributeFilter: ['data-renderer'],
+          attributeFilter: ['data-renderer', 'data-arrival'],
           subtree: true,
         });
       });
@@ -1087,10 +1068,7 @@ test.describe('3D scene loader @dashboard', () => {
       page,
     }) => {
       await page.emulateMedia({ reducedMotion: 'no-preference' });
-      // The boot comes first, and its Skip button has this corner until it ends.
       const stage = await drawn(page, viewport);
-      const skip = page.getByRole('button', { name: 'Skip boot' });
-      if (await skip.isVisible()) await skip.press('Enter', { timeout: 5000 }).catch(() => undefined);
       const pause = stage.getByRole('button', { name: 'Pause motion' });
       const resume = stage.getByRole('button', { name: 'Resume motion' });
       await expect(pause).toBeVisible({ timeout: 15_000 });
@@ -1172,6 +1150,7 @@ test.describe('3D scene loader @dashboard', () => {
 
   test('drops the packets in flight when reduced motion turns on', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await arrivedBefore(page);
     await page.clock.install();
     await drawn(page);
     // Both packets fly together for only about a second, so time stops: they can't land by themselves.
@@ -1662,9 +1641,9 @@ test.describe('3D scene loader @dashboard', () => {
 
   test.describe('harbor cursors (#333)', () => {
     /** The drawing that shows, or the normal cursor. */
-    const cursorOf = (page: Page) =>
-      page.locator('[data-scene3d] canvas').evaluate((canvas) => {
-        const { cursor } = getComputedStyle(canvas);
+    const cursorOf = (page: Page, of = page.locator('[data-scene3d] canvas')) =>
+      of.evaluate((element) => {
+        const { cursor } = getComputedStyle(element);
         return /\/(\w+)\.[^/]*\.svg/.exec(cursor)?.[1] ?? cursor;
       });
     /** Open water, at least 40px from anything a click picks or a button. */
@@ -1725,9 +1704,16 @@ test.describe('3D scene loader @dashboard', () => {
       await drawing();
       await page.mouse.up();
       await expect.poll(() => cursorOf(page)).not.toBe('rope');
-      // The buttons over the harbor keep theirs.
-      const helm = page.getByRole('button', { name: 'Take the helm' });
-      expect(await helm.evaluate((button) => getComputedStyle(button).cursor)).toBe('pointer');
+      // The buttons over the harbor say what they do (#338).
+      const button = (name: string) => page.getByRole('button', { name, exact: true });
+      expect(await cursorOf(page, button('Take the helm'))).toBe('cap');
+      await button('Take the helm').click();
+      expect(await cursorOf(page, button('Leave the helm'))).toBe('anchor');
+      expect(await cursorOf(page, page.getByRole('button', { name: 'Boost' }))).toBe('steam');
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      expect(await cursorOf(page, button('Pause motion'))).toBe('anchor');
+      await button('Pause motion').click();
+      expect(await cursorOf(page, button('Resume motion'))).toBe('steam');
     });
 
     test('shows the spyglass while looking around at the helm', async ({ page }) => {
@@ -2699,202 +2685,6 @@ test.describe('3D scene loader @dashboard', () => {
       await page.getByRole('button', { name: 'Leave pod/asktrace' }).click();
       await expect.poll(() => roomOf(page)).toBeUndefined();
       await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
-    });
-  });
-
-  test.describe('the boot', () => {
-    const log = (page: Page) => page.getByRole('log', { name: 'Terminal output' });
-    const skip = (page: Page) => page.getByRole('button', { name: 'Skip boot' });
-    const closing = (page: Page) =>
-      page
-        .locator('[role="log"][aria-label="Terminal output"]')
-        .getByText('Kubernetes control plane is running', { exact: true });
-    const bootTime = (page: Page) => page.evaluate(() => window.__scene3d?.boot?.() ?? -1);
-    /** The names in the watch's lines, oldest first. */
-    const watched = async (page: Page) =>
-      (await log(page).innerText())
-        .split('\n')
-        .map((line) => /^(control-plane|node\/\S+|pods|cluster sohan-cluster)\s/.exec(line)?.[1])
-        .filter((name) => name !== undefined);
-
-    test.beforeEach(async ({ page }) => {
-      await page.emulateMedia({ reducedMotion: 'no-preference' });
-    });
-
-    test('rises while the terminal watches the nodes, then prints cluster-info', async ({ page }) => {
-      // On a paused clock: a slow runner can draw the first frame after the watch already ended.
-      await drawnOnPausedClock(page);
-      await unfold(page, 'terminal');
-      await expect(echo(page, 'kubectl get nodes --watch')).toBeVisible();
-      await expect(skip(page)).toBeVisible();
-      expect(await bootTime(page)).toBeLessThan(4);
-      expect(await packetsOf(page)).toMatchObject({ heartbeats: 0 });
-      // Above the terminal, on the row of Show details and to its left.
-      const button = await skip(page).boundingBox();
-      const show = await page.getByRole('button', { name: 'Show details', exact: true }).boundingBox();
-      const dock = await page.locator('[data-dock]').boundingBox();
-      if (!button || !show || !dock) throw new Error('no box');
-      expect(show.x - (button.x + button.width)).toBeCloseTo(8, 0);
-      expect(button.y).toBeCloseTo(show.y, 0);
-      expect(dock.y - (button.y + button.height)).toBeCloseTo(12, 0);
-      await page.clock.resume();
-      // The page's first entry is a cluster-info too; the boot's is the last.
-      // The rest of the watch runs in real time, slower in software WebGL.
-      await expect(echo(page, 'kubectl cluster-info').last()).toBeVisible({ timeout: 10_000 });
-      await expect(closing(page)).toBeAttached();
-      await expect(
-        log(page).getByText('Try a chip below, or double-click a pod to step inside it'),
-      ).toBeVisible();
-      await expect(skip(page)).toHaveCount(0);
-      await expect.poll(() => bootTime(page)).toBe(4);
-      await still(page);
-      await expect.poll(async () => (await packetsOf(page)).heartbeats, OFTEN).toBeGreaterThan(0);
-    });
-
-    test('adds one watch line every 400ms, keeping the last five', async ({ page }) => {
-      // The scene fills the window, and this test draws many frames in software: a small one keeps it quick.
-      await drawnOnPausedClock(page, { width: 900, height: 600 });
-      await unfold(page, 'terminal');
-      await expect(echo(page, 'kubectl get nodes --watch')).toBeVisible();
-      // Time moves in 50ms steps, and each new line's arrival is noted (the terminal draws on the clock
-      // too, a little after each tick). Only these steps move time, so the scene's frames (drawn in
-      // software on CI) stay few enough for the test's time limit.
-      const arrivals: { at: number; names: string[] }[] = [];
-      let shown = await watched(page);
-      for (let at = 0; at <= 2000; at += 50) {
-        // Like a computer that wakes up: each timer runs once, so the scene draws one frame a step, not three.
-        await page.clock.fastForward(50);
-        // React renders in a real-time task (a MessageChannel the fake clock leaves alone): let the one it
-        // queued run first, or a loaded runner reads the log before the new line and notes it a step late.
-        await page.evaluate(
-          () =>
-            new Promise<void>((resolve) => {
-              const channel = new MessageChannel();
-              channel.port1.onmessage = () => {
-                resolve();
-              };
-              channel.port2.postMessage(undefined);
-            }),
-        );
-        const names = await watched(page);
-        if (names.join() !== shown.join()) arrivals.push({ at, names });
-        shown = names;
-      }
-      test.skip(arrivals.length < 3, 'the watch ended before the scene drew');
-      // The first arrival may be a line that came before the pause; from the second on, one every 400ms.
-      // (A line that grows the watch draws a little later than one that slides it, so single gaps vary.)
-      const [, second] = arrivals;
-      const lastArrival = arrivals.at(-1);
-      if (!second || !lastArrival) throw new Error('no arrivals');
-      const gap = (lastArrival.at - second.at) / (arrivals.length - 2);
-      expect(Math.abs(gap - 400)).toBeLessThanOrEqual(60);
-      // Each arrival adds one line and keeps the last five, until the closing lines take the watch's place.
-      for (const [i, { names }] of arrivals.entries()) {
-        const previous = arrivals[i - 1]?.names ?? [];
-        expect(names.length).toBeLessThanOrEqual(5);
-        if (previous.length > 0 && names.length > 0) expect(names.at(-2)).toBe(previous.at(-1));
-      }
-      // The rest of the watch, then the closing lines take its place. In real time: stepping 3 s of fake
-      // time at once draws every frame back to back, which in software WebGL ran past the test's limit.
-      await page.clock.resume();
-      await expect(closing(page)).toBeAttached({ timeout: 15_000 });
-    });
-
-    test('skips with the Skip boot button, and keyboard focus moves to the object list', async ({ page }) => {
-      await drawn(page);
-      await skip(page).focus();
-      await page.keyboard.press('Enter');
-      await expect(skip(page)).toHaveCount(0);
-      await expect(closing(page)).toBeAttached();
-      // The scene finishes rising on its next frame, which on a slow runner comes after the closing lines.
-      await expect.poll(() => bootTime(page)).toBe(4);
-      await expect(
-        page.getByRole('toolbar', { name: 'Scene objects' }).getByRole('button').first(),
-      ).toBeFocused();
-      await expectNoSeriousA11yViolations(page);
-    });
-
-    test('skips with a mouse click on Skip boot, leaving the object list closed', async ({ page }) => {
-      // Time stands still for the click: on a slow runner the boot could end mid-click and take the button.
-      await drawnOnPausedClock(page);
-      await skip(page).click();
-      await page.clock.resume();
-      await expect(closing(page)).toBeAttached();
-      const list = page.getByRole('toolbar', { name: 'Scene objects' });
-      expect(await list.evaluate((el) => el.contains(document.activeElement))).toBe(false);
-      expect((await sceneState(page))?.focused).toBeUndefined();
-    });
-
-    test('skips with a press on the scene', async ({ page }) => {
-      const stage = await drawn(page);
-      const box = await stage.locator('[data-scene3d] canvas').boundingBox();
-      if (!box) throw new Error('no canvas');
-      await page.mouse.move(box.x + 20, box.y + box.height / 2);
-      await page.mouse.down();
-      await page.mouse.up();
-      await expect(skip(page)).toHaveCount(0);
-      await expect(closing(page)).toBeAttached();
-      await expect.poll(() => bootTime(page)).toBe(4);
-    });
-
-    test('skips when a command runs, which shows instead of the closing lines', async ({ page }) => {
-      // Time stands still while it types: on a slow runner the boot could end by itself before Enter.
-      await drawnOnPausedClock(page);
-      await expect(skip(page)).toBeVisible();
-      await run(page, 'kubectl get nodes');
-      await page.clock.resume();
-      await expect(skip(page)).toHaveCount(0);
-      await expect(echo(page, 'kubectl get nodes')).toBeVisible();
-      await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 3000)));
-      await expect(closing(page)).toHaveCount(0);
-      await expect(echo(page, 'kubectl get nodes --watch')).toHaveCount(1);
-    });
-
-    test('runs once a session: a reload shows the page at once', async ({ page }) => {
-      await drawn(page);
-      await expect(echo(page, 'kubectl get nodes --watch')).toBeAttached();
-      await page.reload();
-      await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute(
-        'data-scene3d',
-        'ready',
-      );
-      await expect(skip(page)).toHaveCount(0);
-      await expect(echo(page, 'kubectl get nodes --watch')).toHaveCount(0);
-      expect(await bootTime(page)).toBe(4);
-    });
-
-    test('does not boot under reduced motion', async ({ page }) => {
-      await page.emulateMedia({ reducedMotion: 'reduce' });
-      await drawn(page);
-      await expect(skip(page)).toHaveCount(0);
-      await expect(echo(page, 'kubectl get nodes --watch')).toHaveCount(0);
-      expect(await bootTime(page)).toBe(4);
-    });
-
-    test('does not boot with a ?run= link', async ({ page }) => {
-      await drawn(page, undefined, './?run=kubectl+get+pods');
-      await expect(echo(page, 'kubectl get pods')).toBeAttached();
-      await expect(skip(page)).toHaveCount(0);
-      await expect(echo(page, 'kubectl get nodes --watch')).toHaveCount(0);
-      expect(await bootTime(page)).toBe(4);
-    });
-
-    test('rises on a phone with no watch lines, and a tap skips it', async ({ page }) => {
-      await drawn(page, { width: 390, height: 844 });
-      await expect(skip(page)).toBeVisible();
-      expect((await skip(page).boundingBox())?.height).toBeGreaterThanOrEqual(36);
-      expect(await bootTime(page)).toBeLessThan(4);
-      await expect(echo(page, 'kubectl get nodes --watch')).toHaveCount(0);
-      await expect(details(page)).toBeHidden();
-      await expectNoHorizontalOverflow(page);
-      const box = await page.locator('[data-scene3d] canvas').boundingBox();
-      if (!box) throw new Error('no canvas');
-      // On the ground at the left edge, clear of every object.
-      await page.mouse.click(box.x + 8, box.y + box.height / 2);
-      await expect(skip(page)).toHaveCount(0);
-      await expect.poll(() => bootTime(page)).toBe(4);
-      // Only the page's own first entry: the boot prints nothing on a phone.
-      await expect(echo(page, 'kubectl cluster-info')).toHaveCount(1);
     });
   });
 

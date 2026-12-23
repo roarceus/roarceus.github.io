@@ -212,6 +212,7 @@ export function ContactManifest({ email }: Props) {
           type="submit"
           // Not `disabled`, which would drop keyboard focus; onSubmit ignores a second press.
           aria-disabled={sending || undefined}
+          data-cursor={sending ? 'glass' : 'bottle'}
           className={`${button('primary', 'concept')} mt-2.5 self-start py-1.75 font-mono! aria-disabled:opacity-70`}
         >
           {sending ? 'Applying...' : 'kubectl apply'}
@@ -222,7 +223,13 @@ export function ContactManifest({ email }: Props) {
           which would clip its focus ring; the padding makes it 44px tall on phones. */}
       <p className="mt-2.5 font-sans leading-normal text-text-muted">
         {CONTACT_NOTICE}{' '}
-        <a href={url('privacy/')} target="_blank" rel="noopener" className={`link phone:py-4 ${focusRing}`}>
+        <a
+          href={url('privacy/')}
+          target="_blank"
+          rel="noopener"
+          data-cursor="hook"
+          className={`link phone:py-4 ${focusRing}`}
+        >
           Privacy<span className="sr-only"> (opens in a new tab)</span>
         </a>
       </p>

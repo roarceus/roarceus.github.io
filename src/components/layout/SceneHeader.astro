@@ -14,7 +14,7 @@ import SiteNav from './SiteNav.astro';
 const { data: profile } = await getProfile();
 // The concept's crumb links: underlined in the soft accent, 24px tall, with a visible focus ring.
 const crumbLinks = [
-  '[&_button]:inline-flex [&_button]:min-h-6 [&_button]:cursor-pointer [&_button]:items-center',
+  '[&_button]:inline-flex [&_button]:min-h-6 [&_button]:items-center',
   '[&_button]:text-accent-soft [&_button]:underline [&_button]:underline-offset-3',
   '[&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2',
   '[&_button:focus-visible]:outline-accent-soft [&_b]:font-medium [&_b]:text-text',

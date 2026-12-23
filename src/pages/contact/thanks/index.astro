@@ -11,7 +11,11 @@ import { url } from '@/lib/utils/url';
       Message sent
     </h1>
     <p class="max-w-reading text-text-muted">Thanks for reaching out. I'll reply by email.</p>
-    <a href={url('plain/')} class="link inline-flex min-h-11 items-center self-start font-mono text-sm">
+    <a
+      href={url('plain/')}
+      data-cursor="astern"
+      class="link inline-flex min-h-11 items-center self-start font-mono text-sm"
+    >
       Back to the portfolio
     </a>
   </main>

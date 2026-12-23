@@ -1,9 +1,10 @@
+import { ARRIVAL } from '../../src/lib/scene/arrival';
 import { expect } from './fixtures';
 
 import type { Page } from '@playwright/test';
 
 /**
- * For the tests with motion that take up to 150 drawn frames from the boot on, the ship's, the cranes', and the pod
+ * For the tests with motion that take up to 150 drawn frames from the first one on, the ship's, the cranes', and the pod
  * room's among them: a slow runner draws three a second (#335). Each wait inside a test keeps its own, shorter limit.
  */
 export const LONG_MS = 90_000;
@@ -42,5 +43,26 @@ export async function drawnUntil(
   expect(done, what).toBe(true);
 }
 
-/** Waits until nothing moves but the sea and the gulls. The boot and a trip take up to 30 frames, a drag's end 100. */
+/** Waits until nothing moves but the sea and the gulls. A trip takes up to 30 frames, a drag's end 100. */
 export const still = (page: Page) => drawnUntil(page, 'coming to rest', { ms: 10_000, frames: 150 });
+
+/**
+ * Opens as for a visitor who already saw the arrival in this session. For a test that installs the clock before the
+ * page: the clock swaps the browser's frames for a timer, and on CI's software WebGL a whole flight drawn that way piles
+ * up, so the page answers seconds late (#312).
+ */
+export const arrivedBefore = (page: Page) =>
+  page.addInitScript((seen) => {
+    try {
+      sessionStorage.setItem(seen, '1');
+    } catch {
+      // No storage on this page, so no arrival either.
+    }
+  }, ARRIVAL.seen);
+
+/**
+ * Waits until the arrival is over (SPEC §9), which a test with motion gets on its first page: the harbor is there and
+ * takes clicks. The flight is timed in seconds, so it takes as long on any computer.
+ */
+export const landed = (page: Page) =>
+  expect(page.locator('html'), 'the arrival ends').not.toHaveAttribute('data-arrival', { timeout: 20_000 });

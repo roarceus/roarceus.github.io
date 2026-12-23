@@ -15,7 +15,7 @@ const motion = 'transition-colors duration-ui ease-out';
 // The concept's .btn: Inter 13px, regular weight.
 const BUTTON_BASE = [
   'inline-flex items-center justify-center gap-2 rounded-md font-sans text-[0.8125rem]',
-  'cursor-pointer whitespace-nowrap',
+  'whitespace-nowrap',
   focusRing,
   motion,
 ].join(' ');

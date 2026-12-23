@@ -6,7 +6,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import { url } from '@/lib/utils/url';
 
 const links = [
-  { label: 'Home', href: url() },
+  { label: 'Home', href: url(), cursor: 'astern' },
   { label: 'Plain view', href: url('plain/') },
   { label: 'Updates', href: url('updates/') },
 ];
@@ -29,7 +29,11 @@ const links = [
       <ul role="list" class="flex flex-wrap gap-x-6 font-mono text-sm">
         {links.map((link) => (
           <li>
-            <a href={link.href} class="link inline-flex min-h-11 min-w-11 items-center">
+            <a
+              href={link.href}
+              data-cursor={link.cursor}
+              class="link inline-flex min-h-11 min-w-11 items-center"
+            >
               {link.label}
             </a>
           </li>
