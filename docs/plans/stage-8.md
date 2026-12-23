@@ -841,6 +841,11 @@ the budgets and `check-budgets.mjs`, SPEC §7, `docs/content-guide.md`.
       A failed chunk leaves plain islands. Raw colors become `--scene-*` tokens.
 - [ ] **Step 7:** 3D e2e, contrast from screenshots, frame times against `main`, budgets, SPEC, `pnpm check`, the PR.
 
+**Learned from the mock:** a crane and its barge must be on the same side of an island. At radius 12 a past island's dock
+touched it, and 11 is right. The fog has to thin out with the camera's height, or the view from above is gray. The ship's
+berth must point at the sunset, or the arrival swings around. A container's turn on a crane goes the short way, relative to
+its place.
+
 #### Task 10e: The booth (#344)
 
 **Files:** create `scene3d/booth.ts` and `scene3d/BoothCard.tsx` (lazy chunks), `src/content/booth.yaml` with its schema,
@@ -862,6 +867,10 @@ the budgets and `check-budgets.mjs`, SPEC §7, `docs/content-guide.md`.
 - [ ] **Step 5: draw it** as the mock, with my words in place of the placeholders. Every plank and button names its harbor
       cursor (`cursors.test.ts`).
 - [ ] **Step 6:** axe on every card at desk and phone sizes, budgets, SPEC, `pnpm check`, the PR.
+
+**Learned from the mock:** the helm's camera only ever comes closer, so from the booth it must be told to back out. `newTab`
+takes the address: spread without a call it does nothing, and TypeScript doesn't say so. The awning's shadow makes a face
+far too dark, so I'm lit by a share of my own colors, not by one more light. An open terminal covers a tall card, so it folds.
 
 #### Task 10b: The animals (#340)
 
