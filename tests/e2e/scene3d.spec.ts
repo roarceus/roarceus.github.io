@@ -14,6 +14,8 @@ import {
   landed,
   LOAD_MS,
   LONG_MS,
+  screenOf,
+  spotOf,
   still,
 } from '../support/scene';
 
@@ -571,47 +573,6 @@ test.describe('3D scene loader @dashboard', () => {
     return stage;
   }
 
-  const screenOf = async (page: Page, key: string) => {
-    const point = await page.evaluate((k) => window.__scene3d?.screen?.(k), key);
-    if (!point) throw new Error(`${key} is not in the scene`);
-    return point;
-  };
-  /**
-   * The spot nearest where `key` is drawn that a click picks it at, with nothing over the scene there (a phone's
-   * window): a part's middle can be behind a flag. The points `margin` around it pick it too, so a picture that
-   * slides a little as a card settles still has it under the pointer.
-   */
-  const spotOf = async (page: Page, key: string, margin = 6) => {
-    const middle = await screenOf(page, key);
-    const spot = await page.evaluate(
-      ({ x, y, want, margin: m }) => {
-        const picks = (px: number, py: number) =>
-          document.elementFromPoint(px, py)?.tagName === 'CANVAS' &&
-          window.__scene3d?.pick?.(px, py) === want;
-        // Nearest first, and the first that picks is the answer: each point is a raycast, and CI's software
-        // renderer took the whole grid past 30 s for the eleven keys of a test (#309).
-        const offsets: [number, number][] = [];
-        for (let dx = -200; dx <= 200; dx += 4)
-          for (let dy = -200; dy <= 200; dy += 4) offsets.push([dx, dy]);
-        offsets.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
-        const around = [
-          [0, 0],
-          [-m, 0],
-          [m, 0],
-          [0, -m],
-          [0, m],
-        ];
-        for (const [dx, dy] of offsets) {
-          const [px, py] = [x + dx, y + dy];
-          if (around.every(([ax = 0, ay = 0]) => picks(px + ax, py + ay))) return { x: px, y: py };
-        }
-        return undefined;
-      },
-      { ...middle, want: key, margin },
-    );
-    if (!spot) throw new Error(`nowhere picks ${key}`);
-    return spot;
-  };
   /**
    * Where a pod shows, from its island: at home the islands are far off, and one container can stand in front of another
    * (#343). Goes there by a tap on the island, and closes the details as a visitor on a phone would.
@@ -1341,10 +1302,12 @@ test.describe('3D scene loader @dashboard', () => {
   test('brings a dragged camera home from the About chip, with nothing selected', async ({ page }) => {
     const stage = await drawn(page);
     const about = page.getByRole('navigation', { name: 'Commands' }).getByRole('link', { name: /^About/ });
-    const start = (await cameraOf(page)).distance;
-    // The first press opens the details, and the home view stands further back to fit beside them.
+    // The first press opens the details: the lighthouse still fits beside them, so only the picture slides (#343).
+    const TOWER = 'component:kube-apiserver-control-plane';
+    const before = await screenOf(page, TOWER);
     await about.click();
-    await expect.poll(async () => (await cameraOf(page)).distance).toBeGreaterThan(start);
+    await expect.poll(async () => (await screenOf(page, TOWER)).x).toBeLessThan(before.x - 50);
+    await still(page);
     const home = await cameraOf(page);
     const box = await stage.locator('[data-scene3d] canvas').boundingBox();
     if (!box) throw new Error('no canvas');
@@ -1833,7 +1796,8 @@ test.describe('3D scene loader @dashboard', () => {
     const steering = (page: Page) => page.evaluate(() => window.__scene3d?.steering?.());
     const takeHelm = async (page: Page) => {
       await button(page, 'Take the helm').click();
-      await expect(button(page, 'Leave the helm')).toBeVisible();
+      // The searchlight changes every shader: software drawing compiles 40 of them on the page's own thread.
+      await expect(button(page, 'Leave the helm')).toBeVisible(FRAMED);
     };
     /** Holds a key until `done`, however few frames the browser draws. */
     const holdKey = async (page: Page, key: string, done: () => Promise<unknown>) => {

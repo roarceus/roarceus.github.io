@@ -272,8 +272,8 @@ export function startPicking(
   const active = new Set<number>();
   let down: { id: number; x: number; y: number } | undefined;
   let hovered: string | undefined;
-  /** The last click on the scene. */
-  let picked: { spot: Point; when: number } | undefined;
+  /** The last click on the scene, and whether a button went down again after it. */
+  let picked: { spot: Point; when: number; again: boolean } | undefined;
   /** Where any button went down, for the cursor; it drags once it's moved further than a click may. */
   let press: { x: number; y: number; left: boolean; drags: boolean } | undefined;
   const keyAt = ({ clientX, clientY }: PointerLike): string | undefined =>
@@ -318,16 +318,20 @@ export function startPicking(
     if (pointer.button !== 0) return;
     if (Math.hypot(pointer.clientX - start.x, pointer.clientY - start.y) > CLICK_SLOP) return;
     const [spot, when] = [{ x: pointer.clientX, y: pointer.clientY }, pointer.timeStamp ?? performance.now()];
-    picked = { spot, when };
+    picked = { spot, when, again: false };
     onPick(keyAt(pointer), spot, when, pointer.detail ?? 0);
   };
   /**
    * The first click of a double click can open the details right under the pointer, and the second one then lands on
-   * them: it's still the scene's, and presses nothing there (#343).
+   * them: it's still the scene's, and presses nothing there (#343). The first press's own click comes after its release,
+   * so only one that was pressed since counts.
    */
+  const onPress = () => {
+    if (picked) picked.again = true;
+  };
   const onClick = (event: Event) => {
     const { clientX: x, clientY: y, timeStamp, target } = event as MouseEvent;
-    if (!picked || target === surface || timeStamp - picked.when >= DOUBLE_MS) return;
+    if (!picked?.again || target === surface || timeStamp - picked.when >= DOUBLE_MS) return;
     if (Math.hypot(x - picked.spot.x, y - picked.spot.y) > CLICK_SLOP) return;
     picked = undefined;
     event.preventDefault();
@@ -366,8 +370,10 @@ export function startPicking(
   surface.addEventListener('pointerleave', onLeave);
   surface.addEventListener('pointercancel', onCancel);
   surface.addEventListener('touchend', cancelClick);
+  document.addEventListener('pointerdown', onPress, true);
   document.addEventListener('click', onClick, true);
   const stop = () => {
+    document.removeEventListener('pointerdown', onPress, true);
     document.removeEventListener('click', onClick, true);
     surface.removeEventListener('touchend', cancelClick);
     surface.removeEventListener('pointercancel', onCancel);

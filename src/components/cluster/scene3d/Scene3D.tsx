@@ -1328,9 +1328,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       // A rebuilt scene (a turned phone) finds the ship where it belongs.
       steer(true);
       rebuilding = false;
-      // The first view is the home view. On phones the window may be open over what's selected (a link to it,
-      // or a turned phone), so the camera goes there.
-      if (phone && $selection.get()) follow($selection.get());
+      // The first view is the home view, which most islands are out of (#343): with something selected already (a link
+      // to it, or a turned phone), the camera goes there.
+      if ($selection.get()) follow($selection.get());
       // A scene rebuilt inside a pod (a turned phone, a restored context) opens its room at once.
       const already = $insidePod.get();
       if (already !== undefined) enter(already, true);

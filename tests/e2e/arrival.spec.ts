@@ -138,10 +138,10 @@ test.describe('the arrival @dashboard', () => {
     await expect(page.getByRole('button', { name: 'Pause motion' })).toBeVisible();
     await expect(page.locator('[data-dock]')).toBeVisible();
     await expect.poll(() => page.evaluate(() => window.__scene3d?.gliding?.())).toBe(false);
-    const pod = await page.evaluate(() => window.__scene3d?.screen?.('pod:asktrace'));
-    if (!pod) throw new Error('asktrace is not in the scene');
+    const pod = await page.evaluate(() => window.__scene3d?.screen?.('pod:aws-iaas'));
+    if (!pod) throw new Error('aws-iaas is not in the scene');
     await page.mouse.click(pod.x, pod.y);
-    await expect.poll(() => page.evaluate(() => window.__scene3d?.state?.().selected)).toBe('pod:asktrace');
+    await expect.poll(() => page.evaluate(() => window.__scene3d?.state?.().selected)).toBe('pod:aws-iaas');
   });
 
   for (const viewport of [DESK, PHONE]) {
