@@ -1,14 +1,17 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
 import playwright from '../../playwright.config';
 
-/** The dashboard job's parts in ci.yml: the projects each runs (a trailing `*` matches), and its shard. */
+/** The dashboard job's parts in ci.yml: the files and projects each runs (a trailing `*` matches), and its shard. */
 const parts = [
-  ...readFileSync('.github/workflows/ci.yml', 'utf8').matchAll(/\{ part: ([\w-]+), .*?args: (.+?) \}/g),
-].map(([, part = '', args = '']) => ({
+  ...readFileSync('.github/workflows/ci.yml', 'utf8').matchAll(
+    /\{\s+part: ([\w-]+),[^{}]*?args: (.+?),?\s+\}/g,
+  ),
+].map(([line, part = '', args = '']) => ({
   part,
+  files: new RegExp(/files: '?(.+?)'?,/.exec(line)?.[1] ?? 'tests/e2e'),
   projects: [...args.matchAll(/--project=(\S+)/g)].map(([, name = '']) => name),
   shard: /--shard=(\d)\/(\d)/.exec(args)?.slice(1).map(Number) ?? [1, 1],
 }));
@@ -26,11 +29,26 @@ describe('the e2e dashboard job', () => {
   });
 
   it.each((playwright.projects ?? []).map(({ name = '' }) => name))('runs all of %s, once', (project) => {
-    const shards = parts
-      .filter(({ projects }) => projects.some((pattern) => runs(pattern, project)))
-      .map(({ shard }) => shard);
-    const [of = 0] = shards.map(([, total = 0]) => total);
-    expect(shards).toEqual(Array.from({ length: of }, (_, i) => [i + 1, of]));
-    expect(of).toBeGreaterThan(0);
+    const specs = readdirSync('tests/e2e').filter((name) => name.endsWith('.spec.ts'));
+    expect(specs.length).toBeGreaterThan(10);
+    for (const spec of specs) {
+      const running = parts.filter(
+        ({ files, projects }) =>
+          files.test(`tests/e2e/${spec}`) && projects.some((pattern) => runs(pattern, project)),
+      );
+      // Shards cut up one list of tests, so they must have the same one.
+      expect(new Set(running.map(({ files }) => files.source)).size, spec).toBe(1);
+      const shards = running.map(({ shard }) => shard);
+      const [of = 0] = shards.map(([, total = 0]) => total);
+      expect(shards, spec).toEqual(Array.from({ length: of }, (_, i) => [i + 1, of]));
+    }
+  });
+
+  it('runs the slow 3D tests in two parts of their own at 1280 in Chromium (#339)', () => {
+    const three = parts.filter(
+      ({ files, projects }) => projects.includes('chromium-1280') && files.test('tests/e2e/scene3d.spec.ts'),
+    );
+    expect(three).toHaveLength(2);
+    for (const { files } of three) expect(files.test('tests/e2e/game.spec.ts')).toBe(false);
   });
 });
