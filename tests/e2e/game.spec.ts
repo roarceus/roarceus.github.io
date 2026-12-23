@@ -7,7 +7,7 @@ import {
   unfold,
 } from '../support/checks';
 import { expect, test } from '../support/fixtures';
-import { arrivedBefore, FRAMED, LONG_MS, still } from '../support/scene';
+import { arrivedBefore, FRAMED, LOAD_MS, LONG_MS, still } from '../support/scene';
 
 import type { Page } from '@playwright/test';
 
@@ -310,7 +310,9 @@ test.describe('delete pod in 3D @dashboard', () => {
     await page.goto('./');
     const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
     test.skip(!webgl2, 'this browser has no WebGL2 here');
-    await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready');
+    await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready', {
+      timeout: LOAD_MS,
+    });
     await expectHydrated(page);
     const sent = async () => (await page.evaluate(() => window.__scene3d?.packets?.()))?.sent ?? -1;
     const before = await sent();
@@ -1201,7 +1203,9 @@ test.describe('scale in 3D @dashboard', () => {
     await page.goto('./?run=kubectl%20describe%20pod%20asktrace');
     const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
     test.skip(!webgl2, 'this browser has no WebGL2 here');
-    await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready');
+    await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready', {
+      timeout: LOAD_MS,
+    });
     await expectHydrated(page);
     await expect(
       page.getByRole('region', { name: 'Details' }).getByText('describe pod/asktrace'),
@@ -1318,7 +1322,9 @@ test.describe('cranes in 3D @dashboard (#308)', () => {
     await page.goto('./?run=kubectl%20describe%20pod%20asktrace');
     const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
     test.skip(!webgl2, 'this browser has no WebGL2 here');
-    await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready');
+    await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready', {
+      timeout: LOAD_MS,
+    });
     await expectHydrated(page);
     // Typed too, so the terminal is open and the camera stands where the delete will find it.
     await type(page, 'kubectl describe pod asktrace');
@@ -1420,7 +1426,9 @@ test.describe('pending pods in 3D @dashboard', () => {
     await page.goto('./?run=kubectl%20describe%20pod%20asktrace');
     const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
     test.skip(!webgl2, 'this browser has no WebGL2 here');
-    await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready');
+    await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready', {
+      timeout: LOAD_MS,
+    });
     await expectHydrated(page);
     await setGame(page, FULL);
     const listed = (slug: string) =>
@@ -1531,7 +1539,7 @@ test.describe('the right side of the harbor @dashboard', () => {
         );
         test.skip(!webgl2, 'this browser has no WebGL2 here');
         const stage = page.getByRole('region', { name: 'Cluster map' });
-        await expect(stage).toHaveAttribute('data-scene3d', 'ready');
+        await expect(stage).toHaveAttribute('data-scene3d', 'ready', { timeout: LOAD_MS });
         await expectHydrated(page);
         for (const name of ['mastercontrol', 'capgemini'])
           await expect(page.locator(`[data-label="node:${name}"]`)).toBeVisible();
@@ -1994,7 +2002,9 @@ test.describe('namespaces and deployments @dashboard', () => {
     await page.goto('./');
     const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
     test.skip(!webgl2, 'this browser has no WebGL2 here');
-    await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready');
+    await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready', {
+      timeout: LOAD_MS,
+    });
     await expectHydrated(page);
     await expect(headerCrumbs(page)).toBeHidden();
     await type(page, 'kubectl describe node northeastern');

@@ -127,12 +127,12 @@
   --scene-component-selected: #ff8a4c;
   --scene-gold: #ebcb6d;
   --scene-gold-glow: #2a1e00;
-  /* The lighthouse island (#309): cream and teal, never red, which means a failing pod (design §2). */
+  /* The lighthouse island (#309): cream and a dark brick, never the bright red of a failing pod (design §2). */
   --scene-lighthouse-rock: #76858a;
   --scene-lighthouse-rim: #c9c2b4;
   --scene-lighthouse-yard: #e6e0d4;
   --scene-lighthouse-cream: #f6efe4;
-  --scene-lighthouse-teal: #24708c;
+  --scene-lighthouse-brick: #93392f;
   --scene-lighthouse-iron: #1f3540;
   --scene-lighthouse-lamp: #fff0c8;
   --scene-beam: #ffd890;
@@ -227,6 +227,62 @@
   --scene-room-band: #3f9fd0;
   --scene-room-link: #bfd6dc;
   --scene-lock: #e6e0ff;
+
+  /* The bay around the harbor (#339, scene3d/bay-kit.ts). */
+  --scene-bay-sand: #a99274;
+  --scene-bay-cliff: #74655c;
+  --scene-bay-cliff-dark: #4a3f4a;
+  --scene-bay-grass: #3e7b62;
+  --scene-bay-grass-dark: #1d4448;
+  --scene-bay-hills-low: #28505b;
+  --scene-bay-hills-top: #34505c;
+  --scene-bay-ridge-low: #47585f;
+  --scene-bay-ridge-top: #6a5c62;
+  --scene-bay-pine: #256751;
+  --scene-bay-pine-top: #297055;
+  --scene-bay-wall: #cfc4b4;
+  --scene-bay-wall-dark: #a9aeb0;
+  --scene-bay-roof: #3c4a58;
+  --scene-bay-roof-red: #5d4748;
+  --scene-bay-window: #ffd38a;
+  --scene-bay-stone: #6d6a6c;
+  --scene-bay-stone-cold: #4b5560;
+  --scene-bay-stone-warm: #7b6a60;
+  --scene-bay-buoy: #e9b949;
+  --scene-bay-buoy-band: #f5efe2;
+  --scene-bay-lamp-port: #ff9d3c;
+  --scene-bay-lamp-starboard: #3fe08a;
+  --scene-bay-sun: #f0602c;
+  --scene-bay-flare: #ff5a2a;
+  --scene-bay-flare-near: #ff7038;
+  --scene-bay-sun-path: #ff8a4a;
+  --scene-bay-fog-warm: #e0a284;
+  --scene-bay-fog-dim: #a98f8c;
+  --scene-bay-fog: #86a3ab;
+  --scene-bay-star: #dfeef2;
+  --scene-bay-timber: #6b5140;
+  --scene-bay-timber-dark: #3d3230;
+  --scene-bay-timber-light: #7c5f49;
+  --scene-bay-sail: #b9aa94;
+  --scene-bay-lantern: #8ff0dc;
+  --scene-bay-cave: #5d555c;
+  --scene-bay-cave-green: #54645e;
+  --scene-bay-cave-dark: #534c53;
+  --scene-bay-cave-deep: #0a2430;
+  --scene-bay-cave-inside: #0f5a62;
+  --scene-bay-cave-glow: #3fd9c6;
+  --scene-bay-tent: #d99a55;
+  --scene-bay-tent-door: #4a3330;
+  --scene-bay-flame: #ffb347;
+  --scene-bay-fire: #ff9a3c;
+  --scene-bay-boat: #3f7f8a;
+  --scene-bay-boat-inside: #c8b08c;
+  --scene-bay-glass: #7fd6b4;
+  --scene-bay-glass-glow: #1c5a4a;
+  --scene-bay-cork: #a87b4f;
+  --scene-bay-paper: #f3e6c4;
+  --scene-bay-ribbon: #e0763f;
+  --scene-bay-bottle-glow: #bff5df;
 
   /* The container of the arrival (#312, lib/scene/cell.ts): dark is where its lamp does not reach. */
   --scene-cell-dark: #050b10;

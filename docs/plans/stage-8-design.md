@@ -30,7 +30,7 @@ From our talks on 2026-12-16:
    `Skip` and Esc end it. Repeat visits, `?run=` links, reduced motion, and the flat map go straight in. Nothing is
    ever slowed down to make it last. It replaces today's boot.
 3. **Color.** Orange is the visitor: the ship, the selection, the main button. Red, yellow, and green mean pod status
-   and nothing else, so the lighthouse is cream and teal.
+   and nothing else, so the lighthouse is cream and teal. (Since 2026-12-22 it's brick red: [bay design](stage-8-bay-design.md) §7.)
 4. **Plain view.** The same clean page in the harbor's colors, with one still picture of the harbor on top. No 3D.
 5. **Scale.** Seven containers stand on an island's ground, then five on a second level: 12 a node, today's limit. My
    own projects always stand on the ground. Extra replicas wait on that island's barge as `Pending`, oldest first.
@@ -153,7 +153,8 @@ until Task 13. The fallback to the flat map stays.
 ## 8. Out of scope
 
 A drivable ship, missions, sounds, weather or a day cycle, light theme, new content, Dependabot triage, TypeScript 7.
-Visual regression tests are decided in Stage 9.
+Visual regression tests are decided in Stage 9. The ship you steer (#329) and [the bay](stage-8-bay-design.md) came in
+later.
 
 ## 9. Tests
 

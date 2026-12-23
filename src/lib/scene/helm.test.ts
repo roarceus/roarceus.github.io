@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { bayOf } from './bay';
 import { aimed, courseOf, courseTo, createHelm, createWaters, dockNear, edgeOf, type Course } from './helm';
 import { createSailor, keepOut, sailPath, type Pose } from './sail';
 import { apart, boxes, HOME, hull, LAYOUTS, off, ports, spot, WITH_RAFT } from './test-harbor';
@@ -25,7 +26,7 @@ const outline = ({ at, heading }: Pose): Vec3[] => {
   });
 };
 /** What the hull touches: an island's sand, a past island's buoys, the lighthouse's rock, a pier, or a barge. */
-const touched = (layout: SceneLayout) => {
+const touched = (layout: SceneLayout, edged = true) => {
   const land = [
     ...layout.nodes.map(({ name, position, radius, cordoned }) => ({
       name,
@@ -45,7 +46,9 @@ const touched = (layout: SceneLayout) => {
         ({ name, ...box }) =>
           !without.includes(name) && points.some((point) => off({ name, ...box }, point) === 0),
       )?.name ??
-      (points.some(([x, , z]) => x < left || x > right || z < top || z > bottom) ? 'the edge' : undefined)
+      (edged && points.some(([x, , z]) => x < left || x > right || z < top || z > bottom)
+        ? 'the edge'
+        : undefined)
     );
   };
 };
@@ -379,6 +382,167 @@ describe.each([...LAYOUTS, ...WITH_RAFT])('steering at random, %s', (_, layout) 
             );
         }
         pose = left;
+      }
+      expect(wrong).toEqual([]);
+    },
+    30_000,
+  );
+});
+
+/** What the hull touches in the bay: anything of the harbor, a rock or a find, the shore, or the closed way out. */
+const touchedInBay = (layout: SceneLayout) => {
+  const bay = bayOf(layout);
+  const harbor = touched(layout, false);
+  return (pose: Pose, without: readonly string[] = []): string | undefined => {
+    const points = outline(pose);
+    const solid = bay.solids.findIndex(({ x, z, r }) => points.some((point) => apart(point, [x, 0, z]) < r));
+    if (solid >= 0) return `solid ${String(solid)}`;
+    if (points.some(([x, , z]) => bay.room(x, z) < -0.01)) return 'the shore';
+    return harbor(pose, without);
+  };
+};
+
+describe.each(LAYOUTS)('the bay, %s', (name, layout) => {
+  const bay = bayOf(layout);
+  const waters = createWaters(layout, up(layout), bay);
+  const touches = touchedInBay(layout);
+  const way = (from: Vec3, to: Vec3): Course => {
+    const far = apart(from, to);
+    return { x: (to[0] - from[0]) / far, z: (to[2] - from[2]) / far };
+  };
+  const heading = ({ x, z }: Course) => Math.atan2(-z, x);
+
+  it('stops short of every rock and find, at full boost and bow first', () => {
+    const wrong: string[] = [];
+    bay.solids.forEach(({ x, z, r }, i) => {
+      const angle = bay.angleOf(x, z);
+      const start = bay.at(angle, bay.farOf(x, z) - r - 16);
+      const course = way(start, [x, 0, z]);
+      const pose = { at: start, heading: heading(course) };
+      if (touches(pose)) return;
+      const helm = createHelm(waters, pose);
+      for (let frame = 0; frame < 150; frame++) {
+        helm.step(FRAME, course, true);
+        const thing = touches(helm.pose());
+        if (thing) wrong.push(`${String(i)} at frame ${String(frame)}: ${thing}`);
+      }
+    });
+    expect(wrong).toEqual([]);
+  });
+
+  it('gets out to the shore everywhere, and slides along it', () => {
+    for (let angle = -3; angle < 3.1; angle += 0.5) {
+      // Off the rocks, as near to this angle as there's room.
+      const start = [0, 0.06, -0.06, 0.12, -0.12]
+        .map((by) => bay.at(angle + by, bay.rim(angle + by) - 25))
+        .find((at) => bay.solids.every(({ x, z, r }) => apart(at, [x, 0, z]) > r + 25));
+      if (!start) continue;
+      const course = way([bay.middle[0], 0, bay.middle[1]], start);
+      const helm = createHelm(waters, { at: start, heading: heading(course) });
+      for (let i = 0; i < 180; i++) helm.step(FRAME, course);
+      expect(Math.min(...outline(helm.pose()).map(([x, , z]) => bay.room(x, z)))).toBeLessThan(1);
+      expect(touches(helm.pose())).toBeUndefined();
+      const { at } = helm.pose();
+      // Half along the shore, half at it.
+      const slanted = { x: (course.x - course.z) / Math.SQRT2, z: (course.z + course.x) / Math.SQRT2 };
+      for (let i = 0; i < 90; i++) helm.step(FRAME, slanted);
+      expect(apart(helm.pose().at, at), `at ${String(angle)}`).toBeGreaterThan(8);
+      expect(touches(helm.pose())).toBeUndefined();
+    }
+  });
+
+  it('works its way out of a tight spot it never sailed into, with more than one turn', () => {
+    // Between the wreck and the rocks beside it, where no single bow gets it clear (seed 29 of the runs below).
+    const [x, z] = name === 'wide' ? [191.84, -142.24] : [191.27, -122.67];
+    const from: Pose = { at: [x, 0, z], heading: name === 'wide' ? 8.12 : 8.09 };
+    expect(touches(from)).toBeUndefined();
+    const sailor = createSailor(layout);
+    sailor.put(from, createWaters(layout, () => new Set(), bay).pilot);
+    sailor.go('mumbai');
+    let last = from.at;
+    let most = 0;
+    for (let i = 0, moves = true; moves && i < 1500; i++) {
+      moves = sailor.step(FRAME, false);
+      expect(touches({ at: sailor.at(), heading: sailor.heading() })).toBeUndefined();
+      most = Math.max(most, apart(sailor.at(), last));
+      last = sailor.at();
+    }
+    expect(apart(last, spot(layout, 'mumbai'))).toBe(0);
+    expect(most).toBeLessThan(6);
+  });
+
+  it('plans a trip in parts, so no frame waits for all of it', () => {
+    const from: Pose = { at: bay.finds.bottle.near, heading: 1 };
+    const trip = waters.pilot(from, [{ at: layout.ship, heading: 0 }]);
+    expect(trip?.(FRAME)).toEqual({ pose: from, done: false });
+  });
+
+  it("does no more in the first trip's parts than a frame has time for", () => {
+    // Every look at the water asks the bay how much there is.
+    let looks = 0;
+    const room = (x: number, z: number) => {
+      looks++;
+      return bay.room(x, z);
+    };
+    const fresh = createWaters(layout, () => new Set(), { ...bay, room });
+    for (const { near } of Object.values(bay.finds)) {
+      const trip = fresh.pilot({ at: near, heading: 1 }, [{ at: layout.ship, heading: 0 }]);
+      let most = 0;
+      for (let i = 0; i < 400; i++) {
+        looks = 0;
+        const { pose } = trip?.(i * FRAME) ?? {};
+        most = Math.max(most, looks);
+        if (pose && apart(pose.at, near) > 1) break;
+      }
+      expect(most).toBeLessThan(8000);
+    }
+  });
+
+  // 29 slides 90 units along the shore into a spot no single bow gets it out of: a few moves do, not all the way back.
+  it.each([...new Set([...Array.from({ length: SEEDS }, (_seed, i) => i), 29])])(
+    'never touches anything out there, and sails home from anywhere (seed %i)',
+    (seed) => {
+      const next = random(seed * 104729 + 5);
+      const docks = ports(layout);
+      const wrong: string[] = [];
+      for (let run = 0; run < 24; run++) {
+        const angle = next() * 2 * Math.PI;
+        let pose: Pose = { at: bay.spot(angle, 0.55 + next() * 0.35), heading: next() * 6 };
+        if (touches(pose)) continue;
+        const helm = createHelm(waters, pose);
+        for (let leg = 0; leg < 4; leg++) {
+          const to = next() * 2 * Math.PI;
+          const time = next() * 3500;
+          const boost = next() < 0.5;
+          for (let at = 0; at < time; at += FRAME) {
+            helm.step(FRAME, { x: Math.cos(to), z: Math.sin(to) }, boost);
+            const thing = touches(helm.pose());
+            if (thing) wrong.push(`run ${String(run)}: steered into ${thing}`);
+          }
+        }
+        pose = helm.pose();
+        const port = docks[Math.floor(next() * docks.length)];
+        const sailor = createSailor(layout);
+        sailor.put(pose, waters.pilot);
+        sailor.go(port);
+        const said = new Set<string>();
+        let last = pose;
+        let frames = 0;
+        for (let moves = true; moves && frames < 1500; frames++) {
+          moves = sailor.step(FRAME, false);
+          const now = { at: sailor.at(), heading: sailor.heading() };
+          const thing = touches(now);
+          if (thing) said.add(`touches ${thing}`);
+          // The longest trip, 400 units in 3.6 s, does 5.6 a frame halfway.
+          if (apart(now.at, last.at) > 6) said.add('jumps');
+          if (turn(now.heading, last.heading) > 0.45) said.add('spins');
+          last = now;
+        }
+        if (apart(last.at, spot(layout, port))) said.add('ends elsewhere');
+        if (said.size)
+          wrong.push(
+            `run ${String(run)}, from ${pose.at.map((n) => n.toFixed(2)).join()} at ${pose.heading.toFixed(2)} to ${port ?? HOME}: ${[...said].join(', ')}`,
+          );
       }
       expect(wrong).toEqual([]);
     },

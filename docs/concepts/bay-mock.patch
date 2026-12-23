@@ -1,0 +1,1073 @@
+diff --git a/src/components/cluster/scene3d/Scene3D.tsx b/src/components/cluster/scene3d/Scene3D.tsx
+index 3efce9e3..acba9387 100644
+--- a/src/components/cluster/scene3d/Scene3D.tsx
++++ b/src/components/cluster/scene3d/Scene3D.tsx
+@@ -52,6 +52,8 @@ import {
+   setLens,
+   shiftView,
+ } from './camera';
++import { createWaters } from '@/lib/scene/helm';
++import { startDemo } from './demo';
+ import { DockPrompt } from './DockPrompt';
+ import { countsFrame, sharpness, watchFps } from './fps';
+ import { HelmButtons } from './HelmButtons';
+@@ -1245,6 +1247,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
+         boost: (on) => helm?.boost(on),
+         look: (at) => helm?.look(at),
+       };
++      startDemo({ objects, canvas, waters: () => createWaters(layout, () => new Set()), camera, controls, layout, toggle: () => helmRef.current?.toggle(), steering: () => helm !== undefined, wake: () => { loop.invalidate(); }, free: () => { stopGlide(); atHome = false; adrift = true; } });
+       setObjects(sceneObjects(shown));
+       setScene({ layout: shown, phone });
+       if (hook) {
+diff --git a/src/components/cluster/scene3d/build.ts b/src/components/cluster/scene3d/build.ts
+index 06419be8..603535d1 100644
+--- a/src/components/cluster/scene3d/build.ts
++++ b/src/components/cluster/scene3d/build.ts
+@@ -26,6 +26,7 @@ import { islandKit, type Island } from './islands';
+ import { buildLights } from './lights';
+ import { buildSea } from './sea';
+ import { buildShip, type Ship } from './ship';
++import { buildSurroundings, type Surroundings } from './surroundings';
+ import { createSweep } from './sweep';
+ 
+ import type { Crane } from './cranes';
+@@ -86,6 +87,7 @@ export interface SceneObjects {
+   barges: Map<string, Barge>;
+   /** The visitor's ship, which requests leave from (#310). */
+   ship: Ship;
++  bay: Surroundings;
+   /** The soft round glow, for a request's light. */
+   glow: Texture;
+   /** Points the camera must keep in view (platform corners, tops of things). */
+@@ -100,7 +102,9 @@ const SUN_INSIDE = new Vector3(-6, 14, 10).normalize();
+ /** The tallest thing the sun lights: the lighthouse, taller than the cranes. */
+ const TALL = Math.max(CRANE.jib + 0.6, PART_FOOT + PARTS['kube-apiserver'].height);
+ 
+-export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): SceneObjects {
++export function buildScene(layout: SceneLayout, tier: Tier, colors: Palette): SceneObjects {
++  const paint = { charcoal: '#2b333b', brick: '#93392f', orange: '#cf6a35' } as Record<string, string>;
++  const palette = { ...colors, lighthouseTeal: paint[new URLSearchParams(location.search).get('lighthouse') ?? ''] ?? colors.lighthouseTeal };
+   const owned = new Set<{ dispose: () => void }>();
+   const sweep = createSweep(palette.beam);
+   const own = <T extends { dispose: () => void }>(resource: T): T => {
+@@ -203,6 +207,9 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
+   cluster.add(containers.shaft, containers.smoke.group);
+   const ship = buildShip(layout, kit, containers.shape, palette, shadows, own);
+   cluster.add(ship.group, ship.wake, ship.smoke, buildLights(layout, kit.glow, palette, own));
++  const shores = new Group();
++  cluster.add(shores);
++  const bay = buildSurroundings(layout, palette, kit.glow, own, sea.heavens, shores, sea, ship.hull);
+   const pods = new Map<string, Mesh>();
+   const addPod = (pod: SceneLayout['pods'][number]) => {
+     const mesh = new Mesh(containers.shape, containers.material(pod.phase, pod.faded));
+@@ -269,6 +276,8 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
+       if (!cluster.visible) sweep.lamp.w = 0;
+       flags.ambient(seconds);
+       ship.ambient(seconds);
++      bay.step(seconds, ship.group.position, ship.heading());
++      sea.follow(ship.group.position.x, ship.group.position.z);
+     },
+     spinScheduler: lighthouse.spin,
+     rest: () => {
+@@ -276,6 +285,7 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
+       lighthouse.rest();
+     },
+     ship,
++    bay,
+     glow: kit.glow,
+     barges,
+     components,
+diff --git a/src/components/cluster/scene3d/camera.ts b/src/components/cluster/scene3d/camera.ts
+index 16662072..8e89bf65 100644
+--- a/src/components/cluster/scene3d/camera.ts
++++ b/src/components/cluster/scene3d/camera.ts
+@@ -137,7 +137,7 @@ const FOCUS_UPRIGHT = 53;
+ export const focusDistance = (kind: string, arrangement: Arrangement): number =>
+   arrangement === 'upright' ? FOCUS_UPRIGHT : (FOCUS[kind] ?? FOCUS_OBJECT);
+ /** How high over the water the camera behind the ship looks from (#329): steeper on an upright phone, to see past it. */
+-export const helmRise = (arrangement: Arrangement): number => (arrangement === 'upright' ? 0.75 : 0.5);
++export const helmRise = (arrangement: Arrangement): number => (arrangement === 'upright' ? 0.26 : 0.19);
+ /** The camera ends at least this share of the distance above the object. */
+ const LEAST_RISE = 0.35;
+ 
+diff --git a/src/components/cluster/scene3d/demo.ts b/src/components/cluster/scene3d/demo.ts
+new file mode 100644
+index 00000000..5fb2c5cc
+--- /dev/null
++++ b/src/components/cluster/scene3d/demo.ts
+@@ -0,0 +1,33 @@
++/* eslint-disable */
++// THROWAWAY DEMO: the panel that tours the surroundings.
++import { createWaters } from '@/lib/scene/helm';
++import { startLost } from './lost';
++let timer: ReturnType<typeof setInterval> | undefined;
++export function startDemo(d: any) {
++  document.querySelector('[data-bay-demo]')?.remove(); clearInterval(timer);
++  const { bay, ship } = d.objects; const { finds } = bay; const found = new Set<string>();
++  const panel = document.createElement('div'); panel.dataset.bayDemo = '';
++  Object.assign(panel.style, { position: 'fixed', left: '14px', top: '132px', zIndex: '60', font: '12px/1.35 system-ui', color: '#eef6f6', background: 'rgba(8,27,36,.88)', border: '1px solid #42636f', borderRadius: '10px', padding: '8px 10px', width: '158px' });
++  const title = (t: string) => { const p = document.createElement('div'); p.textContent = t; Object.assign(p.style, { opacity: '.75', margin: '5px 0 3px' }); panel.append(p); };
++  const button = (t: string, go: () => void, on = false) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.cursor = 'hook'; b.textContent = t; Object.assign(b.style, { display: 'inline-block', margin: '2px 3px 2px 0', padding: '4px 7px', borderRadius: '6px', border: `1px solid ${on ? '#ff8a4c' : '#42636f'}`, background: on ? '#4a2614' : '#12303a', color: 'inherit' }); b.onclick = () => { b.blur(); go(); }; panel.append(b); };
++  const head = document.createElement('button'); head.type = 'button'; head.textContent = 'Design demo (hide)'; Object.assign(head.style, { fontWeight: '600', background: 'none', border: '0', color: 'inherit', padding: '0' }); panel.append(head);
++  const rest = document.createElement('div'); const sail = (at: number[], look: number[]) => {
++    if (d.steering()) d.toggle(); d.free();
++    const heading = Math.atan2(-(look[2]! - at[2]!), look[0]! - at[0]!);
++    const [ax, az] = [look[0]! - at[0]!, look[2]! - at[2]!]; void ax; void az; ship.put({ at: [at[0], 0, at[2]], heading }, createWaters(d.layout, () => new Set()).pilot);
++    d.camera.position.set(at[0]! - Math.cos(heading) * 34, 12, at[2]! + Math.sin(heading) * 34); d.controls.target.set(at[0], 4.5, at[2]); d.controls.update(); d.wake(); setTimeout(d.toggle, 60); };
++  (window as any).__bay = { sail, dolphins: bay.dolphins, finds, view: (p: number[], t: number[]) => { if (d.steering()) d.toggle(); d.free(); d.controls.maxDistance = 900; d.controls.maxPolarAngle = 1.6; d.camera.position.set(...p); d.controls.target.set(...t); d.controls.update(); d.wake(); }, whale: bay.whale, seal: () => bay.seal, at: () => [...ship.at()], way: () => ship.heading(), camera: d.camera, bay };
++  title('Sail there');
++  for (const [name, { at, near }] of Object.entries(finds) as any) button({ cave: 'Sea cave', wreck: 'Shipwreck', camp: 'Camp', bottle: 'Bottle' }[name as string]!, () => sail(near, [at[0] + (at[2] - near[2]) * 0.42, 0, at[2] - (at[0] - near[0]) * 0.42]));
++  button('Sunset', () => { const a = -0.5; sail([finds.cave.at[0] * 0 - 70, 0, -150], [-70 + Math.sin(a) * 100, 0, -150 - Math.cos(a) * 100]); });
++  title('Watch'); button('Whale now', () => { bay.whale(); d.wake(); }); button('Dolphins now', () => { bay.dolphins(); d.wake(); });
++  const lost = startLost(d, sail); title('Lose the connection'); button('Beam ending', () => lost.go('beam')); button('Whale ending', () => lost.go('whale'));
++  (window as any).__bay.lost = lost; title('Lighthouse'); const now = new URLSearchParams(location.search).get('lighthouse') ?? 'today';
++  for (const c of ['today', 'charcoal', 'brick', 'orange']) button(c, () => { location.search = c === 'today' ? '' : `?lighthouse=${c}`; }, c === now);
++  while (panel.children.length > 1) rest.append(panel.children[1]!); panel.append(rest);
++  head.onclick = () => { rest.hidden = !rest.hidden; head.textContent = `Design demo (${rest.hidden ? 'show' : 'hide'})`; };
++  if (innerWidth < 900) { rest.hidden = true; head.textContent = 'Design demo (show)'; panel.style.top = '190px'; }
++  document.body.append(panel);
++  const toast = document.createElement('div'); toast.setAttribute('role', 'status'); Object.assign(toast.style, { position: 'fixed', left: '50%', top: '150px', transform: 'translateX(-50%)', zIndex: '60', font: '600 15px system-ui', color: '#fff', background: 'rgba(8,27,36,.92)', border: '1px solid #ff8a4c', borderRadius: '999px', padding: '9px 18px', opacity: '0', transition: 'opacity .3s', pointerEvents: 'none' }); panel.append(toast);
++  timer = setInterval(() => { const p = ship.group.position; for (const [name, { at, name: says }] of Object.entries(finds) as any) if (!found.has(name) && Math.hypot(p.x - at[0], p.z - at[2]) < 44) { found.add(name); toast.textContent = `You found ${says} (${found.size} of 4)`; toast.style.opacity = '1'; setTimeout(() => { toast.style.opacity = '0'; }, 3500); } }, 400);
++}
+diff --git a/src/components/cluster/scene3d/fx.ts b/src/components/cluster/scene3d/fx.ts
+new file mode 100644
+index 00000000..f806661a
+--- /dev/null
++++ b/src/components/cluster/scene3d/fx.ts
+@@ -0,0 +1,49 @@
++/* eslint-disable */
++// THROWAWAY DEMO: ripples, drops, foam, and spray, shared by everything that touches the water.
++import { DynamicDrawUsage, Euler, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, PlaneGeometry, Quaternion, RingGeometry, Sprite, SpriteMaterial, Texture, Vector3 } from 'three';
++import { fading } from './geometry';
++const UP = 0.1; const Y = new Vector3(0, 1, 0); const dir = new Vector3();
++export function buildFx(land: Group, own: <T extends { dispose: () => void }>(r: T) => T, soft: Texture, foamColor: string) {
++  const m = new Matrix4(); const q = new Quaternion(); const none = new Matrix4().makeScale(0, 0, 0); const r = Math.random;
++  const flatPool = (geometry: any, material: any, count: number) => {
++    const fade = new InstancedBufferAttribute(new Float32Array(count), 1); fade.setUsage(DynamicDrawUsage); geometry.setAttribute('fade', fade); own(geometry);
++    const mesh = new InstancedMesh(geometry, own(fading(material)), count); mesh.frustumCulled = false; for (let i = 0; i < count; i++) mesh.setMatrixAt(i, none); land.add(mesh);
++    const live = Array.from({ length: count }, () => ({ t: 0, life: 0, x: 0, z: 0, from: 0, to: 0, alpha: 0, on: false, turn: 0 })); let next = 0;
++    return {
++      add: (x: number, z: number, from: number, to: number, life: number, alpha: number, wait = 0) => { Object.assign(live[next]!, { t: -wait, life, x, z, from, to, alpha, on: true, turn: r() * 6 }); next = (next + 1) % count; },
++      step: (dt: number) => { let any = false; live.forEach((l, i) => { if (!l.on) return; any = true; l.t += dt; const k = l.t / l.life; if (k >= 1) l.on = false; const s = k < 0 || k >= 1 ? 0 : l.from + (l.to - l.from) * (1 - (1 - k) ** 1.8); fade.setX(i, k < 0 ? 0 : l.alpha * (1 - k) ** 1.3 * Math.min(1, k * 8)); mesh.setMatrixAt(i, s ? m.compose(new Vector3(l.x, UP + i * 0.0004, l.z), q.setFromEuler(new Euler(0, l.turn, 0)), new Vector3(s, 1, s)) : none); }); if (any) { fade.needsUpdate = true; mesh.instanceMatrix.needsUpdate = true; } return any; },
++    };
++  };
++  const rings = flatPool(new RingGeometry(0.87, 1, 44).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: foamColor, transparent: true, depthWrite: false }), 90);
++  const foams = flatPool(new PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new MeshBasicMaterial({ map: soft, color: '#cfe9ea', transparent: true, depthWrite: false }), 70);
++  const DROPS = 520; const drops = new InstancedMesh(own(new IcosahedronGeometry(1, 0)), own(new MeshBasicMaterial({ color: '#d5ecee', transparent: true, opacity: 0.62, depthWrite: false })), DROPS); drops.frustumCulled = false; land.add(drops);
++  const wet = Array.from({ length: DROPS }, () => ({ p: new Vector3(), v: new Vector3(), size: 0, on: false })); let nextDrop = 0; for (let i = 0; i < DROPS; i++) drops.setMatrixAt(i, none);
++  const mists = Array.from({ length: 44 }, () => { const s = new Sprite(own(new SpriteMaterial({ map: soft, color: '#e4f2f3', opacity: 0, transparent: true, depthWrite: false }))); s.visible = false; land.add(s); return { s, v: new Vector3(), t: 0, life: 0, from: 0, to: 0, alpha: 0 }; }); let nextMist = 0;
++  const drop = (x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number) => { const d = wet[nextDrop]!; nextDrop = (nextDrop + 1) % DROPS; d.p.set(x, y, z); d.v.set(vx, vy, vz); d.size = size; d.on = true; };
++  const puff = (x: number, y: number, z: number, vx: number, vy: number, vz: number, from: number, to: number, life: number, alpha: number) => { const p = mists[nextMist]!; nextMist = (nextMist + 1) % mists.length; p.s.position.set(x, y, z); p.v.set(vx, vy, vz); Object.assign(p, { t: 0, life, from, to, alpha }); p.s.visible = true; };
++  let alive = false;
++  return {
++    ring: rings.add, foam: foams.add, drop, puff,
++    /** Something breaks the water: a crown of drops, rings one after another, and foam. */
++    splash: (x: number, z: number, power: number, dx = 0, dz = 0) => {
++      const f = Math.sqrt(power); const n = Math.round(10 + 34 * power);
++      for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + r(); const out = (0.9 + 2.4 * r()) * f; drop(x + Math.cos(a) * 0.6 * f, 0, z + Math.sin(a) * 0.6 * f, Math.cos(a) * out + dx, (3 + 5.5 * r()) * f, Math.sin(a) * out + dz, (0.07 + 0.12 * r()) * (0.7 + 0.5 * f)); }
++      for (let i = 0; i < 3; i++) rings.add(x, z, 0.5 * f, (2.6 + i * 1.3) * f + 0.8, 1.5 + i * 0.35, 0.62 - i * 0.13, i * 0.22);
++      foams.add(x, z, 0.8 * f, 2.6 * f, 2.6, 0.75); for (let i = 0; i < 2 + power * 3; i++) puff(x + (r() - 0.5) * f, 0.4, z + (r() - 0.5) * f, (r() - 0.5) * f, 1.6 * f, (r() - 0.5) * f, 0.7 * f, 2.6 * f, 0.9, 0.3);
++    },
++    /** A whale's breath: two jets that lean apart and break into mist. */
++    blow: (x: number, y: number, z: number, side: Vector3, size: number, k: number, vx = 0, vz = 0) => {
++      for (let i = 0; i < (vx || vz ? 2 : 4); i++) { const s = i % 2 ? 1 : -1; const v = (9 + 3.5 * r()) * Math.sqrt(size) * (1 - 0.45 * k); drop(x, y, z, side.x * s * (0.5 + r()) + (r() - 0.5) * 0.7 + vx, v, side.z * s * (0.5 + r()) + (r() - 0.5) * 0.7 + vz, 0.05 + 0.07 * r()); }
++      puff(x, y + 0.4, z, side.x * (r() - 0.5) * 2 + vx * 1.6, (6.5 + 2 * r()) * size * (1 - 0.4 * k), side.z * (r() - 0.5) * 2 + vz * 1.6, 0.6 * size, 3.4 * size, 1.7, 0.34);
++    },
++    alive: () => alive,
++    step: (dt: number) => {
++      const a = rings.step(dt); const b = foams.step(dt); let c = false;
++      wet.forEach((d, i) => { if (!d.on) return; c = true; d.v.y -= 13 * dt; d.p.addScaledVector(d.v, dt); if (d.p.y < -0.25) { d.on = false; drops.setMatrixAt(i, none); if (d.size > 0.15 && r() < 0.25) rings.add(d.p.x, d.p.z, 0.1, 0.9, 0.8, 0.4); return; } { const pace = d.v.length(); m.compose(d.p, q.setFromUnitVectors(Y, dir.copy(d.v).divideScalar(pace || 1)), new Vector3(d.size * 0.52, d.size * (0.6 + pace * 0.17), d.size * 0.52)); } drops.setMatrixAt(i, m); });
++      if (c) drops.instanceMatrix.needsUpdate = true;
++      for (const p of mists) { if (!p.s.visible) continue; c = true; p.t += dt; const k = p.t / p.life; if (k >= 1) { p.s.visible = false; continue; } p.v.multiplyScalar(Math.exp(-1.9 * dt)); p.s.position.addScaledVector(p.v, dt); p.s.scale.setScalar(p.from + (p.to - p.from) * Math.sqrt(k)); p.s.material.opacity = p.alpha * (1 - k) * Math.min(1, k * 9); }
++      alive = a || b || c;
++    },
++  };
++}
++export type Fx = ReturnType<typeof buildFx>;
+diff --git a/src/components/cluster/scene3d/helm.ts b/src/components/cluster/scene3d/helm.ts
+index 75e7f1bb..5341bafe 100644
+--- a/src/components/cluster/scene3d/helm.ts
++++ b/src/components/cluster/scene3d/helm.ts
+@@ -1,3 +1,4 @@
++import { bayOf } from '@/lib/scene/bay';
+ import { MOUSE, Raycaster, Spherical, TOUCH, Vector2, Vector3, type PerspectiveCamera } from 'three';
+ 
+ import { aimed, courseOf, courseTo, createHelm, createWaters, dockNear, type Course } from '@/lib/scene/helm';
+@@ -106,6 +107,10 @@ export function startHelm(scene: HelmScene): Helm {
+   const raycaster = new Raycaster();
+   const point = new Vector2();
+   const middle = new Vector3();
++  /** DEMO: the camera comes closer, or goes over, when land is in its way. */
++  const bay = bayOf(layout);
++  let pulled = 1;
++  let raised = 0;
+   const searchlight = buildSearchlight({ ...scene.lamp, camera, reduced });
+ 
+   const course = (): Course | undefined => {
+@@ -309,7 +314,8 @@ export function startHelm(scene: HelmScene): Helm {
+       }
+       const share = reduced() ? 1 : 1 - Math.exp((-FOLLOW.rate * ms) / 1000);
+       const { target } = controls;
+-      const offset = camera.position.clone().sub(target);
++      camera.position.y -= raised;
++      const offset = camera.position.clone().sub(target).divideScalar(pulled);
+       const far = offset.length();
+       closing &&= far - scene.distance > FOLLOW.near;
+       const long = closing && !looking ? far + (scene.distance - far) * share : far;
+@@ -326,14 +332,30 @@ export function startHelm(scene: HelmScene): Helm {
+       }
+       offset.setLength(long);
+       middle.set(...ship.at());
++      middle.y += 4.5;
+       const behind = target.distanceTo(middle) > FOLLOW.near;
+       target.lerp(middle, behind ? share : 1);
+-      camera.position.copy(target).add(offset);
++      let want = 1;
++      for (let t = 0.3; t <= 1.02; t += 0.04) {
++        const [x, y, z] = [target.x + offset.x * t, target.y + offset.y * t, target.z + offset.z * t];
++        if (y < bay.ground(x, z) + 1.6) {
++          want = Math.max(0.42, t - 0.08);
++          break;
++        }
++      }
++      pulled += (want - pulled) * (reduced() ? 1 : 1 - Math.exp((-(want < pulled ? 9 : 2) * Math.max(ms, 8)) / 1000));
++      const easing = Math.abs(want - pulled) > 0.004;
++      if (!easing) pulled = want;
++      camera.position.copy(target).addScaledVector(offset, pulled);
++      const over = Math.max(0, bay.ground(camera.position.x, camera.position.z) + 2 - camera.position.y);
++      raised += (over - raised) * (over > raised ? 0.35 : 0.06);
++      if (raised < 0.01) raised = 0;
++      camera.position.y += raised;
+       // The keys steer from the bow, so only a pointer has a spot to light, and there it's the cursor.
+       const points = press?.steers === true && !Number.isNaN(press.id);
+       canvas.classList.toggle('cursor-none!', points);
+       const shines = searchlight.step(points ? raycaster.ray : undefined, boosting, ms);
+-      const all = moves || behind || turning || (closing && !looking) || shines;
++      const all = moves || behind || turning || (closing && !looking) || shines || easing || raised > 0;
+       frame = all ? now : undefined;
+       return all;
+     },
+diff --git a/src/components/cluster/scene3d/lost.ts b/src/components/cluster/scene3d/lost.ts
+new file mode 100644
+index 00000000..86a36eca
+--- /dev/null
++++ b/src/components/cluster/scene3d/lost.ts
+@@ -0,0 +1,75 @@
++/* eslint-disable */
++// THROWAWAY DEMO: sail too far and kubectl loses the cluster.
++import { AdditiveBlending, Color, ConeGeometry, DoubleSide, Group, Mesh, ShaderMaterial, Vector3 } from 'three';
++import { MOUTH } from '@/lib/scene/bay';
++import type { Surroundings } from './surroundings';
++const SECONDS = 10;
++const ease = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
++export function startLost(d: any, sail: (at: number[], look: number[]) => void) {
++  const { ship, scene } = d.objects; const s: Surroundings = d.objects.bay; const { bay } = s; const canvas: HTMLCanvasElement = d.canvas;
++  for (const old of document.querySelectorAll('[data-lost]')) old.remove();
++  const div = (style: object, parent: Element = document.body) => { const e = document.createElement('div'); e.dataset.lost = ''; Object.assign(e.style, { pointerEvents: 'none', ...style }); parent.append(e); return e; };
++  const wide = innerWidth >= 768;
++  const mist = div({ position: 'absolute', inset: '0', opacity: '0', zIndex: '1', background: 'radial-gradient(ellipse 75% 70% at 50% 52%, rgba(40,62,70,.1) 0%, rgba(34,54,62,.72) 55%, rgba(20,36,44,.98) 100%)' }, canvas.parentElement!);
++  const warm = div({ position: 'absolute', inset: '0', opacity: '0', zIndex: '1', background: 'radial-gradient(ellipse 60% 55% at 50% 38%, rgba(255,226,160,.85) 0%, rgba(255,216,144,.25) 45%, rgba(255,216,144,0) 80%)' }, canvas.parentElement!);
++  const dark = div({ position: 'fixed', inset: '0', opacity: '0', zIndex: '55', background: '#03090d', display: 'grid', placeItems: 'center', font: '15px/1.7 ui-monospace, "JetBrains Mono", monospace', color: '#dbe7ea', padding: '24px' });
++  const lines = div({ whiteSpace: 'pre-wrap', maxWidth: '680px' }, dark);
++  const box = div({ position: 'absolute', left: '50%', top: wide ? '132px' : '16px', transform: 'translateX(-50%)', zIndex: '54', opacity: '0', width: 'min(400px, calc(100vw - 32px))', background: 'rgba(6,20,27,.92)', border: '1px solid #ff8a4c', borderRadius: '12px', padding: '12px 16px', color: '#fff', font: '600 14px/1.35 system-ui', boxSizing: 'border-box' }, canvas.parentElement!);
++  box.setAttribute('role', 'alert');
++  const row = div({ display: 'flex', alignItems: 'center', gap: '14px' }, box); const count = div({ font: '700 34px/1 ui-monospace, monospace', color: '#ff8a4c', minWidth: '46px', textAlign: 'center' }, row); const words = div({}, row);
++  const t1 = div({}, words); t1.textContent = 'Losing connection to sohan-cluster'; const t2 = div({ fontWeight: '400', opacity: '.85', fontSize: '13px' }, words); t2.textContent = 'Turn back toward the lighthouse'; const track = div({ height: '4px', background: '#2a3f47', borderRadius: '9px', marginTop: '10px', overflow: 'hidden' }, box); const bar = div({ height: '100%', background: '#ff8a4c', width: '100%' }, track);
++  const note = div({ position: 'absolute', left: '50%', top: wide ? '150px' : '24px', transform: 'translateX(-50%)', zIndex: '56', opacity: '0', transition: 'opacity .35s', font: '600 15px system-ui', color: '#fff', background: 'rgba(8,27,36,.94)', border: '1px solid #ff8a4c', borderRadius: '999px', padding: '9px 18px', width: 'max-content', maxWidth: 'calc(100% - 32px)', boxSizing: 'border-box', textAlign: 'center' }, canvas.parentElement!); note.setAttribute('role', 'status');
++  let hush: any; const say = (t: string, ms = 3200) => { note.textContent = t; note.style.opacity = '1'; clearTimeout(hush); hush = setTimeout(() => { note.style.opacity = '0'; }, ms); };
++
++  // The beam that finds the ship: from the lamp, wide where it ends, brightest at the lamp.
++  const lamp = new Vector3(d.layout.controlPlane.position[0], 21, d.layout.controlPlane.position[2]); const beams = new Group(); beams.position.copy(lamp); beams.visible = false; d.objects.cluster.add(beams);
++  const cones = [9, 17].map((wide, i) => { const m = new Mesh(new ConeGeometry(wide, 1, 28, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2), new ShaderMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, uniforms: { share: { value: 0 } },
++    vertexShader: 'varying vec3 n; varying vec3 v; varying float along; void main() { along = position.z; vec4 at = modelViewMatrix * vec4(position, 1.); n = normalMatrix * normal; v = -at.xyz; gl_Position = projectionMatrix * at; }',
++    // Soft at the rim, bright at the lamp, gone before its end.
++    fragmentShader: 'uniform float share; varying vec3 n; varying vec3 v; varying float along; void main() { float face = abs(dot(normalize(n), normalize(v))); float soft = pow(smoothstep(0., .75, face), 1.5); gl_FragColor = vec4(vec3(1., .82, .5), share * soft * (1. - smoothstep(.45, 1., along)) * (.35 + .65 * (1. - along))); }' })); m.userData.o = i ? 0.55 : 1.1; beams.add(m); return m; });
++
++  const at = (share: number): number[] => { const p = bay.spot(MOUTH.at, share); return [p[0], 0, p[2]]; };
++  const home = [lamp.x, 0, lamp.z]; const near0 = scene.fog.near; const far0 = scene.fog.far; const haze = scene.fog.color.clone(); const grey = new Color('#33505a');
++  const labels = () => canvas.closest('section, main, body')!.querySelector<HTMLElement>('.z-2.overflow-hidden');
++  let t = 0; let phase: 'sail' | 'dark' | 'ride' | 'found' = 'sail'; let p = 0; let ending: 'beam' | 'whale' | undefined; let kind: 'beam' | 'whale' = 'beam'; let storm = 0; let warned = false; let moved = false;
++  const weather = (k: number) => {
++    s.storm.value = k; scene.fog.near = near0 + (12 - near0) * k; scene.fog.far = far0 + (105 - far0) * k; scene.fog.color.copy(haze).lerp(grey, k); s.sunset(1 - k * 0.96); mist.style.opacity = String(k * 0.95);
++    const l = labels(); if (l) l.style.opacity = String(1 - k);
++    // The ship's lights fail, slowly enough to be safe to look at: under three times a second.
++    const lit = k < 0.25 || Math.sin(p * 9) + Math.sin(p * 5.3) > k * 1.3 - 0.9; for (const i of [3, 4]) ship.hull.children[i].visible = lit;
++  };
++  const shine = (off: number, k: number) => { beams.visible = k > 0; const [x, , z] = ship.at(); beams.lookAt(x + (z - lamp.z) * off, 3, z - (x - lamp.x) * off); const far = Math.hypot(x - lamp.x, z - lamp.z); for (const m of cones) { m.scale.set(1, 1, far * 1.12); (m.material as ShaderMaterial).uniforms.share!.value = m.userData.o * k; } };
++  let ridden = 0; let was = 0; let homeward = 0;
++  s.tick = (dt, where) => {
++    p += dt; const out = bay.past(where.x, where.z);
++    if (phase === 'sail') {
++      homeward = Math.max(0, Math.min(1, homeward + (out < was - 0.4 * dt ? dt : -dt) * 4)); was = out; box.dataset.home = String(homeward > 0.5); t2.textContent = homeward > 0.5 ? 'Signal coming back, keep going' : 'Turn back toward the lighthouse';
++      if (out > 0 && homeward < 0.5) { t += dt; if (!warned) { warned = true; } } else if (t > 0) { t = Math.max(0, t - dt * 2.5); if (t === 0 && warned) { warned = false; say('Connection to sohan-cluster restored'); } }
++      storm = t ? 0.12 + 0.88 * ease(0, SECONDS, t) : Math.max(0, storm - dt * 0.6); if (storm || s.storm.value) weather(storm);
++      box.style.opacity = String(t > 0 && out > -20 ? Math.min(1, t * 4) : 0); count.textContent = String(Math.max(0, Math.ceil(SECONDS - t))); bar.style.width = `${100 - (t / SECONDS) * 100}%`;
++      if (t >= SECONDS) { phase = 'dark'; p = 0; moved = false; kind = ending ?? (Math.random() < 0.2 ? 'whale' : 'beam'); ending = undefined; box.style.opacity = '0'; lines.textContent = ''; }
++      else if (t > 0 || storm) d.wake();
++    } else if (phase === 'dark') {
++      d.wake(); dark.style.opacity = String(p < 3.6 ? ease(0, 0.5, p) : 1 - ease(3.6, 4.8, p));
++      const err = 'Unable to connect to the server: net/http: TLS handshake timeout'; lines.textContent = p < 0.6 ? '' : `$ kubectl get nodes\n${p > 1.1 ? err : ''}${p > 2.7 ? '\n\nLooking for you...' : ''}`;
++      if (p > 1 && !moved) { moved = true; if (kind === 'beam') sail(at(0.72), home); else { if (d.steering()) d.toggle(); d.free(); ridden = 0; s.ride.on = true; s.ride.up = 1; } }
++      if (moved && kind === 'whale') carry(0);
++      if (moved && kind === 'beam') { storm = 1 - 0.35 * ease(3.6, 5, p); shine(0.55 * (1 - ease(4.2, 5.6, p)), ease(4.1, 4.9, p)); weather(storm); }
++      if (moved && kind === 'whale') { storm = 0.75; weather(storm); }
++      if (p > (kind === 'beam' ? 5.5 : 4.2)) { phase = kind === 'beam' ? 'found' : 'ride'; p = 0; dark.style.opacity = '0'; if (kind === 'beam') say('The lighthouse found you. Reconnected to sohan-cluster', 4200); }
++    } else if (phase === 'found') {
++      d.wake(); warm.style.opacity = String(ease(0, 0.5, p) * (1 - ease(0.7, 2.6, p)) * 0.8); storm = 0.65 * (1 - ease(0.3, 3, p)); weather(storm); shine(0, 1 - ease(2, 3.4, p)); if (p > 3.5) finish();
++    } else {
++      d.wake(); carry(dt); storm = 0.75 * (1 - ease(0, 3.4, p)); weather(storm); dark.style.opacity = '0'; if (p > 1.2 && !warned) { warned = true; }
++      if (ridden >= 1) { s.ride.on = false; sail(ship.at(), home); s.fx.splash(where.x, where.z, 1.6); say('A whale carried you back. Reconnected to sohan-cluster', 4600); finish(); }
++    }
++  };
++  const finish = () => { phase = 'sail'; t = 0; storm = 0; warned = false; weather(0); shine(0, 0); warm.style.opacity = '0'; dark.style.opacity = '0'; for (const i of [3, 4]) ship.hull.children[i].visible = true; };
++  const pilot = createPilot(); function createPilot() { let made: any; return () => (made ??= d.waters()); }
++  const carry = (dt: number) => {
++    ridden = Math.min(1, ridden + dt / 9.5); const [a, b] = [at(0.99), at(0.6)]; const k = ridden * 0.75 + 0.25 * ease(0, 1, ridden); const x = a[0]! + (b[0]! - a[0]!) * k; const z = a[2]! + (b[2]! - a[2]!) * k; const heading = Math.atan2(-(b[2]! - a[2]!), b[0]! - a[0]!);
++    ship.put({ at: [x, 0, z], heading }, pilot().pilot); ship.group.position.set(x, 0, z); ship.group.rotation.y = heading; s.ride.up = 1 - ease(0.86, 1, ridden);
++    const [cx, cz] = [Math.cos(heading), -Math.sin(heading)]; d.controls.maxDistance = 900; d.controls.maxPolarAngle = 1.6; const side = 20 - 20 * ease(0.7, 1, ridden); d.camera.position.set(x - cx * (24 + 10 * ease(0.7, 1, ridden)) - cz * side, 11, z - cz * (24 + 10 * ease(0.7, 1, ridden)) + cx * side); d.controls.target.set(x, 3.5, z); d.controls.update();
++  };
++  return { go: (how: 'beam' | 'whale') => { if (phase !== 'sail') return; finish(); ending = how; const from = at(0.9); sail(from, at(1.4)); }, state: () => ({ phase, t, p }) };
++}
+diff --git a/src/components/cluster/scene3d/sea.ts b/src/components/cluster/scene3d/sea.ts
+index 8844c344..4a20b74f 100644
+--- a/src/components/cluster/scene3d/sea.ts
++++ b/src/components/cluster/scene3d/sea.ts
+@@ -7,7 +7,10 @@ import {
+   MeshBasicMaterial,
+   MeshStandardMaterial,
+   PlaneGeometry,
++  RingGeometry,
+   Vector2,
++  Vector3,
++  Vector4,
+ } from 'three';
+ 
+ import type { Palette } from './palette';
+@@ -28,7 +31,8 @@ export const swell = (at: string) => `.2 * sin(${at}.x * .55 + ${at}.z * .3 + ti
+   + .17 * sin(${at}.z * .8 - ${at}.x * .25 + tide * 1.3)
+   + .12 * sin(${at}.x * 1.7 + ${at}.z * 1.3)`;
+ const WAVES = `vec3 transformed = position;
+-transformed.y += ${swell('position')};`;
++vec3 spot = position + drift;
++transformed.y += (${swell('spot')}) * (1. + storm * 2.2) + bulge.z * exp(-dot(spot.xz - bulge.xy, spot.xz - bulge.xy) / (bulge.w * bulge.w));`;
+ /** Where the sea's middle is. */
+ export const SEA_AT: [number, number, number] = [0, SEA.y, SEA.z];
+ 
+@@ -47,6 +51,10 @@ export interface Sea {
+   tide: Tide;
+   /** Moves the waves on by this many seconds. */
+   flow: (seconds: number) => void;
++  follow: (x: number, z: number) => void;
++  storm: { value: number };
++  bulge: { value: Vector4 };
++  heavens: Group;
+ }
+ 
+ /** `reach` is how far the outermost island is from the middle. */
+@@ -64,9 +72,9 @@ export function buildSea(
+     [0, palette.skyTop],
+     [0.38, palette.skyHigh],
+     [0.45, palette.skyLow],
+-    [0.49, palette.skyDusk],
+-    [0.515, palette.skySunset],
+-    [0.54, palette.skyGlow],
++    [0.485, palette.skyDusk],
++    [0.505, palette.skySunset],
++    [0.535, palette.skyGlow],
+     [0.56, palette.haze],
+     [1, palette.haze],
+   ];
+@@ -111,24 +119,50 @@ export function buildSea(
+     }),
+   );
+   const tide: Tide = { value: 0 };
++  const drift = { value: new Vector3() };
++  const storm = { value: 0 };
++  const bulge = { value: new Vector4(0, 0, 0, 5) };
++  const heavens = new Group();
++  group.add(heavens);
+   const water = own(
+     new MeshStandardMaterial({ color: palette.sea, roughness: 0.3, metalness: 0.3, flatShading: true }),
+   );
+   water.onBeforeCompile = (shader) => {
+     light(shader);
++    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(.3, .15, .075));');
+     shader.uniforms.tide = tide;
+-    shader.vertexShader = `uniform float tide;\n${shader.vertexShader.replace('#include <begin_vertex>', WAVES)}`;
++    shader.uniforms.drift = drift;
++    shader.uniforms.storm = storm;
++    shader.uniforms.bulge = bulge;
++    shader.vertexShader = `uniform float tide;\nuniform vec3 drift;\nuniform float storm;\nuniform vec4 bulge;\n${shader.vertexShader.replace('#include <begin_vertex>', WAVES)}`;
+   };
+   const sea = new Mesh(grid, water);
+   sea.position.set(...SEA_AT);
+   sea.receiveShadow = true;
+-  group.add(sky, sea);
++  // DEMO: a coarser sea out to the horizon, and both follow a ship that sails far.
++  const wide = new Mesh(own(new RingGeometry(radius - 9, 900, 150, 34).rotateX(-Math.PI / 2)), water);
++  wide.position.y = -0.3;
++  sea.add(wide);
++  heavens.add(sky);
++  group.add(sea);
++  const cell = (2 * radius) / SEA.cells;
+ 
+   return {
+     group,
+     tide,
++    storm,
++    bulge,
++    heavens,
++    follow: (x: number, z: number) => {
++      const [dx, dz] = [x - SEA_AT[0], z - SEA_AT[2]];
++      const far = Math.hypot(dx, dz);
++      const share = far > 85 ? (far - 85) / far : 0;
++      drift.value.set(Math.round((dx * share) / cell) * cell, 0, Math.round((dz * share) / cell) * cell);
++      heavens.position.set(drift.value.x, 0, drift.value.z);
++      sea.position.set(SEA_AT[0] + drift.value.x, SEA_AT[1], SEA_AT[2] + drift.value.z);
++    },
+     flow: (seconds) => {
+-      tide.value += seconds * TIDE;
++      tide.value += seconds * TIDE * (1 + storm.value * 0.8);
+     },
+   };
+ }
+diff --git a/src/components/cluster/scene3d/ship.ts b/src/components/cluster/scene3d/ship.ts
+index 5021cdbd..adca38d4 100644
+--- a/src/components/cluster/scene3d/ship.ts
++++ b/src/components/cluster/scene3d/ship.ts
+@@ -63,10 +63,10 @@ const SMOKE: Trail = {
+   count: 18,
+   every: 60,
+   from: [-3.65, 5.3, 0],
+-  life: 1,
+-  opacity: 0.8,
+-  size: 0.4,
+-  grow: 0.9,
++  life: 0.8,
++  opacity: 0.3,
++  size: 0.32,
++  grow: 0.6,
+   rise: 2.4,
+ };
+ const LIFT = 0.045;
+diff --git a/src/components/cluster/scene3d/surroundings.ts b/src/components/cluster/scene3d/surroundings.ts
+new file mode 100644
+index 00000000..5ecc3e82
+--- /dev/null
++++ b/src/components/cluster/scene3d/surroundings.ts
+@@ -0,0 +1,367 @@
++/* eslint-disable */
++// THROWAWAY DEMO (stage-8 surroundings): not for a commit.
++import {
++  BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DodecahedronGeometry,
++  DoubleSide, Float32BufferAttribute, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh,
++  MeshBasicMaterial, MeshStandardMaterial, NormalBlending, AdditiveBlending, PlaneGeometry, Points, PointsMaterial, Quaternion, RingGeometry,
++  SphereGeometry, Sprite, SpriteMaterial, Texture, TorusGeometry, Vector2, Vector3, Euler, Object3D,
++} from 'three';
++import { bayOf, movers, MOUTH } from '@/lib/scene/bay';
++import type { SceneLayout, Vec3 } from '@/lib/scene/layout';
++import { merged, type Part } from './geometry';
++import { buildFx, type Fx } from './fx';
++import { SEA_AT } from './sea';
++import type { Palette } from './palette';
++
++const box = (x: number, y: number, z: number) => new BoxGeometry(x, y, z);
++const ball = (r: number, w = 9, h = 7) => new SphereGeometry(r, w, h);
++const rock = (r: number, d = 0) => new DodecahedronGeometry(r, d);
++const mix = (a: string, b: string, t: number) => '#' + new Color(a).lerp(new Color(b), t).getHexString();
++const ease = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
++const noise = (a: number, s: number) => (Math.sin(a * 5 + s) + Math.sin(a * 11 + s * 2.3) * 0.6 + Math.sin(a * 23 + s * 4.1) * 0.35 + 1.95) / 3.9;
++
++/** Colors a shape by where each corner is. */
++function tinted(geometry: BufferGeometry, paint: (x: number, y: number, z: number) => string): BufferGeometry {
++  const flat = geometry.index ? geometry.toNonIndexed() : geometry;
++  const p = flat.getAttribute('position'); const c = new Color(); const out: number[] = [];
++  for (let i = 0; i < p.count; i += 3) {
++    const m = [0, 1, 2].map((k) => [p.getX(i + k), p.getY(i + k), p.getZ(i + k)] as const);
++    const [x, y, z] = [0, 1, 2].map((d) => (m[0]![d]! + m[1]![d]! + m[2]![d]!) / 3) as [number, number, number];
++    c.set(paint(x, y, z)); for (let k = 0; k < 3; k++) out.push(c.r, c.g, c.b);
++  }
++  flat.setAttribute('color', new Float32BufferAttribute(out, 3)); flat.computeVertexNormals(); return flat;
++}
++
++export interface Surroundings {
++  step: (dt: number, ship: Vector3, heading: number) => void;
++  whale: () => void;
++  dolphins: () => void;
++  finds: ReturnType<typeof bayOf>['finds'];
++  seal: Vec3 | undefined;
++  bay: ReturnType<typeof bayOf>;
++  fx: Fx;
++  buoys: () => number[][];
++  movers: { x: number; z: number; r: number }[];
++  storm: { value: number };
++  /** The whale carries the ship: 1 up, 0 gone. */
++  ride: { on: boolean; up: number };
++  sunset: (share: number) => void;
++  busy: () => boolean;
++  tick?: ((dt: number, ship: Vector3) => void) | undefined;
++}
++
++export function buildSurroundings(layout: SceneLayout, palette: Palette, glow: Texture, own: <T extends { dispose: () => void }>(r: T) => T, water: Group, land: Group, sea: { storm: { value: number }; bulge: { value: { set: (x: number, y: number, z: number, w: number) => unknown } } }, shipHull: Group): Surroundings {
++  const bay = bayOf(layout);
++  // A smoother glow than the harbor's small one, for the sky and the mist.
++  const plate = document.createElement('canvas'); plate.width = plate.height = 256; const pen = plate.getContext('2d')!; const fade = pen.createRadialGradient(128, 128, 0, 128, 128, 128);
++  for (let i = 0; i <= 12; i++) { const k = i / 12; fade.addColorStop(k, `rgba(255,255,255,${(1 - k) ** 2 * (1 + k * 0.6)})`); } pen.fillStyle = fade; pen.fillRect(0, 0, 256, 256); const soft = own(new CanvasTexture(plate));
++  const { middle: [cx, cz], shore, front, land: isLand, spot, finds, rocks } = bay;
++  const solid = own(new MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 }));
++  const wet = own(new MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.45, metalness: 0.05 }));
++  const sleek = own(new MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.08 }));
++  const add = (parts: Part[], material = solid) => { const mesh = new Mesh(own(merged(parts)), material); land.add(mesh); return mesh; };
++  const light = (color: string, size: number, at: Vec3, opacity = 0.9, parent: Object3D = land) => {
++    const s = new Sprite(own(new SpriteMaterial({ map: size === 1 ? soft : glow, color, opacity, transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false })));
++    s.scale.setScalar(size); s.position.set(...at); parent.add(s); return s;
++  };
++  const place = (object: Object3D, at: Vec3, turn = 0) => { object.position.set(...at); object.rotation.y = turn; land.add(object); return object; };
++  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
++
++  // The shore: a strip of land around the bay, sand to cliffs to a wooded top.
++  const N = 380; const tall = bay.tall; const fx = buildFx(land, own, soft, palette.foam);
++  const steps: [out: number, up: (h: number) => number][] = [
++    [-5, () => -2.4], [0, () => 0.1], [5, () => 1.1], [8, (h) => 1.6 + h * 0.34], [14, (h) => 2 + h * 0.62], [25, (h) => h * 0.86 + 1], [42, (h) => h], [66, (h) => h * 0.8], [100, () => -3],
++  ];
++  const strip = (from: number, rows: typeof steps, high: (a: number) => number, rough: number, paint: (row: number, y: number, a: number) => string, material: any) => {
++    const pos: number[] = []; const col: number[] = []; const c = new Color();
++    const at = (i: number, k: number): Vec3 => {
++      const a = (i / N) * 2 * Math.PI; const [out, up] = rows[k]!; const gone = isLand(a);
++      const j = rough * (Math.sin(i * 12.9898 + k * 78.233) * 43758.5453 % 1);
++      const r = shore(a) + from + out + (k > 1 ? j * 3 : 0);
++      const y = up(high(a) * (1 + (k > 2 ? 0.22 * j : 0)));
++      return [cx + Math.sin(a) * r, gone < 0.04 ? -6 : y * gone - 3 * (1 - gone), cz - Math.cos(a) * r];
++    };
++    for (let i = 0; i < N; i++) for (let k = 0; k < rows.length - 1; k++) {
++      const a = (i / N) * 2 * Math.PI; if (isLand(a) < 0.02) continue;
++      const [p, q, r, s] = [at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k + 1)];
++      for (const t of [[p, q, r], [p, r, s]]) for (const v of t) { pos.push(...v!); c.set(paint(k, (p[1] + r[1]) / 2, a)); col.push(c.r, c.g, c.b); }
++    }
++    const g = own(new BufferGeometry()); g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('color', new Float32BufferAttribute(col, 3)); g.computeVertexNormals();
++    const mesh = new Mesh(g, material); material.side = DoubleSide; land.add(mesh); return mesh;
++  };
++  const grass = mix(palette.grass, '#24505a', 0.45); const cliff = mix(palette.rock, '#5a4c55', 0.35); const sand = mix(palette.sand, '#74625c', 0.62);
++  strip(0, steps, tall, 1, (row, _y, a) => { const v = (Math.sin(a * 190 + row * 5) + 1) / 2; return row < 2 ? sand : row < 4 ? mix(cliff, '#4a3f4a', v * 0.5) : mix(grass, '#1d4448', v * 0.45); }, solid);
++  const taper = (a: number) => isLand(a) * (0.12 + 0.88 * ease(MOUTH.half, MOUTH.half + 0.75, Math.abs(Math.atan2(Math.sin(a - MOUTH.at), Math.cos(a - MOUTH.at)))));
++  // Two far ranges in the dusk, layer behind layer. No haze on them: their colors have it.
++  const range = (from: number, high: (a: number) => number, low: string, top: string) => strip(from, [[0, () => -4], [18, (h) => h * 0.55], [38, (h) => h], [70, () => -4]], high, 0.8, (_r, y) => mix(low, top, Math.min(1, Math.max(0, y / 34))), own(new MeshBasicMaterial({ vertexColors: true, fog: false })));
++  range(95, (a) => (14 + 24 * noise(a * 1.4, 4)) * (1 - 0.75 * front(a)) * taper(a), '#28505b', '#34505c');
++  range(175, (a) => (22 + 34 * noise(a * 1.1, 9)) * (1 - 0.8 * front(a)) * taper(a), '#47585f', '#6a5c62');
++
++  // Pines on the slopes.
++  const pine = own(merged([
++    { geometry: new CylinderGeometry(0.22, 0.3, 1.4, 5), color: palette.trunk, at: [0, 0.7, 0] },
++    { geometry: new ConeGeometry(1.5, 2.6, 6), color: mix(palette.leaf, '#123c42', 0.35), at: [0, 2.3, 0] },
++    { geometry: new ConeGeometry(1.1, 2.2, 6), color: mix(palette.leaf, '#164a4a', 0.2), at: [0, 3.7, 0] },
++  ]));
++  const forest = new InstancedMesh(pine, solid, 620); const m = new Matrix4();
++  for (let i = 0, made = 0; made < 620 && i < 6000; i++) {
++    const a = rnd() * 2 * Math.PI; if (isLand(a) < 0.75 || Math.sin(a * 9 + 2) + Math.sin(a * 21) < -0.4) { if (i > 5900) forest.setMatrixAt(made++, m.makeScale(0, 0, 0)); continue; }
++    const out = 13 + rnd() * 30; const h = tall(a) * isLand(a); const y = out < 25 ? 2 + h * (0.6 + ((out - 14) / 11) * 0.22) : h * 0.9; const r = shore(a) + out;
++    const s = 0.8 + rnd() * 0.9;
++    m.compose(new Vector3(cx + Math.sin(a) * r, y - 0.8, cz - Math.cos(a) * r), new Quaternion().setFromEuler(new Euler(0, rnd() * 6, 0)), new Vector3(s, s, s));
++    forest.setMatrixAt(made++, m); if (made === 620) break;
++  }
++  land.add(forest);
++
++  // A village with lit windows, east.
++  const homes: Part[] = [];
++  for (let i = 0; i < 11; i++) {
++    const a = 1.42 + i * 0.034 + rnd() * 0.012; const r = shore(a) + 4 + (i % 3) * 3.4; const [x, z] = [cx + Math.sin(a) * r, cz - Math.cos(a) * r]; const y = Math.max(0.6, bay.ground(x, z) - 0.9); const t = -a + rnd() * 0.5;
++    homes.push({ geometry: box(3.4, 5, 3), color: i % 2 ? '#cfc4b4' : '#a9aeb0', at: [x, y + 1, z], turn: [0, t, 0] }, { geometry: new ConeGeometry(2.9, 1.9, 4), color: i % 3 ? '#3c4a58' : '#5d4748', at: [x, y + 4.4, z], turn: [0, t + Math.PI / 4, 0] });
++    const [ix, iz] = [-Math.sin(a), Math.cos(a)];
++    homes.push({ geometry: box(0.9, 1, 0.9), color: '#ffd38a', at: [x + ix * 1.5, y + 1.9, z + iz * 1.5], turn: [0, t, 0] });
++    light(palette.bulbGlow, 5.5, [x + ix * 2.2, y + 2, z + iz * 2.2], 0.55);
++  }
++  add(homes);
++
++  // Rocks and sea stacks, each with a pale rim of foam.
++  const stones: Part[] = []; const foam: Part[] = [];
++  rocks.forEach(({ at: [x, , z], size, seal }, i) => {
++    const tone = (t: number) => mix('#6d6a6c', i % 3 ? '#4b5560' : '#7b6a60', t);
++    if (seal) stones.push({ geometry: new CylinderGeometry(size * 0.85, size * 1.2, 1.9, 9), color: tone(0.3), at: [x, 0, z], turn: [0, i, 0.05] }, { geometry: rock(size * 0.42), color: tone(0.7), at: [x - size * 0.75, 0.5, z - size * 0.6], turn: [i, 1, 0] });
++    else stones.push({ geometry: rock(size), color: tone(0.2), at: [x, size * 0.12, z], turn: [i, i * 2, 0] }, { geometry: new CylinderGeometry(size * 0.35, size * 0.75, size * 1.7, 6), color: tone(0.6), at: [x + size * 0.2, size * 0.65, z], turn: [0.08, i, 0.1] }, { geometry: rock(size * 0.5), color: tone(0.9), at: [x + size * 1.15, 0, z + size * 0.5], turn: [1, i, 2] });
++    foam.push({ geometry: new RingGeometry(size * 1.05, size * 1.4, 18).rotateX(-Math.PI / 2), color: palette.foam, at: [x, 0.02, z] });
++  });
++  add(stones, wet);
++  const surf = new Mesh(own(merged(foam)), own(new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.22, depthWrite: false }))); land.add(surf);
++
++  // Seals.
++  const coats = ['#5f6b74', '#7d766f', '#4a555e'];
++  const sealShape = coats.map((coat) => own(merged([
++    { geometry: ball(1, 12, 8).scale(1.75, 0.62, 0.72), color: coat, at: [-0.2, 0.55, 0], turn: [0, 0, 0.1] },
++    { geometry: ball(0.72, 10, 8).scale(1, 1.05, 0.88), color: mix(coat, '#b9b3aa', 0.22), at: [1.05, 0.88, 0] },
++    { geometry: ball(0.5, 10, 8).scale(1.02, 1.2, 0.86), color: coat, at: [1.5, 1.42, 0], turn: [0, 0, -0.3] },
++    { geometry: ball(0.43, 10, 8), color: coat, at: [1.76, 1.92, 0] },
++    { geometry: ball(0.24, 8, 6).scale(1.1, 0.8, 1), color: mix(coat, '#d8d0c4', 0.5), at: [2.12, 1.82, 0] },
++    { geometry: ball(0.09, 6, 5), color: '#12181c', at: [2.36, 1.88, 0] },
++    ...[-1, 1].flatMap((s): Part[] => [
++      { geometry: ball(0.075, 6, 5), color: '#0c1114', at: [2.05, 2.05, 0.27 * s] },
++      { geometry: ball(0.5, 7, 5).scale(1.1, 0.18, 0.5), color: mix(coat, '#20282e', 0.35), at: [0.75, 0.22, 0.85 * s], turn: [0.25 * s, 0.7 * s, 0] },
++      { geometry: ball(0.5, 7, 5).scale(1.15, 0.16, 0.42), color: mix(coat, '#20282e', 0.35), at: [-2.05, 0.35, 0.3 * s], turn: [0, -0.4 * s, -0.25] },
++    ]),
++  ])));
++  interface Seal { mesh: Mesh; size: number; phase: number; state: string; t: number; out: number; home: Vector3; turn: number; way: CatmullRomCurve3; back: CatmullRomCurve3; at: Vector3; wet: boolean; land: Vector3; calm: number }
++  const seals: Seal[] = [];
++  /** `lip` is where its rock or beach ends, `edge` where the water starts. */
++  const seal = (cx0: number, cz0: number, x: number, y: number, z: number, turn: number, size: number, lip: number, edge: number) => {
++    const mesh = new Mesh(sealShape[seals.length % 3]!, sleek); mesh.scale.setScalar(size); mesh.position.set(x, y, z); mesh.rotation.set(0, turn, 0, 'YXZ'); land.add(mesh);
++    const out = Math.atan2(z - cz0, x - cx0); const at = (r: number, h: number) => new Vector3(cx0 + Math.cos(out) * r, h, cz0 + Math.sin(out) * r);
++    const home = mesh.position.clone();
++    seals.push({ mesh, size, phase: seals.length * 2.1, state: 'rest', t: 0, out, home, turn, at: home.clone(), wet: false, land: new Vector3(cx0, 0, cz0), calm: 0,
++      way: new CatmullRomCurve3([home, at(lip, y + 0.05), at(edge, -0.35), at(edge + 2.6, -2), at(edge + 5.5, -3.2)]), back: new CatmullRomCurve3([at(edge + 5, -3), at(edge + 2.2, -1.5), at(edge + 0.2, -0.2), at(lip, y + 0.12), home]) });
++  };
++  rocks.filter((r) => r.seal).forEach(({ at: [x, , z], size }, i) => { const a = 0.9 + i * 1.7; const lip = size * 0.86; const edge = size * 1.28; seal(x, z, x + Math.cos(a) * size * 0.32, 0.9, z + Math.sin(a) * size * 0.32, -1.2 + i, 1.15, lip, edge); if (i < 3) seal(x, z, x + Math.cos(a + 2.2) * size * 0.42, 0.9, z + Math.sin(a + 2.2) * size * 0.42, -2.2 + i * 1.3, 0.8, lip, edge); });
++  // Two on the sand of islands, facing the viewer.
++  layout.nodes.slice(0, 2).forEach(({ position: [x, , z], radius }, i) => { const a = i ? 0.75 : -0.6; const r = radius * 1.27; seal(x, z, x + Math.sin(a) * r, 0.42, z + Math.cos(a) * r, i ? -2.3 : -0.9, 0.85, radius * 1.36, radius * 1.5); });
++  const heading = (dx: number, dz: number) => Math.atan2(-dz, dx); const near = (from: number, to: number, share: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * share;
++  let sealsBusy = false;
++  const swimSeals = (dt: number, ship: Vector3) => {
++    sealsBusy = false;
++    for (const s of seals) {
++      s.t += dt; const { mesh } = s; const p = mesh.position; const far = Math.hypot(ship.x - s.home.x, ship.z - s.home.z); s.calm = far > 30 ? s.calm + dt : 0;
++      const go = (state: string) => { s.state = state; s.t = 0; }; if (s.state !== 'rest') sealsBusy = true;
++      const along = (curve: CatmullRomCurve3, k: number, hop: number) => { const u = Math.min(1, k); curve.getPoint(u, p); const d = curve.getTangent(u); const dry = Math.max(0, Math.min(1, (p.y + 0.3) * 1.4)); const wave = Math.sin(s.t * 11); p.y += hop * dry * Math.max(0, wave) * 0.22 * s.size; mesh.rotation.z = Math.atan2(d.y, Math.hypot(d.x, d.z)) + hop * dry * wave * 0.13; return d; };
++      if (s.state === 'rest') { const look = Math.max(0, Math.sin(time * 0.5 + s.phase)); mesh.rotation.y = near(mesh.rotation.y, s.turn + 0.18 * Math.sin(time * 0.33 + s.phase), Math.min(1, dt * 2)); mesh.rotation.z += (0.09 * look - mesh.rotation.z) * Math.min(1, dt * 3); p.lerp(s.home, Math.min(1, dt * 3)); if (far < 20 && s.t > s.phase % 0.7) go('turn'); }
++      else if (s.state === 'turn') { mesh.rotation.y = near(mesh.rotation.y, -s.out, Math.min(1, dt * 7)); mesh.rotation.z = 0.12 * Math.sin(Math.min(1, s.t / 0.5) * Math.PI); if (s.t > 0.5) go('slide'); }
++      else if (s.state === 'slide') { const k = s.t / 1.5; along(s.way, k * k * 0.55 + k * 0.45, 1); mesh.rotation.y = near(mesh.rotation.y, -s.out, Math.min(1, dt * 9)); if (!s.wet && p.y < -0.25) { s.wet = true; fx.splash(p.x + Math.cos(s.out) * 1.2, p.z + Math.sin(s.out) * 1.2, 0.55 * s.size, Math.cos(s.out) * 2, Math.sin(s.out) * 2); } if (k >= 1) { mesh.visible = false; s.at.copy(p); go('under'); } }
++      else if (s.state === 'under') { if (Math.random() < dt * 1.6) fx.ring(s.at.x, s.at.z, 0.2, 1.5, 1.4, 0.28); if (s.t > 1.8 + (s.phase % 1.3)) { if (s.calm > 5) { mesh.visible = true; s.wet = true; go('climb'); continue; }
++        // It comes up somewhere else, and not under the ship.
++        for (let i = 0; i < 12; i++) { const a = s.out + (Math.random() - 0.5) * 1.7; const r = s.home.distanceTo(s.land) + 7 + Math.random() * 7; const [x, z] = [s.land.x + Math.cos(a) * r, s.land.z + Math.sin(a) * r]; if (Math.hypot(ship.x - x, ship.z - z) < 11 || bay.ground(x, z) > -1 || rocks.some((q) => Math.hypot(q.at[0] - x, q.at[2] - z) < q.size * 1.6)) continue; s.at.set(x, 0, z); mesh.visible = true; p.set(x, -3, z); mesh.rotation.y = heading(ship.x - x, ship.z - z); fx.ring(x, z, 0.3, 2.4, 1.8, 0.6); fx.ring(x, z, 0.2, 1.6, 1.6, 0.5, 0.3); fx.foam(x, z, 0.4, 1.2, 1.4, 0.5); go('peek'); break; } } }
++      else if (s.state === 'peek') { const stay = 4.2 + (s.phase % 2); const up = ease(0, 0.8, s.t) * (1 - ease(stay, stay + 0.7, s.t)); p.set(s.at.x, -3 + up * 1.15 + 0.1 * Math.sin(time * 2.2 + s.phase), s.at.z); mesh.rotation.z = 1.05; mesh.rotation.y = near(mesh.rotation.y, heading(ship.x - p.x, ship.z - p.z), Math.min(1, dt * 2.5)); if (Math.random() < dt * 1.3) fx.ring(p.x, p.z, 0.5, 2, 1.8, 0.4); if (s.t > stay + 0.8 || Math.hypot(ship.x - p.x, ship.z - p.z) < 8) { fx.splash(p.x, p.z, 0.12); mesh.visible = false; go('under'); } }
++      else if (s.state === 'climb') { const k = s.t / 3.4; along(s.back, k, 1); mesh.rotation.y = near(mesh.rotation.y, -s.out + Math.PI, s.t < 0.1 ? 1 : Math.min(1, dt * 8)); if (s.wet && p.y > -0.7) { s.wet = false; fx.splash(p.x, p.z, 0.3 * s.size, -Math.cos(s.out), -Math.sin(s.out)); } if (s.t > 0.8 && k < 0.9 && Math.random() < dt * 22) fx.drop(p.x + (Math.random() - 0.5) * 2, p.y + 0.6, p.z + (Math.random() - 0.5) * 2, 0, 0.4, 0, 0.07); if (k >= 1) go('rest'); }
++    }
++  };
++
++  // Buoys: a trail of them to every find, and two pairs that mark the way out.
++  const bell = own(merged([
++    { geometry: new CylinderGeometry(1.15, 0.8, 1.1, 10), color: '#e9b949', at: [0, 0.3, 0] }, { geometry: new CylinderGeometry(1.2, 1.2, 0.22, 10), color: '#f5efe2', at: [0, 0.75, 0] },
++    { geometry: new CylinderGeometry(0.32, 0.62, 2, 8), color: '#e9b949', at: [0, 1.85, 0] }, { geometry: new CylinderGeometry(0.47, 0.52, 0.45, 8), color: '#f5efe2', at: [0, 1.75, 0] }, { geometry: ball(0.3, 8, 6), color: '#fff0c8', at: [0, 3.05, 0] },
++  ]));
++  const buoys: { mesh: Mesh; lamp: Sprite; phase: number; at: Vector3; off: Vector2; v: Vector2; rung: number }[] = [];
++  for (const [x, z, phase, color] of bay.lanes) { const mesh = new Mesh(bell, solid); mesh.position.set(x, 0, z); mesh.scale.setScalar(0.72); land.add(mesh); buoys.push({ mesh, lamp: light(color, 6, [0, 3.05, 0], 1, mesh), phase, at: mesh.position.clone(), off: new Vector2(), v: new Vector2(), rung: 0 }); }
++  const bob = (dt: number, ship: Vector3) => {
++    for (const b of buoys) {
++      b.rung -= dt; b.v.addScaledVector(b.off, -5 * dt).multiplyScalar(Math.exp(-1.5 * dt)); b.off.addScaledVector(b.v, dt);
++      // The ship pushes it aside: it never goes through the hull.
++      for (const along of [-3.6, -1.2, 1.2, 3.4, 5.2]) { const [hx, hz] = [ship.x + course.x * along, ship.z + course.z * along]; const [dx, dz] = [b.at.x + b.off.x - hx, b.at.z + b.off.y - hz]; const d = Math.hypot(dx, dz) || 0.01; const least = (along > 5 ? 1.3 : 2.3) + 0.95; if (d < least) { const push = least - d; b.off.x += (dx / d) * push; b.off.y += (dz / d) * push; b.v.x += (dx / d) * Math.min(6, push * 14); b.v.y += (dz / d) * Math.min(6, push * 14); if (b.rung <= 0) { b.rung = 0.8; fx.splash(b.at.x + b.off.x, b.at.z + b.off.y, 0.22); } } }
++      b.mesh.position.set(b.at.x + b.off.x, 0.18 * Math.sin(time * 1.3 + b.phase * 3), b.at.z + b.off.y); b.mesh.rotation.set(0.1 * Math.sin(time * 1.1 + b.phase) + Math.max(-0.8, Math.min(0.8, b.v.y * 0.13)), 0, 0.1 * Math.sin(time * 0.9 + b.phase * 2) - Math.max(-0.8, Math.min(0.8, b.v.x * 0.13)));
++      const k = (time * 0.42 - b.phase * 0.16) % 1; b.lamp.material.opacity = 0.12 + 0.88 * Math.max(0, 1 - Math.abs(((k + 1) % 1) - 0.5) * 6);
++    }
++  };
++
++  // The sunset in the mouth: the sun half down, its glow, a path of light on the water, and banks of fog.
++  const way = new Vector3(Math.sin(MOUTH.at), 0, -Math.cos(MOUTH.at)); const from = new Vector3(cx, 0, cz);
++  const out = (far: number, y: number): Vec3 => { const p = from.clone().addScaledVector(way, far); return [p.x, y, p.z]; };
++  const sun = new Mesh(own(new CircleGeometry(34, 48)), own(new MeshBasicMaterial({ color: '#f0602c', fog: false, toneMapped: false, transparent: true }))); sun.position.set(...out(535, 1)); sun.lookAt(cx, 1, cz); sun.renderOrder = -1; water.add(sun);
++  const flare = light('#ff5a2a', 1, out(470, 8), 0.5, water); flare.scale.set(470, 150, 1); flare.renderOrder = -2;
++  const flare2 = light('#ff7038', 1, out(465, 6), 0.45, water); flare2.scale.set(260, 110, 1); flare2.renderOrder = -2;
++  const path = new Mesh(own(new PlaneGeometry(58, 330).rotateX(-Math.PI / 2)), own(new MeshBasicMaterial({ map: soft, color: '#ff8a4a', transparent: true, opacity: 0.6, blending: AdditiveBlending, depthWrite: false, fog: false }))); path.position.set(...out(265, 0.25)); path.rotation.y = -MOUTH.at; water.add(path);
++  const mist = (x: number, y: number, z: number, w: number, h: number, opacity: number, color: string) => { const s = new Sprite(own(new SpriteMaterial({ map: soft, color, opacity, transparent: true, depthWrite: false, blending: NormalBlending, fog: false }))); s.scale.set(w, h, 1); s.position.set(x, y, z); land.add(s); return { s, x, phase: rnd() * 6 }; };
++  const mists = Array.from({ length: 15 }, (_, i) => { const a = MOUTH.at + ((i % 8) / 7 - 0.5) * 0.95; const r = shore(a) * (1.03 + 0.07 * (i % 3)); return mist(cx + Math.sin(a) * r, 2.5 + (i % 3) * 2, cz - Math.cos(a) * r, 95, 11, 0.24, i % 2 ? '#e0a284' : '#a98f8c'); });
++  for (let i = 0; i < 12; i++) { const a = 0.15 + i * 0.5; if (isLand(a) < 0.9) continue; const r = shore(a) + 4; mists.push(mist(cx + Math.sin(a) * r, 2.5, cz - Math.cos(a) * r, 80, 9, 0.2, '#86a3ab')); }
++
++  // The first stars.
++  const sky: number[] = []; for (let i = 0; i < 420; i++) { const a = rnd() * 6.283; const up = 0.14 + rnd() * 1.3; sky.push(570 * Math.cos(up) * Math.sin(a), 570 * Math.sin(up), 570 * Math.cos(up) * Math.cos(a)); }
++  const starry = own(new BufferGeometry()); starry.setAttribute('position', new Float32BufferAttribute(sky, 3));
++  const stars = new Points(starry, own(new PointsMaterial({ color: '#dfeef2', size: 1.7, sizeAttenuation: false, transparent: true, opacity: 0.75, fog: false }))); water.add(stars);
++
++  // Finds. The wreck: a broken hull on its side, on a reef.
++  const wood = '#6b5140'; const dark = '#3d3230'; const hull: Part[] = [];
++  for (let i = 0; i < 9; i++) { const k = i / 8; const w = 2.7 * Math.sin(0.5 + k * 2.2); hull.push({ geometry: new TorusGeometry(w, 0.2, 5, 10, Math.PI), color: i % 2 ? wood : dark, at: [-7 + i * 1.75, 2.2, 0], turn: [Math.PI, Math.PI / 2, 0] }); }
++  for (let j = 0; j < 5; j++) for (const s of [-1, 1]) { if (s > 0 && j > 2) continue; const y = 0.3 + j * 0.52; hull.push({ geometry: box(j > 2 ? 7 : 11.5, 0.42, 0.18), color: j % 2 ? wood : mix(wood, dark, 0.5), at: [j > 2 ? -3 : -0.4, y, s * (1.25 + j * 0.33)] }); }
++  hull.push({ geometry: new CylinderGeometry(0.24, 0.34, 11, 7), color: wood, at: [-1.5, 6, 0], turn: [0, 0, 0.12] }, { geometry: new CylinderGeometry(0.14, 0.14, 6, 6), color: wood, at: [-2, 8.6, 0], turn: [Math.PI / 2 - 0.25, 0, 0] }, { geometry: new CylinderGeometry(0.16, 0.26, 6.5, 6), color: wood, at: [8.7, 3.8, 0], turn: [0, 0, -1.05] }, { geometry: box(4.2, 0.24, 3.4), color: mix(wood, '#8a6a50', 0.5), at: [-5.4, 2.7, 0] });
++  const wreck = new Mesh(own(merged(hull)), solid); wreck.rotation.set(0.42, 0.7, 0.13); const ww = new Group(); ww.add(wreck); place(ww, [finds.wreck.at[0], 0.1, finds.wreck.at[2]]);
++  const sail = new Mesh(own(new PlaneGeometry(4, 4.6, 3, 3)), own(new MeshStandardMaterial({ color: '#b9aa94', side: DoubleSide, flatShading: true }))); { const p = sail.geometry.getAttribute('position') as BufferAttribute; for (let i = 0; i < p.count; i++) p.setZ(i, 0.5 * Math.sin(p.getX(i) * 1.1 + p.getY(i))); } sail.geometry.computeVertexNormals(); sail.position.set(-1.9, 6.1, 0.4); sail.rotation.y = Math.PI / 2; wreck.add(sail);
++  add([[-7, 4, 2.6], [6, 5, 3.1], [1, -5.5, 2.2], [9, -2, 1.9]].map(([x = 0, z = 0, r = 1], i) => ({ geometry: rock(r), color: i % 2 ? '#525a63' : '#6d6668', at: [finds.wreck.at[0] + x, -0.3, finds.wreck.at[2] + z] as Vec3, turn: [i, i, 1] as Vec3 })), wet);
++  const lantern = light('#8ff0dc', 7, [finds.wreck.at[0] - 4, 2.6, finds.wreck.at[2] + 1], 0.55);
++
++  // The cave: an arch in a headland, with a glow in it.
++  { const a = bay.angleOf(finds.cave.at[0], finds.cave.at[2]); const g = new Group(); const stone = '#5d555c';
++    g.add(new Mesh(own(merged([
++      { geometry: new TorusGeometry(7.2, 3.4, 6, 12, Math.PI), color: stone, at: [0, -0.4, 0], turn: [0, 0, 0] }, { geometry: rock(7.5), color: mix(stone, grass, 0.35), at: [-9.5, 5, -5], turn: [1, 0, 1] }, { geometry: rock(8.5), color: mix(stone, '#3f3a44', 0.4), at: [9.5, 5, -6], turn: [2, 1, 0] }, { geometry: rock(7), color: grass, at: [0, 12.5, -7], turn: [0, 1, 1] }, { geometry: rock(2.2), color: stone, at: [-9.5, 0, 5], turn: [0, 1, 2] }, { geometry: rock(1.7), color: stone, at: [10, 0, 5.5], turn: [1, 2, 0] },
++    ])), wet));
++    const hole = new Mesh(own(new CircleGeometry(7, 20, 0, Math.PI)), own(new MeshBasicMaterial({ color: '#0a2430', fog: false }))); hole.position.set(0, -0.6, -1.4); g.add(hole);
++    const inner = new Mesh(own(new CircleGeometry(4.6, 20, 0, Math.PI)), own(new MeshBasicMaterial({ color: '#0f5a62', fog: false }))); inner.position.set(0, -0.6, -1.3); g.add(inner);
++    light('#3fd9c6', 13, [0, 1.2, 0.5], 0.75, g); light('#5fe6d4', 1, [0, 0.2, 7], 0.3, g).scale.set(22, 4, 1);
++    place(g, finds.cave.at, -a); }
++
++  // The camp: a tent, a fire, and a rowboat pulled up on the sand.
++  const camp = new Group(); { const a = bay.angleOf(finds.camp.at[0], finds.camp.at[2]);
++    camp.add(new Mesh(own(merged([
++      { geometry: new ConeGeometry(2.9, 3.4, 4), color: '#d99a55', at: [-3.6, 1.7, -1.5], turn: [0, 0.5, 0] }, { geometry: new ConeGeometry(1, 1.9, 3), color: '#4a3330', at: [-2.5, 0.95, 0.35], turn: [0, 0.2, 0] },
++      ...[0, 1, 2].map((i): Part => ({ geometry: new CylinderGeometry(0.17, 0.17, 1.9, 5), color: wood, at: [1.6, 0.35, 0.5], turn: [Math.PI / 2, (i * Math.PI) / 3, 0.25] })), { geometry: new ConeGeometry(0.5, 1.5, 6), color: '#ffb347', at: [1.6, 1.05, 0.5] }, { geometry: new CylinderGeometry(0.3, 0.3, 2.6, 7), color: wood, at: [3.6, 0.3, -0.6], turn: [Math.PI / 2, 0, 0.7] },
++      { geometry: ball(1, 10, 6).scale(2.6, 0.75, 1.05), color: '#3f7f8a', at: [6.8, 0.2, 2.4], turn: [0.35, 0.6, 0] }, { geometry: ball(1, 10, 6).scale(2.2, 0.5, 0.8), color: '#c8b08c', at: [6.8, 0.55, 2.5], turn: [0.35, 0.6, 0] },
++    ])), solid)); place(camp, [finds.camp.at[0], 0.75, finds.camp.at[2]], -a); }
++  const fire = light('#ff9a3c', 13, [1.6, 1.4, 0.8], 0.9, camp);
++
++  const bottle = new Group(); { const glass = own(new MeshStandardMaterial({ color: '#7fd6b4', transparent: true, opacity: 0.62, roughness: 0.15, metalness: 0.1, emissive: '#1c5a4a' }));
++    bottle.add(new Mesh(own(new LatheGeometry([[0, 0], [0.75, 0], [0.8, 0.3], [0.8, 2.1], [0.62, 2.6], [0.28, 3], [0.27, 3.9], [0, 3.9]].map(([x, y]) => new Vector2(x, y)), 14)), glass), new Mesh(own(merged([{ geometry: new CylinderGeometry(0.22, 0.26, 0.6, 8), color: '#a87b4f', at: [0, 4.05, 0] }, { geometry: new CylinderGeometry(0.4, 0.4, 1.7, 9), color: '#f3e6c4', at: [0, 1.35, 0] }, { geometry: new CylinderGeometry(0.43, 0.43, 0.22, 9), color: '#e0763f', at: [0, 1.35, 0] }])), solid)); land.add(bottle); light('#bff5df', 9, [0, 2, 0], 0.4, bottle); }
++
++  // A fishing boat with a lantern, on its slow round.
++  const boat = new Group(); boat.add(new Mesh(own(merged([
++    { geometry: ball(1, 12, 6).scale(3.5, 1.25, 1.35), color: '#7d4f3a', at: [0, 0.35, 0] }, { geometry: box(5.6, 0.2, 2), color: '#c8ad86', at: [0, 1.15, 0] }, { geometry: box(1.7, 1.6, 1.5), color: '#e4dccb', at: [-0.9, 2, 0] }, { geometry: box(2.1, 0.2, 1.9), color: '#33515e', at: [-0.9, 2.9, 0] }, { geometry: box(0.1, 0.6, 0.9), color: '#ffd38a', at: [0, 2.2, 0] }, { geometry: new CylinderGeometry(0.08, 0.1, 4, 5), color: wood, at: [1, 3, 0] }, { geometry: new CylinderGeometry(0.05, 0.05, 3.6, 5), color: wood, at: [2.3, 3.4, 0], turn: [0, 0, -0.9] },
++  ])), solid)); land.add(boat); light('#ffcf85', 8, [1, 5, 0], 1, boat);
++
++  // The whale: a humpback, not a logo. Its bow points along x, and its body follows the way its head went.
++  const top = '#6d93a6'; const under = '#e8efef';
++  const whaleBody = tinted(new LatheGeometry([[0.02, 8.2], [0.7, 7.95], [1.25, 7.3], [1.75, 6.4], [2.15, 5.3], [2.4, 4], [2.58, 2.4], [2.55, 0.8], [2.4, -0.8], [2.1, -2.4], [1.7, -4], [1.25, -5.6], [0.85, -7], [0.55, -8.3], [0.42, -9.1], [0.02, -9.3]].map(([r, y]) => new Vector2(r, y)), 18).rotateZ(-Math.PI / 2).scale(1, 0.86, 1), (x, y) => y < -0.75 && x > -4 ? under : y > 1.7 ? mix(top, '#3f6274', 0.4) : top);
++  const flukes = (() => { const pos: number[] = []; const edge: [number, number][] = [[0.5, 0], [0.1, 1.2], [-0.7, 2.6], [-2.4, 4.4], [-2.05, 3], [-1.75, 1.4], [-1.2, 0]]; const row = (s: number) => { for (let i = 1; i < edge.length - 1; i++) { const [a, b, c] = [edge[0]!, edge[i]!, edge[i + 1]!]; for (const h of [0.16, -0.16]) { const t = h * s > 0 ? [a, c, b] : [a, b, c]; for (const [x, z] of t) pos.push(x, h * (1 - Math.abs(z) / 5.2), z * s); } } }; row(1); row(-1); const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.translate(-8.7, 0, 0); return tinted(g, (_x, y) => (y < 0 ? under : top)); })();
++  const extra = merged([
++    { geometry: new ConeGeometry(0.75, 1.3, 5), color: top, at: [-2.9, 2.1, 0], turn: [0, 0, 0.75] },
++    ...[-1, 1].flatMap((s): Part[] => [{ geometry: ball(1, 9, 6).scale(1, 0.17, 3), color: mix(top, under, 0.25), at: [2.6, -0.7, s * 4.3], turn: [s * 0.28, s * 0.5, 0] }, { geometry: ball(0.17, 7, 5), color: '#0b1216', at: [5.6, 0.1, s * 1.98] }]),
++    ...Array.from({ length: 6 }, (_, i): Part => ({ geometry: ball(0.17, 6, 4), color: mix(top, under, 0.35), at: [5.6 + i * 0.36, 1.62 - i * 0.2, (i % 2 ? 1 : -1) * 0.5] })),
++  ]);
++  const skin = own((() => { const pos: number[] = []; const col: number[] = []; for (const g of [whaleBody, flukes, extra]) { pos.push(...g.getAttribute('position').array); col.push(...g.getAttribute('color').array); g.dispose(); } const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('color', new Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g; })());
++  const [rest, facing] = [(skin.getAttribute('position').array as Float32Array).slice(), (skin.getAttribute('normal').array as Float32Array).slice()];
++  const whale = new Group(); const whaleMesh = new Mesh(skin, sleek); whaleMesh.frustumCulled = false; whale.add(whaleMesh); whale.visible = false; land.add(whale);
++  const NOSE = 8.2; const DS = 0.5; const spine = Array.from({ length: 42 }, () => ({ x: 0, y: 0, a: 0 }));
++  /** Bends the body along `way`, from the nose at `u` back; `sway` is the tail's beat. */
++  const bend = (way: (u: number) => number, u: number, sway: number) => {
++    let x = u; spine.forEach((s, i) => { const d = i * DS; const flex = sway * Math.sin(time * 2.1 - d * 0.33) * (d / 17) ** 1.6; const y = way(x) + flex; const a = Math.atan((way(x + 0.35) - way(x - 0.35)) / 0.7) - sway * 0.33 * Math.cos(time * 2.1 - d * 0.33) * (d / 17) ** 1.6 * -1; s.x = x; s.y = y; s.a = a; x -= DS * Math.cos(a); });
++    const pos = skin.getAttribute('position') as BufferAttribute; const nor = skin.getAttribute('normal') as BufferAttribute;
++    for (let i = 0; i < pos.count; i++) { const d = (NOSE - rest[i * 3]!) / DS; const k = Math.max(0, Math.min(spine.length - 2, Math.floor(d))); const f = d - k; const [p, q] = [spine[k]!, spine[k + 1]!]; const a = p.a + (q.a - p.a) * f; const [c, n] = [Math.cos(a), Math.sin(a)]; const y = rest[i * 3 + 1]!; pos.setXYZ(i, p.x + (q.x - p.x) * f - n * y, p.y + (q.y - p.y) * f + c * y, rest[i * 3 + 2]!); const [nx, ny] = [facing[i * 3]!, facing[i * 3 + 1]!]; nor.setXYZ(i, nx * c - ny * n, nx * n + ny * c, facing[i * 3 + 2]!); }
++    pos.needsUpdate = nor.needsUpdate = true;
++  };
++  const { nodes } = layout; const last = new Vector3(NaN); const course = new Vector3(1, 0, 0); let time = 0;
++  const wide = layout.nodes.some(({ position: [x] }) => Math.abs(x) > 28); const cp = layout.controlPlane.position;
++  let spotNow = { x: 0, z: 0, turn: 0, size: 1 }; let clock = -9; let nose = 0; let blown = 0; let ripple = 0; let slapped = false; const ride = { on: false, up: 0 };
++  const FROM = -9; const TO = 40; const PACE = 3.3;
++  const open = (x: number, z: number, off: number) => shore(bay.angleOf(x, z)) - bay.farOf(x, z) > off + 4 && [...nodes, layout.controlPlane].every(({ position: [nx, , nz] }) => Math.hypot(nx - x, nz - z) > 15 + off) && rocks.every((q) => Math.hypot(q.at[0] - x, q.at[2] - z) > q.size + off) && bay.solids.every((q) => Math.hypot(q.x - x, q.z - z) > q.r + off) && Math.hypot(finds.wreck.at[0] - x, finds.wreck.at[2] - z) > 9 + off;
++  const choose = () => {
++    const ahead = Math.hypot(last.x - layout.ship[0], last.z - layout.ship[2]) > 25;
++    if (ahead) for (const [f, r] of [[44, 17], [44, -17], [56, 24], [56, -24], [34, 24], [34, -24], [70, 0], [24, 27], [24, -27]] as const) {
++      const [x, z] = [last.x + course.x * f - course.z * r, last.z + course.z * f + course.x * r]; const turn = Math.atan2(-course.z, course.x) + (r > 0 ? 1.35 : -1.35); const size = 0.95;
++      // Room for the whole of it, there and back along its way.
++      if ([-9, 0, 9].every((d) => open(x + Math.cos(turn) * d, z - Math.sin(turn) * d, 7))) { spotNow = { x: x - Math.cos(turn) * 9 * size, z: z + Math.sin(turn) * 9 * size, turn, size }; return; }
++    }
++    spotNow = wide ? { x: 0.5, z: 15.5, turn: Math.PI + 0.62, size: 0.6 } : { x: cp[0] - 13, z: cp[2] + 14, turn: Math.PI + 0.75, size: 0.52 };
++  };
++  const spotOf = (x: number, y: number, z = 0) => { const { x: sx, z: sz, turn, size } = spotNow; return new Vector3(sx + (Math.cos(turn) * x + Math.sin(turn) * z) * size, y * size, sz + (-Math.sin(turn) * x + Math.cos(turn) * z) * size); };
++  const show = () => { whale.position.set(spotNow.x, 0, spotNow.z); whale.rotation.y = spotNow.turn; whale.scale.setScalar(spotNow.size); whale.visible = true; };
++  /** Rings where its body goes through the water, foam along it, and what stops the ship. */
++  const wash = (dt: number) => {
++    ripple -= dt; const up = spine.filter((s, i) => i < 36 && s.y > -1.7); if (!up.length) return; const { size } = spotNow;
++    if (!ride.on) for (const i of [0, Math.floor(up.length / 2), up.length - 1]) { const p = spotOf(up[i]!.x, 0); movers.push({ x: p.x, z: p.z, r: 2.5 * size }); }
++    if (ripple > 0) return; ripple = 0.34; for (const s of [up[0]!, up.at(-1)!]) { const p = spotOf(s.x, 0); fx.ring(p.x, p.z, 1.4 * size, 5.4 * size, 2.3, 0.4); } const s = up[Math.floor(Math.random() * up.length)]!; const p = spotOf(s.x, 0, (Math.random() < 0.5 ? 1 : -1) * 2.9); fx.foam(p.x, p.z, 0.5 * size, 1.5 * size, 1.8, 0.4);
++  };
++  const breathe = (dt: number, k: number) => { const s = spine[ride.on ? 3 : 7]!; const p = spotOf(s.x, s.y + 2.1); const side = new Vector3(Math.sin(spotNow.turn), 0, Math.cos(spotNow.turn)); fx.blow(p.x, p.y, p.z, side, Math.min(1, spotNow.size), k, ride.on ? course.x * speed : 0, ride.on ? course.z * speed : 0); void dt; };
++  const swim = (dt: number) => {
++    movers.length = 0; const { size } = spotNow;
++    if (ride.on) { show(); const flat = (u: number) => -0.35 - (1 - ride.up) * 7 + 0.16 * Math.sin(u * 0.4 + time); bend(flat, 9.4, 0.7); wash(dt); blown += dt; if (blown % 3.4 < 0.75) breathe(dt, (blown % 3.4) / 0.75); return; }
++    clock += dt; if (clock > 0 && clock - dt <= 0) { choose(); nose = FROM; blown = 0; slapped = false; ripple = 0; }
++    const u = FROM + clock * PACE; if (clock < 0 || u > TO) { whale.visible = false; sea.bulge.value.set(0, 0, 0, 5); if (clock > 0) clock = -(16 + Math.random() * 22); return; }
++    const before = nose; nose = u;
++    // The water swells before it comes up.
++    const lift = ease(-9, -3, u) * (1 - ease(-1.5, 3, u)); const b = spotOf(-1, 0); sea.bulge.value.set(b.x - SEA_AT[0], b.z - SEA_AT[2], 1.5 * size * lift, 5.5 * size);
++    if (before < -5 && u >= -5) { fx.ring(b.x, b.z, 1, 8 * size, 3, 0.35); fx.foam(b.x, b.z, 2 * size, 5 * size, 3, 0.4); }
++    const crest = 2.9 * ease(13, 20, u); const way = (x: number) => -8.5 + 8.15 * ease(-11, 1.5, x) + 0.3 * Math.sin(x * 0.42) - 16 * ease(12, 34, x) + crest * Math.exp(-(((x - 14.5) / 4.1) ** 2));
++    show(); bend(way, u, 0.55); wash(dt);
++    if (before < 0.5 && u >= 0.5) { const p = spotOf(u, 0); fx.splash(p.x, p.z, 1.1 * size); }
++    for (const at0 of [2.2, 9.5]) if (u > at0 && u < at0 + 2.6) breathe(dt, (u - at0) / 2.6);
++    // Water runs off the tail, and it leaves a ring and a smooth patch.
++    const tail = spine[35]!; if (u > 18 && tail.y > 0.2) for (let i = 0; i < 5; i++) { const z = (Math.random() - 0.5) * 8; const p = spotOf(tail.x - 1.6 * Math.cos(tail.a), tail.y - 1.6 * Math.sin(tail.a), z); fx.drop(p.x, p.y, p.z, 0, -0.5, 0, 0.05 + 0.08 * Math.random()); }
++    if (!slapped && u > 20 && tail.x > 14 && tail.y < -0.6) { slapped = true; const p = spotOf(tail.x, 0); fx.splash(p.x, p.z, 1.5 * size); fx.ring(p.x, p.z, 2, 12 * size, 4, 0.5, 0.2); fx.ring(p.x, p.z, 2, 9 * size, 4, 0.4, 0.7); fx.foam(p.x, p.z, 2.5 * size, 5 * size, 5, 0.6); }
++  };
++
++  // Dolphins: now and then a few come along for a while.
++  const dolphin = own((() => { const back = '#86adc0'; const g = [
++    tinted(new LatheGeometry([[0.02, 2.5], [0.13, 2.4], [0.17, 1.95], [0.42, 1.6], [0.6, 0.6], [0.55, -0.4], [0.3, -1.6], [0.1, -2.4], [0.02, -2.5]].map(([r, y]) => new Vector2(r, y)), 12).rotateZ(-Math.PI / 2), (_x, y) => (y < -0.16 ? '#f2f6f5' : back)),
++    tinted(new ConeGeometry(0.34, 0.85, 4).scale(1, 1, 0.3).rotateZ(0.55).translate(-0.25, 0.78, 0), () => back), tinted(ball(0.5, 7, 5).scale(0.55, 0.13, 1.7).translate(-2.45, 0, 0), () => back), tinted(ball(0.4, 7, 5).scale(0.6, 0.15, 2.1).translate(0.75, -0.3, 0), () => back)];
++    const pos: number[] = []; const col: number[] = []; for (const q of g) { pos.push(...q.getAttribute('position').array); col.push(...q.getAttribute('color').array); q.dispose(); }
++    const all = new BufferGeometry(); all.setAttribute('position', new Float32BufferAttribute(pos, 3)); all.setAttribute('color', new Float32BufferAttribute(col, 3)); all.computeVertexNormals(); return all; })());
++  const pod = [[5, 6.6], [0, 9.2], [-3.5, 6.9]].map(([along = 0, aside = 0], i) => { const mesh = new Mesh(dolphin, sleek); mesh.visible = false; land.add(mesh); return { mesh, along, aside, k: i * 0.31, out: false, jumps: false, at: new Vector3(), side: 1, y: -2 }; });
++  let speed = 0; let visit = { t: 99, n: 0 }; let due = 35 + Math.random() * 45;
++  const call = () => { visit = { t: 0, n: 1 + Math.floor(Math.random() * 3) }; const side = Math.random() < 0.5 ? 1 : -1; pod.forEach((d, i) => { d.side = i === 2 ? -side : side; d.k = 0.55 + i * 0.13; d.at.set(last.x - course.x * 14 - course.z * d.side * 18, 0, last.z - course.z * 14 + course.x * d.side * 18); d.y = -2; d.out = false; }); due = 60 + Math.random() * 120; };
++  const play = (dt: number, ship: Vector3) => {
++    if (speed > 8) { due -= dt; if (due < 0 && visit.t > 12) call(); }
++    visit.t += dt; const leaving = ease(9.5, 12.5, visit.t);
++    pod.forEach((d, i) => {
++      if (i >= visit.n || visit.t > 13) { d.mesh.visible = false; return; }
++      const aside = (d.aside + leaving * 22 + (1 - ease(0, 1.6, visit.t)) * 8) * d.side; const lead = d.along + speed * 0.33 + leaving * 14; const [tx, tz] = [ship.x + course.x * lead - course.z * aside, ship.z + course.z * lead + course.x * aside];
++      const was = d.at.clone(); d.at.x += (tx - d.at.x) * Math.min(1, dt * 3); d.at.z += (tz - d.at.z) * Math.min(1, dt * 3); const moved = d.at.clone().sub(was); const pace = moved.length() / dt;
++      const k0 = d.k; d.k = (d.k + dt * 0.55) % 1; if (d.k < k0) d.jumps = leaving < 0.3 && speed > 6 && [0, 6, 12].every((f) => open(d.at.x + course.x * f, d.at.z + course.z * f, 3));
++      const y = d.jumps && d.k < 0.5 ? -1.9 + 4.6 * Math.sin((d.k / 0.5) * Math.PI) : -2; const vy = (y - d.y) / dt; d.y = y; d.mesh.visible = y > -1.8;
++      if (y > -0.4 !== d.out) { d.out = y > -0.4; fx.splash(d.at.x, d.at.z, d.out ? 0.24 : 0.4, course.x * 3, course.z * 3); }
++      d.mesh.scale.setScalar(1.25); d.mesh.position.set(d.at.x, y, d.at.z); const turn = pace > 2 ? Math.atan2(-moved.z, moved.x) : Math.atan2(-course.z, course.x); d.mesh.rotation.set(0, turn, Math.atan2(vy, Math.max(11, pace)) * 1.15, 'YXZ');
++    });
++  };
++  // The fishing boat gives way.
++  let boatAt = -1; let boatWay = 1; let boatShare = 0.66; let boatPace = 1;
++  const fish = (dt: number, ship: Vector3) => {
++    const [bx, , bz] = spot(boatAt, boatShare); const off = Math.hypot(ship.x - bx, ship.z - bz); const closeBy = off < 30; const a = bay.angleOf(ship.x, ship.z);
++    const wish = closeBy ? 0.66 + (bay.farOf(ship.x, ship.z) > bay.farOf(bx, bz) ? -0.08 : 0.08) : 0.66; boatShare += (wish - boatShare) * Math.min(1, dt * 0.45); const blocked = closeBy && Math.sign(a - boatAt) === boatWay && off < 22; boatPace += ((blocked ? 0 : 1) - boatPace) * Math.min(1, dt * 1.5);
++    boatAt += boatWay * boatPace * 0.013 * dt; if (boatAt > -0.58) boatWay = -1; if (boatAt < -1.42) boatWay = 1;
++    const [x, , z] = spot(boatAt, boatShare); boat.position.set(x, 0.12 * Math.sin(time * 1.1), z); const face = -boatAt + (boatWay < 0 ? Math.PI : 0); boat.rotation.set(0.04 * Math.sin(time), near(boat.rotation.y, face, Math.min(1, dt * 0.8)), 0.03 * Math.sin(time * 1.4)); for (const d of [-1.8, 1.8]) movers.push({ x: x + Math.cos(boat.rotation.y) * d, z: z - Math.sin(boat.rotation.y) * d, r: 1.7 });
++  };
++  const glows = [sun.material as MeshBasicMaterial, flare.material, flare2.material, path.material as MeshBasicMaterial, stars.material as PointsMaterial]; const full = glows.map((g) => g.opacity);
++  clock = -6;
++
++  const self: Surroundings = {
++    finds, bay, fx, ride, buoys: () => buoys.map((b) => [b.at.x + b.off.x, b.at.z + b.off.y]), movers, storm: sea.storm, seal: rocks.find((r) => r.seal)?.at,
++    whale: () => { clock = -0.001; }, dolphins: call,
++    sunset: (share) => { glows.forEach((g, i) => { g.opacity = full[i]! * share; }); },
++    busy: () => whale.visible || sealsBusy || visit.t < 13 || fx.alive(),
++    step: (dt, ship, way) => {
++      if (!dt) return; dt = Math.min(dt, 0.1); time += dt; course.set(Math.cos(way), 0, -Math.sin(way));
++      if (!Number.isNaN(last.x)) { const v = Math.hypot(ship.x - last.x, ship.z - last.z) / dt; speed += ((v > 90 ? 0 : v) - speed) * Math.min(1, dt * 3); } last.copy(ship);
++      if (ride.on) { spotNow = { x: ship.x, z: ship.z, turn: way, size: 1.5 }; clock = -30; shipHull.position.y += 2.35 * ride.up; shipHull.rotation.z += 0.05 * Math.sin(time * 1.3) * ride.up; }
++      swim(dt); swimSeals(dt, ship); bob(dt, ship); play(dt, ship); fish(dt, ship);
++      mists.forEach((f) => { f.s.position.x = f.x + 6 * Math.sin(time * 0.07 + f.phase); });
++      fire.material.opacity = 0.75 + 0.2 * Math.sin(time * 9) * Math.sin(time * 5.3); lantern.material.opacity = 0.4 + 0.2 * Math.sin(time * 1.2);
++      bottle.position.set(finds.bottle.at[0], -0.75 + 0.25 * Math.sin(time * 1.2), finds.bottle.at[2]); bottle.rotation.set(0.5 + 0.12 * Math.sin(time), time * 0.1, 0.35 + 0.12 * Math.sin(time * 0.8));
++      surf.position.y = 0.05 + 0.06 * Math.sin(time * 1.2); shipHull.rotation.x = sea.storm.value * 0.13 * Math.sin(time * 1.9); shipHull.rotation.z += sea.storm.value * 0.09 * Math.sin(time * 2.6);
++      self.tick?.(dt, ship); fx.step(dt);
++    },
++  };
++  return self;
++}
+diff --git a/src/lib/scene/bay.ts b/src/lib/scene/bay.ts
+new file mode 100644
+index 00000000..08fefa8a
+--- /dev/null
++++ b/src/lib/scene/bay.ts
+@@ -0,0 +1,147 @@
++import type { SceneLayout, Vec3 } from './layout';
++
++/** THROWAWAY DEMO: the bay around the harbor. Angles: 0 is north (away from the viewer), more is further east. */
++export const MOUTH = { at: -0.5, half: 0.34 };
++const smooth = (a: number, b: number, x: number) => {
++  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
++  return t * t * (3 - 2 * t);
++};
++const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
++
++/** DEMO: what moves in the water and stops the ship: the whale while it's up and the fishing boat. */
++export const movers: { x: number; z: number; r: number }[] = [];
++export const noise = (a: number, s: number) =>
++  (Math.sin(a * 5 + s) + Math.sin(a * 11 + s * 2.3) * 0.6 + Math.sin(a * 23 + s * 4.1) * 0.35 + 1.95) / 3.9;
++
++export function bayOf(layout: SceneLayout) {
++  const xs = layout.nodes.flatMap(({ position: [x], radius }) => [x - radius, x + radius]);
++  const zs = layout.nodes.flatMap(({ position: [, , z], radius }) => [z - radius, z + radius]);
++  const [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
++  const middle = [(l + r) / 2, (t + b) / 2] as const;
++  const R = Math.max(r - l, b - t) / 2 + 165;
++  /** 1 on land, 0 in the mouth. */
++  const land = (a: number) => smooth(MOUTH.half - 0.1, MOUTH.half + 0.12, Math.abs(wrap(a - MOUTH.at)));
++  /** 1 in front, behind the viewer, where the land is low and far. */
++  const front = (a: number) => smooth(1.9, 2.5, Math.abs(wrap(a)));
++  const shore = (a: number) =>
++    R * (1 + 0.055 * Math.sin(3 * a + 1) + 0.035 * Math.sin(7 * a + 2) + 0.012 * Math.sin(17 * a)) +
++    75 * front(a) +
++    30 * (1 - land(a));
++  const spot = (a: number, share: number, y = 0): Vec3 => {
++    const far = shore(a) * share;
++    return [middle[0] + Math.sin(a) * far, y, middle[1] - Math.cos(a) * far];
++  };
++  const angleOf = (x: number, z: number) => Math.atan2(x - middle[0], middle[1] - z);
++  const farOf = (x: number, z: number) => Math.hypot(x - middle[0], z - middle[1]);
++  const finds = {
++    cave: { at: spot(0.42, 0.985), near: spot(0.42, 0.86), name: 'the sea cave' },
++    wreck: { at: spot(1.05, 0.72), near: spot(1.05, 0.58), name: 'the shipwreck' },
++    camp: { at: spot(-1.45, 1.012), near: spot(-1.45, 0.88), name: 'the hidden camp' },
++    bottle: { at: spot(2.45, 0.55), near: spot(2.45, 0.46), name: 'a message in a bottle' },
++  };
++  /** Buoys lead to every find, and two pairs mark the way out. */
++  const lanes: [number, number, number, string][] = [];
++  Object.values(finds).forEach(({ near }, f) => {
++    const a = angleOf(near[0], near[2]);
++    const far = farOf(near[0], near[2]);
++    const from = Math.min(far * 0.62, 118);
++    for (let i = 0; i < 4; i++) {
++      const r = from + ((far - from) * i) / 3.6;
++      const side = (i % 2 ? 1 : -1) * 5;
++      lanes.push([
++        middle[0] + Math.sin(a) * r + Math.cos(a) * side,
++        middle[1] - Math.cos(a) * r + Math.sin(a) * side,
++        i * 0.55 + f,
++        '#ff9d3c',
++      ]);
++    }
++  });
++  for (const share of [0.66, 0.84])
++    for (const side of [-1, 1]) {
++      const [x, , z] = spot(MOUTH.at + 0.075 * side, share);
++      lanes.push([x, z, share * 5, side > 0 ? '#3fe08a' : '#ff9d3c']);
++    }
++  let seed = 7;
++  const random = () => {
++    seed = (seed * 16807) % 2147483647;
++    return seed / 2147483647;
++  };
++  const busy = [
++    ...layout.nodes.map(({ position: [x, , z], radius }) => [x, z, radius * 1.9 + 16] as const),
++    [layout.controlPlane.position[0], layout.controlPlane.position[2], 34] as const,
++    [layout.ship[0], layout.ship[2], 24] as const,
++    ...lanes.map(([x, z]) => [x, z, 7] as const),
++    ...Object.values(finds).flatMap(({ at, near }) => [
++      [at[0], at[2], 26] as const,
++      [near[0], near[2], 20] as const,
++    ]),
++  ];
++  const rocks: { at: Vec3; size: number; seal?: boolean }[] = [];
++  for (let i = 0; i < 400 && rocks.length < 24; i++) {
++    const a = random() * 2 * Math.PI - Math.PI;
++    if (Math.abs(wrap(a - MOUTH.at)) < 0.24) continue;
++    const at = spot(a, 0.42 + random() * 0.48);
++    const size = 2.2 + random() * 3.2;
++    // The fishing boat's round.
++    if (a > -1.6 && a < -0.4 && Math.abs(farOf(at[0], at[2]) / shore(a) - 0.66) < 0.11) continue;
++    if (busy.some(([x, z, off]) => Math.hypot(at[0] - x, at[2] - z) < off + size)) continue;
++    if (rocks.some((rock) => Math.hypot(at[0] - rock.at[0], at[2] - rock.at[2]) < 27)) continue;
++    rocks.push({ at, size });
++  }
++  // The seals like the rocks nearest to the harbor.
++  [...rocks]
++    .sort((p, q) => farOf(p.at[0], p.at[2]) - farOf(q.at[0], q.at[2]))
++    .slice(0, 4)
++    .forEach((rock) => {
++      rock.seal = true;
++      rock.size = Math.max(rock.size, 4);
++    });
++  // The rocks at the cave, as circles in the water.
++  const caveTurn = -angleOf(finds.cave.at[0], finds.cave.at[2]);
++  const solids = [
++    [-9.5, -5, 8, 13],
++    [9.5, -6, 9, 13],
++    [0, -4, 6.5, 13],
++    [-9.5, 5, 2.6, 2],
++    [10, 5.5, 2.1, 2],
++    [-7.5, 0, 3.4, 9],
++    [7.5, 0, 3.4, 9],
++  ].map(([x = 0, z = 0, r = 1, h = 1]) => ({
++    x: finds.cave.at[0] + x * Math.cos(caveTurn) + z * Math.sin(caveTurn),
++    z: finds.cave.at[2] - x * Math.sin(caveTurn) + z * Math.cos(caveTurn),
++    r,
++    h,
++  }));
++  solids.push({ x: finds.bottle.at[0], z: finds.bottle.at[2], r: 1.2, h: 2 });
++  /** How high the shore's land is there, and everything solid. */
++  const tall = (a: number) => (7 + 17 * noise(a, 1.3)) * (1 - 0.68 * front(a)) * (0.25 + 0.75 * land(a));
++  const ground = (x: number, z: number) => {
++    const a = angleOf(x, z);
++    const [out, h, on] = [farOf(x, z) - shore(a), tall(a), land(a)];
++    const rows = [
++      [-5, -2.4], [0, 0.1], [5, 1.1], [8, 1.6 + h * 0.4], [14, 2 + h * 0.7], [25, h + 1], [42, h * 1.1], [66, h * 0.9], [100, -3],
++    ] as const;
++    let top = -3;
++    for (let i = 1; i < rows.length; i++) {
++      const [p, q] = [rows[i - 1]!, rows[i]!];
++      if (out >= p[0] && out < q[0]) top = p[1] + ((out - p[0]) / (q[0] - p[0])) * (q[1] - p[1]);
++    }
++    top = top * on - 3 * (1 - on);
++    for (const { at, size } of rocks) {
++      const off = Math.hypot(x - at[0], z - at[2]) / size;
++      if (off < 1.5) top = Math.max(top, off < 0.95 ? size * 1.75 : size * 0.95);
++    }
++    for (const s of solids) if (Math.hypot(x - s.x, z - s.z) < s.r) top = Math.max(top, s.h);
++    if (Math.hypot(x - layout.controlPlane.position[0], z - layout.controlPlane.position[2]) < 5) top = Math.max(top, 26);
++    return top;
++  };
++  /** Past the mouth the water goes on, until the connection is lost. */
++  const reach = (a: number) => 420 * (1 - smooth(0, 0.35, land(a)));
++  /** How far past the last buoys, if it's out there. */
++  const past = (x: number, z: number) => {
++    const a = angleOf(x, z);
++    return Math.abs(wrap(a - MOUTH.at)) < MOUTH.half + 0.1 ? farOf(x, z) - shore(MOUTH.at) * 0.95 : -1;
++  };
++  return { lanes, solids, tall, ground, reach, past, middle, R, land, front, shore, spot, angleOf, farOf, finds, rocks };
++}
++export type Bay = ReturnType<typeof bayOf>;
+diff --git a/src/lib/scene/helm.ts b/src/lib/scene/helm.ts
+index 009ab9a0..00696386 100644
+--- a/src/lib/scene/helm.ts
++++ b/src/lib/scene/helm.ts
+@@ -1,3 +1,4 @@
++import { bayOf, movers } from './bay';
+ import { type SceneLayout, type Vec3 } from './layout';
+ import { easeInOutCubic } from './motion';
+ import { BARGE, HULL } from './places';
+@@ -39,8 +40,7 @@ const LAND = { island: 1.42, buoys: 1.82, lighthouse: 12.9 };
+ const PIER = 2.1;
+ /** The water kept between the hull and anything else: a docked ship is 0.38 from its pier. */
+ const GAP = 0.15;
+-/** How far past the outermost shores and docks the harbor goes. */
+-const EDGE = 20;
++
+ /** A dock this near can be sailed to. */
+ const IN_REACH = 14;
+ /** No point of the hull moves further than this between two checks. */
+@@ -55,22 +55,20 @@ const LONGEST = 400;
+ const flat = (x: number, z: number): Vec3 => [x, 0, z];
+ const shortWay = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+ 
+-/** The harbor's edge: a box around everything in it. */
+-export function edgeOf({ nodes, docks, ship }: SceneLayout) {
+-  const spots = [
+-    ship,
+-    ...Object.values(docks),
+-    ...nodes.flatMap(({ position: [x, , z], radius }) => [
+-      flat(x - radius, z - radius),
+-      flat(x + radius, z + radius),
+-    ]),
+-  ];
+-  const [xs, zs] = [spots.map(([x]) => x), spots.map(([, , z]) => z)];
++/** DEMO: the bay's shore, less a little, as a box and as how much water is left at a spot. */
++export function edgeOf(layout: SceneLayout) {
++  const bay = bayOf(layout);
++  const most = bay.R * 1.15 + 75;
+   return {
+-    left: Math.min(...xs) - EDGE,
+-    right: Math.max(...xs) + EDGE,
+-    top: Math.min(...zs) - EDGE,
+-    bottom: Math.max(...zs) + EDGE,
++    left: bay.middle[0] - most,
++    right: bay.middle[0] + most,
++    top: bay.middle[1] - most,
++    bottom: bay.middle[1] + most,
++    middle: bay.middle,
++    room: (x: number, z: number) => {
++      const a = bay.angleOf(x, z);
++      return bay.shore(a) + bay.reach(a) - 6 - bay.farOf(x, z);
++    },
+   };
+ }
+ 
+@@ -283,14 +281,15 @@ function chart(edge: ReturnType<typeof edgeOf>, shapes: readonly Shape[], trail:
+       const [dx, dz] = [x - shape.at[0], z - shape.at[1]];
+       if (dx * dx + dz * dz < (shape.reach + bow + GAP) ** 2) take(depthIn(shape, x, z, cos, sin));
+     }
+-    const near = Math.min(x - edge.left, edge.right - x, z - edge.top, edge.bottom - z);
++    for (const { x: mx, z: mz, r } of movers)
++      if (Math.hypot(mx - x, mz - z) < r + bow + GAP) take(depthIn(round([mx, 0, mz], r), x, z, cos, sin));
++    const near = edge.room(x, z);
+     if (near < bow + GAP)
+       for (const [a, b] of OUTLINE) {
+         const [px, pz] = [x + a * cos + b * sin, z + b * cos - a * sin];
+-        take({ deep: edge.left - px, x: 1, z: 0 });
+-        take({ deep: px - edge.right, x: -1, z: 0 });
+-        take({ deep: edge.top - pz, x: 0, z: 1 });
+-        take({ deep: pz - edge.bottom, x: 0, z: -1 });
++        const [ix, iz] = [edge.middle[0] - px, edge.middle[1] - pz];
++        const long = Math.hypot(ix, iz) || 1;
++        take({ deep: -edge.room(px, pz), x: ix / long, z: iz / long });
+       }
+     return { ...worst, deep: worst.deep + GAP };
+   };
+@@ -308,7 +307,7 @@ function chart(edge: ReturnType<typeof edgeOf>, shapes: readonly Shape[], trail:
+   const near = (a: Pose, b: Pose) => Math.hypot(a.at[0] - b.at[0], a.at[2] - b.at[2]) < STEP * 3;
+   /** How far a spot is from the nearest thing. */
+   const open = (x: number, z: number) => {
+-    let least = Math.min(x - edge.left, edge.right - x, z - edge.top, edge.bottom - z);
++    let least = edge.room(x, z);
+     for (const shape of shapes) least = Math.min(least, offFrom(shape, x, z));
+     return least;
+   };
+@@ -563,6 +562,9 @@ export function createWaters(layout: SceneLayout, risen: () => ReadonlySet<strin
+       round(position, radius * (cordoned ? LAND.buoys : LAND.island)),
+       ...(pier ? [box(pier.at, pier.angle, PIER, pier.length)] : []),
+     ]),
++    ...bayOf(layout).rocks.map(({ at, size }) => round(at, size * 1.25)),
++    round(bayOf(layout).finds.wreck.at, 9),
++    ...bayOf(layout).solids.map((s) => round([s.x, 0, s.z], s.r)),
+     ...(pods.some(({ node }) => !node) ? [box(raft, 0, BARGE.width, BARGE.depth)] : []),
+   ];
+   const barges = nodes.flatMap(({ name, barge }) =>

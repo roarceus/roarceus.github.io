@@ -1,6 +1,6 @@
 import { expectHydrated, finishLoading, unfold } from '../support/checks';
 import { expect, test } from '../support/fixtures';
-import { landed } from '../support/scene';
+import { landed, LOAD_MS, steadyTime } from '../support/scene';
 
 import type { Locator, Page } from '@playwright/test';
 
@@ -121,15 +121,19 @@ test.describe('leaving / while the 3D scene moves @dashboard', () => {
 
   test('mid-glide', async ({ page }) => {
     await page.goto('./');
-    await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready');
+    await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready', {
+      timeout: LOAD_MS,
+    });
     await landed(page);
     // WebKit reports the terminal's data file, cut off mid-load, as a page error (checks.ts).
     await finishLoading(page);
     // Describing a pod glides the camera to it (a node keeps the camera where it is).
     const input = page.getByRole('textbox', { name: 'Command' });
     await input.fill('kubectl describe pod asktrace');
-    // The page leaves by itself the moment the camera is on its way: a glide takes 900 ms, so checks from here
-    // could miss it between two of them (#322), or leave once it had landed.
+    // A slow runner's frame can take longer than the whole 900 ms glide, which then has no middle to leave in (#339).
+    await steadyTime(page);
+    // The page leaves by itself the moment the camera is on its way: checks from here could miss it between two of
+    // them (#322), or leave once it had landed.
     const left = page.waitForURL(/\/plain\/$/);
     await plainView(page).evaluate((link: HTMLElement) => {
       const start = window.__scene3d?.camera?.().distance;

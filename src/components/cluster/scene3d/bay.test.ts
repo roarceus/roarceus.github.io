@@ -1,0 +1,227 @@
+import { readFileSync } from 'node:fs';
+
+import { Group, InstancedMesh, Mesh, Points, Raycaster, Sprite, Texture, Vector3 } from 'three';
+import { describe, expect, it, vi } from 'vitest';
+
+import { bayOf } from '@/lib/scene/bay';
+import type { Vec3 } from '@/lib/scene/layout';
+import { LAYOUTS } from '@/lib/scene/test-harbor';
+
+import { buildBay } from './bay';
+import { BAY_COLORS, type BayPaint } from './bay-kit';
+import { TOKENS, type Palette } from './palette';
+import { buildSea } from './sea';
+
+import type { BufferGeometry, Material, Object3D } from 'three';
+
+const paint = Object.fromEntries(BAY_COLORS.map((name) => [name, '#808080'])) as BayPaint;
+const palette = Object.fromEntries(Object.keys(TOKENS).map((key) => [key, '#808080'])) as Palette;
+
+/** All its parts at once. */
+const finish = <T>(parts: Generator<undefined, T>): T => {
+  for (;;) {
+    const part = parts.next();
+    if (part.done) return part.value;
+  }
+};
+
+const setup = (layout = LAYOUTS[0]?.[1], phone = false) => {
+  if (!layout) throw new Error('missing');
+  const sea = buildSea(palette, 100, vi.fn(), (resource) => resource);
+  const cluster = new Group();
+  const onLand = vi.fn();
+  const bay = bayOf(layout);
+  const built = finish(buildBay({ bay, sea, cluster, paint, glow: new Texture(), onLand, phone }));
+  const all: Object3D[] = [];
+  const list = () => {
+    all.length = 0;
+    for (const root of [cluster, sea.group]) root.traverse((part) => all.push(part));
+    return all;
+  };
+  return { bay, sea, cluster, onLand, built, list };
+};
+const HOME = { at: [0, 0, 30] as Vec3, heading: 0 };
+const MIDDLE: Vec3 = [0, 0, 0];
+
+describe.each(LAYOUTS)('the bay as drawn, %s', (_, layout) => {
+  const { bay, cluster, built } = setup(layout);
+  built.show();
+  cluster.updateMatrixWorld(true);
+  const caster = new Raycaster();
+  const down = new Vector3(0, -1, 0);
+  /** The height of what's drawn there, seen from above. */
+  const height = (x: number, z: number) => {
+    caster.set(new Vector3(x, 200, z), down);
+    const solid = cluster.getObjectsByProperty('name', 'land');
+    return caster.intersectObjects(solid, false)[0]?.point.y ?? -Infinity;
+  };
+
+  const tallest = (x: number, z: number) => {
+    caster.set(new Vector3(x, 200, z), down);
+    const homes = cluster.getObjectsByProperty('name', 'village');
+    return caster.intersectObjects(homes, false)[0]?.point.y ?? NaN;
+  };
+
+  it('has its land where the ship and the camera find it', () => {
+    let off = 0;
+    let checked = 0;
+    for (let angle = -3.1; angle < 3.1; angle += 0.07) {
+      if (bay.land(angle) < 1) continue;
+      for (const out of [6, 12, 20, 35, 60]) {
+        const [x, , z] = bay.at(angle, bay.shore(angle) + out);
+        off = Math.max(off, height(x, z) - bay.ground(x, z));
+        checked++;
+      }
+      // Under water where the ship sails, up to the sand.
+      const [x, , z] = bay.at(angle, bay.rim(angle));
+      expect(height(x, z)).toBeLessThan(-1);
+    }
+    expect(checked).toBeGreaterThan(300);
+    // The village's roofs too, which only the camera has to clear.
+    const village = bay.homes.map(({ at: [x, , z] }) => tallest(x, z) - bay.cover(x, z));
+    expect(village).toHaveLength(11);
+    expect(Math.max(...village)).toBeLessThan(1);
+    // The camera keeps 2 over the ground, so what's drawn may stand out by less.
+    expect(off).toBeLessThan(5);
+  });
+});
+
+describe('buildBay', () => {
+  it('is hidden until its shaders are ready, then fades in and hides for a room with the harbor', () => {
+    const { cluster, sea, built, list } = setup();
+    const before = list().length;
+    expect(cluster.children).toHaveLength(0);
+    built.show();
+    expect(list().length).toBeGreaterThan(before + 10);
+    const materials = new Set(
+      list().flatMap((part) =>
+        part instanceof Mesh || part instanceof Sprite || part instanceof Points
+          ? [part.material as Material]
+          : [],
+      ),
+    );
+    const uniforms: { value: number }[] = [];
+    for (const material of materials) {
+      const shader = {
+        uniforms: {} as Record<string, { value: number }>,
+        vertexShader: '',
+        fragmentShader: '#include <clipping_planes_fragment>',
+      };
+      material.onBeforeCompile(shader as never, undefined as never);
+      if (shader.uniforms.shown) uniforms.push(shader.uniforms.shown);
+    }
+    // All but the harbor's own sea and sky.
+    expect(uniforms.length).toBe(materials.size - 2);
+    for (const uniform of uniforms) expect(uniform.value).toBe(0);
+    built.fade(1);
+    for (const uniform of uniforms) expect(uniform.value).toBe(1);
+    expect(sea.group.children).toContain(sea.sky);
+  });
+
+  it('leaves the harbor its sea and sky while the view is there, however far out the ship is', () => {
+    const { bay, sea, built } = setup();
+    const before = sea.water.position.clone();
+    built.show();
+    built.step(0.1, { at: bay.spot(2.4, 0.9), heading: 0 }, MIDDLE);
+    expect(sea.water.position.distanceTo(before)).toBe(0);
+  });
+
+  it('takes the sea and the sky along with a view far out, and leaves them at home', () => {
+    const { bay, sea, built } = setup();
+    const [x, y, z] = sea.water.position.toArray();
+    built.show();
+    built.step(0.1, HOME, MIDDLE);
+    expect(sea.water.position.toArray()).toEqual([x, y, z]);
+    const at = bay.spot(1, 0.9);
+    built.step(0.1, { at, heading: 0 }, at);
+    const moved = sea.water.position.clone().sub(new Vector3(x, y, z));
+    expect(moved.length()).toBeGreaterThan(40);
+    // By whole cells, and the waves stay where they were.
+    expect(moved.x / sea.cell).toBeCloseTo(Math.round(moved.x / sea.cell));
+    expect(sea.drift.value.distanceTo(moved)).toBeCloseTo(0);
+    expect(sea.sky.position.distanceTo(moved)).toBeCloseTo(0);
+  });
+
+  it('has no gap in the wide sea, out to the horizon', () => {
+    const { sea, built } = setup();
+    built.show();
+    // Where a side belongs to one triangle only the sea ends: that may only be under the harbor's and at the horizon.
+    const sides = new Map<string, { far: number; count: number }>();
+    sea.water.traverse((part) => {
+      if (part === sea.water || !(part instanceof Mesh)) return;
+      const geometry = part.geometry as BufferGeometry;
+      const [position, index] = [geometry.getAttribute('position'), geometry.getIndex()];
+      const corner = (i: number) => {
+        const n = index?.getX(i) ?? i;
+        return [position.getX(n), position.getZ(n)] as const;
+      };
+      for (let i = 0; i < (index?.count ?? position.count); i++) {
+        const [a, b] = [corner(i), corner(i % 3 === 2 ? i - 2 : i + 1)];
+        const key = [a, b]
+          .map((spot) => spot.map((v) => Math.round(v * 20)).join())
+          .sort()
+          .join(' ');
+        const far = Math.min(Math.hypot(...a), Math.hypot(...b));
+        sides.set(key, { far, count: (sides.get(key)?.count ?? 0) + 1 });
+      }
+    });
+    const ends = [...sides.values()].filter(({ count }) => count === 1).map(({ far }) => Math.round(far));
+    expect(new Set(ends)).toEqual(new Set([Math.round(sea.radius - 9), 900]));
+  });
+
+  it('holds still without motion', () => {
+    const { built, list } = setup();
+    built.show();
+    built.step(0, HOME, MIDDLE);
+    const places = () => list().map((part) => [...part.position.toArray(), part.rotation.y]);
+    const before = places();
+    built.step(0, HOME, MIDDLE);
+    expect(places()).toEqual(before);
+    built.step(0.5, HOME, MIDDLE);
+    expect(places()).not.toEqual(before);
+  });
+
+  it('has fewer trees on a phone', () => {
+    const trees = (phone: boolean) => {
+      const { cluster, built } = setup(undefined, phone);
+      built.show();
+      const woods = cluster.children
+        .flatMap((part) => (part instanceof Group ? part.children : []))
+        .filter((part) => part instanceof InstancedMesh);
+      // In pieces, so the ones behind the camera aren't drawn.
+      expect(woods.length).toBeGreaterThan(5);
+      return woods.reduce((sum, wood) => sum + wood.count, 0);
+    };
+    expect(trees(true)).toBeLessThan(trees(false) * 0.6);
+  });
+
+  it('frees everything it made, and takes it out', () => {
+    const { cluster, sea, built, list } = setup();
+    const own = new Set(list());
+    built.show();
+    const freed = new Set<unknown>();
+    const made = new Set<unknown>();
+    for (const part of list()) {
+      if (own.has(part)) continue;
+      if (!(part instanceof Mesh || part instanceof Points || part instanceof Sprite)) continue;
+      const things: Pick<Material, 'addEventListener'>[] =
+        part instanceof Sprite ? [part.material] : [part.geometry as never, part.material as Material];
+      for (const thing of things) {
+        made.add(thing);
+        thing.addEventListener('dispose', () => freed.add(thing));
+      }
+    }
+    built.step(0.1, HOME, [400, 0, 0]);
+    built.dispose();
+    expect(freed.size).toBe(made.size);
+    expect(cluster.children).toHaveLength(0);
+    expect(new Set(list())).toEqual(own);
+    expect(sea.sky.position.length()).toBe(0);
+    expect(sea.drift.value.length()).toBe(0);
+  });
+
+  it('has a token for every color', () => {
+    const css = readFileSync('src/styles/tokens.css', 'utf8');
+    for (const name of BAY_COLORS) expect(css, name).toMatch(new RegExp(`--scene-${name}: #[0-9a-f]{6};`));
+  });
+});

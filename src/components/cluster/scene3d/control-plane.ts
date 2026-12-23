@@ -25,8 +25,8 @@ import type { BufferGeometry } from 'three';
 /**
  * The control plane as the concept's lighthouse island (stage-8 #309): the apiserver is the lighthouse, etcd three
  * stacked tanks, the scheduler a signal mast whose arrow spins when a pod is placed, the controller manager a ring
- * that keeps turning (the control loop), and the kubelet a hut like the islands'. Cream and teal, never red. The
- * beam and the ring are idle motion; neither, nor the arrow, casts a shadow.
+ * that keeps turning (the control loop), and the kubelet a hut like the islands'. Cream and a dark
+ * brick, never a failing pod's red (#339). The beam and the ring are idle motion; neither, nor the arrow, casts a shadow.
  */
 
 type ControlPlaneLayout = SceneLayout['controlPlane'];
@@ -64,10 +64,10 @@ const pole = (top: number, bottom: number, height: number, sides = 6) =>
 
 /** The concept's shapes, from each part's foot on the deck. */
 function partShapes(palette: Palette): Record<string, { body: Part[]; moving?: Part[] }> {
-  const { lighthouseCream: cream, lighthouseTeal: teal, lighthouseIron: iron, hut: whitewash } = palette;
+  const { lighthouseCream: cream, lighthouseBrick: brick, lighthouseIron: iron, hut: whitewash } = palette;
   const stripes = Array.from({ length: 5 }, (_, i): Part => ({
     geometry: pole(2.02 - i * 0.2, 2.22 - i * 0.2, 2.9, 14),
-    color: i % 2 === 0 ? cream : teal,
+    color: i % 2 === 0 ? cream : brick,
     at: [0, 1.45 + i * 2.9, 0],
   }));
   const tanks = [0, 1, 2].flatMap((i): Part[] => [
@@ -88,7 +88,7 @@ function partShapes(palette: Palette): Record<string, { body: Part[]; moving?: P
       body: [
         ...stripes,
         { geometry: pole(2.1, 2.1, 0.35, 14), color: iron, at: [0, 14.6, 0] },
-        { geometry: new ConeGeometry(1.75, 1.5, 14), color: teal, at: [0, 17.6, 0] },
+        { geometry: new ConeGeometry(1.75, 1.5, 14), color: brick, at: [0, 17.6, 0] },
         { geometry: new SphereGeometry(0.2, 8, 6), color: palette.gold, at: [0, 18.5, 0] },
         { geometry: box(1, 1.9, 0.3), color: iron, at: [0, 0.95, 2.1] },
       ],
@@ -103,7 +103,7 @@ function partShapes(palette: Palette): Record<string, { body: Part[]; moving?: P
     'kube-scheduler': {
       body: [
         { geometry: box(2.6, 1.5, 2.6), color: whitewash, at: [0, 0.75, 0] },
-        { geometry: box(2.9, 0.22, 2.9), color: teal, at: [0, 1.6, 0] },
+        { geometry: box(2.9, 0.22, 2.9), color: brick, at: [0, 1.6, 0] },
         { geometry: pole(0.2, 0.3, 3.6), color: iron, at: [0, 3.4, 0] },
       ],
       // The arrow, which points along x.

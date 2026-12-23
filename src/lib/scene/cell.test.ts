@@ -35,6 +35,11 @@ describe('the container', () => {
     expect(new Set(corners.map(({ color }) => color)).size).toBeGreaterThan(20);
     for (const { color } of corners) expect(color).toMatch(/^#[0-9a-f]{6}$/);
   });
+
+  it('takes a color as the build shortens it: #fff', () => {
+    const doors = (shine: string) => RODS.flatMap((z) => openRod(z, { ...paint, shine }));
+    expect(doors('#fff')).toEqual(doors('#ffffff'));
+  });
 });
 
 describe('the drawing', () => {

@@ -8,6 +8,7 @@ import {
   MeshStandardMaterial,
   PlaneGeometry,
   Vector2,
+  Vector3,
 } from 'three';
 
 import type { Palette } from './palette';
@@ -28,7 +29,8 @@ export const swell = (at: string) => `.2 * sin(${at}.x * .55 + ${at}.z * .3 + ti
   + .17 * sin(${at}.z * .8 - ${at}.x * .25 + tide * 1.3)
   + .12 * sin(${at}.x * 1.7 + ${at}.z * 1.3)`;
 const WAVES = `vec3 transformed = position;
-transformed.y += ${swell('position')};`;
+vec3 spot = position + drift;
+transformed.y += ${swell('spot')};`;
 /** Where the sea's middle is. */
 export const SEA_AT: [number, number, number] = [0, SEA.y, SEA.z];
 
@@ -44,6 +46,13 @@ type SeaPalette = Pick<
 
 export interface Sea {
   group: Group;
+  water: Mesh;
+  sky: Mesh;
+  /** How far the bay (#339) moved the water along with the ship: its waves stay where they are. */
+  drift: { value: Vector3 };
+  /** How far the water goes, and how far apart its corners are. */
+  radius: number;
+  cell: number;
   tide: Tide;
   /** Moves the waves on by this many seconds. */
   flow: (seconds: number) => void;
@@ -59,14 +68,14 @@ export function buildSea(
 ): Sea {
   const group = new Group();
 
-  // The concept's stops: 0 is straight up and 0.5 the horizon. The sunset shows just past the sea's edge.
+  // About the concept's stops: 0 is straight up and 0.5 the horizon, where the bay's wide sea ends (#339).
   const stops: [number, string][] = [
     [0, palette.skyTop],
     [0.38, palette.skyHigh],
     [0.45, palette.skyLow],
-    [0.49, palette.skyDusk],
-    [0.515, palette.skySunset],
-    [0.54, palette.skyGlow],
+    [0.485, palette.skyDusk],
+    [0.505, palette.skySunset],
+    [0.535, palette.skyGlow],
     [0.56, palette.haze],
     [1, palette.haze],
   ];
@@ -96,8 +105,10 @@ export function buildSea(
   );
   const sky = new Mesh(
     dome,
-    own(new MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false })),
+    own(new MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false, depthWrite: false })),
   );
+  // Drawn before everything, so the bay's furthest hills (#339) show in front of it wherever the ship is.
+  sky.renderOrder = -10;
 
   const radius = Math.max(SEA.least, reach + SEA.past);
   const grid = own(new PlaneGeometry(2 * radius, 2 * radius, SEA.cells, SEA.cells).rotateX(-Math.PI / 2));
@@ -111,13 +122,20 @@ export function buildSea(
     }),
   );
   const tide: Tide = { value: 0 };
+  const drift = { value: new Vector3() };
   const water = own(
     new MeshStandardMaterial({ color: palette.sea, roughness: 0.3, metalness: 0.3, flatShading: true }),
   );
   water.onBeforeCompile = (shader) => {
     light(shader);
-    shader.uniforms.tide = tide;
-    shader.vertexShader = `uniform float tide;\n${shader.vertexShader.replace('#include <begin_vertex>', WAVES)}`;
+    Object.assign(shader.uniforms, { tide, drift });
+    // The low sun's glare on so much water would drown it.
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <lights_fragment_end>',
+      `#include <lights_fragment_end>
+reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(.3, .15, .075));`,
+    );
+    shader.vertexShader = `uniform float tide; uniform vec3 drift;\n${shader.vertexShader.replace('#include <begin_vertex>', WAVES)}`;
   };
   const sea = new Mesh(grid, water);
   sea.position.set(...SEA_AT);
@@ -126,6 +144,11 @@ export function buildSea(
 
   return {
     group,
+    water: sea,
+    sky,
+    drift,
+    radius,
+    cell: (2 * radius) / SEA.cells,
     tide,
     flow: (seconds) => {
       tide.value += seconds * TIDE;

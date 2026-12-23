@@ -198,12 +198,28 @@ jobs:
       matrix:
         # Chromium and WebKit draw 3D in software, most of it at 1280, so each is split (#322, #329):
         # Chromium in one job ran past the 15 minutes allowed on slower runners, and half of its 1280 took 10. `--shard`
-        # over every project would put nearly all of it in the first half.
+        # over every project would put nearly all of it in the first half. It cuts by the number of tests, and the slow
+        # ones are all in scene3d.spec.ts: as the last of three parts it ran past the limit alone (#339), so it has two.
         # `tests/static/ci-e2e.test.ts` checks that every project runs in one part.
         include:
-          - { part: chromium-1280-1, engine: chromium, args: --project=chromium-1280 --shard=1/3 }
-          - { part: chromium-1280-2, engine: chromium, args: --project=chromium-1280 --shard=2/3 }
-          - { part: chromium-1280-3, engine: chromium, args: --project=chromium-1280 --shard=3/3 }
+          - {
+              part: chromium-1280-1,
+              engine: chromium,
+              files: 'tests/e2e/(?!scene3d)',
+              args: --project=chromium-1280,
+            }
+          - {
+              part: chromium-1280-2,
+              engine: chromium,
+              files: tests/e2e/scene3d,
+              args: --project=chromium-1280 --shard=1/2,
+            }
+          - {
+              part: chromium-1280-3,
+              engine: chromium,
+              files: tests/e2e/scene3d,
+              args: --project=chromium-1280 --shard=2/2,
+            }
           - { part: chromium-rest, engine: chromium, args: --project=chromium-1920 --project=chromium-p* }
           - { part: firefox, engine: firefox, args: --project=firefox-* }
           - { part: webkit-1280-1, engine: webkit, args: --project=webkit-1280 --shard=1/2 }
@@ -244,11 +260,12 @@ jobs:
         # Split into an array, so the shell never expands the projects' `*`.
         env:
           ARGS: ${{ matrix.args }}
+          FILES: ${{ matrix.files || 'tests/e2e' }}
           # Draws the 3D scene once first: two tests opening a runner's first 3D page together once took 8 s (#307).
           WARM_UP: ${{ matrix.engine }}
         run: |
           read -ra args <<< "$ARGS"
-          pnpm exec playwright test tests/e2e "${args[@]}" --grep @dashboard
+          pnpm exec playwright test "$FILES" "${args[@]}" --grep @dashboard
 
       # Also when a flaky test passed on retry: only a failed first try leaves a trace (#292).
       - name: Upload report

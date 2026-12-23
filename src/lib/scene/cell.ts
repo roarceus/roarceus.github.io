@@ -80,7 +80,9 @@ export const RODS = [-0.63, -0.27, 0.27, 0.63] as const;
 
 /** From `a` to `b`, by `k` between 0 and 1. */
 function mix(a: string, b: string, k: number): string {
-  const channel = (color: string, i: number) => Number.parseInt(color.slice(i, i + 2), 16);
+  // The build shortens `#ffffff` to `#fff`.
+  const whole = (color: string) => (color.length === 4 ? color.replace(/[^#]/g, '$&$&') : color);
+  const channel = (color: string, i: number) => Number.parseInt(whole(color).slice(i, i + 2), 16);
   const share = Math.max(0, Math.min(1, k));
   const at = (i: number) => {
     const from = channel(a, i);

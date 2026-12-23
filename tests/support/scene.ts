@@ -9,6 +9,12 @@ import type { Page } from '@playwright/test';
  */
 export const LONG_MS = 90_000;
 
+/**
+ * The scene's first frame compiles its shaders, on the processor where there's no GPU: beside two other such pages
+ * that took over 5 s (#335). The page's own 6 s limit has a test of its own.
+ */
+export const LOAD_MS = 15_000;
+
 /** For `expect.poll` on something the scene does over a number of frames, in a test with `LONG_MS`. */
 export const FRAMED = { timeout: 30_000 };
 
@@ -66,3 +72,33 @@ export const arrivedBefore = (page: Page) =>
  */
 export const landed = (page: Page) =>
   expect(page.locator('html'), 'the arrival ends').not.toHaveAttribute('data-arrival', { timeout: 20_000 });
+
+/**
+ * Waits for the bay around the harbor (#339), which loads after the first frame. Where there's no GPU its shaders hold
+ * the page up for a second or so: a test that must catch something short in flight starts after that.
+ */
+export const inTheBay = (page: Page) =>
+  expect.poll(() => page.evaluate(() => window.__scene3d?.bay?.() !== undefined), FRAMED).toBe(true);
+
+/**
+ * From here on the page's time moves at most a tenth of a second at once. Motion is timed in seconds, so where one frame
+ * takes longer than a whole glide (900 ms), the camera jumps from its first frame to its last, and a test that acts
+ * halfway never gets a halfway (#339).
+ */
+export const steadyTime = (page: Page) =>
+  page.evaluate(() => {
+    const real = performance.now.bind(performance);
+    const frame = window.requestAnimationFrame.bind(window);
+    let [time, last] = [real(), real()];
+    const now = () => {
+      const at = real();
+      time += Math.min(100, at - last);
+      last = at;
+      return time;
+    };
+    performance.now = now;
+    window.requestAnimationFrame = (draw) =>
+      frame(() => {
+        draw(now());
+      });
+  });

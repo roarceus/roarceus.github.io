@@ -24,9 +24,9 @@ import { buildControlPlane } from './control-plane';
 import { flagKit } from './flags';
 import { islandKit, type Island } from './islands';
 import { buildLights } from './lights';
-import { buildSea } from './sea';
+import { buildSea, type Sea } from './sea';
 import { buildShip, type Ship } from './ship';
-import { createSweep } from './sweep';
+import { createSweep, type Sweep } from './sweep';
 
 import type { Crane } from './cranes';
 import type { Palette } from './palette';
@@ -51,6 +51,7 @@ export interface SceneObjects {
   /** Everything on the water: a pod's room (#191) hides it, and the sea with the sky. */
   cluster: Group;
   water: Group;
+  sea: Sea;
   /** Hides the harbor for a pod's room and lights that instead, or brings it back. */
   inside: (room: boolean) => void;
   /** The lighthouse island and its kubelet's hut; its parts are in `components` (#309). */
@@ -88,6 +89,8 @@ export interface SceneObjects {
   ship: Ship;
   /** The soft round glow, for a request's light. */
   glow: Texture;
+  /** Adds the lighthouse's light to a solid thing's shader (#332), for what loads later. */
+  onLand: Sweep['onLand'];
   /** Points the camera must keep in view (platform corners, tops of things). */
   extent: Vec3[];
   dispose: () => void;
@@ -240,6 +243,7 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     scene,
     cluster,
     water: sea.group,
+    sea,
     inside: (room) => {
       cluster.visible = !room;
       sea.group.visible = !room;
@@ -277,6 +281,7 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     },
     ship,
     glow: kit.glow,
+    onLand: sweep.onLand,
     barges,
     components,
     pods,

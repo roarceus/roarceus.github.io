@@ -64,6 +64,15 @@
   `boost()` takes the button and Shift alike, and tells the scene, which lights the button and strengthens the wake. OrbitControls swaps turning and panning while Shift,
   Ctrl, or Cmd is down, so `beforeDown` swaps them first. Everything on the ship stays within `HULL`, tires and bridge
   wings too, or it cuts through piers; what must be bright from behind goes in `lit`.
+- **Bay (#339):** `lib/scene/bay.ts` alone says where the shore, rocks, buoys, and finds are; the drawing (`scene3d/bay*.ts`,
+  `buoys.ts`), the water, and the camera read it, so nothing is drawn where the ship could sail through it. A new solid thing goes in its `solids`.
+  It's a lazy chunk that `loadBay` in Scene3D asks for once, after the first frame; the helm waits for it, and gets only the
+  harbor if it failed. Its shaders are made first (`compileAsync`), and it's built in parts with frames in between. Anything that goes around the bay is cut into
+  pieces, since three.js draws all of a mesh that's partly in view (at most 80,000 triangles and 140 calls at home). It fades in by leaving pixels out (`fades` in `bay-kit.ts`), so take
+  materials from the kit. `drift` in `sea.ts` moves the water with the view by whole cells. After a change to the shape run
+  `HELM_SEEDS=30` on `lib/scene/helm.test.ts`. A trip home is planned in parts (`PART`): the search is a generator, and the ship waits.
+- **Camera at the helm (#339):** `lib/scene/land-view.ts` moves it closer to the ship or up before land or the lighthouse gets in
+  its way, and looks to both sides for that, since a turn swings the camera faster than it could rise.
 - **Searchlight (#329):** `searchlight.ts`, in the helm's chunk. One more light in the scene means other shaders for every
   lit material, so it compiles them first and keeps the light hidden until they're ready: adding or showing a light any
   other way stalls a frame by a third of a second. It finds what it hits by material (standard, not see-through, not

@@ -1,0 +1,120 @@
+import { bayOf, type Bay } from '@/lib/scene/bay';
+import type { SceneLayout, Vec3 } from '@/lib/scene/layout';
+
+import { buildFinds } from './bay-finds';
+import { createKit, readBayPaint, type BayPaint } from './bay-kit';
+import { buildLand } from './bay-land';
+import { buildSky } from './bay-sky';
+import { buildBuoys, type ShipAt } from './buoys';
+
+import type { SceneObjects } from './build';
+import type { Sea } from './sea';
+import type { Sweep } from './sweep';
+import type { Camera, Group, Object3D, Texture, WebGLRenderer } from 'three';
+
+/**
+ * The bay around the harbor (stage-8 #339), a lazy chunk that loads once the harbor shows, and fades in. Where things
+ * are comes from `lib/scene/bay.ts`, which the ship's water and the camera use too. It moves only as idle motion.
+ */
+
+interface BayDeps {
+  bay: Bay;
+  sea: Sea;
+  /** Everything on the water, which a pod's room hides. */
+  cluster: Group;
+  paint: BayPaint;
+  /** The harbor's soft round glow. */
+  glow: Texture;
+  onLand: Sweep['onLand'];
+  phone: boolean;
+}
+
+export interface BayScene {
+  /** Where things are, for the ship and its camera. */
+  plan: Bay;
+  /** What it adds, for its shaders to be made before it shows. */
+  parts: readonly Object3D[];
+  /** Puts it into the harbor, with nothing of it to be seen until it fades in. */
+  show: () => void;
+  /** How much of it shows, from 0 to 1. */
+  fade: (share: number) => void;
+  /**
+   * Moves it on by this many seconds, none under reduced motion, with the ship and what the camera looks at where they
+   * are now. A ship left far out must not take the sea and the sky from a view of the harbor.
+   */
+  step: (dt: number, ship: ShipAt, look: Vec3) => void;
+  dispose: () => void;
+}
+
+/** In parts: whoever builds it can let the page breathe between them. */
+export function* buildBay({
+  bay,
+  sea,
+  cluster,
+  paint,
+  glow,
+  onLand,
+  phone,
+}: BayDeps): Generator<undefined, BayScene> {
+  const kit = createKit({ paint, glow, onLand });
+  const land = yield* buildLand(kit, bay, phone);
+  const finds = buildFinds(kit, bay);
+  yield;
+  const sky = buildSky(kit, bay, sea);
+  const buoys = buildBuoys(kit, bay.lanes);
+  const ashore = [land.group, finds.group, ...sky.banks, ...buoys.parts];
+  let time = 0;
+  const step = (dt: number, ship: ShipAt, look: Vec3) => {
+    time += dt;
+    sky.follow(look[0], look[2]);
+    for (const part of [land, finds, sky]) part.step(time);
+    buoys.step(dt, ship);
+  };
+  return {
+    plan: bay,
+    parts: [...ashore, sky.sky, sky.wide],
+    show: () => {
+      cluster.add(...ashore);
+      sea.group.add(sky.sky);
+      sea.water.add(sky.wide);
+    },
+    fade: (share) => {
+      kit.shown.value = share;
+    },
+    step,
+    dispose: () => {
+      for (const part of [...ashore, sky.sky, sky.wide]) part.removeFromParent();
+      sky.reset();
+      kit.dispose();
+    },
+  };
+}
+
+/** Builds it for a drawn harbor, with its shaders ready: made in the frame that first has it, they stall the page. */
+export async function raiseBay({
+  layout,
+  objects: { sea, cluster, glow, onLand, scene },
+  renderer,
+  camera,
+  canvas,
+  phone,
+}: {
+  layout: SceneLayout;
+  objects: Pick<SceneObjects, 'sea' | 'cluster' | 'glow' | 'onLand' | 'scene'>;
+  renderer: Pick<WebGLRenderer, 'compileAsync'>;
+  camera: Camera;
+  canvas: Element;
+  phone: boolean;
+}): Promise<BayScene> {
+  const paint = readBayPaint(canvas);
+  const parts = buildBay({ bay: bayOf(layout), sea, cluster, paint, glow, onLand, phone });
+  let part = parts.next();
+  while (!part.done) {
+    // A frame may come in between.
+    await new Promise((resolve) => setTimeout(resolve));
+    part = parts.next();
+  }
+  const built = part.value;
+  await Promise.all(built.parts.map((part) => renderer.compileAsync(part, camera, scene)));
+  return built;
+}
