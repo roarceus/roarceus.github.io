@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { arrivalEvent, endArrival, startArrival } from '@/lib/state/arrival';
+import { $arrival, arrivalEvent, endArrival, startArrival } from '@/lib/state/arrival';
 import { $sceneMode } from '@/lib/state/scene';
 import type { SceneMode } from '@/lib/state/scene';
 import { $snapshot } from '@/lib/state/snapshot-loader';
@@ -40,7 +40,11 @@ export const NOTICE = {
 /** What the arrival's events call the 3D scene. */
 const IMAGE = 'image "harbor"';
 
-const loadScene = (): Promise<SceneModule> => import('./Scene3D');
+const loadScene = (): Promise<SceneModule> => {
+  // Together with the scene, whose first frame needs it (#312). The scene asks again, and deals with a failure.
+  if ($arrival.get() === 'loading') import('./flight').catch(() => undefined);
+  return import('./Scene3D');
+};
 
 /** Renderers that draw on the processor: Chrome's fallback, Mesa's, and Windows' (no GPU, or one it won't use). */
 const SOFTWARE = /swiftshader|llvmpipe|softpipe|basic render/i;

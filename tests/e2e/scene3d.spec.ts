@@ -174,8 +174,7 @@ test.describe('3D scene loader @dashboard', () => {
     page,
   }) => {
     const stage = await slowScene(page, 'no-preference');
-    // The describe glides the camera: motion to measure.
-    await run(page, 'kubectl describe pod asktrace');
+    // The sea moves: motion to measure. (No command here: its own announcement would replace the notice's.)
     await expect(stage).toHaveAttribute('data-renderer', 'svg');
     await expect(stage.locator('[data-cluster-map="wide"]')).toBeVisible();
     const notice = stage.locator('[data-scene-notice]');
@@ -686,12 +685,14 @@ test.describe('3D scene loader @dashboard', () => {
       page,
     }) => {
       await page.emulateMedia({ reducedMotion });
-      // What a click on a pod would hit, from the swap on and for the next frames.
+      // What a click on a pod would hit, from the swap on (with motion, from the arrival's end) and for the next frames.
       await page.addInitScript(() => {
         const hits: (string | undefined)[] = [];
         Object.assign(window, { hitsAfterSwap: hits });
         const sample = () => {
-          const swapped = document.querySelector('[data-renderer="webgl"]') !== null;
+          const swapped =
+            document.querySelector('[data-renderer="webgl"]') !== null &&
+            !document.documentElement.hasAttribute('data-arrival');
           const pod = swapped ? window.__scene3d?.screen?.('pod:asktrace') : undefined;
           if (!pod || hits.length >= 10) return;
           const hit = document.elementFromPoint(pod.x, pod.y);
@@ -700,7 +701,7 @@ test.describe('3D scene loader @dashboard', () => {
         };
         new MutationObserver(sample).observe(document, {
           attributes: true,
-          attributeFilter: ['data-renderer'],
+          attributeFilter: ['data-renderer', 'data-arrival'],
           subtree: true,
         });
       });

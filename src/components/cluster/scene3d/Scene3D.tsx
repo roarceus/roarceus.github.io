@@ -745,8 +745,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       ) => {
         // Inside a pod (or stepping in) the room has the camera; leaving hands it back.
         due = undefined;
-        // A command during the arrival: the glide starts from home, not from the container.
-        land();
         if (inside !== undefined) return;
         // Cleared: home, unless that glide already started, or the panel's list
         // keeps the camera (`top skills`, inventory §1).
@@ -844,6 +842,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           });
       };
       const stopFollow = $selection.listen((value) => {
+        // A command during the arrival: its glide starts from home, not from the container.
+        land();
         // A command that selects nothing leaves the helm, the ship, and the camera to the visitor.
         if (value) leaveHelm();
         else if (helm) return;
@@ -909,7 +909,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         packets.clear();
         objects.rest();
         clock.finish();
-        endArrival();
       });
       // The pod interior (#191, the concept's dive): `exec` (its Step inside, a double click) sets the pod the
       // terminal is in. The camera glides in close, the cluster hides, the room appears, and the camera backs
@@ -1028,6 +1027,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         loop.invalidate();
       };
       const stopInside = $insidePod.listen((slug) => {
+        land();
         leaveHelm();
         steer();
         if (slug === inside) return;
@@ -1129,11 +1129,18 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         fit?.('draw');
       };
       // Off the main thread where the browser can. A failure shows up (or not) when the scene draws.
+      let compiling = false;
       const compile = () => {
+        if (!live || compiling) return;
+        compiling = true;
         renderer.compileAsync(objects.scene, camera).then(begin, begin);
       };
       const stopArrival = $arrival.listen((phase) => {
-        if (phase === 'done') land();
+        if (phase === 'done') {
+          land();
+          // Ended before the flight came: the harbor doesn't wait for it.
+          compile();
+        }
         loop.invalidate();
       });
       // The container joins the scene before the shaders compile, so the first frame has it.
@@ -1141,7 +1148,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         import('./flight')
           .then(({ buildFlight, readCellPaint }) => {
             if (!live || $arrival.get() !== 'loading') return;
-            controls.enabled = false;
             flight = buildFlight({
               hull: objects.ship.hull,
               camera,
@@ -1149,14 +1155,13 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
               home: () => ({ ...home(), middle: freeArea(size(), insets) }),
               box: size,
             });
+            controls.enabled = false;
           })
           // Offline, or after a deploy: the harbor without the flight.
           .catch(() => {
             endArrival();
           })
-          .finally(() => {
-            if (live) compile();
-          });
+          .finally(compile);
       } else compile();
       // The game's clones (#249) on their node's free slots, as on the 2D map: a crane sets each one where
       // `cloneSlots` puts it (#308), with a pick target, a label, and a row in the object list. One waiting for

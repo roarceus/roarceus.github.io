@@ -3,6 +3,7 @@ import { atom } from 'nanostores';
 import { ARRIVAL, CLOSING, LOCKS, PATIENCE_MS, TURN_MS, type EventReason } from '@/lib/scene/arrival';
 import { onDesk } from '@/lib/utils/screen';
 
+import { $reducedMotion } from './motion';
 import { $terminal, appendEntry, newEntryId, summarize, type Entry } from './terminal';
 
 /**
@@ -24,7 +25,7 @@ let waiting: (() => void)[] = [];
 /** A lock is turning. */
 let turning = false;
 let closes = true;
-let unlisten: (() => void) | undefined;
+let unlisten: (() => void)[] = [];
 
 const later = (run: () => void, ms: number) => {
   timers.push(setTimeout(run, ms));
@@ -64,8 +65,8 @@ function finish(): void {
   for (const timer of timers) clearTimeout(timer);
   timers = [];
   waiting = [];
-  unlisten?.();
-  unlisten = undefined;
+  for (const stop of unlisten) stop();
+  unlisten = [];
   $arrival.set('done');
   if (closes && onDesk()) close();
 }
@@ -94,9 +95,15 @@ export function startArrival(): void {
   document.addEventListener(ARRIVAL.ended, finish, { once: true });
   // Whatever the terminal prints (a command, the contact form, clear) ends it, and shows instead of the closing lines.
   const count = $terminal.get().entries.length;
-  unlisten = $terminal.listen(({ entries }) => {
-    if (entries.length !== count) endArrival({ closing: false });
-  });
+  unlisten = [
+    $terminal.listen(({ entries }) => {
+      if (entries.length !== count) endArrival({ closing: false });
+    }),
+    // Turned on on the way, the scene there or not.
+    $reducedMotion.listen((reduced) => {
+      if (reduced) endArrival();
+    }),
+  ];
 }
 
 /**

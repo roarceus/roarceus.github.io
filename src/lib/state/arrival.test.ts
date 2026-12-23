@@ -5,6 +5,7 @@ import { SNAPSHOT } from '@/lib/commands/fixtures';
 import { ARRIVAL, CLOSING, PATIENCE_MS, TURN_MS } from '@/lib/scene/arrival';
 
 import { $arrival, arrivalEvent, endArrival, startArrival } from './arrival';
+import { $motionPaused } from './motion';
 import { clearTerminal, printToTerminal, runCommand, setRunContext } from './run';
 import { $snapshot } from './snapshot-loader';
 import { $terminal, summarize } from './terminal';
@@ -23,7 +24,11 @@ let desk = true;
 beforeEach(() => {
   vi.useFakeTimers();
   desk = true;
-  vi.stubGlobal('matchMedia', () => ({ matches: desk }));
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: !query.includes('reduce') && desk,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
   document.body.replaceChildren(
     document.createRange().createContextualFragment('<ul data-arrival-events></ul>'),
   );
@@ -210,6 +215,13 @@ describe('the end', () => {
     clearTerminal();
     expect($arrival.get()).toBe('done');
     expect(inputs()).toEqual([]);
+  });
+
+  it('comes when motion is turned off, before the scene is even here', () => {
+    startArrival();
+    $motionPaused.set(true);
+    expect($arrival.get()).toBe('done');
+    $motionPaused.set(false);
   });
 
   it('is noticed when the head script ends it by itself (Skip, Esc, 15 seconds)', () => {

@@ -6,7 +6,7 @@ import {
   MIN_TARGET,
 } from '../support/checks';
 import { expect, test } from '../support/fixtures';
-import { landed } from '../support/scene';
+import { drawnUntil, FRAMED, landed } from '../support/scene';
 
 import type { Page } from '@playwright/test';
 
@@ -172,13 +172,108 @@ test.describe('the arrival @dashboard', () => {
 
   test('ends at once when motion is turned off on the way', async ({ page }) => {
     await needsWebgl(page);
-    const open = await holdScene(page);
+    await holdScene(page);
     await visit(page);
+    await expect(events(page)).toContainText('Pulling');
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    open();
-    await ready(page);
-    await landed(page);
+    // The 3D code still hasn't come: nothing waits for it.
+    await expect(html(page)).not.toHaveAttribute('data-arrival');
     await expect(box(page)).toBeHidden();
+  });
+
+  test('Skip never waits for the flight, only for the harbor', async ({ page }) => {
+    await needsWebgl(page);
+    await page.route(FLIGHT_CHUNK, () => undefined);
+    await visit(page);
+    await expect(events(page)).toContainText('Pulled', { timeout: 15_000 });
+    await skip(page).click();
+    await ready(page);
+  });
+
+  /** Runs `act` in the page a few frames into the flight: it can be over before a slow runner's next look. */
+  const midFlight = (page: Page, act: 'esc' | 'certs' | 'inside') =>
+    page.addInitScript((what) => {
+      const phase = () => document.documentElement.getAttribute('data-arrival') ?? 'over';
+      const seen = { before: '', after: '', nearest: Infinity };
+      Object.assign(window, { seen });
+      const go = () => {
+        seen.before = phase();
+        const chips = document.querySelector('[data-dock]') ?? document;
+        const chip = (name: string) =>
+          [...chips.querySelectorAll<HTMLElement>('a, button')].find((el) => el.textContent.trim() === name);
+        if (what === 'esc')
+          document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        else chip(what === 'certs' ? 'Certifications' : 'Step inside a pod')?.click();
+        // How near the camera came before the room took it.
+        const watch = () => {
+          const scene = window.__scene3d;
+          if (scene?.room?.() !== undefined) return;
+          // Mid-flight it's near the ship, which says nothing.
+          if (phase() === 'over')
+            seen.nearest = Math.min(seen.nearest, scene?.camera?.().distance ?? Infinity);
+          requestAnimationFrame(watch);
+        };
+        requestAnimationFrame(watch);
+        seen.after = phase();
+      };
+      const observer = new MutationObserver(() => {
+        if (document.documentElement.dataset.arrival !== 'opening') return;
+        observer.disconnect();
+        const from = performance.now();
+        const wait = () => {
+          // Past the doors, on the way over the bow.
+          if (performance.now() - from > 1200) go();
+          else requestAnimationFrame(wait);
+        };
+        requestAnimationFrame(wait);
+      });
+      observer.observe(document, { attributes: true, subtree: true, attributeFilter: ['data-arrival'] });
+    }, act);
+  const seenIn = (page: Page) =>
+    page.evaluate(
+      () => (window as Window & { seen?: { before: string; after: string; nearest: number } }).seen,
+    );
+
+  test('Esc in the middle of the flight lands at once', async ({ page }) => {
+    await needsWebgl(page);
+    await midFlight(page, 'esc');
+    await visit(page);
+    await expect.poll(async () => (await seenIn(page))?.before, { timeout: 20_000 }).toBe('opening');
+    expect((await seenIn(page))?.after).toBe('over');
+    await expect(closing(page)).toBeAttached();
+    await expect(map(page)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Pause motion' })).toBeVisible();
+  });
+
+  test('a button tapped on a phone mid-flight shows what it shows from home', async ({ page }) => {
+    await needsWebgl(page);
+    await midFlight(page, 'certs');
+    const view = async () => {
+      await expect.poll(() => page.evaluate(() => window.__scene3d?.state?.().selected)).toMatch(/^cert/);
+      await drawnUntil(page, 'coming to rest', { ms: 10_000, frames: 150 });
+      const at = await page.evaluate(() => window.__scene3d?.camera?.().position);
+      return at?.map(Math.round);
+    };
+    await visit(page, { viewport: PHONE });
+    await expect.poll(async () => (await seenIn(page))?.before, { timeout: 20_000 }).toBe('opening');
+    await landed(page);
+    const flown = await view();
+    await finishLoading(page);
+    await page.goto('./');
+    await ready(page);
+    await page.locator('[data-dock]').getByRole('link', { name: 'Certifications' }).press('Enter');
+    expect(await view()).toEqual(flown);
+  });
+
+  test('Step inside mid-flight glides to the pod first', async ({ page }) => {
+    await needsWebgl(page);
+    await midFlight(page, 'inside');
+    await visit(page, { viewport: PHONE });
+    await expect.poll(async () => (await seenIn(page))?.before, { timeout: 20_000 }).toBe('opening');
+    await landed(page);
+    await expect.poll(() => page.evaluate(() => window.__scene3d?.room?.()), FRAMED).toBeDefined();
+    // From home, over 100 away on a phone, in close to the pod.
+    expect((await seenIn(page))?.nearest).toBeLessThan(40);
   });
 
   test('a command ends it, and its output shows instead of the closing lines', async ({ page }) => {
@@ -272,22 +367,6 @@ test.describe('in the container @dashboard', () => {
     await expect(html(page)).toHaveAttribute('data-locks', '1');
     await page.keyboard.press('Escape');
     await expect(html(page)).not.toHaveAttribute('data-arrival');
-  });
-
-  test('Esc in the middle of the flight lands at once', async ({ page }) => {
-    await needsWebgl(page);
-    // From inside the page: the flight can be over before a slow runner's next look.
-    await page.addInitScript(() => {
-      new MutationObserver(() => {
-        if (document.documentElement.dataset.arrival !== 'opening') return;
-        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-        Object.assign(window, { cut: document.documentElement.getAttribute('data-arrival') ?? 'over' });
-      }).observe(document, { attributes: true, subtree: true, attributeFilter: ['data-arrival'] });
-    });
-    await visit(page);
-    await expect.poll(() => page.evaluate(() => (window as Window & { cut?: string }).cut)).toBe('over');
-    await expect(closing(page)).toBeAttached();
-    await expect(map(page)).toHaveCount(0);
   });
 
   test('leaves for the plain view', async ({ page }) => {
