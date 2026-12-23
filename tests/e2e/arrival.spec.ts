@@ -376,6 +376,24 @@ test.describe('in the container @dashboard', () => {
     await expectClearOfSkip(page);
   });
 
+  for (const viewport of [{ width: 320, height: 568 }, PHONE, { width: 812, height: 375 }, DESK]) {
+    test(`stands still while the rest of the page comes in, at ${String(viewport.width)}`, async ({
+      page,
+    }) => {
+      // The browser may paint before the command buttons under the harbor have arrived.
+      await holdScene(page);
+      await visit(page, { viewport });
+      const place = () => events(page).evaluate((el) => el.getBoundingClientRect().bottom);
+      const dock = page.locator('[data-dock]');
+      const whole = await place();
+      await dock.evaluate((el) => {
+        el.toggleAttribute('hidden', true);
+      });
+      await expect(dock).toBeHidden();
+      expect(Math.abs((await place()) - whole)).toBeLessThan(1);
+    });
+  }
+
   test('Skip and Esc work before any island has run', async ({ page }) => {
     const never = () => new Promise<void>(() => undefined);
     await page.route(/\.js$/, never);

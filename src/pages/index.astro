@@ -33,8 +33,9 @@ const panel = panelView(terminal.snapshot, undefined);
   <main id="main" class="flex flex-col">
     <!-- On desk the scene covers both rows; the terminal's height sets the second, so the details and the scene's
          own buttons stay above it. With the details open the first row keeps room for them under the header (the
-         card starts 92px down), and a short window scrolls (WCAG 1.4.10). -->
-    <div class="grid min-h-0 flex-1 grid-cols-1 desk:grid-rows-[minmax(0,1fr)_auto] desk:has-[[data-details]:not([hidden])]:grid-rows-[minmax(20.5rem,1fr)_auto] phone:grid-rows-[minmax(0,1fr)_auto]">
+         card starts 92px down), and a short window scrolls (WCAG 1.4.10). A phone keeps the height of its row of
+         buttons from the first paint, which may come before they do: else the arrival's events jump up. -->
+    <div class="grid min-h-0 flex-1 grid-cols-1 desk:grid-rows-[minmax(0,1fr)_auto] desk:has-[[data-details]:not([hidden])]:grid-rows-[minmax(20.5rem,1fr)_auto] phone:grid-rows-[minmax(0,1fr)_minmax(3.8125rem,auto)]">
       <ClusterStage
         snapshot={terminal.snapshot}
         class="desk:col-start-1 desk:row-span-2 desk:row-start-1 phone:col-start-1 phone:row-start-1"
