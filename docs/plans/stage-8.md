@@ -630,7 +630,7 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 
 ### Task 9: Inside a container (#311)
 
-**Status:** in review since 2026-12-22 (PR #336). The same PR first fixes the six 3D tests
+**Status:** done, merged 2026-12-22 (PR #336). The same PR first fixes the six 3D tests
 that main's CI for PR #334 passed only on a retry (#335).
 
 - [x] **Step 0: the flaky tests (#335):** reproduced with frames slowed by 250 ms, at the lines CI had. `still` and
