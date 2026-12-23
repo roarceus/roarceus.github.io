@@ -94,7 +94,7 @@ A small thing (a control plane part or a flag) picks within 24px of where it's d
 whether it's behind the camera, where a point projects mirrored, so its box covers the page. With an island selected,
 974 of 1,000 points picked the apiserver. The islands now stand all around the lighthouse, so this would hit every one.
 Task 10d fixes it: nothing behind the camera picks, and a small thing picks only over its own island.
-The same code is on `main`, where I haven't checked whether a view reaches it.
+The same code is on `main`, but none of its six island views reach it (checked 2026-12-23 with a grid of clicks).
 
 ## 6. Approaches
 

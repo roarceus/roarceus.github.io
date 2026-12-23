@@ -133,6 +133,7 @@ export function focusAt(object: Object3D, key: string): Vector3 {
 }
 
 const CORNER = new Vector3();
+const SEEN = new Vector3();
 const OWN = new Box3();
 /**
  * An island drawn narrower than this, in CSS pixels, takes every tap on what stands on it (#309): on a phone at home
@@ -140,13 +141,18 @@ const OWN = new Box3();
  */
 const ISLAND_FIRST = 150;
 
-/** Where `object` is drawn on a page `width` by `height`, as a box, or undefined when nothing of it is. */
+/**
+ * Where `object` is drawn on a page `width` by `height`, as a box, or undefined when nothing of it is, or when any of it
+ * is behind the camera: a point there projects mirrored, so the box would cover the page (#343).
+ */
 function onScreen(object: Object3D, camera: Camera, width: number, height: number) {
   const { min, max } = targetBox(object);
   if (min.x > max.x) return undefined;
   let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
   for (let i = 0; i < 8; i++) {
-    CORNER.set(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z).project(camera);
+    CORNER.set(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z);
+    if (SEEN.copy(CORNER).applyMatrix4(camera.matrixWorldInverse).z >= 0) return undefined;
+    CORNER.project(camera);
     const [px, py] = [((CORNER.x + 1) / 2) * width, ((1 - CORNER.y) / 2) * height];
     [left, right, top, bottom] = [
       Math.min(left, px),
@@ -158,9 +164,16 @@ function onScreen(object: Object3D, camera: Camera, width: number, height: numbe
   return { left, right, top, bottom };
 }
 
+/** Whether `thing` stands on `island`, from above: its middle is over it. */
+function standsOn(thing: Object3D, island: Object3D): boolean {
+  const { x, z } = targetBox(thing).getCenter(new Vector3());
+  const { min, max } = targetBox(island);
+  return x >= min.x && x <= max.x && z >= min.z && z <= max.z;
+}
+
 /**
- * What's under a point of the page: the first object drawn there, but an island only when no small thing is within
- * `REACH` of it (the nearest one wins).
+ * What's under a point of the page: the first object drawn there, but an island only when no small thing that stands on
+ * it is within `REACH` of it (the nearest one wins). Over open water any small thing will do.
  */
 export function createPicker(
   camera: Camera,
@@ -187,6 +200,8 @@ export function createPicker(
     y: number,
     width: number,
     height: number,
+    /** The island drawn there, if any: what stands on another one is behind it. */
+    island: Object3D | undefined,
     flags = false,
   ): string | undefined => {
     let best: { key: string; off: number } | undefined;
@@ -197,7 +212,8 @@ export function createPicker(
       if (!drawn) continue;
       const { left, right, top, bottom } = drawn;
       const off = Math.hypot(Math.max(0, left - x, x - right), Math.max(0, top - y, y - bottom));
-      if (off <= reach && (!best || off < best.off)) best = { key, off };
+      if (off > reach || (best && off >= best.off)) continue;
+      if (!island || standsOn(object, island)) best = { key, off };
     }
     return best?.key;
   };
@@ -220,8 +236,15 @@ export function createPicker(
       });
     // An island's crane, trees, and hut are thin: what shows behind them is what the visitor meant (#307).
     const drawn = hits.find((key) => !key.startsWith('node:'));
-    const flag = drawn?.startsWith('pod:') ? undefined : nearest(x, y, box.width, box.height, true);
-    const found = flag ?? drawn ?? nearest(x, y, box.width, box.height) ?? hits[0];
+    const front = hits[0];
+    const ground =
+      front === undefined
+        ? undefined
+        : front.startsWith('node:')
+          ? cached.roots.find((root) => keys.get(root) === front)
+          : homes().get(front);
+    const flag = drawn?.startsWith('pod:') ? undefined : nearest(x, y, box.width, box.height, ground, true);
+    const found = flag ?? drawn ?? nearest(x, y, box.width, box.height, ground) ?? front;
     // A small island takes the taps on what stands on it.
     const home = found === undefined ? undefined : homes().get(found);
     const island = home && onScreen(home, camera, box.width, box.height);

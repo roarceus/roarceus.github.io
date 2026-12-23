@@ -828,7 +828,7 @@ the budgets and `check-budgets.mjs`, SPEC §7, `docs/content-guide.md`.
 - `landmark` in the content: one of the drawn names, default `office`.
 - `onScreen(object, camera, width, height)` is `undefined` for anything behind the camera.
 
-- [ ] **Step 1: failing tests for picking:** a small thing behind the camera never picks, and one in front picks only over its
+- [x] **Step 1: failing tests for picking:** a small thing behind the camera never picks, and one in front picks only over its
       own island. From each island's view, a grid of points finds that island, its things, or nothing.
 - [ ] **Step 2: failing tests for the places:** by role and age, no overlaps, also with one more job of each role; barges,
       piers, `personal`'s deck, and the shore stay apart. Tests pinned to today's places are updated, each with its reason.

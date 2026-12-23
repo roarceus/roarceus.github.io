@@ -38,6 +38,8 @@
   the controller manager's name stays under the wheel and over the island's. A label's `fallbacks` (the apiserver's,
   down the tower) replace the spot outward that `labelSpots` gives other parts.
 - **The 2D map's spots** come from `lib/scene/flat.ts`, not from the 3D ones: islands tilt, what's on them doesn't.
+- **Reach (#343):** a small thing picks from around it only while all of it is in front of the camera (`onScreen`), and over
+  an island only if it stands there (`standsOn`). Behind the camera a box projects mirrored and covered the page.
 - Picking caches its targets until `targets()` returns a new map: replace `clusterKeys`, never change it
   in place (a hover before `scale` left clones unclickable). The object list's Tab stop is kept by key.
 - **Cranes (#308):** `pod-motion.ts` alone moves pods. It works out each one's place from the layout and what the game
