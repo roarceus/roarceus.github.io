@@ -14,10 +14,11 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 
 ## Next steps
 
-1. Tasks 1 to 9 are merged, the last one with PR #336 (inside a container, #311, and the slow 3D tests, #335). So are
-   zero-flake CI (#322), the helm with the new ship (#329, #331, PR #330), and the lighthouse beam with the harbor
-   cursors (#332, #333, PR #334). In review: Task 10 (the arrival, #312) with a cursor for
-   every control (#338), PR #337. Next: Task 11 (the flat harbor, #313). See the [plan](plans/stage-8.md).
+1. Tasks 1 to 10 are merged, the last one with PR #337 (the arrival, #312, and a cursor for every control, #338). So
+   are zero-flake CI (#322), the helm with the new ship (#329, #331), and the lighthouse beam (#332).
+   Now: the bay around the harbor, Tasks 10a (#339), 10b (#340), and 10c (#341), see its
+   [design](plans/stage-8-bay-design.md) and the [plan](plans/stage-8.md). Then sound, off by default, with its own
+   design. Then Task 11 (the flat harbor, #313).
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
    Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).

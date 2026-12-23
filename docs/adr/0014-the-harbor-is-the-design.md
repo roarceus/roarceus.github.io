@@ -61,6 +61,11 @@ These rules carry over from ADR 0007 or replace its exceptions:
 12. **Visitors can steer the ship** (added 2026-12-21, #329). In the concept it only sails by itself. It stays an extra:
     it starts with a button or a click on the ship, nothing needs it, and its code loads only then. The camera stays
     behind the ship meanwhile, and `Dock` floats over the pier it means.
+13. **The harbor lies in a bay** (added 2026-12-22, #339 to #341). The concept's sea has no edge. Ours has a shore all
+    around, animals, and things to find. Past its opening the ship loses the cluster and is brought back. All of it is
+    an extra, as the helm is, and loads after the harbor shows. The [bay design](../plans/stage-8-bay-design.md) has it.
+14. **The lighthouse is brick red and white,** not teal, which got lost against the sea (2026-12-22, #339). Red keeps
+    its meaning everywhere else: a failing pod.
 
 ## Alternatives considered
 

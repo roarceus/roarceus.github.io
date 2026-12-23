@@ -69,6 +69,9 @@ frontend-design and ui-ux-pro-max for Tasks 2, 3, 10, and 12.
 | 8    | #310  | `feat(cluster): send requests from a ship that sails to the selection`  | 7     |
 | 9    | #311  | `feat(cluster): step inside a container`                                | 6     |
 | 10   | #312  | `feat(boot): start inside a container while the cluster loads`          | 3, 8  |
+| 10a  | #339  | `feat(cluster): put the harbor in a bay with a shore all around`        | 10    |
+| 10b  | #340  | `feat(cluster): add a whale, seals, and dolphins to the bay`            | 10a   |
+| 10c  | #341  | `feat(cluster): lose the connection past the bay and find it again`     | 10b   |
 | 11   | #313  | `feat(cluster): draw the flat map as the harbor`                        | 8     |
 | 12   | #314  | `feat(plain): put the harbor picture on the plain view and share cards` | 9, 10 |
 | 13   | #315  | `fix(a11y): ...` and others, one PR per audit's findings                | 12    |
@@ -673,6 +676,8 @@ that main's CI for PR #334 passed only on a retry (#335).
 
 ### Task 10: The arrival (#312)
 
+**Status:** merged 2026-12-22 (PR #337).
+
 **Design (approved 2026-12-22 on a playable mockup).** The arrival is the loading screen. It starts inside a container
 on the ship, whose four door locks open as real loading steps finish, then the doors open and the camera flies out.
 
@@ -733,7 +738,7 @@ on the ship, whose four door locks open as real loading steps finish, then the d
 
 ### With Task 10: a cursor for every control (#338)
 
-**Status:** designed, approved, and built 2026-12-22 in Task 10's PR. The acceptance criteria and test
+**Status:** merged 2026-12-22 in Task 10's PR (#337). The acceptance criteria and test
 approach are in the issue.
 
 - [x] **Step 1: designs:** [`harbor-cursors.html`](../concepts/harbor-cursors.html), all 20 as drawn.
@@ -743,6 +748,85 @@ approach are in the issue.
 
 **Decided (2026-12-22):** no browser cursors anywhere on the site, each one shows what the control does, and they
 replace the rule of #333 that buttons, links, and text keep the normal ones. More contrast and forced colors still do.
+
+### Tasks 10a to 10c: the bay (#339, #340, #341)
+
+**Design:** [`stage-8-bay-design.md`](stage-8-bay-design.md), with the mock, `docs/concepts/bay-mock.patch`. "As the mock"
+means its numbers. Added 2026-12-22, after I sailed the mock. **Status:** waiting for the go.
+
+**For all three:** scenery and animals are pure rules in `src/lib/scene/` and drawing in `scene3d/`. Randomness comes in as
+a `random: () => number` and time as `dt`, so every test can repeat. Colors are `--scene-*` tokens. Each PR attaches
+pictures beside the mock at 1280x800 and 390x844.
+
+#### Task 10a: The bay (#339)
+
+**Files:** create `src/lib/scene/bay.ts`, `scene3d/bay.ts` (a lazy chunk), and tests; modify `lib/scene/helm.ts`,
+`scene3d/helm.ts`, `sea.ts`, `build.ts`, `camera.ts`, `ship.ts`, `Scene3D.tsx`, `palette.ts`, `tokens.css`,
+`check-budgets.mjs`, the budgets, SPEC.
+
+**Interfaces:**
+
+- `bayOf(layout: SceneLayout): Bay` with `shore(angle)`, `spot(angle, share): Vec3`, `ground(x, z): number`,
+  `past(x, z): number` (how far past the last buoys, `-1` inside), `finds`, `rocks`, `solids`, `lanes`.
+- `createWaters(layout, risen, { bay?, movers? })`. `movers: () => readonly Circle[]` are the moving solids of 10b,
+  `Circle = { x, z, r }`. Without a bay it is today's water.
+- `buildBay(...)` returns `{ group, step(dt, ship), dispose() }`; `buoys.push(ship, dt)` moves them.
+
+- [ ] **Step 1: failing tests for the shape,** in both arrangements: every island, pier, barge, and trip lies inside the
+      shore; no find or rock overlaps another, a lane, or the opening; `ground` is 0 at sea and rises inland.
+- [ ] **Step 2: failing tests for the water:** seeded random runs along the shores and at every solid, with the exact hull
+      on each frame (`HELM_SEEDS=30` before the PR). The bow at full boost straight at each one stops short. Until 10c
+      the opening is closed at the last buoys.
+- [ ] **Step 3: failing tests for the way home:** from 200 random spots in the bay the ship reaches every dock, and no
+      step of the search runs past 8 ms of work before it hands back (counted in nodes, not in time, so it can't flake).
+- [ ] **Step 4: the camera:** tests that it is over `ground` by 2 at every spot along the shore, in every direction.
+- [ ] **Step 5: draw it** as the mock: land, sky, sun, buoys, finds, brick lighthouse. It loads after the first frame and
+      fades in. Tests: a failed chunk leaves today's harbor; a rebuild (turned phone) disposes everything.
+- [ ] **Step 6:** 3D e2e (sail to a shore, a command from there, reduced motion), contrast from screenshots, frame times
+      against `main`, budgets, SPEC §7, `pnpm check`, the PR.
+
+#### Task 10b: The animals (#340)
+
+**Files:** create `src/lib/scene/whale.ts`, `seals.ts`, `dolphins.ts`, `scene3d/animals.ts`, `scene3d/splash.ts`, and
+tests; modify `scene3d/bay.ts`, `build.ts`, `__scene3d`, budgets, SPEC.
+
+**Interfaces:** each animal is `step(dt, ship): Pose[]` plus `solids(): Circle[]` for the `movers` of 10a. `splash.ts` has
+`ring`, `foam`, `drop`, `puff`, and `splash`, all from fixed pools, so nothing is created while sailing.
+
+- [ ] **Step 1: failing tests for the whale:** only comes up where its whole length is over open water and 24 or more from
+      the ship; its body never jumps between frames; it's solid while up.
+- [ ] **Step 2: failing tests for the seals:** rest, turn, slide, under, look, climb, in that order. In the slide and the
+      climb alike the nose leads: the way it moves and the way it faces differ by less than 90 degrees on every frame.
+- [ ] **Step 3: failing tests for the dolphins:** 1 to 3, gaps of 60 to 180 s of sailing, the same with and without boost,
+      never closer to the hull than their own size, none while docked.
+- [ ] **Step 4: the fishing boat** steers around the ship and never pins it: a random run around it always gets free.
+- [ ] **Step 5: draw them** and the water effects as the mock. Fixed pools, checked by counting objects after 5 minutes.
+- [ ] **Step 6:** 3D e2e with `__scene3d.bay.call('whale')`, frame times, budgets, SPEC, `pnpm check`, the PR.
+
+#### Task 10c: Losing the connection, and the bottle (#341)
+
+**Files:** create `src/lib/scene/signal.ts`, `scene3d/signal.ts` (a lazy chunk), `scene3d/SignalWarning.tsx`,
+`scene3d/BottleNote.tsx`, `src/content/bottle.yaml` with its schema, and tests; modify `helm.ts`, `HelmButtons.tsx`,
+`DockPrompt.tsx`, `ObjectList.tsx`, `pick.ts`, `sail.ts`, `Scene3D.tsx`, the snapshot, `docs/content-guide.md`, SPEC.
+
+**Interfaces:**
+
+- `createSignal({ random })` with `step(dt, past)`, `skip()`, and
+  `state: { phase: 'clear' | 'losing' | 'lost' | 'beam' | 'ride', left: number, homeward: boolean }`.
+- `helmLocked: boolean` is true in `lost`, `beam`, and `ride`. **The helm itself checks it**, not only the button.
+
+- [ ] **Step 1: failing tests for the countdown:** 10 s, stops and runs back when the ship gets closer, a slow frame or a
+      hidden tab never eats it, and the endings are 4 to 1 over many seeds.
+- [ ] **Step 2: failing tests for the locked helm** (the bug in the mock): in each locked phase the button, a click on the
+      ship, W, arrows, Shift, `Boost`, and a held pointer change neither speed nor course. A key held through the ride does
+      nothing after it until pressed again. The helm comes back to whoever had it, and to nobody else.
+- [ ] **Step 3: failing tests for leaving midway:** a command, Esc, `Pause motion`, a turned phone, and a hidden tab in each
+      phase all end with clear weather, all names back, and the ship in open water.
+- [ ] **Step 4: draw it** as the mock: warning, weather, error, beam, ride. The warning is an alert that speaks once, not
+      each second. Component tests for its texts and for reduced motion.
+- [ ] **Step 5: the bottle:** failing tests for the schema, `Read` in reach and its key, the click from afar, the keyboard
+      list, focus in and back out, `Write back`, and Esc. Then the paper and the text I approved.
+- [ ] **Step 6:** e2e at desk and phone sizes, axe on both cards, budgets, SPEC, `pnpm check`, the PR.
 
 ### Task 11: The flat harbor (#313)
 
