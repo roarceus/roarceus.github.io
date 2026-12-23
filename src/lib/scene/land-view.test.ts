@@ -79,6 +79,39 @@ describe.each(LAYOUTS)('the view near land, %s', (_, layout) => {
     expect(last).toBe(1);
   });
 
+  it('never jumps while the ship turns, by the lighthouse, along the shore, or at a rock', () => {
+    const [cx, , cz] = layout.controlPlane.position;
+    const spots: Vec3[] = [
+      ...Array.from({ length: 30 }, (_, i): Vec3 => [
+        cx + Math.cos(i) * (15 + i * 1.3),
+        0,
+        cz + Math.sin(i) * (15 + i * 1.3),
+      ]),
+      ...Array.from({ length: 30 }, (_, i) => bay.at(i * 0.21 - 3.1, bay.rim(i * 0.21 - 3.1) - 7)),
+      ...bay.solids.map(({ x, z, r }, i): Vec3 => [x + Math.cos(i) * (r + 8), 0, z + Math.sin(i) * (r + 8)]),
+    ];
+    let [most, from] = [0, ''];
+    let nearest = Infinity;
+    for (const spot of spots)
+      for (const spin of [1.2, -2.4]) {
+        const view = createLandView(bay.ground);
+        const target: Vec3 = [spot[0], HELM_EYE, spot[2]];
+        let last: { share: number; up: number } | undefined;
+        for (let i = 0; i < 330; i++) {
+          const now = view.step(target, offset((i / 60) * spin), FRAME, false);
+          // The first half second it only finds its place.
+          const jump = last && i > 30 ? Math.hypot(now.up - last.up, (now.share - last.share) * 49) : 0;
+          if (jump > most) [most, from] = [jump, `${spot.join()} at ${String(i)}`];
+          last = now;
+          const [x, y, z] = place(spot, offset((i / 60) * spin), now);
+          if (i > 30 && y < 24) nearest = Math.min(nearest, Math.hypot(x - cx, z - cz));
+        }
+      }
+    // The tower itself is 2 wide.
+    expect(nearest).toBeGreaterThan(2.5);
+    expect(most, from).toBeLessThan(3);
+  });
+
   it('is there at once with reduced motion', () => {
     const angle = 1.8;
     const spot = bay.at(angle, bay.rim(angle) - 8);

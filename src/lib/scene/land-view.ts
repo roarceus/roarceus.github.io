@@ -9,10 +9,16 @@ import type { Vec3 } from './layout';
 export const HELM_EYE = 4.5;
 /** It never comes closer than this share, and it looks this far ahead of what's in its way. */
 const CLOSER = { least: 0.42, spare: 0.08 };
+/**
+ * It looks this far to both sides too (radians), so it has moved before the ship's turn takes it into something. The
+ * steps are narrower than the lighthouse looks from the furthest it can be.
+ */
+const ASIDE = [0, 0.16, -0.16, 0.32, -0.32, 0.48, -0.48, 0.64, -0.64, 0.8, -0.8];
+const NO_MATTER = 1;
 /** Over the ground: what it wants, and what it always has. */
 const OVER = { wish: 2, least: 0.5 };
-/** Shares a second it comes closer, goes back out, and goes up and down. */
-const RATE = { closer: 9, back: 2, up: 9, down: 3 };
+/** Shares a second it comes closer, goes back out, and goes up and down; and the most units a second it goes up. */
+const RATE = { closer: 9, back: 2, up: 9, down: 3, most: 130 };
 /** As good as there. */
 const NEAR = 0.004;
 
@@ -29,24 +35,45 @@ interface LandView {
 export function createLandView(ground: (x: number, z: number) => number): LandView {
   let share = 1;
   let up = 0;
+  let started = false;
   return {
     step: ([x, y, z], [dx, dy, dz], ms, atOnce) => {
       const before = [share, up];
       const ease = (rate: number) => (atOnce ? 1 : 1 - Math.exp((-rate * ms) / 1000));
+      // The further aside something is, the less it matters yet.
+      const ways = ASIDE.map((aside) => {
+        const [cos, sin] = [Math.cos(aside), Math.sin(aside)];
+        return { x: dx * cos - dz * sin, z: dz * cos + dx * sin, counts: 1 - Math.abs(aside) / NO_MATTER };
+      });
+      const ahead = { x: dx, z: dz };
       let wish = 1;
-      for (let t = 0.3; t <= 1.02; t += 0.04)
-        if (y + dy * t < ground(x + dx * t, z + dz * t) + OVER.wish - 0.4) {
-          wish = Math.max(CLOSER.least, t - CLOSER.spare);
-          break;
-        }
-      share += (wish - share) * ease(wish < share ? RATE.closer : RATE.back);
-      if (Math.abs(wish - share) < NEAR) share = wish;
-      const under = ground(x + dx * share, z + dz * share) - (y + dy * share);
-      const over = Math.max(0, under + OVER.wish);
-      up += (over - up) * ease(over > up ? RATE.up : RATE.down);
+      for (const way of ways)
+        for (let t = 0.3; t < 1 + CLOSER.spare + 0.04; t += 0.04)
+          if (y + dy * t < ground(x + way.x * t, z + way.z * t) + OVER.wish - 0.4) {
+            const front = Math.max(CLOSER.least, Math.min(1, t - CLOSER.spare));
+            wish = Math.min(wish, 1 - (1 - front) * way.counts);
+            break;
+          }
+      /** How far it would have to rise to be this much over the ground, that near to the ship and that way. */
+      const rise = (way: { x: number; z: number }, t: number, over: number) =>
+        ground(x + way.x * t, z + way.z * t) + over - (y + dy * t);
+      let over = 0;
+      for (const way of ways)
+        for (let t = Math.min(wish, share); t < share + 0.04; t += 0.04)
+          over = Math.max(over, rise(way, Math.min(t, share), OVER.wish) * way.counts);
+      const most = atOnce || !started ? Infinity : up + (RATE.most * ms) / 1000;
+      up = Math.min(most, up + (over - up) * ease(over > up ? RATE.up : RATE.down));
       if (Math.abs(over - up) < NEAR) up = over;
-      // Never in the ground, however fast that comes.
-      up = Math.max(up, under + OVER.least);
+      // Never through something on its way closer: it waits until it's over that.
+      const next =
+        Math.abs(wish - share) < NEAR
+          ? wish
+          : share + (wish - share) * ease(wish < share ? RATE.closer : RATE.back);
+      if (atOnce || rise(ahead, next, OVER.least) <= up) share = next;
+      const least = rise(ahead, share, atOnce ? OVER.wish : OVER.least);
+      // Nor in the ground. Only the lighthouse comes too fast for that, and `ground` leaves room around it.
+      up = Math.max(atOnce ? 0 : up, Math.min(least, most));
+      started = true;
       return { share, up, moves: share !== before[0] || up !== before[1] };
     },
   };

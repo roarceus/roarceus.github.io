@@ -1283,7 +1283,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         hook.packets = packets.count;
         hook.ship = objects.ship.at;
         hook.steering = () => helm !== undefined;
-        hook.bay = () => bay !== undefined && !clock.active();
+        hook.bay = () => (clock.active() ? undefined : bay?.plan);
         hook.heading = objects.ship.heading;
         hook.mooring = () => {
           const [pier, box] = [pierPoint(), canvas.getBoundingClientRect()];

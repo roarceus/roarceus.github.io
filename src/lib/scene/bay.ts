@@ -171,8 +171,8 @@ export function bayOf(layout: SceneLayout) {
     rocks.push({ at: place, size });
   }
   // The seals get the ones nearest to the harbor.
-  const nearest = [...rocks].sort((a, b) => farOf(a.at[0], a.at[2]) - farOf(b.at[0], b.at[2]));
-  for (const rock of nearest.slice(0, 4)) Object.assign(rock, { seal: true, size: Math.max(rock.size, 4) });
+  const closest = [...rocks].sort((a, b) => farOf(a.at[0], a.at[2]) - farOf(b.at[0], b.at[2]));
+  for (const rock of closest.slice(0, 4)) Object.assign(rock, { seal: true, size: Math.max(rock.size, 4) });
 
   /** Which way the cave is turned: it opens toward the harbor. */
   const caveTurn = -angleOf(finds.cave.at[0], finds.cave.at[2]);
@@ -188,22 +188,30 @@ export function bayOf(layout: SceneLayout) {
     { x: finds.bottle.at[0], z: finds.bottle.at[2], r: 1.2, height: 2 },
   ];
 
+  /** With the lighthouse, the tallest first. */
+  const [towerX, , towerZ] = controlPlane.position;
+  const tallest = [{ x: towerX, z: towerZ, r: 5, height: 26 }, ...solids].sort((a, b) => b.height - a.height);
+  /** No shore is nearer than this: its waves are at most a tenth of the way. */
+  const nearest = radius * 0.89;
   /** How high it is there, for the camera and what stands on it: at sea, the floor. */
   const ground = (x: number, z: number) => {
-    const angle = angleOf(x, z);
-    const out = farOf(x, z) - shore(angle);
     let top = FLOOR;
-    const next = SLOPE.findIndex((step) => step.out > out);
-    const [a, b] = [SLOPE[next - 1], SLOPE[next]];
-    if (a && b) {
-      const height = tall(angle);
-      const [low, high] = [a.rise + a.share * height, b.rise + b.share * height];
-      const on = land(angle);
-      top = (low + ((out - a.out) / (b.out - a.out)) * (high - low)) * on + FLOOR * (1 - on);
+    const far = farOf(x, z);
+    // Most of the bay is nowhere near its shore.
+    if (far > nearest) {
+      const angle = angleOf(x, z);
+      const out = far - shore(angle);
+      const next = SLOPE.findIndex((step) => step.out > out);
+      const [a, b] = [SLOPE[next - 1], SLOPE[next]];
+      if (a && b) {
+        const height = tall(angle);
+        const [low, high] = [a.rise + a.share * height, b.rise + b.share * height];
+        const on = land(angle);
+        top = (low + ((out - a.out) / (b.out - a.out)) * (high - low)) * on + FLOOR * (1 - on);
+      }
     }
-    for (const solid of solids)
-      if (Math.hypot(x - solid.x, z - solid.z) < solid.r) top = Math.max(top, solid.height);
-    if (apart([x, 0, z], controlPlane.position) < 5) top = Math.max(top, 26);
+    for (const solid of tallest)
+      if ((x - solid.x) ** 2 + (z - solid.z) ** 2 < solid.r ** 2) return Math.max(top, solid.height);
     return top;
   };
 
