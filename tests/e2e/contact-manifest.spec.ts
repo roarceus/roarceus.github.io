@@ -11,7 +11,7 @@ const isMobile = (page: Page): boolean => (page.viewportSize()?.width ?? 1280) <
 
 /**
  * What the page showed instead of the form (#197): the terminal's last lines, the details panel, what
- * the prompt held, the boot, and islands not yet hydrated, so a CI-only failure reads from the log.
+ * the prompt held, the arrival, and islands not yet hydrated, so a CI-only failure reads from the log.
  */
 const shownInstead = (page: Page): Promise<string> =>
   page.evaluate(() => {
@@ -22,7 +22,7 @@ const shownInstead = (page: Page): Promise<string> =>
       `terminal: "${text(log).slice(-240)}"`,
       `details: "${text(document.querySelector('[aria-label="Details"]')).slice(0, 160)}"`,
       `prompt: "${input?.value ?? 'none'}"`,
-      `boot: ${String(window.__scene3d?.boot?.() ?? 'none')}`,
+      `arrival: ${document.documentElement.dataset.arrival ?? 'none'}`,
       `unhydrated islands: ${String(document.querySelectorAll('astro-island[ssr]').length)}`,
     ].join('; ');
   });

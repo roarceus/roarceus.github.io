@@ -22,11 +22,13 @@ const FORBIDDEN = [
 /**
  * The exceptions, none of them fed by a visitor: JSON-LD, serialized by `lib/seo/meta.ts` with every `<`
  * escaped; the 2D map's hold script (#185) and the page transition opt-in style (#207), constants
- * inlined in the head; and the hold script's test, which runs the constant against fakes.
+ * inlined in the head; the arrival's container (#312), drawn at build time from constants
+ * (`lib/scene/cell-drawing.ts`); and the hold script's test, which runs the constant against fakes.
  */
 const ALLOWED: Record<string, RegExp[]> = {
   'src/components/layout/SeoHead.astro': [SET_HTML],
   'src/pages/index.astro': [SET_HTML],
+  'src/components/cluster/ClusterStage.astro': [SET_HTML],
   'src/layouts/BaseLayout.astro': [SET_HTML],
   'src/components/cluster/scene3d/hold.test.ts': [NEW_FUNCTION],
 };

@@ -1,5 +1,6 @@
 import { expectHydrated, finishLoading, unfold } from '../support/checks';
 import { expect, test } from '../support/fixtures';
+import { landed } from '../support/scene';
 
 import type { Locator, Page } from '@playwright/test';
 
@@ -87,46 +88,41 @@ test.describe('leaving / while the 3D scene moves @dashboard', () => {
     });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await watchReveals(page);
-    await page.goto('./');
+    // On the blank page: a visit may leave by itself.
     const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
     test.skip(!webgl2, 'this browser has no WebGL2 here');
-    await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready');
   });
-
-  /**
-   * Leaves for the plain view, which works and has nothing left of the scene. By keyboard: a click
-   * first waits two animation frames for the link to be "stable", and in CI's WebKit (software WebGL
-   * at 1920) frames can stop arriving mid-glide while the page still answers, so the click timed out
-   * though the link was there (3 of 30 runs). Enter on the focused link leaves the same way.
-   */
-  async function leave(page: Page) {
-    await plainView(page).press('Enter');
-    await expectLeft(page);
-  }
 
   /** The plain view works, has nothing left of the scene, and came with its transition. */
   async function expectLeft(page: Page) {
     await expectWorkingPlainView(page);
     const left = await page.evaluate(() => ({
       canvases: document.querySelectorAll('canvas').length,
-      hook: window.__scene3d?.boot === undefined && window.__scene3d?.gliding === undefined,
+      hook: window.__scene3d?.moving === undefined && window.__scene3d?.gliding === undefined,
     }));
     expect(left).toEqual({ canvases: 0, hook: true });
     const transition = await revealed(page);
     if (transition !== null) expect(transition).toBe(true);
   }
 
-  test('mid-boot', async ({ page }) => {
-    // The boot takes 4 s of scene time from the first frame.
-    await expect
-      .poll(() => page.evaluate(() => window.__scene3d?.boot?.() ?? 0), { intervals: [16] })
-      .toBeGreaterThan(0);
-    const boot = await page.evaluate(() => window.__scene3d?.boot?.() ?? 4);
-    test.skip(boot >= 4, 'the boot had finished before the check');
-    await leave(page);
+  test('mid-arrival', async ({ page }) => {
+    // The page leaves by itself as the doors open: the flight can be over before a slow runner's next look.
+    await page.addInitScript(() => {
+      new MutationObserver(() => {
+        if (document.documentElement.dataset.arrival !== 'opening') return;
+        document.querySelector<HTMLElement>('[data-scene-header] a[href$="plain/"]')?.click();
+      }).observe(document, { attributes: true, subtree: true, attributeFilter: ['data-arrival'] });
+    });
+    const left = page.waitForURL(/\/plain\/$/, { timeout: 20_000 });
+    await page.goto('./', { waitUntil: 'commit' });
+    await left;
+    await expectLeft(page);
   });
 
   test('mid-glide', async ({ page }) => {
+    await page.goto('./');
+    await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready');
+    await landed(page);
     // WebKit reports the terminal's data file, cut off mid-load, as a page error (checks.ts).
     await finishLoading(page);
     // Describing a pod glides the camera to it (a node keeps the camera where it is).

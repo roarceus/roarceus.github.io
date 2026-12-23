@@ -7,6 +7,7 @@ import {
   finishLoading,
 } from '../support/checks';
 import { expect, test } from '../support/fixtures';
+import { landed } from '../support/scene';
 
 import type { Page } from '@playwright/test';
 
@@ -154,7 +155,7 @@ test.describe('accessibility of the 2D map at desk sizes @dashboard', () => {
 // Stage 5 sign-off (#211): axe on every page at 320, 375, 768, 1024, 1280, 2560 and 200% zoom, with
 // motion off and on. The config reduces motion for every test, so each test checks the page as it
 // loads, then turns motion on and reloads. A reload runs no page transition, so on `/` the motion-on
-// pass ends the boot and, where the prompt shows, runs a command so the terminal and panel fade, then
+// pass skips the arrival and, where the prompt shows, runs a command so the terminal and panel fade, then
 // checks once the fades have ended. On `/` this checks whichever renderer the browser gets; 3D and 2D
 // at each size run above and in phone.spec.ts.
 const PAGE_SIZES = [
@@ -225,16 +226,12 @@ async function settle(page: Page) {
 }
 
 /**
- * Motion on `/`: the boot is frame-driven, so axe would see a different moment each run. A press on
- * Skip boot ends it; then a command (where the prompt shows) makes the terminal result and the panel
- * view fade in.
+ * Motion on `/`: the arrival is a different picture each moment (it has its own axe checks, arrival.spec.ts), so Esc
+ * ends it; then a command (where the prompt shows) makes the terminal result and the panel view fade in.
  */
 async function motionOnHome(page: Page) {
-  const skip = page.getByRole('button', { name: 'Skip boot' });
-  // The boot can end, and the button go, between the check and the click: a short click that may
-  // miss is enough, since the next line waits for the button to go either way.
-  if (await skip.isVisible()) await skip.click({ timeout: 5000 }).catch(() => undefined);
-  await expect(skip).toBeHidden({ timeout: 15_000 });
+  await page.keyboard.press('Escape');
+  await landed(page);
   const input = page.getByRole('textbox', { name: 'Command' });
   if (await input.isVisible()) await run(page, 'kubectl get nodes');
 }
@@ -246,8 +243,8 @@ async function load(page: Page, path: string, motion: boolean) {
   );
   if (path === '') await expectHydrated(page);
   await finishLoading(page);
-  // With motion on, `/` settles after motionOnHome() ends the boot: the boot's own animations run
-  // long on CI's software rendering (WebKit at 2560).
+  // With motion on, `/` settles after motionOnHome() ends the arrival, whose
+  // frames take long on CI's software rendering (WebKit at 2560).
   if (!(motion && path === '')) await settle(page);
 }
 
@@ -267,7 +264,7 @@ test.describe('accessibility of every page', () => {
         const size = `${String(viewport.width)}x${String(viewport.height)}`;
 
         test(`${name} at ${size}, motion off and on`, async ({ page }) => {
-          // CI's WebKit draws `/` slowly in software at the larger sizes (the boot, then a command),
+          // CI's WebKit draws `/` slowly in software at the larger sizes (the arrival, then a command),
           // and the motion-on pass may wait out SETTLE_MS (#233).
           if (path === '') test.setTimeout(240_000);
           await page.setViewportSize(viewport);
