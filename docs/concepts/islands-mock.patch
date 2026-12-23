@@ -1,0 +1,2309 @@
+diff --git a/src/components/cluster/scene3d/BoothCard.tsx b/src/components/cluster/scene3d/BoothCard.tsx
+new file mode 100644
+index 00000000..e6fc92c4
+--- /dev/null
++++ b/src/components/cluster/scene3d/BoothCard.tsx
+@@ -0,0 +1,281 @@
++/** THROWAWAY (islands mock): what I say at the booth, the signpost, my route, and the postcard. It sends nothing. */
++import { useState, type CSSProperties, type ReactNode } from 'react';
++
++import { focusRing } from '@/components/ui/recipes';
++import { newTab, url } from '@/lib/utils/url';
++
++const INK =
++  'w-full bg-transparent font-sans text-[#22303c] outline-none placeholder:text-[#5d6873] focus-visible:bg-[#fff8e6]';
++const PAPER = 'bg-[#f6eedd] text-[#22303c] shadow-2xl';
++const TEXT_BUTTON = `min-h-11 shrink-0 px-2 font-mono text-xs whitespace-nowrap underline desk:min-h-9 ${focusRing}`;
++
++export type BoothView = 'hello' | 'postcard' | 'resume' | 'now';
++
++/** A painted plank on the signpost, cut to an arrow. Each hangs a little differently. */
++const PLANKS = [
++  { paint: '#f3e3c3', ink: '#2b2118', tilt: -2.2, shift: 0 },
++  { paint: '#f08a4b', ink: '#23130a', tilt: 1.4, shift: 14 },
++  { paint: '#7cc4c0', ink: '#0d2629', tilt: -1.2, shift: 4 },
++  { paint: '#f1c75b', ink: '#2a1f08', tilt: 2, shift: 18 },
++  { paint: '#e9b7a0', ink: '#2c1710', tilt: -1.6, shift: 8 },
++];
++const RIGHT = 'polygon(0 6%, 3% 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 2% 100%, 0 92%)';
++const LEFT = 'polygon(22px 0, 98% 0, 100% 8%, 100% 94%, 97% 100%, 22px 100%, 0 50%)';
++
++function Plank({
++  at,
++  children,
++  href,
++  onClick,
++  back = false,
++}: {
++  at: number;
++  children: ReactNode;
++  href?: string;
++  onClick?: () => void;
++  back?: boolean;
++}) {
++  const { paint, ink, tilt, shift } = back
++    ? { paint: '#4a3524', ink: '#f6e6cc', tilt: 1, shift: 0 }
++    : (PLANKS[at % PLANKS.length] ?? { paint: '#f3e3c3', ink: '#2b2118', tilt: 0, shift: 0 });
++  const style = {
++    '--tilt': `${String(tilt)}deg`,
++    marginLeft: shift,
++    color: ink,
++    clipPath: back ? LEFT : RIGHT,
++    // The wood's grain, under the paint.
++    background: `repeating-linear-gradient(177deg, transparent 0 9px, rgb(0 0 0 / 9%) 9px 10px, transparent 10px 17px), ${paint}`,
++  } as CSSProperties;
++  const look = `relative flex min-h-11 w-[calc(100%-18px)] items-center gap-2.5 ${back ? 'pr-4 pl-8' : 'pr-8 pl-4'} py-2 text-left font-mono text-[0.95rem] font-bold rotate-(--tilt) motion-safe:transition-transform motion-safe:duration-ui hover:rotate-0 ${back ? 'motion-safe:hover:-translate-x-1.5' : 'motion-safe:hover:translate-x-2'} focus-visible:rotate-0 focus-visible:outline-3 focus-visible:-outline-offset-6 focus-visible:outline-current`;
++  const nail = <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-black/55" />;
++  return href === undefined ? (
++    <button type="button" onClick={onClick} className={look} style={style}>
++      {nail}
++      {children}
++    </button>
++  ) : (
++    <a href={href} {...newTab(href)} className={look} style={style}>
++      {nail}
++      {children}
++      <span aria-hidden="true" className="ml-auto text-xs">
++        &#8599;
++      </span>
++      <span className="sr-only"> (opens in a new tab)</span>
++    </a>
++  );
++}
++
++/** Newest first: the stops of the route. */
++const STOPS = [
++  {
++    when: 'Now',
++    where: 'San Francisco Bay Area',
++    what: 'Looking for my next role, studying for the CKAD',
++    points: [],
++  },
++  {
++    when: 'Jun to Dec 2025',
++    where: 'MasterControl',
++    what: 'DevOps Engineer (Co-op)',
++    points: [
++      'AI agent framework that migrated ~55 services in 100+ merged PRs',
++      'GitHub App that pauses merges and deployments across 60+ repos',
++    ],
++  },
++  {
++    when: '2024 to 2026',
++    where: 'Northeastern University',
++    what: 'MS in Information Systems, and TA for cloud computing',
++    points: [],
++  },
++  {
++    when: 'May 2021 to Oct 2023',
++    where: 'Capgemini, Mumbai',
++    what: 'Software Engineer',
++    points: ['Node.js APIs and React dashboards for heart imaging', 'Data retrieval 40% faster, API latency 25% lower'],
++  },
++];
++
++function Resume({ onBack }: { onBack: () => void }) {
++  return (
++    <>
++      <div className="flex items-start justify-between gap-3 border-b-2 border-dashed border-[#b39b6d] pb-2">
++        <div>
++          <h2 className="text-xl font-bold">Sohan Patil, the short version</h2>
++          <p className="text-sm">Software Engineer (DevOps, Cloud, Full Stack)</p>
++        </div>
++        <button type="button" className={TEXT_BUTTON} onClick={onBack}>
++          Roll it up
++        </button>
++      </div>
++      <ol className="mt-2.5">
++        {STOPS.map(({ when, where, what, points }, i) => (
++          <li key={where} className="relative pb-2 pl-7">
++            {i < STOPS.length - 1 && (
++              <span aria-hidden="true" className="absolute top-3 bottom-[-0.5rem] left-[0.45rem] border-l-2 border-dashed border-[#1d6a77]" />
++            )}
++            <span
++              aria-hidden="true"
++              className={`absolute top-1 left-0 size-4 rounded-full border-2 border-[#1d6a77] ${i === 0 ? 'bg-[#e8793f]' : 'bg-[#f6eedd]'}`}
++            />
++            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
++              <h3 className="text-sm font-bold">{where}</h3>
++              <span className="font-mono text-xs">{when}</span>
++            </div>
++            <p className="text-sm">{what}</p>
++            {points.length > 0 && (
++              <ul className="list-disc pl-4 text-xs leading-5">
++                {points.map((point) => (
++                  <li key={point}>{point}</li>
++                ))}
++              </ul>
++            )}
++          </li>
++        ))}
++      </ol>
++      <p className="border-t-2 border-dashed border-[#b39b6d] pt-2 text-xs leading-5">
++        <b>On board:</b> Kubernetes, Helm, Argo CD, Terraform, AWS, GCP, GitHub Actions, TypeScript, Python, React.{' '}
++        <b>Certified:</b> CKA.
++      </p>
++      <a
++        href={url('resume.pdf')}
++        {...newTab(url('resume.pdf'))}
++        className={`mt-2 flex min-h-11 items-center justify-center rounded-full bg-[#1d6a77] px-4 font-mono text-sm font-bold text-[#f6eedd] hover:bg-[#15525d] ${focusRing}`}
++      >
++        Full resume (PDF)
++        <span className="sr-only"> (opens in a new tab)</span>
++      </a>
++    </>
++  );
++}
++
++export function BoothCard({
++  view,
++  onView,
++  onClose,
++}: {
++  view: BoothView;
++  onView: (view: BoothView) => void;
++  onClose: () => void;
++}) {
++  const [sent, setSent] = useState(false);
++  const back = () => {
++    onView('hello');
++  };
++  const place =
++    'pointer-events-auto absolute z-dock desk:top-[calc(var(--header,7rem)+0.75rem)] phone:inset-x-3 phone:bottom-3';
++  if (view === 'postcard')
++    return (
++      <form
++        data-booth
++        aria-label="Postcard to Sohan"
++        onSubmit={(event) => {
++          event.preventDefault();
++          setSent(true);
++        }}
++        className={`${place} ${PAPER} rounded-sm p-4 desk:right-6 desk:w-[38rem] desk:-rotate-1`}
++      >
++        <div className="flex items-center justify-between border-b border-[#c9b894] pb-1 font-mono text-xs">
++          <span>POSTCARD from the harbor</span>
++          <button type="button" className={TEXT_BUTTON} onClick={back}>
++            Back
++          </button>
++        </div>
++        <div className="grid gap-4 pt-3 desk:grid-cols-[1.3fr_1px_1fr]">
++          <label className="block text-xs">
++            Message
++            <textarea
++              required
++              rows={6}
++              placeholder="Hi Sohan, I found your harbor..."
++              className={`${INK} mt-1 resize-none text-base leading-8 [background-image:repeating-linear-gradient(transparent_0_31px,#cdbf9f_31px_32px)] phone:h-32`}
++            />
++          </label>
++          <span aria-hidden="true" className="bg-[#c9b894] phone:hidden" />
++          <div className="flex flex-col gap-3">
++            <div className="flex items-start justify-between gap-3">
++              <p className="font-mono text-xs leading-5">
++                To: Sohan Patil
++                <br />
++                svc/sohan, node/personal
++              </p>
++              <span
++                aria-hidden="true"
++                className="grid h-16 w-14 shrink-0 place-items-center border-2 border-dashed border-[#f6eedd] bg-[#1d6a77] text-center font-mono text-[0.6rem] text-[#f6eedd] outline-1 outline-[#1d6a77]"
++              >
++                1 pod
++                <br />
++                POST
++              </span>
++            </div>
++            <label className="block border-b border-[#a99a78] text-xs">
++              Your name
++              <input required autoComplete="name" className={`${INK} min-h-9 text-base`} />
++            </label>
++            <label className="block border-b border-[#a99a78] text-xs">
++              Your email
++              <input required type="email" autoComplete="email" className={`${INK} min-h-9 text-base`} />
++            </label>
++            <button
++              type="submit"
++              className={`min-h-11 rounded-sm border-2 border-[#a8431a] font-mono text-sm font-bold text-[#a8431a] desk:rotate-2 ${focusRing}`}
++            >
++              {sent ? 'MOCK: NOT SENT' : 'STAMP AND SEND'}
++            </button>
++          </div>
++        </div>
++      </form>
++    );
++  if (view === 'resume')
++    return (
++      <section
++        data-booth
++        aria-label="Short resume"
++        className={`${place} ${PAPER} rounded-sm border-y-8 border-[#d8c397] p-4 desk:right-6 desk:w-[35rem] phone:max-h-[calc(100%-1.5rem)] phone:overflow-y-auto`}
++      >
++        <Resume onBack={back} />
++      </section>
++    );
++  if (view === 'now')
++    return (
++      <section
++        data-booth
++        aria-label="What I'm up to"
++        className={`${place} rounded-sm border-8 border-[#6b4a32] bg-[#c09a6b] p-4 desk:right-6 desk:w-80`}
++      >
++        <div className="grid gap-3">
++          <p className="-rotate-1 bg-[#f6eedd] p-3 text-base font-bold text-[#22303c] shadow-md">Looking for my next role</p>
++          <p className="rotate-1 bg-[#bfe3ee] p-3 text-base font-bold text-[#12303a] shadow-md">Studying for the CKAD</p>
++          <Plank at={0} back onClick={back}>
++            Back to the counter
++          </Plank>
++        </div>
++      </section>
++    );
++  return (
++    <section data-booth aria-label="Sohan's booth" className={`${place} desk:right-8 desk:w-[19rem]`}>
++      <div className={`${PAPER} relative rounded-2xl p-3.5 phone:p-3`}>
++        <span
++          aria-hidden="true"
++          className="absolute top-7 -left-4 border-y-10 border-r-18 border-y-transparent border-r-[#f6eedd] phone:-top-4 phone:left-1/2 phone:border-x-10 phone:border-t-0 phone:border-b-18 phone:border-x-transparent phone:border-b-[#f6eedd]"
++        />
++        <p className="text-lg font-bold">Hi, I&apos;m Sohan.</p>
++        <p className="text-sm">Thanks for sailing over. What can I get you?</p>
++      </div>
++      <div className="relative mt-3 grid gap-2.5 phone:grid-cols-2 phone:gap-x-1">
++        <span
++          aria-hidden="true"
++          className="absolute -top-3 -bottom-4 left-[42%] w-4 bg-[linear-gradient(90deg,#3c2a1c,#6b4a32_45%,#4a3524)] phone:hidden"
++        />
++        <Plank at={0} onClick={() => { onView('postcard'); }}>Send a postcard</Plank>
++        <Plank at={1} onClick={() => { onView('resume'); }}>Short resume</Plank>
++        <Plank at={2} href="https://github.com/roarceus">GitHub</Plank>
++        <Plank at={3} href="https://www.linkedin.com/in/sohanpatil98/">LinkedIn</Plank>
++        <Plank at={4} onClick={() => { onView('now'); }}>What I&apos;m up to</Plank>
++        <Plank at={5} back onClick={onClose}>
++          Leave the booth
++        </Plank>
++      </div>
++    </section>
++  );
++}
+diff --git a/src/components/cluster/scene3d/Labels.tsx b/src/components/cluster/scene3d/Labels.tsx
+index f63b3e11..827f9de7 100644
+--- a/src/components/cluster/scene3d/Labels.tsx
++++ b/src/components/cluster/scene3d/Labels.tsx
+@@ -39,6 +39,7 @@ const TONES: Record<LabelItem['tone'], string> = {
+   sec: 'border-(--scene-tag-sec) text-label text-sec',
+   svc: 'border-border-strong text-label text-(--scene-packet)',
+   evt: 'border-border-strong text-label text-text-muted',
++  pool: 'border-accent text-panel font-bold text-accent-soft',
+   pod: 'border-border-strong text-label text-text data-[look=selected]:rounded-md data-[look=selected]:border-accent data-[look=selected]:bg-surface-2 data-[look=selected]:px-2.5 data-[look=selected]:py-1.5 data-[look=selected]:text-panel data-[look=selected]:font-normal data-[look=selected]:text-accent-soft',
+ };
+ 
+diff --git a/src/components/cluster/scene3d/MockBar.tsx b/src/components/cluster/scene3d/MockBar.tsx
+new file mode 100644
+index 00000000..a2b83aa4
+--- /dev/null
++++ b/src/components/cluster/scene3d/MockBar.tsx
+@@ -0,0 +1,32 @@
++/** THROWAWAY (islands mock): the switch between the arrangements. */
++import { MOCK, type MockView } from '@/lib/scene/mock';
++
++const VIEWS: [MockView, string][] = [
++  ['sunset', 'Past at sunset'],
++  ['today', 'Today'],
++];
++
++export function MockBar({ onBooth }: { onBooth: () => void }) {
++  return (
++    <nav
++      aria-label="Mock views"
++      className="absolute top-[calc(var(--header,4rem)+0.5rem)] left-1/2 z-dock flex -translate-x-1/2 gap-1 rounded-md border border-border-strong bg-(--card) p-1 font-sans text-xs whitespace-nowrap"
++    >
++      {VIEWS.map(([view, name]) => (
++        <a
++          key={view}
++          href={`?mock=${view}`}
++          aria-current={MOCK === view ? 'page' : undefined}
++          className="rounded px-2 py-1 text-text aria-[current=page]:bg-border-strong aria-[current=page]:text-accent-soft"
++        >
++          {name}
++        </a>
++      ))}
++      {MOCK !== 'today' && (
++        <button type="button" className="rounded px-2 py-1 text-text" onClick={onBooth}>
++          Go to the booth
++        </button>
++      )}
++    </nav>
++  );
++}
+diff --git a/src/components/cluster/scene3d/Scene3D.tsx b/src/components/cluster/scene3d/Scene3D.tsx
+index d7d48faf..8f193b2c 100644
+--- a/src/components/cluster/scene3d/Scene3D.tsx
++++ b/src/components/cluster/scene3d/Scene3D.tsx
+@@ -16,6 +16,7 @@ import { cardInsets, freeArea } from '@/lib/scene/insets';
+ import type { LabelItem } from '@/lib/scene/labels';
+ import { labelItems, labelSpots, partsShown } from '@/lib/scene/labels';
+ import { sceneLayout, withClones, type SceneLayout, type Vec3 } from '@/lib/scene/layout';
++import { NEW } from '@/lib/scene/mock';
+ import { createClock } from '@/lib/scene/motion';
+ import { objectCommand, sceneObjects, type SceneObject } from '@/lib/scene/objects';
+ import {
+@@ -37,6 +38,7 @@ import { $panel, $panelOpen, closePanel, keepsCamera, pickedPart } from '@/lib/s
+ import { $lastRun, runCommand } from '@/lib/state/run';
+ import { $homeView, $insidePod, $sceneFilter } from '@/lib/state/scene';
+ import { $selection } from '@/lib/state/selection';
++import { $terminalOpen } from '@/lib/state/terminal';
+ import { $snapshot } from '@/lib/state/snapshot-loader';
+ 
+ import { connectScene } from './adapter';
+@@ -47,6 +49,8 @@ import {
+   focusView,
+   helmRise,
+   homeView,
++  keeperHome,
++  islandAngle,
+   phoneHome,
+   roomViews,
+   setLens,
+@@ -56,6 +60,9 @@ import { DockPrompt } from './DockPrompt';
+ import { countsFrame, sharpness, watchFps } from './fps';
+ import { HelmButtons } from './HelmButtons';
+ import { Labels, type LabelsHandle } from './Labels';
++import { BoothCard, type BoothView } from './BoothCard';
++import { MockBar } from './MockBar';
++import { buildPools } from './pools';
+ import { startLoop, type Motion } from './loop';
+ import { GLIDE_MS, glideCamera, type View } from './motion';
+ import { ObjectList } from './ObjectList';
+@@ -175,6 +182,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
+   /** The helm's button, and `Dock` at its pier. */
+   const leaveRef = useRef<HTMLButtonElement>(null);
+   const mooringRef = useRef<HTMLDivElement>(null);
++  /** Mock: the island the beam is on, which reports as `get nodes` would. */
++  const [reporting, setReporting] = useState<string>();
+   const toLeave = useCallback(() => leaveRef.current?.focus(), []);
+   useEffect(() => {
+     if (dock !== undefined) invalidateRef.current?.();
+@@ -204,14 +213,40 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
+             phone: scene.phone,
+             parts: partsShown(selection),
+             you: selection === undefined && !filtered,
+-          }).map((item) => {
++          })
++            // Mock: from the light, the parts' names would lie on the island behind them.
++            .filter(
++              ({ tone }) =>
++                !NEW ||
++                partsShown(selection) ||
++                (tone !== 'component' && tone !== 'certificate'),
++            )
++            .map((item) => {
++            if (NEW && item.tone === 'node' && item.key === `node:${reporting ?? ''}`)
++              return { ...item, text: `${item.text}  Ready` };
+             const phase = game.pods[item.key.slice(4)]?.phase;
+             return item.phase !== undefined && phase !== undefined ? { ...item, phase } : item;
+           })
+         : [],
+-    [scene, game, selection, filtered],
++    [scene, game, selection, filtered, reporting],
++  );
++  // Mock: the booth.
++  const [booth, setBooth] = useState<BoothView>();
++  const boothRef = useRef<{ open: (view: BoothView) => void; close: () => void }>(undefined);
++  // Mock: from above, the names of the groups.
++  const [above, setAbove] = useState(false);
++  const [poolNames, setPoolNames] = useState<{ key: string; text: string }[]>([]);
++  const withPools = useMemo(
++    () =>
++      above
++        ? [
++            ...poolNames.map(({ key, text }) => ({ key, text, tone: 'pool' as const, rank: 0, phase: undefined })),
++            ...clusterLabels,
++          ]
++        : clusterLabels,
++    [above, poolNames, clusterLabels],
+   );
+-  const labels = roomLabels ?? clusterLabels;
++  const labels = roomLabels ?? withPools;
+   const onLabelsLayout = useCallback(() => invalidateRef.current?.(), []);
+ 
+   // The button goes as the room comes in; from the keyboard, focus moves on to the room's object list.
+@@ -302,14 +337,32 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
+         );
+       /** What the cards cover, as last measured. */
+       let insets = readInsets();
++      /** Mock: the islands around the light, clockwise, and the one it points at. */
++      const [lx, , lz] = layout.controlPlane.position;
++      const stops = layout.nodes
++        .filter((node) => !node.cordoned)
++        .map((node) => ({ node, angle: Math.atan2(node.position[0] - lx, lz - node.position[2]) }))
++        .sort((a, b) => a.angle - b.angle);
+       const home = () =>
+-        phone
++        NEW
++          ? keeperHome(
++              layout.controlPlane.position,
++              (layout.nodes.find(({ cordoned }) => !cordoned)?.position ?? layout.ship),
++              arrangement === 'upright',
++            )
++            : phone
+           ? phoneHome(objects.extent, size(), insets, arrangement)
+           : homeView(objects.extent, size(), insets);
+       let ready = false;
+       let live = true;
+       let compiled = false;
+       let drawn = baseline;
++      const pools = NEW ? buildPools(layout) : undefined;
++      if (pools) {
++        objects.scene.add(pools.group);
++        pools.show(0);
++        setPoolNames(pools.labels);
++      }
+       let anchors = labelSpots(layout);
+       /** The pod on top of each lower one (#306). */
+       let under = new Map<string, string>();
+@@ -327,6 +380,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
+         lifting: readonly string[],
+       ): Vec3[] | undefined => {
+         if (roomSpots) return roomSpots.get(key);
++        if (key.startsWith('pool:')) return pools?.labels.find((pool) => pool.key === key)?.spots;
+         if (key === 'you') {
+           const [x, y, z] = objects.ship.at();
+           return [[x, y + OVER_SHIP, z]];
+@@ -430,6 +484,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
+       /** The heartbeats' own clock: they're idle motion. */
+       const idleClock = createClock({ reduced: () => $reducedMotion.get() });
+       let idleFrame: number | undefined;
++      let reported: string | undefined;
+       /** The land around the harbor (#339). */
+       let bay: BayScene | undefined;
+       let bayLoads: Promise<BayScene | undefined> | undefined;
+@@ -462,6 +517,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
+         const dt = idleFrame === undefined ? 0 : Math.min(IDLE_STEP, (now - idleFrame) / 1000);
+         idleFrame = now;
+         objects.ambient(dt);
++        if (NEW) {
++          const beam = (objects.scene.getObjectByName('beam')?.rotation.y ?? 0) - Math.PI / 2;
++          const on = stops.find(({ angle }) => Math.abs(Math.sin(angle + beam)) < 0.24)?.node.name;
++          if (on !== reported) setReporting((reported = on));
++        }
+         bay?.step(dt, shipAt(), controls.target.toArray());
+         return true;
+       };
+@@ -572,8 +632,25 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
+       canvas.style.cursor = '';
+       controls.enablePan = false;
+       controls.dampingFactor = DAMPING;
++      // Mock: from above it goes out until the harbor fits; from low down it stops before the shore.
++      if (NEW)
++        controls.addEventListener('change', () => {
++          const high = inside === undefined && !helm ? camera.position.y : 0;
++          pools?.show(Math.min(1, Math.max(0, (high - 70) / 45)));
++          setAbove(high > 90);
++          const from = Math.max(104, camera.position.distanceTo(controls.target) * 1.3);
++          if (objects.scene.fog && 'near' in objects.scene.fog && inside === undefined) {
++            objects.scene.fog.near = FOG.near * from;
++            objects.scene.fog.far = FOG.far * from;
++          }
++          if (inside === undefined && !helm)
++            controls.maxDistance = Math.min(300, 190 / Math.max(0.1, Math.sin(controls.getPolarAngle())));
++        });
+       // The camera glide (4c): from wherever the camera is to a new view; a drag takes over.
+       let cancelGlide: (() => void) | undefined;
++      /** Mock: the camera is at the booth. */
++      let booth3d = false;
++      let leaveBooth = () => {};
+       let dragging = false;
+       /** Whether the camera is on (or gliding to) the home view, which a resize refits. */
+       let atHome = true;
+@@ -621,7 +698,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
+       };
+       controls.addEventListener('start', dragStart);
+       controls.addEventListener('end', dragEnd);
+-      const glideTo = (to: View, ms = GLIDE_MS) => {
++      const glideTo = (to: View, ms = GLIDE_MS, there = false) => {
++        if (!there) {
++          leaveBooth();
++        }
+         stopGlide();
+         late = undefined;
+         // The visitor's hand wins: a selection made mid-drag leaves the camera to them.
+@@ -687,8 +767,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
+         const view = home();
+         setLens(camera, width / height, view.distance);
+         if (objects.scene.fog && 'near' in objects.scene.fog) {
+-          objects.scene.fog.near = FOG.near * view.distance;
+-          objects.scene.fog.far = FOG.far * view.distance;
++          const from = NEW ? Math.max(104, view.distance) : view.distance;
++          objects.scene.fog.near = FOG.near * from;
++          objects.scene.fog.far = FOG.far * from;
+         }
+         // A glide home from further out starts where the camera is, not at the new limit.
+         const out = camera.position.distanceTo(controls.target);
+@@ -758,6 +839,59 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
+         leaveHelm();
+         goHome();
+       });
++      /** Mock: what only shows away from the booth, or gets in its way there. */
++      const atBooth = (on: boolean) => {
++        booth3d = on;
++        const hi = objects.scene.getObjectByName('say-hi');
++        if (hi) hi.visible = !on;
++        const outline = objects.outlines.get('personal');
++        if (outline) outline.material.visible = !on;
++        loop.invalidate();
++      };
++      leaveBooth = () => {
++        if (!booth3d) return;
++        atBooth(false);
++        setBooth(undefined);
++        Object.assign(controls, cameraLimits(home().distance));
++      };
++      boothRef.current = {
++        open: (view) => {
++          const stand = objects.scene.getObjectByName('booth');
++          if (!stand || inside !== undefined) return;
++          if (booth3d) {
++            setBooth(view);
++            return;
++          }
++          leaveHelm();
++          // The booth has its own card, and the ship comes here with the selection.
++          $panelOpen.set(false);
++          $terminalOpen.set(false);
++          const at = $selection.get();
++          if (at?.kind !== 'node' || at.name !== 'personal') {
++            $panel.set(undefined);
++            $selection.set({ kind: 'node', name: 'personal' });
++          }
++          due = undefined;
++          setBooth(view);
++          atBooth(true);
++          atHome = false;
++          controls.minDistance = 4;
++          const spot = (x: number, y: number, z: number) => stand.localToWorld(new Vector3(x, y, z));
++          stand.updateWorldMatrix(true, false);
++          glideTo(
++            phone
++              ? { position: spot(-1.4, 2.8, 11), target: spot(0.1, 0.2, 0.4) }
++              : { position: spot(-1.2, 3.3, 9.8), target: spot(1.5, 2.35, 0.4) },
++            GLIDE_MS,
++            true,
++          );
++        },
++        // Out of the booth, but still at the island, where the ship is.
++        close: () => {
++          leaveBooth();
++          follow($selection.get());
++        },
++      };
+       /** A pod's place, wherever a crane has it now. */
+       const podPlace = (slug: string) => {
+         const at = shown.pods.find((pod) => pod.slug === slug)?.position;
+@@ -786,7 +920,19 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
+         // To a pod's place, wherever a crane has it now.
+         const key = `${value.kind}:${value.name}`;
+         const at = (value.kind === 'pod' ? podPlace(value.name) : undefined) ?? focusAt(root, key);
+-        glideTo(focusView(from.position, from.target, at, value.kind, arrangement, cardShare().y));
++        // Mock: an island always shows its front, which looks at the light.
++        const island = NEW
++          ? value.kind === 'node'
++            ? value.name
++            : value.kind === 'pod'
++              ? shown.pods.find((pod) => pod.slug === value.name)?.node
++              : undefined
++          : undefined;
++        const spot = layout.nodes.find(({ name }) => name === island);
++        const angle = spot
++          ? islandAngle(layout.controlPlane.position, spot.position)
++          : from;
++        glideTo(focusView(angle.position, angle.target, at, value.kind, arrangement, cardShare().y));
+         due = () => {
+           follow(value, from);
+         };
+@@ -820,6 +966,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
+           .then(([{ startHelm }, raised]) => {
+             if (!boarding || !live) return;
+             boarding = false;
++            // Mock: the camera goes to the ship, so the booth is over.
++            const backOut = booth3d;
++            leaveBooth();
+             stopGlide();
+             due = late = undefined;
+             atHome = false;
+@@ -833,6 +982,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
+               risen: () => risen,
+               bay: raised?.plan,
+               distance: focusDistance('node', arrangement),
++              backOut,
+               rise: helmRise(arrangement),
+               reduced: () => $reducedMotion.get(),
+               lamp: {
+@@ -888,6 +1038,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
+         }
+         if (atHome && $selection.get() === undefined && !keepsCamera(panel?.target)) goHome();
+       });
++      // Mock: a command at the booth opens the details, so it leaves the booth.
++      const stopBooth = $panelOpen.listen((open) => {
++        if (open && booth3d) boothRef.current?.close();
++      });
+       const packets = createPackets(objects.scene, { clock, idle: idleClock }, palette, objects.glow, () =>
+         kubectlPoint(objects.ship.at()),
+       );
+@@ -998,6 +1152,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
+         loop.invalidate();
+       };
+       const enter = (slug: string, cut: boolean) => {
++        leaveBooth();
+         leave();
+         const pod = podPlace(slug);
+         if (!pod) return;
+@@ -1082,6 +1237,15 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
+             catchUp();
+             // Letting go after steering (#329), which is no click.
+             if (helm?.holding()) return;
++            if (key?.startsWith('booth:')) {
++              const what = key.slice('booth:'.length);
++              if (!booth3d || what === 'hello') boothRef.current?.open('hello');
++              else if (what === 'postcard' || what === 'now' || what === 'resume') boothRef.current?.open(what);
++              else boothRef.current?.open('hello');
++              return;
++            }
++            // Mock: at the booth only the booth answers; a click past it stays here.
++            if (booth3d) return;
+             if (key === 'ship') {
+               takeHelm();
+               return;
+@@ -1329,6 +1493,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
+       }
+       stop = (freed) => {
+         live = false;
++        // Mock: a rebuilt scene (a turned phone) starts away from the booth.
++        setBooth(undefined);
+         fit = undefined;
+         focusRef.current = undefined;
+         invalidateRef.current = undefined;
+@@ -1343,6 +1509,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
+         setRoomLabels(undefined);
+         stopFollow();
+         stopLists();
++        stopBooth();
+         stopHome();
+         stopReduced();
+         stopRuns();
+@@ -1450,7 +1617,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
+       {scene && (
+         <div
+           data-helm
+-          className={`${CORNER} pointer-events-none flex flex-col items-end gap-2.5 *:pointer-events-auto in-data-[renderer=svg]:hidden ${panelOpen ? 'phone:hidden' : ''}`}
++          className={`${CORNER} pointer-events-none flex flex-col items-end gap-2.5 *:pointer-events-auto in-data-[renderer=svg]:hidden ${panelOpen || booth ? 'phone:hidden' : ''}`}
+         >
+           <HelmButtons
+             ref={leaveRef}
+@@ -1477,6 +1644,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
+           </HelmButtons>
+         </div>
+       )}
++      {!booth && <MockBar onBooth={() => boothRef.current?.open('hello')} />}
++      {booth && scene && (
++        <BoothCard view={booth} onView={(view) => { setBooth(view); }} onClose={() => boothRef.current?.close()} />
++      )}
+       {dock !== undefined && scene && (
+         <DockPrompt
+           // A new pier gets a new one, which comes in there.
+@@ -1489,7 +1660,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
+         />
+       )}
+       {labels.length > 0 && (
+-        <div className="contents in-data-[renderer=svg]:hidden">
++        <div className={booth ? 'invisible' : 'contents in-data-[renderer=svg]:hidden'}>
+           <Labels items={labels} ref={labelsRef} onLayout={onLabelsLayout} />
+         </div>
+       )}
+diff --git a/src/components/cluster/scene3d/booth.ts b/src/components/cluster/scene3d/booth.ts
+new file mode 100644
+index 00000000..2ac17c83
+--- /dev/null
++++ b/src/components/cluster/scene3d/booth.ts
+@@ -0,0 +1,311 @@
++/** THROWAWAY (islands mock): me at a booth on a deck beside `personal`'s pier. Raw colors on purpose. */
++import {
++  BoxGeometry,
++  CanvasTexture,
++  CylinderGeometry,
++  Group,
++  Mesh,
++  MeshBasicMaterial,
++  MeshStandardMaterial,
++  PlaneGeometry,
++  Quaternion,
++  SphereGeometry,
++  Sprite,
++  SpriteMaterial,
++  SRGBColorSpace,
++  TorusGeometry,
++  Vector3,
++  type Material,
++} from 'three';
++
++import { merged, type Part } from './geometry';
++
++type Own = <T extends { dispose: () => void }>(resource: T) => T;
++type V = [number, number, number];
++
++/** Where the booth stands from the island's middle: along the pier's way, and to its side. */
++export const BOOTH = { along: 17.1, aside: -7, y: 1.35, scale: 0.9 };
++
++const box = (color: string, [x, y, z]: V, [w, h, d]: V, turn: V = [0, 0, 0]): Part => ({
++  geometry: new BoxGeometry(w, h, d),
++  color,
++  at: [x, y, z],
++  turn,
++});
++const egg = (color: string, [x, y, z]: V, [w, h, d]: V, turn: V = [0, 0, 0], sides = 14): Part => ({
++  geometry: new SphereGeometry(1, sides, Math.round(sides * 0.75)).scale(w, h, d),
++  color,
++  at: [x, y, z],
++  turn,
++});
++const can = (color: string, [x, y, z]: V, top: number, low: number, h: number, sides = 10, turn: V = [0, 0, 0]): Part => ({
++  geometry: new CylinderGeometry(top, low, h, sides),
++  color,
++  at: [x, y, z],
++  turn,
++});
++const limb = (color: string, a: V, b: V, from: number, to: number): Part => {
++  const [p, q] = [new Vector3(...a), new Vector3(...b)];
++  const way = q.clone().sub(p);
++  const geometry = new CylinderGeometry(to, from, way.length(), 8);
++  geometry.applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), way.clone().normalize()));
++  const middle = p.add(q).multiplyScalar(0.5);
++  return { geometry, color, at: [middle.x, middle.y, middle.z] };
++};
++
++const SKIN = '#b98058';
++const HAIR = '#17151a';
++const SHIRT = '#1f8a8c';
++const LEAF = '#f3ead2';
++const CREAM = '#efe4cd';
++const WOOD = '#8a6544';
++const WOOD_DARK = '#5f4530';
++const ORANGE = '#e8793f';
++
++/** From the sandals up, looking along z: an open camp shirt over a white tee, and shorts. */
++const person = (): Part[] => [
++  ...[-0.17, 0.17].flatMap((x) => [
++    box('#7a5233', [x, 0.04, 0.06], [0.22, 0.07, 0.44]),
++    egg(SKIN, [x, 0.12, 0.07], [0.09, 0.07, 0.19], [0, 0, 0], 8),
++    can(SKIN, [x, 0.36, 0], 0.11, 0.085, 0.5, 8),
++    can('#d9c49a', [x, 0.76, 0], 0.2, 0.19, 0.46, 9),
++  ]),
++  { geometry: new CylinderGeometry(0.4, 0.42, 0.95, 12).scale(1, 1, 0.62), color: '#f4f1e8', at: [0, 1.5, 0.02] },
++  can('#d9c49a', [0, 1, 0], 0.41, 0.4, 0.14, 12),
++  { geometry: new CylinderGeometry(0.17, 0.42, 0.17, 12).scale(1, 1, 0.68), color: '#f4f1e8', at: [0, 2.05, 0.02] },
++  can(SKIN, [0, 2.15, 0], 0.14, 0.17, 0.26, 12),
++  // The shirt: its back, and two open sides with a collar.
++  { geometry: new CylinderGeometry(0.46, 0.49, 1.06, 14, 1, false, 0.42, Math.PI * 2 - 0.84).scale(1, 1, 0.68), color: SHIRT, at: [0, 1.46, 0] },
++  { geometry: new CylinderGeometry(0.2, 0.46, 0.17, 14, 1, false, 0.5, Math.PI * 2 - 1).scale(1, 1, 0.7), color: SHIRT, at: [0, 2.07, 0] },
++  ...[-1, 1].flatMap((side) => [
++    box(SHIRT, [side * 0.25, 1.46, 0.285], [0.15, 1.04, 0.05], [0, side * 0.3, 0]),
++    box('#f3ead2', [side * 0.17, 1.98, 0.24], [0.17, 0.22, 0.045], [-0.45, side * 0.35, side * -0.5]),
++    // Leaves on the shirt.
++    ...([[0.27, 1.75, 0.325, 0.5], [0.3, 1.42, 0.325, -0.4], [0.26, 1.12, 0.34, 0.6], [0.42, 1.6, 0.2, 0.2], [0.43, 1.22, 0.215, -0.5]] as const).map(
++      ([x, y, z, tilt]) => egg(LEAF, [side * x, y, z], [0.035, 0.085, 0.022], [0, side * (x > 0.4 ? 1 : 0.3), side * tilt], 6),
++    ),
++    // Short sleeves; the arms are bare.
++    limb(SHIRT, [side * 0.44, 1.98, 0], side < 0 ? [-0.68, 1.7, 0.07] : [0.58, 1.65, 0.07], 0.16, 0.185),
++  ]),
++  // The head, with ears and black hair swept up.
++  egg(SKIN, [0, 2.61, 0], [0.365, 0.455, 0.385], [0, 0, 0], 26),
++  ...[-1, 1].map((side) => egg(SKIN, [side * 0.375, 2.6, -0.03], [0.055, 0.1, 0.07], [0, 0, 0], 8)),
++  { geometry: new TorusGeometry(0.1, 0.019, 5, 10, 2.2).rotateZ(0.47).scale(1, 0.7, 1), color: '#b5655a', at: [0, 2.5, 0.375], turn: [0.1, 0, Math.PI] },
++  egg('#ab744e', [0, 2.6, 0.385], [0.05, 0.085, 0.06], [0, 0, 0], 8),
++  egg(HAIR, [0, 2.87, -0.11], [0.39, 0.25, 0.36], [0, 0, 0], 16),
++  egg(HAIR, [0, 2.72, -0.16], [0.375, 0.32, 0.29], [0, 0, 0], 16),
++  ...([
++    [-0.27, 2.94, 0.12, 0.09, 0.11, 0.17, 0.35],
++    [-0.14, 3.02, 0.16, 0.11, 0.15, 0.18, 0.2],
++    [0.02, 3.07, 0.17, 0.12, 0.16, 0.19, -0.15],
++    [0.17, 3.04, 0.14, 0.11, 0.15, 0.18, -0.4],
++    [0.29, 2.93, 0.07, 0.08, 0.12, 0.17, -0.55],
++    [0, 3.06, -0.12, 0.27, 0.1, 0.26, 0],
++  ] as const).map(([x, y, z, w, h, d, tilt]) => egg(HAIR, [x, y, z], [w, h, d], [-0.35, 0, tilt], 8)),
++  // Black rectangular glasses.
++  ...[-1, 1].flatMap((side) => [
++    egg('#f4efe6', [side * 0.15, 2.68, 0.337], [0.058, 0.036, 0.03], [0, 0, 0], 8),
++    egg('#21160f', [side * 0.15, 2.68, 0.363], [0.034, 0.036, 0.016], [0, 0, 0], 8),
++    box(HAIR, [side * 0.155, 2.815, 0.352], [0.16, 0.03, 0.04], [0, 0, side * -0.08]),
++    box('#0d0d10', [side * 0.158, 2.765, 0.4], [0.25, 0.028, 0.03]),
++    box('#0d0d10', [side * 0.158, 2.6, 0.4], [0.23, 0.02, 0.03]),
++    box('#0d0d10', [side * 0.275, 2.683, 0.395], [0.024, 0.18, 0.03]),
++    box('#0d0d10', [side * 0.045, 2.683, 0.405], [0.02, 0.17, 0.03]),
++    box('#0d0d10', [side * 0.345, 2.71, 0.19], [0.022, 0.035, 0.42], [0, side * -0.28, 0]),
++  ]),
++  box('#0d0d10', [0, 2.72, 0.41], [0.08, 0.024, 0.03]),
++  // An iced coffee in the left hand, as ever, and the watch.
++  limb(SKIN, [0.5, 1.85, 0], [0.63, 1.42, 0.12], 0.115, 0.1),
++  limb(SKIN, [0.63, 1.42, 0.12], [0.31, 1.53, 0.49], 0.1, 0.07),
++  egg(SKIN, [0.63, 1.42, 0.12], [0.1, 0.1, 0.1], [0, 0, 0], 8),
++  can('#15171c', [0.37, 1.51, 0.42], 0.088, 0.088, 0.07, 10, [1.2, 0, 0.9]),
++  egg(SKIN, [0.24, 1.55, 0.55], [0.1, 0.1, 0.09], [0, 0, 0], 8),
++  can('#c08a55', [0.12, 1.6, 0.6], 0.115, 0.085, 0.27, 12),
++  can('#f1e2c6', [0.12, 1.76, 0.6], 0.12, 0.115, 0.06, 12),
++  can(ORANGE, [0.15, 1.9, 0.6], 0.016, 0.016, 0.3, 6, [0, 0, -0.18]),
++  limb(SKIN, [-0.55, 1.83, 0.03], [-0.78, 1.55, 0.12], 0.115, 0.1),
++  egg(SKIN, [-0.78, 1.55, 0.12], [0.1, 0.1, 0.1], [0, 0, 0], 8),
++];
++/** The other forearm, from its elbow: it waves. */
++const ELBOW: V = [-0.78, 1.55, 0.12];
++const forearm = (): Part[] => [
++  limb(SKIN, [0, 0, 0], [-0.11, 0.58, 0.115], 0.1, 0.07),
++  egg(SKIN, [-0.12, 0.62, 0.12], [0.09, 0.11, 0.05], [0, 0, 0.1], 8),
++  ...[-0.075, -0.025, 0.025, 0.075].map((x) => limb(SKIN, [-0.12 + x, 0.68, 0.12], [-0.13 + x * 1.5, 0.83, 0.12], 0.022, 0.02)),
++  limb(SKIN, [-0.05, 0.6, 0.13], [0.03, 0.7, 0.14], 0.024, 0.02),
++];
++
++/** The deck, from the booth's middle: x along the counter, z toward the ship. */
++const deck = (): Part[] => [
++  ...Array.from({ length: 14 }, (_, i) =>
++    box(i % 3 === 0 ? '#93704c' : i % 3 === 1 ? '#866340' : '#8c6946', [-3.95 + i * 0.75, -0.08, 0.75], [0.71, 0.16, 6.1]),
++  ),
++  ...[-4, 0, 4, 5.8].flatMap((x) => [-1.6, 3.6].map((z) => can(WOOD_DARK, [x, -1, z], 0.16, 0.16, 2, 7))),
++  ...[-4.1, -1.6, 1].map((x) => can(WOOD_DARK, [x, 0.4, 3.6], 0.1, 0.12, 1, 7)),
++  ...[-4.1, -1.6].map((x) => box('#cdb78a', [x + 1.25, 0.7, 3.6], [2.4, 0.06, 0.06])),
++  can(WOOD_DARK, [-4.1, 0.4, -1.6], 0.1, 0.12, 1, 7),
++  box('#cdb78a', [-4.1, 0.7, 1], [0.06, 0.06, 5.1]),
++];
++const stand = (): Part[] => [
++  box(WOOD, [0, 0.55, 1.15], [4.9, 1.1, 0.8]),
++  ...Array.from({ length: 7 }, (_, i) => box(i % 2 ? '#1d5560' : '#24666f', [-2.1 + i * 0.7, 0.55, 1.56], [0.68, 1.02, 0.05])),
++  box('#b98d5f', [0, 1.15, 1.2], [5.2, 0.12, 1.1]),
++  ...[-2.5, 2.5].flatMap((x) => [
++    can(WOOD_DARK, [x, 2.15, -0.9], 0.08, 0.09, 4.3, 7),
++    can(WOOD_DARK, [x, 1.95, 1.75], 0.08, 0.09, 3.9, 7),
++  ]),
++  // A striped awning, a little lower in front.
++  ...Array.from({ length: 9 }, (_, i) => {
++    const x = -2.6 + i * 0.65;
++    const color = i % 2 ? CREAM : ORANGE;
++    return [box(color, [x, 4.12, 0.5], [0.65, 0.08, 3.3], [0.16, 0, 0]), box(color, [x, 3.72, 2.13], [0.65, 0.34, 0.06])];
++  }).flat(),
++  box(WOOD_DARK, [0, 3.98, 2.2], [2.9, 0.62, 0.1]),
++  can('#2b323c', [-2.15, 1.25, 1], 0.13, 0.15, 0.08, 8),
++  can('#2b323c', [-2.15, 1.6, 1], 0.04, 0.14, 0.12, 8),
++  ...[-0.1, 0.1].flatMap((x) => [-0.1, 0.1].map((z) => can('#2b323c', [-2.15 + x, 1.42, 1 + z], 0.012, 0.012, 0.3, 4))),
++  // A shelf of things behind me: a model ship and books.
++  box(WOOD, [0, 1.9, -1], [4.8, 0.1, 0.5]),
++  ...['#e0b04f', '#4f8288', '#c9d3d6', '#8f5a3c'].map((color, i) => box(color, [1.5 + i * 0.19, 2.25, -1], [0.15, 0.6, 0.36])),
++  box(ORANGE, [-1.6, 2.08, -1], [0.9, 0.2, 0.28]),
++  box(CREAM, [-1.75, 2.28, -1], [0.3, 0.24, 0.22]),
++  can('#2b323c', [-1.5, 2.45, -1], 0.05, 0.05, 0.4, 6),
++  // A life ring, a coil of rope, and a crate.
++  { geometry: new TorusGeometry(0.42, 0.13, 7, 16), color: CREAM, at: [-2.72, 2.2, 0.4], turn: [0, Math.PI / 2, 0] },
++  { geometry: new TorusGeometry(0.36, 0.09, 6, 14).rotateX(Math.PI / 2), color: '#cdb78a', at: [-3.4, 0.1, 2.7] },
++  { geometry: new TorusGeometry(0.3, 0.09, 6, 14).rotateX(Math.PI / 2), color: '#bfa777', at: [-3.4, 0.26, 2.7] },
++  box('#6b4a32', [-3.4, 0.5, -0.7], [1, 1, 1], [0, 0.25, 0]),
++];
++const lights = (): Part[] => [
++  ...Array.from({ length: 8 }, (_, i) => egg('#ffd28a', [-2.3 + i * 0.657, 3.56 - Math.abs(Math.sin(i * 1.3)) * 0.12, 2.1], [0.065, 0.08, 0.065], [0, 0, 0], 6)),
++  egg('#ffe0a6', [-2.15, 1.42, 1], [0.09, 0.12, 0.09], [0, 0, 0], 8),
++];
++
++/** What I hand out. Each is its own thing to click. */
++const ITEMS: Record<string, () => Part[]> = {
++  postcard: () => [
++    box('#d9cbb0', [-1.05, 1.225, 1.38], [0.74, 0.03, 0.5], [0, 0.25, 0]),
++    box('#f6eedd', [-1.02, 1.255, 1.4], [0.74, 0.03, 0.5], [0, 0.08, 0]),
++    box('#4f9fb0', [-0.76, 1.275, 1.26], [0.13, 0.015, 0.15], [0, 0.08, 0]),
++    ...[0, 1, 2].map((i) => box('#8b95a0', [-1.2, 1.275, 1.32 + i * 0.09], [0.26, 0.012, 0.018], [0, 0.08, 0])),
++    can('#2b323c', [-0.55, 1.3, 1.4], 0.02, 0.02, 0.5, 6, [Math.PI / 2, 0.4, 0]),
++  ],
++  resume: () => [
++    can('#f1e6cc', [0.82, 1.3, 1.42], 0.1, 0.1, 0.85, 10, [0, 0, Math.PI / 2]),
++    can('#f1e6cc', [0.88, 1.3, 1.17], 0.1, 0.1, 0.85, 10, [0, 0.2, Math.PI / 2]),
++    can('#f7efdc', [0.85, 1.46, 1.3], 0.1, 0.1, 0.85, 10, [0, 0.08, Math.PI / 2]),
++    can(ORANGE, [0.85, 1.46, 1.3], 0.106, 0.106, 0.09, 10, [0, 0.08, Math.PI / 2]),
++  ],
++  github: () => [
++    box('#3a4450', [1.88, 1.235, 1.3], [0.8, 0.05, 0.55], [0, -0.2, 0]),
++    box('#3a4450', [1.94, 1.5, 1.02], [0.8, 0.54, 0.05], [-0.22, -0.2, 0]),
++  ],
++  linkedin: () => [
++    can('#2f6f9e', [-1.82, 1.23, 1.45], 0.19, 0.19, 0.05, 14),
++    box('#f4efe6', [-1.82, 1.27, 1.47], [0.22, 0.02, 0.11]),
++  ],
++  now: () => [
++    ...[-0.62, 0.62].map((x) => box(WOOD_DARK, [3.75 + x * 0.94, 1.1, 1.2 + x * 0.34], [0.1, 2.2, 0.1])),
++    box(WOOD_DARK, [3.75, 1.65, 1.2], [1.5, 1.2, 0.09], [0, -0.35, 0]),
++    box('#c09a6b', [3.73, 1.65, 1.245], [1.34, 1.04, 0.06], [0, -0.35, 0]),
++    box('#f6eedd', [3.42, 1.8, 1.17], [0.46, 0.58, 0.03], [0, -0.35, 0.06]),
++    box('#9fdcff', [3.97, 1.88, 1.37], [0.42, 0.4, 0.03], [0, -0.35, -0.05]),
++    box('#f6d58a', [3.99, 1.38, 1.37], [0.42, 0.34, 0.03], [0, -0.35, 0.08]),
++  ],
++};
++
++export function buildBooth(solid: Material, lit: MeshBasicMaterial, shadows: boolean, own: Own) {
++  const group = new Group();
++  group.name = 'booth';
++  // The lanterns' light, without one more light in the scene: a share of each color shines by itself.
++  const near = own(new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }));
++  near.onBeforeCompile = (shader) => {
++    shader.fragmentShader = shader.fragmentShader.replace(
++      '#include <emissivemap_fragment>',
++      '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vec3(0.5, 0.42, 0.34);',
++    );
++  };
++  const add = (to: Group, parts: Part[], material: Material, name = '') => {
++    const mesh = new Mesh(own(merged(parts)), material);
++    mesh.name = name;
++    mesh.castShadow = shadows && material !== lit;
++    // Under the awning the shadow would hide my face.
++    mesh.receiveShadow = material === solid;
++    to.add(mesh);
++    return mesh;
++  };
++  add(group, deck(), solid);
++  add(group, stand(), near);
++  add(group, lights(), lit);
++  const me = new Group();
++  me.name = 'booth:hello';
++  add(me, person(), near);
++  const wave = new Group();
++  wave.position.set(...ELBOW);
++  add(wave, forearm(), near);
++  me.add(wave);
++  group.add(me);
++  for (const [name, parts] of Object.entries(ITEMS)) add(group, parts(), near, `booth:${name}`);
++  add(group, [box('#9fdcff', [1.94, 1.5, 1.055], [0.7, 0.43, 0.02], [-0.22, -0.2, 0])], lit);
++  // The whole stall counts as me, except what's on the counter (see `createPicker`).
++  const target = new Mesh(own(new BoxGeometry(7.5, 5.6, 5.4)), own(new MeshBasicMaterial({ visible: false })));
++  target.name = 'booth:hello';
++  target.userData.decor = true;
++  target.position.set(0, 2.2, 0.6);
++  group.add(target);
++  const bubble = document.createElement('canvas');
++  [bubble.width, bubble.height] = [320, 150];
++  const ink = bubble.getContext('2d');
++  if (ink) {
++    ink.fillStyle = '#f6eedd';
++    ink.beginPath();
++    ink.roundRect(4, 4, 312, 104, 34);
++    ink.moveTo(130, 104);
++    ink.lineTo(160, 146);
++    ink.lineTo(190, 104);
++    ink.fill();
++    ink.fillStyle = '#22303c';
++    ink.font = 'bold 56px Inter, system-ui, sans-serif';
++    ink.textAlign = 'center';
++    ink.textBaseline = 'middle';
++    ink.fillText('Say hi!', 160, 59);
++  }
++  const said = own(new CanvasTexture(bubble));
++  said.colorSpace = SRGBColorSpace;
++  const hi = new Sprite(own(new SpriteMaterial({ map: said, sizeAttenuation: false, depthTest: false, fog: false })));
++  hi.name = 'say-hi';
++  hi.scale.set(0.075, 0.035, 1);
++  hi.center.set(0.5, 0);
++  hi.position.set(0, 5.1, 0.6);
++  hi.renderOrder = 5;
++  group.add(hi);
++  // The sign.
++  const canvas = document.createElement('canvas');
++  [canvas.width, canvas.height] = [512, 112];
++  const pen = canvas.getContext('2d');
++  if (pen) {
++    pen.fillStyle = '#123039';
++    pen.fillRect(0, 0, 512, 112);
++    pen.fillStyle = '#ffd9b8';
++    pen.font = 'bold 68px "JetBrains Mono", ui-monospace, monospace';
++    pen.textAlign = 'center';
++    pen.textBaseline = 'middle';
++    pen.fillText('svc/sohan', 256, 60);
++  }
++  const texture = own(new CanvasTexture(canvas));
++  texture.colorSpace = SRGBColorSpace;
++  texture.anisotropy = 4;
++  const sign = new Mesh(own(new PlaneGeometry(2.72, 0.5)), own(new MeshBasicMaterial({ map: texture })));
++  sign.position.set(0, 3.98, 2.26);
++  group.add(sign);
++  return {
++    group,
++    /** Waves for a second and a half, every seven. */
++    step: (time: number) => {
++      const now = time % 7;
++      const share = now < 1.8 ? Math.sin((now / 1.8) * Math.PI) : 0;
++      wave.rotation.z = share * Math.sin(now * 11) * 0.32;
++      me.rotation.y = Math.sin(time * 0.6) * 0.04;
++    },
++  };
++}
+diff --git a/src/components/cluster/scene3d/camera.ts b/src/components/cluster/scene3d/camera.ts
+index 92703875..89fb14b9 100644
+--- a/src/components/cluster/scene3d/camera.ts
++++ b/src/components/cluster/scene3d/camera.ts
+@@ -2,6 +2,7 @@ import { PerspectiveCamera, Vector3 } from 'three';
+ 
+ import { freeArea, type Box, type FreeArea, type Insets } from '@/lib/scene/insets';
+ import type { Arrangement, Vec3 } from '@/lib/scene/layout';
++import { NEW, WEST } from '@/lib/scene/mock';
+ import { ROOM_FIT, ROOM_VIEW } from '@/lib/scene/room';
+ 
+ import { SKY } from './sea';
+@@ -13,7 +14,7 @@ import type { View } from './motion';
+  * differences: the home view is the closest one that shows every node in what the open cards leave free (ADR 0014),
+  * and phones (ADR 0008) look down more steeply on their two long columns.
+  */
+-const FOV = 42;
++let FOV = 42; // mock
+ /** How far out from the middle of the free area the farthest point may reach, as a share of its half. */
+ const MARGIN = 0.95;
+ /** How steeply a home view looks down, how far out its points may reach, and whether they stand on the right. */
+@@ -48,6 +49,26 @@ export function setLens(camera: PerspectiveCamera, aspect: number, distance: num
+ 
+ export type Home = View & { distance: number };
+ 
++/** Mock: home looks past the lighthouse at the sunset, and turns around the lighthouse. */
++export function keeperHome(lighthouse: Vec3, newest: Vec3, upright: boolean): Home {
++  FOV = upright ? 54 : 42;
++  // An upright phone is too narrow for both front islands: it shows the newest one beside the tower.
++  const at = upright ? Math.atan2(newest[0] - lighthouse[0], lighthouse[2] - newest[2]) - 0.28 : WEST + 0.07;
++  const way = new Vector3(Math.sin(at), 0, -Math.cos(at));
++  const target = new Vector3(lighthouse[0], upright ? 12 : 10, lighthouse[2]);
++  const position = target.clone().addScaledVector(way, upright ? -66 : -60);
++  position.y = upright ? 36 : 25;
++  return { position, target, distance: position.distanceTo(target) };
++}
++
++/** Mock: the angle an island is looked at from: over the water, from the lighthouse's side. */
++export function islandAngle(lighthouse: Vec3, island: Vec3): View {
++  const target = new Vector3(island[0], 4, island[2]);
++  const position = new Vector3(lighthouse[0], 0, lighthouse[2]).sub(target).setY(0).normalize().multiplyScalar(60).add(target);
++  position.y = 26;
++  return { position, target };
++}
++
+ /** The closest view that shows every point in the free area, with them in its middle (or on its right). */
+ function fitHome(
+   extent: readonly Vec3[],
+@@ -124,16 +145,17 @@ export function shiftView(
+ export function cameraLimits(distance: number, inside = false) {
+   return {
+     minDistance: inside ? 6 : 10,
+-    maxDistance: distance * (inside ? 1.5 : 1.15),
++    // Mock: zooming out shows the whole harbor.
++    maxDistance: NEW && !inside ? 190 : distance * (inside ? 1.5 : 1.15),
+     maxPolarAngle: inside ? 1.3 : 1.42,
+   };
+ }
+ 
+ /** How close a glide brings the camera; anything else as a pod. */
+-const FOCUS: Partial<Record<string, number>> = { node: 49, certificate: 32 };
++const FOCUS: Partial<Record<string, number>> = { node: NEW ? 62 : 49, certificate: 32 };
+ const FOCUS_OBJECT = 39;
+ /** On an upright phone even a pod is seen from this far, so its whole node fits the narrow screen. */
+-const FOCUS_UPRIGHT = 53;
++const FOCUS_UPRIGHT = NEW ? 62 : 53;
+ export const focusDistance = (kind: string, arrangement: Arrangement): number =>
+   arrangement === 'upright' ? FOCUS_UPRIGHT : (FOCUS[kind] ?? FOCUS_OBJECT);
+ /** How high over the water the camera behind the ship looks from (#329): low, to see the shore and the sunset (#339). */
+diff --git a/src/components/cluster/scene3d/control-plane.ts b/src/components/cluster/scene3d/control-plane.ts
+index 072eb910..0c36e8a6 100644
+--- a/src/components/cluster/scene3d/control-plane.ts
++++ b/src/components/cluster/scene3d/control-plane.ts
+@@ -12,6 +12,7 @@ import {
+ } from 'three';
+ 
+ import type { SceneLayout } from '@/lib/scene/layout';
++import { NEW } from '@/lib/scene/mock';
+ import { LIGHTHOUSE_HUT } from '@/lib/scene/places';
+ 
+ import { merged, type Part, shining, shore } from './geometry';
+@@ -224,6 +225,30 @@ export function buildControlPlane(
+   own(halo.geometry);
+   halo.position.set(0, BEAM.at, 0.5);
+   halo.scale.setScalar(LAMP.halo);
++  if (NEW && tower) {
++    const { lighthouseIron: iron, lighthouseCream: cream, gold } = palette;
++    const around = (count: number, r: number, make: (angle: number) => Part): Part[] =>
++      Array.from({ length: count }, (_, i) => {
++        const angle = (i * 2 * Math.PI) / count;
++        return { ...make(angle), at: [Math.sin(angle) * r, make(angle).at?.[1] ?? 0, Math.cos(angle) * r] };
++      });
++    const room = new Mesh(
++      own(
++        merged([
++          ...around(12, 2.02, () => ({ geometry: pole(0.045, 0.045, 1.1, 5), color: cream, at: [0, 15.3, 0] })),
++          { geometry: new TorusGeometry(2.02, 0.06, 5, 24).rotateX(Math.PI / 2), color: cream, at: [0, 15.85, 0] },
++          { geometry: new TorusGeometry(2.02, 0.04, 5, 24).rotateX(Math.PI / 2), color: cream, at: [0, 15.35, 0] },
++          ...around(8, 1.2, (angle) => ({ geometry: box(0.1, 2.1, 0.1), color: iron, at: [0, 15.8, 0], turn: [0, angle, 0] })),
++          { geometry: new TorusGeometry(1.2, 0.06, 4, 24).rotateX(Math.PI / 2), color: iron, at: [0, 15.8, 0] },
++          { geometry: new TorusGeometry(1.74, 0.08, 5, 24).rotateX(Math.PI / 2), color: gold, at: [0, 16.86, 0] },
++        ]),
++      ),
++      painted,
++    );
++    room.raycast = () => undefined;
++    room.userData.decor = true;
++    tower.add(room);
++  }
+   const cone = own(
+     new CylinderGeometry(BEAM.near, BEAM.far, BEAM.length, BEAM.sides, 1, true)
+       .translate(0, -BEAM.length / 2, 0)
+diff --git a/src/components/cluster/scene3d/cranes.ts b/src/components/cluster/scene3d/cranes.ts
+index 48cf6af1..961a2ee7 100644
+--- a/src/components/cluster/scene3d/cranes.ts
++++ b/src/components/cluster/scene3d/cranes.ts
+@@ -4,6 +4,8 @@ import { craneReach, PARKED, type CranePose } from '@/lib/scene/crane';
+ import type { SceneLayout } from '@/lib/scene/layout';
+ import { CRANE } from '@/lib/scene/places';
+ 
++import { NEW } from '@/lib/scene/mock';
++
+ import { merged } from './geometry';
+ 
+ import type { Palette } from './palette';
+@@ -66,7 +68,9 @@ export function craneKit(
+     const group = new Group();
+     group.position.set(x - position[0], CRANE.jib, z - position[2]);
+     const [cable, hook] = [solid(line), solid(block)];
+-    group.add(solid(jib), cable, hook);
++    const arm = solid(jib);
++    if (NEW) arm.scale.set(1.45, 1.2, 1.2);
++    group.add(arm, cable, hook);
+ 
+     const aim = (x: number, z: number) => craneReach(mast, x, z);
+     let now: CranePose = { ...PARKED, angle: crane?.angle ?? 0 };
+diff --git a/src/components/cluster/scene3d/flight.ts b/src/components/cluster/scene3d/flight.ts
+index b877a5b0..769c8e5e 100644
+--- a/src/components/cluster/scene3d/flight.ts
++++ b/src/components/cluster/scene3d/flight.ts
+@@ -26,6 +26,7 @@ import {
+   type Face,
+ } from '@/lib/scene/cell';
+ import type { Box, FreeArea } from '@/lib/scene/insets';
++import { NEW } from '@/lib/scene/mock';
+ 
+ import { shiftView } from './camera';
+ 
+@@ -175,15 +176,22 @@ export function buildFlight({ hull, camera, paint, home, box }: FlightDeps): Fli
+         through(
+           [
+             at(...EYE),
+-            ...WAY_OUT.map(([x, y, z]) => at(x, y, z)),
+-            position.clone().lerp(at(...OVER), SHARE),
++            // Mock: just out of the doors, then one line up and back to home.
++            ...(NEW
++              ? [at(2.6, 1, 0), at(4.6, 4.8, 0), at(1, 12, 0), at(1, 12, 0).lerp(position, 0.45)]
++              : [...WAY_OUT.map(([x, y, z]) => at(x, y, z)), position.clone().lerp(at(...OVER), SHARE)]),
+             position,
+           ],
+           share,
+         ),
+       );
+       const ahead = at(EYE[0] + 8 * Math.cos(PITCH), EYE[1] + 8 * Math.sin(PITCH), 0);
+-      camera.lookAt(ahead.lerp(LIGHTHOUSE, Math.min(1, share * 2)).lerp(target, Math.max(0, share * 2 - 1)));
++      if (NEW) {
++        // From the way the container looks to the way home does, evenly.
++        const eye = at(...EYE);
++        const way = ahead.sub(eye).normalize().lerp(target.clone().sub(position).normalize(), share);
++        camera.lookAt(way.multiplyScalar(50).add(camera.position));
++      } else camera.lookAt(ahead.lerp(LIGHTHOUSE, Math.min(1, share * 2)).lerp(target, Math.max(0, share * 2 - 1)));
+       camera.fov = LENS + (lens - LENS) * Math.min(1, share * 1.6);
+       // From the middle of the box, as the page's picture has it, to the middle of what the cards leave free.
+       const { width, height } = box();
+diff --git a/src/components/cluster/scene3d/helm.ts b/src/components/cluster/scene3d/helm.ts
+index 09789a49..652b6410 100644
+--- a/src/components/cluster/scene3d/helm.ts
++++ b/src/components/cluster/scene3d/helm.ts
+@@ -47,6 +47,8 @@ interface HelmScene {
+   bay: Bay | undefined;
+   /** The camera comes at least this close. */
+   distance: number;
++  /** Mock: the camera comes from the booth, closer than `distance`, so it backs out to it. */
++  backOut?: boolean;
+   /** How high it looks from, as an angle over the water. */
+   rise: number;
+   reduced: () => boolean;
+@@ -327,7 +329,7 @@ export function startHelm(scene: HelmScene): Helm {
+       offset.y -= given.up;
+       offset.divideScalar(given.share);
+       const far = offset.length();
+-      closing &&= far - scene.distance > FOLLOW.near;
++      closing &&= (scene.backOut ? Math.abs(far - scene.distance) : far - scene.distance) > FOLLOW.near;
+       const long = closing && !looking ? far + (scene.distance - far) * share : far;
+       // Behind the ship, looking where its bow points.
+       const [yaw, rise] = [Math.atan2(offset.x, offset.z), Math.asin(offset.y / (far || 1))];
+diff --git a/src/components/cluster/scene3d/islands.ts b/src/components/cluster/scene3d/islands.ts
+index 1c40d65e..6485c9df 100644
+--- a/src/components/cluster/scene3d/islands.ts
++++ b/src/components/cluster/scene3d/islands.ts
+@@ -7,6 +7,7 @@ import {
+   DodecahedronGeometry,
+   Float32BufferAttribute,
+   Group,
++  LinearFilter,
+   Mesh,
+   MeshBasicMaterial,
+   type Object3D,
+@@ -22,7 +23,11 @@ import {
+ import type { SceneLayout, Vec3 } from '@/lib/scene/layout';
+ import { CRANE, DECK, HUT, LIGHT, POD, REACH } from '@/lib/scene/places';
+ 
++import { GROW, NEW } from '@/lib/scene/mock';
++
+ import { craneKit, type Crane } from './cranes';
++import { BOOTH, buildBooth } from './booth';
++import { buildLandmark } from './landmarks';
+ import { merged, type Part, shining, shore, turned } from './geometry';
+ 
+ import type { Palette } from './palette';
+@@ -102,6 +107,7 @@ function glow(): DataTexture {
+     data[i * 4 + 3] = Math.round(alpha * 255);
+   }
+   const texture = new DataTexture(data, size, size);
++  if (NEW) texture.magFilter = texture.minFilter = LinearFilter;
+   texture.needsUpdate = true;
+   return texture;
+ }
+@@ -112,6 +118,8 @@ export function islandKit(
+   own: <T extends { dispose: () => void }>(resource: T) => T,
+ ): Kit {
+   const painted = own(new MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }));
++  const litWarm = own(new MeshBasicMaterial({ vertexColors: true }));
++  const litDim = own(new MeshBasicMaterial({ vertexColors: true, color: '#a0a0a0' }));
+   const soft = own(glow());
+   const halo = (color: string, opacity: number) => own(new SpriteMaterial(shining(soft, color, opacity)));
+   const crane = craneKit(palette, painted, shadows, own);
+@@ -157,8 +165,21 @@ export function islandKit(
+     };
+   };
+ 
+-  const outline = (radius: number, y: number) => {
+-    const mesh = new Mesh(ring, outlined);
++  /** Mock: along the edge of the grass, with the bumps `shore` gives it. */
++  const edge = (seed: number) => {
++    const geometry = own(new TorusGeometry(1, 0.016, 6, 22).rotateX(Math.PI / 2).rotateY(Math.PI / 2));
++    const position = geometry.getAttribute('position');
++    for (let i = 0; i < position.count; i++) {
++      const [x, z] = [position.getX(i), position.getZ(i)];
++      const angle = Math.atan2(x, z);
++      const reach = 1.1 * (1 + 0.055 * Math.sin(angle * 3 + seed) + 0.035 * Math.sin(angle * 7 + seed * 2));
++      position.setX(i, x * reach);
++      position.setZ(i, z * reach);
++    }
++    return geometry;
++  };
++  const outline = (radius: number, y: number, seed?: number) => {
++    const mesh = new Mesh(NEW && seed !== undefined ? edge(seed) : ring, outlined);
+     mesh.position.y = y;
+     mesh.scale.setScalar(radius * 0.98);
+     mesh.visible = false;
+@@ -173,7 +194,7 @@ export function islandKit(
+   };
+ 
+   /** Shore, rocks, and yard. Everything is measured from the middle of the island. */
+-  const ground = ({ radius: r, cordoned, position, slots, ground: places }: Node, seed: number): Part[] => {
++  const ground = ({ radius: r, cordoned, position, slots, ground: places, front = 0 }: Node, seed: number): Part[] => {
+     const [shallows, sand, rock, grass, rim, yard, mark, boulder] = cordoned
+       ? ([
+           palette.pastShallows,
+@@ -202,13 +223,22 @@ export function islandKit(
+       { geometry: shore(r * 1.24, r * 1.38, 0.7, seed), color: sand, at: [0, 0.14, 0] },
+       { geometry: shore(r * 1.1, r * 1.2, 1.5, seed), color: rock, at: [0, 0.95, 0] },
+       { geometry: shore(r * 1.08, r * 1.1, 0.3, seed), color: grass, at: [0, 1.8, 0] },
+-      { geometry: pole(r * 0.97, r * 0.97, 0.3), color: rim, at: [0, 2.02, 0] },
+-      { geometry: pole(r * 0.91, r * 0.91, 0.32), color: yard, at: [0, 2.03, 0] },
++      ...(NEW
++        ? []
++        : [
++            { geometry: pole(r * 0.97, r * 0.97, 0.3), color: rim, at: [0, 2.02, 0] as Vec3 },
++            { geometry: pole(r * 0.91, r * 0.91, 0.32), color: yard, at: [0, 2.03, 0] as Vec3 },
++          ]),
+       ...slots.slice(0, places).flatMap(([x, , z]) =>
+         MARK.map(([w, d, dx, dz]): Part => ({
+           geometry: box(w * u, 0.03, d * u),
+           color: mark,
+-          at: [x - position[0] + dx * u, DECK + 0.01, z - position[2] + dz * u],
++          at: [
++            x - position[0] + (dx * Math.cos(front) + dz * Math.sin(front)) * u,
++            DECK + (NEW ? 0.17 : 0.01),
++            z - position[2] + (dz * Math.cos(front) - dx * Math.sin(front)) * u,
++          ],
++          turn: [0, front, 0],
+         })),
+       ),
+       ...ROCKS.map(([angle, out, size]): Part => ({
+@@ -327,17 +357,51 @@ export function islandKit(
+       }
+       const body = solid(own(merged(parts)));
+       const reports = lamp(light, cordoned);
+-      const around = outline(r, DECK + 0.1);
++      const around = outline(r, NEW ? 1.97 : DECK + 0.1, seed);
+       group.add(body, ...reports.objects, around);
+       const works = cordoned ? undefined : crane(node);
+       if (works) group.add(works.group);
+-      return { group, body, outline: around, crane: works, beat: reports.beat, ambient: reports.ambient };
++      if (!NEW)
++        return { group, body, outline: around, crane: works, beat: reports.beat, ambient: reports.ambient };
++      const mark = buildLandmark(
++        node.name,
++        { past: cordoned, side: 1, scale: r / 13.3 },
++        painted,
++        cordoned ? litDim : litWarm,
++        shadows,
++        own,
++      );
++      mark.group.rotation.y = node.front ?? 0;
++      group.add(mark.group);
++      const booth = node.name === 'personal' && node.pier ? buildBooth(painted, litWarm, shadows, own) : undefined;
++      if (booth && node.pier) {
++        const [x, , z] = turned([BOOTH.aside, 0, BOOTH.along], node.pier.angle);
++        booth.group.position.set(x, BOOTH.y, z);
++        booth.group.rotation.y = node.pier.angle;
++        booth.group.scale.setScalar(BOOTH.scale);
++        group.add(booth.group);
++      }
++      let time = 0;
++      return {
++        group,
++        body,
++        outline: around,
++        crane: works,
++        beat: reports.beat,
++        ambient: (seconds) => {
++          reports.ambient(seconds);
++          if (Number.isFinite(seconds)) {
++            mark.step((time += seconds));
++            booth?.step(time);
++          }
++        },
++      };
+     },
+     barge: () => {
+       barge ??= own(
+         merged([
+-          { geometry: box(17, 1.1, 6.4), color: palette.barge, at: [0, 0.4, 0] },
+-          { geometry: box(16.4, 0.16, 5.8), color: palette.bargeDeck, at: [0, 1.02, 0] },
++          { geometry: box(17 * GROW, 1.1, 6.4 * GROW), color: palette.barge, at: [0, 0.4, 0] },
++          { geometry: box(16.4 * GROW, 0.16, 5.8 * GROW), color: palette.bargeDeck, at: [0, 1.02, 0] },
+         ]),
+       );
+       return solid(barge);
+diff --git a/src/components/cluster/scene3d/landmarks.ts b/src/components/cluster/scene3d/landmarks.ts
+new file mode 100644
+index 00000000..600a8313
+--- /dev/null
++++ b/src/components/cluster/scene3d/landmarks.ts
+@@ -0,0 +1,325 @@
++/** THROWAWAY (islands mock): what each island was, behind its yard, and the port around the yard. Raw colors on purpose. */
++import {
++  BoxGeometry,
++  ConeGeometry,
++  CylinderGeometry,
++  Group,
++  Mesh,
++  MeshBasicMaterial,
++  SphereGeometry,
++  TorusGeometry,
++  type Material,
++} from 'three';
++
++import { DECK } from '@/lib/scene/places';
++
++import { merged, type Part } from './geometry';
++
++type Own = <T extends { dispose: () => void }>(resource: T) => T;
++export interface Landmark {
++  solid: Part[];
++  lit: Part[];
++  moving?: { solid: Part[]; lit: Part[]; at: [number, number, number]; step: (group: Group, time: number) => void };
++}
++
++const Y = DECK;
++/** A box standing on the ground (or `y` over it). */
++const b = (color: string, x: number, z: number, w: number, h: number, d: number, y = 0, turn = 0): Part => ({
++  geometry: new BoxGeometry(w, h, d),
++  color,
++  at: [x, Y + y + h / 2, z],
++  turn: [0, turn, 0],
++});
++const c = (color: string, x: number, z: number, top: number, low: number, h: number, y = 0, sides = 10): Part => ({
++  geometry: new CylinderGeometry(top, low, h, sides),
++  color,
++  at: [x, Y + y + h / 2, z],
++});
++/** A gable roof along x: a three-sided prism, flattened. */
++const roof = (color: string, x: number, z: number, w: number, h: number, d: number, y: number): Part => {
++  const geometry = new CylinderGeometry(1, 1, w, 3, 1).rotateX(-Math.PI / 2).rotateY(Math.PI / 2);
++  geometry.computeBoundingBox();
++  const box = geometry.boundingBox;
++  if (box) {
++    geometry.translate(0, -box.min.y, 0);
++    geometry.scale(1, h / (box.max.y - box.min.y), d / (box.max.z - box.min.z));
++  }
++  return { geometry, color, at: [x, Y + y, z] };
++};
++const pyramid = (color: string, x: number, z: number, r: number, h: number, y: number): Part => ({
++  geometry: new ConeGeometry(r, h, 4),
++  color,
++  at: [x, Y + y + h / 2, z],
++  turn: [0, Math.PI / 4, 0],
++});
++const ball = (color: string, x: number, y: number, z: number, r: number): Part => ({
++  geometry: new SphereGeometry(r, 8, 6),
++  color,
++  at: [x, Y + y, z],
++});
++const palm = (x: number, z: number, h: number, leaf: string): Part[] => [
++  c('#6b5a4a', x, z, 0.12, 0.2, h, 0, 5),
++  ...Array.from({ length: 6 }, (_, i): Part => {
++    const turn = (i * Math.PI) / 3;
++    return {
++      geometry: new ConeGeometry(0.32, 2, 4).rotateX(Math.PI / 2 + 0.45).translate(0, -0.25, 1),
++      color: leaf,
++      at: [x, Y + h, z],
++      turn: [0, turn, 0],
++    };
++  }),
++];
++const WARM = '#ffd28a';
++
++/** Northeastern: a brick lecture hall with a clock tower, and a class in the open air. */
++const campus = (): Landmark => {
++  const [brick, dark, trim, slate] = ['#f2a27c', '#dc8c68', '#f0e6d2', '#5d7088'];
++  const windows = [0, 1].flatMap((row) =>
++    [0, 1, 2, 3, 4].map((i) => b(WARM, -4.9 + i * 1.75, -4.83, 0.8, 1.05, 0.08, 0.95 + row * 1.9)),
++  );
++  return {
++    solid: [
++      b(brick, -1.4, -7, 9.4, 4.4, 4.2),
++      b(trim, -1.4, -7, 9.7, 0.25, 4.5, 4.3),
++      b(trim, -1.4, -7, 9.6, 0.35, 4.4),
++      roof(slate, -1.4, -7, 9.8, 2, 4.9, 4.55),
++      b(dark, 4.7, -6.6, 2.7, 8.2, 2.7),
++      b(trim, 4.7, -6.6, 3, 0.3, 3, 8.2),
++      b(brick, 4.7, -6.6, 2.1, 1.2, 2.1, 8.5),
++      pyramid(slate, 4.7, -6.6, 1.9, 2.4, 9.7),
++      // The class: a board, and three rows of benches that go up.
++      b('#a5774f', -8, -5.3, 3, 1.9, 0.25, 0.8, 0.3),
++      b('#2f6a55', -7.96, -5.16, 2.6, 1.45, 0.12, 1.02, 0.3),
++      ...[0, 1, 2].map((i) => b('#e0c99a', -7.7 + i * 0.3, -3.9 + i * 0.95, 2.9, 0.3, 0.5, 0, 0.3)),
++    ],
++    lit: [
++      ...windows,
++      b(WARM, 4.7, -5.24, 1, 1.9, 0.08, 0.2),
++      {
++        geometry: new CylinderGeometry(0.85, 0.85, 0.1, 20).rotateX(Math.PI / 2),
++        color: '#fff1cf',
++        at: [4.7, Y + 6.7, -5.2],
++      },
++      b('#3a2f28', 4.7, -5.12, 0.1, 0.6, 0.04, 6.7),
++      b('#3a2f28', 4.92, -5.12, 0.5, 0.1, 0.04, 6.65),
++      ...[0, 1, 2].map((i) => b('#cfe8dc', -8.2 + i * 0.12, -5.02, 1.5 - i * 0.35, 0.09, 0.06, 2 - i * 0.32, 0.3)),
++    ],
++  };
++};
++
++/** MasterControl: a harbor control tower, and the gate it opens and shuts for releases. */
++const gate = (): Landmark => ({
++  solid: [
++    b('#7f93aa', -3.6, -7, 5.4, 2.4, 4),
++    b('#33415a', -3.6, -7, 5.7, 0.25, 4.3, 2.4),
++    c('#d6dbe0', -3.6, -7, 1.15, 1.6, 6.6, 2.4, 12),
++    c('#33415a', -3.6, -7, 2.5, 1.5, 0.7, 8, 12),
++    c('#33415a', -3.6, -7, 2.7, 2.7, 0.3, 10.1, 12),
++    c('#d6dbe0', -3.6, -7, 0.06, 0.1, 2, 10.4, 5),
++    // The lane, with its two posts.
++    b('#2b3646', 3.6, -5.6, 3.4, 0.06, 8.4, 0.02),
++    ...[-3.2, -5.2, -7.2, -9].map((z) => b('#aab4c0', 3.6, z, 0.18, 0.04, 0.9, 0.07)),
++    b('#d6dbe0', 1.4, -4.6, 0.8, 2.1, 0.8),
++    b('#d6dbe0', 5.9, -4.6, 0.5, 1.5, 0.5),
++    b('#33415a', 6.9, -7.6, 1.8, 1.9, 2.2),
++  ],
++  lit: [
++    c('#9fe0ee', -3.6, -7, 2.45, 2.3, 1.4, 8.7, 12),
++    ...[0, 1, 2].map((i) => b(WARM, -5.2 + i * 1.6, -4.96, 0.8, 0.8, 0.08, 0.9)),
++    ball('#ffb35c', -3.6, 12.5, -7, 0.2),
++    b('#ffb35c', 6.9, -6.46, 0.7, 0.6, 0.06, 0.9),
++  ],
++  moving: {
++    at: [1.4, Y + 1.75, -4.1],
++    solid: Array.from({ length: 5 }, (_, i): Part => ({
++      geometry: new BoxGeometry(0.9, 0.28, 0.2),
++      color: i % 2 ? '#e9e4d8' : '#e08a3c',
++      at: [0.45 + i * 0.9, 0, 0],
++    })),
++    lit: [ball('#ffb35c', 4.5, -Y, 0.1, 0.16)],
++    // Shut for 6 s, open for 6 s, 1.6 s in between.
++    step: (group, time) => {
++      const t = time % 15.2;
++      const up = t < 6 ? 0 : t < 7.6 ? (t - 6) / 1.6 : t < 13.6 ? 1 : 1 - (t - 13.6) / 1.6;
++      group.rotation.z = 1.25 * up * up * (3 - 2 * up);
++    },
++  },
++});
++
++/** Capgemini: a small imaging lab with a scanner, and a pulse on its screen. */
++const PULSE: [number, number][] = [[-3, 0], [-1.6, 0], [-1.2, 0.35], [-0.8, 0], [-0.4, -0.3], [0, 1], [0.4, -0.75], [0.8, 0], [1.4, 0.3], [1.8, 0], [3, 0]];
++const lab = (): Landmark => ({
++  solid: [
++    b('#dfe5e8', -1.8, -7.4, 9, 3.4, 4.4),
++    b('#2f8f8a', -1.8, -7.4, 9.1, 0.45, 4.5, 2.7),
++    b('#b9c4ca', -1.8, -7.4, 9.3, 0.25, 4.7, 3.4),
++    b('#26333f', -1.8, -6.6, 7.2, 3, 0.35, 4.1),
++    b('#8d9aa3', -4.4, -6.9, 0.25, 0.6, 0.25, 3.6),
++    b('#8d9aa3', 0.8, -6.9, 0.25, 0.6, 0.25, 3.6),
++    // The scanner: a ring on a foot, and the table that slides into it.
++    { geometry: new TorusGeometry(1.7, 0.62, 10, 24), color: '#eef2f4', at: [5.4, Y + 2.45, -5], turn: [0, -0.35, 0] },
++    b('#8d9aa3', 5.4, -5, 2.8, 0.7, 1.7, 0, -0.35),
++    b('#2f8f8a', 4.75, -3.2, 1, 0.22, 4, 1.35, -0.35),
++    b('#8d9aa3', 4.4, -2.3, 0.6, 1.35, 0.8, 0, -0.35),
++  ],
++  lit: [
++    ...[0, 1, 2, 3].map((i) => b('#cdeef0', -5 + i * 1.7, -5.18, 1.1, 1, 0.08, 1)),
++    b(WARM, 1.7, -5.18, 1, 1.9, 0.08, 0.2),
++    { geometry: new TorusGeometry(1.2, 0.07, 6, 28), color: '#5fe6d8', at: [5.6, Y + 2.45, -4.45], turn: [0, -0.35, 0] },
++    ...PULSE.slice(1).map(([x, y], i): Part => {
++      const [fx, fy] = PULSE[i] ?? [0, 0];
++      return {
++        geometry: new BoxGeometry(Math.hypot(x - fx, y - fy) + 0.06, 0.11, 0.05),
++        color: '#3fc7ba',
++        at: [-1.8 + (x + fx) / 2, Y + 5.55 + (y + fy) / 2, -6.38],
++        turn: [0, 0, Math.atan2(y - fy, x - fx)],
++      };
++    }),
++  ],
++  moving: {
++    at: [-1.8, Y + 5.55, -6.3],
++    solid: [],
++    lit: [{ geometry: new SphereGeometry(0.2, 8, 6), color: '#d6fffa' }],
++    step: (group, time) => {
++      const x = ((time * 1.5) % 6) - 3;
++      const at = Math.max(1, PULSE.findIndex(([px]) => px >= x));
++      const [ax, ay] = PULSE[at - 1] ?? [0, 0];
++      const [bx, by] = PULSE[at] ?? [0, 0];
++      group.position.set(-1.8 + x, Y + 5.55 + ay + ((by - ay) * (x - ax)) / (bx - ax || 1), -6.3);
++    },
++  },
++});
++
++/** Side projects: a workshop, and on the bench a model of this harbor. */
++const workshop = (): Landmark => ({
++  solid: [
++    b('#a97b54', -2.4, -7.2, 7, 3.4, 4.6),
++    roof('#4f8288', -2.4, -7.2, 7.8, 2.6, 5.6, 3.4),
++    b('#5c4330', -4.6, -8, 0.9, 6.4, 0.9),
++    b('#5c4330', -2.4, -4.85, 7.2, 0.25, 0.2, 2.6),
++    // The bench, with water, four islands, and a lighthouse.
++    b('#8a6544', 4.4, -4.6, 5, 0.25, 3.6, 1.1),
++    ...[-1, 1].flatMap((x) => [-1, 1].map((z) => b('#5c4330', 4.4 + x * 2.2, -4.6 + z * 1.5, 0.25, 1.1, 0.25))),
++    b('#1f5f7d', 4.4, -4.6, 4.5, 0.1, 3.1, 1.35),
++    ...[[3, -5.4], [5.8, -5.3], [3, -3.8], [5.9, -3.9]].map(([x = 0, z = 0]) => c('#6f9a58', x, z, 0.42, 0.5, 0.2, 1.45, 6)),
++    ...[[3, -5.4, '#5bb8d0'], [5.8, -5.3, '#e0a050'], [5.9, -3.9, '#8fcf9a']].map(([x, z, color]) => b(color as string, x as number, z as number, 0.36, 0.2, 0.22, 1.65)),
++    c('#efe6d2', 4.4, -4.6, 0.14, 0.24, 1.2, 1.4, 8),
++    c('#93392f', 4.4, -4.6, 0.19, 0.19, 0.24, 1.9, 8),
++    b('#6b4a32', 6.4, -8, 1.5, 1.5, 1.5),
++    b('#80603f', 6.1, -7.8, 1, 1, 1, 1.5, 0.4),
++  ],
++  lit: [
++    b(WARM, -3.6, -4.86, 2.6, 1.6, 0.08, 0.8),
++    b(WARM, -0.4, -4.86, 1.3, 2.3, 0.08, 0.1),
++    ball('#fff1cf', 4.4, 2.75, -4.6, 0.2),
++    ...Array.from({ length: 7 }, (_, i) => ball(WARM, 1.2 + i * 0.95, 3.5 - Math.sin((i * Math.PI) / 6) * 0.7, -5 + i * 0.1, 0.12)),
++  ],
++});
++
++/** Mumbai: an old college with arches and a dome, under palms. Dim, as past places are. */
++const college = (): Landmark => {
++  const [stone, shade, dome] = ['#7d7f86', '#3a4150', '#5f6f78'];
++  return {
++    solid: [
++      b(stone, 0, -7, 11, 3.6, 3.4),
++      b('#8f9198', 0, -7, 11.4, 0.3, 3.8, 3.6),
++      b(stone, 0, -6.8, 3.4, 5.4, 3.8),
++      c(stone, 0, -6.8, 1.5, 1.5, 0.8, 5.4, 12),
++      { geometry: new SphereGeometry(1.6, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), color: dome, at: [0, Y + 6.2, -6.8] },
++      c('#8f9198', 0, -6.8, 0.05, 0.12, 1.1, 7.7, 5),
++      ...[-4.7, -3.3, -2.1, 2.1, 3.3, 4.7].flatMap((x): Part[] => [
++        b(shade, x, -5.27, 0.8, 1.7, 0.06, 0.2),
++        { geometry: new CylinderGeometry(0.4, 0.4, 0.06, 12).rotateX(Math.PI / 2), color: shade, at: [x, Y + 1.9, -5.27] },
++      ]),
++      ...palm(-7.4, -4.6, 4.6, '#4b6a5c'),
++      ...palm(7.3, -5.4, 5.2, '#4b6a5c'),
++      ...palm(-6.6, -8.4, 5.6, '#4b6a5c'),
++    ],
++    lit: [
++      b('#a8854f', 0, -4.87, 1.1, 2, 0.06, 0.2),
++      ...[-4.1, 4.1].map((x) => b('#a8854f', x, -5.27, 0.5, 0.6, 0.06, 2.6)),
++    ],
++  };
++};
++
++/** Sparks: a shed with one lamp. */
++const shed = (): Landmark => ({
++  solid: [
++    b('#6a6f78', 0, -6, 4.6, 2.5, 3.2),
++    roof('#4a5563', 0, -6, 5.2, 1.6, 3.9, 2.5),
++    b('#3a4150', 0.9, -4.38, 1.1, 1.8, 0.06),
++    c('#4a5563', -3.4, -4.6, 0.08, 0.12, 3.2, 0, 5),
++  ],
++  lit: [ball('#e0b46a', -3.4, 3.3, -4.6, 0.28)],
++});
++
++/** A job with no landmark of its own. */
++const office = (): Landmark => ({
++  solid: [b('#5a6a7c', 0, -6.5, 6, 3, 3.6), b('#33415a', 0, -6.5, 6.3, 0.25, 3.9, 3)],
++  lit: [0, 1, 2].map((i) => b(WARM, -1.8 + i * 1.8, -4.68, 0.9, 0.9, 0.06, 1.1)),
++});
++
++const LANDMARKS: Record<string, () => Landmark> = {
++  northeastern: campus,
++  mastercontrol: gate,
++  capgemini: lab,
++  personal: workshop,
++  mumbai: college,
++  'sparks-foundation': shed,
++};
++
++/** The quay under the yard: its wall, fenders, bollards, a path, and two floodlights. */
++const port = (past: boolean, side: number): Landmark => {
++  const [wall, floor, edge] = past ? ['#4b515c', '#565d69', '#6a717d'] : ['#7d8791', '#a39f93', '#d9a441'];
++  return {
++    solid: [
++      b(wall, 0, 4.4, 22.4, 1.9, 9.8, -1.85),
++      b(floor, 0, 4.4, 21.8, 0.16, 9.3, 0),
++      b(edge, 0, 9.05, 21.8, 0.05, 0.22, 0.15),
++      b(past ? '#565d69' : '#8d8674', -0.4, -2.2, 2, 0.1, 4.4),
++      ...[-9, -4.5, 0, 4.5, 9].flatMap((x) => [
++        b('#1f252e', x, 9.4, 0.7, 1.3, 0.35, -1.7),
++        c('#2b323c', x + 1.6, 8.7, 0.2, 0.26, 0.5, 0.15, 6),
++      ]),
++      ...(past ? [] : [-10.2, 10.2].flatMap((x) => [c('#8d9aa3', x, 8, 0.09, 0.15, 6.4, 0, 5), b('#3a4450', x, 7.9, 1.3, 0.5, 0.4, 6.3)])),
++    ],
++    lit: past ? [] : [-10.2, 10.2].map((x) => b('#fff1cf', x, 8.12, 1.1, 0.34, 0.06, 6.38)),
++    ...(side ? {} : {}),
++  };
++};
++
++/** Around the island's middle, turned to face the lighthouse; `step` moves what moves. */
++export function buildLandmark(
++  name: string,
++  { past, side, scale }: { past: boolean; side: number; scale: number },
++  solidMaterial: Material,
++  litMaterial: MeshBasicMaterial,
++  shadows: boolean,
++  own: Own,
++): { group: Group; step: (time: number) => void } {
++  const mark = (LANDMARKS[name] ?? office)();
++  const quay = port(past, side);
++  const group = new Group();
++  const add = (to: Group, parts: Part[], material: Material) => {
++    if (parts.length === 0) return;
++    const mesh = new Mesh(own(merged(parts)), material);
++    mesh.castShadow = shadows && material === solidMaterial;
++    mesh.receiveShadow = material === solidMaterial;
++    to.add(mesh);
++  };
++  add(group, [...quay.solid, ...mark.solid], solidMaterial);
++  add(group, [...quay.lit, ...mark.lit], litMaterial);
++  const { moving } = mark;
++  const mover = new Group();
++  if (moving) {
++    mover.position.set(...moving.at);
++    add(mover, moving.solid, solidMaterial);
++    add(mover, moving.lit, litMaterial);
++    group.add(mover);
++    moving.step(mover, 0);
++  }
++  // Past islands are smaller: all of it shrinks around the ground.
++  group.scale.setScalar(scale);
++  group.position.y = DECK * (1 - scale);
++  return { group, step: (time) => moving?.step(mover, time) };
++}
+diff --git a/src/components/cluster/scene3d/pick.ts b/src/components/cluster/scene3d/pick.ts
+index 8b253e7d..fdc2cd99 100644
+--- a/src/components/cluster/scene3d/pick.ts
++++ b/src/components/cluster/scene3d/pick.ts
+@@ -59,6 +59,10 @@ export function pickable(objects: Pickable): Map<Object3D, string> {
+   const keys = new Map<Object3D, string>();
+   if (objects.controlPlaneGround) keys.set(objects.controlPlaneGround, 'node:control-plane');
+   for (const [name, group] of objects.nodes) keys.set(group, `node:${name}`);
++  // Mock: me and what's on my counter.
++  objects.nodes.get('personal')?.traverse((object) => {
++    if (object.name.startsWith('booth:')) keys.set(object, object.name);
++  });
+   for (const [name, mesh] of objects.components) keys.set(mesh, `component:${name}`);
+   for (const [slug, mesh] of objects.pods) keys.set(mesh, `pod:${slug}`);
+   for (const [key, mesh] of objects.markers) keys.set(mesh, key);
+@@ -97,8 +101,11 @@ export function homesOf(
+   return new Map(keys.map((key) => [key, objects.controlPlaneGround]));
+ }
+ 
+-export function reachable(objects: Pick<SceneObjects, 'components' | 'markers'>): Map<Object3D, string> {
++export function reachable(objects: Pick<SceneObjects, 'components' | 'markers' | 'nodes'>): Map<Object3D, string> {
++  // Mock: and my booth.
++  const booth = objects.nodes.get('personal')?.getObjectByName('booth');
+   return new Map([
++    ...(booth ? [[booth, 'booth:hello'] as [Object3D, string]] : []),
+     ...[...objects.components].map(([name, mesh]): [Object3D, string] => [mesh, `component:${name}`]),
+     ...[...objects.markers].map(([key, mesh]): [Object3D, string] => [mesh, key]),
+   ]);
+@@ -133,6 +140,9 @@ export function focusAt(object: Object3D, key: string): Vector3 {
+ }
+ 
+ const CORNER = new Vector3();
++const AHEAD = new Vector3();
++/** A small thing picks from around it only over its own island, not over another one behind it. */
++const OWN_GROUND = 26;
+ const OWN = new Box3();
+ /**
+  * An island drawn narrower than this, in CSS pixels, takes every tap on what stands on it (#309): on a phone at home
+@@ -146,7 +156,10 @@ function onScreen(object: Object3D, camera: Camera, width: number, height: numbe
+   if (min.x > max.x) return undefined;
+   let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
+   for (let i = 0; i < 8; i++) {
+-    CORNER.set(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z).project(camera);
++    CORNER.set(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z);
++    // Behind the camera a point projects mirrored, so its box would cover the page.
++    if (AHEAD.copy(CORNER).applyMatrix4(camera.matrixWorldInverse).z > -0.1) return undefined;
++    CORNER.project(camera);
+     const [px, py] = [((CORNER.x + 1) / 2) * width, ((1 - CORNER.y) / 2) * height];
+     [left, right, top, bottom] = [
+       Math.min(left, px),
+@@ -188,11 +201,13 @@ export function createPicker(
+     width: number,
+     height: number,
+     flags = false,
++    ground?: Vector3,
+   ): string | undefined => {
+     let best: { key: string; off: number } | undefined;
+     const reach = flags ? FLAG_REACH : REACH;
+     for (const [object, key] of near()) {
+       if (!object.visible || (flags && !isFlag(key))) continue;
++      if (ground && targetBox(object).distanceToPoint(ground) > OWN_GROUND) continue;
+       const drawn = onScreen(object, camera, width, height);
+       if (!drawn) continue;
+       const { left, right, top, bottom } = drawn;
+@@ -210,18 +225,21 @@ export function createPicker(
+     const keys = targets();
+     // Built again only when the set changes (into or out of a room), not on every move.
+     if (keys !== cached.keys) cached = { keys, roots: [...keys.keys()] };
+-    const hits = raycaster
++    const solid = raycaster
+       .intersectObjects(cached.roots, true)
+-      .filter(({ object }) => object instanceof Mesh)
+-      .flatMap(({ object }) => {
++      .filter(({ object }) => object instanceof Mesh);
++    const ground = solid[0]?.point;
++    const hits = solid.flatMap(({ object }) => {
+         const key = keyOf(keys, object);
+         // A pod the crane took away is still in the scene, hidden, until it's back (#308).
+         return key === undefined || (key.startsWith('pod:') && !object.visible) ? [] : key;
+       });
+     // An island's crane, trees, and hut are thin: what shows behind them is what the visitor meant (#307).
+-    const drawn = hits.find((key) => !key.startsWith('node:'));
+-    const flag = drawn?.startsWith('pod:') ? undefined : nearest(x, y, box.width, box.height, true);
+-    const found = flag ?? drawn ?? nearest(x, y, box.width, box.height) ?? hits[0];
++    const first = hits.find((key) => !key.startsWith('node:'));
++    // Mock: what's on my counter picks over me.
++    const drawn = first === 'booth:hello' ? (hits.find((key) => key.startsWith('booth:') && key !== first) ?? first) : first;
++    const flag = drawn?.startsWith('pod:') || drawn?.startsWith('booth:') ? undefined : nearest(x, y, box.width, box.height, true, ground);
++    const found = flag ?? drawn ?? nearest(x, y, box.width, box.height, false, ground) ?? hits[0];
+     // A small island takes the taps on what stands on it.
+     const home = found === undefined ? undefined : homes().get(found);
+     const island = home && onScreen(home, camera, box.width, box.height);
+diff --git a/src/components/cluster/scene3d/pod-motion.ts b/src/components/cluster/scene3d/pod-motion.ts
+index 8e4cd423..c60994f2 100644
+--- a/src/components/cluster/scene3d/pod-motion.ts
++++ b/src/components/cluster/scene3d/pod-motion.ts
+@@ -162,7 +162,7 @@ export function podMotion({
+       path: berth
+         ? bargePath(
+             crane.pose(),
+-            { ...crane.aim(berth.from[0], berth.from[2]), height: hooked(berth.from[1]), turn: berth.turn },
++            { ...crane.aim(berth.from[0], berth.from[2]), height: hooked(berth.from[1]), turn: Math.atan2(Math.sin(berth.turn - pod.turn), Math.cos(berth.turn - pod.turn)) },
+             slot,
+           )
+         : cranePath(dir, crane.pose(), crane.yard, slot),
+@@ -189,7 +189,8 @@ export function podMotion({
+       bottom + (pod.size * at.size) / 2,
+       under.z + (z - end.z) * near,
+     );
+-    pod.body.rotation.y = at.turn;
++    // Mock: a lift's turn counts from how the container stands on its place.
++    pod.body.rotation.y = pod.turn + at.turn;
+     pod.body.scale.setScalar(pod.size * at.size);
+     pod.body.visible = at.size > 0;
+   };
+diff --git a/src/components/cluster/scene3d/pools.ts b/src/components/cluster/scene3d/pools.ts
+new file mode 100644
+index 00000000..b552d573
+--- /dev/null
++++ b/src/components/cluster/scene3d/pools.ts
+@@ -0,0 +1,100 @@
++/** THROWAWAY (islands mock): from above, a dashed line on the water around the islands that share a `role` label. */
++import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial } from 'three';
++
++import type { SceneLayout, Vec3 } from '@/lib/scene/layout';
++import { POOLS } from '@/lib/scene/mock';
++
++type Spot = [number, number];
++const ROOM = 7;
++const [DASH, GAP, THICK, OVER_SEA] = [4.2, 3, 0.55, 0.7];
++
++/** Andrew's monotone chain. */
++function hull(points: Spot[]): Spot[] {
++  const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
++  const half = (list: Spot[]) => {
++    const kept: Spot[] = [];
++    for (const p of list) {
++      for (;;) {
++        const [a, b] = [kept.at(-2), kept.at(-1)];
++        if (!a || !b || (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0) break;
++        kept.pop();
++      }
++      kept.push(p);
++    }
++    return kept.slice(0, -1);
++  };
++  return [...half(sorted), ...half(sorted.reverse())];
++}
++
++export function buildPools({ nodes, controlPlane }: SceneLayout) {
++  const group = new Group();
++  const line = new MeshBasicMaterial({ color: '#d7efec', transparent: true, opacity: 0, depthWrite: false, fog: false });
++  const fill = new MeshBasicMaterial({ color: '#9fd8d2', transparent: true, opacity: 0, depthWrite: false, fog: false });
++  const labels: { key: string; text: string; spots: Vec3[] }[] = [];
++  const solid = (corners: number[], material: MeshBasicMaterial) => {
++    const geometry = new BufferGeometry();
++    geometry.setAttribute('position', new Float32BufferAttribute(corners, 3));
++    const mesh = new Mesh(geometry, material);
++    mesh.name = 'decor';
++    mesh.raycast = () => undefined;
++    group.add(mesh);
++  };
++  const [cx, , cz] = controlPlane.position;
++  for (const [role, names] of Object.entries(POOLS)) {
++    const inside = nodes.filter(({ name }) => names.includes(name));
++    if (inside.length === 0) continue;
++    const edge = hull(
++      inside.flatMap(({ position: [x, , z], radius }) =>
++        Array.from({ length: 28 }, (_, i): Spot => {
++          const r = radius * 1.48 + ROOM;
++          return [x + Math.sin((i / 28) * 2 * Math.PI) * r, z + Math.cos((i / 28) * 2 * Math.PI) * r];
++        }),
++      ),
++    );
++    const area: number[] = [];
++    const dashes: number[] = [];
++    let along = 0;
++    edge.forEach((a, i) => {
++      const b = edge[(i + 1) % edge.length] ?? a;
++      const c = edge[0] ?? a;
++      area.push(c[0], OVER_SEA, c[1], b[0], OVER_SEA, b[1], a[0], OVER_SEA, a[1]);
++      const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
++      const [ux, uz] = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
++      for (let at = -(along % (DASH + GAP)); at < long; at += DASH + GAP) {
++        const [from, to] = [Math.max(0, at), Math.min(long, at + DASH)];
++        if (to <= from) continue;
++        const corner = (t: number, side: number) => [a[0] + ux * t - uz * side, OVER_SEA + 0.05, a[1] + uz * t + ux * side];
++        const [p, q, r, s] = [corner(from, -THICK), corner(to, -THICK), corner(to, THICK), corner(from, THICK)];
++        dashes.push(...p, ...r, ...q, ...p, ...s, ...r);
++      }
++      along += long;
++    });
++    solid(area, fill);
++    solid(dashes, line);
++    // On the line, as near the lighthouse as it goes: where the eye is from above.
++    const spots = [...edge]
++      .sort((a, b) => Math.hypot(a[0] - cx, a[1] - cz) - Math.hypot(b[0] - cx, b[1] - cz))
++      .filter((_, i) => i % 3 === 0)
++      .slice(0, 8)
++      .map(([x, z]): Vec3 => [x, 1, z]);
++    const count = `${String(inside.length)} node${inside.length > 1 ? 's' : ''}`;
++    labels.push({ key: `pool:${role}`, text: `role=${role}  ${count}`, spots });
++  }
++  line.side = fill.side = 2;
++  return {
++    group,
++    labels,
++    /** In over the harbor, out on the way down. */
++    show: (share: number) => {
++      group.visible = share > 0.01;
++      line.opacity = 0.85 * share;
++      fill.opacity = 0.07 * share;
++    },
++    dispose: () => {
++      group.removeFromParent();
++      for (const mesh of group.children) (mesh as Mesh).geometry.dispose();
++      line.dispose();
++      fill.dispose();
++    },
++  };
++}
+diff --git a/src/lib/scene/bay.ts b/src/lib/scene/bay.ts
+index 1835439e..3db95273 100644
+--- a/src/lib/scene/bay.ts
++++ b/src/lib/scene/bay.ts
+@@ -1,3 +1,5 @@
++import { NEW } from './mock';
++
+ import type { SceneLayout, Vec3 } from './layout';
+ 
+ /**
+@@ -94,8 +96,8 @@ export function bayOf(layout: SceneLayout) {
+     return { middle: (from + to) / 2, half: (to - from) / 2 };
+   };
+   const [wide, deep] = [across(0), across(2)];
+-  const middle = [wide.middle, deep.middle] as const;
+-  const radius = Math.max(wide.half, deep.half) + WIDE;
++  const middle = NEW ? ([0, -6] as const) : ([wide.middle, deep.middle] as const);
++  const radius = NEW ? 241 : Math.max(wide.half, deep.half) + WIDE;
+ 
+   /** 1 on land, 0 at the way out. */
+   const land = (angle: number) => smoothstep(MOUTH.half - 0.1, MOUTH.half + 0.12, offMouth(angle));
+diff --git a/src/lib/scene/labels.ts b/src/lib/scene/labels.ts
+index 944bafb8..bc532cff 100644
+--- a/src/lib/scene/labels.ts
++++ b/src/lib/scene/labels.ts
+@@ -23,7 +23,8 @@ export interface LabelItem {
+     | 'cfg'
+     | 'sec'
+     | 'svc'
+-    | 'evt';
++    | 'evt'
++    | 'pool';
+   /** Which label keeps its place when two would overlap, lowest first; undefined: not always shown. */
+   rank: number | undefined;
+   /** A pod's phase, for the floating label while it's selected. */
+diff --git a/src/lib/scene/layout.ts b/src/lib/scene/layout.ts
+index 5f4fd6f1..f311e087 100644
+--- a/src/lib/scene/layout.ts
++++ b/src/lib/scene/layout.ts
+@@ -23,6 +23,7 @@ import {
+   type Arrangement,
+   type Place,
+ } from './places';
++import { NEW, YARD } from './mock';
+ 
+ export type { Arrangement } from './places';
+ 
+@@ -57,6 +58,8 @@ export interface SceneLayout {
+     crane: { at: Vec3; angle: number } | undefined;
+     /** Where its trees stand on the ground, and how big each is; a past island has none. */
+     trees: { at: Vec3; size: number }[];
++    /** Mock: which way its front looks. */
++    front?: number;
+   }[];
+   controlPlane: {
+     position: Vec3;
+@@ -254,9 +257,9 @@ function standingOn(node: SceneLayout['nodes'][number]): Standing[] {
+ }
+ 
+ /** A live island's trees: the concept's, less any in the way of its pier or its hut. */
+-function treesOf(at: Spot, radius: number, pier: number, hut: Spot): SceneLayout['nodes'][number]['trees'] {
++function treesOf(at: Spot, radius: number, pier: number, hut: Spot, front = 0): SceneLayout['nodes'][number]['trees'] {
+   const hutAngle = facing(at, hut);
+-  return TREES.filter(([angle]) =>
++  return TREES.map(([angle, out, size]) => [angle + front, out, size] as const).filter(([angle]) =>
+     [pier, hutAngle].every((taken) => Math.cos(angle - taken) <= Math.cos(TREE_GAP)),
+   ).map(([angle, out, size]) => {
+     const [x, z] = toward(at, angle, radius * out);
+@@ -273,13 +276,14 @@ function island(count: number, base: number) {
+   const scale = base / ISLAND;
+   const size = POD.size * scale;
+   const ground = Math.max(GROUND_PLACES, count);
+-  const spots = groundSlots(ground);
++  const spots = NEW && ground <= YARD.length ? YARD : groundSlots(ground);
+   const slots = Array.from({ length: Math.max(NODE_PODS, count) }, (_, slot): Vec3 => {
+     const under = placeUnder(slot, ground);
+     const [x, z] = spots[under ?? slot] ?? [0, 0];
+     return [x * scale, DECK + size / 2 + (under === undefined ? 0 : size), z * scale];
+   });
+   const reach = Math.max(...spots.map(([x, z]) => Math.hypot(x, z) * scale)) + size * 0.75;
++  if (NEW) return { size, slots, ground, radius: base };
+   return { size, slots, ground, radius: round(Math.max(base, reach / Math.cos(Math.PI / 6) + 0.9)) };
+ }
+ 
+@@ -312,6 +316,8 @@ interface Placed extends ReturnType<typeof island> {
+   at: Spot;
+   pier: number | undefined;
+   barge: number | undefined;
++  front?: number | undefined;
++  side?: number | undefined;
+ }
+ interface Harbor {
+   controlPlane: Spot;
+@@ -411,8 +417,8 @@ function onPlaces(nodes: ClusterSnapshot['nodes'], arrangement: Arrangement): Ha
+     const kind = node.cordoned ? 'past' : node.role === 'personal' ? 'personal' : 'live';
+     const place: Place | undefined = free[kind].shift();
+     if (!place) return undefined;
+-    const { at, pier, barge } = place;
+-    islands.push({ ...island(node.pods.length, place.radius), node, at, pier, barge });
++    const { at, pier, barge, front, side } = place;
++    islands.push({ ...island(node.pods.length, place.radius), node, at, pier, barge, front, side });
+   }
+   return moored({ controlPlane, ship, raft, bargeOut, islands });
+ }
+@@ -511,21 +517,27 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement
+     ],
+   };
+ 
+-  for (const { node, at, radius, size, ground, pier, barge, ...each } of harbor.islands) {
++  for (const { node, at, radius, size, ground, pier, barge, front = 0, side, ...each } of harbor.islands) {
+     const [x, z] = at;
+-    const slots = each.slots.map(([dx, y, dz]) => vec(x + dx, y, z + dz));
++    /** From the island's own right and front to the scene. */
++    const own = (dx: number, dz: number): Spot => [
++      x + dx * Math.cos(front) + dz * Math.sin(front),
++      z + dz * Math.cos(front) - dx * Math.sin(front),
++    ];
++    const slots = each.slots.map(([dx, y, dz]) => vec(own(dx, dz)[0], y, own(dx, dz)[1]));
+     // A live kubelet's hut stands beside the pier; a past one's post on the edge facing the control plane.
+     const [kx, kz] =
+       pier === undefined
+         ? toward(at, facing(at, harbor.controlPlane), radius - 1.8)
+         : toward(toward(at, pier, radius * HUT.out), pier + Math.PI / 2, HUT.aside);
+     const [px, pz] = toward(at, pier ?? 0, (REACH.pierFrom(radius) + REACH.pierTo(radius)) / 2);
+-    const trees = pier === undefined ? [] : treesOf(at, radius, pier, [kx, kz]);
++    const trees = pier === undefined ? [] : treesOf(at, radius, pier, [kx, kz], front);
+     const bargeAt = toward(at, barge ?? 0, REACH.barge(radius, harbor.bargeOut));
+     const deck = deckSlots(bargeAt, barge ?? 0);
+     // Left islands have it on the left, and right ones on the right.
+-    const outer = x < cx ? -1 : 1;
+-    const mast = vec(x + outer * CRANE.x * radius, 0, z + CRANE.z * radius);
++    const outer = side ?? (x < cx ? -1 : 1);
++    const [mx, mz] = own(outer * CRANE.x * radius, CRANE.z * radius);
++    const mast = vec(mx, 0, mz);
+     layout.nodes.push({
+       name: node.name,
+       position: vec(x, 0, z),
+@@ -547,13 +559,21 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement
+               slots: deck,
+               inReach: deck.every((spot) => Math.hypot(spot[0] - mast[0], spot[2] - mast[2]) <= CRANE.reach),
+             },
+-      crane: node.cordoned ? undefined : { at: mast, angle: outer < 0 ? 0 : Math.PI },
++      crane: node.cordoned
++        ? undefined
++        : { at: mast, angle: front + (side === undefined ? (outer < 0 ? 0 : Math.PI) : (outer < 0 ? -0.35 : Math.PI + 0.35)) },
++      front,
+       trees,
+     });
+     layout.labels.push({
+       id: `node/${node.name}`,
+       text: node.name,
+-      anchor: vec(x, NAME_Y, z + radius * (node.cordoned ? NAME_OUT.past : NAME_OUT.live)),
++      anchor: NEW
++        ? vec(...((): Vec3 => {
++            const [ax, az] = own(-(side ?? 1) * radius * 0.35, radius * (node.cordoned ? 1.75 : 1.5));
++            return [ax, NAME_Y, az];
++          })())
++        : vec(x, NAME_Y, z + radius * (node.cordoned ? NAME_OUT.past : NAME_OUT.live)),
+       priority: 1,
+     });
+     node.pods.forEach((pod, i) => {
+@@ -565,6 +585,7 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement
+         size,
+         phase: pod.phase,
+         faded: node.cordoned,
++        ...(front !== 0 && { turn: front }),
+       });
+       layout.labels.push(podLabel(pod.slug, position, size));
+     });
+@@ -659,7 +680,7 @@ export function sceneLayout(snapshot: ClusterSnapshot, arrangement: Arrangement
+     const [x, z] = flagSpot(
+       center,
+       home.radius * FLAG.out,
+-      flagStart('award', taken.length),
++      flagStart('award', taken.length) + (home.front ?? 0),
+       standingOn(home),
+       taken,
+     );
+diff --git a/src/lib/scene/mock.ts b/src/lib/scene/mock.ts
+new file mode 100644
+index 00000000..231301c2
+--- /dev/null
++++ b/src/lib/scene/mock.ts
+@@ -0,0 +1,101 @@
++/**
++ * THROWAWAY (islands mock): `?mock=today` is the harbor as it is; the others put the islands around the lighthouse.
++ * `sunset`: jobs around it, past ones out by the sunset. `ring`: all six evenly around. `spiral`: older is further.
++ */
++export type MockView = 'today' | 'sunset' | 'ring' | 'spiral';
++const VIEWS: MockView[] = ['today', 'sunset', 'ring', 'spiral'];
++const asked = typeof location === 'undefined' ? 'today' : new URLSearchParams(location.search).get('mock');
++export const MOCK: MockView = VIEWS.find((view) => view === asked) ?? 'sunset';
++export const NEW = typeof location !== 'undefined' && MOCK !== 'today';
++/** Where the sun sets, clockwise from straight back: home looks this way. */
++export const WEST = -0.5;
++/** Everything that stands on an island's yard grows by this. */
++export const GROW = NEW ? 1.2 : 1;
++
++const cp = [0, -6] as const;
++/** Away from the lighthouse: 0 is straight back, more goes clockwise. */
++const out = (angle: number, far: number): [number, number] => [
++  Math.round((cp[0] + Math.sin(angle) * far) * 100) / 100,
++  Math.round((cp[1] - Math.cos(angle) * far) * 100) / 100,
++];
++const R = 13.3;
++/** `twist`: how far its front is turned away from the lighthouse, so no two stand the same. */
++const live = (angle: number, far: number, side: 1 | -1, twist = 0) => {
++  const front = Math.atan2(-Math.sin(angle), Math.cos(angle)) + twist;
++  return { at: out(angle, far), radius: R, pier: front + 0.5 * side, barge: front + 1.9 * side, front, side };
++};
++const past = (angle: number, far: number, radius: number) => ({
++  at: out(angle, far),
++  radius,
++  front: Math.atan2(-Math.sin(angle), Math.cos(angle)),
++  side: 1 as const,
++});
++/** From the way home looks: clockwise, and how far from the lighthouse. Live newest first, then personal, then past. */
++const AROUND: Record<MockView, { live: [number, number, (1 | -1)?, number?][]; past: [number, number][] }> = {
++  today: { live: [], past: [] },
++  // The side is the kind of work (work on the left of the sunset, education on its right, my own things behind), and
++  // further is older. Balanced, never mirrored: every distance, gap, and turn is its own.
++  sunset: {
++    live: [
++      [0.56, 74, 1, -0.22],
++      [-0.58, 104, -1, 0.3],
++      [-1.95, 90, 1, 0.18],
++      [2.3, 84, -1, -0.25],
++    ],
++    past: [
++      [0.22, 163],
++      [-0.2, 148],
++    ],
++  },
++  ring: {
++    live: [
++      [0.52, 90, 1],
++      [-0.52, 90, -1],
++      [1.57, 90, 1],
++      [-1.57, 90, -1],
++    ],
++    past: [
++      [-2.62, 90],
++      [2.62, 90],
++    ],
++  },
++  spiral: {
++    live: [
++      [0.5, 72, 1],
++      [1.4, 84, 1],
++      [2.2, 98, 1],
++      [-0.55, 76, -1],
++    ],
++    past: [
++      [-2.3, 128],
++      [3, 114],
++    ],
++  },
++};
++const { live: lives, past: pasts } = AROUND[MOCK];
++const lived = lives.map(([angle, far, side = 1, twist]) => live(WEST + angle, far, side, twist));
++export const SPOTS = {
++  controlPlane: cp,
++  ship: out(WEST + 0.92, 31),
++  raft: out(WEST + 1.75, 60),
++  live: lived.slice(0, 3),
++  personal: lived.slice(3),
++  past: pasts.map(([angle, far]) => past(WEST + angle, far, 11)),
++  bargeOut: 10.5,
++};
++/** The yard: four at the back and three in front, the middle first. */
++export const YARD: [number, number][] = [
++  [-2.75, 2],
++  [2.75, 2],
++  [-5.5, 6.7],
++  [5.5, 6.7],
++  [0, 6.7],
++  [-8.25, 2],
++  [8.25, 2],
++];
++/** The islands by their `role` label, as `kubectl get nodes -l role=work` has them. */
++export const POOLS: Record<string, string[]> = {
++  work: ['mastercontrol', 'capgemini', 'sparks-foundation'],
++  education: ['northeastern', 'mumbai'],
++  personal: ['personal'],
++};
+diff --git a/src/lib/scene/places.ts b/src/lib/scene/places.ts
+index 4d7e3e13..b60b7001 100644
+--- a/src/lib/scene/places.ts
++++ b/src/lib/scene/places.ts
+@@ -3,12 +3,14 @@
+  * uses. Pure numbers; `layout.ts` puts the nodes on them.
+  */
+ 
++import { GROW, NEW, SPOTS } from './mock';
++
+ /** Islands around the lighthouse, or in two columns on an upright phone. */
+ export type Arrangement = 'wide' | 'upright';
+ 
+ /** The concept's island: its radius, and the pods' size and spacing that go with it. */
+-export const ISLAND = 9.5;
+-export const POD = { size: 2.32, across: 4.6, deep: 3.9 };
++export const ISLAND = NEW ? 13.3 : 9.5;
++export const POD = { size: 2.32 * GROW, across: 4.6 * GROW, deep: 3.9 * GROW };
+ /** The top of an island and of the lighthouse's rock. */
+ export const DECK = 2.2;
+ /**
+@@ -21,9 +23,11 @@ export const LIGHT = 4.2;
+  * The crane's mast, as shares of the radius from the middle (`x` to the island's outer side); the jib's height,
+  * how far the hook goes out on it, and where the hook is parked.
+  */
+-export const CRANE = { x: 0.8, z: -0.34, jib: 13.4, reach: 13.6, hook: { out: 9, drop: 3 } };
++export const CRANE = NEW
++  ? { x: 0.8, z: -0.16, jib: 15.6, reach: 19.6, hook: { out: 13, drop: 3 } }
++  : { x: 0.8, z: -0.34, jib: 13.4, reach: 13.6, hook: { out: 9, drop: 3 } };
+ /** A barge: its size, the top of its deck, and the spacing of the two rows of four on it. */
+-export const BARGE = { width: 17, depth: 6.4, deck: 1.1, across: 4, deep: 2.8 };
++export const BARGE = { width: 17 * GROW, depth: 6.4 * GROW, deck: 1.1, across: 4 * GROW, deep: 2.8 * GROW };
+ /** The visitor's ship (#310), from its middle: how far to the bow and to the stern, and how wide it is. */
+ export const HULL = { bow: 6, stern: 5, beam: 3.8 };
+ /** The lighthouse island: its deck, and its shore at the waterline. */
+@@ -89,6 +93,9 @@ export interface Place {
+   /** Past islands have neither. */
+   pier?: number;
+   barge?: number;
++  /** Mock: which way its front looks, and the crane's side. */
++  front?: number;
++  side?: 1 | -1;
+ }
+ 
+ interface Places {
+@@ -109,7 +116,7 @@ interface Places {
+   bargeOut: number;
+ }
+ 
+-export const PLACES: Record<Arrangement, Places> = {
++const TODAY: Record<Arrangement, Places> = {
+   wide: {
+     controlPlane: [0, -6],
+     ship: [7, 25],
+@@ -145,3 +152,5 @@ export const PLACES: Record<Arrangement, Places> = {
+     bargeOut: BARGE_OUT.open,
+   },
+ };
++
++export const PLACES: Record<Arrangement, Places> = NEW ? { wide: SPOTS, upright: SPOTS } : TODAY;
+diff --git a/src/lib/scene/sail.ts b/src/lib/scene/sail.ts
+index b51f817e..280da4d5 100644
+--- a/src/lib/scene/sail.ts
++++ b/src/lib/scene/sail.ts
+@@ -1,6 +1,7 @@
+ import type { Selection } from '@/lib/commands/types';
+ 
+ import { toward, type SceneLayout, type Vec3 } from './layout';
++import { NEW, WEST } from './mock';
+ import { easeInOutCubic } from './motion';
+ import { REACH } from './places';
+ 
+@@ -196,7 +197,8 @@ export function createSailor(layout: SceneLayout): Sailor {
+   const [cx, , cz] = layout.controlPlane.position;
+   let at = layout.ship;
+   /** At its berth the bow points at the lighthouse. */
+-  const berthed = Math.atan2(at[2] - cz, cx - at[0]);
++  // Mock: it points at the sunset, as home does, so the arrival's camera hardly turns.
++  const berthed = NEW ? Math.atan2(Math.cos(WEST), Math.sin(WEST)) : Math.atan2(at[2] - cz, cx - at[0]);
+   let heading = berthed;
+   /** Null: anywhere, by hand. */
+   let port: string | null | undefined;

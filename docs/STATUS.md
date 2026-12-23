@@ -16,16 +16,18 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 
 1. Tasks 1 to 10 are merged, the last one with PR #337 (the arrival, #312, and a cursor for every control, #338). So
    are zero-flake CI (#322), the helm with the new ship (#329, #331), and the lighthouse beam (#332).
-   Now: the bay around the harbor ([design](plans/stage-8-bay-design.md), [plan](plans/stage-8.md)): Task 10a (#339, the
-   bay itself) is in review, then 10b (#340, animals) and 10c (#341, losing the connection, the bottle's message). Then sound, off by default, with its own
-   design. Then Task 11 (the flat harbor, #313).
+   The bay itself (Task 10a, #339) is merged too, with PR #342 ([design](plans/stage-8-bay-design.md)).
+   Now: bigger islands around the lighthouse (10d, #343), then a booth where I hand things out (10e, #344). The
+   [design](plans/stage-8-islands-design.md) and [plan](plans/stage-8.md) are approved. Then 10b (#340, animals) and
+   10c (#341, losing the connection, the bottle's message). Then sound, off by default, with its own design. Then Task 11
+   (the flat harbor, #313).
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
    Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).
 
 ## Open questions
 
-None. A chore of mine: global `~/.npmrc` uses `http://`.
+For the booth: my own hello and board text (the mock's are placeholders). A chore of mine: global `~/.npmrc` uses `http://`.
 
 ## Where things live
 
@@ -73,6 +75,7 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start. Accepted on 2026-12-15 (`audits/performance.md`, #265).
+- A small thing behind the camera catches clicks (`onScreen` in `pick.ts`): seen in the islands mock, 10d fixes it.
 - Tight budgets: 3D scene 187550 of 188545 (up to 190000 is agreed, ask before going past it), helm 10543 of 11000, startup
   109376 of 110628 (island 39062 of 40048), bay 8595 of 8963; at home 75,000 triangles of
   80,000 and 131 draw calls of 140, game 3753 of 4022.
