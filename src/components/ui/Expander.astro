@@ -14,8 +14,9 @@ const { summary, class: className } = Astro.props;
 
 <details class:list={['expander group', className]}>
   <summary
+    data-cursor="open"
     class:list={[
-      'inline-flex cursor-pointer list-none items-center gap-2 rounded-md font-mono text-sm text-accent-soft',
+      'inline-flex list-none items-center gap-2 rounded-md font-mono text-sm text-accent-soft',
       'hover:text-text [&::-webkit-details-marker]:hidden print:hidden',
       target,
       focusRing,

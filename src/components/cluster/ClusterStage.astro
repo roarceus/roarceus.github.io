@@ -2,7 +2,6 @@
 // The cluster stage (design doc §4.6): a fixed slot that holds the SVG map (stage-4 Task 4) and later the
 // WebGL scene (data-renderer), so swapping the renderer never moves the layout. Built from content only.
 // Scene colors (--scene-*) are allowed here (ADR 0002).
-import './scene3d/cursors.css';
 
 import ClusterMap from '@/components/cluster/ClusterMap.astro';
 import { button } from '@/components/ui/recipes';
@@ -61,6 +60,7 @@ const cellPaint = Object.fromEntries(
       type="button"
       data-map-filter
       data-clear-filter
+      data-cursor="shut"
       hidden
       class:list={[button('secondary'), 'pointer-events-auto bg-surface-1 font-mono']}
     >
@@ -71,6 +71,7 @@ const cellPaint = Object.fromEntries(
     <button
       type="button"
       data-leave-pod
+      data-cursor="astern"
       hidden
       class:list={[button('secondary'), 'pointer-events-auto bg-surface-1 font-mono']}
     >
@@ -112,7 +113,7 @@ const cellPaint = Object.fromEntries(
         class="pointer-events-auto absolute top-16 left-3 desk:top-[calc(var(--header,7rem)+0.5rem)] flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-border bg-surface-1 px-3 py-2 font-mono text-sm text-text"
       >
         <p data-scene-notice-text></p>
-        <button type="button" data-scene-retry class={button('secondary')}>
+        <button type="button" data-scene-retry data-cursor="ring" class={button('secondary')}>
           Try 3D again
         </button>
       </div>

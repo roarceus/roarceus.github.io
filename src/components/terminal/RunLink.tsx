@@ -1,6 +1,7 @@
 import { plainHref } from '@/lib/commands/fallback';
 import { runCommand } from '@/lib/state/run';
 import type { RunSource } from '@/lib/state/terminal';
+import { cursorForRun } from '@/lib/utils/cursor';
 
 import type { MouseEvent, ReactNode } from 'react';
 
@@ -41,7 +42,13 @@ export function RunLink({ run, base, source, className = 'link', leave = false, 
     });
   };
   return (
-    <a href={plainHref(run, base)} className={className} title={title} onClick={onClick}>
+    <a
+      href={plainHref(run, base)}
+      className={className}
+      title={title}
+      data-cursor={cursorForRun(run)}
+      onClick={onClick}
+    >
       {children}
     </a>
   );

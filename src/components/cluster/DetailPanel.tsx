@@ -69,7 +69,7 @@ const listTitle = 'font-sans text-panel-title font-semibold text-balance text-te
 const rowLink = `link inline-flex min-h-11 items-center text-left desk:min-h-6 ${focusRing}`;
 const rowClass = 'flex items-baseline justify-between gap-2.5 font-mono text-panel';
 // The concept's pager button: 12px, 32px drawn, a 44px hit area (`::after` 7px out, past the 1px border).
-const pagerButton = `relative inline-flex min-h-8 cursor-pointer items-center justify-center whitespace-nowrap rounded-md border border-border-strong px-2.5 py-1 font-mono text-panel text-text hover:border-accent-soft hover:text-accent-soft after:absolute after:inset-x-0 after:-inset-y-1.75 after:content-[''] ${focusRing}`;
+const pagerButton = `relative inline-flex min-h-8 items-center justify-center whitespace-nowrap rounded-md border border-border-strong px-2.5 py-1 font-mono text-panel text-text hover:border-accent-soft hover:text-accent-soft after:absolute after:inset-x-0 after:-inset-y-1.75 after:content-[''] ${focusRing}`;
 
 // `Show details` and `Hide`, over the scene and on the card.
 const foldButton = `${button('secondary', 'concept')} bg-(--card) phone:hidden print:hidden`;
@@ -624,11 +624,11 @@ export function DetailPanel({ initial, base }: Props) {
   useWindowFocus(panelRef, { phone: hydrated && !desk, open: windowOpen, runId: lastRun?.id });
   const paging = pager.pages > 1 && (
     <>
-      <button type="button" onClick={pager.previous} className={pagerButton}>
+      <button type="button" data-cursor="astern" onClick={pager.previous} className={pagerButton}>
         Previous
       </button>
       <p className="whitespace-nowrap tabular-nums">{`${String(pager.page + 1)} / ${String(pager.pages)}`}</p>
-      <button type="button" onClick={pager.next} className={pagerButton}>
+      <button type="button" data-cursor="ahead" onClick={pager.next} className={pagerButton}>
         Next
       </button>
     </>
@@ -668,7 +668,7 @@ export function DetailPanel({ initial, base }: Props) {
       {!desk && (
         <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 font-mono text-panel text-text-muted print:hidden desk:hidden">
           {paging}
-          <button type="button" onClick={hideDetails} className={`${pagerButton} ml-auto`}>
+          <button type="button" data-cursor="shut" onClick={hideDetails} className={`${pagerButton} ml-auto`}>
             Close
           </button>
         </div>
@@ -678,6 +678,7 @@ export function DetailPanel({ initial, base }: Props) {
           <button
             ref={hideRef}
             type="button"
+            data-cursor="shut"
             aria-expanded={windowOpen}
             aria-controls={panelId}
             onClick={hideDetails}
@@ -761,6 +762,7 @@ export function DetailPanel({ initial, base }: Props) {
           ref={showRef}
           type="button"
           data-show-details
+          data-cursor="open"
           hidden={windowOpen}
           aria-expanded={windowOpen}
           aria-controls={panelId}

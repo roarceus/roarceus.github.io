@@ -731,15 +731,15 @@ on the ship, whose four door locks open as real loading steps finish, then the d
   late. Such tests now start after the arrival (`arrivedBefore`).
 - Also fixed: on wide screens the header's second line covered `Try 3D again` in the 3D notice, on `main` too.
 
-### Between Tasks 10 and 11: a cursor for every control (#338)
+### With Task 10: a cursor for every control (#338)
 
-**Status:** designed and approved 2026-12-22, starts once Task 10 merges, in its own PR. The acceptance criteria and test
+**Status:** designed, approved, and built 2026-12-22 in Task 10's PR. The acceptance criteria and test
 approach are in the issue.
 
 - [x] **Step 1: designs:** [`harbor-cursors.html`](../concepts/harbor-cursors.html), all 20 as drawn.
-- [ ] **Step 2: failing tests,** then one list of what each control does and its cursor.
-- [ ] **Step 3: failing tests,** then every page, with text, disabled, and waiting states.
-- [ ] **Step 4:** e2e, screenshots, budgets, SPEC, `pnpm check`, and the PR.
+- [x] **Step 2: failing tests,** then one list of what each control does and its cursor (`lib/utils/cursor.ts`).
+- [x] **Step 3: failing tests,** then every page, with text, disabled, and waiting states.
+- [x] **Step 4:** e2e, budgets, SPEC, and `pnpm check`.
 
 **Decided (2026-12-22):** no browser cursors anywhere on the site, each one shows what the control does, and they
 replace the rule of #333 that buttons, links, and text keep the normal ones. More contrast and forced colors still do.

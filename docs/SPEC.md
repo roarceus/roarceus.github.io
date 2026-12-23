@@ -370,10 +370,12 @@ view in the panel, and a real command.
   no gliding camera: the view cuts to the bow's direction instead of turning, and the searchlight is there at once. Nothing needs it: every island is still a click or a command away. Not on the flat map or in a pod.
 - **The beam (#332):** the lighthouse shines both ways, narrow at the lamp and wider and softer outward, a little down.
   It turns clockwise from above, as lighthouses usually do. It lights the water, islands, containers, and ship as it passes, and stands still with reduced or paused motion.
-- **Cursors (#333):** over the 3D harbor the mouse is a navy arrow with an orange edge, a crane hook over what a click
+- **Cursors (#333, #338):** no browser cursor shows on any page, and each of ours says what the thing under it does. Over the 3D harbor the mouse is a navy arrow with an orange edge, a crane hook over what a click
   picks, a captain's cap over the ship, a loop of rope while dragging, and a spyglass while looking around at the helm.
-  Each falls back on a normal cursor. They work inside a pod too (#311). The normal ones stay on buttons, links, text, the
-  flat map, and for anyone who asks for more contrast or forced colors.
+  Each falls back on a normal cursor. They work inside a pod too (#311). Every link, button, and field has one:
+  opened doors for stepping inside, a storm for breaking something, a life ring for repairs, an anchor for stopping or
+  docking, a bottle for writing to me, a chart for the resume, a ship sailing away for another site, an hourglass for
+  waiting ([all 20](concepts/harbor-cursors.html)). The normal ones stay for anyone who asks for more contrast or forced colors. Nothing loads without a mouse.
 - **Pods** = projects, drawn as containers in their status color, scheduled on the node where they were built. Pod
   status mirrors project status. Each live island has a crane that carries them in and out; a failing one smokes.
   Only planned projects (none today) and replicas a full node can't hold have no node: they wait as Pending pods ("unscheduled"), a replica on

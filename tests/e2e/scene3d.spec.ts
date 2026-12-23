@@ -1641,9 +1641,9 @@ test.describe('3D scene loader @dashboard', () => {
 
   test.describe('harbor cursors (#333)', () => {
     /** The drawing that shows, or the normal cursor. */
-    const cursorOf = (page: Page) =>
-      page.locator('[data-scene3d] canvas').evaluate((canvas) => {
-        const { cursor } = getComputedStyle(canvas);
+    const cursorOf = (page: Page, of = page.locator('[data-scene3d] canvas')) =>
+      of.evaluate((element) => {
+        const { cursor } = getComputedStyle(element);
         return /\/(\w+)\.[^/]*\.svg/.exec(cursor)?.[1] ?? cursor;
       });
     /** Open water, at least 40px from anything a click picks or a button. */
@@ -1704,9 +1704,16 @@ test.describe('3D scene loader @dashboard', () => {
       await drawing();
       await page.mouse.up();
       await expect.poll(() => cursorOf(page)).not.toBe('rope');
-      // The buttons over the harbor keep theirs.
-      const helm = page.getByRole('button', { name: 'Take the helm' });
-      expect(await helm.evaluate((button) => getComputedStyle(button).cursor)).toBe('pointer');
+      // The buttons over the harbor say what they do (#338).
+      const button = (name: string) => page.getByRole('button', { name, exact: true });
+      expect(await cursorOf(page, button('Take the helm'))).toBe('cap');
+      await button('Take the helm').click();
+      expect(await cursorOf(page, button('Leave the helm'))).toBe('anchor');
+      expect(await cursorOf(page, page.getByRole('button', { name: 'Boost' }))).toBe('steam');
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      expect(await cursorOf(page, button('Pause motion'))).toBe('anchor');
+      await button('Pause motion').click();
+      expect(await cursorOf(page, button('Resume motion'))).toBe('steam');
     });
 
     test('shows the spyglass while looking around at the helm', async ({ page }) => {

@@ -73,7 +73,7 @@
   `onBeforeCompile` out: copy it, the same function, or three.js makes another program. A selected part's program is
   the hidden `primer`'s (`build.ts`), which is compiled before the scene shows: a change to either one's material can stall
   the first click. `haze.ts` is the air in both beams.
-- **Cursors (#333):** `pick.ts` sets `data-cursor` on the canvas and `cursors.css` draws it. OrbitControls sets
+- **Cursors (#333, #338):** `pick.ts` sets `data-cursor` on the canvas and `styles/cursors.css` draws it. OrbitControls sets
   `style.cursor` when it lets go of the canvas, which beats any stylesheet: clear it after making new controls.
 - **Soft lights:** take their material from `shining` in `geometry.ts`, and per-instance fades from `fading`.
 - **Containers (#308):** one shape in grays times a material per phase. The focus outline is a child of the mesh, hidden

@@ -1433,6 +1433,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             {(paused || !reduced) && (
               <button
                 type="button"
+                data-cursor={paused ? 'steam' : 'anchor'}
                 onClick={() => {
                   $motionPaused.set(!paused);
                 }}
@@ -1476,6 +1477,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             <button
               type="button"
               data-step-inside
+              data-cursor="doors"
               onClick={(event) => {
                 // A click with no pointer: the keyboard's.
                 focusRoomRef.current = event.detail === 0;
