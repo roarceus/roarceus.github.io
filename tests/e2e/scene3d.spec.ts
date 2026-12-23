@@ -1067,6 +1067,8 @@ test.describe('3D scene loader @dashboard', () => {
     test(`pauses and resumes motion from the keyboard at ${String(viewport.width)} (WCAG 2.2.2, #264)`, async ({
       page,
     }) => {
+      // Two beats and the quiet between them take 20 s on any computer.
+      test.setTimeout(LONG_MS);
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       const stage = await drawn(page, viewport);
       const pause = stage.getByRole('button', { name: 'Pause motion' });
