@@ -6,6 +6,7 @@ import {
   unfold,
 } from '../support/checks';
 import { expect, test } from '../support/fixtures';
+import { drawnUntil, LONG_MS, still } from '../support/scene';
 
 import type { Page } from '@playwright/test';
 
@@ -683,48 +684,11 @@ test.describe('3D scene loader @dashboard', () => {
     await arrived(page);
     return (await cameraOf(page)).distance;
   };
-  /** Heartbeats fly about half the time: checked often, or every check could land on one. */
-  /** Longer than two heartbeats, one every 6.5 s. */
+  /** Checked often, for longer than two heartbeats take (one every 6.5 s), or every check could land on one. */
   const OFTEN = { intervals: [50], timeout: 15_000 };
-  /**
-   * Waits for a step that takes a number of drawn frames, not seconds: `room` to be the pod we're inside, or, with
-   * none, nothing to move. It gives up after `ms`, or `frames` where those take longer: a slow CI runner draws three
-   * a second (#308, #335).
-   */
-  const drawnUntil = async (
-    page: Page,
-    what: string,
-    limit: { ms: number; frames: number; room?: string },
-  ) => {
-    // All in one call: each call to a busy page waits for a frame of its own.
-    const done = await page.evaluate(
-      ({ ms, frames, room }) =>
-        new Promise<boolean>((resolve) => {
-          const drawn = () => window.__scene3d?.frames?.().drawn ?? 0;
-          const from = { frame: drawn(), time: performance.now() };
-          const look = () => {
-            const scene = window.__scene3d;
-            if (room === undefined ? !scene?.moving?.() : scene?.room?.() === room) resolve(true);
-            else if (performance.now() - from.time > ms && drawn() - from.frame > frames) resolve(false);
-            // Heartbeats fly about half the time: looked at often, or every look could land on one.
-            else setTimeout(look, 50);
-          };
-          look();
-        }),
-      limit,
-    );
-    expect(done, what).toBe(true);
-  };
-  /** Waits until nothing moves, between two heartbeats. The boot and a trip take up to 30 frames, a drag's end 100. */
-  const still = (page: Page) => drawnUntil(page, 'coming to rest', { ms: 10_000, frames: 150 });
   /** Waits until the scene is inside `slug`: from a page still booting that takes 13 to 22 frames on any computer. */
   const inRoom = (page: Page, slug: string) =>
     drawnUntil(page, `stepping into ${slug}`, { ms: 5000, frames: 40, room: slug });
-  /**
-   * For the tests with motion that take up to 150 drawn frames from the boot on, the ship's, the helm's, and the pod
-   * room's among them: a slow runner draws three a second (#335). Each wait inside a test keeps its own, shorter limit.
-   */
-  const LONG_MS = 90_000;
   /** Goes home by keyboard at any size: on a phone the first Esc closes the details, which keeps the selection. */
   const escapeHome = async (page: Page) => {
     await page.keyboard.press('Escape');

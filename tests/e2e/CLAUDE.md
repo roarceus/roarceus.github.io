@@ -98,7 +98,8 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
 - A pager's page count comes a moment after its view: no count yet isn't "one page" (`toLastPage`).
 - A selection cuts or glides the camera, then the opening card slides the picture: read `screen()` again each try.
 - A step that takes a number of frames isn't timed in seconds: a slow runner draws three a second (#308, #335). Wait
-  with `inRoom` (13 to 22 frames) and `still` (the boot and a trip up to 30, a drag's end 100), which count them. Don't
+  with `inRoom` (13 to 22 frames) and `still` (`tests/support/scene.ts`; the boot and a trip up to 30, a drag's end
+  100), which count them, and poll the scene with `FRAMED`. Don't
   skip the boot to save time there: its first frames are what makes a slow scene draw fewer pixels, and without them
   stepping inside took up to 11 s.
 - Every call to a page this slow waits for a frame of its own, each `steps` of a mouse move and each key press too: do
