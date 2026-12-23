@@ -79,3 +79,26 @@ export const landed = (page: Page) =>
  */
 export const inTheBay = (page: Page) =>
   expect.poll(() => page.evaluate(() => window.__scene3d?.bay?.() !== undefined), FRAMED).toBe(true);
+
+/**
+ * From here on the page's time moves at most a tenth of a second at once. Motion is timed in seconds, so where one frame
+ * takes longer than a whole glide (900 ms), the camera jumps from its first frame to its last, and a test that acts
+ * halfway never gets a halfway (#339).
+ */
+export const steadyTime = (page: Page) =>
+  page.evaluate(() => {
+    const real = performance.now.bind(performance);
+    const frame = window.requestAnimationFrame.bind(window);
+    let [time, last] = [real(), real()];
+    const now = () => {
+      const at = real();
+      time += Math.min(100, at - last);
+      last = at;
+      return time;
+    };
+    performance.now = now;
+    window.requestAnimationFrame = (draw) =>
+      frame(() => {
+        draw(now());
+      });
+  });
