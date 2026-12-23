@@ -35,6 +35,7 @@ const TONES: Record<LabelItem['tone'], string> = {
   certificate: 'border-(--scene-tag-gold) text-tag text-gold',
   achievement: 'border-(--scene-tag-gold) text-tag text-gold',
   you: 'border-transparent text-label text-accent-soft [text-shadow:0_0_5px_var(--bg),0_0_3px_var(--bg)]',
+  group: 'border-accent text-panel text-accent-soft',
   cfg: 'border-(--scene-tag-cfg) text-label text-cfg',
   sec: 'border-(--scene-tag-sec) text-label text-sec',
   svc: 'border-border-strong text-label text-(--scene-packet)',

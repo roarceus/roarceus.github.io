@@ -24,8 +24,12 @@ const HOME = {
 };
 /** The lighthouse island, which is all in the picture: its shore, and its top. */
 const WHOLE = { radius: LIGHTHOUSE.shore, top: PART_FOOT + PARTS['kube-apiserver'].height + 1 };
+/** How far the line around an island's kind is from its middle, past its shore (`groups.ts`). */
+const lineOut = (radius: number) => radius * 1.48 + 7;
 /** The furthest the camera goes: across the water, short of the shore, and from its target. */
-const OUT = { across: 190, most: 300 };
+const OUT = { across: 190, most: 520 };
+/** From this far out the picture starts to slide to the harbor's middle, and here it's all the way there. */
+const OVERVIEW = { from: 170, to: 290 };
 
 /** The lens for a box of `aspect`: past the far side of the sky, from as far out as the camera goes. */
 export function setLens(camera: PerspectiveCamera, aspect: number, arrangement: Arrangement = 'wide'): void {
@@ -121,6 +125,46 @@ export function shiftView(
 /** How far out the camera goes from an angle: all the way from above, and short of the shore from low down. */
 export const farthest = (polar: number): number =>
   Math.min(OUT.most, OUT.across / Math.max(0.1, Math.sin(polar)));
+
+/**
+ * How far the picture slides, in pixels, so that from far out the whole harbor is in the middle of what the header and
+ * the cards leave free: the past islands are far on one side of the lighthouse, which the camera turns around (#343).
+ */
+export function overviewSlide(
+  camera: PerspectiveCamera,
+  distance: number,
+  islands: readonly { position: Vec3; radius: number }[],
+  box: Box,
+): { x: number; y: number } {
+  const share = Math.min(1, (distance - OVERVIEW.from) / (OVERVIEW.to - OVERVIEW.from));
+  if (share <= 0) return { x: 0, y: 0 };
+  const eye = new PerspectiveCamera(camera.fov, box.width / box.height, camera.near, camera.far);
+  eye.position.copy(camera.position);
+  eye.quaternion.copy(camera.quaternion);
+  eye.updateMatrixWorld();
+  const seen = new Vector3();
+  let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const { position, radius } of islands)
+    for (let i = 0; i < 8; i++) {
+      const angle = (i * Math.PI) / 4;
+      seen
+        .set(
+          position[0] + Math.sin(angle) * lineOut(radius),
+          0,
+          position[2] + Math.cos(angle) * lineOut(radius),
+        )
+        .project(eye);
+      const [x, y] = [(seen.x * box.width) / 2, (-seen.y * box.height) / 2];
+      [left, right, top, bottom] = [
+        Math.min(left, x),
+        Math.max(right, x),
+        Math.min(top, y),
+        Math.max(bottom, y),
+      ];
+    }
+  // From the middle of the picture, which is already in the middle of what's free.
+  return { x: (-share * (left + right)) / 2, y: (-share * (top + bottom)) / 2 };
+}
 
 /** OrbitControls' limits: around the harbor, or in a pod's room, which is seen from `room` away and smaller. */
 export function cameraLimits(room?: number) {

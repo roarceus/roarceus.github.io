@@ -12,6 +12,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { cloneSlots, stacks, waitingOn, type ClonePlaces } from '@/lib/scene/clones';
+import type { GroupLine } from '@/lib/scene/groups';
 import { cardInsets, freeArea } from '@/lib/scene/insets';
 import type { LabelItem } from '@/lib/scene/labels';
 import { labelItems, labelSpots, partsShown } from '@/lib/scene/labels';
@@ -49,6 +50,7 @@ import {
   helmRise,
   homeView,
   islandAngle,
+  overviewSlide,
   roomViews,
   setLens,
   shiftView,
@@ -78,11 +80,14 @@ import { sceneScreen, watchScreen } from './screen';
 import type { BayScene } from './bay';
 import type { Flight } from './flight';
 import type { Helm } from './helm';
+import type { Landmarks } from './landmarks';
 import type * as Interior from './room';
 import type { Room } from './room';
 import type { SceneFit, SceneProps } from './types';
 
 /** The concept's fog, in home view distances: the far water fades out. */
+/** The lines around the kinds of islands show from this height, all of them this much higher; their tags from `tags`. */
+const GROUPS = { from: 70, over: 45, tags: 90 };
 const FOG = { near: 1.15, far: 2.9, least: 104 };
 /** OrbitControls' damping: a drag settles instead of stopping dead. */
 const DAMPING = 0.08;
@@ -165,6 +170,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
   const [scene, setScene] = useState<{ layout: SceneLayout; phone: boolean }>();
   /** Inside a pod (#191): the room's labels, in place of the cluster's. */
   const [roomLabels, setRoomLabels] = useState<LabelItem[]>();
+  /** The kinds of islands, whose tags show from above, once their lines are drawn (#343). */
+  const [groups, setGroups] = useState<readonly GroupLine[]>([]);
   const focusRef = useRef<(key: string | undefined) => void>(undefined);
   const invalidateRef = useRef<() => void>(undefined);
   const labelsRef = useRef<LabelsHandle>(null);
@@ -205,12 +212,13 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             phone: scene.phone,
             parts: partsShown(selection),
             you: selection === undefined && !filtered,
+            groups,
           }).map((item) => {
             const phase = game.pods[item.key.slice(4)]?.phase;
             return item.phase !== undefined && phase !== undefined ? { ...item, phase } : item;
           })
         : [],
-    [scene, game, selection, filtered],
+    [scene, game, selection, filtered, groups],
   );
   const labels = roomLabels ?? clusterLabels;
   const onLabelsLayout = useCallback(() => invalidateRef.current?.(), []);
@@ -327,6 +335,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         lifting: readonly string[],
       ): Vec3[] | undefined => {
         if (roomSpots) return roomSpots.get(key);
+        if (key.startsWith('group:'))
+          return camera.position.y > GROUPS.tags
+            ? landmarks?.groups.lines.find((line) => line.key === key)?.spots
+            : undefined;
         if (key === 'you') {
           const [x, y, z] = objects.ship.at();
           return [[x, y + OVER_SHIP, z]];
@@ -433,6 +445,36 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       /** The land around the harbor (#339). */
       let bay: BayScene | undefined;
       let bayLoads: Promise<BayScene | undefined> | undefined;
+      /** What each island was, and the lines around the kinds (#343). */
+      let landmarks: Landmarks | undefined;
+      const loadLandmarks = async () => {
+        try {
+          // Its shaders after the bay's, so the page can breathe.
+          const [{ raiseLandmarks }] = await Promise.all([import('./landmarks'), loadBay()]);
+          const raised = await raiseLandmarks({
+            layout,
+            nodes: data.nodes,
+            objects,
+            renderer,
+            camera,
+            canvas,
+            shadows: tier === 'high',
+          });
+          if (!live) {
+            raised.dispose();
+            return;
+          }
+          landmarks = raised;
+          raised.show();
+          setGroups(raised.groups.lines);
+          shadowsDue = true;
+          clock.add({ duration: BAY_MS, apply: raised.fade });
+          reach();
+          loop.invalidate();
+        } catch {
+          // Offline, or after a deploy: the islands stay plain.
+        }
+      };
       const shipAt = () => ({ at: objects.ship.at(), heading: objects.ship.heading() });
       /** Loads the bay, once; without it (offline, or after a deploy) the harbor ends where it did. */
       const loadBay = () =>
@@ -457,12 +499,14 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           idleFrame = undefined;
           objects.ambient(0);
           bay?.step(0, shipAt(), controls.target.toArray());
+          landmarks?.step(0);
           return false;
         }
         const dt = idleFrame === undefined ? 0 : Math.min(IDLE_STEP, (now - idleFrame) / 1000);
         idleFrame = now;
         objects.ambient(dt);
         bay?.step(dt, shipAt(), controls.target.toArray());
+        landmarks?.step(dt);
         return true;
       };
       // Paused until the shaders are compiled, so the first frame (which hides the map) never holds up the page.
@@ -525,7 +569,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           ready = true;
           drawn = { ...renderer.info.memory };
           onReady();
-          void loadBay();
+          void loadLandmarks();
         }
         if (!turning) roomFrame = undefined;
         motion =
@@ -655,7 +699,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       let aimed = shift;
       let cancelShift: (() => void) | undefined;
       const applyShift = () => {
-        shiftView(camera, shift, size());
+        const box = size();
+        const out = room ? 0 : camera.position.distanceTo(controls.target);
+        const slide = overviewSlide(camera, out, layout.nodes, box);
+        shiftView(camera, { cx: shift.cx + slide.x, cy: shift.cy + slide.y }, box);
       };
       /** Reads the cards again and slides the picture to the middle of what they leave free. */
       const aim = (ms = SLIDE_MS) => {
@@ -694,6 +741,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           fog.far = FOG.far * from;
         }
         if (!helm) controls.maxDistance = farthest(controls.getPolarAngle());
+        landmarks?.groups.show(Math.min(1, Math.max(0, (camera.position.y - GROUPS.from) / GROUPS.over)));
+        if (!flight) applyShift();
       };
       controls.addEventListener('change', reach);
       /** The lens and the limits, for the box and where the camera is. */
@@ -1313,6 +1362,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         hook.ship = objects.ship.at;
         hook.steering = () => helm !== undefined;
         hook.bay = () => (clock.active() ? undefined : bay?.plan);
+        hook.landmarks = () => landmarks !== undefined && !clock.active();
         hook.heading = objects.ship.heading;
         hook.mooring = () => {
           const [pier, box] = [pierPoint(), canvas.getBoundingClientRect()];
@@ -1393,6 +1443,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         link.stop();
         bay?.dispose();
         bay = undefined;
+        landmarks?.dispose();
+        landmarks = undefined;
+        setGroups([]);
         objects.dispose();
         if (hook) {
           delete hook.state;

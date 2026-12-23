@@ -161,7 +161,7 @@ describe('islandKit', () => {
     expect(points(build(past()).group)).toEqual([]);
   });
 
-  it('outlines the yard only while asked to', () => {
+  it('outlines the island only while asked to', () => {
     const { outline, group } = build();
     expect(outline.visible).toBe(false);
     expect(outline.parent).toBe(group);
@@ -176,7 +176,24 @@ describe('islandKit', () => {
     expect(build(node(), false).body.castShadow).toBe(false);
     const { kit, body } = build();
     expect(kit.island(node(), 2).body.material).toBe(body.material);
-    expect(kit.island(node(), 2).outline.geometry).toBe(kit.island(node(), 3).outline.geometry);
+    expect(kit.island(node(), 2).outline.material).toBe(kit.island(node(), 3).outline.material);
+  });
+
+  it('outlines an island along the edge of its own grass (#343)', () => {
+    for (const seed of [0, 1.7, 5.1]) {
+      const { outline } = build().kit.island(node(), seed);
+      outline.updateMatrixWorld(true);
+      const at = outline.geometry.getAttribute('position');
+      const own = new Vector3();
+      const radius = node().radius;
+      for (let i = 0; i < at.count; i++) {
+        own.fromBufferAttribute(at, i).applyMatrix4(outline.matrixWorld);
+        const angle = Math.atan2(own.x, own.z);
+        const edge =
+          radius * 1.08 * (1 + 0.055 * Math.sin(angle * 3 + seed) + 0.035 * Math.sin(angle * 7 + seed * 2));
+        expect(Math.abs(Math.hypot(own.x, own.z) - edge)).toBeLessThan(0.3);
+      }
+    }
   });
 
   it('builds a barge whose deck is where the waiting pods stand', () => {

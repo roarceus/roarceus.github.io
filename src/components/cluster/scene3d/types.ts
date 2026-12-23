@@ -98,6 +98,8 @@ declare global {
       ship?: () => readonly [number, number, number];
       /** Where things are in the bay around the harbor, once all of it shows (#339). */
       bay?: () => Bay | undefined;
+      /** Whether all of the landmarks shows (#343). */
+      landmarks?: () => boolean;
       /** Whether the visitor steers it (#329). */
       steering?: () => boolean;
       /** Where the ship's bow points (`sail.ts`), and where on the page the pier is that `Dock` stands over. */

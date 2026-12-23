@@ -65,6 +65,14 @@ describe('labelItems', () => {
     }
   });
 
+  it('puts the tags of the kinds first, since they only show from above (#343)', () => {
+    const items = labelItems(layout, { groups: [{ key: 'group:work', text: 'role=work  3 nodes' }] });
+    const [first] = [...items]
+      .filter(({ rank }) => rank !== undefined)
+      .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
+    expect(first).toMatchObject({ key: 'group:work', text: 'role=work  3 nodes', tone: 'group' });
+  });
+
   it('leaves SchedulingDisabled off on phones, which have no room for it', () => {
     const past = labelItems(layout, { phone: true }).find((one) => one.key === 'node:mumbai');
     expect(past).toMatchObject({ text: 'mumbai', tone: 'cordoned' });

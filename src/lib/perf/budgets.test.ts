@@ -133,6 +133,7 @@ describe('checkBudgets', () => {
     helmBytes: 3000,
     arrivalBytes: 3200,
     bayBytes: 7000,
+    landmarkBytes: 7000,
     gameBytes: 880,
     pages: { 'index.html': 1000, 'plain/index.html': 500 },
   };
@@ -146,6 +147,7 @@ describe('checkBudgets', () => {
       helmBytes: 3000,
       arrivalBytes: 3200,
       bayBytes: 7000,
+      landmarkBytes: 7000,
       gameBytes: 880,
       pages: { 'index.html': 1000, 'plain/index.html': 0 },
     };
@@ -161,6 +163,7 @@ describe('checkBudgets', () => {
       helmBytes: 3001,
       arrivalBytes: 3201,
       bayBytes: 7001,
+      landmarkBytes: 7001,
       gameBytes: 881,
       pages: { 'index.html': 1200, 'plain/index.html': 500 },
     };
@@ -172,6 +175,7 @@ describe('checkBudgets', () => {
       'helm chunk is 3001 bytes gzipped, over the 3000 budget',
       'arrival chunk is 3201 bytes gzipped, over the 3200 budget',
       'bay chunk is 7001 bytes gzipped, over the 7000 budget',
+      'landmarks chunk is 7001 bytes gzipped, over the 7000 budget',
       'game chunk is 881 bytes gzipped, over the 880 budget',
       'index.html scripts are 1200 bytes gzipped, over the 1000 budget',
     ]);
@@ -186,6 +190,7 @@ describe('checkBudgets', () => {
       helmBytes: 0,
       arrivalBytes: 0,
       bayBytes: 0,
+      landmarkBytes: 0,
       gameBytes: 0,
       pages: { 'index.html': 0, 'plain/index.html': 0 },
     };
@@ -195,6 +200,7 @@ describe('checkBudgets', () => {
       'the helm chunk was not found in the dashboard build',
       'the arrival chunk was not found in the dashboard build',
       'the bay chunk was not found in the dashboard build',
+      'the landmarks chunk was not found in the dashboard build',
       'the game chunk was not found in the dashboard build',
     ]);
   });
@@ -208,6 +214,7 @@ describe('checkBudgets', () => {
       helmBytes: 1,
       arrivalBytes: 1,
       bayBytes: 1,
+      landmarkBytes: 1,
       gameBytes: 1,
       pages: { 'index.html': 0, 'plain/index.html': 0, 'new.html': 5 },
     };

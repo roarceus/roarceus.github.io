@@ -1,6 +1,7 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
+import { groupLines } from '@/lib/scene/groups';
 import { freeArea, type Box, type Insets } from '@/lib/scene/insets';
 import { sceneLayout, type Arrangement, type Vec3 } from '@/lib/scene/layout';
 import { SUNSET } from '@/lib/scene/places';
@@ -12,6 +13,7 @@ import {
   focusView,
   homeView,
   islandAngle,
+  overviewSlide,
   roomViews,
   setLens,
   shiftView,
@@ -137,8 +139,8 @@ describe('cameraLimits', () => {
   it('goes out until the whole harbor fits from above, and stops before the shore from low down (#343)', () => {
     expect(cameraLimits()).toEqual({ minDistance: 10, maxDistance: 190, maxPolarAngle: 1.42 });
     // Straight down, halfway, and level with the water.
-    expect(farthest(0)).toBe(300);
-    expect(farthest(0.5)).toBe(300);
+    expect(farthest(0)).toBe(520);
+    expect(farthest(0.35)).toBe(520);
     expect(farthest(Math.PI / 2)).toBeCloseTo(190);
     // How far to the side it can be is the same from anywhere, but for the cap.
     for (const polar of [0.8, 1, 1.42]) expect(farthest(polar) * Math.sin(polar)).toBeCloseTo(190);
@@ -274,5 +276,54 @@ describe('setLens', () => {
     expect(camera.fov).toBe(54);
     setLens(camera, 1.6);
     expect(camera.fov).toBe(42);
+  });
+});
+
+describe('overviewSlide (#343)', () => {
+  const HEADER = 112;
+  const look = (box: Box, insets: Insets, arrangement: Arrangement, polar: number) => {
+    const { target } = homeView(LIGHTHOUSE, NEWEST, box, insets, arrangement);
+    const camera = new PerspectiveCamera();
+    setLens(camera, box.width / box.height, arrangement);
+    const distance = farthest(polar);
+    const angle = SUNSET + 0.07;
+    const across = distance * Math.sin(polar);
+    camera.position
+      .set(-Math.sin(angle) * across, distance * Math.cos(polar), Math.cos(angle) * across)
+      .add(target);
+    camera.lookAt(target);
+    const { x, y } = overviewSlide(camera, distance, LAYOUT.nodes, box);
+    const free = freeArea(box, insets);
+    shiftView(camera, { cx: free.cx + x, cy: free.cy + y }, box);
+    camera.updateMatrixWorld();
+    return camera;
+  };
+
+  it.each([
+    ['1280x800', { width: 1280, height: 800 }, { ...NONE, top: HEADER, bottom: 132 }, 'wide'],
+    ['1920x1080', { width: 1920, height: 1080 }, { ...NONE, top: HEADER, bottom: 132 }, 'wide'],
+    // The header is over the scene's box there, not in it.
+    ['375x812', { width: 375, height: 600 }, NONE, 'upright'],
+  ] as [string, Box, Insets, Arrangement][])(
+    'shows every island and the lines around the kinds between the header and the cards from far above, at %s',
+    (_, box, insets, arrangement) => {
+      for (const polar of [0.02, 0.2, 0.4]) {
+        const camera = look(box, insets, arrangement, polar);
+        // The dashed lines around the kinds go around all of them.
+        for (const [px, pz] of groupLines(LAYOUT, SNAPSHOT.nodes).flatMap(({ edge }) => edge)) {
+          const seen = new Vector3(px, 0, pz).project(camera);
+          const [x, y] = [((seen.x + 1) / 2) * box.width, ((1 - seen.y) / 2) * box.height];
+          expect(x).toBeGreaterThan(0);
+          expect(x).toBeLessThan(box.width);
+          expect(y).toBeGreaterThan(insets.top);
+          expect(y).toBeLessThan(box.height - insets.bottom);
+        }
+      }
+    },
+  );
+
+  it('leaves the picture alone near the harbor, where the lighthouse is the middle', () => {
+    const camera = new PerspectiveCamera();
+    expect(overviewSlide(camera, 170, LAYOUT.nodes, { width: 1280, height: 800 })).toEqual({ x: 0, y: 0 });
   });
 });

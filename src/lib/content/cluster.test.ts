@@ -120,6 +120,7 @@ describe('clusterNodes', () => {
       name: 'personal',
       label: 'Personal projects',
       role: 'personal',
+      landmark: 'workshop',
       cordoned: false,
       pods: [
         { slug: 'roarceus-github-io', name: 'This portfolio', phase: 'Running' },
@@ -206,6 +207,27 @@ describe('clusterNodes', () => {
         .filter((node) => !node.cordoned)
         .map((node) => node.name),
     ).toEqual(['northeastern', 'mastercontrol', 'capgemini', 'sparks-foundation', 'personal']);
+  });
+
+  it('has the landmark its newest entry with one picks, and a workshop on the personal node (#343)', () => {
+    const picked = [
+      ...EXPERIENCE.map((entry) =>
+        entry.data.node === 'capgemini'
+          ? { ...entry, data: { ...entry.data, landmark: 'lab' as const } }
+          : entry,
+      ),
+    ];
+    const school = EDUCATION.map((entry) =>
+      entry.data.node === 'northeastern'
+        ? { ...entry, data: { ...entry.data, landmark: 'campus' as const } }
+        : entry,
+    );
+    const landmarks = Object.fromEntries(
+      clusterNodes(picked, school, PROJECTS).map(({ name, landmark }) => [name, landmark]),
+    );
+    expect(landmarks).toMatchObject({ capgemini: 'lab', northeastern: 'campus', personal: 'workshop' });
+    // None picked: the scene draws a harbor office.
+    expect(landmarks.mastercontrol).toBeUndefined();
   });
 
   it('puts an ongoing role first', () => {

@@ -1,3 +1,4 @@
+import type { GroupLine } from './groups';
 import type { SceneLayout, Vec3 } from './layout';
 
 /**
@@ -19,6 +20,8 @@ export interface LabelItem {
     | 'achievement'
     // The visitor's ship (#310).
     | 'you'
+    // From above, the kinds of islands (#343).
+    | 'group'
     // Inside a pod (#191): the ConfigMap, Secret, Service, and Events.
     | 'cfg'
     | 'sec'
@@ -31,6 +34,8 @@ export interface LabelItem {
 }
 
 const RANKS: Partial<Record<LabelItem['tone'], number>> = {
+  // Only from above, where there's room, and before the names inside it.
+  group: 0,
   node: 1,
   cordoned: 1,
   certificate: 2,
@@ -50,11 +55,22 @@ export function partsShown(selection: { kind: string; name: string } | undefined
 
 /**
  * Phones have no room for a past node's `SchedulingDisabled`; its details say it. The control plane's part names show
- * with `parts`: from the low home view they'd lie on the islands behind (#343). `you` adds the ship's name (#310).
+ * with `parts`: from the low home view they'd lie on the islands behind (#343). `you` adds the ship's name (#310), and
+ * `groups` the tags of the kinds of islands (#343).
  */
 export function labelItems(
   layout: Pick<SceneLayout, 'nodes' | 'pods' | 'labels'>,
-  { phone = false, parts = false, you = false } = {},
+  {
+    phone = false,
+    parts = false,
+    you = false,
+    groups = [],
+  }: {
+    phone?: boolean;
+    parts?: boolean | undefined;
+    you?: boolean;
+    groups?: readonly Pick<GroupLine, 'key' | 'text'>[];
+  } = {},
 ): LabelItem[] {
   const cordoned = new Set(layout.nodes.filter((node) => node.cordoned).map((node) => `node/${node.name}`));
   const phases = new Map(layout.pods.map((pod) => [`pod/${pod.slug}`, pod.phase]));
@@ -72,6 +88,8 @@ export function labelItems(
       phase: phases.get(id),
     };
   });
+  for (const { key, text } of groups)
+    items.push({ key, text, tone: 'group', rank: RANKS.group, phase: undefined });
   if (you) items.push({ key: 'you', text: 'you', tone: 'you', rank: RANKS.you, phase: undefined });
   return items;
 }
