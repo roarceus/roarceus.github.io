@@ -136,8 +136,8 @@ const FOCUS_OBJECT = 39;
 const FOCUS_UPRIGHT = 53;
 export const focusDistance = (kind: string, arrangement: Arrangement): number =>
   arrangement === 'upright' ? FOCUS_UPRIGHT : (FOCUS[kind] ?? FOCUS_OBJECT);
-/** How high over the water the camera behind the ship looks from (#329): steeper on an upright phone, to see past it. */
-export const helmRise = (arrangement: Arrangement): number => (arrangement === 'upright' ? 0.75 : 0.5);
+/** How high over the water the camera behind the ship looks from (#329): low, to see the shore and the sunset (#339). */
+export const helmRise = (arrangement: Arrangement): number => (arrangement === 'upright' ? 0.26 : 0.19);
 /** The camera ends at least this share of the distance above the object. */
 const LEAST_RISE = 0.35;
 

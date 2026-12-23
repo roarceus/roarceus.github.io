@@ -2,10 +2,13 @@
 import { Group, MOUSE, PerspectiveCamera, Scene, SpotLight, TOUCH, Vector3 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { bayOf, type Bay } from '@/lib/scene/bay';
+import { HELM_EYE } from '@/lib/scene/land-view';
 import type { Vec3 } from '@/lib/scene/layout';
-import { createSailor } from '@/lib/scene/sail';
+import { createSailor, type Pose, type Sailor } from '@/lib/scene/sail';
 import { LAYOUTS } from '@/lib/scene/test-harbor';
 
+import { helmRise } from './camera';
 import { startHelm, type Helm } from './helm';
 import { TOKENS, type Palette } from './palette';
 
@@ -31,7 +34,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function setup() {
+/** Where the camera looks: the ship's bridge. */
+const bridge = (sailor: Sailor) => new Vector3(...sailor.at()).setY(HELM_EYE);
+
+function setup({ bay, from }: { bay?: Bay; from?: Pose } = {}) {
   const canvas = document.createElement('canvas');
   canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 600 }) as DOMRect;
   document.body.append(canvas);
@@ -51,6 +57,7 @@ function setup() {
   camera.lookAt(controls.target);
   camera.updateMatrixWorld();
   const sailor = createSailor(layout);
+  if (from) sailor.put(from, () => undefined);
   const on = { dock: vi.fn(), docked: vi.fn(), leave: vi.fn(), wake: vi.fn(), boost: vi.fn() };
   const world = new Scene();
   const ship = new Group().add(new Group());
@@ -62,8 +69,9 @@ function setup() {
     layout,
     ship: sailor,
     risen: () => new Set(),
+    ...(bay && { bay }),
     distance: 49,
-    rise: 0.5,
+    rise: bay ? helmRise('wide') : 0.5,
     reduced: () => reduced,
     lamp: {
       ship,
@@ -341,7 +349,7 @@ describe('the camera', () => {
     all.run(5000);
     expect(view(all).off).toBeLessThan(0.02);
     expect(all.camera.position.distanceTo(all.controls.target)).toBeCloseTo(49, 0);
-    expect(all.controls.target.distanceTo(new Vector3(...all.sailor.at()))).toBeLessThan(0.1);
+    expect(all.controls.target.distanceTo(bridge(all.sailor))).toBeLessThan(0.1);
   });
 
   it.each([
@@ -373,6 +381,24 @@ describe('the camera', () => {
     expect(view(all).off).toBeLessThan(0.02);
   });
 
+  it('comes closer while the shore is behind it, stays over the land, and goes back out', () => {
+    const bay = bayOf(layout);
+    const angle = 1.8;
+    const at = bay.at(angle, bay.rim(angle) - 8);
+    const inward = Math.atan2(-(bay.middle[1] - at[2]), bay.middle[0] - at[0]);
+    const { camera, controls, run } = setup({ bay, from: { at, heading: inward } });
+    run(4000);
+    const { x, y, z } = camera.position;
+    expect(y).toBeGreaterThan(bay.ground(x, z) + 1.9);
+    expect(camera.position.distanceTo(controls.target)).toBeLessThan(44);
+    expect(run(FRAME)).toBe(false);
+    key('keydown', 'w');
+    run(5000);
+    key('keyup', 'w');
+    run(4000);
+    expect(camera.position.distanceTo(controls.target)).toBeCloseTo(49, 0);
+  });
+
   it('leaves the zoom to the visitor once it is there', () => {
     const { camera, controls, run } = setup();
     run(3000);
@@ -401,7 +427,7 @@ describe('the camera', () => {
     key('keydown', 'd');
     run(500);
     expect(sailor.at()).not.toEqual(start);
-    expect(controls.target.distanceTo(new Vector3(...sailor.at()))).toBeCloseTo(0);
+    expect(controls.target.distanceTo(bridge(sailor))).toBeCloseTo(0);
   });
 
   it('turns in steps under reduced motion, never along with the ship', () => {

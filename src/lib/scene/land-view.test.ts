@@ -38,6 +38,18 @@ describe.each(LAYOUTS)('the view near land, %s', (_, layout) => {
     }
   });
 
+  it('rests at least 2 over the ground', () => {
+    for (let angle = -3; angle < 3.2; angle += 0.1) {
+      const spot = bay.at(angle, bay.rim(angle) - 7);
+      for (let heading = 0; heading < 6.3; heading += 0.3) {
+        const from = offset(heading);
+        const rest = createLandView(bay.ground).step([spot[0], HELM_EYE, spot[2]], from, FRAME, true);
+        const [x, y, z] = place(spot, from, rest);
+        expect(y).toBeGreaterThanOrEqual(bay.ground(x, z) + 1.99);
+      }
+    }
+  });
+
   it('leaves the view alone in open water, and says so', () => {
     const view = createLandView(bay.ground);
     const at = bay.spot(-2, 0.6);

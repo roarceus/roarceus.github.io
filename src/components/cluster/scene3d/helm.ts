@@ -1,6 +1,8 @@
 import { MOUSE, Raycaster, Spherical, TOUCH, Vector2, Vector3, type PerspectiveCamera } from 'three';
 
+import type { Bay } from '@/lib/scene/bay';
 import { aimed, courseOf, courseTo, createHelm, createWaters, dockNear, type Course } from '@/lib/scene/helm';
+import { createLandView, HELM_EYE } from '@/lib/scene/land-view';
 import type { SceneLayout } from '@/lib/scene/layout';
 import type { Sailor } from '@/lib/scene/sail';
 
@@ -41,6 +43,8 @@ interface HelmScene {
   ship: Pick<Sailor, 'at' | 'heading' | 'put' | 'go'>;
   /** The islands whose barge is up, which the ship sails around. */
   risen: () => ReadonlySet<string>;
+  /** The bay around the harbor (#339); without it the water ends where the harbor does. */
+  bay?: Bay;
   /** The camera comes at least this close. */
   distance: number;
   /** How high it looks from, as an angle over the water. */
@@ -81,12 +85,13 @@ export interface Helm {
 }
 
 /** What the ship may not touch, and its way in there, for as long as the scene stays. */
-const waters = new WeakMap<SceneLayout, ReturnType<typeof createWaters>>();
+const waters = new WeakMap<SceneLayout, { bay?: Bay | undefined; water: ReturnType<typeof createWaters> }>();
 
 export function startHelm(scene: HelmScene): Helm {
-  const { canvas, camera, controls, layout, ship, reduced, wake } = scene;
-  const water = waters.get(layout) ?? createWaters(layout, scene.risen);
-  waters.set(layout, water);
+  const { canvas, camera, controls, layout, ship, reduced, wake, bay } = scene;
+  const known = waters.get(layout);
+  const { water } = known && known.bay === bay ? known : { water: createWaters(layout, scene.risen, bay) };
+  waters.set(layout, { bay, water });
   const atHand = () => createHelm(water, { at: ship.at(), heading: ship.heading() });
   let hand = atHand();
   const keys = new Set<string>();
@@ -106,6 +111,9 @@ export function startHelm(scene: HelmScene): Helm {
   const raycaster = new Raycaster();
   const point = new Vector2();
   const middle = new Vector3();
+  /** How the camera gives way to land, from where it would be. */
+  const landView = createLandView(bay?.ground ?? (() => -Infinity));
+  let given = { share: 1, up: 0, moves: false };
   const searchlight = buildSearchlight({ ...scene.lamp, camera, reduced });
 
   const course = (): Course | undefined => {
@@ -310,6 +318,8 @@ export function startHelm(scene: HelmScene): Helm {
       const share = reduced() ? 1 : 1 - Math.exp((-FOLLOW.rate * ms) / 1000);
       const { target } = controls;
       const offset = camera.position.clone().sub(target);
+      offset.y -= given.up;
+      offset.divideScalar(given.share);
       const far = offset.length();
       closing &&= far - scene.distance > FOLLOW.near;
       const long = closing && !looking ? far + (scene.distance - far) * share : far;
@@ -325,15 +335,17 @@ export function startHelm(scene: HelmScene): Helm {
         offset.set(Math.sin(to) * Math.cos(up), Math.sin(up), Math.cos(to) * Math.cos(up));
       }
       offset.setLength(long);
-      middle.set(...ship.at());
+      middle.set(...ship.at()).setY(HELM_EYE);
       const behind = target.distanceTo(middle) > FOLLOW.near;
       target.lerp(middle, behind ? share : 1);
-      camera.position.copy(target).add(offset);
+      given = landView.step(target.toArray(), offset.toArray(), ms, reduced());
+      camera.position.copy(target).addScaledVector(offset, given.share);
+      camera.position.y += given.up;
       // The keys steer from the bow, so only a pointer has a spot to light, and there it's the cursor.
       const points = press?.steers === true && !Number.isNaN(press.id);
       canvas.classList.toggle('cursor-none!', points);
       const shines = searchlight.step(points ? raycaster.ray : undefined, boosting, ms);
-      const all = moves || behind || turning || (closing && !looking) || shines;
+      const all = moves || behind || turning || (closing && !looking) || shines || given.moves;
       frame = all ? now : undefined;
       return all;
     },
