@@ -1,0 +1,1 @@
+import{E as e}from"./camera.DRlTpKMe.js";function t({at:t,heading:n},r,i){let[a,o]=[r-t[0],i-t[2]],s=a*Math.cos(n)-o*Math.sin(n),c=a*Math.sin(n)+o*Math.cos(n);return Math.hypot(Math.max(0,s-e.bow,-e.stern-s),Math.max(0,Math.abs(c)-e.beam/2))}export{t};
