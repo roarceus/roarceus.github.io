@@ -34,6 +34,20 @@ const whaleUp = (page: Page) =>
       }),
     )
     .toBe(true);
+/**
+ * Swims it on until it's out of the water, a tenth of a second at a time as the scene does, and waits for that to be
+ * drawn. A slow runner draws idle motion every second or two, and it takes 35 such frames to get there by itself.
+ */
+const surfaced = async (page: Page) => {
+  const from = await page.evaluate(() => {
+    const whale = window.__scene3d?.bay?.()?.animals?.whale;
+    const [x = 0, , z = 0] = window.__scene3d?.ship?.() ?? [];
+    for (let i = 0; i < 60 && (whale?.spine[0]?.x ?? 99) < 3; i++)
+      whale?.step(0.1, { at: [x, 0, z], heading: 0 });
+    return window.__scene3d?.frames?.().drawn ?? 0;
+  });
+  await expect.poll(() => page.evaluate(() => window.__scene3d?.frames?.().drawn ?? 0)).toBeGreaterThan(from);
+};
 /** Its snout, along its line: past 2, it's out of the water. */
 const snout = (page: Page) =>
   page.evaluate(() => {
@@ -54,7 +68,8 @@ test.describe('the animals in the bay (#340) @dashboard', () => {
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       await load(page, viewport);
       await whaleUp(page);
-      await expect.poll(() => snout(page)).toBeGreaterThan(2);
+      await surfaced(page);
+      expect(await snout(page)).toBeGreaterThan(2);
       const { calls, triangles } = await page.evaluate(
         () => window.__scene3d?.frames?.() ?? { calls: 999, triangles: 0 },
       );
@@ -83,7 +98,10 @@ test.describe('the animals in the bay (#340) @dashboard', () => {
     const drawn = () => page.evaluate(() => window.__scene3d?.frames?.().drawn ?? 0);
     const from = await drawn();
     await page.getByRole('region', { name: 'Cluster map' }).hover();
-    await page.mouse.wheel(0, 300);
+    // A drag, since mobile WebKit has no wheel.
+    await page.mouse.down();
+    await page.mouse.move(500, 380, { steps: 4 });
+    await page.mouse.up();
     await expect.poll(drawn).toBeGreaterThan(from);
     expect(await animals()).toEqual(before);
   });

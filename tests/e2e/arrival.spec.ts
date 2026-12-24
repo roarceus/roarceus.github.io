@@ -414,7 +414,10 @@ test.describe('in the container @dashboard', () => {
 
   test('leaves for the plain view', async ({ page }) => {
     await holdScene(page);
+    // As `finishLoading`, which would wait for the held chunk too: WebKit reports the data cut off as a page error.
+    const data = page.waitForResponse(DATA);
     await visit(page);
+    await (await data).finished();
     await page.locator('[data-scene-header]').getByRole('link', { name: 'Plain view' }).press('Enter');
     await expect(page).toHaveURL(/\/plain\/$/);
   });
