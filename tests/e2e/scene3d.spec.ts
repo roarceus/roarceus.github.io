@@ -17,6 +17,7 @@ import {
   screenOf,
   spotOf,
   still,
+  steadyTime,
 } from '../support/scene';
 
 import type { Page } from '@playwright/test';
@@ -917,6 +918,8 @@ test.describe('3D scene loader @dashboard', () => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     const stage = await drawn(page);
     const home = await homeAboveTerminal(page);
+    // Or a slow runner draws a whole glide in five frames.
+    await steadyTime(page);
     await countMotion(page);
     await run(page, 'kubectl describe pod asktrace');
     await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
