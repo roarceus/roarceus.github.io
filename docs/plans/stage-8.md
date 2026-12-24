@@ -921,8 +921,8 @@ be pressed twice; and a turned phone lost the focus. All have a test now.
 at 145). My skin is a lot fairer (`#f4b48c`). The life ring hangs on a post: it floated in the mock too. A test finds anything loose.
 
 **From the existing tests:** a click just as the booth arrived could open it from anywhere, since it had no place before its first frame,
-and the middle of the Service's ring inside a pod took no clicks. Turned around at home the harbor draws up to about 93,500 triangles
-without the booth and 101,159 with it: the limits have only ever been measured from the first view.
+and the middle of the Service's ring inside a pod took no clicks. Turned around at home the harbor draws up to about 96,600 triangles
+without the booth and 105,100 with it: the limits have only ever been measured from the first view.
 
 **Seen on a phone:** with `personal` selected at 390px wide, the stall is just past the left edge, as the pier and the ship are, since the
 camera frames the island. The object list and the command go there, and one drag to the right brings the stall into view.

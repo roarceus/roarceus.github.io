@@ -6,8 +6,8 @@ import {
   expectNoSeriousA11yViolations,
   finishLoading,
 } from '../support/checks';
-import { expect, test } from '../support/fixtures';
-import { landed, LOAD_MS } from '../support/scene';
+import { test } from '../support/fixtures';
+import { landed, LOAD_MS, LONG_MS, patient as expect } from '../support/scene';
 
 import type { Page } from '@playwright/test';
 
@@ -46,6 +46,8 @@ async function podAndRoom(page: Page, inside: () => Promise<unknown>) {
 }
 
 test.describe('accessibility of the 3D scene @dashboard', () => {
+  // At 2560 wide a slow runner draws a frame in 2 s and more, and each key press and each check waits for one.
+  test.describe.configure({ timeout: LONG_MS });
   test.beforeEach(() => {
     test.skip(
       !test.info().project.name.endsWith('-1280'),

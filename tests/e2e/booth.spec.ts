@@ -1,6 +1,15 @@
 import { expectNoHorizontalOverflow, expectNoSeriousA11yViolations } from '../support/checks';
-import { expect, test } from '../support/fixtures';
-import { arrivedBefore, FRAMED, inRoom, LOAD_MS, LONG_MS, spotOf, still } from '../support/scene';
+import { test } from '../support/fixtures';
+import {
+  arrivedBefore,
+  FRAMED,
+  inRoom,
+  LOAD_MS,
+  LONG_MS,
+  patient as expect,
+  spotOf,
+  still,
+} from '../support/scene';
 
 import type { Page } from '@playwright/test';
 
@@ -28,8 +37,9 @@ const camera = (page: Page) =>
     if (!view) throw new Error('no camera');
     return view;
   });
+/** With motion on, the bay, the landmarks, and the booth come one after another: over 20 frames until it's there. */
 const booth = (page: Page, where: 'here' | 'there') =>
-  expect.poll(() => page.evaluate(() => window.__scene3d?.booth?.()), FRAMED).toBe(where);
+  expect.poll(() => page.evaluate(() => window.__scene3d?.booth?.()), { timeout: 60_000 }).toBe(where);
 
 async function load(page: Page, viewport: { width: number; height: number }, path = './') {
   await page.addInitScript(() => {
@@ -74,7 +84,8 @@ async function gone(page: Page) {
 }
 
 test.describe('my booth @dashboard', () => {
-  test.describe.configure({ timeout: LONG_MS });
+  // Room for that, and for a visit after it.
+  test.describe.configure({ timeout: LONG_MS + 60_000 });
   test.beforeEach(() => {
     test.skip(
       !test.info().project.name.endsWith('-1280'),
@@ -276,14 +287,20 @@ test.describe('my booth @dashboard', () => {
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         await visit(page, viewport);
         await still(page);
+        // In reach at the counter, and then nothing moves while each card is checked: a slow runner drew the sea at 2 s a frame.
+        await button(page, 'Pause motion').click();
+        await expect(button(page, 'Resume motion')).toBeVisible();
+        await expect(card(page)).toBeVisible();
         for (const [open, title] of [
           [undefined, "Sohan's booth"],
           ['Send a postcard', 'Postcard to Sohan'],
           ['Short resume', 'Short resume'],
           ["What I'm up to", "What I'm up to"],
         ] as const) {
-          if (open !== undefined) await plank(page, open).press('Enter');
-          await expect(card(page, title)).toBeFocused();
+          if (open !== undefined) {
+            await plank(page, open).press('Enter');
+            await expect(card(page, title)).toBeFocused();
+          } else await expect(card(page, title)).toBeVisible();
           await expectNoSeriousA11yViolations(page, { targetSize: true });
           await expectNoHorizontalOverflow(page);
           // Its planks too, which hang out of the card where it's too short for them and doesn't scroll.
@@ -316,9 +333,6 @@ test.describe('my booth @dashboard', () => {
             await expect(plank(page, open)).toBeFocused();
           }
         }
-        await button(page, 'Pause motion').click();
-        await expect(button(page, 'Resume motion')).toBeVisible();
-        await expect(card(page)).toBeVisible();
       });
 
     test('hands out GitHub, LinkedIn, and the resume in new tabs', async ({ page }) => {
@@ -342,12 +356,13 @@ test.describe('my booth @dashboard', () => {
     const first = await row(page).evaluate(async (el: HTMLElement) => {
       const away = () => window.__scene3d?.camera?.().distance ?? 0;
       const start = away();
+      const clicked = performance.now();
       el.click();
       for (let i = 0; i < 200 && away() === start; i++) await new Promise(requestAnimationFrame);
-      return { away: away(), gliding: window.__scene3d?.gliding?.() };
+      return { away: away(), after: performance.now() - clicked };
     });
-    // Only a browser that drew the whole glide in one frame is there already.
-    if (first.gliding) expect(first.away).toBeGreaterThan(16.1);
+    // A glide takes 900 ms: a slow browser's first frame of it may come when it's nearly there, or over.
+    if (first.after < 300) expect(first.away).toBeGreaterThan(16.1);
     expect(from).toBeGreaterThan(30);
     await booth(page, 'here');
     expect((await camera(page)).distance).toBeLessThan(16);
