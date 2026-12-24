@@ -52,6 +52,10 @@ export async function drawnUntil(
 /** Waits until nothing moves but the sea and the gulls. A trip takes up to 30 frames, a drag's end 100. */
 export const still = (page: Page) => drawnUntil(page, 'coming to rest', { ms: 10_000, frames: 150 });
 
+/** Waits until the scene is inside `slug`: from a page that just drew that takes 13 to 22 frames on any computer. */
+export const inRoom = (page: Page, slug: string) =>
+  drawnUntil(page, `stepping into ${slug}`, { ms: 5000, frames: 40, room: slug });
+
 /**
  * Opens as for a visitor who already saw the arrival in this session. For a test that installs the clock before the
  * page: the clock swaps the browser's frames for a timer, and on CI's software WebGL a whole flight drawn that way piles

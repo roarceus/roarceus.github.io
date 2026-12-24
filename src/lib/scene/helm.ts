@@ -1,3 +1,4 @@
+import { boothPlace } from './booth-place';
 import { type SceneLayout, type Vec3 } from './layout';
 import { easeInOutCubic } from './motion';
 import { BARGE, HULL, REACH } from './places';
@@ -784,7 +785,9 @@ function chart(
  */
 export function createWaters(layout: SceneLayout, risen: () => ReadonlySet<string>, bay?: Bay): Waters {
   const { nodes, controlPlane, pods, raft } = layout;
+  const deck = boothPlace(layout)?.deck;
   const shapes: Shape[] = [
+    ...(deck ? [box(deck.at, deck.angle, deck.width, deck.length)] : []),
     round(controlPlane.position, LAND.lighthouse),
     ...nodes.flatMap(({ position, radius, cordoned, pier }) => [
       round(position, cordoned ? REACH.buoys(radius) : radius * LAND.island),

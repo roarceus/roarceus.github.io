@@ -234,8 +234,9 @@ export function createPicker(
       .filter(({ object }) => object instanceof Mesh)
       .flatMap(({ object }) => {
         const hit = rootOf(keys, object);
-        // A pod the crane took away is still in the scene, hidden, until it's back (#308).
-        return !hit || (hit.key.startsWith('pod:') && !object.visible)
+        // A pod the crane took away is still in the scene, hidden, until it's back (#308), and so is the booth from
+        // high up (#344).
+        return !hit?.root.visible || (hit.key.startsWith('pod:') && !object.visible)
           ? []
           : { ...hit, solid: object.userData.solid === true };
       });
@@ -246,14 +247,20 @@ export function createPicker(
     // An island's crane, trees, and hut are thin: what shows behind them is what the visitor meant (#307), when it
     // stands on that island. Nothing shows through its landmark (#343).
     const wall = hits.findIndex(({ solid }) => solid);
-    const drawn = onIsland
+    const thing = onIsland
       ? hits
           .slice(0, wall < 0 ? undefined : wall)
           .find(
             ({ root, key }) => key !== 'ship' && !key.startsWith('node:') && ground && standsOn(root, ground),
           )?.key
       : front;
-    const flag = drawn?.startsWith('pod:') ? undefined : nearest(x, y, box.width, box.height, ground, true);
+    // What's on my counter picks over the stall around it (#344).
+    const drawn = thing?.startsWith('service:')
+      ? (hits.find(({ key }) => key.startsWith('booth:'))?.key ?? thing)
+      : thing;
+    const flag = /^(pod|booth|service):/.test(drawn ?? '')
+      ? undefined
+      : nearest(x, y, box.width, box.height, ground, true);
     const found = flag ?? drawn ?? nearest(x, y, box.width, box.height, ground) ?? front;
     // A small island takes the taps on what stands on it.
     const home = found === undefined ? undefined : homes().get(found);

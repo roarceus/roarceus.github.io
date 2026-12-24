@@ -70,6 +70,15 @@ const measured = {
     dashboard,
     lazyGraph(scene, /\/landmarks\./, reader(dashboard)).filter((url) => !atStartup.includes(url)),
   ),
+  // My booth (#344), which loads after the landmarks, and its cards, which the first visit loads.
+  boothBytes: sum(
+    dashboard,
+    lazyGraph(scene, /\/booth\./, reader(dashboard)).filter((url) => !atStartup.includes(url)),
+  ),
+  boothCardBytes: sum(
+    dashboard,
+    lazyGraph(scene, /\/BoothCard\./, reader(dashboard)).filter((url) => !atStartup.includes(url)),
+  ),
   // The game commands (Stage 6), which the first game verb loads.
   gameBytes: sum(dashboard, lazyGraph(atStartup, /\/game\./, reader(dashboard))),
   pages: Object.fromEntries(['index.html', 'plain/index.html'].map((page) => [page, startup(prod, page)])),
@@ -90,6 +99,8 @@ const rows = [
   ['Arrival chunk (lazy)', measured.arrivalBytes, budgets.arrivalBytes],
   ['Bay chunk (lazy)', measured.bayBytes, budgets.bayBytes],
   ['Landmarks chunk (lazy)', measured.landmarkBytes, budgets.landmarkBytes],
+  ['Booth chunk (lazy)', measured.boothBytes, budgets.boothBytes],
+  ['Booth card chunk (lazy)', measured.boothCardBytes, budgets.boothCardBytes],
   ['Game chunk (lazy)', measured.gameBytes, budgets.gameBytes],
   ...Object.entries(measured.pages).map(([page, bytes]) => [
     `Production ${page}`,

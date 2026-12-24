@@ -100,6 +100,8 @@ declare global {
       bay?: () => Bay | undefined;
       /** Whether all of the landmarks shows (#343). */
       landmarks?: () => boolean;
+      /** My booth once all of it shows (#344): `here` while the visitor is at its counter. */
+      booth?: () => 'here' | 'there' | undefined;
       /** Whether the visitor steers it (#329). */
       steering?: () => boolean;
       /** Where the ship's bow points (`sail.ts`), and where on the page the pier is that `Dock` stands over. */

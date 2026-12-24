@@ -18,6 +18,9 @@ export interface Measured {
   bayBytes: number;
   /** The islands' landmarks (#343), which load after the scene shows, beyond the scene's own code. */
   landmarkBytes: number;
+  /** My booth on `personal` (#344), which loads after the landmarks, and its cards, which the first visit loads. */
+  boothBytes: number;
+  boothCardBytes: number;
   /** The game commands' chunk (Stage 6), which the first game verb loads, beyond startup. */
   gameBytes: number;
   /** Startup scripts per production page, keyed by its path in `dist/`. */
@@ -131,6 +134,17 @@ export function checkBudgets(measured: Measured, budgets: Budgets): string[] {
   else if (measured.landmarkBytes > budgets.landmarkBytes)
     problems.push(
       `landmarks chunk is ${String(measured.landmarkBytes)} bytes gzipped, over the ${String(budgets.landmarkBytes)} budget`,
+    );
+  if (measured.boothBytes === 0) problems.push('the booth chunk was not found in the dashboard build');
+  else if (measured.boothBytes > budgets.boothBytes)
+    problems.push(
+      `booth chunk is ${String(measured.boothBytes)} bytes gzipped, over the ${String(budgets.boothBytes)} budget`,
+    );
+  if (measured.boothCardBytes === 0)
+    problems.push('the booth card chunk was not found in the dashboard build');
+  else if (measured.boothCardBytes > budgets.boothCardBytes)
+    problems.push(
+      `booth card chunk is ${String(measured.boothCardBytes)} bytes gzipped, over the ${String(budgets.boothCardBytes)} budget`,
     );
   if (measured.gameBytes === 0) problems.push('the game chunk was not found in the dashboard build');
   else if (measured.gameBytes > budgets.gameBytes)

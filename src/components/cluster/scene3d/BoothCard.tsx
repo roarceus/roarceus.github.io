@@ -428,7 +428,7 @@ export function BoothCard() {
       data-booth
       tabIndex={-1}
       aria-label={name}
-      className={`pointer-events-auto absolute z-dock desk:top-[calc(var(--header,7rem)+0.75rem)] desk:max-h-[calc(100%-var(--header,7rem)-var(--dock,0px)-1.5rem)] phone:inset-x-3 phone:bottom-3 phone:max-h-[calc(100%-1.5rem)] ${look} ${focusRing}`}
+      className={`pointer-events-auto absolute z-dock desk:top-[calc(var(--header,7rem)+0.75rem)] desk:max-h-[calc(100%-var(--header,7rem)-var(--dock,0px)-4.75rem)] phone:inset-x-3 phone:bottom-3 phone:max-h-[calc(100%-5rem)] ${look} ${focusRing}`}
     >
       <Body {...snapshot.data} />
     </section>

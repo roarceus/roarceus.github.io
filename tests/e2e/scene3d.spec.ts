@@ -8,8 +8,8 @@ import {
 import { expect, test } from '../support/fixtures';
 import {
   arrivedBefore,
-  drawnUntil,
   FRAMED,
+  inRoom,
   inTheBay,
   landed,
   LOAD_MS,
@@ -650,9 +650,6 @@ test.describe('3D scene loader @dashboard', () => {
   };
   /** Checked often, for longer than two heartbeats take (one every 6.5 s), or every check could land on one. */
   const OFTEN = { intervals: [50], timeout: 15_000 };
-  /** Waits until the scene is inside `slug`: from a page that just drew that takes 13 to 22 frames on any computer. */
-  const inRoom = (page: Page, slug: string) =>
-    drawnUntil(page, `stepping into ${slug}`, { ms: 5000, frames: 40, room: slug });
   /** Goes home by keyboard at any size: on a phone the first Esc closes the details, which keeps the selection. */
   const escapeHome = async (page: Page) => {
     await page.keyboard.press('Escape');
