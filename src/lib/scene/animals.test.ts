@@ -91,6 +91,8 @@ describe.each(LAYOUTS)('the animals together, %s', (_, layout) => {
         // Every third run begins by the fishing boat.
         const start: Vec3 = run % 3 ? bay.spot(next() * 6.28, 0.3 + next() * 0.5) : [x + 18, 0, z + 12];
         const from: Pose = { at: start, heading: next() * 6 };
+        // Where no ship gets to: in one of them, or in a rock.
+        if (bay.rocks.some(({ at, size }) => offOutline(from, at) < size * 1.25)) continue;
         if (animals.solids().some((c) => offOutline(from, [c.x, 0, c.z]) < c.r + 1)) continue;
         const helm = createHelm(waters, from);
         const both = (course: { x: number; z: number }, boost: boolean) => {

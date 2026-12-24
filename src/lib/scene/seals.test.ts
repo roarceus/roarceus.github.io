@@ -42,12 +42,43 @@ describe.each(LAYOUTS)('the seals, %s', (_, layout) => {
     }
   });
 
-  it('looks out over the water from the sand, not inland', () => {
-    for (const { by, at, turn } of places.slice(-2)) {
+  /** The middle of its body from tail to nose, and half of its width. */
+  const bodyOf = ({ at, turn, size }: (typeof places)[number]) => ({
+    r: 0.72 * size,
+    spine: Array.from({ length: 20 }, (_n, i) => (i / 4 - 2.5) * size).map(
+      (along) => [at[0] + Math.cos(turn) * along, at[2] - Math.sin(turn) * along] as const,
+    ),
+  });
+
+  it('look out over the water, not inland', () => {
+    for (const { by, at, turn } of places) {
       const far = Math.hypot(at[0] - by[0], at[2] - by[2]);
       const out = (Math.cos(turn) * (at[0] - by[0]) - Math.sin(turn) * (at[2] - by[2])) / far;
       expect(out).toBeGreaterThan(0.6);
     }
+  });
+
+  it('lie clear of each other and of the loose stone on their rock, and slide past it', () => {
+    let pairs = 0;
+    places.slice(0, 7).forEach((place, i) => {
+      const { r, spine } = bodyOf(place);
+      const { by, at, edge } = place;
+      for (const other of places.slice(i + 1, 7).filter((one) => one.by === by)) {
+        const body = bodyOf(other);
+        const apart = spine.flatMap(([x, z]) => body.spine.map(([ox, oz]) => Math.hypot(x - ox, z - oz)));
+        expect(Math.min(...apart) - r - body.r).toBeGreaterThan(0.3);
+        pairs++;
+      }
+      // Where `bay-land.ts` draws the stone, in sizes of the rock.
+      const rock = bay.rocks.find((one) => one.at === by)?.size ?? NaN;
+      const far = Math.hypot(at[0] - by[0], at[2] - by[2]);
+      const way = Array.from({ length: 30 }, (_n, step) => 1 + ((edge + 2.6 - far) / far) * (step / 29)).map(
+        (share) => [by[0] + (at[0] - by[0]) * share, by[2] + (at[2] - by[2]) * share] as const,
+      );
+      for (const [x, z] of [...spine, ...way])
+        expect(Math.hypot(x - by[0] + 0.75 * rock, z - by[2] + 0.6 * rock)).toBeGreaterThan(0.42 * rock + r);
+    });
+    expect(pairs).toBe(3);
   });
 
   it('goes through its steps in order, and lies as it did', () => {

@@ -22,6 +22,11 @@ const DUCK = { off: 4, ahead: 0.5, takes: 0.5 };
 const KEEP = { room: 2, ship: 9 };
 /** How big it is in the water, before its own size. */
 const ROUND = 1.6;
+/**
+ * Which way from the middle of each seal rock the big one lies. The small one lies across from it, both look out over the
+ * water, and neither is in the other or in the rock's loose stone.
+ */
+const ROCK = { ways: [-0.8, -0.2, -0.5, 0.3] };
 /** Two on the islands: which way from the middle they'd like to lie, how big, and how far out as shares of the island. */
 const SAND = { ways: [0.75, -0.6], size: 0.85, lies: 1.27, lip: 1.36, edge: 1.5 };
 
@@ -76,19 +81,16 @@ export function sealPlaces(layout: SceneLayout, bay: Bay, room: Room): Place[] {
   const rocks = bay.rocks
     .filter(({ seal }) => seal)
     .flatMap(({ at: by, size }, i): Place[] => {
-      const angle = 0.9 + i * 1.7;
-      const on = (out: number, share: number, turn: number, big: number): Place => ({
+      const angle = ROCK.ways[i] ?? 0;
+      const on = (out: number, share: number, lean: number, big: number): Place => ({
         by,
         at: [by[0] + Math.cos(out) * size * share, 0.9, by[2] + Math.sin(out) * size * share],
-        turn,
+        turn: lean - out,
         size: big,
         lip: size * 0.86,
         edge: size * 1.28,
       });
-      return [
-        on(angle, 0.32, -1.2 + i, 1.15),
-        ...(i < 3 ? [on(angle + 2.2, 0.42, -2.2 + i * 1.3, 0.8)] : []),
-      ];
+      return [on(angle, 0.48, 0.7, 1.15), ...(i < 3 ? [on(angle + 3, 0.52, 0.4, 0.8)] : [])];
     });
   const sand = layout.nodes.slice(0, 2).flatMap(({ position: by, radius }, i): Place[] => {
     // The nearest to where it likes to lie with open water before it.
