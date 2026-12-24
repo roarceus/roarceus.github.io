@@ -23,9 +23,10 @@ const palette = Object.fromEntries(Object.keys(TOKENS).map((key) => [key, '#8080
 
 let helm: Helm | undefined;
 let reduced = false;
+let locked = false;
 beforeEach(() => {
   vi.useFakeTimers();
-  reduced = false;
+  reduced = locked = false;
 });
 afterEach(() => {
   helm?.stop();
@@ -87,6 +88,7 @@ function setup({
     backOut,
     rise: bay ? helmRise('wide') : 0.5,
     reduced: () => reduced,
+    locked: () => locked,
     lamp: {
       ship,
       world,
@@ -649,6 +651,102 @@ describe('boosting', () => {
     expect(boost).toHaveBeenLastCalledWith(false);
     run(8000);
     expect(docked).toHaveBeenCalled();
+  });
+});
+
+describe('while the connection is lost', () => {
+  const [w, up, left] = ['w', 'ArrowUp', 'ArrowLeft'];
+  /** Where the ship is after this long. */
+  const still = ({ run, sailor }: ReturnType<typeof setup>, ms = 1500) => {
+    const [at, heading] = [sailor.at(), sailor.heading()];
+    run(ms);
+    expect(sailor.at()).toEqual(at);
+    expect(sailor.heading()).toBe(heading);
+  };
+
+  it.each([w, up, left, 'd', 's'])('takes no %s, held from before or pressed then', (name) => {
+    const scene = setup();
+    key('keydown', name);
+    scene.run(500);
+    locked = true;
+    still(scene);
+    key('keyup', name);
+    key('keydown', name);
+    still(scene);
+  });
+
+  it('takes no Shift, no Boost, and no E', () => {
+    const scene = setup();
+    scene.sailor.put({ at: sure(layout.docks.mumbai), heading: 0 }, () => undefined);
+    scene.run(50);
+    expect(scene.dock).toHaveBeenLastCalledWith('mumbai');
+    key('keydown', 'Shift');
+    scene.run(200);
+    expect(scene.boost).toHaveBeenLastCalledWith(true);
+    locked = true;
+    scene.run(50);
+    expect(scene.boost).toHaveBeenLastCalledWith(false);
+    scene.boost.mockClear();
+    key('keyup', 'Shift');
+    key('keydown', 'Shift');
+    scene.helm.boost(true);
+    key('keydown', 'e');
+    scene.helm.dock();
+    still(scene);
+    expect(scene.boost).not.toHaveBeenCalled();
+    expect(scene.helm.docking()).toBe(false);
+    expect(scene.dock).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('takes no pointer, held from before or pressed then', () => {
+    const scene = setup();
+    pointer('pointerdown', scene.canvas, 400, 200);
+    scene.run(600);
+    locked = true;
+    still(scene);
+    pointer('pointermove', scene.canvas, 500, 200);
+    still(scene);
+    pointer('pointerup', scene.canvas, 500, 200);
+    pointer('pointerdown', scene.canvas, 400, 200);
+    pointer('pointermove', scene.canvas, 300, 200);
+    still(scene);
+    locked = false;
+    still(scene);
+    pointer('pointerup', scene.canvas, 300, 200);
+    pointer('pointerdown', scene.canvas, 400, 200);
+    const at = scene.sailor.at();
+    scene.run(800);
+    expect(scene.sailor.at()).not.toEqual(at);
+  });
+
+  it('leaves the ship and the camera to whoever carries them, and sails on from there', () => {
+    const { run, sailor, camera } = setup();
+    key('keydown', w);
+    run(1000);
+    locked = true;
+    run(50);
+    const eye = camera.position.clone();
+    const there: Pose = { at: [60, 0, 60], heading: 1 };
+    sailor.put(there, () => undefined);
+    run(1000);
+    expect(camera.position.distanceTo(eye)).toBe(0);
+    expect(sailor.at()).toEqual(there.at);
+    locked = false;
+    // Still held: it counts again only once it's pressed anew.
+    key('keydown', w, document.body, { repeat: true });
+    run(1000);
+    expect(sailor.at()).toEqual(there.at);
+    key('keyup', w);
+    key('keydown', w);
+    run(1000);
+    expect(went(there.at, sailor.at()).x).toBeGreaterThan(3);
+  });
+
+  it('still tells the scene about Esc, which skips to the end', () => {
+    const { leave } = setup();
+    locked = true;
+    expect(key('keydown', 'Escape').defaultPrevented).toBe(true);
+    expect(leave).toHaveBeenCalledOnce();
   });
 });
 

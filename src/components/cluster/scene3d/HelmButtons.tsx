@@ -8,6 +8,8 @@ interface Props {
   /** Not inside a pod, where there's no ship. */
   available: boolean;
   steering: boolean;
+  /** The connection is lost (#341): until the ship is back nobody has the helm, and the button does nothing. */
+  locked?: boolean;
   /** The island whose dock is in reach. */
   dock: string | undefined;
   boosting: boolean;
@@ -26,7 +28,8 @@ interface Props {
  */
 export function HelmButtons({
   available,
-  steering,
+  steering: atHelm,
+  locked = false,
   dock,
   boosting,
   onHelm,
@@ -35,6 +38,7 @@ export function HelmButtons({
   ref,
   children,
 }: Props) {
+  const steering = atHelm && !locked;
   return (
     <>
       <p role="status" className="sr-only">
@@ -56,8 +60,11 @@ export function HelmButtons({
             ref={ref}
             type="button"
             data-cursor={steering ? 'anchor' : 'cap'}
-            onClick={onHelm}
-            className={`relative ${SCENE_BUTTON}`}
+            aria-disabled={locked || undefined}
+            onClick={() => {
+              if (!locked) onHelm();
+            }}
+            className={`relative ${SCENE_BUTTON} aria-disabled:text-text-muted`}
           >
             {steering ? 'Leave the helm' : 'Take the helm'}
           </button>

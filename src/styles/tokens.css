@@ -418,6 +418,14 @@
   --scene-bay-ribbon: #e0763f;
   --scene-bay-bottle-glow: #bff5df;
 
+  /* Past the last buoys (#341): the fog closing in, the dark with the error, and the light that finds the ship. */
+  --scene-lost-fog: #33505a;
+  --scene-lost-mist: #223640;
+  --scene-lost-deep: #14242c;
+  --scene-lost-dark: #03090d;
+  --scene-lost-text: #dbe7ea;
+  --scene-lost-light: #ffe2a0;
+
   /* What lives in the bay (#340), and the water it throws up. */
   --scene-whale-back: #6d93a6;
   --scene-whale-ridge: #5b8092;

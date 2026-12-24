@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { bayOf } from './bay';
+import { bayOf, MOUTH, type Bay } from './bay';
 import { aimed, courseOf, courseTo, createHelm, createWaters, dockNear, edgeOf, type Course } from './helm';
+import { openBay } from './opening';
 import { createSailor, keepOut, sailPath, type Pose } from './sail';
 import { apart, boxes, HOME, hull, LAYOUTS, off, ports, spot, WITH_RAFT } from './test-harbor';
 
@@ -389,9 +390,9 @@ describe.each([...LAYOUTS, ...WITH_RAFT])('steering at random, %s', (_, layout) 
   );
 });
 
+const flatten = ([x, , z]: Vec3) => [x, z] as const;
 /** What the hull touches in the bay: anything of the harbor, a rock or a find, the shore, or the closed way out. */
-const touchedInBay = (layout: SceneLayout) => {
-  const bay = bayOf(layout);
+const touchedInBay = (layout: SceneLayout, bay: Bay = bayOf(layout)) => {
   const harbor = touched(layout, false);
   return (pose: Pose, without: readonly string[] = []): string | undefined => {
     const points = outline(pose);
@@ -400,6 +401,54 @@ const touchedInBay = (layout: SceneLayout) => {
     if (points.some(([x, , z]) => bay.room(x, z) < -0.01)) return 'the shore';
     return harbor(pose, without);
   };
+};
+
+/** Steers at random from 24 places, and sails home from where that ends: what it touched, and every jump and spin. */
+const wander = (layout: SceneLayout, bay: Bay, seed: number, start: (next: () => number) => Vec3) => {
+  const waters = createWaters(layout, up(layout), bay);
+  const touches = touchedInBay(layout, bay);
+  const next = random(seed * 104729 + 5);
+  const docks = ports(layout);
+  const wrong: string[] = [];
+  for (let run = 0; run < 24; run++) {
+    let pose: Pose = { at: start(next), heading: next() * 6 };
+    if (touches(pose)) continue;
+    const helm = createHelm(waters, pose);
+    for (let leg = 0; leg < 4; leg++) {
+      const to = next() * 2 * Math.PI;
+      const time = next() * 3500;
+      const boost = next() < 0.5;
+      for (let at = 0; at < time; at += FRAME) {
+        helm.step(FRAME, { x: Math.cos(to), z: Math.sin(to) }, boost);
+        const thing = touches(helm.pose());
+        if (thing) wrong.push(`run ${String(run)}: steered into ${thing}`);
+      }
+    }
+    pose = helm.pose();
+    const port = docks[Math.floor(next() * docks.length)];
+    const sailor = createSailor(layout);
+    sailor.put(pose, waters.pilot);
+    sailor.go(port);
+    const said = new Set<string>();
+    let last = pose;
+    let frames = 0;
+    for (let moves = true; moves && frames < 1500; frames++) {
+      moves = sailor.step(FRAME, false);
+      const now = { at: sailor.at(), heading: sailor.heading() };
+      const thing = touches(now);
+      if (thing) said.add(`touches ${thing}`);
+      // Halfway a long trip does 5.5 a frame (`sailMs`), and a corner cut between two poses a little more.
+      if (apart(now.at, last.at) > 6) said.add('jumps');
+      if (turn(now.heading, last.heading) > 0.45) said.add('spins');
+      last = now;
+    }
+    if (apart(last.at, spot(layout, port))) said.add('ends elsewhere');
+    if (said.size)
+      wrong.push(
+        `run ${String(run)}, from ${pose.at.map((n) => n.toFixed(2)).join()} at ${pose.heading.toFixed(2)} to ${port ?? HOME}: ${[...said].join(', ')}`,
+      );
+  }
+  return wrong;
 };
 
 describe.each(LAYOUTS)('the bay, %s', (_, layout) => {
@@ -508,54 +557,31 @@ describe.each(LAYOUTS)('the bay, %s', (_, layout) => {
       expect(most).toBeLessThan(8000);
     }
   });
+});
+
+describe.each(LAYOUTS)('steering in the bay at random, %s', (_, layout) => {
+  const closed = bayOf(layout);
+  const open = openBay(closed);
+  const seeds = Array.from({ length: SEEDS }, (_seed, i) => i);
+  const anywhere = (next: () => number) => closed.spot(next() * 2 * Math.PI, 0.55 + next() * 0.35);
 
   // 29 slides 90 units along the shore into a spot no single bow gets it out of: a few moves do, not all the way back.
-  it.each([...new Set([...Array.from({ length: SEEDS }, (_seed, i) => i), 29])])(
+  it.each([...new Set([...seeds, 29])])(
     'never touches anything out there, and sails home from anywhere (seed %i)',
     (seed) => {
-      const next = random(seed * 104729 + 5);
-      const docks = ports(layout);
-      const wrong: string[] = [];
-      for (let run = 0; run < 24; run++) {
-        const angle = next() * 2 * Math.PI;
-        let pose: Pose = { at: bay.spot(angle, 0.55 + next() * 0.35), heading: next() * 6 };
-        if (touches(pose)) continue;
-        const helm = createHelm(waters, pose);
-        for (let leg = 0; leg < 4; leg++) {
-          const to = next() * 2 * Math.PI;
-          const time = next() * 3500;
-          const boost = next() < 0.5;
-          for (let at = 0; at < time; at += FRAME) {
-            helm.step(FRAME, { x: Math.cos(to), z: Math.sin(to) }, boost);
-            const thing = touches(helm.pose());
-            if (thing) wrong.push(`run ${String(run)}: steered into ${thing}`);
-          }
-        }
-        pose = helm.pose();
-        const port = docks[Math.floor(next() * docks.length)];
-        const sailor = createSailor(layout);
-        sailor.put(pose, waters.pilot);
-        sailor.go(port);
-        const said = new Set<string>();
-        let last = pose;
-        let frames = 0;
-        for (let moves = true; moves && frames < 1500; frames++) {
-          moves = sailor.step(FRAME, false);
-          const now = { at: sailor.at(), heading: sailor.heading() };
-          const thing = touches(now);
-          if (thing) said.add(`touches ${thing}`);
-          // Halfway a long trip does 5.5 a frame (`sailMs`), and a corner cut between two poses a little more.
-          if (apart(now.at, last.at) > 6) said.add('jumps');
-          if (turn(now.heading, last.heading) > 0.45) said.add('spins');
-          last = now;
-        }
-        if (apart(last.at, spot(layout, port))) said.add('ends elsewhere');
-        if (said.size)
-          wrong.push(
-            `run ${String(run)}, from ${pose.at.map((n) => n.toFixed(2)).join()} at ${pose.heading.toFixed(2)} to ${port ?? HOME}: ${[...said].join(', ')}`,
-          );
-      }
-      expect(wrong).toEqual([]);
+      expect(wander(layout, closed, seed, anywhere)).toEqual([]);
+    },
+    30_000,
+  );
+
+  it.each(seeds)(
+    'nor with the way out open, on either side of the last buoys (seed %i)',
+    (seed) => {
+      const out = (next: () => number) => {
+        const far = open.farOf(...flatten(open.spot(MOUTH.at, 0.7))) + next() * 420;
+        return open.at(MOUTH.at + (next() - 0.5) * 0.46, far);
+      };
+      expect(wander(layout, open, seed, out)).toEqual([]);
     },
     30_000,
   );

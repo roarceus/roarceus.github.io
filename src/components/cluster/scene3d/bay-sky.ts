@@ -86,6 +86,8 @@ export function buildSky({ paint, own, fades, halo, light }: Kit, bay: Bay, sea:
     ),
   );
   sky.add(sun, ...flares, path, stars);
+  const shining = [disc, ...flares.map(({ material }) => material), path.material, stars.material];
+  const full = shining.map(({ opacity }) => opacity);
 
   const banks: { bank: Sprite; x: number; phase: number }[] = [];
   const fog = (
@@ -170,6 +172,12 @@ export function buildSky({ paint, own, fades, halo, light }: Kit, bay: Bay, sea:
       const share = far > FOLLOW ? (far - FOLLOW) / far : 0;
       const whole = (off: number) => Math.round((off * share) / sea.cell) * sea.cell;
       put(whole(dx), whole(dz));
+    },
+    /** How much of the sun and the stars shows: bad weather hides them (#341). */
+    dim: (share: number) => {
+      shining.forEach((material, i) => {
+        material.opacity = (full[i] ?? 1) * share;
+      });
     },
     /** The fog drifts. */
     step: (time: number) => {

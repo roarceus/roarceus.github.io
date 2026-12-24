@@ -59,6 +59,10 @@ export interface BayScene {
   rest: () => void;
   /** The whale, the seals, the dolphins, and the fishing boat come to live in it. */
   settle: (animals: AnimalScene) => void;
+  /** How much of the sunset shows (#341). */
+  dim: (share: number) => void;
+  /** The animals' drawing, once their chunk is there. */
+  life: () => AnimalScene | undefined;
   dispose: () => void;
 }
 
@@ -104,6 +108,8 @@ export function* buildBay({
       kit.shown.value = share;
     },
     step,
+    dim: sky.dim,
+    life: () => animals,
     rest: () => animals?.rest(),
     settle: (settlers) => {
       animals = settlers;

@@ -52,6 +52,8 @@ interface HelmScene {
   /** How high it looks from, as an angle over the water. */
   rise: number;
   reduced: () => boolean;
+  /** The connection is lost (#341): something else has the ship and the camera, and nothing here moves either. */
+  locked: () => boolean;
   /** What the searchlight needs. */
   lamp: Omit<LampScene, 'camera' | 'reduced'>;
   /** It boosts, or no longer. */
@@ -91,17 +93,23 @@ export interface Helm {
 /** What the ship may not touch, and its way in there, for as long as the scene stays. */
 const waters = new WeakMap<SceneLayout, { bay: Bay | undefined; water: ReturnType<typeof createWaters> }>();
 
+/** How the ship sails by itself from where it was steered, for whoever puts it somewhere else (#341). */
+export const pilotOf = (layout: SceneLayout) => waters.get(layout)?.water.pilot;
+
 /** How the camera gave way to land when the helm was left, and how far it was: taken again there, it goes on from that. */
 const givenWay = new WeakMap<PerspectiveCamera, { far: number; share: number; up: number }>();
 
 export function startHelm(scene: HelmScene): Helm {
-  const { canvas, camera, controls, layout, ship, reduced, wake, bay } = scene;
+  const { canvas, camera, controls, layout, ship, reduced, locked, wake, bay } = scene;
   const known = waters.get(layout);
   const { water } = known && known.bay === bay ? known : { water: createWaters(layout, scene.risen, bay) };
   waters.set(layout, { bay, water });
   const atHand = () => createHelm(water, { at: ship.at(), heading: ship.heading() });
   let hand = atHand();
   const keys = new Set<string>();
+  /** Held since the helm was locked: each counts again once it's pressed anew. */
+  const stale = new Set<string>();
+  let wasLocked = false;
   /** What's held to boost: Shift, on either side, and the button. */
   const boosts = new Set<string>();
   let press: { id: number; x: number; y: number; fromX: number; fromY: number; steers: boolean } | undefined;
@@ -123,7 +131,8 @@ export function startHelm(scene: HelmScene): Helm {
   // Zoomed since, it's where the visitor wants it.
   const same = last && Math.abs(camera.position.distanceTo(controls.target) - last.far) < FOLLOW.near;
   let given = { share: same ? last.share : 1, up: same ? last.up : 0, moves: false };
-  const landView = createLandView(bay?.cover ?? (() => -Infinity), given);
+  const viewFrom = (from: typeof given) => createLandView(bay?.cover ?? (() => -Infinity), from);
+  let landView = viewFrom(given);
   const searchlight = buildSearchlight({ ...scene.lamp, camera, reduced });
 
   const course = (): Course | undefined => {
@@ -143,6 +152,7 @@ export function startHelm(scene: HelmScene): Helm {
     return courseOf(pressed, ship.heading());
   };
   const boost = (by: string, on: boolean) => {
+    if (on && locked()) return;
     const before = boosts.size > 0;
     if (on) boosts.add(by);
     else boosts.delete(by);
@@ -190,7 +200,7 @@ export function startHelm(scene: HelmScene): Helm {
     scene.dock(name);
   };
   const dock = () => {
-    if (inReach === undefined || docking !== undefined) return;
+    if (inReach === undefined || docking !== undefined || locked()) return;
     docking = inReach;
     // Still held, it would take the ship back at once.
     endBoost();
@@ -214,6 +224,9 @@ export function startHelm(scene: HelmScene): Helm {
       const arrow = code.startsWith('Arrow');
       if (arrow && target instanceof Element && target.closest(ARROWS_TAKEN)) return;
       if (arrow) event.preventDefault();
+      if (!event.repeat) stale.delete(code);
+      if (locked()) stale.add(code);
+      if (stale.has(code)) return;
       keys.add(code);
       wake();
     } else if (event.key === 'Shift') {
@@ -223,6 +236,7 @@ export function startHelm(scene: HelmScene): Helm {
   };
   const onKeyUp = ({ code, shiftKey }: KeyboardEvent) => {
     keys.delete(code);
+    stale.delete(code);
     // Windows says nothing of the first of two Shifts let go.
     if (!shiftKey) for (const side of ['ShiftLeft', 'ShiftRight']) boost(side, false);
   };
@@ -245,7 +259,7 @@ export function startHelm(scene: HelmScene): Helm {
       return;
     }
     looking = event.button === 2;
-    if (event.button !== 0) return;
+    if (event.button !== 0 || locked()) return;
     const { clientX: x, clientY: y } = event;
     press = { id: event.pointerId, x, y, fromX: x, fromY: y, steers: false };
     timer = setTimeout(() => {
@@ -303,6 +317,25 @@ export function startHelm(scene: HelmScene): Helm {
     look,
     holding: () => press?.steers ?? false,
     step: (now) => {
+      if (locked()) {
+        if (!wasLocked) {
+          for (const code of keys) stale.add(code);
+          release();
+          docking = undefined;
+          reach(undefined);
+          canvas.classList.remove('cursor-none!');
+          searchlight.step(undefined, false, Infinity);
+        }
+        wasLocked = true;
+        frame = undefined;
+        return false;
+      }
+      if (wasLocked) {
+        wasLocked = false;
+        hand = atHand();
+        given = { share: 1, up: 0, moves: false };
+        landView = viewFrom(given);
+      }
       const ms = now - (frame ?? now);
       const boosting = boosts.size > 0;
       const heading = ship.heading();

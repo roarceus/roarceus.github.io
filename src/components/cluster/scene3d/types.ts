@@ -1,4 +1,5 @@
 import type { BayPlan } from './bay';
+import type { LostSignal } from './signal';
 import type { ComponentType } from 'react';
 
 /** What the lazy scene component gets from the loader (stage-4 Task 6). */
@@ -97,6 +98,8 @@ declare global {
       ship?: () => readonly [number, number, number];
       /** Where things are in the bay around the harbor, once all of it shows (#339). */
       bay?: () => BayPlan | undefined;
+      /** Losing the connection (#341), once the helm's code is there. */
+      signal?: () => LostSignal['test'] | undefined;
       /** Whether all of the landmarks shows (#343). */
       landmarks?: () => boolean;
       /** My booth once all of it shows (#344): `here` while the visitor is at its counter. */
