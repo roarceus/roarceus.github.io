@@ -16,6 +16,7 @@ description) are checked whenever a page loads content (`src/lib/content/integri
 | `skills`         | `skills.yaml` (list, each with an `id`) | Categories and items with optional levels (1–5)                                                                   |
 | `certifications` | `certifications.yaml`                   | Name, issuer, status (issued/in-progress), date (required once issued), URL                                       |
 | `achievements`   | `achievements.yaml`                     | Title, org, date, description, link                                                                               |
+| `booth`          | `booth.yaml`                            | My words at the booth in the 3D harbor: hello, notice board, short resume's first stop and skills                 |
 | `updates`        | `updates/<slug>.md`                     | Title, date, tags, summary, draft; body = post                                                                    |
 | `privacy`        | `privacy.yaml`                          | The `/privacy/` page: title, description, intro, sections (heading, body), contact line; `backticks` show as code |
 
@@ -48,6 +49,11 @@ pages when you do.
   tower and its gate), `lab`, `workshop`, `college`, `shed`, or `office`, which it gets without one. When an org has several
   entries, the newest one with a landmark decides. A new one is drawn in `scene3d/landmarks.ts`, gets what
   stands around it in `scene3d/grounds.ts`, and is named in `src/lib/content/landmarks.ts`.
+- `booth.yaml` has my words at the booth on `personal` (#344): the hello, the notice board, the first stop of the short resume,
+  and the skills on it. `{location}`, `{studying}`, and `{certified}` are filled from the profile and
+  `certifications.yaml`, and a line whose blank stays empty isn't shown. `openToWork: true` shows a line only while the profile says so.
+- `booth` (optional, experience and education) puts that role or school on the short resume: what the stop says, and up to a few
+  points. The place and the dates come from the entry itself.
 
 How to add an update, a project, or a role, step by step:
 [`docs/runbooks/adding-content.md`](runbooks/adding-content.md).

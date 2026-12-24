@@ -357,6 +357,12 @@ view in the panel, and a real command.
   Around them stand things from the entry's work, such as robots on `mastercontrol`'s lane, with a clear path to the pier.
   At most one small thing moves on an island, and none with reduced or paused motion. They load after the first picture, and
   without them the islands are plain. Not on the flat map.
+- **My booth (#344):** a stall on a deck beside `personal`'s pier, with me behind the counter and the sign `svc/sohan`. A click on it,
+  the object list, and `kubectl describe svc sohan` take the camera there and the ship to `personal`. I hand out a postcard
+  (the contact form, sent as `contact.yaml` is), a short resume made from the content, GitHub, LinkedIn, and a notice board. The
+  details and the terminal fold meanwhile. `Leave the booth` stays at the island, and any other command, the helm, a pod, Esc, or a
+  turned phone ends the visit too. A half-written postcard is kept until the page closes. It loads after the landmarks, its
+  cards with the first visit, and it fades out from far away. Everything on it can be reached without it. Not on the flat map.
 - **Names (#343):** certificates always show theirs. A part of the control plane shows its name only while it is
   pointed at, focused, or selected, or its island is selected.
 - **Kubelets** = the hut beside each island's pier. Its light blinks when the kubelet reports to the apiserver; a
@@ -429,6 +435,7 @@ effect on the scene, panel, camera, and packets, is the
 | `get achievements`, `describe achievement <id>` | Achievements; their nodes pulse |
 | `logs updates`, `get events` | Updates, newest first; their nodes pulse |
 | `describe node <name>`, `describe pod <slug or component>` | One line in the terminal, details in the panel |
+| `describe svc sohan` | My booth in 3D; on the flat map the Service with my links |
 | `apply -f contact.yaml` | Contact form as a YAML manifest in the panel (it really sends) |
 | `get namespaces`, `describe namespace <name>` | The five namespaces; the two that hold pods link to them |
 | `get deployments`, `describe deploy/<pod>` | Each scheduled project with its live replicas |
@@ -827,6 +834,8 @@ effects (off by default).
 
 ## Changelog
 
+- **2026-12-23** (Stage 8 Task 10e, #344): I stand at a booth on `personal` and hand things out. Added it to section 7, and
+  `describe svc sohan` to the commands.
 - **2026-12-23** (Stage 8 Task 10d, #343): bigger islands around the lighthouse, placed by kind of work and age, each with a
   landmark, and a low home view. Changed the nodes in section 7.
 - **2026-12-23** (Stage 8 Task 10a, #339): the harbor lies in a bay the ship can sail, and the lighthouse is brick red and

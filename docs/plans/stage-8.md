@@ -889,18 +889,31 @@ Firefox has no WebGL2 and skips every 3D test, so check 3D changes in Firefox by
 - `$booth: 'hello' | 'postcard' | 'resume' | 'now' | undefined`. **Everything that moves the camera clears it,** in one place.
 - `useContact()` holds the sending that `ContactManifest` has now, for both forms.
 
-- [ ] **Step 1: failing tests for the content:** the schema, and the stops from fixtures.
-- [ ] **Step 2: the contact code** moves into `useContact()`. Today's form and its tests pass unchanged.
-- [ ] **Step 3: failing component tests:** each card, the postcard sent, invalid, offline, and refused, focus in and back.
-- [ ] **Step 4: failing e2e for the ways in and out:** the stall, the list, the command; `Leave the booth`, the helm (whose
+- [x] **Step 1: failing tests for the content:** the schema, and the stops from fixtures.
+- [x] **Step 2: the contact code** moves into `useContact()`. Today's form and its tests pass unchanged.
+- [x] **Step 3: failing component tests:** each card, the postcard sent, invalid, offline, and refused, focus in and back.
+- [x] **Step 4: failing e2e for the ways in and out:** the stall, the list, the command; `Leave the booth`, the helm (whose
       camera backs out to its own distance), stepping inside, a command, Esc, a turned phone.
-- [ ] **Step 5: draw it** as the mock, with my words in place of the placeholders. Every plank and button names its harbor
+- [x] **Step 5: draw it** as the mock, with my words in place of the placeholders. Every plank and button names its harbor
       cursor (`cursors.test.ts`).
-- [ ] **Step 6:** axe on every card at desk and phone sizes, budgets, SPEC, `pnpm check`, the PR.
+- [x] **Step 6:** axe on every card at desk and phone sizes, budgets, SPEC, `pnpm check`, the PR.
 
 **Learned from the mock:** the helm's camera only ever comes closer, so from the booth it must be told to back out. `newTab`
 takes the address: spread without a call it does nothing, and TypeScript doesn't say so. The awning's shadow makes a face
 far too dark, so I'm lit by a share of my own colors, not by one more light. An open terminal covers a tall card, so it folds.
+
+**Changed while building:** the deck stands about 2.2 further out than in the mock, where it cut into the bigger island's quay. It's
+solid for a ship steered by hand. The booth fades by its distance from the camera, not by its height: zoomed all the way out at the
+usual tilt the camera is only 57 high, and the booth took the scene 25 triangles over its limit. With it gone from there, that
+view draws 90,345, and the one from straight above 97,635 as it did before. One frame draws more as the booth comes or goes, since the shadows
+are drawn again. In short windows
+the signpost's planks move closer, and on a sideways phone they stand in three columns, or they'd hang over the chips.
+
+**Limits:** the scene's file went to 190,000, the most agreed (measured 189,935), and the island's to 40,600 (measured 40,215) for the
+command and its state. The booth is 6,660 bytes and its cards 5,489, each a file of its own.
+
+**Seen on a phone:** with `personal` selected at 390px wide, the stall is just past the left edge, as the pier and the ship are, since the
+camera frames the island. The object list and the command go there, and one drag to the right brings the stall into view.
 
 #### Task 10b: The animals (#340)
 
