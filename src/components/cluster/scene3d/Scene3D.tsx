@@ -1225,6 +1225,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         // Mid-step the camera goes in closer than the orbit allows.
         if (inside !== undefined && !room) controls.minDistance = 0;
         controls.update();
+        // A pick before the next frame raycasts from here, as after a glide.
+        camera.updateMatrixWorld();
         if (compiled) loop.resume();
         loop.invalidate();
       };
