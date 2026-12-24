@@ -903,19 +903,26 @@ takes the address: spread without a call it does nothing, and TypeScript doesn't
 far too dark, so I'm lit by a share of my own colors, not by one more light. An open terminal covers a tall card, so it folds.
 
 **Changed while building:** the deck stands about 2.2 further out than in the mock, where it cut into the bigger island's quay. It's
-solid for a ship steered by hand. The booth fades by its distance from the camera, not by its height: zoomed all the way out at the
+solid for a ship steered by hand. The booth fades by how far the view is zoomed out, not by its height: all the way out at the
 usual tilt the camera is only 57 high, and the booth took the scene 25 triangles over its limit. With it gone from there, that
-view draws 90,345, and the one from straight above 97,635 as it did before. One frame draws more as the booth comes or goes, since the shadows
-are drawn again. In short windows
+view draws 90,345, and the one from straight above 97,635 as it did before. One frame draws more as the booth comes or goes, since
+the shadows are drawn again. In short windows
 the signpost's planks move closer, and on a sideways phone they stand in three columns, or they'd hang over the chips.
 
-**Limits:** the scene's file went to 190,000, the most agreed (measured 189,990), and the island's to 40,600 (measured 40,236) for the
+**Limits:** the scene's file went to 190,000, the most agreed (measured 189,992), and the island's to 40,600 (measured 40,236) for the
 command and its state. The booth is 6,671 bytes and its cards 5,595, each a file of its own.
 
 **From the review:** the camera jumped to the counter, since its limit there held it from the first frame; `clear` under reduced motion
 left it by the lighthouse; the first visit after a deploy reloaded the page but didn't come back; a postcard could be sent twice by looking
 away while it was on its way; the `Say hi!` bubble took no clicks; hidden things on the counter did; with a skill filter on, Esc had to
 be pressed twice; and a turned phone lost the focus. All have a test now.
+
+**From my look at the preview:** the booth faded when the view was only turned at home, so it now fades by zoom alone (from 130 out, gone
+at 145). My skin is a lot fairer (`#f4b48c`). The life ring hangs on a post: it floated in the mock too. A test finds anything loose.
+
+**From the existing tests:** a click just as the booth arrived could open it from anywhere, since it had no place before its first frame,
+and the middle of the Service's ring inside a pod took no clicks. Turned around at home the harbor draws up to about 93,500 triangles
+without the booth and 101,159 with it: the limits have only ever been measured from the first view.
 
 **Seen on a phone:** with `personal` selected at 390px wide, the stall is just past the left edge, as the pier and the ship are, since the
 camera frames the island. The object list and the command go there, and one drag to the right brings the stall into view.

@@ -53,8 +53,8 @@ const VIEW: Record<'desk' | 'phone', { position: Vec3; target: Vec3 }> = {
   desk: { position: [-1.2, 3.3, 9.8], target: [1.5, 2.35, 0.4] },
   phone: { position: [-1.4, 2.8, 11], target: [0.1, 0.2, 0.4] },
 };
-/** From this far it fades out, over this many units more: the whole harbor shows from there, and it's a dot. */
-const FAR = { from: 105, over: 25 };
+/** Zoomed out this far from what the camera turns around, it fades, over this many units more: there the whole harbor shows. */
+const FAR = { from: 130, over: 15 };
 /** I wave for this long, every so often, in seconds. */
 const WAVE = { every: 7, lasts: 1.8 };
 
@@ -67,8 +67,8 @@ export interface Booth {
   show: () => void;
   /** How much of it shows, from 0 to 1. */
   fade: (share: number) => void;
-  /** The camera is here; true if the booth came or went, and its shadow with it. */
-  look: (from: Vector3) => boolean;
+  /** The camera is this far from what it turns around; true if the booth came or went, and its shadow with it. */
+  look: (away: number) => boolean;
   /** Moves the wave on by this many seconds, none under reduced motion. */
   step: (dt: number) => void;
   /** The keyboard list or the pointer is on it. */
@@ -220,9 +220,8 @@ export function buildBooth({
   let away = 0;
   let time = 0;
   const shown = () => raised * (1 - Math.min(1, Math.max(0, (away - FAR.from) / FAR.over)));
-  const at = new Vector3(...place.at);
-  const look = (from: Vector3) => {
-    away = from.distanceTo(at);
+  const look = (out: number) => {
+    away = out;
     kit.shown.value = shown();
     const [was, now] = [group.visible, away < FAR.from + FAR.over];
     group.visible = now;
@@ -254,6 +253,8 @@ export function buildBooth({
     },
     show: () => {
       island.add(group);
+      // Until a frame is drawn it would pick as if it stood in the middle of the scene, with a bubble all over it.
+      group.updateWorldMatrix(true, true);
     },
     fade: (share) => {
       raised = share;

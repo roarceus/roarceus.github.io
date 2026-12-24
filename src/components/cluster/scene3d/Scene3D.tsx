@@ -807,7 +807,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           // Leaving the booth it's closer than it may be, and glides out.
           if (inside === undefined) controls.minDistance = Math.min(cameraLimits().minDistance, away);
         }
-        if (booth?.look(camera.position)) shadowsDue = true;
+        if (booth?.look(away)) shadowsDue = true;
         landmarks?.groups.show(Math.min(1, Math.max(0, (camera.position.y - GROUPS.from) / GROUPS.over)));
         if (!flight) applyShift();
       };

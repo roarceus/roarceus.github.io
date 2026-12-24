@@ -88,7 +88,7 @@ function rootOf(keys: ReadonlyMap<Object3D, string>, object: Object3D) {
   return undefined;
 }
 
-/** Whether `object` is drawn: a ray also finds what's hidden. */
+/** Whether `object` shows: a ray also finds what is hidden. A thing only for clicks hides its material, not itself. */
 function shows(object: Object3D): boolean {
   let at: Object3D | null = object;
   while (at?.visible) at = at.parent;

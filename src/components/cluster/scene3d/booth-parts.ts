@@ -259,11 +259,12 @@ export const stand = (): Painted[] => [
   box('orange', [-1.6, 2.08, -1], [0.9, 0.2, 0.28]),
   box('cream', [-1.75, 2.28, -1], [0.3, 0.24, 0.22]),
   can('iron', [-1.5, 2.45, -1], 0.05, 0.05, 0.4, 6),
-  // A life ring, a coil of rope, and a crate.
+  // A life ring on a peg in a post, a coil of rope, and a crate.
+  box('wood-dark', [-2.68, 2.46, -0.9], [0.4, 0.07, 0.07]),
   {
     geometry: new TorusGeometry(0.42, 0.13, 7, 16),
     color: 'cream',
-    at: [-2.72, 2.2, 0.4],
+    at: [-2.71, 2.2, -0.9],
     turn: [0, Math.PI / 2, 0],
   },
   {

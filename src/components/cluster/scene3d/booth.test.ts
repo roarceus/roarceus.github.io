@@ -1,7 +1,16 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs';
 
-import { Box3, Color, Mesh, PerspectiveCamera, Vector3 } from 'three';
+import {
+  Box3,
+  Color,
+  Euler,
+  Mesh,
+  PerspectiveCamera,
+  Quaternion,
+  Vector3,
+  type BufferAttribute,
+} from 'three';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SNAPSHOT as DATA } from '@/lib/commands/fixtures';
@@ -12,7 +21,7 @@ import { $booth } from '@/lib/state/booth';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 
 import { BOOTH_KEY, buildBooth } from './booth';
-import { BOOTH_COLORS, type BoothPaint } from './booth-parts';
+import { BOOTH_COLORS, deck, lights, stand, type BoothPaint } from './booth-parts';
 import { buildScene } from './build';
 import { setLens } from './camera';
 import { TOKENS, type Palette } from './palette';
@@ -108,6 +117,27 @@ describe('the booth (#344)', () => {
     });
   });
 
+  it('has nothing hanging in the air', () => {
+    const boxes = [...deck(), ...stand(), ...lights()].map(
+      ({ geometry, color, at = [0, 0, 0], turn = [0, 0, 0] }) => {
+        const box = new Box3().setFromBufferAttribute(
+          geometry
+            .clone()
+            .applyQuaternion(new Quaternion().setFromEuler(new Euler(...turn)))
+            .getAttribute('position') as BufferAttribute,
+        );
+        return {
+          name: `${color} at ${at.join()}`,
+          box: box.translate(new Vector3(...at)).expandByScalar(0.03),
+        };
+      },
+    );
+    // From the first plank on: whatever touches something that's held up is held up too.
+    const held = new Set(boxes.slice(0, 1));
+    for (const { box } of held) for (const other of boxes) if (box.intersectsBox(other.box)) held.add(other);
+    expect(boxes.filter((part) => !held.has(part)).map(({ name }) => name)).toEqual([]);
+  });
+
   it.each([false, true])('picks each thing on its counter, and me, phone: %s', (phone) => {
     const { at } = setup(phone);
     for (const key of ['booth:postcard', 'booth:resume', 'booth:github', 'booth:linkedin', 'booth:now'])
@@ -147,18 +177,32 @@ describe('the booth (#344)', () => {
     expect([hi?.visible, outline?.material.visible]).toEqual([true, true]);
   });
 
-  it('is gone from far out, high or low, where the harbor has no triangles to spare, and can no longer be picked', () => {
+  it('shows from every side, and is gone only zoomed far out, where the harbor has no triangles to spare', () => {
     const { booth } = setup();
     booth.fade(1);
-    const from = (away: number, up: number) => {
-      const at = booth.part.getWorldPosition(new Vector3());
-      return at.add(new Vector3(0, up, 1).setLength(away));
-    };
-    expect([booth.look(from(100, 0.5)), booth.part.visible]).toEqual([false, true]);
+    // By how far the camera is from what it turns around: at home it's 64, and the booth up to 140 away.
+    expect([booth.look(64), booth.part.visible]).toEqual([false, true]);
     // The shadow goes with it, so the scene draws them again.
-    expect([booth.look(from(140, 0.2)), booth.part.visible]).toEqual([true, false]);
-    expect([booth.look(from(140, 5)), booth.part.visible]).toEqual([false, false]);
-    expect([booth.look(from(20, 0.5)), booth.part.visible]).toEqual([true, true]);
+    expect([booth.look(150), booth.part.visible]).toEqual([true, false]);
+    expect([booth.look(150), booth.part.visible]).toEqual([false, false]);
+    expect([booth.look(64), booth.part.visible]).toEqual([true, true]);
+  });
+
+  it('is in its place from the moment it is there, before a frame is drawn', () => {
+    const layout = sceneLayout(SNAPSHOT);
+    const objects = buildScene(layout, 'high', palette);
+    objects.scene.updateMatrixWorld(true);
+    const booth = buildBooth({ layout, objects, paint, shadows: true, phone: false });
+    if (!booth) throw new Error('no booth');
+    booth.show();
+    const camera = new PerspectiveCamera();
+    camera.position.set(0, 26, 60);
+    camera.lookAt(0, 5, 0);
+    camera.updateMatrixWorld();
+    // In the middle of the scene its bubble would cover most of this picture.
+    const pick = createPicker(camera, () => new Map([...pickable(objects), ...booth.keys]));
+    for (const y of [100, 200, 300])
+      expect(pick(200, y, { left: 0, top: 0, width: 400, height: 400 })).not.toBe(BOOTH_KEY);
   });
 
   it('picks nothing on its counter while it is hidden', () => {

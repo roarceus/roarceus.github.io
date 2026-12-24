@@ -157,10 +157,7 @@ test.describe('my booth @dashboard', () => {
       await expect.poll(() => page.evaluate(() => window.__scene3d?.landmarks?.()), FRAMED).toBe(true);
       await type(page, COMMAND);
       await expect(
-        page
-          .locator('[role="log"][aria-label="Terminal output"]')
-          .getByText(/github\.com/)
-          .first(),
+        page.locator('[role="log"][aria-label="Terminal output"]').getByText('github.com').first(),
       ).toBeAttached();
       await expect.poll(() => selected(page)).toBe('node:personal');
       await expect(row(page)).toHaveCount(0);

@@ -14,8 +14,9 @@
   shadow, and only `drift` steps it. The lighthouse's railing is `decor` with no raycast, or it changes the tower's pick square.
 - **Booth (#344):** `lib/scene/booth-place.ts` alone says where the deck is (the helm's water and the tests read it), `lib/state/booth.ts`
   is the one place that ends a visit: whatever moves the camera on changes the selection or opens a card, and `run.ts` ends it for any
-  other command. Never end it from a new spot in the scene: call `leaveBooth()`. `booth.ts` shows by distance (`FAR`), so it costs nothing
-  in the view of the whole harbor. Its materials light themselves a little: under the awning my face would be too dark. The card reserves
+  other command. Never end it from a new spot in the scene: call `leaveBooth()`. `booth.ts` fades by how far the camera is zoomed out (`FAR`),
+  never by how far the booth is: turned around at home it must stay. A thing added to the scene picks before its first frame, so `show`
+  places it at once. What only takes clicks hides its material, not itself (`shows` in `pick.ts`). Its materials light themselves a little: under the awning my face would be too dark. The card reserves
   room for the helm's buttons (above it on phones, under it on the desk); check `booth.spec.ts` at 1024x700 and 844x390 after adding a plank.
 - **Lazy chunks after a deploy (#346):** the deploy removes the old ones. `reloadInto` (`lib/state/reload.ts`) reloads the page once
   to step inside a pod; the bay, the landmarks, and the helm do without their chunk.
