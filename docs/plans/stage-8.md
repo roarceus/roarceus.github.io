@@ -958,7 +958,9 @@ tests; modify `scene3d/bay.ts`, `build.ts`, `__scene3d`, budgets, SPEC.
   from the camera, before the haze takes it; while sailing, ahead of or beside the ship, 24 to 75 away. It keeps off the
   ways between docks and never comes during a commanded trip. With no room in view it waits a second and looks again.
 - Two seals lie on sand, on `northeastern` and `mastercontrol`. The fishing boat has a stretch of the west side to itself.
-- The animals keep out of each other too: a seal once came up inside the whale's flipper.
+- The animals keep out of each other too: a seal once came up inside the whale's flipper. A seal has its whole way in and
+  out to itself from before it moves, and a fast ship has 1.5 s before it meets a whale's line, so the water shows it first.
+  Parking at a dock counts as a trip, since nothing stops the ship then.
 - Limits, agreed first: scene 190,400 bytes, helm 11,500, home 85,000 triangles. The animals' chunk measured 10,877
   bytes, over the 6 to 8 KB I expected; its limit is that plus 10%. A drop has 4 sides, which keeps a whole visit at
   84,300 triangles and 130 calls at 1280x800. A frame with the whale up takes 0.7 ms longer than without the animals.
