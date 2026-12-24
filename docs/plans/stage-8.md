@@ -813,7 +813,8 @@ first WebGL call in 2 of 592 tests, before any of our scripts loaded; 20 repeats
 
 **Design:** [`stage-8-islands-design.md`](stage-8-islands-design.md), with the mock, `docs/concepts/islands-mock.patch`.
 "As the mock" means its numbers. Added 2026-12-23 and done before 10b, whose animals need to know where the islands are.
-**Status:** approved 2026-12-23. Each PR attaches pictures beside the mock at 1280x800 and 390x844.
+**Status:** approved 2026-12-23, and both merged that day, with PR #345 and PR #347. Each PR attaches pictures beside the mock at
+1280x800 and 390x844.
 
 #### Task 10d: The islands (#343)
 

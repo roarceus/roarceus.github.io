@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-23_
+_Last updated: 2026-12-24_
 
 ## Current stage
 
@@ -18,9 +18,8 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
    are zero-flake CI (#322), the helm with the new ship (#329, #331), and the lighthouse beam (#332).
    The bay itself (Task 10a, #339) is merged too, with PR #342 ([design](plans/stage-8-bay-design.md)).
    So are the bigger islands (Task 10d, #343), each with its landmark, and an outdated page that reloads to step inside a pod
-   (#346), with PR #345. The booth where I hand things out (10e, #344) is built and in review, on
-   `feat/stage-8-booth`. Next: 10b (#340, animals) and 10c (#341, losing the connection, the
-   bottle's message). Then sound, off by default, with its own design. Then Task 11 (the flat harbor, #313).
+   (#346), with PR #345, and the booth where I hand things out (10e, #344), with PR #347. In progress: 10b (#340,
+   animals), on `feat/stage-8-animals`. Next: 10c (#341, losing the connection, the bottle's message). Then sound, off by default, with its own design. Then Task 11 (the flat harbor, #313).
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
    Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).
