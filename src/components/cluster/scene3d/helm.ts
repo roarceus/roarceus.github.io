@@ -77,6 +77,8 @@ export interface Helm {
   step: (now: number) => boolean;
   /** Parks at the dock in reach. */
   dock: () => void;
+  /** Whether it does that now: it sails by itself, and nothing stops it. */
+  docking: () => boolean;
   /** Holds the button down, or lets it go. */
   boost: (on: boolean) => void;
   /** Turns the view with a pointer that's on the button, now here; nowhere ends it. */
@@ -294,6 +296,7 @@ export function startHelm(scene: HelmScene): Helm {
 
   return {
     dock,
+    docking: () => docking !== undefined,
     boost: (on) => {
       boost('button', on);
     },

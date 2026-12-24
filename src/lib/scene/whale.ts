@@ -19,8 +19,11 @@ const ALONG = { from: -9, to: 25 };
 const HALF = 4.6;
 /** Seconds between two visits, before the first one, and after a try that found no room. */
 const REST = { least: 16, more: 22, first: 6, again: 1 };
-/** The least there is between it and the ship when it comes up, and how fast the ship is by hand at most. */
-const KEEP = { ship: 24, hand: 45 };
+/**
+ * The least there is between it and the ship when it comes up, or how many seconds a fast ship sails first: the water
+ * has to swell before it stops the ship. And how fast the ship is by hand at most.
+ */
+const KEEP = { ship: 24, seconds: 1.5, hand: 45 };
 /** Where it comes up beside a ship that sails: ahead of it, and to starboard. */
 const AHEAD = [
   [44, 17],
@@ -128,10 +131,11 @@ export function createWhale({ room, inView, sees, random, water, blow }: WhaleDe
   /** A line with this spot in its middle, if all of it has room. */
   const lineBy = (x: number, z: number, turn: number, ship: ShipAt): Line | undefined => {
     const from = ((ALONG.from + ALONG.to) / 2) * SIZE;
+    const keep = Math.max(KEEP.ship, speed * KEEP.seconds) + HALF;
     const found = { x: x - Math.cos(turn) * from, z: z + Math.sin(turn) * from, turn };
     for (let along = ALONG.from; along <= ALONG.to; along += 2) {
       const [px, pz] = [found.x + Math.cos(turn) * along * SIZE, found.z - Math.sin(turn) * along * SIZE];
-      if (Math.hypot(px - ship.at[0], pz - ship.at[2]) < KEEP.ship + HALF) return undefined;
+      if (Math.hypot(px - ship.at[0], pz - ship.at[2]) < keep) return undefined;
       if (room(px, pz) < HALF * SIZE || room(px, pz, true) < HALF * SIZE) return undefined;
     }
     return found;

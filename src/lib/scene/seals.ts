@@ -125,7 +125,7 @@ export interface Seals {
   all: readonly Seal[];
   /** Moves them on; true while one of them is off its rock. */
   step: (dt: number, ship: ShipAt) => boolean;
-  /** The ones in the water. */
+  /** The ones in the water, and the way of one that slides in or climbs out. */
   solids: () => Circle[];
   /** Back on their rocks at once. */
   rest: () => void;
@@ -264,6 +264,12 @@ export function createSeals(
     };
     return {
       seal,
+      /** Its way in and out, in the water: its own while it's on it, or the ship could sail into it meanwhile. */
+      way: [0, 2.5, 5].map((far) => ({
+        x: by[0] + outX * (edge + far),
+        z: by[2] + outZ * (edge + far),
+        r: ROUND * size,
+      })),
       step: (dt: number, ship: ShipAt) => {
         since += dt;
         const far = Math.hypot(ship.at[0] - at[0], ship.at[2] - at[2]);
@@ -292,9 +298,11 @@ export function createSeals(
       return seals.some(({ seal }) => seal.state !== 'rest');
     },
     solids: () =>
-      seals.flatMap(({ seal: { seen, state, size, at } }) =>
-        seen && state !== 'rest' && at.y > -2.6 ? [{ x: at.x, z: at.z, r: ROUND * size, slack: 1 }] : [],
-      ),
+      seals.flatMap(({ seal: { seen, state, size, at }, way }) => {
+        if (!seen || state === 'rest') return [];
+        const own = at.y > -2.6 ? [{ x: at.x, z: at.z, r: ROUND * size, slack: 1 }] : [];
+        return state === 'look' ? own : [...own, ...way];
+      }),
     rest: () => {
       for (const { rest } of seals) rest();
     },

@@ -122,6 +122,27 @@ describe.each(LAYOUTS)('the seals, %s', (_, layout) => {
     expect(looks).toBe(8);
   });
 
+  it('has its whole way in and out to itself, from before it moves', () => {
+    places.forEach(({ by, edge }, i) => {
+      const { seals } = setup();
+      const seal = sealOf(seals, i);
+      const wet: string[] = [];
+      let first: ReturnType<Seals['solids']> = [];
+      for (let time = 0; time < 60; time += 1 / 30) {
+        const was = seal.state;
+        seals.step(1 / 30, time < 9 ? beside(i, 19) : away);
+        if (seal.state !== was) first = seals.solids();
+        const { state, at } = seal;
+        const slides = state === 'slide' || state === 'climb';
+        if (!slides || Math.hypot(at.x - by[0], at.z - by[2]) < edge) continue;
+        wet.push(state);
+        expect(first.some(({ x, z, r }) => Math.hypot(at.x - x, at.z - z) <= r)).toBe(true);
+        expect(first.some(({ r }) => r > 3)).toBe(false);
+      }
+      expect(new Set(wet)).toEqual(new Set(['slide', 'climb']));
+    });
+  });
+
   it('ducks when something else comes where it looks, and comes up only where there is room', () => {
     let taken = false;
     const crowded = (x: number, z: number, ways?: boolean) => (taken ? 0 : room(x, z, ways));

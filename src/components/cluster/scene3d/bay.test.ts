@@ -7,6 +7,7 @@ import {
   PerspectiveCamera,
   Points,
   Raycaster,
+  Scene,
   Sprite,
   Texture,
   Vector3,
@@ -17,12 +18,15 @@ import { bayOf } from '@/lib/scene/bay';
 import type { Vec3 } from '@/lib/scene/layout';
 import { LAYOUTS } from '@/lib/scene/test-harbor';
 
-import { buildBay } from './bay';
+import { buildBay, raiseBay } from './bay';
 import { BAY_COLORS, type BayPaint } from './bay-kit';
 import { TOKENS, type Palette } from './palette';
 import { buildSea } from './sea';
 
 import type { BufferGeometry, Material, Object3D } from 'three';
+
+const raiseAnimals = vi.hoisted(() => vi.fn());
+vi.mock('./animals', () => ({ raiseAnimals }));
 
 const paint = Object.fromEntries(BAY_COLORS.map((name) => [name, '#808080'])) as BayPaint;
 const palette = Object.fromEntries(Object.keys(TOKENS).map((key) => [key, '#808080'])) as Palette;
@@ -104,6 +108,53 @@ describe.each(LAYOUTS)('the bay as drawn, %s', (_, layout) => {
     expect(Math.max(...village)).toBeLessThan(1);
     // The camera keeps 2 over the ground, so what's drawn may stand out by less.
     expect(off).toBeLessThan(5);
+  });
+});
+
+describe('raiseBay', () => {
+  const plan = { solids: () => [{ x: 1, z: 2, r: 3 }] };
+  const settlers = { plan, show: vi.fn(), step: vi.fn(), rest: vi.fn(), dispose: vi.fn() };
+  const raise = async (settled: () => void) => {
+    const { sea, cluster, onLand } = setup();
+    vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '#808080' }));
+    const layout = LAYOUTS[0]?.[1];
+    if (!layout) throw new Error('missing');
+    return raiseBay({
+      layout,
+      objects: { sea, cluster, onLand, glow: new Texture(), scene: new Scene() },
+      renderer: { compileAsync: (part: Object3D) => Promise.resolve(part) },
+      camera: new PerspectiveCamera(),
+      canvas: {} as Element,
+      phone: false,
+      settled,
+    });
+  };
+
+  it('has a frame drawn once the animals are there: with motion off nothing else asks for one', async () => {
+    raiseAnimals.mockResolvedValue(settlers);
+    const settled = vi.fn();
+    const bay = await raise(settled);
+    await vi.waitFor(() => {
+      expect(settled).toHaveBeenCalledOnce();
+    });
+    expect(settlers.show).toHaveBeenCalledOnce();
+    expect(bay.plan.movers()).toEqual(plan.solids());
+  });
+
+  it('is as still as before without them, and gives them back if it was gone first', async () => {
+    raiseAnimals.mockRejectedValueOnce(new Error('offline'));
+    const settled = vi.fn();
+    const bay = await raise(settled);
+    await vi.waitFor(() => {
+      expect(raiseAnimals).toHaveBeenCalled();
+    });
+    expect(bay.plan.movers()).toEqual([]);
+    raiseAnimals.mockResolvedValue(settlers);
+    (await raise(settled)).dispose();
+    await vi.waitFor(() => {
+      expect(settlers.dispose).toHaveBeenCalledOnce();
+    });
+    expect(settled).not.toHaveBeenCalled();
   });
 });
 

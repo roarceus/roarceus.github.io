@@ -126,6 +126,8 @@ interface RaiseDeps {
   camera: Camera;
   canvas: Element;
   phone: boolean;
+  /** The animals are there: with motion off, only this draws them. */
+  settled: () => void;
 }
 
 /** Builds it for a drawn harbor, with its shaders ready: made in the frame that first has it, they stall the page. */
@@ -148,8 +150,12 @@ export async function raiseBay(deps: RaiseDeps): Promise<BayScene> {
   import('./animals')
     .then(({ raiseAnimals }) => raiseAnimals({ ...deps, bay }))
     .then((animals) => {
-      if (live) built.settle(animals);
-      else animals.dispose();
+      if (!live) {
+        animals.dispose();
+        return;
+      }
+      built.settle(animals);
+      deps.settled();
     })
     .catch(() => undefined);
   return {

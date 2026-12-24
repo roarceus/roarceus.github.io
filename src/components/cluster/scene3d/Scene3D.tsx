@@ -535,12 +535,24 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const shipAt = () => ({
         at: objects.ship.at(),
         heading: objects.ship.heading(),
-        trip: sailing && !helm,
+        trip: sailing && (!helm || helm.docking()),
       });
       /** Loads the bay, once; without it (offline, or after a deploy) the harbor ends where it did. */
       const loadBay = () =>
         (bayLoads ??= import('./bay')
-          .then(({ raiseBay }) => raiseBay({ objects, layout, renderer, camera, canvas, phone }))
+          .then(({ raiseBay }) =>
+            raiseBay({
+              objects,
+              layout,
+              renderer,
+              camera,
+              canvas,
+              phone,
+              settled: () => {
+                loop.invalidate();
+              },
+            }),
+          )
           .then((raised) => {
             if (!live) {
               raised.dispose();

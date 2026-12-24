@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { bayOf, seeded } from './bay';
-import { type ShipAt } from './hull';
+import { offHull, type ShipAt } from './hull';
 import { LAYOUTS, roomOf } from './test-harbor';
 import { bend, createWhale, SIZE, SPINE } from './whale';
 
@@ -88,6 +88,26 @@ describe.each(LAYOUTS)('the whale, %s', (_, layout) => {
       if (left && right) both++;
     }
     expect(both).toBeGreaterThan(5);
+  });
+
+  it('shows itself before the fastest ship is there', () => {
+    let visits = 0;
+    for (const pace of [22, 37])
+      for (let seed = 1; seed < 80; seed++) {
+        const { whale } = setup(seed);
+        const [x, , z] = bay.spot((seed * 2.4) % 6.28, 0.3);
+        let ship: ShipAt = { at: [x, 0, z], heading: 0 };
+        for (let time = 0; time < 2; time += STEP) {
+          ship = { at: [x + time * pace, 0, z], heading: 0 };
+          whale.step(STEP, ship);
+        }
+        if (!whale.call()) continue;
+        visits++;
+        const off = Math.min(...whale.solids().map((c) => offHull(ship, c.x, c.z) - c.r));
+        // By then the water swells and a ring runs out.
+        expect(off).toBeGreaterThan(pace * 1.2);
+      }
+    expect(visits).toBeGreaterThan(20);
   });
 
   it('takes a spot at random, and none that is hidden', () => {
