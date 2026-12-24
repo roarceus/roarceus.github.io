@@ -326,4 +326,29 @@ describe('overviewSlide (#343)', () => {
     const camera = new PerspectiveCamera();
     expect(overviewSlide(camera, 170, LAYOUT.nodes, { width: 1280, height: 800 })).toEqual({ x: 0, y: 0 });
   });
+
+  it('slides smoothly all the way around, over the far islands too, from every height and distance', () => {
+    const box = { width: 1670, height: 700 };
+    const { target } = homeView(LIGHTHOUSE, NEWEST, box, NONE, 'wide');
+    const camera = new PerspectiveCamera();
+    setLens(camera, box.width / box.height, 'wide');
+    const slideAt = (degrees: number, polar: number, distance: number) => {
+      const angle = (degrees * Math.PI) / 180;
+      camera.position.setFromSphericalCoords(distance, polar, angle).add(target);
+      camera.lookAt(target);
+      return overviewSlide(camera, distance, LAYOUT.nodes, box);
+    };
+    for (const polar of [0.05, 0.3, 0.6, 0.8, 1, 1.2, 1.42])
+      for (const share of [0.9, 1]) {
+        const distance = farthest(polar) * share;
+        let last = slideAt(0, polar, distance);
+        for (let degrees = 1; degrees <= 360; degrees++) {
+          const next = slideAt(degrees, polar, distance);
+          // A degree turns the picture by some 25 pixels itself.
+          expect(Math.hypot(next.x - last.x, next.y - last.y)).toBeLessThan(6);
+          expect(Math.abs(next.y)).toBeLessThan(box.height / 4);
+          last = next;
+        }
+      }
+  });
 });

@@ -28,8 +28,11 @@ const WHOLE = { radius: LIGHTHOUSE.shore, top: PART_FOOT + PARTS['kube-apiserver
 const lineOut = (radius: number) => radius * 1.48 + 7;
 /** The furthest the camera goes: across the water, short of the shore, and from its target. */
 const OUT = { across: 190, most: 520 };
-/** From this far out the picture starts to slide to the harbor's middle, and here it's all the way there. */
-const OVERVIEW = { from: 170, to: 290 };
+/**
+ * From this far out the picture starts to slide to the harbor's middle, and here it's all the way there. An island
+ * nearer than this share of that counts as this near: one under the camera or behind it would throw the picture about.
+ */
+const OVERVIEW = { from: 200, to: 400, near: 0.55 };
 
 /** The lens for a box of `aspect`: past the far side of the sky, from as far out as the camera goes. */
 export function setLens(camera: PerspectiveCamera, aspect: number, arrangement: Arrangement = 'wide'): void {
@@ -146,6 +149,8 @@ export function overviewSlide(
   EYE.position.copy(camera.position);
   EYE.quaternion.copy(camera.quaternion);
   EYE.updateMatrixWorld();
+  const wide = box.height / 2 / Math.tan((camera.fov * Math.PI) / 360);
+  const least = distance * OVERVIEW.near;
   let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
   for (const { position, radius } of islands)
     for (let i = 0; i < 8; i++) {
@@ -154,8 +159,9 @@ export function overviewSlide(
         position[0] + Math.sin(angle) * lineOut(radius),
         0,
         position[2] + Math.cos(angle) * lineOut(radius),
-      ).project(EYE);
-      const [x, y] = [(SEEN.x * box.width) / 2, (-SEEN.y * box.height) / 2];
+      ).applyMatrix4(EYE.matrixWorldInverse);
+      const scale = wide / Math.max(-SEEN.z, least);
+      const [x, y] = [SEEN.x * scale, -SEEN.y * scale];
       [left, right, top, bottom] = [
         Math.min(left, x),
         Math.max(right, x),
