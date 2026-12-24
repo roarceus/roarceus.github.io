@@ -209,6 +209,18 @@ test.describe('my booth @dashboard', () => {
       expect((await camera(page)).distance).toBeGreaterThan(16);
     });
 
+    test('clear goes all the way home at once under reduced motion', async ({ page }) => {
+      await load(page, DESK);
+      await booth(page, 'there');
+      const home = (await camera(page)).distance;
+      await choose(page);
+      await booth(page, 'here');
+      await type(page, 'clear');
+      await gone(page);
+      await still(page);
+      expect((await camera(page)).distance).toBeCloseTo(home, 0);
+    });
+
     test('ends when a pod is stepped into', async ({ page }) => {
       await visit(page);
       await type(page, 'kubectl exec -it asktrace -- sh');
@@ -231,6 +243,8 @@ test.describe('my booth @dashboard', () => {
       await page.setViewportSize({ width: 844, height: 390 });
       await expect(cards(page)).toHaveCount(0);
       await booth(page, 'there');
+      // The row that opened it went away with the old scene.
+      await expect(page.locator('body')).not.toBeFocused();
       await expect(stage.locator('canvas')).toHaveCount(1);
     });
   });
@@ -319,6 +333,27 @@ test.describe('my booth @dashboard', () => {
       await expect(pdf).toHaveAttribute('target', '_blank');
       await expect(pdf).toHaveAttribute('href', /\.pdf$/);
     });
+  });
+
+  test('glides all the way there, from where the camera was', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await load(page, DESK);
+    await booth(page, 'there');
+    await still(page);
+    const from = (await camera(page)).distance;
+    // Read in the page, on the first frame that moves it: slow frames may be few.
+    const first = await row(page).evaluate(async (el: HTMLElement) => {
+      const away = () => window.__scene3d?.camera?.().distance ?? 0;
+      const start = away();
+      el.click();
+      for (let i = 0; i < 200 && away() === start; i++) await new Promise(requestAnimationFrame);
+      return { away: away(), gliding: window.__scene3d?.gliding?.() };
+    });
+    // Only a browser that drew the whole glide in one frame is there already.
+    if (first.gliding) expect(first.away).toBeGreaterThan(16.1);
+    expect(from).toBeGreaterThan(30);
+    await booth(page, 'here');
+    expect((await camera(page)).distance).toBeLessThan(16);
   });
 
   test('cuts there under reduced motion, and glides otherwise', async ({ page }) => {

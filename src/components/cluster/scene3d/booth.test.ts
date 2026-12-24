@@ -53,7 +53,7 @@ const setup = (phone = false) => {
     const { x, y } = middle.project(camera);
     return pick(((x + 1) / 2) * width, ((1 - y) / 2) * height, { left: 0, top: 0, width, height });
   };
-  return { layout, objects, booth, at };
+  return { layout, objects, booth, camera, at };
 };
 
 beforeEach(() => {
@@ -159,6 +159,24 @@ describe('the booth (#344)', () => {
     expect([booth.look(from(140, 0.2)), booth.part.visible]).toEqual([true, false]);
     expect([booth.look(from(140, 5)), booth.part.visible]).toEqual([false, false]);
     expect([booth.look(from(20, 0.5)), booth.part.visible]).toEqual([true, true]);
+  });
+
+  it('picks nothing on its counter while it is hidden', () => {
+    const { booth, at } = setup();
+    booth.part.visible = false;
+    for (const key of ['booth:postcard', 'booth:now']) expect(at(key), key).not.toMatch(/^(booth|service):/);
+  });
+
+  it('is picked by its bubble, while that shows', () => {
+    const { booth, camera, at } = setup();
+    // From an island's view, where it's bigger than the stall and over it.
+    camera.position.sub(booth.view().target).setLength(70).add(booth.view().target);
+    camera.lookAt(booth.view().target);
+    camera.updateMatrixWorld();
+    const bubble: [number, number, number] = [0, 6.6, 0.6];
+    expect(at(BOOTH_KEY, bubble)).toBe(BOOTH_KEY);
+    booth.visit(true);
+    expect(at(BOOTH_KEY, bubble)).not.toBe(BOOTH_KEY);
   });
 
   it('waves now and then, and stands still without time', () => {

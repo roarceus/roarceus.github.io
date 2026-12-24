@@ -909,8 +909,13 @@ view draws 90,345, and the one from straight above 97,635 as it did before. One 
 are drawn again. In short windows
 the signpost's planks move closer, and on a sideways phone they stand in three columns, or they'd hang over the chips.
 
-**Limits:** the scene's file went to 190,000, the most agreed (measured 189,935), and the island's to 40,600 (measured 40,215) for the
-command and its state. The booth is 6,660 bytes and its cards 5,489, each a file of its own.
+**Limits:** the scene's file went to 190,000, the most agreed (measured 189,990), and the island's to 40,600 (measured 40,236) for the
+command and its state. The booth is 6,671 bytes and its cards 5,595, each a file of its own.
+
+**From the review:** the camera jumped to the counter, since its limit there held it from the first frame; `clear` under reduced motion
+left it by the lighthouse; the first visit after a deploy reloaded the page but didn't come back; a postcard could be sent twice by looking
+away while it was on its way; the `Say hi!` bubble took no clicks; hidden things on the counter did; with a skill filter on, Esc had to
+be pressed twice; and a turned phone lost the focus. All have a test now.
 
 **Seen on a phone:** with `personal` selected at 390px wide, the stall is just past the left edge, as the pier and the ship are, since the
 camera frames the island. The object list and the command go there, and one drag to the right brings the stall into view.

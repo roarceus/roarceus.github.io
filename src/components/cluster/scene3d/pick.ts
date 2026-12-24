@@ -88,7 +88,13 @@ function rootOf(keys: ReadonlyMap<Object3D, string>, object: Object3D) {
   return undefined;
 }
 
-/** The small things that pick from around them: the control plane's parts and the flags. */
+/** Whether `object` is drawn: a ray also finds what's hidden. */
+function shows(object: Object3D): boolean {
+  let at: Object3D | null = object;
+  while (at?.visible) at = at.parent;
+  return at === null;
+}
+
 /** The lighthouse island's ground, under each of its parts and certificates: it takes their taps while it's small. */
 export function homesOf(
   objects: Pick<SceneObjects, 'components' | 'markers' | 'controlPlaneGround'>,
@@ -100,6 +106,7 @@ export function homesOf(
   return new Map(keys.map((key) => [key, objects.controlPlaneGround]));
 }
 
+/** The small things that pick from around them: the control plane's parts and the flags. */
 export function reachable(objects: Pick<SceneObjects, 'components' | 'markers'>): Map<Object3D, string> {
   return new Map([
     ...[...objects.components].map(([name, mesh]): [Object3D, string] => [mesh, `component:${name}`]),
@@ -231,14 +238,12 @@ export function createPicker(
     if (keys !== cached.keys) cached = { keys, roots: [...keys.keys()] };
     const hits = raycaster
       .intersectObjects(cached.roots, true)
-      .filter(({ object }) => object instanceof Mesh)
+      .filter(({ object }) => object instanceof Mesh || object.userData.picks === true)
       .flatMap(({ object }) => {
         const hit = rootOf(keys, object);
         // A pod the crane took away is still in the scene, hidden, until it's back (#308), and so is the booth from
-        // high up (#344).
-        return !hit?.root.visible || (hit.key.startsWith('pod:') && !object.visible)
-          ? []
-          : { ...hit, solid: object.userData.solid === true };
+        // far out (#344), with all that's on it.
+        return !hit || !shows(object) ? [] : { ...hit, solid: object.userData.solid === true };
       });
     const [first] = hits;
     const front = first?.key;

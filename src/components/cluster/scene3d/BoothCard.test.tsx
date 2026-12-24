@@ -219,6 +219,40 @@ describe('the postcard', () => {
     expect(field('Message').value).toBe('Hello there, nice harbor!');
   });
 
+  it('is still on its way when the visitor looks away, and says what came of it', async () => {
+    let answer = (_: Response) => undefined as unknown;
+    const fetcher = vi.fn(() => new Promise<Response>((resolve) => (answer = resolve)));
+    vi.stubGlobal('fetch', fetcher);
+    write();
+    await send();
+    press('Back');
+    press('Send a postcard');
+    fireEvent.click(button('Sending...'));
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      answer(new Response('{"success":true}', { status: 200 }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(said()).toBe('Sent! Your postcard is on its way to me.');
+    expect(field('Message').value).toBe('');
+  });
+
+  it('keeps what is written while the last one is on its way', async () => {
+    let answer = (_: Response) => undefined as unknown;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))),
+    );
+    write();
+    await send();
+    write({ message: 'And one more thing' });
+    await act(async () => {
+      answer(new Response('{"success":true}', { status: 200 }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(field('Message').value).toBe('And one more thing');
+  });
+
   it('gives my address when it failed on my end', async () => {
     respond({ status: 500, body: null });
     write();

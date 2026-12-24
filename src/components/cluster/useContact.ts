@@ -1,3 +1,5 @@
+import { useStore } from '@nanostores/react';
+import { map } from 'nanostores';
 import { useRef, useState, type SubmitEvent } from 'react';
 
 import { site } from '@/config/site';
@@ -14,65 +16,70 @@ interface ContactOptions {
   /** What a field's error says. `hint` is the plain form's sentence about it. */
   invalidLines: (field: ContactField, value: string, hint: string) => Line[];
   resultLines: (result: SubmitResult) => Line[];
-  /** Where an unsent message stays when the form closes; without one it's gone. */
-  draft?: { current: ContactMessage };
+  /** Where the message and its sending stay while the form is closed; without one they're gone. */
+  kept?: ContactState;
 }
 
 export const CONTACT_FIELDS: ContactField[] = ['name', 'email', 'message'];
-export const EMPTY_MESSAGE: ContactMessage = { name: '', email: '', message: '' };
+const EMPTY: ContactMessage = { name: '', email: '', message: '' };
+
+/** A message on its way to me: its words, the field that's wrong, and what came of the last press of the button. */
+export const contactState = () =>
+  map<{
+    values: ContactMessage;
+    invalid: ContactField | undefined;
+    sending: boolean;
+    report: Line[];
+  }>({ values: EMPTY, invalid: undefined, sending: false, report: [] });
+type ContactState = ReturnType<typeof contactState>;
 
 /**
  * Sending me a message from the dashboard, for the contact manifest and the booth's postcard (#344): the plain
  * form's rules, the same Web3Forms endpoint and spam trap, one error at a time, and the outcome in the terminal,
  * whose live region reads it out. A failed send keeps every word.
  */
-export function useContact({ input, invalidLines, resultLines, draft }: ContactOptions) {
-  const [values, setValues] = useState<ContactMessage>(draft?.current ?? EMPTY_MESSAGE);
-  const [invalid, setInvalid] = useState<ContactField | undefined>(undefined);
-  const [sending, setSending] = useState(false);
-  /** What the last press of the button came to, until the next one. */
-  const [report, setReport] = useState<Line[]>([]);
+export function useContact({ input, invalidLines, resultLines, kept }: ContactOptions) {
+  const [$own] = useState(contactState);
+  const $state = kept ?? $own;
+  const { values, invalid, sending, report } = useStore($state);
   const botcheckRef = useRef<HTMLInputElement>(null);
   const controlsRef = useRef<Partial<Record<ContactField, Control | null>>>({});
 
-  const update = (next: ContactMessage) => {
-    if (draft) draft.current = next;
-    setValues(next);
-  };
   const print = (lines: Line[], apply?: 'created' | 'rejected') => {
-    setReport(lines);
+    $state.setKey('report', lines);
     printToTerminal(input, lines, { apply });
   };
   const finish = (result: SubmitResult) => {
     const sent = result === 'sent';
-    if (sent) update(EMPTY_MESSAGE);
+    // What was written while it was on its way is another message.
+    if (sent && $state.get().values === values) $state.setKey('values', EMPTY);
     print(resultLines(result), sent ? 'created' : undefined);
   };
 
   const onSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (sending) return;
+    if ($state.get().sending) return;
     const result = validateContact({ ...values, botcheck: botcheckRef.current?.checked ? 'on' : '' });
     if (result.kind === 'invalid') {
       // One error at a time, as the concept.
       const first = CONTACT_FIELDS.find((name) => result.errors[name] !== undefined);
-      setInvalid(first);
+      $state.setKey('invalid', first);
       if (!first) return;
       print(invalidLines(first, values[first], result.errors[first] ?? ''), 'rejected');
       controlsRef.current[first]?.focus();
       return;
     }
-    setInvalid(undefined);
+    $state.setKey('invalid', undefined);
     if (result.kind === 'spam') {
       finish('sent');
       return;
     }
-    setSending(true);
-    setReport([]);
+    $state.setKey('sending', true);
+    $state.setKey('report', []);
     void sendContact(site.contact.endpoint, contactPayload(result.value, site.contact.accessKey)).then(
       (outcome) => {
         finish(toSubmitResult(outcome));
-        setSending(false);
+        $state.setKey('sending', false);
       },
     );
   };
@@ -92,7 +99,7 @@ export function useContact({ input, invalidLines, resultLines, draft }: ContactO
         controlsRef.current[name] = element;
       },
       onChange: (event: { target: { value: string } }) => {
-        update({ ...values, [name]: event.target.value });
+        $state.setKey('values', { ...$state.get().values, [name]: event.target.value });
       },
     }),
   };

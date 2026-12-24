@@ -93,7 +93,7 @@ import type { SceneFit, SceneProps } from './types';
 const FOG = { near: 1.15, far: 2.9, least: 104 };
 /** The lines around the kinds of islands show from this height, all of them this much higher; their tags from `tags`. */
 const GROUPS = { from: 70, over: 45, tags: 90 };
-/** At the booth the camera comes closer than anywhere else. */
+/** At the booth the camera comes closer than anywhere else, and no further away than this. */
 const AT_BOOTH = { minDistance: 4, maxDistance: 16 };
 /** OrbitControls' damping: a drag settles instead of stopping dead. */
 const DAMPING = 0.08;
@@ -792,20 +792,20 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const reach = () => {
         if (room !== undefined) return;
         const { fog } = objects.scene;
+        const away = camera.position.distanceTo(controls.target);
         if (fog && 'near' in fog) {
-          const from = Math.max(FOG.least, camera.position.distanceTo(controls.target) * 1.3);
+          const from = Math.max(FOG.least, away * 1.3);
           fog.near = FOG.near * from;
           fog.far = FOG.far * from;
         }
-        if (atBooth) Object.assign(controls, AT_BOOTH);
-        else if (!helm) {
+        if (atBooth) {
+          controls.minDistance = AT_BOOTH.minDistance;
+          // On its way there it's still further out.
+          controls.maxDistance = Math.max(AT_BOOTH.maxDistance, away);
+        } else if (!helm) {
           controls.maxDistance = farthest(controls.getPolarAngle());
           // Leaving the booth it's closer than it may be, and glides out.
-          if (inside === undefined)
-            controls.minDistance = Math.min(
-              cameraLimits().minDistance,
-              camera.position.distanceTo(controls.target),
-            );
+          if (inside === undefined) controls.minDistance = Math.min(cameraLimits().minDistance, away);
         }
         if (booth?.look(camera.position)) shadowsDue = true;
         landmarks?.groups.show(Math.min(1, Math.max(0, (camera.position.y - GROUPS.from) / GROUPS.over)));
@@ -895,6 +895,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       ) => {
         // Inside a pod (or stepping in) the room has the camera; leaving hands it back.
         due = undefined;
+        // The limits of a visit that just ended would hold a cut home.
+        endVisit();
         if (inside !== undefined) return;
         // Cleared: home, unless that glide already started, or the panel's list
         // keeps the camera (`top skills`, inventory §1).
@@ -947,7 +949,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             },
             // After a deploy the page reloads and comes back here (#346); offline, the visitor stays at the island.
             async () => {
-              if (!(await reloadInto(to.row.command))) leaveBooth();
+              if (live && atBooth && !(await reloadInto(to.row.command))) leaveBooth();
             },
           );
         }
@@ -955,13 +957,16 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         glideTo(to.view());
       };
       // Whatever ends it (`lib/state/booth.ts`), the camera goes to what's selected then.
-      const stopBooth = $booth.listen((view) => {
-        if (view || !atBooth) return;
+      const endVisit = () => {
+        if (!atBooth || $booth.get()) return false;
         atBooth = false;
         booth?.visit(false);
         setCounter(false);
         reach();
-        follow($selection.get());
+        return true;
+      };
+      const stopBooth = $booth.listen(() => {
+        if (endVisit()) follow($selection.get());
       });
       /** Sends the ship to the selection's island, or the pod's we're inside, or home to its berth (#310). */
       const steer = (atOnce = false) => {

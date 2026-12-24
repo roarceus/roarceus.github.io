@@ -193,6 +193,8 @@ export function buildBooth({
     kit.fades(new SpriteMaterial({ map: bubble, sizeAttenuation: false, depthTest: false, fog: false })),
   );
   hi.name = 'say-hi';
+  // It keeps its size from afar, where the stall is small, so it's what a visitor clicks.
+  hi.userData.picks = true;
   hi.center.set(0.5, 0);
   hi.position.set(0, 5.1, 0.6);
   hi.renderOrder = 5;

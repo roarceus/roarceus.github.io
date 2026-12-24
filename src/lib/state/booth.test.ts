@@ -5,7 +5,7 @@ import { SNAPSHOT } from '@/lib/commands/fixtures';
 import { $booth, visitBooth } from './booth';
 import { $panel, $panelOpen, closePanel } from './panel';
 import { escapeScene, runCommand } from './run';
-import { $insidePod } from './scene';
+import { $insidePod, $sceneFilter } from './scene';
 import { $selection } from './selection';
 import { $snapshot } from './snapshot-loader';
 import { $terminal, $terminalOpen } from './terminal';
@@ -49,6 +49,17 @@ describe('the booth (#344)', () => {
     visitBooth();
     expect([$panelOpen.get(), $terminalOpen.get()]).toEqual([false, false]);
     expect($booth.get()).toBe('hello');
+  });
+
+  it('is over with the first Esc, also while a skill filter is on', async () => {
+    $sceneFilter.set({ skill: 'kubernetes' });
+    await runCommand(ASK, 'link');
+    visitBooth();
+    escapeScene();
+    expect($booth.get()).toBeUndefined();
+    expect($sceneFilter.get()).toEqual({ skill: 'kubernetes' });
+    escapeScene();
+    expect($sceneFilter.get()).toBeUndefined();
   });
 
   it.each([

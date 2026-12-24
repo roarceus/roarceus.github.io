@@ -85,15 +85,15 @@ export function leavePod(): Promise<void> {
 }
 
 /**
- * Esc (inventory §4): inside a pod it leaves, as `exit`; else it clears the skill filter, else shows the
- * about panel and the home view. Only `exit` runs and prints.
+ * Esc (inventory §4): inside a pod it leaves, as `exit`; else it clears the skill filter, unless the visitor is at the
+ * booth (#344), where no lit pod shows; else it shows the about panel and the home view. Only `exit` runs and prints.
  */
 export function escapeScene(): void {
   if ($insidePod.get() !== undefined) {
     void leavePod();
     return;
   }
-  if ($sceneFilter.get() !== undefined) {
+  if ($sceneFilter.get() !== undefined && !$booth.get()) {
     $sceneFilter.set(undefined);
     return;
   }

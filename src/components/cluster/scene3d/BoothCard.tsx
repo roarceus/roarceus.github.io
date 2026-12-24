@@ -12,7 +12,7 @@ import { $snapshot } from '@/lib/state/snapshot-loader';
 import type { Cursor } from '@/lib/utils/cursor';
 import { newTab, url } from '@/lib/utils/url';
 
-import { EMPTY_MESSAGE, useContact } from '../useContact';
+import { contactState, useContact } from '../useContact';
 
 /**
  * What I say and hand out at the booth on `personal` (#344): the hello over a signpost, a postcard to write, the short
@@ -230,8 +230,8 @@ function Board({ booth }: ClusterSnapshot) {
   );
 }
 
-/** A half-written postcard outlives its card: the visitor may leave the booth and come back. */
-const draft = { current: EMPTY_MESSAGE };
+/** A postcard outlives its card, half-written or on its way: the visitor may leave the booth and come back. */
+const postcard = contactState();
 
 function resultLines(result: SubmitResult, email: string): Line[] {
   switch (result) {
@@ -261,7 +261,7 @@ function Postcard({ profile }: ClusterSnapshot) {
     input: 'kubectl apply -f contact.yaml',
     invalidLines: (_field, _value, hint) => [{ text: hint, tone: 'error' }],
     resultLines: (result) => resultLines(result, profile.links.email),
-    draft,
+    kept: postcard,
   });
   const saidId = useId();
   const field = (name: ContactField) => ({
@@ -397,6 +397,20 @@ const CARDS: Record<BoothView, { name: string; Body: (props: ClusterSnapshot) =>
     },
   };
 
+/** The focus goes back to what opened the booth, or to the scene's heading where that's gone. */
+function giveBack(opener: HTMLElement | undefined) {
+  const heading = document.getElementById('cluster-heading');
+  opener?.focus();
+  if (!opener || document.activeElement !== opener) {
+    heading?.focus();
+    return;
+  }
+  // A turned phone draws a new scene, whose list has no row for the booth yet.
+  setTimeout(() => {
+    if (!opener.isConnected && document.activeElement === document.body) heading?.focus();
+  });
+}
+
 export function BoothCard() {
   const view = useStore($booth);
   const snapshot = useStore($snapshot);
@@ -420,9 +434,7 @@ export function BoothCard() {
     return () => {
       // Someone who typed a command, or opened another card, is there already.
       if (!card?.contains(document.activeElement)) return;
-      const opener = boothOpener();
-      opener?.focus();
-      if (!opener || document.activeElement !== opener) document.getElementById('cluster-heading')?.focus();
+      giveBack(boothOpener());
     };
   }, []);
 
