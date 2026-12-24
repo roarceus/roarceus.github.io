@@ -862,7 +862,21 @@ Now nothing shows through one, and past an island's crane or trees a click finds
 island left the camera at home on a desk. With three more jobs at once, trips would brush the lighthouse's rock and a barge, so
 check the trips again when that day comes; with one more of any kind they're clear.
 
+**Found on the preview:** a page left open across a deploy got stuck against the container when it stepped
+inside a pod, since the deploy removed the room's file. It now reloads once and steps inside (#346, `lib/state/reload.ts`). CI's
+Firefox has no WebGL2 and skips every 3D test, so check 3D changes in Firefox by hand (`tests/e2e/CLAUDE.md` says how).
+
 #### Task 10e: The booth (#344)
+
+**The hello (chosen 2026-12-23):** "Hi, I'm Sohan! You made it to my island. Take a postcard or my resume, or just look around."
+
+**The notice board (a draft, not approved yet):**
+
+- Looking for: my next role in DevOps, cloud, or full stack (shown while the profile's `openToWork` is on)
+- Studying for: the CKAD. I have my CKA. (from `certifications.yaml`)
+- Building: this harbor, one island at a time
+- Based in: the San Francisco Bay Area (from the profile)
+- TODO(sohan): a personal fifth note, if I want one
 
 **Files:** create `scene3d/booth.ts` and `scene3d/BoothCard.tsx` (lazy chunks), `src/content/booth.yaml` with its schema,
 `src/lib/content/route.ts` (the short resume's stops), and tests; modify `Scene3D.tsx`, `pick.ts`, `ObjectList.tsx`,
