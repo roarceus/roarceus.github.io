@@ -225,5 +225,7 @@ describe('picking around the landmarks (#343)', () => {
       expect(looked).toBeGreaterThan(80);
       expect([...wrong]).toEqual([]);
     },
+    // Thousands of rays: half a second each alone, over 5 s under coverage beside every other file.
+    30_000,
   );
 });
