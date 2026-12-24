@@ -85,9 +85,16 @@
   `buoys.ts`), the water, and the camera read it, so nothing is drawn where the ship could sail through it. A new solid thing goes in its `solids`.
   It's a lazy chunk that `loadBay` in Scene3D asks for once, after the first frame; the helm waits for it, and gets only the
   harbor if it failed. Its shaders are made first (`compileAsync`), and it's built in parts with frames in between. Anything that goes around the bay is cut into
-  pieces, since three.js draws all of a mesh that's partly in view (at most 80,000 triangles and 140 calls at home). It fades in by leaving pixels out (`fades` in `bay-kit.ts`), so take
+  pieces, since three.js draws all of a mesh that's partly in view (at most 85,000 triangles and 140 calls at home, with the whale up). It fades in by leaving pixels out (`fades` in `bay-kit.ts`), so take
   materials from the kit. `drift` in `sea.ts` moves the water with the view by whole cells. After a change to the shape run
   `HELM_SEEDS=30` on `lib/scene/helm.test.ts`. A trip home is planned in parts (`PART`): the search is a generator, and the ship waits.
+- **Animals (#340):** the rules are in `lib/scene/` (`animals.ts` steps `whale`, `seals`, `dolphins`, and `fishing`), and a lazy chunk
+  that the bay loads draws them. What moves and is solid goes in `solids()`; the helm reads it as `movers`. They're idle
+  motion, so none casts a shadow. `hull.ts` is apart from `swimmers.ts` to keep the helm's chunk small. The whale only comes up
+  in view (`inView`, `sees`): after moving an island or the home camera, count how often `whale.call()` finds a spot at
+  1280x800 and 390x844 (over half of the calls now). Phones see the water past `northeastern` only.
+  Before you call a whale in a script, `rest()` it, or you watch one that was already up. `splash.ts` has fixed pools: keep its pieces to a few
+  triangles, since hundreds are out at once. After a change to where they go, run `HELM_SEEDS=30` on `lib/scene/animals.test.ts` too.
 - **Camera at the helm (#339):** `lib/scene/land-view.ts` moves it closer to the ship or up before land or the lighthouse gets in
   its way, and looks to both sides for that, since a turn swings the camera faster than it could rise.
 - **Searchlight (#329):** `searchlight.ts`, in the helm's chunk. One more light in the scene means other shaders for every

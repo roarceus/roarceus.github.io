@@ -389,6 +389,11 @@ view in the panel, and a real command.
   camp, and a bottle are there to find; they're scenery, and hold nothing that isn't elsewhere. The ship never goes
   through land, nor does the camera at its helm, and selecting anything sails the ship home from anywhere. The bay loads after the harbor shows and
   fades in; without it (offline, say) the ship stays in the harbor. With reduced or paused motion it's all there, and still. Not on the flat map.
+- **The animals (#340):** a humpback whale comes up at random in view, blows twice, and dives with its tail up, only where all
+  of it has open water. Seals lie on rocks and on two beaches: near the ship they slide in head first, look at it from the
+  water, and climb out again. One to three dolphins swim along every 1 to 3 minutes of sailing. A fishing boat works the west side. Rings,
+  splashes, foam, and mist follow them. The ship never goes through any of them, by hand or on a trip. They're scenery, load
+  after the bay, and hold still or stay away with reduced or paused motion. Not on the flat map.
 - **The beam (#332):** the lighthouse shines both ways, narrow at the lamp and wider and softer outward, a little down.
   It turns clockwise from above, as lighthouses usually do. It lights the water, islands, containers, and ship as it passes, and stands still with reduced or paused motion.
 - **Cursors (#333, #338):** no browser cursor shows on any page, and each of ours says what the thing under it does. Over the 3D harbor the mouse is a navy arrow with an orange edge, a crane hook over what a click
@@ -834,6 +839,8 @@ effects (off by default).
 
 ## Changelog
 
+- **2026-12-24** (Stage 8 Task 10b, #340): a whale, seals, dolphins, and a fishing boat live in the bay. Added them to
+  section 7.
 - **2026-12-23** (Stage 8 Task 10e, #344): I stand at a booth on `personal` and hand things out. Added it to section 7, and
   `describe svc sohan` to the commands.
 - **2026-12-23** (Stage 8 Task 10d, #343): bigger islands around the lighthouse, placed by kind of work and age, each with a

@@ -67,9 +67,9 @@ const FADE = 1.2;
 /** How wide the water swells over the whale. */
 const BULGE = 5.5 * SIZE;
 /** Where the whale may come up in the view: how far from its middle, and from the camera, before the haze takes it. */
-const VIEW = { across: 0.75, least: 60, most: 200 };
-/** How high things stand that could hide it: the lighthouse, and an island with its cranes and trees. */
-const TALL = { lighthouse: 24, island: 15 };
+const VIEW = { across: 0.85, edge: 0.85, least: 60, most: 210 };
+/** How high things stand that could hide it: the lighthouse, and an island. It may show between cranes and trees. */
+const TALL = { lighthouse: 24, island: 9 };
 
 /** A shape turned around its long side, which points along x; `rows` go from the nose back: how wide, and where. */
 const long = (rows: readonly (readonly [number, number])[], around: number) =>
@@ -311,11 +311,11 @@ export function* buildAnimals({
       const { origin, direction } = ray.ray;
       const far = VIEW.least + random() * (VIEW.most - VIEW.least);
       const flat = Math.hypot(direction.x, direction.z) || 1;
-      const [x, z] = [origin.x + (direction.x / flat) * far, origin.z + (direction.z / flat) * far];
-      const seen = place.set(x, 0, z).project(camera);
-      return Math.abs(seen.y) < VIEW.across && seen.z < 1 ? [x, z] : undefined;
+      return [origin.x + (direction.x / flat) * far, origin.z + (direction.z / flat) * far];
     },
     sees: (x, z) => {
+      const seen = place.set(x, 0, z).project(camera);
+      if (Math.max(Math.abs(seen.x), Math.abs(seen.y)) > VIEW.edge || seen.z > 1) return false;
       const { x: fromX, y: high, z: fromZ } = camera.position;
       const [dx, dz] = [x - fromX, z - fromZ];
       const flat = dx ** 2 + dz ** 2 || 1;

@@ -144,9 +144,9 @@ describe('the animals as drawn (#340)', () => {
       const { x, z, turn } = animals.plan.whale.line();
       const at: Vec3 = [x + Math.cos(turn) * 8 * SIZE, 0, z - Math.sin(turn) * 8 * SIZE];
       const seen = new Vector3(...at).project(camera);
-      expect(Math.max(Math.abs(seen.x), Math.abs(seen.y))).toBeLessThan(0.8);
+      expect(Math.max(Math.abs(seen.x), Math.abs(seen.y))).toBeLessThan(0.86);
       expect(seen.z).toBeLessThan(1);
-      expect(Math.hypot(at[0] - camera.position.x, at[2] - camera.position.z)).toBeLessThan(201);
+      expect(Math.hypot(at[0] - camera.position.x, at[2] - camera.position.z)).toBeLessThan(211);
       spots.add(`${at[0].toFixed()},${at[2].toFixed()}`);
     }
     expect(spots.size).toBeGreaterThan(20);

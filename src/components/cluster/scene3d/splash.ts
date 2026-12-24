@@ -1,6 +1,6 @@
 import {
   DynamicDrawUsage,
-  IcosahedronGeometry,
+  TetrahedronGeometry,
   InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
@@ -134,7 +134,7 @@ export function buildSplashes({
     lie(UP.foam),
   );
   const rings = pool<Flat>(
-    flat(new RingGeometry(0.87, 1, 44)),
+    flat(new RingGeometry(0.87, 1, 32)),
     { color: paint.foam },
     MOST.rings,
     lie(UP.rings),
@@ -149,7 +149,7 @@ export function buildSplashes({
   }
   const way = new Vector3();
   const drops = pool<Flying>(
-    new IcosahedronGeometry(1, 0),
+    new TetrahedronGeometry(1, 0),
     { color: paint['splash-drop'] },
     MOST.drops,
     (piece, dt) => {

@@ -11,7 +11,7 @@ const quiet = () => ({ ring: vi.fn(), foam: vi.fn(), drop: vi.fn(), splash: vi.f
 describe.each(LAYOUTS)('the whale, %s', (_, layout) => {
   const bay = bayOf(layout);
   const room = roomOf(layout, bay);
-  const setup = (seed: number, sees = () => true) => {
+  const setup = (seed: number, sees: (x: number, z: number) => boolean = () => true) => {
     const random = seeded(seed * 7919 + 3);
     const water = quiet();
     const blow = vi.fn();
@@ -67,6 +67,27 @@ describe.each(LAYOUTS)('the whale, %s', (_, layout) => {
       sides.add(Math.sign(dz));
     }
     expect(sides.size).toBe(2);
+  });
+
+  it('comes up beside the ship only where the visitor sees it', () => {
+    let both = 0;
+    for (let seed = 1; seed < 60; seed++) {
+      const [x, , z] = bay.spot((seed * 2.4) % 6.28, 0.5);
+      /** Which side it comes up on, when only that side is in view, or none. */
+      const side = (seen: (dz: number) => boolean) => {
+        const { whale } = setup(seed, (_x, atZ) => seen(atZ - z));
+        for (let time = 0; time < 7 && !whale.up(); time += STEP)
+          whale.step(STEP, { at: [x + (time % 2), 0, z], heading: 0 });
+        const { z: lineZ, turn } = whale.line();
+        return whale.up() ? Math.sign(Math.round(lineZ - Math.sin(turn) * 8 * SIZE - z)) : undefined;
+      };
+      const [left, right] = [side((dz) => dz < -1), side((dz) => dz > 1)];
+      expect([-1, undefined]).toContain(left);
+      expect([1, undefined]).toContain(right);
+      expect(side(() => false)).toBeUndefined();
+      if (left && right) both++;
+    }
+    expect(both).toBeGreaterThan(5);
   });
 
   it('takes a spot at random, and none that is hidden', () => {

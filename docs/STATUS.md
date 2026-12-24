@@ -17,9 +17,8 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 1. Tasks 1 to 10 are merged, the last one with PR #337 (the arrival, #312, and a cursor for every control, #338). So
    are zero-flake CI (#322), the helm with the new ship (#329, #331), and the lighthouse beam (#332).
    The bay itself (Task 10a, #339) is merged too, with PR #342 ([design](plans/stage-8-bay-design.md)).
-   So are the bigger islands (Task 10d, #343), each with its landmark, and an outdated page that reloads to step inside a pod
-   (#346), with PR #345, and the booth where I hand things out (10e, #344), with PR #347. In progress: 10b (#340,
-   animals), on `feat/stage-8-animals`. Next: 10c (#341, losing the connection, the bottle's message). Then sound, off by default, with its own design. Then Task 11 (the flat harbor, #313).
+   So are the bigger islands (10d, #343, PR #345) and the booth (10e, #344, PR #347). In review: 10b, the
+   animals (#340), on `feat/stage-8-animals`. Next: 10c (#341, losing the connection, the bottle's message). Then sound, off by default, with its own design. Then Task 11 (the flat harbor, #313).
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
    Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).
@@ -74,9 +73,8 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start. Accepted on 2026-12-15 (`audits/performance.md`, #265).
-- Tight budgets: 3D scene 189993 of 190000 and helm 10998 of 11000 are full, so anything more needs a decision first. Startup
-  110562 of 110628, landmarks 9463 of 9700, game 3747 of 4022; at home 77,740 triangles of 80,000 and 118 draw calls of
-  140, from above 97,635 of 98,000 and 165 of 175.
+- Tight budgets, so anything more needs a decision first: 3D scene 190,110 of 190,400, helm 11,364 of 11,500, startup 110,551 of
+  110,628; at home up to 84,300 triangles of 85,000 and 130 calls of 140 with the whale up; from above, 97,635 of 98,000 and 165 of 175.
 - A page from before a release does without the helm until a refresh. Accepted on 2026-12-23: a self-updating page isn't worth it.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.

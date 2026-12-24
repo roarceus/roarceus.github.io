@@ -28,7 +28,7 @@ const SAND = { ways: [0.75, -0.6], size: 0.85, lies: 1.27, lip: 1.36, edge: 1.5 
 type State = 'rest' | 'turn' | 'slide' | 'under' | 'look' | 'climb';
 type Point = readonly [x: number, y: number, z: number];
 
-export interface Seal extends Swimmer {
+interface Seal extends Swimmer {
   size: number;
   state: State;
 }
@@ -44,7 +44,7 @@ interface Place {
 }
 
 /** A smooth way through these points: where it is after `share` of it, and which way it goes there. */
-export function wayThrough(points: readonly Point[], share: number): { at: Point; to: Point } {
+function wayThrough(points: readonly Point[], share: number): { at: Point; to: Point } {
   const legs = points.length - 1;
   const leg = Math.min(legs - 1, Math.floor(share * legs));
   const t = share * legs - leg;

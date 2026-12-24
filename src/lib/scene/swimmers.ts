@@ -22,7 +22,7 @@ export interface Swimmer {
   seen: boolean;
 }
 
-export const shortWay = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+const shortWay = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 /** Some of the way from one angle to another, the short way round. */
 export const toward = (from: number, to: number, share: number) =>
   from + shortWay(to - from) * Math.min(1, share);

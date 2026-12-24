@@ -1117,9 +1117,9 @@ test.describe('3D scene loader @dashboard', () => {
     // Nothing but idle motion now, and it draws.
     const { drawn: before, calls, triangles } = await frames();
     await expect.poll(async () => (await frames()).drawn, { timeout: 10_000 }).toBeGreaterThan(before + 5);
-    // The scene's budget (ADR 0014).
+    // The scene's budget (ADR 0014), raised for the animals (#340).
     expect(calls).toBeLessThanOrEqual(140);
-    expect(triangles).toBeLessThanOrEqual(80_000);
+    expect(triangles).toBeLessThanOrEqual(85_000);
     await pause.press('Enter');
     await expect.poll(resting, { timeout: 10_000 }).toBe(true);
     await stage.getByRole('button', { name: 'Resume motion' }).press('Enter');

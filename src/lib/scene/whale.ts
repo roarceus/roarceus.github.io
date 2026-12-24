@@ -34,7 +34,7 @@ const AHEAD = [
   [24, -27],
 ] as const;
 /** How often it looks for room in the view. */
-const LOOKS = 12;
+const LOOKS = 24;
 /** The ship counts as sailing this long after it moved. */
 const SAILING = 8;
 /** Its two breaths, and how long each takes. */
@@ -50,7 +50,7 @@ export interface SpinePoint {
   a: number;
 }
 /** Its line on the water: where it starts, and which way it goes. */
-export interface Line {
+interface Line {
   x: number;
   z: number;
   turn: number;
@@ -100,7 +100,7 @@ interface WhaleDeps {
   room: Room;
   /** A spot on the water in the visitor's view, at random, if there is one. */
   inView: () => readonly [x: number, z: number] | undefined;
-  /** Whether a spot can be seen from there, with no island before it. */
+  /** Whether a spot is in that view, with no island before it. */
   sees: (x: number, z: number) => boolean;
   random: () => number;
   water: Splashes;
@@ -145,12 +145,10 @@ export function createWhale({ room, inView, sees, random, water, blow }: WhaleDe
       for (let i = 0; i < AHEAD.length; i++) {
         // One side as often as the other.
         const [far, side] = AHEAD[i % 2 === 0 && i < 6 ? i + first : i < 6 ? i - first : i] ?? AHEAD[0];
-        const found = lineBy(
-          at[0] + bowX * far - bowZ * side,
-          at[2] + bowZ * far + bowX * side,
-          heading + (side > 0 ? 1.35 : -1.35),
-          last,
-        );
+        const [x, z] = [at[0] + bowX * far - bowZ * side, at[2] + bowZ * far + bowX * side];
+        // Beside the ship is often out of the picture: it waits for a spot the visitor sees.
+        if (!sees(x, z)) continue;
+        const found = lineBy(x, z, heading + (side > 0 ? 1.35 : -1.35), last);
         if (found) return found;
       }
       return undefined;

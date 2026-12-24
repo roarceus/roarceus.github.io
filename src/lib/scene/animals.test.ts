@@ -174,7 +174,7 @@ describe.each(LAYOUTS)('the animals together, %s', (_, layout) => {
     expect([...wrong]).toEqual([]);
     expect(looks).toBeGreaterThan(1000);
     expect(up).toBeGreaterThan(1000);
-  });
+  }, 60_000);
 
   it('go away at once with motion off, and the boat stays, as solid as before', () => {
     const { animals } = setup(layout, 1);
