@@ -1,0 +1,26 @@
+# What I say at the booth on personal's island (docs/content-guide.md). In a text, {location} comes from the
+# profile, and {studying} and {certified} from certifications.yaml; a line whose blank stays empty isn't shown.
+# `openToWork: true` shows a line only while the profile says so.
+hello:
+  title: Hi, I'm Sohan!
+  text: You made it to my island. Take a postcard or my resume, or just look around.
+# The first stop of the short resume. The others come from each role's and school's own `booth`.
+now:
+  - text: looking for my next role
+    openToWork: true
+  - text: studying for the {studying}
+# The notice board.
+board:
+  - label: Looking for
+    text: my next role in DevOps, cloud, or full stack
+    openToWork: true
+  - label: Studying for
+    text: the {studying}. I have my {certified}.
+  - label: Building
+    text: this harbor, one island at a time
+  - label: Based in
+    text: the {location}
+  - label: Off the clock
+    text: watching F1 and playing video games
+# On the short resume. Each has to be in skills.yaml.
+skills: [Kubernetes, Helm, Argo CD, Terraform, AWS, GCP, GitHub Actions, TypeScript, Python, React]

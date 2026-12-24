@@ -21,3 +21,9 @@ tech: [React, Node.js, Express.js, Python, PostgreSQL, Redis, Jenkins, Terraform
 node: capgemini
 # What stands on its island in the 3D harbor (docs/content-guide.md).
 landmark: lab
+# Its stop on the booth's short resume.
+booth:
+  what: Software Engineer
+  points:
+    - Node.js APIs and React dashboards for heart imaging
+    - Data retrieval 40% faster, API latency 25% lower

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   achievementSchema,
+  boothSchema,
   certificationSchema,
   educationSchema,
   experienceSchema,
@@ -249,5 +250,38 @@ describe('privacySchema', () => {
     expect(
       privacySchema.safeParse({ ...privacy, sections: [{ heading: 'Visits', body: ' ' }] }).success,
     ).toBe(false);
+  });
+});
+
+describe('boothSchema', () => {
+  const booth = {
+    hello: { title: 'Hi!', text: 'Look around.' },
+    now: [{ text: 'studying for the {studying}' }],
+    board: [{ label: 'Looking for', text: 'a role', openToWork: true }],
+    skills: ['Kubernetes'],
+  };
+
+  it('accepts my words, shown whatever the profile says unless they ask', () => {
+    expect(boothSchema.parse(booth)).toEqual({
+      ...booth,
+      now: [{ text: 'studying for the {studying}', openToWork: false }],
+    });
+  });
+
+  it('rejects a blank it cannot fill in, and an empty board', () => {
+    const board = [{ label: 'Eating', text: 'a {snack}' }];
+    expect(boothSchema.safeParse({ ...booth, board }).success).toBe(false);
+    expect(boothSchema.safeParse({ ...booth, board: [] }).success).toBe(false);
+  });
+});
+
+describe('what a role or a school says at the booth', () => {
+  it('is optional, and its points are too', () => {
+    expect(experienceSchema.parse(experience).booth).toBeUndefined();
+    expect(experienceSchema.parse({ ...experience, booth: { what: 'Engineer' } }).booth).toEqual({
+      what: 'Engineer',
+      points: [],
+    });
+    expect(experienceSchema.safeParse({ ...experience, booth: { points: ['x'] } }).success).toBe(false);
   });
 });
