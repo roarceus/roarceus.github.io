@@ -621,15 +621,21 @@ test.describe('3D scene loader @dashboard', () => {
       .locator('[data-cluster-map="wide"] [data-object]')
       .evaluateAll((els) => els.map((el) => el.getAttribute('data-object') ?? ''));
     const points = await Promise.all(keys.map((key) => screenOf(page, key)));
-    let best = { x: box.x + 12, y: box.y + box.height / 2, room: -1 };
+    const spots = [{ x: box.x + 12, y: box.y + box.height / 2, room: -1 }];
     for (let i = 1; i < 10; i++)
       for (let j = 1; j < 10; j++) {
         const x = box.x + (box.width * i) / 20;
         const y = box.y + (box.height * j) / 16;
         const room = Math.min(...points.map((p) => Math.hypot(p.x - x, p.y - y)));
-        if (room > best.room) best = { x, y, room };
+        spots.push({ x, y, room });
       }
-    return best;
+    spots.sort((a, b) => b.room - a.room);
+    // The booth and the bottle aren't on the map.
+    return page.evaluate((all) => {
+      const free = all.find(({ x, y }) => window.__scene3d?.pick?.(x, y) === undefined);
+      if (!free) throw new Error('no empty spot');
+      return free;
+    }, spots);
   };
   /** The home view with the terminal open and the details folded, as Esc leaves it after a typed command. */
   const homeAboveTerminal = async (page: Page) => {
@@ -781,14 +787,16 @@ test.describe('3D scene loader @dashboard', () => {
     const stage = await drawn(page);
     const toolbar = stage.getByRole('toolbar', { name: 'Scene objects' });
     const buttons = toolbar.getByRole('button');
-    // My booth's row is the last one, and comes with the booth (#344). The map has none.
-    await expect(buttons.last()).toHaveAttribute('data-object', 'service:sohan', FRAMED);
+    // The last two come with the booth (#344) and the bay's bottle (#341). The map has neither.
+    const extra = ['service:sohan', 'bottle'];
+    await expect(toolbar.locator('[data-object="service:sohan"]')).toHaveCount(1, FRAMED);
+    await expect(buttons.last()).toHaveAttribute('data-object', 'bottle', FRAMED);
     // Hidden from sight until it has focus, one Tab stop, and one button per object on the map.
     expect((await toolbar.boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
     const keysOf = (els: Element[]) => els.map((el) => el.getAttribute('data-object'));
     const mapObjects = await stage.locator('[data-cluster-map="wide"] [data-object]').evaluateAll(keysOf);
     const firstKey = mapObjects[0];
-    expect(await buttons.evaluateAll(keysOf)).toEqual([...mapObjects, 'service:sohan']);
+    expect(await buttons.evaluateAll(keysOf)).toEqual([...mapObjects, ...extra]);
     await buttons.first().focus();
     await expect(buttons.first()).toBeFocused();
     expect((await toolbar.boundingBox())?.width ?? 0).toBeGreaterThan(100);
@@ -805,8 +813,8 @@ test.describe('3D scene loader @dashboard', () => {
     await Promise.all(Array.from({ length: count - 1 }, () => page.keyboard.down('ArrowRight')));
     await page.keyboard.up('ArrowRight');
     await expect(buttons.last()).toBeFocused();
-    await page.keyboard.press('ArrowLeft');
-    const lastPod = buttons.nth(count - 2);
+    for (const _key of extra) await page.keyboard.press('ArrowLeft');
+    const lastPod = buttons.nth(count - 1 - extra.length);
     await expect(lastPod).toBeFocused();
     const last = await lastPod.getAttribute('data-object');
     const slug = last?.startsWith('pod:') ? last.slice('pod:'.length) : undefined;
@@ -2943,6 +2951,16 @@ test.describe('3D scene loader @dashboard', () => {
     test('is there and lies still with reduced motion', async ({ page }) => {
       await drawn(page);
       await inTheBay(page);
+      // What loads last draws a frame or two each, up to a second apart: the booth, and the animals.
+      await expect
+        .poll(
+          () =>
+            page.evaluate(
+              () => window.__scene3d?.booth?.() === 'there' && !!window.__scene3d.bay?.()?.animals,
+            ),
+          { timeout: 60_000 },
+        )
+        .toBe(true);
       await still(page);
       const frames = () => page.evaluate(() => window.__scene3d?.frames?.().drawn ?? 0);
       // What just loaded shows at once, and the frames that draw it and the tags come right after (#343).

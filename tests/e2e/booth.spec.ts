@@ -235,13 +235,13 @@ test.describe('my booth @dashboard', () => {
     test('Esc goes home, from the postcard too, whose words wait for the next visit', async ({ page }) => {
       await visit(page);
       await plank(page, 'Send a postcard').click();
-      await page.getByLabel('Message', { exact: true }).fill('Half a thought');
+      await cards(page).getByLabel('Message').fill('Half a thought');
       await page.keyboard.press('Escape');
       await gone(page);
       await expect.poll(() => selected(page)).toBeUndefined();
       await choose(page);
       await plank(page, 'Send a postcard').click();
-      await expect(page.getByLabel('Message', { exact: true })).toHaveValue('Half a thought');
+      await expect(cards(page).getByLabel('Message')).toHaveValue('Half a thought');
     });
 
     test('another command ends it, and shows what it shows', async ({ page }) => {
