@@ -21,6 +21,8 @@ const OVER = { wish: 2, least: 0.5 };
 const RATE = { closer: 9, back: 2, up: 9, down: 3, most: 130 };
 /** As good as there. */
 const NEAR = 0.004;
+/** Less than this is only rounding, which would keep the page drawing for good. */
+const ROUNDING = 1e-6;
 
 /** `share` of its offset from the ship, and how far `up` from there; `moves` until both rest. */
 interface LandView {
@@ -41,7 +43,7 @@ export function createLandView(
   let started = false;
   return {
     step: ([x, y, z], [dx, dy, dz], ms, atOnce) => {
-      const before = [share, up];
+      const [shareWas, upWas] = [share, up];
       const ease = (rate: number) => (atOnce ? 1 : 1 - Math.exp((-rate * ms) / 1000));
       // The further aside something is, the less it matters yet.
       const ways = ASIDE.map((aside) => {
@@ -77,7 +79,8 @@ export function createLandView(
       // Nor in the ground. Only the lighthouse comes too fast for that, and `ground` leaves room around it.
       up = Math.max(atOnce ? 0 : up, Math.min(least, most));
       started = true;
-      return { share, up, moves: share !== before[0] || up !== before[1] };
+      const moves = Math.max(Math.abs(share - shareWas), Math.abs(up - upWas)) > ROUNDING;
+      return { share, up, moves };
     },
   };
 }
