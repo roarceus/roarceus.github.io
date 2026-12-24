@@ -1,6 +1,7 @@
 import { Euler, InstancedMesh, Matrix4, Quaternion, Vector2, Vector3, type Object3D } from 'three';
 
 import type { Bay } from '@/lib/scene/bay';
+import type { ShipAt } from '@/lib/scene/hull';
 import type { Vec3 } from '@/lib/scene/layout';
 import { HULL } from '@/lib/scene/places';
 
@@ -21,15 +22,11 @@ const KEEP = HULL.beam / 2 + 0.95;
 const SPRING = { pull: 5, rest: 1.5 };
 /** How fast a push leaves it, and how far it leans then. */
 const PUSH = { speed: 6, by: 14 };
+/** A bump splashes this much, at most once in so many seconds (#340). */
+const SPLASH = { power: 0.22, every: 0.8 };
 const LEAN = { most: 0.8, by: 0.13 };
 /** A flash runs along each lane: its rounds a second, how much later the next buoy is, and its least light. */
 const FLASH = { rate: 0.42, later: 0.16, least: 0.12 };
-
-/** The visitor's ship on the water. */
-export interface ShipAt {
-  at: Vec3;
-  heading: number;
-}
 
 export function buildBuoys(
   { paint, own, dry, lights }: Pick<Kit, 'paint' | 'own' | 'dry' | 'lights'>,
@@ -62,6 +59,7 @@ export function buildBuoys(
     off: new Vector2(),
     speed: new Vector2(),
     at: new Vector3(x, 0, z),
+    dry: 0,
   }));
   const matrix = new Matrix4();
   const turn = new Quaternion();
@@ -74,11 +72,12 @@ export function buildBuoys(
     /** Where one is now. */
     at: (i: number): Vec3 => buoys[i]?.at.toArray() ?? [0, 0, 0],
     /** Moves them on; no time at all (reduced motion) only keeps them out of the ship. */
-    step: (dt: number, ship: ShipAt) => {
+    step: (dt: number, ship: ShipAt, splash?: (x: number, z: number, power: number) => void) => {
       time += dt;
       const [bowX, bowZ] = [Math.cos(ship.heading), -Math.sin(ship.heading)];
       buoys.forEach((buoy, i) => {
         const { home, off, speed, phase } = buoy;
+        buoy.dry -= dt;
         if (dt) {
           speed.addScaledVector(off, -SPRING.pull * dt).multiplyScalar(Math.exp(-SPRING.rest * dt));
           off.addScaledVector(speed, dt);
@@ -100,6 +99,10 @@ export function buildBuoys(
           if (dt) {
             const kick = Math.min(PUSH.speed, push * PUSH.by);
             speed.set(outX * kick, outZ * kick);
+            if (splash && buoy.dry <= 0) {
+              buoy.dry = SPLASH.every;
+              splash(home.x + off.x, home.y + off.y, SPLASH.power);
+            }
           }
         }
         const { at } = buoy;

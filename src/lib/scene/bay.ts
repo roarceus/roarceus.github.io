@@ -16,8 +16,10 @@ const SHALLOWS = 6;
 const GATE = { buoys: [0.66, 0.84], closed: 0.95 };
 /** How many rocks stand in the water, and the least there is between two of them. */
 const ROCKS = { most: 24, apart: 27 };
-/** The fishing boat's round (#340), which the rocks leave free: from and to an angle, at this share of the way out. */
+/** What the rocks leave free for the fishing boat (#340): from and to an angle, around this share of the way out. */
 const ROUND = { from: -1.6, to: -0.4, share: 0.66, wide: 0.11 };
+/** Its round in there, a bit further out than the middle, clear of the furthest island. */
+export const FISHING = { from: -1.42, to: -0.58, share: 0.7 };
 /** The village: its houses, from this angle on, how far apart, and how wide and tall each is to the camera. */
 const VILLAGE = { homes: 11, from: 1.42, apart: 0.034, wide: 3, tall: 5.4 };
 /** How far a buoy lane starts from the middle, and how far its buoys stand off its line. */

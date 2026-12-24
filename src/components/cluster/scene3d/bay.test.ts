@@ -1,6 +1,16 @@
 import { readFileSync } from 'node:fs';
 
-import { Group, InstancedMesh, Mesh, Points, Raycaster, Sprite, Texture, Vector3 } from 'three';
+import {
+  Group,
+  InstancedMesh,
+  Mesh,
+  PerspectiveCamera,
+  Points,
+  Raycaster,
+  Sprite,
+  Texture,
+  Vector3,
+} from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
 import { bayOf } from '@/lib/scene/bay';
@@ -31,7 +41,18 @@ const setup = (layout = LAYOUTS[0]?.[1], phone = false) => {
   const cluster = new Group();
   const onLand = vi.fn();
   const bay = bayOf(layout);
-  const built = finish(buildBay({ bay, sea, cluster, paint, glow: new Texture(), onLand, phone }));
+  const built = finish(
+    buildBay({
+      bay,
+      sea,
+      cluster,
+      paint,
+      glow: new Texture(),
+      onLand,
+      phone,
+      camera: new PerspectiveCamera(),
+    }),
+  );
   const all: Object3D[] = [];
   const list = () => {
     all.length = 0;

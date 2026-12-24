@@ -1,4 +1,5 @@
 import { boothPlace } from './booth-place';
+import { offHull, type Circle } from './hull';
 import { type SceneLayout, type Vec3 } from './layout';
 import { easeInOutCubic } from './motion';
 import { BARGE, HULL, REACH } from './places';
@@ -297,6 +298,7 @@ function chart(
   shapes: readonly Shape[],
   trail: readonly Pose[],
   bay: Bay | undefined,
+  moving: () => readonly Shape[],
 ) {
   /** How far a spot is from where the water ends, or a bit less. */
   const room = (x: number, z: number) =>
@@ -308,10 +310,12 @@ function chart(
     const take = (depth: Depth) => {
       if (depth.deep > worst.deep) worst = depth;
     };
-    for (const shape of shapes) {
+    const look = (shape: Shape) => {
       const [dx, dz] = [x - shape.at[0], z - shape.at[1]];
       if (dx * dx + dz * dz < (shape.reach + bow + GAP) ** 2) take(depthIn(shape, x, z, cos, sin));
-    }
+    };
+    shapes.forEach(look);
+    moving().forEach(look);
     if (room(x, z) < CIRCLE)
       for (const [a, b] of OUTLINE) {
         const [px, pz] = [x + a * cos + b * sin, z + b * cos - a * sin];
@@ -786,9 +790,13 @@ function chart(
 
 /**
  * `risen` are the islands whose barge is up: the others are under water, and the ship sails over them. With a `bay` the
- * water goes on to its shore.
+ * water goes on to its shore, with its animals and its fishing boat as `movers` (#340).
  */
-export function createWaters(layout: SceneLayout, risen: () => ReadonlySet<string>, bay?: Bay): Waters {
+export function createWaters(
+  layout: SceneLayout,
+  risen: () => ReadonlySet<string>,
+  bay?: Bay & { movers?: () => readonly Circle[] },
+): Waters {
   const { nodes, controlPlane, pods, raft } = layout;
   const deck = boothPlace(layout)?.deck;
   const shapes: Shape[] = [
@@ -807,9 +815,15 @@ export function createWaters(layout: SceneLayout, risen: () => ReadonlySet<strin
   const edge = edgeOf(layout);
   const trail: Pose[] = [];
   const charts = new Map<string, ReturnType<typeof chart>>();
+  /** What moves in the water, where it is now. */
+  let moving: Shape[] = [];
+  const look = () => {
+    moving = (bay?.movers?.() ?? []).map(({ x, z, r }) => round(flat(x, z), r));
+  };
   const chartWith = (up: typeof barges) => {
     const key = up.map(({ name }) => name).join();
-    const found = charts.get(key) ?? chart(edge, [...shapes, ...up.map(({ shape }) => shape)], trail, bay);
+    const found =
+      charts.get(key) ?? chart(edge, [...shapes, ...up.map(({ shape }) => shape)], trail, bay, () => moving);
     charts.set(key, found);
     return found;
   };
@@ -820,6 +834,7 @@ export function createWaters(layout: SceneLayout, risen: () => ReadonlySet<strin
   return {
     slide: (from, to) => {
       const up = risen();
+      look();
       return chartWith(up.size ? clear(from).filter(({ name }) => up.has(name)) : []).slide(from, to);
     },
     passed: (pose) => {
@@ -835,7 +850,17 @@ export function createWaters(layout: SceneLayout, risen: () => ReadonlySet<strin
       }
     },
     // By itself it keeps off the ones under water too: they may come up on its way.
-    pilot: (from, goals) => chartWith(clear(from)).pilot(from, goals),
+    pilot: (from, goals) => {
+      const movers = bay?.movers?.() ?? [];
+      moving = [];
+      if (!movers.length) return chartWith(clear(from)).pilot(from, goals);
+      // With the room each may still take, or as much of it as the ship leaves.
+      const taken = movers.map(({ x, z, r, slack = 0 }) =>
+        round(flat(x, z), Math.max(0.1, Math.min(r + slack, offHull(from, x, z) - GAP))),
+      );
+      const around = clear(from).map(({ shape }) => shape);
+      return chart(edge, [...shapes, ...around, ...taken], trail, bay, () => []).pilot(from, goals);
+    },
   };
 }
 

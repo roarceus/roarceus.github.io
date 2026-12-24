@@ -5,6 +5,7 @@ import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { boothPlace } from './booth-place';
 import { sceneLayout, type SceneLayout, type Vec3 } from './layout';
 import { BARGE, HULL } from './places';
+import { roomIn, waysIn } from './swimmers';
 
 /** A harbor shaped like ours, and what the ship may not touch in it, for the tests of `sail.ts` and `helm.ts`. */
 
@@ -104,3 +105,39 @@ export const hull = (at: Vec3, heading: number): Vec3[] =>
     0,
     at[2] - x * Math.sin(heading) + z * Math.cos(heading),
   ]);
+/** How far a spot is from the hull as it's drawn, with its pointed bow; less than 0 in it. */
+export const offOutline = ({ at, heading }: { at: Vec3; heading: number }, [x, , z]: Vec3) => {
+  const [dx, dz] = [x - at[0], z - at[2]];
+  const along = dx * Math.cos(heading) - dz * Math.sin(heading);
+  const across = Math.abs(dx * Math.sin(heading) + dz * Math.cos(heading));
+  const corners = [
+    [-HULL.stern, 0],
+    [-HULL.stern, HULL.beam / 2],
+    [HULL.bow / 2, HULL.beam / 2],
+    [HULL.bow, 0],
+  ] as const;
+  let [least, inside] = [Infinity, true];
+  corners.slice(1).forEach(([bx, bz], i) => {
+    const [ax, az] = corners[i] ?? [bx, bz];
+    const [wayX, wayZ] = [bx - ax, bz - az];
+    const t = ((along - ax) * wayX + (across - az) * wayZ) / (wayX ** 2 + wayZ ** 2);
+    const share = Math.min(1, Math.max(0, t));
+    least = Math.min(least, Math.hypot(along - ax - wayX * share, across - az - wayZ * share));
+    if (wayX * (across - az) - wayZ * (along - ax) > 0) inside = false;
+  });
+  return inside ? -least : least;
+};
+/** All the parts of something at once. */
+export const finish = <T>(parts: Generator<undefined, T>): T => {
+  for (;;) {
+    const part = parts.next();
+    if (part.done) return part.value;
+  }
+};
+const ways = new WeakMap<SceneLayout, Parameters<typeof roomIn>[2]>();
+/** As `roomIn`, with the ship's ways worked out once for all of a file's tests. */
+export const roomOf = (layout: SceneLayout, bay: Parameters<typeof roomIn>[1]) => {
+  const all = ways.get(layout) ?? finish(waysIn(layout));
+  ways.set(layout, all);
+  return roomIn(layout, bay, all);
+};
