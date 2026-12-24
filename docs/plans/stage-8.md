@@ -876,7 +876,7 @@ Firefox has no WebGL2 and skips every 3D test, so check 3D changes in Firefox by
 - Studying for: the CKAD. I have my CKA. (from `certifications.yaml`)
 - Building: this harbor, one island at a time
 - Based in: the San Francisco Bay Area (from the profile)
-- TODO(sohan): a personal fifth note, if I want one
+- Off the clock: watching F1 and playing video games (my own words, 2026-12-23)
 
 **Files:** create `scene3d/booth.ts` and `scene3d/BoothCard.tsx` (lazy chunks), `src/content/booth.yaml` with its schema,
 `src/lib/content/route.ts` (the short resume's stops), and tests; modify `Scene3D.tsx`, `pick.ts`, `ObjectList.tsx`,
