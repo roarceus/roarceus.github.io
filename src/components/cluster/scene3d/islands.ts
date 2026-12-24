@@ -7,6 +7,7 @@ import {
   DodecahedronGeometry,
   Float32BufferAttribute,
   Group,
+  LinearFilter,
   Mesh,
   MeshBasicMaterial,
   type Object3D,
@@ -20,10 +21,10 @@ import {
 } from 'three';
 
 import type { SceneLayout, Vec3 } from '@/lib/scene/layout';
-import { CRANE, DECK, HUT, LIGHT, POD, REACH } from '@/lib/scene/places';
+import { BARGE, CRANE, DECK, HUT, ISLAND, LIGHT, POD, QUAY, REACH } from '@/lib/scene/places';
 
 import { craneKit, type Crane } from './cranes';
-import { merged, type Part, shining, shore, turned } from './geometry';
+import { merged, type Part, shining, shore, turned, wander } from './geometry';
 
 import type { Palette } from './palette';
 
@@ -83,6 +84,14 @@ const MARK = [
   [0.12, 2.7, 1.95, 0],
   [0.12, 2.7, -1.95, 0],
 ] as const;
+/** The containers' quay, six-sided: its wall, its floor, and the line along its edge, by radius, height, and middle. */
+const QUAY_PARTS = [
+  [QUAY.out + 0.3, 1.9, -0.9],
+  [QUAY.out, 0.16, 0.08],
+  [QUAY.out, 0.1, 0.17],
+] as const;
+/** The lines lie on its floor. */
+const MARK_Y = 0.17;
 const BUOYS = { count: 10, out: 1.78 };
 /** The light's halo at rest, and how much wider a heartbeat makes it, which fades at `fade` a second. */
 const HALO = { rest: 2, flare: 3.5, fade: 1.4 };
@@ -102,6 +111,8 @@ function glow(): DataTexture {
     data[i * 4 + 3] = Math.round(alpha * 255);
   }
   const texture = new DataTexture(data, size, size);
+  // Smooth up close: the islands' lights are big from their piers.
+  texture.magFilter = texture.minFilter = LinearFilter;
   texture.needsUpdate = true;
   return texture;
 }
@@ -157,8 +168,8 @@ export function islandKit(
     };
   };
 
-  const outline = (radius: number, y: number) => {
-    const mesh = new Mesh(ring, outlined);
+  const outline = (radius: number, y: number, shape: BufferGeometry = ring) => {
+    const mesh = new Mesh(shape, outlined);
     mesh.position.y = y;
     mesh.scale.setScalar(radius * 0.98);
     mesh.visible = false;
@@ -172,16 +183,24 @@ export function islandKit(
     return mesh;
   };
 
-  /** Shore, rocks, and yard. Everything is measured from the middle of the island. */
-  const ground = ({ radius: r, cordoned, position, slots, ground: places }: Node, seed: number): Part[] => {
-    const [shallows, sand, rock, grass, rim, yard, mark, boulder] = cordoned
+  /** Along the edge of an island's grass, which wanders as `shore` has it. */
+  const edgeOf = (seed: number) =>
+    own(wander(new TorusGeometry(1.1, 0.016, 6, 22).rotateX(Math.PI / 2).rotateY(Math.PI / 2), seed));
+
+  /** Shore, rocks, and the yard on its quay. Everything is measured from the middle of the island. */
+  const ground = (
+    { radius: r, cordoned, position, slots, ground: places, front, side }: Node,
+    seed: number,
+  ): Part[] => {
+    const [shallows, sand, rock, grass, wall, yard, edge, mark, boulder] = cordoned
       ? ([
           palette.pastShallows,
           palette.pastSand,
           palette.pastRock,
           palette.pastGrass,
-          palette.pastYardRim,
+          palette.pastYardWall,
           palette.pastYard,
+          palette.pastYardEdge,
           palette.pastMark,
           palette.pastBoulder,
         ] as const)
@@ -190,11 +209,16 @@ export function islandKit(
           palette.sand,
           palette.rock,
           palette.grass,
-          palette.yardRim,
+          palette.yardWall,
           palette.yard,
+          palette.yardEdge,
           palette.mark,
           palette.boulder,
         ] as const);
+    // A past island is smaller, and so is its quay.
+    const s = r / ISLAND;
+    // One that grew has a wider quay, no higher, so its containers and their marks still stand on it.
+    const high = Math.min(1, s);
     // The pods on a bigger place are bigger, and so are the marks under them.
     const u = (2 * ((slots[0]?.[1] ?? DECK) - DECK)) / POD.size;
     return [
@@ -202,14 +226,28 @@ export function islandKit(
       { geometry: shore(r * 1.24, r * 1.38, 0.7, seed), color: sand, at: [0, 0.14, 0] },
       { geometry: shore(r * 1.1, r * 1.2, 1.5, seed), color: rock, at: [0, 0.95, 0] },
       { geometry: shore(r * 1.08, r * 1.1, 0.3, seed), color: grass, at: [0, 1.8, 0] },
-      { geometry: pole(r * 0.97, r * 0.97, 0.3), color: rim, at: [0, 2.02, 0] },
-      { geometry: pole(r * 0.91, r * 0.91, 0.32), color: yard, at: [0, 2.03, 0] },
+      ...QUAY_PARTS.map(([out, h, y], i): Part => {
+        const [ax, , az] = turned([side * QUAY.x * s, 0, QUAY.z * s], front);
+        return {
+          geometry:
+            i === 2
+              ? new TorusGeometry(out * s, h * high, 4, 6).rotateX(Math.PI / 2)
+              : new CylinderGeometry(out * s, out * s, h * high, 6).rotateY(Math.PI / 6),
+          color: [wall, yard, edge][i] ?? yard,
+          at: [ax, DECK + y * high, az],
+          turn: [0, front, 0],
+        };
+      }),
       ...slots.slice(0, places).flatMap(([x, , z]) =>
-        MARK.map(([w, d, dx, dz]): Part => ({
-          geometry: box(w * u, 0.03, d * u),
-          color: mark,
-          at: [x - position[0] + dx * u, DECK + 0.01, z - position[2] + dz * u],
-        })),
+        MARK.map(([w, d, dx, dz]): Part => {
+          const [ax, , az] = turned([dx * u, 0, dz * u], front);
+          return {
+            geometry: box(w * u, 0.03, d * u),
+            color: mark,
+            at: [x - position[0] + ax, DECK + MARK_Y, z - position[2] + az],
+            turn: [0, front, 0],
+          };
+        }),
       ),
       ...ROCKS.map(([angle, out, size]): Part => ({
         geometry: new DodecahedronGeometry(size),
@@ -327,7 +365,7 @@ export function islandKit(
       }
       const body = solid(own(merged(parts)));
       const reports = lamp(light, cordoned);
-      const around = outline(r, DECK + 0.1);
+      const around = outline(r, 1.97, edgeOf(seed));
       group.add(body, ...reports.objects, around);
       const works = cordoned ? undefined : crane(node);
       if (works) group.add(works.group);
@@ -336,8 +374,12 @@ export function islandKit(
     barge: () => {
       barge ??= own(
         merged([
-          { geometry: box(17, 1.1, 6.4), color: palette.barge, at: [0, 0.4, 0] },
-          { geometry: box(16.4, 0.16, 5.8), color: palette.bargeDeck, at: [0, 1.02, 0] },
+          { geometry: box(BARGE.width, 1.1, BARGE.depth), color: palette.barge, at: [0, 0.4, 0] },
+          {
+            geometry: box(BARGE.width - 0.6, 0.16, BARGE.depth - 0.6),
+            color: palette.bargeDeck,
+            at: [0, 1.02, 0],
+          },
         ]),
       );
       return solid(barge);

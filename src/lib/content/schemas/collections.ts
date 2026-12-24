@@ -1,5 +1,6 @@
 import { z } from 'astro/zod';
 
+import { LANDMARKS } from '../landmarks';
 import { endDate, httpsUrl, linkUrl, nodeName, slug, yearMonth } from './common';
 
 // Entry ids (slugs) come from file names (glob loader) or each item's `id` (file loader),
@@ -46,6 +47,8 @@ export const experienceSchema = z
     node: nodeName,
     /** false keeps an older era off the cluster map; it stays in the plain view (SPEC §7). */
     cluster: z.boolean().default(true),
+    /** What stands on its island in the 3D harbor; without one, a harbor office (#343). */
+    landmark: z.enum(LANDMARKS).optional(),
   })
   .refine(rangeIsOrdered, rangeError);
 
@@ -61,6 +64,8 @@ export const educationSchema = z
     node: nodeName.optional(),
     /** false keeps an older era off the cluster map; it stays in the plain view (SPEC §7). */
     cluster: z.boolean().default(true),
+    /** What stands on its island in the 3D harbor; without one, a harbor office (#343). */
+    landmark: z.enum(LANDMARKS).optional(),
   })
   .refine(rangeIsOrdered, rangeError);
 

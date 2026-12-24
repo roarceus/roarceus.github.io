@@ -23,7 +23,7 @@ import { merged, shining, type Part } from './geometry';
 import type { Sweep } from './sweep';
 import type { Material, Texture } from 'three';
 
-/** What everything in the bay (stage-8 #339) is made with: its colors, its materials, and how it fades in. */
+/** What everything in the bay (stage-8 #339) and the landmarks (#343) are made with: colors, materials, and how it fades in. */
 
 /** Their tokens are `--scene-<name>` (tokens.css). */
 export const BAY_COLORS = [
@@ -87,12 +87,12 @@ export const BAY_COLORS = [
 ] as const;
 export type BayPaint = Record<(typeof BAY_COLORS)[number], string>;
 
-/** Reads them from `el`'s computed style, as `readPalette` does the scene's. */
-export function readBayPaint(el: Element): BayPaint {
+/** Reads such colors from `el`'s computed style, as `readPalette` does the scene's. */
+export function readPaint<Name extends string>(el: Element, names: readonly Name[]): Record<Name, string> {
   const style = getComputedStyle(el);
   return Object.fromEntries(
-    BAY_COLORS.map((name) => [name, style.getPropertyValue(`--scene-${name}`).trim()]),
-  ) as BayPaint;
+    names.map((name) => [name, style.getPropertyValue(`--scene-${name}`).trim()]),
+  ) as Record<Name, string>;
 }
 
 export const box = (x: number, y: number, z: number) => new BoxGeometry(x, y, z);
@@ -122,16 +122,16 @@ function haloOf(size = 128): DataTexture {
 /** How many pixels a point is of a unit, against a sprite: three.js leaves the lens (42 degrees) out of a point's size. */
 const POINT = 1 / Math.tan((21 * Math.PI) / 180);
 
-interface KitDeps {
-  paint: BayPaint;
+interface KitDeps<Paint> {
+  paint: Paint;
   /** The harbor's soft round glow. */
   glow: Texture;
   /** Adds the lighthouse's light to a solid thing's shader (#332). */
   onLand: Sweep['onLand'];
 }
-export type Kit = ReturnType<typeof createKit>;
+export type Kit = ReturnType<typeof createKit<BayPaint>>;
 
-export function createKit({ paint, glow, onLand }: KitDeps) {
+export function createKit<Paint>({ paint, glow, onLand }: KitDeps<Paint>) {
   const owned = new Set<{ dispose: () => void }>();
   /** How much of the bay shows, from 0 to 1. */
   const shown = { value: 0 };

@@ -2,7 +2,7 @@ import { bayOf, type Bay } from '@/lib/scene/bay';
 import type { SceneLayout, Vec3 } from '@/lib/scene/layout';
 
 import { buildFinds } from './bay-finds';
-import { createKit, readBayPaint, type BayPaint } from './bay-kit';
+import { BAY_COLORS, createKit, readPaint, type BayPaint } from './bay-kit';
 import { buildLand } from './bay-land';
 import { buildSky } from './bay-sky';
 import { buildBuoys, type ShipAt } from './buoys';
@@ -106,7 +106,7 @@ export async function raiseBay({
   canvas: Element;
   phone: boolean;
 }): Promise<BayScene> {
-  const paint = readBayPaint(canvas);
+  const paint = readPaint(canvas, BAY_COLORS);
   const parts = buildBay({ bay: bayOf(layout), sea, cluster, paint, glow, onLand, phone });
   let part = parts.next();
   while (!part.done) {

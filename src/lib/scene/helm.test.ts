@@ -369,7 +369,7 @@ describe.each([...LAYOUTS, ...WITH_RAFT])('steering at random, %s', (_, layout) 
             const now = { at: sailor.at(), heading: sailor.heading() };
             const thing = touches(now, under);
             if (thing) said.add(`touches ${thing}`);
-            if (apart(now.at, last.at) > 4) said.add('jumps');
+            if (apart(now.at, last.at) > 6) said.add('jumps');
             if (turn(now.heading, last.heading) > 0.45) said.add('spins');
             last = now;
           }
@@ -402,7 +402,7 @@ const touchedInBay = (layout: SceneLayout) => {
   };
 };
 
-describe.each(LAYOUTS)('the bay, %s', (name, layout) => {
+describe.each(LAYOUTS)('the bay, %s', (_, layout) => {
   const bay = bayOf(layout);
   const waters = createWaters(layout, up(layout), bay);
   const touches = touchedInBay(layout);
@@ -452,9 +452,8 @@ describe.each(LAYOUTS)('the bay, %s', (name, layout) => {
   });
 
   it('works its way out of a tight spot it never sailed into, with more than one turn', () => {
-    // Between the wreck and the rocks beside it, where no single bow gets it clear (seed 29 of the runs below).
-    const [x, z] = name === 'wide' ? [191.84, -142.24] : [191.27, -122.67];
-    const from: Pose = { at: [x, 0, z], heading: name === 'wide' ? 8.12 : 8.09 };
+    // Between the rocks by the cave, where no single bow gets it clear.
+    const from: Pose = { at: [96.04, 0, -221.92], heading: 2.91 };
     expect(touches(from)).toBeUndefined();
     const sailor = createSailor(layout);
     sailor.put(from, createWaters(layout, () => new Set(), bay).pilot);
@@ -533,7 +532,7 @@ describe.each(LAYOUTS)('the bay, %s', (name, layout) => {
           const now = { at: sailor.at(), heading: sailor.heading() };
           const thing = touches(now);
           if (thing) said.add(`touches ${thing}`);
-          // The longest trip, 400 units in 3.6 s, does 5.6 a frame halfway.
+          // Halfway a long trip does 5.5 a frame (`sailMs`), and a corner cut between two poses a little more.
           if (apart(now.at, last.at) > 6) said.add('jumps');
           if (turn(now.heading, last.heading) > 0.45) said.add('spins');
           last = now;

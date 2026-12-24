@@ -11,6 +11,7 @@ import { onDesk } from '@/lib/utils/screen';
 import { $liveSnapshot, GAME_VERBS, gameGeneration, play, sequenceDone } from './game';
 import { $panel, $panelOpen, closePanel } from './panel';
 import { progress, recordRun, resetProgress } from './progress';
+import { reloadInto } from './reload';
 import { $homeView, $insidePod, $sceneFilter } from './scene';
 import { $selection } from './selection';
 import { $snapshot, snapshotSettled } from './snapshot-loader';
@@ -116,14 +117,18 @@ async function resultFor(
   // Running earns first-command before the command reads the badges, so `get badges` agrees with
   // the line printed under it (design §6.1). Deleting the badges earns nothing (#258).
   const unlocked = resetsBadges(parsed.command) ? [] : recordRun([], {});
-  // A lazy chunk (YAML, the interior) can fail to load, offline or after a deploy: say so, as kubectl would.
+  // A lazy chunk (YAML, the interior) can fail to load, offline or after a deploy: say so, as kubectl would. For a step
+  // inside a pod, a page from before the deploy reloads first (#346).
   const result = await execute(parsed.command, {
     ...context,
     snapshot: $liveSnapshot.get(),
     now: new Date(),
     pod: $insidePod.get(),
     progress: progress(),
-  }).catch((): CommandResult => ({ kind: 'error', message: 'Unable to connect to the server' }));
+  }).catch(async (): Promise<CommandResult> => {
+    if (parsed.command.verb === 'exec') await reloadInto(parsed.command.raw);
+    return { kind: 'error', message: 'Unable to connect to the server' };
+  });
   return commandFor(parsed.command) ? { result, command: parsed.command, unlocked } : { result, unlocked };
 }
 

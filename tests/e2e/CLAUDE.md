@@ -29,6 +29,11 @@
   clock.
 - Scene state that changes in a frame (the camera mid-glide, packets in flight) is polled, never
   read once after a DOM wait: on CI's software WebGL, the DOM can update a frame or more before the scene.
+- Most islands are out of the home view, and containers stand in front of each other (#343). `spotOf(page, key)`
+  (`tests/support/scene.ts`) finds where a thing shows and picks; the middle from `screen(key)` may be behind another one.
+  `upClose` goes to its island first. A `?run=` link opens there too.
+- Taking the helm recompiles about 40 shaders for the searchlight, on the page's own thread without a GPU: 1.5 s alone,
+  over 5 s beside two other pages. Wait for `Leave the helm` with `FRAMED`.
 - One `setViewportSize` per page after it loads. On CI, WebKit has taken a second one (back from a tall
   box) without laying the page out: `innerWidth` changed, but no resize event or ResizeObserver fired. To
   test both directions, use two tests, each starting at its own size (`drawn(page, viewport)`).

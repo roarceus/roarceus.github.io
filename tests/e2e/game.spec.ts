@@ -7,7 +7,7 @@ import {
   unfold,
 } from '../support/checks';
 import { expect, test } from '../support/fixtures';
-import { arrivedBefore, FRAMED, LOAD_MS, LONG_MS, still } from '../support/scene';
+import { arrivedBefore, FRAMED, LOAD_MS, LONG_MS, spotOf, still } from '../support/scene';
 
 import type { Page } from '@playwright/test';
 
@@ -1254,8 +1254,8 @@ test.describe('scale in 3D @dashboard', () => {
         .poll(() => page.evaluate(() => window.__scene3d?.gliding?.() ?? false), FRAMED)
         .toBe(false);
       if (viewport.width >= 1024) {
-        const point = await screenOf(page, 'pod:asktrace-r2');
-        if (!point) throw new Error('asktrace-r2 is not in the scene');
+        // It stands in the back row, partly behind another container.
+        const point = await spotOf(page, 'pod:asktrace-r2', 2);
         await page.mouse.click(point.x, point.y);
       } else {
         await listed(page).first().focus();
@@ -1470,8 +1470,8 @@ test.describe('pending pods in 3D @dashboard', () => {
   });
 });
 
-/** Mastercontrol and capgemini have the right side: the more recent one in front (#306, ADR 0014). */
-test.describe('the right side of the harbor @dashboard', () => {
+/** On the 2D map they have the right side: the more recent one in front (#306). In 3D each has its own side (#343). */
+test.describe('mastercontrol and capgemini @dashboard', () => {
   test.skip(
     () => !test.info().project.name.endsWith('-1280'),
     'each test sets its own viewport, so one desktop project per engine runs them',
@@ -1483,6 +1483,7 @@ test.describe('the right side of the harbor @dashboard', () => {
     width: number;
     height: number;
   }
+  const selected = async (page: Page) => (await page.evaluate(() => window.__scene3d?.state?.()))?.selected;
   const covers = (box: Box, { x, y }: { x: number; y: number }) =>
     x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height;
 
@@ -1528,55 +1529,57 @@ test.describe('the right side of the harbor @dashboard', () => {
         });
       });
 
-      test('does in 3D too', async ({ page }) => {
+      test('shows their pods from their own islands in 3D, with nothing over them', async ({ page }) => {
+        test.setTimeout(LONG_MS);
         await page.addInitScript(() => {
           window.__software3d = true;
         });
         await page.setViewportSize(viewport);
-        await page.goto('./');
-        const webgl2 = await page.evaluate(
-          () => document.createElement('canvas').getContext('webgl2') !== null,
-        );
-        test.skip(!webgl2, 'this browser has no WebGL2 here');
         const stage = page.getByRole('region', { name: 'Cluster map' });
-        await expect(stage).toHaveAttribute('data-scene3d', 'ready', { timeout: LOAD_MS });
-        await expectHydrated(page);
-        for (const name of ['mastercontrol', 'capgemini'])
-          await expect(page.locator(`[data-label="node:${name}"]`)).toBeVisible();
         const at = async (key: string) => {
           const spot = await page.evaluate((k) => window.__scene3d?.screen?.(k), key);
           if (!spot) throw new Error(key);
           return spot;
         };
-        const controlPlane = await at('component:kube-apiserver-control-plane');
-        const front = await at('node:mastercontrol');
-        const back = await at('node:capgemini');
-        expect(front.x).toBeGreaterThan(controlPlane.x);
-        expect(front.y).toBeGreaterThan(controlPlane.y);
-        expect(back.x).toBeGreaterThan(controlPlane.x);
-        expect(back.y).toBeLessThan(controlPlane.y);
+        for (const name of ['mastercontrol', 'capgemini']) {
+          await page.goto(`./?run=kubectl+describe+node+${name}`);
+          const webgl2 = await page.evaluate(
+            () => document.createElement('canvas').getContext('webgl2') !== null,
+          );
+          test.skip(!webgl2, 'this browser has no WebGL2 here');
+          await expect(stage).toHaveAttribute('data-scene3d', 'ready', { timeout: LOAD_MS });
+          await expectHydrated(page);
+          await expect.poll(() => selected(page), FRAMED).toBe(`node:${name}`);
+          // On a phone the details open over the lower half: close them, as a visitor would to look.
+          const close = page.getByRole('region', { name: 'Details' }).getByRole('button', { name: 'Close' });
+          if (viewport.width < 1024) await close.click();
+          await still(page);
+          await expect(page.locator(`[data-label="node:${name}"]`)).toBeVisible();
 
-        const canvas = await stage.locator('canvas').boundingBox();
-        if (!canvas) throw new Error('no canvas');
-        const over: Box[] = [];
-        const cards = '[data-label]:visible, [data-dock]:visible, [data-scene-header]:visible';
-        for (const each of await page.locator(cards).all()) {
-          const box = await each.boundingBox();
-          if (box) over.push(box);
-        }
-        const pods = await page.evaluate(() =>
-          [...document.querySelectorAll<SVGElement>('[data-cluster-map] .pod')]
-            .filter((el) => /on (mastercontrol|capgemini)$/.test(el.getAttribute('aria-label') ?? ''))
-            .map((el) => el.dataset.object ?? ''),
-        );
-        expect(pods.length).toBeGreaterThan(0);
-        for (const key of new Set(pods)) {
-          const spot = await at(key);
-          expect(covers(canvas, spot), `${key} on screen`).toBe(true);
-          expect(
-            over.filter((box) => covers(box, spot)),
-            `over ${key}`,
-          ).toEqual([]);
+          const canvas = await stage.locator('canvas').boundingBox();
+          if (!canvas) throw new Error('no canvas');
+          const over: Box[] = [];
+          const cards = '[data-label]:visible, [data-dock]:visible, [data-scene-header]:visible';
+          for (const each of await page.locator(cards).all()) {
+            const box = await each.boundingBox();
+            if (box) over.push(box);
+          }
+          const pods = await page.evaluate(
+            (island) =>
+              [...document.querySelectorAll<SVGElement>('[data-cluster-map] .pod')]
+                .filter((el) => el.getAttribute('aria-label')?.endsWith(`on ${island}`))
+                .map((el) => el.dataset.object ?? ''),
+            name,
+          );
+          expect(pods.length).toBeGreaterThan(0);
+          for (const key of new Set(pods)) {
+            const spot = await at(key);
+            expect(covers(canvas, spot), `${key} on screen`).toBe(true);
+            expect(
+              over.filter((box) => covers(box, spot)),
+              `over ${key}`,
+            ).toEqual([]);
+          }
         }
       });
     });

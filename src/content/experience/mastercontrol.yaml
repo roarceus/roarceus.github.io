@@ -19,3 +19,5 @@ highlights:
   - text: Maintained CI/CD pipelines and Kubernetes environments used by several development teams.
 tech: [Kubernetes, Helm, Argo CD, Docker, Jenkins, Artifactory, TypeScript, Gradle, LangGraph, Claude Code]
 node: mastercontrol
+# What stands on its island in the 3D harbor (docs/content-guide.md).
+landmark: gate

@@ -7,8 +7,9 @@ import type { SceneLayout, Vec3 } from './layout';
 
 /** Where the bay opens to the sea and the sun, and half of how wide, in radians. */
 export const MOUTH = { at: -0.5, half: 0.34 };
-/** The water between the harbor and the shore. */
-const WIDE = 165;
+/** How far the shore is from the lighthouse at least, and from any island (#343). */
+const LEAST = 241;
+const WIDE = 67;
 /** The ship keeps this far off the shore's waterline, where the sand is just under water. */
 const SHALLOWS = 6;
 /** The last buoys, as shares of the way to the shore, and how far past them the way out is closed. */
@@ -88,14 +89,13 @@ const CAVE: readonly (readonly [number, number, number, number])[] = [
 
 export function bayOf(layout: SceneLayout) {
   const { nodes, controlPlane, ship } = layout;
-  const across = (axis: 0 | 2) => {
-    const ends = nodes.flatMap(({ position, radius }) => [position[axis] - radius, position[axis] + radius]);
-    const [from, to] = [Math.min(...ends), Math.max(...ends)];
-    return { middle: (from + to) / 2, half: (to - from) / 2 };
-  };
-  const [wide, deep] = [across(0), across(2)];
-  const middle = [wide.middle, deep.middle] as const;
-  const radius = Math.max(wide.half, deep.half) + WIDE;
+  const middle = [controlPlane.position[0], controlPlane.position[2]] as const;
+  const radius = Math.max(
+    LEAST,
+    ...nodes.map(
+      (node) => Math.hypot(node.position[0] - middle[0], node.position[2] - middle[1]) + node.radius + WIDE,
+    ),
+  );
 
   /** 1 on land, 0 at the way out. */
   const land = (angle: number) => smoothstep(MOUTH.half - 0.1, MOUTH.half + 0.12, offMouth(angle));

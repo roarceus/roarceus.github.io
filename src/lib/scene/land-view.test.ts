@@ -141,4 +141,17 @@ describe.each(LAYOUTS)('the view near land, %s', (_, layout) => {
     expect(first.share).toBeLessThan(0.9);
     expect(view.step(target, offset(inward), FRAME, true)).toEqual({ ...first, moves: false });
   });
+
+  it("rests over land, whatever the camera's rounding does", () => {
+    const view = createLandView(() => 20);
+    let frame = 0;
+    // OrbitControls works the camera's place out again on each frame, and it's never quite the same.
+    const step = () => {
+      const noise = (frame++ % 3) * 7e-15;
+      return view.step([0, HELM_EYE, 0], [0, 15 + noise, 45 - noise], FRAME, false);
+    };
+    for (let i = 0; i < 600; i++) step();
+    expect(step().up).toBeGreaterThan(1);
+    for (let i = 0; i < 10; i++) expect(step().moves).toBe(false);
+  });
 });

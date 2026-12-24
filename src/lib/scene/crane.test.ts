@@ -131,7 +131,7 @@ describe('craneReach', () => {
     expect([at.angle, at.reach]).toEqual([expect.closeTo(0), expect.closeTo(10)]);
     // Around y as three.js turns things: a spot nearer the viewer is a turn the other way.
     expect(craneReach({ x: 0, z: 0 }, 0, 5).angle).toBeCloseTo(-Math.PI / 2);
-    expect(craneReach({ x: 0, z: 0 }, 40, 0).reach).toBe(13.6);
+    expect(craneReach({ x: 0, z: 0 }, 40, 0).reach).toBe(CRANE.reach);
   });
 });
 

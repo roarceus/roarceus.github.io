@@ -16,7 +16,7 @@ import {
 
 import type { PodPhase } from '@/lib/content/cluster';
 import type { SceneLayout, Vec3 } from '@/lib/scene/layout';
-import { BARGE, CRANE, DECK, PART_FOOT, PARTS } from '@/lib/scene/places';
+import { CRANE, PART_FOOT, PARTS } from '@/lib/scene/places';
 
 import { bargeKit, type Barge } from './barges';
 import { containerKit, type Smoke } from './containers';
@@ -91,8 +91,6 @@ export interface SceneObjects {
   glow: Texture;
   /** Adds the lighthouse's light to a solid thing's shader (#332), for what loads later. */
   onLand: Sweep['onLand'];
-  /** Points the camera must keep in view (platform corners, tops of things). */
-  extent: Vec3[];
   dispose: () => void;
 }
 
@@ -120,12 +118,6 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
 
   const material = {
     podFocus: own(new LineBasicMaterial({ color: palette.accent })),
-  };
-  const extent: Vec3[] = [];
-  /** As the concept frames an island: some water at the sides, and the name in front. */
-  const frame = ([x, , z]: Vec3, radius: number, cordoned: boolean) => {
-    extent.push([x - radius * 1.45, 0, z], [x + radius * 1.45, 0, z], [x, 0, z + radius * 1.8]);
-    extent.push([x, cordoned ? DECK : 6, z - radius * 1.45]);
   };
 
   const outermost = Math.max(0, ...layout.nodes.map(({ position: [x, , z] }) => Math.hypot(x, z)));
@@ -159,17 +151,9 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
 
   const kit = islandKit(palette, shadows, own);
   const moor = bargeKit(palette, sea.tide, own);
-  const addBarge = (at: Vec3, angle: number, framed: boolean) => {
+  const addBarge = (at: Vec3, angle: number) => {
     const barge = moor(at, angle, kit.barge());
-    const { group } = barge;
-    cluster.add(group);
-    if (!framed) return barge;
-    for (const along of [-BARGE.width / 2, BARGE.width / 2]) {
-      for (const across of [-BARGE.depth / 2, BARGE.depth / 2]) {
-        const corner = new Vector3(along, 0, across).applyAxisAngle(group.up, angle).add(group.position);
-        extent.push(corner.toArray());
-      }
-    }
+    cluster.add(barge.group);
     return barge;
   };
 
@@ -179,29 +163,22 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
   layout.nodes.forEach((node, i) => {
     const island = kit.island(node, i * 1.7);
     cluster.add(island.group);
-    frame(node.position, node.radius, node.cordoned);
     islands.set(node.name, island);
     nodes.set(node.name, island.group);
     if (node.barge) {
-      // Beside its crane it's out past the islands, and mostly under water: the home view doesn't make room for it.
-      const { at, angle, inReach } = node.barge;
-      barges.set(node.name, addBarge(at, angle, !inReach));
+      const { at, angle } = node.barge;
+      barges.set(node.name, addBarge(at, angle));
     }
   });
 
   if (layout.pods.some((pod) => pod.node === undefined)) {
-    addBarge(layout.raft, 0, true).call(true, true);
+    addBarge(layout.raft, 0).call(true, true);
   }
 
   const { controlPlane } = layout;
   const lighthouse = buildControlPlane(controlPlane, kit, palette, shadows, sweep, own);
   cluster.add(lighthouse.group, ...lighthouse.parts.values());
-  frame(controlPlane.position, controlPlane.radius, false);
   const components = lighthouse.parts;
-  for (const { position, height } of controlPlane.components) {
-    extent.push([position[0], position[1] + height, position[2]]);
-  }
-
   const containers = containerKit(palette, kit.glow, own);
   cluster.add(containers.shaft, containers.smoke.group);
   const ship = buildShip(layout, kit, containers.shape, palette, shadows, own);
@@ -223,7 +200,6 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
   };
   for (const pod of layout.pods) {
     addPod(pod);
-    extent.push([pod.position[0], pod.position[1] + pod.size / 2, pod.position[2]]);
   }
 
   const flags = flagKit(palette, own);
@@ -295,7 +271,6 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
       if (mesh) cluster.remove(mesh);
       pods.delete(slug);
     },
-    extent,
     dispose: () => {
       for (const resource of owned) resource.dispose();
       owned.clear();

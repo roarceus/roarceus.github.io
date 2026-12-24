@@ -9,6 +9,9 @@ import type { BufferGeometry, Camera, Object3D } from 'three';
  * nothing. The caller turns a key into a command; this module never touches the stores.
  */
 
+/** The concept's double click: a second click this soon after the first, and about where it was. */
+const DOUBLE_MS = 350;
+
 /** How far a pointer may move between down and up and still count as a click, in CSS pixels. */
 const CLICK_SLOP = 5;
 /**
@@ -76,11 +79,11 @@ interface PointerLike {
   detail?: number;
 }
 
-/** The key of the pickable root `object` is part of. */
-function keyOf(keys: ReadonlyMap<Object3D, string>, object: Object3D): string | undefined {
+/** The pickable root `object` is part of, with its key. */
+function rootOf(keys: ReadonlyMap<Object3D, string>, object: Object3D) {
   for (let at: Object3D | null = object; at; at = at.parent) {
     const key = keys.get(at);
-    if (key !== undefined) return key;
+    if (key !== undefined) return { root: at, key };
   }
   return undefined;
 }
@@ -133,6 +136,7 @@ export function focusAt(object: Object3D, key: string): Vector3 {
 }
 
 const CORNER = new Vector3();
+const SEEN = new Vector3();
 const OWN = new Box3();
 /**
  * An island drawn narrower than this, in CSS pixels, takes every tap on what stands on it (#309): on a phone at home
@@ -140,13 +144,18 @@ const OWN = new Box3();
  */
 const ISLAND_FIRST = 150;
 
-/** Where `object` is drawn on a page `width` by `height`, as a box, or undefined when nothing of it is. */
+/**
+ * Where `object` is drawn on a page `width` by `height`, as a box, or undefined when nothing of it is, or when any of it
+ * is behind the camera: a point there projects mirrored, so the box would cover the page (#343).
+ */
 function onScreen(object: Object3D, camera: Camera, width: number, height: number) {
   const { min, max } = targetBox(object);
   if (min.x > max.x) return undefined;
   let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
   for (let i = 0; i < 8; i++) {
-    CORNER.set(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z).project(camera);
+    CORNER.set(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z);
+    if (SEEN.copy(CORNER).applyMatrix4(camera.matrixWorldInverse).z >= 0) return undefined;
+    CORNER.project(camera);
     const [px, py] = [((CORNER.x + 1) / 2) * width, ((1 - CORNER.y) / 2) * height];
     [left, right, top, bottom] = [
       Math.min(left, px),
@@ -158,9 +167,16 @@ function onScreen(object: Object3D, camera: Camera, width: number, height: numbe
   return { left, right, top, bottom };
 }
 
+/** Whether `thing` stands on `island`, from above: its middle is over it. */
+function standsOn(thing: Object3D, island: Object3D): boolean {
+  const { x, z } = targetBox(thing).getCenter(new Vector3());
+  const { min, max } = targetBox(island);
+  return x >= min.x && x <= max.x && z >= min.z && z <= max.z;
+}
+
 /**
- * What's under a point of the page: the first object drawn there, but an island only when no small thing is within
- * `REACH` of it (the nearest one wins).
+ * What's under a point of the page: the first object drawn there, but an island only when no small thing that stands on
+ * it is within `REACH` of it (the nearest one wins). Over open water any small thing will do.
  */
 export function createPicker(
   camera: Camera,
@@ -187,6 +203,8 @@ export function createPicker(
     y: number,
     width: number,
     height: number,
+    /** The island drawn there, if any: what stands on another one is behind it. */
+    island: Object3D | undefined,
     flags = false,
   ): string | undefined => {
     let best: { key: string; off: number } | undefined;
@@ -197,7 +215,8 @@ export function createPicker(
       if (!drawn) continue;
       const { left, right, top, bottom } = drawn;
       const off = Math.hypot(Math.max(0, left - x, x - right), Math.max(0, top - y, y - bottom));
-      if (off <= reach && (!best || off < best.off)) best = { key, off };
+      if (off > reach || (best && off >= best.off)) continue;
+      if (!island || standsOn(object, island)) best = { key, off };
     }
     return best?.key;
   };
@@ -214,18 +233,34 @@ export function createPicker(
       .intersectObjects(cached.roots, true)
       .filter(({ object }) => object instanceof Mesh)
       .flatMap(({ object }) => {
-        const key = keyOf(keys, object);
+        const hit = rootOf(keys, object);
         // A pod the crane took away is still in the scene, hidden, until it's back (#308).
-        return key === undefined || (key.startsWith('pod:') && !object.visible) ? [] : key;
+        return !hit || (hit.key.startsWith('pod:') && !object.visible)
+          ? []
+          : { ...hit, solid: object.userData.solid === true };
       });
-    // An island's crane, trees, and hut are thin: what shows behind them is what the visitor meant (#307).
-    const drawn = hits.find((key) => !key.startsWith('node:'));
-    const flag = drawn?.startsWith('pod:') ? undefined : nearest(x, y, box.width, box.height, true);
-    const found = flag ?? drawn ?? nearest(x, y, box.width, box.height) ?? hits[0];
+    const [first] = hits;
+    const front = first?.key;
+    const onIsland = front?.startsWith('node:') === true;
+    const ground = onIsland ? first?.root : front === undefined ? undefined : homes().get(front);
+    // An island's crane, trees, and hut are thin: what shows behind them is what the visitor meant (#307), when it
+    // stands on that island. Nothing shows through its landmark (#343).
+    const wall = hits.findIndex(({ solid }) => solid);
+    const drawn = onIsland
+      ? hits
+          .slice(0, wall < 0 ? undefined : wall)
+          .find(
+            ({ root, key }) => key !== 'ship' && !key.startsWith('node:') && ground && standsOn(root, ground),
+          )?.key
+      : front;
+    const flag = drawn?.startsWith('pod:') ? undefined : nearest(x, y, box.width, box.height, ground, true);
+    const found = flag ?? drawn ?? nearest(x, y, box.width, box.height, ground) ?? front;
     // A small island takes the taps on what stands on it.
     const home = found === undefined ? undefined : homes().get(found);
     const island = home && onScreen(home, camera, box.width, box.height);
-    return home && island && island.right - island.left < ISLAND_FIRST ? (keyOf(keys, home) ?? found) : found;
+    return home && island && island.right - island.left < ISLAND_FIRST
+      ? (rootOf(keys, home)?.key ?? found)
+      : found;
   };
 }
 
@@ -246,6 +281,8 @@ export function startPicking(
   const active = new Set<number>();
   let down: { id: number; x: number; y: number } | undefined;
   let hovered: string | undefined;
+  /** The last click on the scene, and whether a button went down again after it. */
+  let picked: { spot: Point; when: number; again: boolean } | undefined;
   /** Where any button went down, for the cursor; it drags once it's moved further than a click may. */
   let press: { x: number; y: number; left: boolean; drags: boolean } | undefined;
   const keyAt = ({ clientX, clientY }: PointerLike): string | undefined =>
@@ -289,12 +326,26 @@ export function startPicking(
     down = undefined;
     if (pointer.button !== 0) return;
     if (Math.hypot(pointer.clientX - start.x, pointer.clientY - start.y) > CLICK_SLOP) return;
-    onPick(
-      keyAt(pointer),
-      { x: pointer.clientX, y: pointer.clientY },
-      pointer.timeStamp ?? performance.now(),
-      pointer.detail ?? 0,
-    );
+    const [spot, when] = [{ x: pointer.clientX, y: pointer.clientY }, pointer.timeStamp ?? performance.now()];
+    picked = { spot, when, again: false };
+    onPick(keyAt(pointer), spot, when, pointer.detail ?? 0);
+  };
+  /**
+   * The first click of a double click can open the details right under the pointer, and the second one then lands on
+   * them: it's still the scene's, and presses nothing there (#343). The first press's own click comes after its release,
+   * so only one that was pressed since counts.
+   */
+  const onPress = () => {
+    if (picked) picked.again = true;
+  };
+  const onClick = (event: Event) => {
+    const { clientX: x, clientY: y, timeStamp, target } = event as MouseEvent;
+    if (!picked?.again || target === surface || timeStamp - picked.when >= DOUBLE_MS) return;
+    if (Math.hypot(x - picked.spot.x, y - picked.spot.y) > CLICK_SLOP) return;
+    picked = undefined;
+    event.preventDefault();
+    event.stopPropagation();
+    onPick(undefined, { x, y }, timeStamp, 0);
   };
   const onMove = (event: Event) => {
     const pointer = event as unknown as PointerLike;
@@ -328,7 +379,11 @@ export function startPicking(
   surface.addEventListener('pointerleave', onLeave);
   surface.addEventListener('pointercancel', onCancel);
   surface.addEventListener('touchend', cancelClick);
+  document.addEventListener('pointerdown', onPress, true);
+  document.addEventListener('click', onClick, true);
   const stop = () => {
+    document.removeEventListener('pointerdown', onPress, true);
+    document.removeEventListener('click', onClick, true);
     surface.removeEventListener('touchend', cancelClick);
     surface.removeEventListener('pointercancel', onCancel);
     surface.removeEventListener('pointerdown', onDown);
@@ -339,9 +394,6 @@ export function startPicking(
   };
   return { stop, showCursor };
 }
-
-/** The concept's double click: a second click this soon after the first, and about where it was. */
-const DOUBLE_MS = 350;
 
 /**
  * Says which object each click double-clicks, if any: the first click's, so a camera that glided after it

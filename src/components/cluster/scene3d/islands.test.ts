@@ -2,7 +2,7 @@ import { Box3, Color, Mesh, Points, Sprite, Vector3, type Object3D } from 'three
 import { describe, expect, it } from 'vitest';
 
 import type { SceneLayout } from '@/lib/scene/layout';
-import { LIGHT, REACH } from '@/lib/scene/places';
+import { BARGE, ISLAND, LIGHT, POD, REACH } from '@/lib/scene/places';
 
 import { islandKit } from './islands';
 import { TOKENS, type Palette } from './palette';
@@ -28,13 +28,15 @@ const node = (more: Partial<SceneLayout['nodes'][number]> = {}): SceneLayout['no
   pier: { angle: 0.95, at: [0, 0, 0], length: REACH.pierTo(R) - REACH.pierFrom(R) },
   barge: undefined,
   crane: { at: [12.4, 0, 6.77], angle: 0 },
+  front: 0,
+  side: 1,
   trees: [
     { at: [11, 0, 14], size: 1.2 },
     { at: [27, 0, 3], size: 0.9 },
   ],
   ...more,
 });
-const past = () => node({ cordoned: true, pier: undefined, crane: undefined, trees: [] });
+const past = () => node({ cordoned: true, pier: undefined, crane: undefined, front: 0, trees: [] });
 
 function build(which = node(), shadows = true) {
   const owned = new Set<{ dispose: () => void }>();
@@ -125,6 +127,14 @@ describe('islandKit', () => {
     expect(marks(2)).toBe(2 * marks(1));
   });
 
+  it('draws those marks over the floor of the quay, on an island that grew too (#343)', () => {
+    for (const radius of [ISLAND, ISLAND * 1.5]) {
+      const { body } = build(node({ radius }));
+      const top = (color: string) => Math.max(...spots(body, color).map(({ y }) => y));
+      expect(top(palette.mark)).toBeGreaterThan(top(palette.yard));
+    }
+  });
+
   it('stands a tree where the layout has each, and none on a past island (#309)', () => {
     const leaves = (which: SceneLayout['nodes'][number]) => spots(build(which).body, palette.leaf);
     const one = leaves(node({ trees: [{ at: [11, 0, 14], size: 1.2 }] }));
@@ -160,7 +170,7 @@ describe('islandKit', () => {
     expect(points(build(past()).group)).toEqual([]);
   });
 
-  it('outlines the yard only while asked to', () => {
+  it('outlines the island only while asked to', () => {
     const { outline, group } = build();
     expect(outline.visible).toBe(false);
     expect(outline.parent).toBe(group);
@@ -175,14 +185,38 @@ describe('islandKit', () => {
     expect(build(node(), false).body.castShadow).toBe(false);
     const { kit, body } = build();
     expect(kit.island(node(), 2).body.material).toBe(body.material);
-    expect(kit.island(node(), 2).outline.geometry).toBe(kit.island(node(), 3).outline.geometry);
+    expect(kit.island(node(), 2).outline.material).toBe(kit.island(node(), 3).outline.material);
   });
 
-  it('builds a barge whose deck is where the waiting pods stand', () => {
+  it('outlines an island along the edge of its own grass (#343)', () => {
+    for (const seed of [0, 1.7, 5.1]) {
+      const { outline } = build().kit.island(node(), seed);
+      outline.updateMatrixWorld(true);
+      const at = outline.geometry.getAttribute('position');
+      const own = new Vector3();
+      const radius = node().radius;
+      for (let i = 0; i < at.count; i++) {
+        own.fromBufferAttribute(at, i).applyMatrix4(outline.matrixWorld);
+        const angle = Math.atan2(own.x, own.z);
+        const edge =
+          radius * 1.08 * (1 + 0.055 * Math.sin(angle * 3 + seed) + 0.035 * Math.sin(angle * 7 + seed * 2));
+        expect(Math.abs(Math.hypot(own.x, own.z) - edge)).toBeLessThan(0.3);
+      }
+    }
+  });
+
+  it('builds a barge as big as the harbor keeps free for it, with room on deck for the waiting pods', () => {
     const { kit } = build();
-    const box = new Box3().setFromObject(kit.barge());
-    expect(box.max.y).toBeCloseTo(1.1, 1);
-    expect(box.getSize(new Vector3()).x).toBeCloseTo(17);
-    expect(kit.barge().geometry).toBe(kit.barge().geometry);
+    const barge = kit.barge();
+    const box = new Box3().setFromObject(barge);
+    const size = box.getSize(new Vector3());
+    expect(box.max.y).toBeCloseTo(BARGE.deck, 1);
+    expect(size.x).toBeCloseTo(BARGE.width);
+    expect(size.z).toBeCloseTo(BARGE.depth);
+    // Two rows of four, as `deckSlots` puts them.
+    const deck = new Box3().setFromPoints(spots(barge, palette.bargeDeck)).getSize(new Vector3());
+    expect(deck.x).toBeGreaterThan(3 * BARGE.across + POD.size * 1.6);
+    expect(deck.z).toBeGreaterThan(BARGE.deep + POD.size);
+    expect(kit.barge().geometry).toBe(barge.geometry);
   });
 });

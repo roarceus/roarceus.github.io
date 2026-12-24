@@ -17,7 +17,8 @@ import { isEnabled } from '@/config/features';
 import type { CommandContext, CommandResult } from '@/lib/commands/types';
 import { echoOf } from '@/lib/parser/parse';
 import { resetGame } from '@/lib/state/game';
-import { seedTerminal, setRunContext } from '@/lib/state/run';
+import { takeResume } from '@/lib/state/reload';
+import { runCommand, seedTerminal, setRunContext } from '@/lib/state/run';
 import { $snapshot, loadSnapshot } from '@/lib/state/snapshot-loader';
 import { $terminal, $terminalOpen, pageRows } from '@/lib/state/terminal';
 
@@ -134,6 +135,11 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
 
   // ?run= deep links (design doc stage-3 §5.6). Here, after setRunContext, so runs use the page's base.
   useEffect(() => startDeepLinks(), []);
+  // An outdated page reloaded to step inside a pod (#346).
+  useEffect(() => {
+    const command = takeResume();
+    if (command !== undefined) void runCommand(command, 'link');
+  }, []);
   // The top bar's Contact button runs `apply -f contact.yaml` in place (ADR 0005).
   useEffect(() => startPageRunLinks(), []);
   useEffect(() => startSceneKeys(), []);

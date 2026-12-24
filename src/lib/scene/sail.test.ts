@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { sceneLayout, type SceneLayout } from './layout';
-import { createSailor, keepOut, portOf, sailLength, sailMs, sailPath } from './sail';
+import { SUNSET } from './places';
+import { createSailor, keepOut, nodeOf, portOf, sailLength, sailMs, sailPath } from './sail';
 import {
   apart,
   boxes,
@@ -12,6 +13,7 @@ import {
   pairs,
   ports,
   SNAPSHOT,
+  snapshotOf,
   spot,
   WITH_RAFT,
 } from './test-harbor';
@@ -36,9 +38,16 @@ describe.each([...LAYOUTS, ...WITH_RAFT])('sailPath, %s', (_, layout) => {
 });
 
 describe('sailMs', () => {
+  it('never sails faster than 5.5 units a frame, however far it goes (#343)', () => {
+    // Half way, where it's fastest: three times its mean speed.
+    for (const far of [100, 390, 500, 900]) expect((3 * far * FRAME) / sailMs(far)).toBeLessThan(5.51);
+    expect(sailMs(390)).toBe(3600);
+    expect(sailMs(500)).toBeGreaterThan(4500);
+  });
+
   it("is the concept's: longer trips take longer, up to 3.6 s", () => {
     expect(sailMs(10)).toBe(1280);
-    expect(sailMs(500)).toBe(3600);
+    expect(sailMs(300)).toBe(3600);
     expect(
       sailLength([
         [0, 0, 0],
@@ -155,12 +164,12 @@ describe.each(LAYOUTS)('the ship under way, %s', (_, layout) => {
     }
   });
 
-  it('starts at its berth, with its bow toward the lighthouse', () => {
+  // As home looks, so the arrival's camera hardly turns (#343).
+  it('starts at its berth, with its bow toward the sunset', () => {
     const sailor = createSailor(layout);
-    const [x, , z] = layout.ship;
-    const [cx, , cz] = layout.controlPlane.position;
     expect(sailor.at()).toEqual(layout.ship);
-    expect(Math.cos(sailor.heading())).toBeCloseTo((cx - x) / Math.hypot(cx - x, cz - z));
+    expect(Math.cos(sailor.heading())).toBeCloseTo(Math.sin(SUNSET));
+    expect(-Math.sin(sailor.heading())).toBeCloseTo(-Math.cos(SUNSET));
     expect(sailor.step(FRAME, false)).toBe(false);
   });
 
@@ -231,8 +240,41 @@ describe.each(WITH_RAFT)('the ship under way, %s', (_, layout) => {
   });
 });
 
+describe('with one more island (#343)', () => {
+  const today = SNAPSHOT.nodes.map(({ name, role, cordoned, pods }) => ({
+    name,
+    role,
+    cordoned,
+    count: pods.length,
+  }));
+  // The content makes only one `personal`.
+  it.each(['work', 'education', 'teaching'] as const)(
+    'never touches an island, the lighthouse, a pier, or a barge: %s',
+    (role) => {
+      const layout = sceneLayout(snapshotOf([{ name: 'new', role, cordoned: false, count: 3 }, ...today]));
+      const rounds = [
+        ...layout.nodes.map(({ name, position, radius }) => ({ name, at: position, least: radius * 1.25 })),
+        { name: 'the lighthouse', at: layout.controlPlane.position, least: 12.8 },
+      ];
+      const touched = new Set<string>();
+      for (const { from, to, name } of pairs(layout)) {
+        const sailor = createSailor(layout);
+        sailor.go(from, true);
+        sailor.go(to);
+        const points = sail(sailor, 2 * FRAME).flatMap(({ at, heading }) => hull(at, heading));
+        for (const box of boxes(layout))
+          if (points.some((point) => off(box, point) === 0)) touched.add(`${box.name}, ${name}`);
+        for (const round of rounds)
+          if (points.some((point) => apart(point, round.at) < round.least))
+            touched.add(`${round.name}, ${name}`);
+      }
+      expect([...touched]).toEqual([]);
+    },
+  );
+});
+
 describe('portOf', () => {
-  const layout = sceneLayout(SNAPSHOT, 'wide');
+  const layout = sceneLayout(SNAPSHOT);
   const clone = { ...layout.pods[0], slug: 'copy', node: undefined, cloneOf: 'northeastern-0' };
   const shown = { ...layout, pods: [...layout.pods, clone as SceneLayout['pods'][number]] };
   it.each([
@@ -250,5 +292,16 @@ describe('portOf', () => {
   it("is the island of the pod you're inside, whatever is selected", () => {
     expect(portOf(shown, undefined, 'personal-0')).toBe('personal');
     expect(portOf(shown, { kind: 'node', name: 'mumbai' }, 'personal-0')).toBe('personal');
+  });
+});
+
+describe('nodeOf', () => {
+  const layout = sceneLayout(SNAPSHOT);
+  const clone = { ...layout.pods[0], slug: 'copy', node: undefined, cloneOf: 'capgemini-0' };
+  const pods = [...layout.pods, clone as SceneLayout['pods'][number]];
+  it("is a pod's island, and for a replica that waits on a barge its pod's", () => {
+    expect(nodeOf(pods, 'mumbai-0')).toBe('mumbai');
+    expect(nodeOf(pods, 'copy')).toBe('capgemini');
+    expect(nodeOf(pods, 'nothing')).toBeUndefined();
   });
 });

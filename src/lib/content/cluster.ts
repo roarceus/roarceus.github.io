@@ -3,6 +3,8 @@ import { kubeRole, kubectlAgeClamped } from '@/lib/utils/kubectl';
 import { nodeLabels } from './nodes';
 import { sortByOrder, sortByRecency, type Entry } from './sort';
 
+import type { Landmark } from './landmarks';
+
 /**
  * The cluster view of the content (SPEC §7, design doc §4.12): which nodes are on the map, which
  * pods run on them, and the rows of `kubectl get experience`. Pure functions over plain entries, so the static placeholders (Stage 2),
@@ -18,6 +20,7 @@ export interface ClusterExperience {
   node: string;
   /** Missing means on the map; only `false` takes the node off (SPEC §7). */
   cluster?: boolean | undefined;
+  landmark?: Landmark | undefined;
 }
 
 export interface ClusterEducation {
@@ -27,6 +30,7 @@ export interface ClusterEducation {
   node?: string | undefined;
   /** Missing means on the map; only `false` takes the node off (SPEC §7). */
   cluster?: boolean | undefined;
+  landmark?: Landmark | undefined;
 }
 
 export interface ClusterProject {
@@ -57,11 +61,14 @@ export interface ClusterNode {
   /** An older era (`cluster: false`): shown faded, `SchedulingDisabled` (ADR 0005 §5). */
   cordoned: boolean;
   pods: Pod[];
+  /** What stands on its island in the 3D harbor; missing means a harbor office (#343). */
+  landmark?: Landmark;
 }
 
 /** The built-in node for side projects (design doc stage-4 §7): a pod without a node can't run. */
 export const PERSONAL_NODE = 'personal';
 const PERSONAL_LABEL = 'Personal projects';
+const PERSONAL_LANDMARK: Landmark = 'workshop';
 
 export interface ExperienceRow {
   name: string;
@@ -110,15 +117,22 @@ export function clusterNodes(
   const schools = new Set(
     declared.filter(({ data }) => data.role === 'education').map(({ data }) => data.node),
   );
+  const recent = sortByRecency(declared);
   const labels = nodeLabels(experience, education);
   const ordered = sortByOrder(projects);
 
   const podsOn = (node: string) => ordered.filter((project) => project.data.node === node).map(toPod);
 
+  /** The one its newest entry that has one picks. */
+  const landmarkOf = (node: string): Pick<ClusterNode, 'landmark'> => {
+    const landmark = recent.find(({ data }) => data.node === node && data.landmark)?.data.landmark;
+    return landmark ? { landmark } : {};
+  };
+
   const live: ClusterNode[] = [];
   const cordoned: ClusterNode[] = [];
   const seen = new Set<string>();
-  for (const { data } of sortByRecency(declared)) {
+  for (const { data } of recent) {
     if (seen.has(data.node)) continue;
     seen.add(data.node);
     const off = offMap.has(data.node);
@@ -128,6 +142,7 @@ export function clusterNodes(
       role: schools.has(data.node) ? 'education' : data.role,
       cordoned: off,
       pods: podsOn(data.node),
+      ...landmarkOf(data.node),
     });
   }
   const personal = podsOn(PERSONAL_NODE);
@@ -138,6 +153,7 @@ export function clusterNodes(
       role: 'personal',
       cordoned: false,
       pods: personal,
+      landmark: PERSONAL_LANDMARK,
     });
   }
   return [...live, ...cordoned];

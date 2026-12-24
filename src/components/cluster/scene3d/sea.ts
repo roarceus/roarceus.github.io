@@ -133,7 +133,9 @@ export function buildSea(
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <lights_fragment_end>',
       `#include <lights_fragment_end>
-reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(.3, .15, .075));`,
+reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(.3, .15, .075));
+// Looking down at it there's none, or its flat faces would shine like a checkerboard (#343).
+reflectedLight.directSpecular *= 1. - smoothstep(.1, .28, dot(normalize(vViewPosition), viewMatrix[1].xyz));`,
     );
     shader.vertexShader = `uniform float tide; uniform vec3 drift;\n${shader.vertexShader.replace('#include <begin_vertex>', WAVES)}`;
   };

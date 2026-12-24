@@ -1,31 +1,31 @@
 import type { ClusterNode } from '@/lib/content/cluster';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 
-import { sceneLayout, type Arrangement, type SceneLayout, type Vec3 } from './layout';
+import { sceneLayout, type SceneLayout, type Vec3 } from './layout';
 import { BARGE, HULL } from './places';
 
 /** A harbor shaped like ours, and what the ship may not touch in it, for the tests of `sail.ts` and `helm.ts`. */
 
-const node = (name: string, role: ClusterNode['role'], count: number): ClusterNode => ({
+const node = (name: string, role: ClusterNode['role'], count: number, cordoned = false): ClusterNode => ({
   name,
   label: name,
   role,
-  cordoned: role === 'education',
+  cordoned,
   pods: Array.from({ length: count }, (_, i) => ({
     slug: `${name}-${String(i)}`,
     name,
     phase: 'Completed' as const,
   })),
 });
-/** Shaped like today's content, so every place of `places.ts` is taken. */
+/** Shaped like today's content, newest first, so every stand of `places.ts` is taken. */
 export const SNAPSHOT = {
   nodes: [
-    node('northeastern', 'work', 5),
+    node('northeastern', 'education', 5),
     node('mastercontrol', 'work', 2),
     node('capgemini', 'work', 2),
     node('personal', 'personal', 2),
-    node('mumbai', 'education', 6),
-    node('sparks-foundation', 'education', 1),
+    node('mumbai', 'education', 6, true),
+    node('sparks-foundation', 'work', 1, true),
   ],
   unscheduled: [],
   certifications: [],
@@ -34,19 +34,20 @@ export const SNAPSHOT = {
     { id: 'elsewhere', title: 'elsewhere', date: '2020-01', summary: '' },
   ],
 } as unknown as ClusterSnapshot;
-export const LAYOUTS: [Arrangement, SceneLayout][] = [
-  ['wide', sceneLayout(SNAPSHOT, 'wide')],
-  ['upright', sceneLayout(SNAPSHOT, 'upright')],
-];
+export const LAYOUTS: [string, SceneLayout][] = [['today', sceneLayout(SNAPSHOT)]];
+/** A harbor of these nodes alone, each with `count` pods. */
+export const snapshotOf = (
+  nodes: readonly { name: string; role: ClusterNode['role']; cordoned: boolean; count: number }[],
+): ClusterSnapshot => ({
+  ...SNAPSHOT,
+  nodes: nodes.map(({ name, role, cordoned, count }) => node(name, role, count, cordoned)),
+});
 /** A planned project waits on the raft behind the lighthouse. */
 const PLANNED = {
   ...SNAPSHOT,
   unscheduled: [{ slug: 'planned', name: 'planned', phase: 'Pending' }],
 } as unknown as ClusterSnapshot;
-export const WITH_RAFT: [string, SceneLayout][] = [
-  ['wide with a raft', sceneLayout(PLANNED, 'wide')],
-  ['upright with a raft', sceneLayout(PLANNED, 'upright')],
-];
+export const WITH_RAFT: [string, SceneLayout][] = [['with a raft', sceneLayout(PLANNED)]];
 export const HOME = 'berth';
 export const ports = (layout: SceneLayout) => [undefined, ...layout.nodes.map(({ name }) => name)];
 export const spot = (layout: SceneLayout, port: string | undefined): Vec3 =>

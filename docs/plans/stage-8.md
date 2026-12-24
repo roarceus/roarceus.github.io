@@ -70,7 +70,9 @@ frontend-design and ui-ux-pro-max for Tasks 2, 3, 10, and 12.
 | 9    | #311  | `feat(cluster): step inside a container`                                | 6     |
 | 10   | #312  | `feat(boot): start inside a container while the cluster loads`          | 3, 8  |
 | 10a  | #339  | `feat(cluster): put the harbor in a bay with a shore all around`        | 10    |
-| 10b  | #340  | `feat(cluster): add a whale, seals, and dolphins to the bay`            | 10a   |
+| 10d  | #343  | `feat(cluster): set bigger islands around the lighthouse`               | 10a   |
+| 10e  | #344  | `feat(cluster): add a booth where I hand things out`                    | 10d   |
+| 10b  | #340  | `feat(cluster): add a whale, seals, and dolphins to the bay`            | 10e   |
 | 10c  | #341  | `feat(cluster): lose the connection past the bay and find it again`     | 10b   |
 | 11   | #313  | `feat(cluster): draw the flat map as the harbor`                        | 8     |
 | 12   | #314  | `feat(plain): put the harbor picture on the plain view and share cards` | 9, 10 |
@@ -806,6 +808,85 @@ once, so a test that must catch a packet in flight waits for `inTheBay`. On Wind
 first WebGL call in 2 of 592 tests, before any of our scripts loaded; 20 repeats passed.
 
 **Also fixed:** the arrival's doors lost their shine in a built site, where the build writes `#ffffff` as `#fff`.
+
+### Tasks 10d and 10e: the islands and the booth (#343, #344)
+
+**Design:** [`stage-8-islands-design.md`](stage-8-islands-design.md), with the mock, `docs/concepts/islands-mock.patch`.
+"As the mock" means its numbers. Added 2026-12-23 and done before 10b, whose animals need to know where the islands are.
+**Status:** approved 2026-12-23. Each PR attaches pictures beside the mock at 1280x800 and 390x844.
+
+#### Task 10d: The islands (#343)
+
+**Files:** create `scene3d/landmarks.ts` and `scene3d/groups.ts` (one lazy chunk), `lib/scene/groups.ts`, `lib/content/landmarks.ts`, and tests; modify `lib/scene/places.ts`,
+`layout.ts`, `sail.ts`, `bay.ts`, `labels.ts`, `scene3d/islands.ts`, `camera.ts`, `control-plane.ts`, `cranes.ts`,
+`pod-motion.ts`, `flight.ts`, `pick.ts`, `Labels.tsx`, `Scene3D.tsx`, the content schema and `src/content/`, `tokens.css`,
+the budgets and `check-budgets.mjs`, SPEC §7, `docs/content-guide.md`.
+
+**Interfaces:**
+
+- `placesOf(nodes: { name, role, cordoned }[]): Map<string, Place>`, newest first as the snapshot has them. `Place` gains `front` and `side`.
+- `landmark` in the content: one of the drawn names, default `office`.
+- `onScreen(object, camera, width, height)` is `undefined` for anything behind the camera.
+
+- [x] **Step 1: failing tests for picking:** a small thing behind the camera never picks, and one in front picks only over its
+      own island. From each island's view, a grid of points finds that island, its things, or nothing.
+- [x] **Step 2: failing tests for the places:** by role and age, no overlaps, also with one more job of each role; barges,
+      piers, `personal`'s deck, and the shore stay apart. Tests pinned to today's places are updated, each with its reason.
+- [x] **Step 3: failing tests for the ship:** every trip from every earlier port, and `HELM_SEEDS=30` for the helm and its docks.
+- [x] **Step 4: the camera and the arrival:** the lighthouse island is all in the free part of the page from 320 to 2560 wide;
+      the arrival's camera never turns back.
+- [x] **Step 5: names and cranes:** failing tests that certificates always have a label and a part has one only when pointed
+      at, focused, or selected (it or the island), at desk and phone sizes. A container has its place's angle at the end of a lift, and its barge's at the start.
+- [x] **Step 6: draw it** as the mock: the islands and yards in the scene, the landmarks and group lines after the first picture.
+      A failed chunk leaves plain islands. Raw colors become `--scene-*` tokens.
+- [x] **Step 7:** 3D e2e, contrast from screenshots, frame times against `main`, budgets, SPEC, `pnpm check`, the PR.
+
+**Learned from the mock:** a crane and its barge must be on the same side of an island. At radius 12 a past island's dock
+touched it, and 11 is right. The fog has to thin out with the camera's height, or the view from above is gray. The ship's
+berth must point at the sunset, or the arrival swings around. A container's turn on a crane goes the short way, relative to
+its place.
+
+**Changed while building:** containers are 1.2 times their size as the design says, where the mock still drew them at
+today's. The raft moved with the islands. Trips are longer, so the ship takes longer for them (never over 5.5 units a frame), and at
+the helm it turns a little slower. The view from above goes out to 520 and slides, so the past islands and their lines are under the
+header no more.
+
+**Changed after the first build (approved 2026-12-23):** the containers went from a yard in front of the landmark to a six-sided
+quay beside it, islands grew from 13.3 to 15.5 (past ones from 11 to 12.8), and `scene3d/grounds.ts` fills the rest of each one
+([design §3](stage-8-islands-design.md)). `landmark-kit.ts` has the colors both files share. A past island's mooring now follows its
+buoys: at the new size the ship lay on one. An island grows when it gets an eighth project of its own, by half for eight to ten.
+`northeastern`, the closest to the lighthouse, has no room for that and would then stand further out, so give it a new place first.
+
+**From the review and the tests:** a click went through a landmark to what was behind it, even to the ship, which took the helm.
+Now nothing shows through one, and past an island's crane or trees a click finds only what stands on that island. A link to an
+island left the camera at home on a desk. With three more jobs at once, trips would brush the lighthouse's rock and a barge, so
+check the trips again when that day comes; with one more of any kind they're clear.
+
+#### Task 10e: The booth (#344)
+
+**Files:** create `scene3d/booth.ts` and `scene3d/BoothCard.tsx` (lazy chunks), `src/content/booth.yaml` with its schema,
+`src/lib/content/route.ts` (the short resume's stops), and tests; modify `Scene3D.tsx`, `pick.ts`, `ObjectList.tsx`,
+`scene3d/helm.ts`, `lib/contact/`, the service commands in `lib/commands/`, the snapshot, budgets, SPEC,
+`docs/content-guide.md`.
+
+**Interfaces:**
+
+- `routeOf(experience, education, profile): Stop[]`, newest first, `Stop = { when, where, what, points }`.
+- `$booth: 'hello' | 'postcard' | 'resume' | 'now' | undefined`. **Everything that moves the camera clears it,** in one place.
+- `useContact()` holds the sending that `ContactManifest` has now, for both forms.
+
+- [ ] **Step 1: failing tests for the content:** the schema, and the stops from fixtures.
+- [ ] **Step 2: the contact code** moves into `useContact()`. Today's form and its tests pass unchanged.
+- [ ] **Step 3: failing component tests:** each card, the postcard sent, invalid, offline, and refused, focus in and back.
+- [ ] **Step 4: failing e2e for the ways in and out:** the stall, the list, the command; `Leave the booth`, the helm (whose
+      camera backs out to its own distance), stepping inside, a command, Esc, a turned phone.
+- [ ] **Step 5: draw it** as the mock, with my words in place of the placeholders. Every plank and button names its harbor
+      cursor (`cursors.test.ts`).
+- [ ] **Step 6:** axe on every card at desk and phone sizes, budgets, SPEC, `pnpm check`, the PR.
+
+**Learned from the mock:** the helm's camera only ever comes closer, so from the booth it must be told to back out. `newTab`
+takes the address: spread without a call it does nothing, and TypeScript doesn't say so. The awning's shadow makes a face
+far too dark, so I'm lit by a share of my own colors, not by one more light. An open terminal covers a tall card, so it folds.
 
 #### Task 10b: The animals (#340)
 

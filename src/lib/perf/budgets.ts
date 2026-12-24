@@ -16,6 +16,8 @@ export interface Measured {
   arrivalBytes: number;
   /** The bay around the harbor (#339), which loads after the scene shows, beyond the scene's own code. */
   bayBytes: number;
+  /** The islands' landmarks (#343), which load after the scene shows, beyond the scene's own code. */
+  landmarkBytes: number;
   /** The game commands' chunk (Stage 6), which the first game verb loads, beyond startup. */
   gameBytes: number;
   /** Startup scripts per production page, keyed by its path in `dist/`. */
@@ -124,6 +126,11 @@ export function checkBudgets(measured: Measured, budgets: Budgets): string[] {
   else if (measured.bayBytes > budgets.bayBytes)
     problems.push(
       `bay chunk is ${String(measured.bayBytes)} bytes gzipped, over the ${String(budgets.bayBytes)} budget`,
+    );
+  if (measured.landmarkBytes === 0) problems.push('the landmarks chunk was not found in the dashboard build');
+  else if (measured.landmarkBytes > budgets.landmarkBytes)
+    problems.push(
+      `landmarks chunk is ${String(measured.landmarkBytes)} bytes gzipped, over the ${String(budgets.landmarkBytes)} budget`,
     );
   if (measured.gameBytes === 0) problems.push('the game chunk was not found in the dashboard build');
   else if (measured.gameBytes > budgets.gameBytes)

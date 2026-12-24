@@ -19,3 +19,5 @@ highlights:
   - text: Automated infrastructure and test work with Bash, Python, and Cypress.
 tech: [React, Node.js, Express.js, Python, PostgreSQL, Redis, Jenkins, Terraform, Docker, Cypress]
 node: capgemini
+# What stands on its island in the 3D harbor (docs/content-guide.md).
+landmark: lab

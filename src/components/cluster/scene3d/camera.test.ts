@@ -1,130 +1,119 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
+import { groupLines } from '@/lib/scene/groups';
 import { freeArea, type Box, type Insets } from '@/lib/scene/insets';
-import type { Vec3 } from '@/lib/scene/layout';
+import { sceneLayout, type Arrangement, type Vec3 } from '@/lib/scene/layout';
+import { SUNSET } from '@/lib/scene/places';
+import { SNAPSHOT } from '@/lib/scene/test-harbor';
 
 import {
   cameraLimits,
+  farthest,
   focusView,
   homeView,
-  phoneHome,
+  islandAngle,
+  overviewSlide,
   roomViews,
   setLens,
   shiftView,
-  type Home,
 } from './camera';
 import { SKY } from './sea';
 
-/** About where the concept's islands end. */
-const extent: Vec3[] = [
-  [-81, 0, -84],
-  [80, 0, -84],
-  [-46, 0, 8],
-  [46, 0, 8],
-  [-32, 0, 25],
-  [32, 0, 25],
-];
-
 const NONE: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
-/** About where the phone's two columns end. */
-const columns: Vec3[] = [
-  [-16, 0, 64],
-  [16, 0, 64],
-  [-30, 0, 47],
-  [30, 0, 47],
-  [-18, 2, -99],
-  [18, 2, -98],
+const LAYOUT = sceneLayout(SNAPSHOT);
+const LIGHTHOUSE = LAYOUT.controlPlane.position;
+const NEWEST = LAYOUT.nodes[0]?.position ?? [0, 0, 0];
+/** The lighthouse island at the waterline, and the top of its lamp room. */
+const ISLAND: Vec3[] = [
+  ...Array.from({ length: 24 }, (_, i): Vec3 => {
+    const angle = (i / 12) * Math.PI;
+    return [LIGHTHOUSE[0] + 13.8 * Math.sin(angle), 0, LIGHTHOUSE[2] + 13.8 * Math.cos(angle)];
+  }),
+  [LIGHTHOUSE[0], 21, LIGHTHOUSE[2]],
 ];
 
-/** Where `points` land on screen, in pixels, with the picture slid to the free area. */
-function pixels(points: readonly Vec3[], view: Home, box: Box, insets: Insets) {
+/** The camera at home, with the picture slid to the free area. */
+function atHome(box: Box, insets: Insets, arrangement: Arrangement) {
+  const view = homeView(LIGHTHOUSE, NEWEST, box, insets, arrangement);
   const camera = new PerspectiveCamera();
-  setLens(camera, box.width / box.height, view.distance);
+  setLens(camera, box.width / box.height, arrangement);
   camera.position.copy(view.position);
   camera.lookAt(view.target);
   shiftView(camera, freeArea(box, insets), box);
   camera.updateMatrixWorld();
-  const at = points.map((point) => new Vector3(...point).project(camera));
-  const xs = at.map(({ x }) => ((x + 1) / 2) * box.width);
-  const ys = at.map(({ y }) => ((1 - y) / 2) * box.height);
-  return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+  const at = (point: Vec3) => {
+    const { x, y, z } = new Vector3(...point).project(camera);
+    return { x: ((x + 1) / 2) * box.width, y: ((1 - y) / 2) * box.height, front: z < 1 };
+  };
+  return { ...view, distance: view.position.distanceTo(view.target), at };
 }
 
 const DOCK = 182;
-const DOCK_OPEN = 314;
 const DETAILS = 396;
+/** Every window from a small phone to a big desk, on its side too, with the cards folded and open. */
+const PAGES: [string, Box, Insets, Arrangement][] = [
+  ['320x568', { width: 320, height: 568 }, NONE, 'upright'],
+  ['320x568, window open', { width: 320, height: 568 }, { ...NONE, bottom: 290 }, 'upright'],
+  ['375x812', { width: 375, height: 812 }, NONE, 'upright'],
+  ['375x812, window open', { width: 375, height: 812 }, { ...NONE, bottom: 400 }, 'upright'],
+  ['768x1024', { width: 768, height: 1024 }, NONE, 'upright'],
+  ['568x320', { width: 568, height: 320 }, NONE, 'wide'],
+  ['812x375', { width: 812, height: 375 }, NONE, 'wide'],
+  ['812x375, window open', { width: 812, height: 375 }, { ...NONE, right: 414 }, 'wide'],
+  ['1024x700', { width: 1024, height: 700 }, { ...NONE, bottom: DOCK }, 'wide'],
+  ['1024x700, all open', { width: 1024, height: 700 }, { ...NONE, right: DETAILS, bottom: 314 }, 'wide'],
+  ['1280x800', { width: 1280, height: 800 }, { ...NONE, bottom: DOCK }, 'wide'],
+  ['1280x800, details open', { width: 1280, height: 800 }, { ...NONE, right: DETAILS, bottom: DOCK }, 'wide'],
+  ['1920x1080', { width: 1920, height: 1080 }, { ...NONE, bottom: DOCK }, 'wide'],
+  ['2560x1440, details open', { width: 2560, height: 1440 }, { ...NONE, right: 444, bottom: 130 }, 'wide'],
+];
 
-describe('homeView', () => {
-  it.each([
-    ['1024x700, all folded', { width: 1024, height: 643 }, { ...NONE, bottom: DOCK }],
-    ['1024x700, all open', { width: 1024, height: 643 }, { ...NONE, right: DETAILS, bottom: DOCK_OPEN }],
-    ['1280x800, all folded', { width: 1280, height: 743 }, { ...NONE, bottom: DOCK }],
-    ['1280x800, details open', { width: 1280, height: 743 }, { ...NONE, right: DETAILS, bottom: DOCK }],
-    ['2560x1440, details open', { width: 2560, height: 1383 }, { ...NONE, right: 444, bottom: 130 }],
-  ])('puts every point in the free area, centered, at %s', (_, box, insets) => {
-    const view = homeView(extent, box, insets);
-    const free = freeArea(box, insets);
-    const { left, right, top, bottom } = pixels(extent, view, box, insets);
-    expect(left).toBeGreaterThanOrEqual(0);
-    expect(top).toBeGreaterThanOrEqual(0);
-    expect(right).toBeLessThanOrEqual(free.width);
-    expect(bottom).toBeLessThanOrEqual(free.height);
-    // It fills one direction, and perspective leaves the other slightly off the middle.
-    expect(Math.max((right - left) / free.width, (bottom - top) / free.height)).toBeGreaterThan(0.85);
-    expect(Math.abs((left + right) / 2 - free.cx) / free.width).toBeLessThan(0.05);
-    expect(Math.abs((top + bottom) / 2 - free.cy) / free.height).toBeLessThan(0.05);
-  });
+describe('homeView (#343)', () => {
+  it.each(PAGES)(
+    'shows the whole lighthouse island in what the cards leave free at %s',
+    (_, box, insets, arrangement) => {
+      const { at } = atHome(box, insets, arrangement);
+      const free = freeArea(box, insets);
+      for (const point of ISLAND) {
+        const { x, y, front } = at(point);
+        expect(front).toBe(true);
+        expect(Math.abs(x - free.cx)).toBeLessThanOrEqual(free.width / 2);
+        expect(Math.abs(y - free.cy)).toBeLessThanOrEqual(free.height / 2);
+      }
+    },
+  );
 
-  it("keeps the concept's angle, and turns around the spot on the ground it looks at", () => {
-    const { position, target, distance } = homeView(extent, { width: 1280, height: 743 }, NONE);
-    expect(target.y).toBeCloseTo(0);
-    expect(position.distanceTo(target)).toBeCloseTo(distance);
-    const direction = position.clone().sub(target).normalize();
-    expect(direction.distanceTo(new Vector3(0, Math.sin(0.41), Math.cos(0.41)))).toBeCloseTo(0);
-  });
-});
+  it.each(PAGES.filter(([, , , arrangement]) => arrangement === 'wide'))(
+    'has the sunset behind it at %s',
+    (name, box, insets, arrangement) => {
+      const { at } = atHome(box, insets, arrangement);
+      const free = freeArea(box, insets);
+      const sunset = at([500 * Math.sin(SUNSET), 20, -500 * Math.cos(SUNSET)]);
+      expect(Math.abs(sunset.x - free.cx)).toBeLessThan(free.width / 2);
+      // With every card open on a small desk, what's left is too low for the horizon.
+      if (!name.includes('all open')) expect(sunset.y).toBeGreaterThan(0);
+    },
+  );
 
-describe('phoneHome', () => {
-  it.each([
-    ['320x568', { width: 320, height: 394 }, NONE],
-    ['320x568 with the window open', { width: 320, height: 394 }, { ...NONE, bottom: 235 }],
-    ['375x812', { width: 375, height: 638 }, NONE],
-    ['375x812 with the window open', { width: 375, height: 638 }, { ...NONE, bottom: 348 }],
-    ['768x1024', { width: 768, height: 850 }, NONE],
-  ])('fits every node and centers them at %s', (_, box, insets) => {
-    const view = phoneHome(columns, box, insets, 'upright');
-    // Off `Pause motion`, which the open window covers (#307).
-    const below = insets.bottom > 0 ? 0 : 52;
-    const free = freeArea(box, { ...insets, bottom: insets.bottom + below });
-    const { left, right, top, bottom } = pixels(columns, view, box, insets);
-    expect(left).toBeGreaterThanOrEqual(0);
-    expect(top).toBeGreaterThanOrEqual(0);
-    expect(right).toBeLessThanOrEqual(free.width);
-    expect(bottom).toBeLessThanOrEqual(free.height);
-    expect(Math.abs((left + right) / 2 - free.cx) / free.width).toBeLessThan(0.05);
-    expect(Math.abs((top + bottom) / 2 - free.cy) / free.height).toBeLessThan(0.05);
-  });
+  it.each(PAGES.filter(([name]) => !name.includes('open')))(
+    'looks from the same low place in every window with room at %s',
+    (_, box, insets, arrangement) => {
+      const { position, target, distance } = atHome(box, insets, arrangement);
+      expect(target.toArray()).toEqual([0, arrangement === 'upright' ? 12 : 10, -6]);
+      expect(position.y).toBeCloseTo(arrangement === 'upright' ? 36 : 25);
+      expect(position.distanceTo(target)).toBeCloseTo(distance);
+      expect(distance).toBeLessThan(71);
+    },
+  );
 
-  it.each([
-    ['', NONE],
-    [' with the window over the right half', { ...NONE, right: 414 }],
-  ])('stands the cluster on the right at 812x375%s, clear of my name', (_, insets) => {
-    const box = { width: 812, height: 258 };
-    const view = phoneHome(extent, box, insets, 'wide');
-    const free = freeArea(box, insets);
-    const { left, right, top, bottom } = pixels(extent, view, box, insets);
-    expect(right / free.width).toBeGreaterThan(0.9);
-    expect(right).toBeLessThanOrEqual(free.width);
-    expect(left).toBeGreaterThanOrEqual(0);
-    expect(top).toBeGreaterThanOrEqual(0);
-    expect(bottom).toBeLessThanOrEqual(free.height);
-  });
-
-  it("keeps the concept's angle on a phone on its side", () => {
-    const { position, target } = phoneHome(extent, { width: 844, height: 280 }, NONE, 'wide');
-    const direction = position.clone().sub(target).normalize();
-    expect(direction.distanceTo(new Vector3(0, Math.sin(0.41), Math.cos(0.41)))).toBeCloseTo(0);
+  it('shows the newest island beside the tower on an upright phone, which is too narrow for the sunset too', () => {
+    for (const [, box, insets, arrangement] of PAGES.slice(0, 5)) {
+      const { at } = atHome(box, insets, arrangement);
+      const [newest, tower] = [at(NEWEST), at([LIGHTHOUSE[0], 10, LIGHTHOUSE[2]])];
+      expect(newest.x).toBeGreaterThan(tower.x + box.width * 0.1);
+      expect(newest.x).toBeLessThan(box.width);
+    }
   });
 });
 
@@ -132,7 +121,7 @@ describe('shiftView', () => {
   it('puts what the camera looks at in the middle of the free area, and back', () => {
     const box = { width: 400, height: 600 };
     const camera = new PerspectiveCamera();
-    setLens(camera, 400 / 600, 100);
+    setLens(camera, 400 / 600);
     camera.position.set(0, 10, 10);
     camera.lookAt(0, 0, 0);
     camera.updateMatrixWorld();
@@ -147,16 +136,19 @@ describe('shiftView', () => {
 });
 
 describe('cameraLimits', () => {
-  it("has the concept's limits: a bit further out than home, and almost down to the water", () => {
-    const { maxDistance, ...limits } = cameraLimits(100);
-    expect(limits).toEqual({ minDistance: 10, maxPolarAngle: 1.42 });
-    expect(maxDistance).toBeCloseTo(115);
+  it('goes out until the whole harbor fits from above, and stops before the shore from low down (#343)', () => {
+    expect(cameraLimits()).toEqual({ minDistance: 10, maxDistance: 190, maxPolarAngle: 1.42 });
+    // Straight down, halfway, and level with the water.
+    expect(farthest(0)).toBe(520);
+    expect(farthest(0.35)).toBe(520);
+    expect(farthest(Math.PI / 2)).toBeCloseTo(190);
+    // How far to the side it can be is the same from anywhere, but for the cap.
+    for (const polar of [0.8, 1, 1.42]) expect(farthest(polar) * Math.sin(polar)).toBeCloseTo(190);
   });
 
   it('comes closer inside a pod, whose room is smaller, and stays over its floor', () => {
-    expect(cameraLimits(100, true)).toMatchObject({ minDistance: 6, maxPolarAngle: 1.3 });
     // Half as far again as the room's own view, so it never looks like a box in the dark.
-    expect(cameraLimits(20, true).maxDistance).toBe(30);
+    expect(cameraLimits(20)).toEqual({ minDistance: 6, maxDistance: 30, maxPolarAngle: 1.3 });
   });
 
   it("leaves the room's own view alone, so the glide doesn't end in a jump (#311)", () => {
@@ -165,7 +157,7 @@ describe('cameraLimits', () => {
       .clone()
       .sub(to.target)
       .angleTo(new Vector3(0, 1, 0));
-    expect(polar).toBeLessThan(cameraLimits(100, true).maxPolarAngle);
+    expect(polar).toBeLessThan(cameraLimits(100).maxPolarAngle);
   });
 });
 
@@ -174,7 +166,7 @@ describe('focusView', () => {
   const target = new Vector3(-2, 0, -2);
 
   it.each([
-    ['node', 49],
+    ['node', 62],
     ['pod', 39],
     ['component', 39],
     ['certificate', 32],
@@ -195,12 +187,12 @@ describe('focusView', () => {
 
   it('steps further back on an upright phone, so the whole node shows around a pod', () => {
     const view = focusView(position, target, new Vector3(), 'pod', 'upright');
-    expect(view.position.length()).toBeCloseTo(53);
+    expect(view.position.length()).toBeCloseTo(62);
   });
 
   it('stays well above an object seen from low down', () => {
     const view = focusView(new Vector3(0, 2, 30), new Vector3(), new Vector3(4, 0, 0), 'node');
-    expect(view.position.y).toBeCloseTo(49 * 0.35);
+    expect(view.position.y).toBeCloseTo(62 * 0.35);
   });
 });
 
@@ -234,7 +226,7 @@ describe('roomViews', () => {
     (aspect) => {
       const { to } = roomViews(new Vector3(), new Vector3(0, 0, -1), new Vector3(), aspect);
       const camera = new PerspectiveCamera();
-      setLens(camera, aspect, 100);
+      setLens(camera, aspect);
       camera.position.copy(to.position);
       camera.lookAt(to.target);
       camera.updateMatrixWorld();
@@ -250,25 +242,113 @@ describe('roomViews', () => {
   );
 });
 
-describe('phoneHome on an upright phone', () => {
-  it.each([
-    [320, 440],
-    [375, 598],
-    [430, 700],
-  ])('keeps the islands and their names off the Pause motion button at %i by %i (#307)', (width, height) => {
-    const box = { width, height };
-    const { top, bottom } = pixels(columns, phoneHome(columns, box, NONE, 'upright'), box, NONE);
-    expect(bottom).toBeLessThanOrEqual(height - 52);
-    expect(top).toBeGreaterThanOrEqual(0);
+describe('islandAngle (#343)', () => {
+  it('looks at the lighthouse island as at home on a desk', () => {
+    const box = { width: 1280, height: 800 };
+    const insets = { ...NONE, bottom: DOCK };
+    const home = homeView(LIGHTHOUSE, NEWEST, box, insets, 'wide');
+    const view = islandAngle(LIGHTHOUSE);
+    expect(view.position.distanceTo(home.position)).toBeLessThan(1e-6);
+    expect(view.target.distanceTo(home.target)).toBeLessThan(1e-6);
+  });
+
+  it("looks at an island's front from the lighthouse's side, over the water", () => {
+    for (const { position, front } of LAYOUT.nodes) {
+      const view = islandAngle(LIGHTHOUSE, position);
+      const [x, z] = [view.position.x - position[0], view.position.z - position[2]];
+      const ahead = Math.atan2(x, z);
+      expect(Math.cos(ahead - front)).toBeGreaterThan(0.94);
+      expect(view.position.y).toBeGreaterThan(15);
+    }
   });
 });
 
 describe('setLens', () => {
   it('sees the far side of the sky from as far out as the camera goes (#307)', () => {
-    for (const distance of [60, 150, 400]) {
-      const camera = new PerspectiveCamera();
-      setLens(camera, 1.6, distance);
-      expect(camera.far).toBeGreaterThan(SKY + cameraLimits(distance).maxDistance);
-    }
+    const camera = new PerspectiveCamera();
+    setLens(camera, 1.6);
+    expect(camera.far).toBeGreaterThan(SKY + farthest(0) + 20);
+  });
+
+  it('is wider on an upright phone', () => {
+    const camera = new PerspectiveCamera();
+    setLens(camera, 0.5, 'upright');
+    expect(camera.fov).toBe(54);
+    setLens(camera, 1.6);
+    expect(camera.fov).toBe(42);
+  });
+});
+
+describe('overviewSlide (#343)', () => {
+  const HEADER = 112;
+  const look = (box: Box, insets: Insets, arrangement: Arrangement, polar: number) => {
+    const { target } = homeView(LIGHTHOUSE, NEWEST, box, insets, arrangement);
+    const camera = new PerspectiveCamera();
+    setLens(camera, box.width / box.height, arrangement);
+    const distance = farthest(polar);
+    const angle = SUNSET + 0.07;
+    const across = distance * Math.sin(polar);
+    camera.position
+      .set(-Math.sin(angle) * across, distance * Math.cos(polar), Math.cos(angle) * across)
+      .add(target);
+    camera.lookAt(target);
+    const { x, y } = overviewSlide(camera, distance, LAYOUT.nodes, box);
+    const free = freeArea(box, insets);
+    shiftView(camera, { cx: free.cx + x, cy: free.cy + y }, box);
+    camera.updateMatrixWorld();
+    return camera;
+  };
+
+  it.each([
+    ['1280x800', { width: 1280, height: 800 }, { ...NONE, top: HEADER, bottom: 132 }, 'wide'],
+    ['1920x1080', { width: 1920, height: 1080 }, { ...NONE, top: HEADER, bottom: 132 }, 'wide'],
+    // The header is over the scene's box there, not in it.
+    ['375x812', { width: 375, height: 600 }, NONE, 'upright'],
+  ] as [string, Box, Insets, Arrangement][])(
+    'shows every island and the lines around the kinds between the header and the cards from far above, at %s',
+    (_, box, insets, arrangement) => {
+      for (const polar of [0.02, 0.2, 0.4]) {
+        const camera = look(box, insets, arrangement, polar);
+        // The dashed lines around the kinds go around all of them.
+        for (const [px, pz] of groupLines(LAYOUT, SNAPSHOT.nodes).flatMap(({ edge }) => edge)) {
+          const seen = new Vector3(px, 0, pz).project(camera);
+          const [x, y] = [((seen.x + 1) / 2) * box.width, ((1 - seen.y) / 2) * box.height];
+          expect(x).toBeGreaterThan(0);
+          expect(x).toBeLessThan(box.width);
+          expect(y).toBeGreaterThan(insets.top);
+          expect(y).toBeLessThan(box.height - insets.bottom);
+        }
+      }
+    },
+  );
+
+  it('leaves the picture alone near the harbor, where the lighthouse is the middle', () => {
+    const camera = new PerspectiveCamera();
+    expect(overviewSlide(camera, 170, LAYOUT.nodes, { width: 1280, height: 800 })).toEqual({ x: 0, y: 0 });
+  });
+
+  it('slides smoothly all the way around, over the far islands too, from every height and distance', () => {
+    const box = { width: 1670, height: 700 };
+    const { target } = homeView(LIGHTHOUSE, NEWEST, box, NONE, 'wide');
+    const camera = new PerspectiveCamera();
+    setLens(camera, box.width / box.height, 'wide');
+    const slideAt = (degrees: number, polar: number, distance: number) => {
+      const angle = (degrees * Math.PI) / 180;
+      camera.position.setFromSphericalCoords(distance, polar, angle).add(target);
+      camera.lookAt(target);
+      return overviewSlide(camera, distance, LAYOUT.nodes, box);
+    };
+    for (const polar of [0.05, 0.3, 0.6, 0.8, 1, 1.2, 1.42])
+      for (const share of [0.9, 1]) {
+        const distance = farthest(polar) * share;
+        let last = slideAt(0, polar, distance);
+        for (let degrees = 1; degrees <= 360; degrees++) {
+          const next = slideAt(degrees, polar, distance);
+          // A degree turns the picture by some 25 pixels itself.
+          expect(Math.hypot(next.x - last.x, next.y - last.y)).toBeLessThan(6);
+          expect(Math.abs(next.y)).toBeLessThan(box.height / 4);
+          last = next;
+        }
+      }
   });
 });

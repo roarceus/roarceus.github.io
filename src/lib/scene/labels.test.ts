@@ -23,6 +23,8 @@ const layout: Pick<SceneLayout, 'nodes' | 'pods' | 'labels'> = {
       ground: 7,
       pier: undefined,
       crane: undefined,
+      front: 0,
+      side: 1,
       trees: [],
       barge: undefined,
     },
@@ -64,23 +66,35 @@ describe('labelItems', () => {
     }
   });
 
+  it('puts the tags of the kinds first, since they only show from above (#343)', () => {
+    const items = labelItems(layout, { groups: [{ key: 'group:work', text: 'role=work  3 nodes' }] });
+    const [first] = [...items]
+      .filter(({ rank }) => rank !== undefined)
+      .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
+    expect(first).toMatchObject({ key: 'group:work', text: 'role=work  3 nodes', tone: 'group' });
+  });
+
   it('leaves SchedulingDisabled off on phones, which have no room for it', () => {
     const past = labelItems(layout, { phone: true }).find((one) => one.key === 'node:mumbai');
     expect(past).toMatchObject({ text: 'mumbai', tone: 'cordoned' });
   });
 
-  it('always shows nodes, components, and certificates, nodes first when room is short', () => {
-    expect(item('node:mumbai')?.rank).toBe(1);
-    expect(item('component:etcd-control-plane')?.rank).toBe(2);
-    expect(item('certificate:cka')?.rank).toBe(3);
+  it('always shows nodes and certificates, nodes first when room is short', () => {
+    for (const phone of [false, true]) {
+      const rank = (key: string) => labelItems(layout, { phone }).find((one) => one.key === key)?.rank;
+      expect(rank('node:mumbai')).toBe(1);
+      expect(rank('certificate:cka')).toBe(2);
+    }
   });
 
-  it("keeps the control plane's part names for the selection on phones, unless the control plane is chosen", () => {
-    const phone = (parts?: boolean) =>
-      labelItems(layout, { phone: true, parts }).find((one) => one.key === 'component:etcd-control-plane');
-    expect(phone()?.rank).toBeUndefined();
-    expect(phone(true)?.rank).toBe(2);
-    expect(item('certificate:cka')?.rank).toBe(3);
+  // From the low home view they would lie on the islands behind (#343). Hover and focus show any name.
+  it("keeps the control plane's part names for hover, focus, and the selection, at every size", () => {
+    for (const phone of [false, true]) {
+      const etcd = (parts?: boolean) =>
+        labelItems(layout, { phone, parts }).find((one) => one.key === 'component:etcd-control-plane');
+      expect(etcd()?.rank).toBeUndefined();
+      expect(etcd(true)?.rank).toBe(3);
+    }
   });
 
   it('keeps pod and achievement names for hover, focus, and the selection', () => {
@@ -108,6 +122,8 @@ describe('labelSpots', () => {
           ground: 7,
           pier: undefined,
           crane: undefined,
+          front: 0,
+          side: 1,
           trees: [],
           barge: undefined,
         },
@@ -121,13 +137,15 @@ describe('labelSpots', () => {
           ground: 7,
           pier: undefined,
           crane: undefined,
+          front: 0.5,
+          side: 1,
           trees: [],
           barge: undefined,
         },
       ],
       labels: [
         { ...label('node/live', 'live', 1), anchor: [10, 1.2, 4.4] },
-        { ...label('node/past', 'past', 1), anchor: [-10, 1.2, 2.4] },
+        { ...label('node/past', 'past', 1), anchor: [-9, 1.2, 2.4] },
         { ...label('certificate/cka', 'CKA', 3), anchor: [3, 1.9, 2] },
         { ...label('component/etcd', 'etcd', 3), anchor: [-2, 3, 0] },
         { ...label('component/apiserver', 'apiserver', 3), anchor: [0, 21, 0], fallbacks: [[0, 15, 1]] },
@@ -146,8 +164,8 @@ describe('labelSpots', () => {
     ]);
   });
 
-  it('puts a cordoned one past its far edge first and over its pods, so its long label stays off them', () => {
-    expect(at('node:past')?.[0]).toEqual([-10, 6, -2.4]);
+  it('puts a cordoned one straight past its far edge first, whichever way it faces, and over its pods', () => {
+    expect(at('node:past')?.[0]).toEqual([-11, 6, -2.4]);
     expect(at('node:past')).toHaveLength(3);
   });
 
@@ -177,7 +195,7 @@ describe('labelSpots', () => {
 });
 
 describe('partsShown (#309)', () => {
-  it("shows the control plane's part names on a phone once it or one of its parts is selected", () => {
+  it("shows the control plane's part names once it or one of its parts is selected", () => {
     expect(partsShown(undefined)).toBe(false);
     expect(partsShown({ kind: 'node', name: 'control-plane' })).toBe(true);
     expect(partsShown({ kind: 'component', name: 'etcd-control-plane' })).toBe(true);

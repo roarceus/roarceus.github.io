@@ -21,7 +21,7 @@ import {
 } from 'three';
 
 import type { SceneLayout, Vec3 } from '@/lib/scene/layout';
-import { HULL, POD } from '@/lib/scene/places';
+import { HULL } from '@/lib/scene/places';
 import { createSailor, type Sailor } from '@/lib/scene/sail';
 
 import { fading, merged, shining, turned, type Part } from './geometry';
@@ -70,8 +70,8 @@ const SMOKE: Trail = {
   rise: 2.4,
 };
 const LIFT = 0.045;
-/** The containers on deck: this share of a pod, low enough for the bridge to see over. */
-const CRATE = POD.size * 0.7;
+/** The containers on deck: smaller than an island's, low enough for the bridge to see over. */
+const CRATE = 1.624;
 
 /** The hull seen from above, from the stern around the bow and back. */
 const outline = (() => {

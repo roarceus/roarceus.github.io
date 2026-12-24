@@ -23,12 +23,14 @@ export interface CraneKey extends CranePose {
   size: number;
   /** How far the container is turned at the end of the leg: as on a barge, or not at all. */
   turn?: number;
+  /** How far the hook comes in toward the mast halfway through the leg. */
+  inward?: number;
 }
 
 type Dir = 'in' | 'out';
 
 /** The hook is this far over the bottom of the container it holds. */
-export const HOOK = 2.3;
+export const HOOK = 2.76;
 /** Where a crane's hook is until its first lift, on the left side of its island. */
 export const PARKED: CranePose = { angle: 0, reach: CRANE.hook.out, height: CRANE.jib - CRANE.hook.drop };
 /** The hook's height while the jib swings. */
@@ -74,6 +76,8 @@ export function cranePath(
       ];
 }
 
+/** A container for a place further out than this comes in on its way, clear of the landmark beside the quay (#343). */
+const CLOSE = 7;
 /** When a lift from a barge has its container on the hook, and when that's up, off the barge. */
 export const OFF_BARGE = { grip: 680, clear: 1060 };
 
@@ -86,14 +90,14 @@ export function bargePath(from: CranePose, deck: CranePose & { turn: number }, s
     { ...above, ms: 380, carrying: false, size: 1 },
     { ...deck, ms: 300, carrying: false, size: 1 },
     { ...above, ms: 380, carrying: true, size: 1 },
-    { ...over, ms: 1200, carrying: true, size: 1 },
+    { ...over, ms: 1200, carrying: true, size: 1, inward: Math.max(0, slot.reach - CLOSE) },
     { ...slot, ms: 480, carrying: true, size: 1 },
     { ...over, ms: 220, carrying: false, size: 1 },
   ];
 }
 
 /** The crane `ms` into a path. The jib turns the shorter way. */
-export function craneAt(path: readonly CraneKey[], ms: number): Required<Omit<CraneKey, 'ms'>> {
+export function craneAt(path: readonly CraneKey[], ms: number): Required<Omit<CraneKey, 'ms' | 'inward'>> {
   let left = ms;
   for (const [i, { ms: takes, ...to }] of path.entries()) {
     const from = path[i - 1];
@@ -102,7 +106,7 @@ export function craneAt(path: readonly CraneKey[], ms: number): Required<Omit<Cr
       const turn = to.angle - from.angle;
       return {
         angle: from.angle + Math.atan2(Math.sin(turn), Math.cos(turn)) * k,
-        reach: from.reach + (to.reach - from.reach) * k,
+        reach: from.reach + (to.reach - from.reach) * k - (to.inward ?? 0) * Math.sin(Math.PI * k),
         height: from.height + (to.height - from.height) * k,
         carrying: to.carrying,
         size: from.size + (to.size - from.size) * k,
@@ -111,7 +115,7 @@ export function craneAt(path: readonly CraneKey[], ms: number): Required<Omit<Cr
     }
     left -= takes;
   }
-  const { ms: _, ...last } = path.at(-1) ?? { ...PARKED, ms: 0, carrying: false, size: 1 };
+  const { ms: _, inward: _inward, ...last } = path.at(-1) ?? { ...PARKED, ms: 0, carrying: false, size: 1 };
   return { turn: 0, ...last };
 }
 
@@ -126,8 +130,8 @@ interface Move {
   start: number;
   end: number;
 }
-/** Two levels up and a row's width toward the viewer, clear of the crane and of two containers in front. */
-const CLEAR = { rise: 2.05, aside: 2.4 };
+/** Two levels up and a row's width to the front of the yard, clear of the crane and of two containers in front. */
+const CLEAR = { rise: 2.05, aside: 2.9 };
 const HOPS: Record<Dir, Hop> = {
   // Away before the hook is down, back over the place once the other is up, then down.
   out: {
@@ -167,7 +171,7 @@ const moved = (moves: readonly Move[], ms: number): number => {
 
 /**
  * The container on top of one that's lifted, `ms` into that lift: `rise` in levels over the ground, and how
- * far `aside` toward the viewer, in a normal island's units. Straight down and up, it would pass through the
+ * far `aside` toward the front of its yard, in a normal island's units. Straight down and up, it would pass through the
  * other one.
  */
 export const hopAside = (dir: Dir, ms: number): { rise: number; aside: number } => ({

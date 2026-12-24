@@ -61,8 +61,11 @@ export function merged(parts: readonly Part[]): BufferGeometry {
 }
 
 /** A ring of shore: a cylinder whose edge wanders, the same way for every ring with this `seed`. */
-export function shore(top: number, bottom: number, height: number, seed: number): BufferGeometry {
-  const geometry = new CylinderGeometry(top, bottom, height, 22);
+export const shore = (top: number, bottom: number, height: number, seed: number): BufferGeometry =>
+  wander(new CylinderGeometry(top, bottom, height, 22), seed);
+
+/** Moves a round shape's edge in and out as a shore's does. */
+export function wander(geometry: BufferGeometry, seed: number): BufferGeometry {
   const position = geometry.getAttribute('position');
   for (let i = 0; i < position.count; i++) {
     const [x, z] = [position.getX(i), position.getZ(i)];

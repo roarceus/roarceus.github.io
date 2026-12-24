@@ -2,7 +2,7 @@ import type { Selection } from '@/lib/commands/types';
 
 import { toward, type SceneLayout, type Vec3 } from './layout';
 import { easeInOutCubic } from './motion';
-import { REACH } from './places';
+import { REACH, SUNSET } from './places';
 
 /**
  * How the visitor's ship gets around the harbor (stage-8 #310): the concept's path over open water, plus room for
@@ -111,8 +111,11 @@ export function sailPath(from: Vec3, to: Vec3, rounds: readonly Round[]): Vec3[]
   return [...(first === from ? [] : [from]), ...best, ...(last === to ? [] : [to])];
 }
 
+/** The least time for each unit of a trip, so the longest ones (#343) move no more than 5.5 units a frame. */
+const STEADY = 9.1;
 /** The concept's: longer trips take longer, up to a point. */
-export const sailMs = (length: number): number => Math.min(3600, 900 + 38 * length);
+export const sailMs = (length: number): number =>
+  Math.max(Math.min(3600, 900 + 38 * length), length * STEADY);
 
 /** An angle's shortest way round, from -pi to pi. */
 const shortWay = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
@@ -135,20 +138,21 @@ function along(path: readonly Vec3[], far: number): { at: Vec3; heading: number 
   return { at: mix(a, b, share), heading: heading + next * Math.abs(share - 0.5) };
 }
 
+/** The island a pod is on. A replica that waits on a barge has none yet: it's by its pod's. */
+export function nodeOf(pods: SceneLayout['pods'], name: string | undefined): string | undefined {
+  const pod = pods.find(({ slug }) => slug === name);
+  return pod?.node ?? pods.find(({ slug }) => slug === pod?.cloneOf)?.node;
+}
+
 /** The island the ship belongs at: the pod's you're inside, else the selection's. Undefined is its berth. */
 export function portOf(
   { nodes, pods, markers }: Pick<SceneLayout, 'nodes' | 'pods' | 'markers'>,
   selection: Pick<Selection, 'kind' | 'name'> | undefined,
   inside?: string,
 ): string | undefined {
-  const podNode = (name: string | undefined) => {
-    const pod = pods.find(({ slug }) => slug === name);
-    // A replica on a barge has no node yet: it's by its pod's.
-    return pod?.node ?? pods.find(({ slug }) => slug === pod?.cloneOf)?.node;
-  };
-  if (inside !== undefined) return podNode(inside);
+  if (inside !== undefined) return nodeOf(pods, inside);
   const { kind, name } = selection ?? {};
-  if (kind === 'pod') return podNode(name);
+  if (kind === 'pod') return nodeOf(pods, name);
   if (kind === 'achievement') return markers.find(({ id }) => id === name)?.node;
   return kind === 'node' ? nodes.find((node) => node.name === name)?.name : undefined;
 }
@@ -193,10 +197,9 @@ const SLIDE = 6;
 /** The ship's place and heading. Told where to go, it always ends there: nothing else holds its position. */
 export function createSailor(layout: SceneLayout): Sailor {
   const rounds = keepOut(layout);
-  const [cx, , cz] = layout.controlPlane.position;
   let at = layout.ship;
-  /** At its berth the bow points at the lighthouse. */
-  const berthed = Math.atan2(at[2] - cz, cx - at[0]);
+  /** At its berth the bow points at the sunset, as home looks, so the arrival's camera hardly turns (#343). */
+  const berthed = Math.atan2(Math.cos(SUNSET), Math.sin(SUNSET));
   let heading = berthed;
   /** Null: anywhere, by hand. */
   let port: string | null | undefined;

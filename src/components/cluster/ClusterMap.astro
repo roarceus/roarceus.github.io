@@ -10,6 +10,7 @@ import { plainHref } from '@/lib/commands/fallback';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { waitingText } from '@/lib/scene/clones';
 import { flatMap } from '@/lib/scene/flat';
+import { FLAT } from '@/lib/scene/flat-plan';
 import { sceneLayout, type Arrangement, type Vec3 } from '@/lib/scene/layout';
 import { sceneObjects } from '@/lib/scene/objects';
 import { ROOM, ROOM_VIEW, roomParts } from '@/lib/scene/room';
@@ -21,7 +22,7 @@ interface Props {
 }
 
 const { snapshot, arrangement } = Astro.props;
-const layout = sceneLayout(snapshot, arrangement);
+const layout = sceneLayout(snapshot, FLAT[arrangement]);
 const base = url('');
 
 const flat = flatMap(layout, arrangement);

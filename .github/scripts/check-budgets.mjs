@@ -65,6 +65,11 @@ const measured = {
     dashboard,
     lazyGraph(scene, /\/bay\./, reader(dashboard)).filter((url) => !atStartup.includes(url)),
   ),
+  // What each island was, and the lines around the kinds (#343), which load after the scene shows.
+  landmarkBytes: sum(
+    dashboard,
+    lazyGraph(scene, /\/landmarks\./, reader(dashboard)).filter((url) => !atStartup.includes(url)),
+  ),
   // The game commands (Stage 6), which the first game verb loads.
   gameBytes: sum(dashboard, lazyGraph(atStartup, /\/game\./, reader(dashboard))),
   pages: Object.fromEntries(['index.html', 'plain/index.html'].map((page) => [page, startup(prod, page)])),
@@ -84,6 +89,7 @@ const rows = [
   ['Helm chunk (lazy)', measured.helmBytes, budgets.helmBytes],
   ['Arrival chunk (lazy)', measured.arrivalBytes, budgets.arrivalBytes],
   ['Bay chunk (lazy)', measured.bayBytes, budgets.bayBytes],
+  ['Landmarks chunk (lazy)', measured.landmarkBytes, budgets.landmarkBytes],
   ['Game chunk (lazy)', measured.gameBytes, budgets.gameBytes],
   ...Object.entries(measured.pages).map(([page, bytes]) => [
     `Production ${page}`,

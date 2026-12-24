@@ -322,6 +322,43 @@ describe('startPicking', () => {
     expect(end()).toBe(false);
   });
 
+  describe('a second click, on what the first one opened there (#343)', () => {
+    /** A card's button under the pointer, clicked at a place and time after the scene was. */
+    const later = (ms: number, { x = 60, y = 70, pressedAgain = true } = {}) => {
+      const { surface, onPick, stop } = setup();
+      const card = document.body.appendChild(document.createElement('button'));
+      const pressed = vi.fn();
+      card.addEventListener('click', pressed);
+      click(surface, [60, 70]);
+      const [, , when] = onPick.mock.calls[0] ?? [];
+      const second = new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y });
+      Object.defineProperty(second, 'timeStamp', { value: (when ?? NaN) + ms });
+      if (pressedAgain) card.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      card.dispatchEvent(second);
+      card.remove();
+      stop();
+      return { onPick, pressed };
+    };
+
+    it('is still a click on the scene, and presses nothing', () => {
+      const { onPick, pressed } = later(120);
+      expect(onPick).toHaveBeenCalledTimes(2);
+      expect(onPick).toHaveBeenLastCalledWith(undefined, { x: 60, y: 70 }, expect.any(Number), 0);
+      expect(pressed).not.toHaveBeenCalled();
+    });
+
+    it("isn't the first press's own click, when the card opened before that came", () => {
+      expect(later(1, { pressedAgain: false }).onPick).toHaveBeenCalledTimes(1);
+    });
+
+    it('is the button when it comes later, or somewhere else', () => {
+      for (const { onPick, pressed } of [later(400), later(120, { x: 90 })]) {
+        expect(onPick).toHaveBeenCalledTimes(1);
+        expect(pressed).toHaveBeenCalledTimes(1);
+      }
+    });
+  });
+
   it('stops listening when stopped', () => {
     const { surface, onPick, stop } = setup();
     stop();
@@ -459,6 +496,83 @@ describe('createPicker: the reach of small things (#309)', () => {
     expect(at(50 + 16)).toBe('component:etcd');
     // The pod's right edge is about 8 pixels left of the flag's middle.
     expect(at(50 - 10)).toBe('pod:asktrace');
+  });
+
+  describe('around the lighthouse (#343)', () => {
+    const page = { left: 0, top: 0, width: 100, height: 100 };
+    const placed = (mesh: Mesh, x: number, y: number, z: number) => {
+      mesh.position.set(x, y, z);
+      mesh.updateMatrixWorld();
+      return mesh;
+    };
+    /** From 10 up and 10 in front of the origin, looking level along -z. */
+    function scene(small: [string, Mesh][], islands: [string, Mesh][], homes: [string, Object3D][] = []) {
+      const camera = new PerspectiveCamera(38, 1, 0.1, 500);
+      camera.position.set(0, 10, 10);
+      camera.lookAt(0, 10, -100);
+      camera.updateMatrixWorld();
+      const near = new Map<Object3D, string>(small.map(([key, mesh]) => [mesh, key]));
+      const keys = new Map<Object3D, string>([
+        ...near,
+        ...islands.map(([key, mesh]): [Object3D, string] => [mesh, key]),
+      ]);
+      const pick = createPicker(
+        camera,
+        () => keys,
+        () => near,
+        () => new Map(homes),
+      );
+      return (x: number, y: number) => pick(x, y, page);
+    }
+
+    it('never picks what is behind the camera, wherever the pointer is', () => {
+      const tower = placed(new Mesh(new BoxGeometry(8, 20, 8), material), 0, 10, 40);
+      const at = scene([['component:kube-apiserver', tower]], []);
+      for (const x of [5, 50, 95]) for (const y of [5, 50, 95]) expect(at(x, y)).toBeUndefined();
+    });
+
+    it('never picks around a thing the camera stands beside, half of which is behind it', () => {
+      const tower = placed(new Mesh(new BoxGeometry(2, 20, 40), material), 6, 10, 10);
+      const at = scene([['component:kube-apiserver', tower]], []);
+      expect(at(5, 50)).toBeUndefined();
+    });
+
+    it("gives an island's ground to that island, not to a flag on another one behind it", () => {
+      const front = placed(new Mesh(new BoxGeometry(20, 10, 20), material), 0, 4.5, -30);
+      const back = placed(new Mesh(new BoxGeometry(20, 10, 20), material), 0, 4.5, -120);
+      const flag = placed(new Mesh(new BoxGeometry(0.4, 4, 0.4), material), 0, 11, -120);
+      const at = scene(
+        [['achievement:star-award', flag]],
+        [
+          ['node:northeastern', front],
+          ['node:capgemini', back],
+        ],
+      );
+      // Just under the horizon the near island is drawn, a few pixels below the far flag.
+      expect(at(50, 56)).toBe('node:northeastern');
+    });
+
+    it('still gives the ground around a flag to the flag that stands on it', () => {
+      const island = placed(new Mesh(new BoxGeometry(20, 10, 20), material), 0, 4.5, -30);
+      const flag = placed(new Mesh(new BoxGeometry(0.4, 4, 0.4), material), 0, 11, -25);
+      const at = scene([['achievement:star-award', flag]], [['node:northeastern', island]]);
+      expect(at(60, 53)).toBe('achievement:star-award');
+    });
+
+    it("gives a part to itself, not to another island's flag close behind it", () => {
+      const ground = placed(new Mesh(new BoxGeometry(60, 1, 20), material), 0, 0, -30);
+      const part = placed(new Mesh(new BoxGeometry(8, 8, 2), material), 0, 5, -30);
+      const flag = placed(new Mesh(new BoxGeometry(0.4, 4, 0.4), material), 0, 11, -120);
+      const at = scene(
+        [
+          ['component:etcd', part],
+          ['achievement:star-award', flag],
+        ],
+        [['node:control-plane', ground]],
+        [['component:etcd', ground]],
+      );
+      expect(at(50, 56)).toBe('component:etcd');
+    });
   });
 });
 

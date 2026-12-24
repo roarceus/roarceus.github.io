@@ -74,11 +74,20 @@ export const landed = (page: Page) =>
   expect(page.locator('html'), 'the arrival ends').not.toHaveAttribute('data-arrival', { timeout: 20_000 });
 
 /**
- * Waits for the bay around the harbor (#339), which loads after the first frame. Where there's no GPU its shaders hold
- * the page up for a second or so: a test that must catch something short in flight starts after that.
+ * Waits for the bay around the harbor (#339) and what stands on the islands (#343), which load after the first frame.
+ * Where there's no GPU its shaders hold the page up for a second or so: a test that must catch something short in flight
+ * starts after that.
  */
 export const inTheBay = (page: Page) =>
-  expect.poll(() => page.evaluate(() => window.__scene3d?.bay?.() !== undefined), FRAMED).toBe(true);
+  expect
+    .poll(
+      () =>
+        page.evaluate(
+          () => window.__scene3d?.bay?.() !== undefined && window.__scene3d.landmarks?.() === true,
+        ),
+      FRAMED,
+    )
+    .toBe(true);
 
 /**
  * From here on the page's time moves at most a tenth of a second at once. Motion is timed in seconds, so where one frame
@@ -102,3 +111,45 @@ export const steadyTime = (page: Page) =>
         draw(now());
       });
   });
+
+/** Where the middle of `key` is drawn on the page. */
+export const screenOf = async (page: Page, key: string) => {
+  const point = await page.evaluate((k) => window.__scene3d?.screen?.(k), key);
+  if (!point) throw new Error(`${key} is not in the scene`);
+  return point;
+};
+
+/**
+ * The spot nearest where `key` is drawn that a click picks it at, with nothing over the scene there (a phone's
+ * window): a part's middle can be behind a flag. The points `margin` around it pick it too, so a picture that
+ * slides a little as a card settles still has it under the pointer.
+ */
+export const spotOf = async (page: Page, key: string, margin = 6) => {
+  const middle = await screenOf(page, key);
+  const spot = await page.evaluate(
+    ({ x, y, want, margin: m }) => {
+      const picks = (px: number, py: number) =>
+        document.elementFromPoint(px, py)?.tagName === 'CANVAS' && window.__scene3d?.pick?.(px, py) === want;
+      // Nearest first, and the first that picks is the answer: each point is a raycast, and CI's software
+      // renderer took the whole grid past 30 s for the eleven keys of a test (#309).
+      const offsets: [number, number][] = [];
+      for (let dx = -200; dx <= 200; dx += 4) for (let dy = -200; dy <= 200; dy += 4) offsets.push([dx, dy]);
+      offsets.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+      const around = [
+        [0, 0],
+        [-m, 0],
+        [m, 0],
+        [0, -m],
+        [0, m],
+      ];
+      for (const [dx, dy] of offsets) {
+        const [px, py] = [x + dx, y + dy];
+        if (around.every(([ax = 0, ay = 0]) => picks(px + ax, py + ay))) return { x: px, y: py };
+      }
+      return undefined;
+    },
+    { ...middle, want: key, margin },
+  );
+  if (!spot) throw new Error(`nowhere picks ${key}`);
+  return spot;
+};

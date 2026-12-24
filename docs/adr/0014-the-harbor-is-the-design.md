@@ -57,7 +57,7 @@ These rules carry over from ADR 0007 or replace its exceptions:
     mastercontrol back right. We swap them, in both arrangements: the places go to the live nodes by recency, front
     left, front right, then back right. Each place keeps the concept's pier. On wide screens the
     barges moved to the islands' outer sides, and the right islands' cranes are mirrored, so each crane reaches its
-    barge (#308).
+    barge (#308). Rule 15 replaces the places (2026-12-23); the crane's side still follows the barge.
 12. **Visitors can steer the ship** (added 2026-12-21, #329). In the concept it only sails by itself. It stays an extra:
     it starts with a button or a click on the ship, nothing needs it, and its code loads only then. The camera stays
     behind the ship meanwhile, and `Dock` floats over the pier it means.
@@ -66,6 +66,13 @@ These rules carry over from ADR 0007 or replace its exceptions:
     an extra, as the helm is, and loads after the harbor shows. The [bay design](../plans/stage-8-bay-design.md) has it.
 14. **The lighthouse is brick red and white,** not teal, which got lost against the sea (2026-12-22, #339). Red keeps
     its meaning everywhere else: a failing pod.
+15. **The islands stand around the lighthouse** (added 2026-12-23). The concept has them in rows behind each other, and home
+    shows every node. Ours are bigger, each with a landmark beside its containers, never behind them, and stand by the kind of work (direction) and its age
+    (distance), balanced but never mirrored. Home is a low view of the lighthouse island and the sunset, so it no longer
+    shows every node: free look, scrolling out, the object list, and the commands do. From above, a dashed line groups them
+    by `role`. The [islands design](../plans/stage-8-islands-design.md) has it.
+16. **I stand at a booth on `personal`** (added 2026-12-23), drawn in the harbor's style, and hand out a postcard form, a short
+    resume, and links. It's an addition: everything there can be reached without it, and `Contact` and `Resume` don't change.
 
 ## Alternatives considered
 

@@ -10,5 +10,7 @@ summary: >-
 highlights: []
 tech: [React, Node.js, Express.js, PHP, MySQL, Bootstrap, Material UI, Heroku]
 node: sparks-foundation
+# What stands on its island in the 3D harbor (docs/content-guide.md).
+landmark: shed
 # An older era: in the plain view, not on the cluster map (SPEC §7).
 cluster: false
