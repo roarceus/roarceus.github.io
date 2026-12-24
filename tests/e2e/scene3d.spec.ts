@@ -2391,6 +2391,45 @@ test.describe('3D scene loader @dashboard', () => {
       await arrived(page);
     };
 
+    test.describe('when its chunk is gone, as after a deploy (#346)', () => {
+      test.use({
+        expectedConsoleError:
+          /Failed to load resource|Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/,
+      });
+      /** Answers the room's chunk as a deploy that removed it does, this many times, and counts the page's loads. */
+      const without = async (page: Page, times: number) => {
+        const seen = { missing: 0, loads: 0 };
+        page.on('load', () => (seen.loads += 1));
+        await page.route(/\/room\.[^/]*\.js$/, async (route) => {
+          if (seen.missing >= times) return route.continue();
+          seen.missing += 1;
+          return route.fulfill({ status: 404, body: 'gone' });
+        });
+        return seen;
+      };
+
+      test('reloads the page, and steps inside the pod', async ({ page }) => {
+        const seen = await without(page, 1);
+        await drawn(page);
+        await run(page, 'kubectl exec -it asktrace -- sh');
+        await expect.poll(() => seen.loads, FRAMED).toBe(2);
+        await inRoom(page, 'asktrace');
+        await expect(crumb(page, 'exit')).toBeVisible();
+      });
+
+      test('leaves the pod when a reload does not help, and reloads only once', async ({ page }) => {
+        const seen = await without(page, Infinity);
+        await drawn(page);
+        await run(page, 'kubectl exec -it asktrace -- sh');
+        await expect.poll(() => seen.missing, FRAMED).toBe(2);
+        await expect(crumb(page, 'exit')).toHaveCount(0);
+        await arrived(page);
+        // As far from the pod as when it's selected, not up against it.
+        expect((await cameraOf(page)).distance).toBeGreaterThan(15);
+        expect(seen.loads).toBe(2);
+      });
+    });
+
     test("backs the room's view out along the same line when the box is too narrow for the floor", async ({
       page,
     }) => {

@@ -8,10 +8,12 @@
 - **Places (#306, #343):** `places.ts` puts islands around the lighthouse by role (direction) and recency (distance): never name a
   node there. A place has a `front`, and all on the island is turned by it. One unit is the concept's. After any change run
   `sail.test.ts`, `helm.test.ts` with `HELM_SEEDS=30`, `targets.test.ts`, and `camera.test.ts`.
-- **Landmarks (#343):** `landmarks.ts`, `grounds.ts` (what fills an island around one, mirrored with `side`; keep the path and the
-  quay clear, `grounds.test.ts` checks), and `groups.ts` are a lazy chunk that loads after the bay, with its own list of tokens and
+- **Landmarks (#343):** `landmarks.ts`, `grounds.ts` (what fills an island around one, mirrored with `side`; keep the path, the
+  quay, and the building clear, `grounds.test.ts` checks; a building itself isn't mirrored), and `groups.ts` are a lazy chunk that loads after the bay, with its own list of tokens and
   the bay's kit (`bay-kit.ts`). A landmark is a child of its island, so it picks as it. Its one moving thing casts no
   shadow, and only `drift` steps it. The lighthouse's railing is `decor` with no raycast, or it changes the tower's pick square.
+- **Lazy chunks after a deploy (#346):** the deploy removes the old ones. `reloadInto` (`lib/state/reload.ts`) reloads the page once
+  to step inside a pod; the bay, the landmarks, and the helm do without their chunk.
 - **From above (#343):** `overviewSlide` slides the picture as the camera goes out, since the lighthouse it turns around isn't
   the harbor's middle. It works from `applyShift`, so anything else that shifts the view goes through that.
 - **Islands (#307):** `islands.ts` draws an island's scenery as one mesh with a color per vertex (`merged`), so it can't

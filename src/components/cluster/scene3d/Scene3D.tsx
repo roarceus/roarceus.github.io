@@ -35,7 +35,8 @@ import { $arrival, arrivalEvent, endArrival } from '@/lib/state/arrival';
 import { $game, $gameRoute, $liveSnapshot } from '@/lib/state/game';
 import { $motionPaused, $reducedMotion } from '@/lib/state/motion';
 import { $panel, $panelOpen, closePanel, keepsCamera, pickedPart } from '@/lib/state/panel';
-import { $lastRun, runCommand } from '@/lib/state/run';
+import { reloadInto } from '@/lib/state/reload';
+import { $lastRun, leavePod, runCommand } from '@/lib/state/run';
 import { $homeView, $insidePod, $sceneFilter } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
@@ -1102,8 +1103,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           .then(([module]) => {
             if (live && inside === slug && !room) open(module, slug, cut);
           })
-          // Offline, or after a deploy: the cluster stays, as the 2D room would.
-          .catch(() => undefined);
+          // After a deploy the page reloads and steps inside (#346); offline, it leaves the pod again.
+          .catch(async () => {
+            if (await reloadInto(`kubectl exec -it ${slug} -- sh`)) return;
+            if (live && inside === slug) void leavePod();
+          });
       };
       const leave = () => {
         cancelStep?.();
