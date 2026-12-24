@@ -86,6 +86,8 @@ async function gone(page: Page) {
 test.describe('my booth @dashboard', () => {
   // Room for that, and for a visit after it.
   test.describe.configure({ timeout: LONG_MS + 60_000 });
+  // Where there's no WebGL a test skips itself while the page loads, with a file still on its way through a route.
+  test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
   test.beforeEach(() => {
     test.skip(
       !test.info().project.name.endsWith('-1280'),
