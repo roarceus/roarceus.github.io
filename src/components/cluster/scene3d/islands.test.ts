@@ -2,7 +2,7 @@ import { Box3, Color, Mesh, Points, Sprite, Vector3, type Object3D } from 'three
 import { describe, expect, it } from 'vitest';
 
 import type { SceneLayout } from '@/lib/scene/layout';
-import { LIGHT, REACH } from '@/lib/scene/places';
+import { BARGE, LIGHT, POD, REACH } from '@/lib/scene/places';
 
 import { islandKit } from './islands';
 import { TOKENS, type Palette } from './palette';
@@ -196,11 +196,18 @@ describe('islandKit', () => {
     }
   });
 
-  it('builds a barge whose deck is where the waiting pods stand', () => {
+  it('builds a barge as big as the harbor keeps free for it, with room on deck for the waiting pods', () => {
     const { kit } = build();
-    const box = new Box3().setFromObject(kit.barge());
-    expect(box.max.y).toBeCloseTo(1.1, 1);
-    expect(box.getSize(new Vector3()).x).toBeCloseTo(17);
-    expect(kit.barge().geometry).toBe(kit.barge().geometry);
+    const barge = kit.barge();
+    const box = new Box3().setFromObject(barge);
+    const size = box.getSize(new Vector3());
+    expect(box.max.y).toBeCloseTo(BARGE.deck, 1);
+    expect(size.x).toBeCloseTo(BARGE.width);
+    expect(size.z).toBeCloseTo(BARGE.depth);
+    // Two rows of four, as `deckSlots` puts them.
+    const deck = new Box3().setFromPoints(spots(barge, palette.bargeDeck)).getSize(new Vector3());
+    expect(deck.x).toBeGreaterThan(3 * BARGE.across + POD.size * 1.6);
+    expect(deck.z).toBeGreaterThan(BARGE.deep + POD.size);
+    expect(kit.barge().geometry).toBe(barge.geometry);
   });
 });

@@ -21,7 +21,7 @@ import {
 } from 'three';
 
 import type { SceneLayout, Vec3 } from '@/lib/scene/layout';
-import { CRANE, DECK, HUT, ISLAND, LIGHT, POD, REACH } from '@/lib/scene/places';
+import { BARGE, CRANE, DECK, HUT, ISLAND, LIGHT, POD, REACH } from '@/lib/scene/places';
 
 import { craneKit, type Crane } from './cranes';
 import { merged, type Part, shining, shore, turned, wander } from './geometry';
@@ -373,8 +373,12 @@ export function islandKit(
     barge: () => {
       barge ??= own(
         merged([
-          { geometry: box(17, 1.1, 6.4), color: palette.barge, at: [0, 0.4, 0] },
-          { geometry: box(16.4, 0.16, 5.8), color: palette.bargeDeck, at: [0, 1.02, 0] },
+          { geometry: box(BARGE.width, 1.1, BARGE.depth), color: palette.barge, at: [0, 0.4, 0] },
+          {
+            geometry: box(BARGE.width - 0.6, 0.16, BARGE.depth - 0.6),
+            color: palette.bargeDeck,
+            at: [0, 1.02, 0],
+          },
         ]),
       );
       return solid(barge);
