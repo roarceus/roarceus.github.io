@@ -331,6 +331,20 @@ const office = (): Drawing => ({
 
 const DRAWINGS: Record<Landmark, () => Drawing> = { campus, gate, lab, workshop, college, shed, office };
 
+/** A landmark where it stands on its island, with what fills the ground around it. */
+export function furnish(landmark: Landmark, past: boolean, side: number) {
+  const { solid, lit, moving } = DRAWINGS[landmark]();
+  const [mx, mz] = [side * LANDMARK.x, LANDMARK.z];
+  const beside = (parts: readonly Painted[]) =>
+    parts.map(({ at: [x, y, z] = [0, 0, 0], ...part }): Painted => ({ ...part, at: [x + mx, y, z + mz] }));
+  return {
+    around: grounds(landmark, past, side),
+    own: { solid: beside(solid), lit: beside(lit) },
+    moving,
+    middle: [mx, 0, mz] as const,
+  };
+}
+
 /** The lighthouse's gallery and lamp room, in its own units: a railing, the window's bars, and a gold ring over them. */
 const gallery = (): Painted[] => {
   const ring = (color: Paint, r: number, tube: number, y: number): Painted => ({
@@ -400,14 +414,10 @@ export function buildLandmarks(
   const picked = new Map(nodes.map(({ name, landmark }) => [name, landmark]));
   for (const { name, cordoned, radius, front, side } of layout.nodes) {
     const landmark = picked.get(name) ?? 'office';
-    const { solid: own, lit: lights, moving } = DRAWINGS[landmark]();
-    const around = grounds(landmark, cordoned, side);
-    const [mx, mz] = [side * LANDMARK.x, LANDMARK.z];
-    const beside = (parts: readonly Painted[]) =>
-      parts.map(({ at: [x, y, z] = [0, 0, 0], ...part }): Painted => ({ ...part, at: [x + mx, y, z + mz] }));
+    const { around, own, moving, middle } = furnish(landmark, cordoned, side);
     const group = new Group();
-    add(group, [...around.solid, ...beside(own)]);
-    add(group, [...around.lit, ...beside(lights)], lit);
+    add(group, [...around.solid, ...own.solid]);
+    add(group, [...around.lit, ...own.lit], lit);
     if (moving) {
       const thing = new Group();
       thing.position.set(...moving.at);
@@ -416,7 +426,7 @@ export function buildLandmarks(
       if (bar) bar.castShadow = false;
       add(thing, moving.lit, lit);
       const place = new Group();
-      place.position.set(mx, 0, mz);
+      place.position.set(...middle);
       place.add(thing);
       group.add(place);
       steps.push((time) => {

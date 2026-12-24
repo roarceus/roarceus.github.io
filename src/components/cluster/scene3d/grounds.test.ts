@@ -1,10 +1,11 @@
-import { Euler, Vector3 } from 'three';
+import { Box3, Euler, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { LANDMARKS } from '@/lib/content/landmarks';
 import { DECK, ISLAND, QUAY } from '@/lib/scene/places';
 
 import { grounds, LANE_WIDTH, laneOf, PATH, PATH_WIDTH } from './grounds';
+import { furnish } from './landmarks';
 
 import type { Painted } from './landmark-kit';
 
@@ -72,6 +73,21 @@ describe('grounds (#343)', () => {
         // Inside all six of its sides.
         const inside = Math.max(dz, dx * Math.cos(Math.PI / 6) + dz / 2) < QUAY.out * Math.cos(Math.PI / 6);
         expect(inside, `${part.color} at ${part.at?.join() ?? ''}`).toBe(false);
+      }
+  });
+
+  it.each(EVERY)('keeps everything out of the building of $landmark, on side $side', ({ landmark, side }) => {
+    const { around, own } = furnish(landmark, PAST.has(landmark), side);
+    const boxOf = (part: Painted) => new Box3().setFromPoints(points(part, 1));
+    const building = own.solid.map(boxOf);
+    // Up to where they stand against each other.
+    for (const part of [...around.solid, ...around.lit].filter(({ color }) => !WAYS.has(color)))
+      for (const wall of building) {
+        const shared = boxOf(part).intersect(wall).getSize(new Vector3());
+        expect(
+          Math.min(shared.x, shared.y, shared.z),
+          `${part.color} at ${part.at?.join() ?? ''}`,
+        ).toBeLessThan(0.05);
       }
   });
 

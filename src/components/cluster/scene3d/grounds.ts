@@ -247,7 +247,7 @@ function lab({ put, box, rod, lamp, bench, shrub }: Tools) {
     box('ground-pool', [at[0], -7.78], [0.2, 1.3, 0.06], { y: 1.85, lit: true });
   }
   box('port-metal', [5.4, -7.6], [7.6, 0.22, 0.22], { y: 0.9 });
-  shrub([-1.4, -1.4], 0.8);
+  shrub([-2.9, 1.6], 0.8);
   shrub([-13.6, 1.4], 0.8);
 }
 
@@ -278,7 +278,7 @@ function workshop({ put, box, rod, cone, bowl, oval, lamp, shrub }: Tools) {
     });
   }
   lamp([-7, 1.6]);
-  shrub([-2.4, -0.4], 0.8);
+  shrub([-2.4, 0.2], 0.8);
 
   box('lighthouse-rock', [5.4, -9], [7.2, 0.3, 3.8]);
   box('ground-glass', [5.4, -9], [7, 2.2, 3.6], { y: 0.3 });
@@ -291,7 +291,8 @@ function workshop({ put, box, rod, cone, bowl, oval, lamp, shrub }: Tools) {
   for (let i = 0; i < 5; i++) box('tank-band', [2 + i * 1.7, -9], [0.14, 2.3, 3.75], { y: 0.3 });
   box('ship-window', [5.4, -7.17], [6.6, 0.5, 0.05], { y: 0.6, lit: true });
   for (let row = 0; row < 3; row++) {
-    const bed = -10.6 + row * 1.6;
+    // Behind the workshop, which is right in front of them with the quay on the left.
+    const bed = -11.9 + row * 1.5;
     box('trunk', [-0.6, bed], [2.6, 0.3, 1]);
     for (let i = 0; i < 3; i++) shrub([-1.4 + i * 0.8, bed], 0.38, row % 2 ? 'ground-sprout' : 'grass');
   }
