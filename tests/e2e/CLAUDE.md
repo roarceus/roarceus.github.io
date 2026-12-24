@@ -1,5 +1,6 @@
 # E2e conventions
 
+- One Playwright run at a time, and never rebuild `dist` during one.
 - Local runs: `--workers=2` (3 at most) in the background: a full run in two browsers with more ran this computer out
   of memory, and 39 tests failed (#308). Run Chromium and WebKit (Firefox runs in CI). Read CI
   annotations for retries before calling a PR green.
@@ -98,7 +99,10 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
   #322 and #309 it was the 2D map (`src/components/cluster/CLAUDE.md`), and no error in most runs: log every box's
   height up from the observed element on each frame, and one jump shows in every run.
 - Something that took 6 s waited for the 3D hold's end: log what the page waits for (`requestIdleCallback`, #309).
-- A glide takes 900 ms, so catch it from inside the page, not by polling (`transitions.spec.ts`, mid-glide).
+- A glide takes 900 ms, so catch it from inside the page, not by polling (`transitions.spec.ts`, mid-glide). The same goes
+  for anything short-lived you count. `steadyTime` (`tests/support/scene.ts`) gives a glide its frames on a slow runner.
+- Idle motion moves at most 0.1 s a frame, so on a slow runner what the animals do takes many times as long.
+- Mobile WebKit has no mouse wheel.
 - The ship sails longer than the camera glides (up to 3.6 s, then its wake fades), so `gliding()` false doesn't mean still:
   wait for `moving()` (#310). To catch it on the way, click and read where it left from in one `evaluate`, or it may
   have landed by the second one. On phones the berth and mastercontrol's dock are only 4 apart: sail further.

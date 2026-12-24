@@ -95,6 +95,9 @@
   1280x800 and 390x844 (over half of the calls now). Phones see the water past `northeastern` only.
   Before you call a whale in a script, `rest()` it, or you watch one that was already up. `splash.ts` has fixed pools: keep its pieces to a few
   triangles, since hundreds are out at once. After a change to where they go, run `HELM_SEEDS=30` on `lib/scene/animals.test.ts` too.
+  Both files with 30 seeds take long: split them by seed, `-t "seed (0|1|2|3)\b"` and so on. The animals settle after the
+  bay shows, so with motion off something must ask the loop for a frame (`settled`). What a visitor should find has to
+  show within seconds: nobody sails for minutes without a stop.
 - **Camera at the helm (#339):** `lib/scene/land-view.ts` moves it closer to the ship or up before land or the lighthouse gets in
   its way, and looks to both sides for that, since a turn swings the camera faster than it could rise.
 - **Searchlight (#329):** `searchlight.ts`, in the helm's chunk. One more light in the scene means other shaders for every

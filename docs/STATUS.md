@@ -14,11 +14,10 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 
 ## Next steps
 
-1. Tasks 1 to 10 are merged, the last one with PR #337 (the arrival, #312, and a cursor for every control, #338). So
-   are zero-flake CI (#322), the helm with the new ship (#329, #331), and the lighthouse beam (#332).
-   The bay itself (Task 10a, #339) is merged too, with PR #342 ([design](plans/stage-8-bay-design.md)).
-   So are the bigger islands (10d, #343, PR #345) and the booth (10e, #344, PR #347). In review: 10b, the
-   animals (#340), on `feat/stage-8-animals`. Next: 10c (#341, losing the connection, the bottle's message). Then sound, off by default, with its own design. Then Task 11 (the flat harbor, #313).
+1. Tasks 1 to 10 are merged, and so are the bay (10a, PR #342, [design](plans/stage-8-bay-design.md)), the bigger
+   islands (10d, PR #345), the booth (10e, PR #347), and the animals (10b, PR #348). In progress: 10c (#341, losing
+   the connection, the bottle's message), on `feat/stage-8-signal`. Then sound, off by default, with its own design.
+   Then Task 11 (the flat harbor, #313).
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
    Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).
@@ -61,9 +60,8 @@ only what applies everywhere goes below.
 - **CodeQL** scans `docs/concepts/*.html` too, and reports XSS when an escape uses a lookup table or one argument
   takes both text and markup: escape with plain `replace` calls.
 - **Static tests:** `site-address.test.ts` looks for the old address in every file git tracks, so `git add` first. Rerun
-  `pnpm check` after ESLint's `--fix`: it can turn a regex test into `includes()`.
-- **Static safety:** `tests/static/no-raw-html.test.ts` allowlists `set:html` and `new Function`. Inline
-  scripts need hashes in `astro.config.mjs`. The contact form's output (source `form`) never swaps the form.
+  `pnpm check` after ESLint's `--fix`: it can turn a regex test into `includes()`. `no-raw-html.test.ts` allowlists `set:html`
+  and `new Function`. Inline scripts need hashes in `astro.config.mjs`. The contact form's output (source `form`) never swaps the form.
 - **Prettier:** it loops on a markdown list item whose inline code span breaks across two lines (each
   `--write` changes the indent back). Keep code spans on one line.
 - **Builds:** `dist` is production, dashboard included; `@dashboard` e2e needs `PUBLIC_ENABLED_FLAGS=fixtures`
@@ -73,17 +71,17 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start. Accepted on 2026-12-15 (`audits/performance.md`, #265).
-- Tight budgets, so anything more needs a decision first: 3D scene 190,110 of 190,400, helm 11,364 of 11,500, startup 110,551 of
-  110,628; at home up to 84,300 triangles of 85,000 and 130 calls of 140 with the whale up; from above, 97,635 of 98,000 and 165 of 175.
+- Tight budgets, so anything more needs a decision first: 3D scene 190,189 of 190,400, helm 11,369 of 11,500, startup 110,559 of
+  110,628, animals 11,050 of 11,965 (this one may go up if needed, agreed 2026-12-24); at home up to 84,300 triangles of 85,000 and 130 calls of 140 with the whale up; from above, 97,635 of 98,000 and 165 of 175.
 - A page from before a release does without the helm until a refresh. Accepted on 2026-12-23: a self-updating page isn't worth it.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.
 - Not tested: Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`).
 - Ubuntu's package mirror can be so slow that a browser install uses up a CI job (main's run for PR #327, two WebKit jobs): no fix yet.
+  CI's `e2e (webkit)` job takes 11 to 16 minutes of its 20 (2026-12-24).
 - The dashboard's page view waits for the terminal island (`client:idle`), so a visit that leaves `/`
   before it hydrates isn't counted (#231, accepted).
-- Dependabot has 6 open alerts on main (2026-12-21), not triaged yet (Stage 9): cross-spawn (one critical, two high,
-  dev only; Renovate's PR #138 may fix it) and css-what (three medium).
+- Dependabot has 6 open alerts, for Stage 9: cross-spawn (one critical, two high, dev only; Renovate's PR #138 may fix it), css-what (three medium).
 - On phones the ship's `you` label lies over its white bow, so parts of it have almost no contrast (seen 2026-12-22, older).
 - Pods under 24px on the 2D map at 1024x700 and on phones (WCAG 2.5.8 exception).
 - Software-WebGL phones keep the 2D map, and CI has no GPU: 3D speed on a real phone is unmeasured.

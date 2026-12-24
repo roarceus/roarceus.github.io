@@ -933,6 +933,8 @@ camera frames the island. The object list and the command go there, and one drag
 
 #### Task 10b: The animals (#340)
 
+**Status:** merged 2026-12-24 (PR #348).
+
 **Files:** create `src/lib/scene/whale.ts`, `seals.ts`, `dolphins.ts`, `scene3d/animals.ts`, `scene3d/splash.ts`, and
 tests; modify `scene3d/bay.ts`, `build.ts`, `__scene3d`, budgets, SPEC.
 
@@ -969,6 +971,8 @@ tests; modify `scene3d/bay.ts`, `build.ts`, `__scene3d`, budgets, SPEC.
 - Main's CI was red after PR #347: planning the ship's way was cut into parts too long for a slow computer. Fixed here.
 
 #### Task 10c: Losing the connection, and the bottle (#341)
+
+**Status:** in progress on `feat/stage-8-signal` since 2026-12-24.
 
 **Files:** create `src/lib/scene/signal.ts`, `scene3d/signal.ts` (a lazy chunk), `scene3d/SignalWarning.tsx`,
 `scene3d/BottleNote.tsx`, `src/content/bottle.yaml` with its schema, and tests; modify `helm.ts`, `HelmButtons.tsx`,
