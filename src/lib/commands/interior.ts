@@ -1,7 +1,9 @@
 import { parse, type ParsedCommand } from '@/lib/parser/parse';
 import { formatYearMonth } from '@/lib/utils/dates';
 import { kubectlAgeClamped, toKubeName } from '@/lib/utils/kubectl';
+import { joinBase } from '@/lib/utils/url';
 
+import { BOOTH_NODE, BOOTH_SERVICE } from './booth';
 import { imageOf } from './deployments';
 import { error, notFound, splitTypeName } from './format';
 import { enterable, podObject } from './pod-objects';
@@ -374,6 +376,32 @@ function events(target: string, cmd: ParsedCommand, ctx: DataContext): CommandRe
   return slug === ctx.pod ? { ...table, view: eventsView(project, ctx) } : table;
 }
 
+/** My booth's Service (#344): each thing I hand out there is a port, with a link to it as its endpoint. */
+function booth({ snapshot, base }: DataContext): CommandResult {
+  const { links, resume } = snapshot.profile;
+  const row = (label: string, value: string): string => `${`${label}:`.padEnd(13)}${value}`;
+  const port = (name: string, endpoint: string, link: Pick<Line, 'run' | 'href'>): Line[] => [
+    { text: row('Port', `${name}  443/TCP`) },
+    { text: row('Endpoints', endpoint), ...link },
+  ];
+  const outside = (href: string) => [href.replace(/^https?:\/\/(www\.)?/, ''), { href }] as const;
+  const contact = 'kubectl apply -f contact.yaml';
+  return {
+    kind: 'lines',
+    booth: true,
+    lines: [
+      { text: row('Name', BOOTH_SERVICE) },
+      { text: row('Namespace', 'default') },
+      { text: row('Labels', `node=${BOOTH_NODE}`) },
+      { text: row('Type', 'LoadBalancer') },
+      ...port('contact', contact, { run: contact }),
+      ...port('resume', resume, { href: joinBase(base, resume) }),
+      ...port('github', ...outside(links.github)),
+      ...port('linkedin', ...outside(links.linkedin)),
+    ],
+  };
+}
+
 /**
  * A pod's ConfigMap, Secret, or Service asked for outside any pod (#275): kubectl's NotFound (or No
  * resources found, with no name), then a hint to step inside the pod it belongs to, or the first one.
@@ -410,7 +438,10 @@ function inside(cmd: ParsedCommand, ctx: DataContext): CommandResult | undefined
     return events(target, cmd, ctx);
   }
   const project = find(ctx, ctx.pod);
-  if (!project) return outside(type, name, ctx);
+  if (!project) {
+    const mine = cmd.verb === 'describe' && KIND.service.test(type) && name === BOOTH_SERVICE;
+    return mine ? booth(ctx) : outside(type, name, ctx);
+  }
   const { slug } = project;
   const own = (resource: string, expected: string): CommandResult | undefined =>
     name === undefined || name === expected

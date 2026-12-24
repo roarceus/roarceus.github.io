@@ -443,3 +443,44 @@ describe('configmaps, secrets, and services outside a pod (#275)', () => {
     }
   });
 });
+
+describe('describe svc sohan, my booth (#344)', () => {
+  it('prints the service with my links, so nothing at the booth is only there', async () => {
+    const result = as(await exec('describe svc sohan'), 'lines');
+    expect(result.booth).toBe(true);
+    expect(result.lines.map(({ text }) => text)).toEqual([
+      'Name:        sohan',
+      'Namespace:   default',
+      'Labels:      node=personal',
+      'Type:        LoadBalancer',
+      'Port:        contact  443/TCP',
+      'Endpoints:   kubectl apply -f contact.yaml',
+      'Port:        resume  443/TCP',
+      'Endpoints:   resume.pdf',
+      'Port:        github  443/TCP',
+      'Endpoints:   github.com/roarceus',
+      'Port:        linkedin  443/TCP',
+      'Endpoints:   linkedin.com/in/sohan',
+    ]);
+    expect(result.lines.flatMap(({ run, href }) => run ?? href ?? [])).toEqual([
+      'kubectl apply -f contact.yaml',
+      '/resume.pdf',
+      'https://github.com/roarceus',
+      'https://www.linkedin.com/in/sohan',
+    ]);
+  });
+
+  it.each(['describe service/sohan', 'describe services sohan'])('answers %s', async (line) => {
+    expect(await exec(line)).toMatchObject({ kind: 'lines', booth: true });
+  });
+
+  it('changes nothing else about services', async () => {
+    expect(texts(await exec('get svc'))[0]).toBe('No resources found in projects namespace.');
+    expect(texts(await exec('get svc sohan'))[0]).toBe(
+      'Error from server (NotFound): services "sohan" not found',
+    );
+    expect(as(await inside('describe svc sohan'), 'error').message).toBe(
+      'Error from server (NotFound): services "sohan" not found',
+    );
+  });
+});

@@ -56,6 +56,10 @@ const layout: SceneLayout = {
 };
 
 describe('objectCommand', () => {
+  it('describes my booth as the Service it is (#344)', () => {
+    expect(objectCommand('service:sohan')).toBe('kubectl describe svc sohan');
+  });
+
   it('describes a pod by its slug', () => {
     expect(objectCommand('pod:asktrace')).toBe('kubectl describe pod asktrace');
   });

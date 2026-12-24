@@ -133,6 +133,8 @@ interface ResultBase {
   after?: Line[];
   egg?: true;
   reset?: true;
+  /** `describe svc sohan`: the visitor goes to my booth (#344). */
+  booth?: true;
 }
 
 export type CommandResult = ResultBase &

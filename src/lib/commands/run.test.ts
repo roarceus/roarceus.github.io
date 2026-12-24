@@ -241,6 +241,10 @@ describe('completions', () => {
       'kubectl get cm asktrace-config',
       'kubectl get cm deployment-gating-bot-config',
     ]);
+    // My booth is a Service too (#344): describe opens it, and get still finds none out here.
+    expect(completions('kubectl describe svc s', c)).toEqual(['kubectl describe svc sohan']);
+    expect(completions('kubectl get svc s', c)).toEqual([]);
+    expect(completions('kubectl describe svc s', ctx({ pod: 'asktrace' }))).toEqual([]);
     // Inside a pod, only its own.
     const inside = ctx({ pod: 'asktrace' });
     expect(completions('kubectl get configmap ', inside)).toEqual(['kubectl get configmap asktrace-config']);

@@ -1,13 +1,15 @@
 import { atom } from 'nanostores';
 
+import { BOOTH_NODE } from '@/lib/commands/booth';
 import { panelEffect, type PanelEffect } from '@/lib/commands/effects';
 import { commandFor, execute } from '@/lib/commands/run';
-import type { CommandContext, CommandResult, Line } from '@/lib/commands/types';
+import type { CommandContext, CommandResult, Line, Selection } from '@/lib/commands/types';
 import { resetsBadges, seenKey } from '@/lib/game/badges';
 import { parse, type ParsedCommand } from '@/lib/parser/parse';
 import type { SceneRequest } from '@/lib/scene/packets';
 import { onDesk } from '@/lib/utils/screen';
 
+import { $booth, leaveBooth } from './booth';
 import { $liveSnapshot, GAME_VERBS, gameGeneration, play, sequenceDone } from './game';
 import { $panel, $panelOpen, closePanel } from './panel';
 import { progress, recordRun, resetProgress } from './progress';
@@ -209,6 +211,8 @@ async function run(input: string, source: RunSource, leave: boolean): Promise<vo
     clearTerminal();
     return;
   }
+  // Whatever runs, the visitor is done at the booth (#344), unless it's what goes there.
+  leaveBooth();
   $insidePod.set(leave ? undefined : nextPod($insidePod.get(), result));
   if (result.reset) resetProgress();
   const effect = command && panelEffect(command, result, $liveSnapshot.get());
@@ -232,6 +236,15 @@ async function run(input: string, source: RunSource, leave: boolean): Promise<vo
     if (effect.filter !== 'keep') $sceneFilter.set(effect.filter === 'clear' ? undefined : effect.filter);
     // The about view (`cluster-info`) also brings a dragged camera home.
     if (effect.panel === undefined) askHome();
+  }
+
+  if (result.booth) {
+    const node: Selection = { kind: 'node', name: BOOTH_NODE };
+    // After the cards opened, which end a visit, and before the selection, which sends the scene there. An entry of its
+    // own id would show personal's details on a phone's flat map, in place of this answer.
+    $booth.set('hello');
+    $panel.set({ target: node, id: 0 });
+    $selection.set(node);
   }
 
   append(entry);
