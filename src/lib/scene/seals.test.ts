@@ -42,6 +42,14 @@ describe.each(LAYOUTS)('the seals, %s', (_, layout) => {
     }
   });
 
+  it('looks out over the water from the sand, not inland', () => {
+    for (const { by, at, turn } of places.slice(-2)) {
+      const far = Math.hypot(at[0] - by[0], at[2] - by[2]);
+      const out = (Math.cos(turn) * (at[0] - by[0]) - Math.sin(turn) * (at[2] - by[2])) / far;
+      expect(out).toBeGreaterThan(0.6);
+    }
+  });
+
   it('goes through its steps in order, and lies as it did', () => {
     const { seals } = setup();
     const seal = sealOf(seals, 0);

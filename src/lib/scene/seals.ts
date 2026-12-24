@@ -109,7 +109,7 @@ export function sealPlaces(layout: SceneLayout, bay: Bay, room: Room): Place[] {
         {
           by,
           at: at(radius * SAND.lies, 0.42),
-          turn: angle + (i ? 2.2 : -0.8),
+          turn: angle - (i ? 2.2 : 0.8),
           size: SAND.size,
           lip: radius * SAND.lip,
           edge: radius * SAND.edge,
