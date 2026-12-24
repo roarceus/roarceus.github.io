@@ -141,7 +141,7 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
 - CI's first 3D page once took 8 s, when two WebKit tests opened it together; alone it takes 1.2 to 2.1 s. Shader
   compiling may be why, which is a guess. So the dashboard job draws the scene once before its first test
   (`WARM_UP`, `tests/support/warm-up.ts`, #307).
-- The Chromium dashboard specs run in four CI jobs and WebKit's in three (#322, #329); `tests/static/ci-e2e.test.ts` checks that none is left out. `--shard` cuts by number of tests, not time:
+- The Chromium dashboard specs run in five CI jobs and WebKit's in three (#322, #329); `tests/static/ci-e2e.test.ts` checks that none is left out. `--shard` cuts by number of tests, not time:
   after adding 3D tests, compare the jobs' times, and move files between parts before one nears its 15 minutes (#339).
 - CI's WebKit draws 3D in software: don't step fake time far at once (each fake frame is a real draw), and click
   "nothing" at a spot clear of every object right then (`emptySpot`), since the scene moves under a fixed spot.

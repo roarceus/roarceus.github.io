@@ -2083,17 +2083,18 @@ test.describe('3D scene loader @dashboard', () => {
         await takeHelm(page);
         const view = () => expect.poll(() => offBow(page), { intervals: [50], timeout: 15_000 });
         await view().toBeLessThan(0.05);
+        // It sails on ahead all the while: on a slow runner it would be out of the bay before the end (#341).
+        await steadyTime(page);
         const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
-        if (by === 'Shift') {
-          await page.mouse.move(width / 2, height / 2);
-          await page.keyboard.down('Shift');
-        } else {
-          await button(page, 'Boost').hover();
-          await page.mouse.down();
-        }
+        const box = by === 'Shift' ? undefined : await button(page, 'Boost').boundingBox();
+        const [x, y] = box ? [box.x + box.width / 2, box.y + box.height / 2] : [width / 2, height / 2];
+        await page.mouse.move(x, y);
+        if (by === 'Shift') await page.keyboard.down('Shift');
+        else await page.mouse.down();
         await expect(page.locator('[data-boosting]')).toHaveCount(1);
         await page.mouse.down({ button: 'right' });
-        await page.mouse.move(width / 2 - 250, height / 2, { steps: 5 });
+        // A third of a turn from there. Across the page from the button is nearly a whole one, back behind the ship.
+        await page.mouse.move(x - 250, y, { steps: 5 });
         await view().toBeGreaterThan(0.5);
         await expect(page.locator('[data-boosting]')).toHaveCount(1);
         await page.mouse.up({ button: 'right' });
