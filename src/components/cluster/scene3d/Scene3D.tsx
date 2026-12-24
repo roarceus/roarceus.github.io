@@ -1793,7 +1793,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       {scene && (
         <div
           data-helm
-          className={`${CORNER} pointer-events-none flex flex-col items-end gap-2.5 *:pointer-events-auto in-data-[renderer=svg]:hidden ${panelOpen ? 'phone:hidden' : ''} ${counter || noteOpen ? 'phone:top-3 phone:bottom-auto' : ''}`}
+          className={`${CORNER} pointer-events-none flex flex-col items-end gap-2.5 *:pointer-events-auto in-data-[renderer=svg]:hidden ${panelOpen ? 'phone:hidden' : ''} ${counter || noteOpen ? 'phone:top-3 phone:bottom-auto' : ''} ${noteOpen ? 'phone:[@media(max-height:600px)]:hidden' : ''}`}
         >
           <HelmButtons
             ref={leaveRef}

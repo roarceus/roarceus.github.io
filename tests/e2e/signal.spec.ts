@@ -304,6 +304,24 @@ test.describe('the message in the bottle @dashboard', () => {
       expect(await page.evaluate(() => window.__scene3d?.state?.().selected)).toBeUndefined();
     });
 
+  for (const [width, height] of [
+    [320, 568],
+    [844, 390],
+  ] as const)
+    test(`fits a short screen, buttons and all (${String(width)}x${String(height)})`, async ({ page }) => {
+      await load(page, { width, height });
+      await row(page).focus();
+      await page.keyboard.press('Enter');
+      await expect(note(page)).toBeFocused();
+      for (const name of ['Write back', 'Close'])
+        await expect(note(page).getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+      // The helm's buttons would be half under the paper.
+      await expect(helm(page)).toBeHidden();
+      await page.keyboard.press('Escape');
+      await expect(helm(page)).toBeVisible();
+      await expect(row(page)).toBeFocused();
+    });
+
   for (const [name, viewport] of sizes)
     test(`is read beside it at the helm, by button, key, and click (${name})`, async ({ page }) => {
       await load(page, viewport);

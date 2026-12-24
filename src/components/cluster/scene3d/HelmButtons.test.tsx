@@ -63,6 +63,13 @@ describe('HelmButtons', () => {
     expect(onHelm).toHaveBeenCalledOnce();
   });
 
+  it('says that the message can be read beside the bottle, and nothing of a dock', () => {
+    setup({ steering: true, dock: 'bottle' });
+    expect(screen.getByRole('status').textContent).toBe(
+      'A message in a bottle is in reach. Press Read, or E, to read it.',
+    );
+  });
+
   it('says how to steer and which dock is in reach, in a live region that is always there', () => {
     const { update } = setup();
     const status = screen.getByRole('status');

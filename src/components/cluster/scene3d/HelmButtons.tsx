@@ -1,3 +1,5 @@
+import { BOTTLE } from '@/lib/state/bottle';
+
 import { BoostButton } from './BoostButton';
 import { SCENE_BUTTON } from './scene-button';
 
@@ -46,7 +48,9 @@ export function HelmButtons({
           ? ''
           : dock === undefined
             ? 'You have the helm. W or the up arrow sails ahead, A and D turn, and S backs up. Hold Shift to boost. Escape leaves it.'
-            : `${dock} is in reach. Press Dock, or E, to dock.`}
+            : dock === BOTTLE
+              ? 'A message in a bottle is in reach. Press Read, or E, to read it.'
+              : `${dock} is in reach. Press Dock, or E, to dock.`}
       </p>
       {available && steering && (
         // Beside the details, which cover the corner over the buttons.

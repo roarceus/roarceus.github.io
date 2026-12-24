@@ -1,6 +1,7 @@
 import { Color, CylinderGeometry, Group, Mesh, type Fog, type Material, type PerspectiveCamera } from 'three';
 
-import { MOUTH, smoothstep } from '@/lib/scene/bay';
+import { MOUTH, smoothstep, type Bay } from '@/lib/scene/bay';
+import type { Circle } from '@/lib/scene/hull';
 import { HELM_EYE } from '@/lib/scene/land-view';
 import type { SceneLayout, Vec3 } from '@/lib/scene/layout';
 import { openBay, type OpenBay } from '@/lib/scene/opening';
@@ -11,7 +12,7 @@ import { readPaint } from './bay-kit';
 import { haze } from './haze';
 import { CLEAR, SignalWarning, type Warning } from './SignalWarning';
 
-import type { BayPlan, BayScene } from './bay';
+import type { AnimalScene } from './animals';
 import type { SceneObjects } from './build';
 import type { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
@@ -51,8 +52,15 @@ const MESSAGES = {
   cut: 'Reconnected to sohan-cluster',
 };
 
+/** What it needs of the bay, which loads this file and so can't be imported here. */
+interface Around {
+  plan: Bay & { movers: () => readonly Circle[] };
+  sky: Pick<Group, 'children'>;
+  life: () => AnimalScene | undefined;
+}
+
 interface SignalScene {
-  bay: BayScene;
+  bay: Around;
   objects: Pick<SceneObjects, 'scene' | 'cluster' | 'sea' | 'ship'>;
   layout: SceneLayout;
   camera: PerspectiveCamera;
@@ -75,7 +83,7 @@ interface SignalScene {
 
 export interface LostSignal {
   /** The bay with its way out open. */
-  plan: BayPlan & OpenBay;
+  plan: Around['plan'] & OpenBay;
   /** Moves the ship and the camera on, before they're drawn; true while anything moves. */
   step: (now: number) => boolean;
   /** The weather, over what the harbor's own frame just set. */
@@ -242,6 +250,14 @@ export function raiseSignal(scene: SignalScene): LostSignal {
           : smoothstep(0, DARK.in, state.time) * (1 - smoothstep(DARK.out, DARK.gone, state.time)),
     );
   };
+  /** What the storm does to the sea, the sky, and the page. */
+  const overcast = () => {
+    sea.storm.value = storm;
+    sunset.forEach((material, i) => {
+      material.opacity = (full[i] ?? 1) * (1 - 0.96 * storm);
+    });
+    css('--storm', storm);
+  };
   const skip = () => {
     if (!signal.skip()) return false;
     storm = 0;
@@ -321,10 +337,16 @@ export function raiseSignal(scene: SignalScene): LostSignal {
     },
     weather: () => {
       if (!cluster.visible) {
-        // Inside a pod, which has its own air.
-        storm = 0;
-        base = undefined;
-        css('--storm', 0);
+        // Inside a pod, which has its own air, and set the fog's color for it.
+        if (storm > 0 || base) {
+          storm = 0;
+          if (base && fog.near === made.near && fog.far === made.far) {
+            fog.near = base.near;
+            fog.far = base.far;
+          }
+          base = undefined;
+          overcast();
+        }
       } else if (storm > 0 || base) {
         // The camera's distance set it anew, or a pod's room did.
         if (!base || fog.near !== made.near || fog.far !== made.far)
@@ -333,11 +355,7 @@ export function raiseSignal(scene: SignalScene): LostSignal {
         fog.far = base.far + (Math.min(base.far, FOG.far) - base.far) * storm;
         fog.color.copy(base.color).lerp(gray, storm);
         made = { near: fog.near, far: fog.far };
-        sea.storm.value = storm;
-        sunset.forEach((material, i) => {
-          material.opacity = (full[i] ?? 1) * (1 - 0.96 * storm);
-        });
-        css('--storm', storm);
+        overcast();
         if (storm === 0) base = undefined;
       }
       const on = flicker(time, storm);
