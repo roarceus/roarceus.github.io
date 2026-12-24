@@ -39,15 +39,17 @@ const visits = (seed: number, speed: number) => {
 };
 
 describe('the dolphins', () => {
-  it('come one to three at a time, one to three minutes of sailing apart, boosting or not', () => {
+  it('come one to three at a time, soon at first and then every half to whole minute, boosting or not', () => {
     const all = new Set<number>();
     for (let seed = 1; seed < 8; seed++) {
       const { starts, counts } = visits(seed, 22);
-      const gaps = starts.map((at, i) => at - (starts[i - 1] ?? 0));
-      expect(gaps.length).toBeGreaterThan(2);
+      const [first = NaN, ...gaps] = starts.map((at, i) => at - (starts[i - 1] ?? 0));
+      expect(first).toBeGreaterThan(7);
+      expect(first).toBeLessThan(20);
+      expect(gaps.length).toBeGreaterThan(8);
       for (const gap of gaps) {
-        expect(gap).toBeGreaterThan(59);
-        expect(gap).toBeLessThan(182);
+        expect(gap).toBeGreaterThan(29);
+        expect(gap).toBeLessThan(61);
       }
       for (const count of counts) {
         expect(count).toBeGreaterThan(0);
@@ -61,6 +63,41 @@ describe('the dolphins', () => {
       });
     }
     expect([...all].sort()).toEqual([1, 2, 3]);
+  });
+
+  it('come as often to someone who stops in between, but only once the ship sails again', () => {
+    for (let seed = 1; seed < 8; seed++) {
+      const { pod } = setup(seed);
+      let [sailed, here, count] = [0, false, 0];
+      for (let time = 0; time < 300; time += STEP) {
+        // Five seconds of sailing, then ten of rest.
+        const moves = time % 15 < 5;
+        if (moves) sailed += STEP;
+        const now = pod.step(STEP, sail(sailed, 22));
+        if (now && !here) {
+          count++;
+          expect(time % 15).toBeLessThan(6);
+        }
+        here = now;
+      }
+      expect(count).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it('wait for open water, on whichever side there is some', () => {
+    let open = false;
+    /** Land to one side of the ship all the way around, and on both until it opens. */
+    const { pod } = setup(4, ((x: number, z: number) =>
+      open && Math.hypot(x, z) > 22 / 0.05 ? 50 : 0) as () => number);
+    let time = 0;
+    for (; time < 60; time += STEP) expect(pod.step(STEP, sail(time, 22))).toBe(false);
+    open = true;
+    let seen = 0;
+    for (; time < 75; time += STEP) {
+      pod.step(STEP, sail(time, 22));
+      seen += pod.all.filter((one) => one.seen).length;
+    }
+    expect(seen).toBeGreaterThan(20);
   });
 
   it('never come while the ship lies still, or is on a trip of its own', () => {

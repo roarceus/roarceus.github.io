@@ -3,12 +3,14 @@ import { offHull, type Circle, type ShipAt } from './hull';
 import { headingOf, type Room, type Splashes, type Swimmer } from './swimmers';
 
 /**
- * Dolphins (stage-8 #340): while the visitor sails, one to three come alongside every one to three minutes, leap for
- * about ten seconds, and swim off.
+ * Dolphins (stage-8 #340): once the visitor sails, one to three come alongside soon, and again every half to whole
+ * minute, leap for about ten seconds, and swim off. Nobody sails without a stop, so stops count, too.
  */
 
-/** Seconds of sailing between two visits, and how fast counts as sailing. */
-const GAP = { least: 60, more: 120 };
+/** Seconds from the first sailing by hand to the first visit, and from one visit to the next. */
+const FIRST = { least: 8, more: 10 };
+const GAP = { least: 30, more: 30 };
+/** How fast counts as sailing: they only come to a ship that does. */
 const SAILING = 8;
 /** A visit: when they start to leave, when they're gone, and when it's over. */
 const VISIT = { leaves: 9.5, gone: 12.5, over: 13 };
@@ -25,6 +27,8 @@ export const DOLPHIN = 1.25;
 const KEEP = 2.5 * DOLPHIN;
 /** How far ahead of a leap there has to be room, and how much. */
 const CLEAR = { ahead: [0, 6, 12], room: 3 };
+/** Where there has to be as much, from the ship, for them to come at all: or they'd swim along unseen. */
+const OPEN = { ahead: [0, 12, 24, 36], aside: 9 };
 
 export interface Dolphins {
   all: readonly Swimmer[];
@@ -49,19 +53,31 @@ export function createDolphins({
     const swimmer: Swimmer = { at: { x: 0, y: LEAP.deep, z: 0 }, yaw: 0, pitch: 0, seen: false };
     return { ...place, swimmer, side: 1, turn: 0, out: false, leaps: false };
   });
-  const gap = () => GAP.least + random() * GAP.more;
   let last: ShipAt | undefined;
   let speed = 0;
-  let due = gap();
+  let due = FIRST.least + random() * FIRST.more;
+  /** The visitor has sailed since the ship's last trip. */
+  let sailed = false;
   /** Seconds into the visit, and how many came. */
   let time = Infinity;
   let count = 0;
+  /** The sides of the ship with room for them, the first at random. */
+  const sides = ({ at, heading }: ShipAt) => {
+    const [bowX, bowZ] = [Math.cos(heading), -Math.sin(heading)];
+    return (random() < 0.5 ? [1, -1] : [-1, 1]).filter((side) =>
+      OPEN.ahead.every(
+        (far) =>
+          room(at[0] + bowX * far - bowZ * side * OPEN.aside, at[2] + bowZ * far + bowX * side * OPEN.aside) >
+          CLEAR.room,
+      ),
+    );
+  };
   const call = () => {
     if (!last) return;
     time = 0;
     count = 1 + Math.floor(random() * 3);
-    due = gap();
-    const side = random() < 0.5 ? 1 : -1;
+    due = GAP.least + random() * GAP.more;
+    const [side = 1] = sides(last);
     const [bowX, bowZ] = [Math.cos(last.heading), -Math.sin(last.heading)];
     const { at } = last;
     pod.forEach((one, i) => {
@@ -136,10 +152,9 @@ export function createDolphins({
         speed += ((ship.trip ? 0 : moved) - speed) * Math.min(1, dt * 3);
       }
       last = ship;
-      if (speed > SAILING) {
-        due -= dt;
-        if (due < 0 && time > VISIT.over) call();
-      }
+      sailed = !ship.trip && (sailed || speed > SAILING);
+      if (sailed) due -= dt;
+      if (due < 0 && speed > SAILING && time > VISIT.over && sides(ship).length) call();
       time += dt;
       if (time > VISIT.over) {
         rest();

@@ -958,6 +958,8 @@ tests; modify `scene3d/bay.ts`, `build.ts`, `__scene3d`, budgets, SPEC.
   from the camera, before the haze takes it; while sailing, ahead of or beside the ship, 24 to 75 away. It keeps off the
   ways between docks and never comes during a commanded trip. With no room in view it waits a second and looks again.
 - Two seals lie on sand, on `northeastern` and `mastercontrol`. The fishing boat has a stretch of the west side to itself.
+- Dolphins came every 1 to 3 minutes of sailing at first, which hardly anyone saw, since visitors stop in between. Now the
+  first come 8 to 18 s after the visitor sails and the next every 30 to 60 s, stops included, and only with room to leap.
 - The animals keep out of each other too: a seal once came up inside the whale's flipper. A seal has its whole way in and
   out to itself from before it moves, and a fast ship has 1.5 s before it meets a whale's line, so the water shows it first.
   Parking at a dock counts as a trip, since nothing stops the ship then.

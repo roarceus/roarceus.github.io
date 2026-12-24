@@ -391,7 +391,7 @@ view in the panel, and a real command.
   fades in; without it (offline, say) the ship stays in the harbor. With reduced or paused motion it's all there, and still. Not on the flat map.
 - **The animals (#340):** a humpback whale comes up at random in view, blows twice, and dives with its tail up, only where all
   of it has open water. Seals lie on rocks and on two beaches: near the ship they slide in head first, look at it from the
-  water, and climb out again. One to three dolphins swim along every 1 to 3 minutes of sailing. A fishing boat works the west side. Rings,
+  water, and climb out again. One to three dolphins swim along soon after a visitor sails, then every 30 to 60 seconds. A fishing boat works the west side. Rings,
   splashes, foam, and mist follow them. The ship never goes through any of them, by hand or on a trip. They're scenery, load
   after the bay, and hold still or stay away with reduced or paused motion. Not on the flat map.
 - **The beam (#332):** the lighthouse shines both ways, narrow at the lamp and wider and softer outward, a little down.
