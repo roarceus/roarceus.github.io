@@ -211,7 +211,25 @@ describe('buildBay', () => {
     // By whole cells, and the waves stay where they were.
     expect(moved.x / sea.cell).toBeCloseTo(Math.round(moved.x / sea.cell));
     expect(sea.drift.value.distanceTo(moved)).toBeCloseTo(0);
-    expect(sea.sky.position.distanceTo(moved)).toBeCloseTo(0);
+    expect(sea.sky.position.distanceTo(moved)).toBeLessThan(sea.cell);
+  });
+
+  it('takes the sky and the sun along smoothly, never in steps', () => {
+    const { bay, sea, built } = setup();
+    built.show();
+    const [x, y, z] = bay.spot(1, 0.9);
+    built.step(0.1, HOME, [x, y, z]);
+    let steps = 0;
+    for (let i = 1; i <= 60; i++) {
+      const [sky, water] = [sea.sky.position.clone(), sea.water.position.clone()];
+      built.step(0.1, HOME, [x - i * 0.25, y, z]);
+      expect(sea.sky.position.distanceTo(sky)).toBeGreaterThan(0.05);
+      expect(sea.sky.position.distanceTo(sky)).toBeLessThan(0.3);
+      expect(built.sky.position.distanceTo(sea.sky.position)).toBe(0);
+      if (sea.water.position.distanceTo(water) > 0) steps++;
+    }
+    expect(steps).toBeGreaterThan(1);
+    expect(steps).toBeLessThan(20);
   });
 
   it('has no gap in the wide sea, out to the horizon', () => {

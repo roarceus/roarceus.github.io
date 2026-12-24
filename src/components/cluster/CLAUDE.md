@@ -86,7 +86,7 @@
   It's a lazy chunk that `loadBay` in Scene3D asks for once, after the first frame; the helm waits for it, and gets only the
   harbor if it failed. Its shaders are made first (`compileAsync`), and it's built in parts with frames in between. Anything that goes around the bay is cut into
   pieces, since three.js draws all of a mesh that's partly in view (at most 85,000 triangles and 140 calls at home, with the whale up). It fades in by leaving pixels out (`fades` in `bay-kit.ts`), so take
-  materials from the kit. `drift` in `sea.ts` moves the water with the view by whole cells. After a change to the shape run
+  materials from the kit. `drift` in `sea.ts` moves the water with the view by whole cells; the sky and the sun follow smoothly, or the sun jumps. After a change to the shape run
   `HELM_SEEDS=30` on `lib/scene/helm.test.ts`. A trip home is planned in parts (`PART`): the search is a generator, and the ship waits.
 - **Animals (#340):** the rules are in `lib/scene/` (`animals.ts` steps `whale`, `seals`, `dolphins`, and `fishing`), and a lazy chunk
   that the bay loads draws them. What moves and is solid goes in `solids()`; the helm reads it as `movers`. They're idle

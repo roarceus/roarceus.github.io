@@ -156,20 +156,23 @@ export function buildSky({ paint, own, fades, halo, light }: Kit, bay: Bay, sea:
 
   const put = (x: number, z: number) => {
     sea.drift.value.set(x, 0, z);
-    for (const part of [sea.sky, sky]) part.position.set(x, 0, z);
     sea.water.position.set(SEA_AT[0] + x, SEA_AT[1], SEA_AT[2] + z);
   };
   return {
     sky,
     wide,
     banks: banks.map(({ bank }) => bank),
-    /** Keeps the sea under a view that goes far, by whole cells, so its waves stay where they are. */
+    /**
+     * Keeps the sea under a view that goes far, by whole cells, so its waves stay where they are. The sky goes along
+     * smoothly: by cells the sun slid one way and jumped back, over and over (#341).
+     */
     follow: (x: number, z: number) => {
       const [dx, dz] = [x - SEA_AT[0], z - SEA_AT[2]];
       const far = Math.hypot(dx, dz);
       const share = far > FOLLOW ? (far - FOLLOW) / far : 0;
       const whole = (off: number) => Math.round((off * share) / sea.cell) * sea.cell;
       put(whole(dx), whole(dz));
+      for (const part of [sea.sky, sky]) part.position.set(dx * share, 0, dz * share);
     },
     /** The fog drifts. */
     step: (time: number) => {
@@ -178,6 +181,7 @@ export function buildSky({ paint, own, fades, halo, light }: Kit, bay: Bay, sea:
     /** The harbor's own sea and sky are where they were. */
     reset: () => {
       put(0, 0);
+      for (const part of [sea.sky, sky]) part.position.set(0, 0, 0);
     },
   };
 }
