@@ -217,6 +217,8 @@ export function islandKit(
         ] as const);
     // A past island is smaller, and so is its quay.
     const s = r / ISLAND;
+    // One that grew has a wider quay, no higher, so its containers and their marks still stand on it.
+    const high = Math.min(1, s);
     // The pods on a bigger place are bigger, and so are the marks under them.
     const u = (2 * ((slots[0]?.[1] ?? DECK) - DECK)) / POD.size;
     return [
@@ -229,12 +231,11 @@ export function islandKit(
         return {
           geometry:
             i === 2
-              ? new TorusGeometry(out, h, 4, 6).rotateX(Math.PI / 2)
-              : new CylinderGeometry(out, out, h, 6).rotateY(Math.PI / 6),
+              ? new TorusGeometry(out * s, h * high, 4, 6).rotateX(Math.PI / 2)
+              : new CylinderGeometry(out * s, out * s, h * high, 6).rotateY(Math.PI / 6),
           color: [wall, yard, edge][i] ?? yard,
-          at: [ax, DECK + y * s, az],
+          at: [ax, DECK + y * high, az],
           turn: [0, front, 0],
-          scale: s,
         };
       }),
       ...slots.slice(0, places).flatMap(([x, , z]) =>

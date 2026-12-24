@@ -23,11 +23,25 @@ const paint = Object.fromEntries(
 ) as LandmarkPaint;
 const palette = Object.fromEntries(Object.keys(TOKENS).map((key) => [key, '#808080'])) as Palette;
 
-/** The harbor with `landmark` on its first island, and the others as they come. */
-const setup = (landmark?: Landmark) => {
-  const layout = sceneLayout(SNAPSHOT);
+/** The harbor with `landmark` on one island, which may have more projects, and the others as they come. */
+const setup = (landmark?: Landmark, on = SNAPSHOT.nodes[0]?.name, count = 0) => {
+  const snapshot = {
+    ...SNAPSHOT,
+    nodes: SNAPSHOT.nodes.map((node) => ({
+      ...node,
+      pods: [
+        ...node.pods,
+        ...Array.from({ length: node.name === on ? Math.max(0, count - node.pods.length) : 0 }, (_, i) => ({
+          slug: `more-${String(i)}`,
+          name: 'more',
+          phase: 'Completed' as const,
+        })),
+      ],
+    })),
+  };
+  const layout = sceneLayout(snapshot);
   const objects = buildScene(layout, 'high', palette);
-  const nodes = SNAPSHOT.nodes.map((node, i) => (i === 0 && landmark ? { ...node, landmark } : node));
+  const nodes = SNAPSHOT.nodes.map((node) => (node.name === on && landmark ? { ...node, landmark } : node));
   const landmarks = buildLandmarks(layout, nodes, objects, paint, true);
   return { layout, objects, landmarks };
 };
@@ -41,6 +55,16 @@ const meshes = (root: Object3D | undefined) => {
 const FIRST = SNAPSHOT.nodes[0]?.name ?? '';
 const childrenOf = (objects: ReturnType<typeof setup>['objects'], name = FIRST) =>
   new Set(objects.nodes.get(name)?.children);
+
+/** Every landmark, with its quay on either side, and on an island that grew. */
+const LIFTS = LANDMARKS.flatMap((landmark) =>
+  [
+    ['northeastern', 7],
+    ['mastercontrol', 7],
+    ['personal', 8],
+    ['northeastern', 12],
+  ].map(([name, count]) => ({ landmark, name: String(name), count: Number(count) })),
+);
 
 describe('the landmarks (#343)', () => {
   it('has a token for each of its colors, and none is red, which means failing', () => {
@@ -81,53 +105,62 @@ describe('the landmarks (#343)', () => {
     expect(high).toBeGreaterThan(4);
   });
 
-  it.each(LANDMARKS)('never has a container on a crane go through it: %s', (landmark) => {
-    const { layout, objects, landmarks } = setup(landmark);
-    const before = childrenOf(objects);
-    landmarks.show();
-    objects.scene.updateMatrixWorld(true);
-    const node = layout.nodes[0];
-    const crane = objects.cranes.get(FIRST);
-    if (!node?.barge || !node.crane || !crane) throw new Error('missing');
-    const [mx, , mz] = node.crane.at;
-    const points = [...childrenOf(objects)]
-      .filter((child) => !before.has(child))
-      .flatMap(meshes)
-      .flatMap((mesh) => {
-        const at = mesh.geometry.getAttribute('position');
-        return Array.from({ length: at.count }, (_, i) =>
-          new Vector3().fromBufferAttribute(at, i).applyMatrix4(mesh.matrixWorld),
-        );
-      })
-      // High enough and near enough for a container on the hook.
-      .filter(({ x, y, z }) => y > CRANE.jib - 6 && Math.hypot(x - mx, z - mz) < CRANE.reach + 3);
-    const hit = new Set<string>();
-    const hooked = (middle: number) => middle + HOOK - POD.size / 2;
-    for (const [i, [x, y, z]] of node.slots.entries()) {
-      const slot = { ...crane.aim(x, z), height: hooked(y) };
-      const paths = [
-        cranePath('in', crane.pose(), crane.yard, slot),
-        cranePath('out', crane.pose(), crane.yard, slot),
-        ...node.barge.slots.map((from) =>
-          bargePath(crane.pose(), { ...crane.aim(from[0], from[2]), height: hooked(from[1]), turn: 0 }, slot),
-        ),
-      ];
-      for (const path of paths)
-        for (let ms = 0; ms <= LIFT_MS.barge; ms += 30) {
-          const pose = craneAt(path, ms);
-          if (!pose.carrying) continue;
-          const under = crane.under(pose);
-          // Half its length, whichever way it's turned.
-          if (
-            points.some((at) => at.y > pose.height - HOOK && Math.hypot(at.x - under.x, at.z - under.z) < 2.1)
-          )
-            hit.add(`to place ${String(i)}`);
-          // Nor through the crane's own mast.
-          if (pose.reach < 2) hit.add(`mast, place ${String(i)}`);
-        }
-    }
-    expect([...hit]).toEqual([]);
-  });
+  it.each(LIFTS)(
+    'never has a container on a crane go through it: $landmark on $name, $count projects',
+    ({ landmark, name, count }) => {
+      const { layout, objects, landmarks } = setup(landmark, name, count);
+      const before = childrenOf(objects, name);
+      landmarks.show();
+      objects.scene.updateMatrixWorld(true);
+      const node = layout.nodes.find((each) => each.name === name);
+      const crane = objects.cranes.get(name);
+      if (!node?.barge || !node.crane || !crane) throw new Error('missing');
+      const [mx, , mz] = node.crane.at;
+      const points = [...childrenOf(objects, name)]
+        .filter((child) => !before.has(child))
+        .flatMap(meshes)
+        .flatMap((mesh) => {
+          const at = mesh.geometry.getAttribute('position');
+          return Array.from({ length: at.count }, (_, i) =>
+            new Vector3().fromBufferAttribute(at, i).applyMatrix4(mesh.matrixWorld),
+          );
+        })
+        // High enough and near enough for a container on the hook.
+        .filter(({ x, y, z }) => y > CRANE.jib - 6 && Math.hypot(x - mx, z - mz) < CRANE.reach + 3);
+      const hit = new Set<string>();
+      const hooked = (middle: number) => middle + HOOK - POD.size / 2;
+      for (const [i, [x, y, z]] of node.slots.entries()) {
+        const slot = { ...crane.aim(x, z), height: hooked(y) };
+        const paths = [
+          cranePath('in', crane.pose(), crane.yard, slot),
+          cranePath('out', crane.pose(), crane.yard, slot),
+          ...node.barge.slots.map((from) =>
+            bargePath(
+              crane.pose(),
+              { ...crane.aim(from[0], from[2]), height: hooked(from[1]), turn: 0 },
+              slot,
+            ),
+          ),
+        ];
+        for (const path of paths)
+          for (let ms = 0; ms <= LIFT_MS.barge; ms += 30) {
+            const pose = craneAt(path, ms);
+            if (!pose.carrying) continue;
+            const under = crane.under(pose);
+            // Half its length, whichever way it's turned.
+            if (
+              points.some(
+                (at) => at.y > pose.height - HOOK && Math.hypot(at.x - under.x, at.z - under.z) < 2.1,
+              )
+            )
+              hit.add(`to place ${String(i)}`);
+            // Nor through the crane's own mast.
+            if (pose.reach < 2) hit.add(`mast, place ${String(i)}`);
+          }
+      }
+      expect([...hit]).toEqual([]);
+    },
+  );
 
   it('draws the office for an island that picked none', () => {
     const size = (landmark?: Landmark) => {

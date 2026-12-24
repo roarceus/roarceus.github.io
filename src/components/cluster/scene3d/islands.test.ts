@@ -2,7 +2,7 @@ import { Box3, Color, Mesh, Points, Sprite, Vector3, type Object3D } from 'three
 import { describe, expect, it } from 'vitest';
 
 import type { SceneLayout } from '@/lib/scene/layout';
-import { BARGE, LIGHT, POD, REACH } from '@/lib/scene/places';
+import { BARGE, ISLAND, LIGHT, POD, REACH } from '@/lib/scene/places';
 
 import { islandKit } from './islands';
 import { TOKENS, type Palette } from './palette';
@@ -125,6 +125,14 @@ describe('islandKit', () => {
   it('marks a place on the ground for every pod that stands there', () => {
     const marks = (ground: number) => spots(build(node({ ground })).body, palette.mark).length;
     expect(marks(2)).toBe(2 * marks(1));
+  });
+
+  it('draws those marks over the floor of the quay, on an island that grew too (#343)', () => {
+    for (const radius of [ISLAND, ISLAND * 1.5]) {
+      const { body } = build(node({ radius }));
+      const top = (color: string) => Math.max(...spots(body, color).map(({ y }) => y));
+      expect(top(palette.mark)).toBeGreaterThan(top(palette.yard));
+    }
   });
 
   it('stands a tree where the layout has each, and none on a past island (#309)', () => {

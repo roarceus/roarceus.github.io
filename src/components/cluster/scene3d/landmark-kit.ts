@@ -20,8 +20,6 @@ export const LANDMARK_COLORS = [
   'campus-brick',
   'campus-brick-dark',
   'campus-slate',
-  'campus-wood',
-  'campus-bench',
   'campus-board',
   'campus-hand',
   'campus-chalk',

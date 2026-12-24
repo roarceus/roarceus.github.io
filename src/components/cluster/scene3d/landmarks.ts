@@ -423,10 +423,12 @@ export function buildLandmarks(
         moving.step(thing, time);
       });
     }
-    // A past island is smaller, and all on it shrinks to its ground.
+    // A past island is smaller, and all on it shrinks to its ground. One that grew spreads out, but nothing on it gets
+    // taller, since its crane doesn't.
     const scale = radius / ISLAND;
-    group.scale.setScalar(scale);
-    group.position.y = DECK * (1 - scale);
+    const high = Math.min(1, scale);
+    group.scale.set(scale, high, scale);
+    group.position.y = DECK * (1 - high);
     group.rotation.y = front;
     places.push([objects.nodes.get(name), group]);
   }
