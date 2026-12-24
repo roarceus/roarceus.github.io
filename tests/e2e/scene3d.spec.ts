@@ -1913,7 +1913,8 @@ test.describe('3D scene loader @dashboard', () => {
     };
     const docked = async (page: Page, island: string) => {
       await expect
-        .poll(async () => (await sceneState(page))?.selected, { timeout: 10_000 })
+        // The trip there takes about 25 frames, however long each is.
+        .poll(async () => (await sceneState(page))?.selected, FRAMED)
         .toBe(`node:${island}`);
       await expect(page.locator('[data-details]')).toBeVisible();
       await expect(echo(page, `kubectl describe node ${island}`)).toHaveCount(1);

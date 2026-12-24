@@ -285,6 +285,8 @@ const LOOSE = { turns: [0, 0.05, -0.05, 0.1, -0.1, 0.16, -0.16], far: 60, step: 
 const WORK = { step: 1.5, grid: 1, turn: 0.2, most: 4000, part: 80 };
 /** A search hands back after this many poses, a few ms, and goes on in the next frame. */
 const PART = 1000;
+/** A frame as long as several of these, in ms, has time for as many parts of a plan, up to `most`. */
+const PARTS = { each: 50, most: 10 };
 /** The same for a look at how much water there is, which is quicker. */
 const LOOKS = 3000;
 type Search<T> = Generator<undefined, T>;
@@ -746,7 +748,10 @@ function chart(
       let left = 0;
       return (ms) => {
         if (!poses) {
-          const part = search.next();
+          // One part a frame kept a slow computer's ship waiting for ten seconds (#340).
+          let parts = Math.min(PARTS.most, (ms - left) / PARTS.each);
+          let part = search.next();
+          while (!part.done && --parts > 0) part = search.next();
           if (!part.done) {
             left = ms;
             return { pose: from, done: false };

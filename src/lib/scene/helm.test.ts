@@ -476,6 +476,18 @@ describe.each(LAYOUTS)('the bay, %s', (_, layout) => {
     expect(trip?.(FRAME)).toEqual({ pose: from, done: false });
   });
 
+  it('plans as much on a slow computer, where one part a frame kept the ship waiting for ten seconds', () => {
+    /** How many frames the ship waits at a spot it was steered to, before it sails home. */
+    const waits = (ms: number) => {
+      const from: Pose = { at: layout.docks.northeastern ?? layout.ship, heading: 0.4 };
+      const trip = createWaters(layout, down, bay).pilot(from, [rest(layout)]);
+      for (let i = 1; i < 1000; i++) if (trip?.(i * ms).pose !== from) return i;
+      return Infinity;
+    };
+    expect(waits(FRAME)).toBeGreaterThan(5);
+    expect(waits(450) * 450).toBeLessThan(2000);
+  });
+
   it("does no more in the first trip's parts than a frame has time for", () => {
     // Every look at the water asks the bay how much there is.
     let looks = 0;
