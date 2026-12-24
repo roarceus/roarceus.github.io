@@ -12,6 +12,11 @@
   quay, and the building clear, `grounds.test.ts` checks; a building itself isn't mirrored), and `groups.ts` are a lazy chunk that loads after the bay, with its own list of tokens and
   the bay's kit (`bay-kit.ts`). A landmark is a child of its island, so it picks as it. Its one moving thing casts no
   shadow, and only `drift` steps it. The lighthouse's railing is `decor` with no raycast, or it changes the tower's pick square.
+- **Booth (#344):** `lib/scene/booth-place.ts` alone says where the deck is (the helm's water and the tests read it), `lib/state/booth.ts`
+  is the one place that ends a visit: whatever moves the camera on changes the selection or opens a card, and `run.ts` ends it for any
+  other command. Never end it from a new spot in the scene: call `leaveBooth()`. `booth.ts` shows by distance (`FAR`), so it costs nothing
+  in the view of the whole harbor. Its materials light themselves a little: under the awning my face would be too dark. The card reserves
+  room for the helm's buttons (above it on phones, under it on the desk); check `booth.spec.ts` at 1024x700 and 844x390 after adding a plank.
 - **Lazy chunks after a deploy (#346):** the deploy removes the old ones. `reloadInto` (`lib/state/reload.ts`) reloads the page once
   to step inside a pod; the bay, the landmarks, and the helm do without their chunk.
 - **From above (#343):** `overviewSlide` slides the picture as the camera goes out, since the lighthouse it turns around isn't

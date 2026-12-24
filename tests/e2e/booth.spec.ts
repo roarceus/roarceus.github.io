@@ -255,7 +255,12 @@ test.describe('my booth @dashboard', () => {
       await expect(form.getByLabel('Message')).toHaveValue('');
     });
 
-    for (const [name, viewport] of [...sizes, ['small phone', { width: 320, height: 568 }]] as const)
+    for (const [name, viewport] of [
+      ...sizes,
+      ['small phone', { width: 320, height: 568 }],
+      ['sideways phone', { width: 844, height: 390 }],
+      ['short desk', { width: 1024, height: 700 }],
+    ] as const)
       test(`pass axe, fit, and keep clear of the buttons (${name})`, async ({ page }) => {
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         await visit(page, viewport);
@@ -270,27 +275,26 @@ test.describe('my booth @dashboard', () => {
           await expect(card(page, title)).toBeFocused();
           await expectNoSeriousA11yViolations(page, { targetSize: true });
           await expectNoHorizontalOverflow(page);
-          const covered = await page.evaluate(() => {
-            const box = (el: Element) => el.getBoundingClientRect();
-            const mine = document.querySelector('[data-booth]');
-            if (!mine) throw new Error('no card');
-            const a = box(mine);
-            return [
-              ...document.querySelectorAll(
-                '[data-helm] button, [data-dock], [data-scene-header] a, header a',
-              ),
-            ]
-              .filter((el) => {
-                const b = box(el);
-                return (
-                  b.width > 0 &&
-                  a.left < b.right - 1 &&
-                  b.left < a.right - 1 &&
-                  a.top < b.bottom - 1 &&
-                  b.top < a.bottom - 1
-                );
-              })
-              .map((el) => el.textContent);
+          // Its planks too, which hang out of the card where it's too short for them and doesn't scroll.
+          const covered = await cards(page).evaluate((mine) => {
+            const others = [...document.querySelectorAll('[data-helm] button, [data-dock], header a')];
+            const clip =
+              getComputedStyle(mine).overflowY === 'auto' ? mine.getBoundingClientRect() : undefined;
+            return [mine, ...mine.querySelectorAll('a, button')].flatMap((el) => {
+              const a = el.getBoundingClientRect();
+              const bottom = Math.min(a.bottom, clip?.bottom ?? Infinity);
+              return others
+                .map((other) => ({ name: other.textContent, b: other.getBoundingClientRect() }))
+                .filter(
+                  ({ b }) =>
+                    b.width > 0 &&
+                    a.left < b.right - 1 &&
+                    b.left < a.right - 1 &&
+                    a.top < b.bottom - 1 &&
+                    b.top < bottom - 1,
+                )
+                .map(({ name: under }) => `${el.textContent.slice(0, 20)} over ${under.slice(0, 20)}`);
+            });
           });
           expect(covered, title).toEqual([]);
           if (open !== undefined) {

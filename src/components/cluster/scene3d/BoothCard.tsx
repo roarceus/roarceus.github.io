@@ -92,7 +92,9 @@ function Hello({ booth, profile }: ClusterSnapshot) {
   const { github, linkedin } = profile.links;
   return (
     <>
-      <div className={`${PAPER} relative rounded-2xl p-3.5 shadow-2xl phone:p-3`}>
+      <div
+        className={`${PAPER} relative rounded-2xl p-3.5 shadow-2xl phone:p-3 desk:[@media(max-height:760px)]:py-2`}
+      >
         <span
           aria-hidden="true"
           className="absolute top-7 -left-4 border-y-10 border-r-18 border-y-transparent border-r-(--scene-booth-paper) phone:-top-4 phone:left-1/2 phone:border-x-10 phone:border-t-0 phone:border-b-18 phone:border-x-transparent phone:border-b-(--scene-booth-paper)"
@@ -100,10 +102,10 @@ function Hello({ booth, profile }: ClusterSnapshot) {
         <h2 className="text-lg font-bold">{booth.hello.title}</h2>
         <p className="text-sm">{booth.hello.text}</p>
       </div>
-      <div className="relative mt-3 grid gap-2.5 phone:grid-cols-2 phone:gap-x-1">
+      <div className="relative mt-3 grid gap-2.5 phone:grid-cols-2 phone:gap-x-1 phone:[@media(max-height:500px)]:grid-cols-3 phone:[@media(max-height:600px)]:mt-1 phone:[@media(max-height:600px)]:gap-y-1 desk:[@media(max-height:760px)]:mt-2 desk:[@media(max-height:760px)]:gap-1">
         <span
           aria-hidden="true"
-          className="absolute -top-3 -bottom-4 left-[42%] w-4 bg-[linear-gradient(90deg,var(--scene-booth-post-dark),var(--scene-booth-frame)_45%,var(--scene-booth-plank-back))] phone:hidden"
+          className="absolute -top-3 -bottom-1 left-[42%] w-4 bg-[linear-gradient(90deg,var(--scene-booth-post-dark),var(--scene-booth-frame)_45%,var(--scene-booth-plank-back))] phone:hidden"
         />
         <Plank at={0} view="postcard" cursor="bottle">
           Send a postcard
@@ -373,7 +375,11 @@ function Postcard({ profile }: ClusterSnapshot) {
 /** Each card: its name, what's on it, and how it looks. */
 const CARDS: Record<BoothView, { name: string; Body: (props: ClusterSnapshot) => ReactNode; look: string }> =
   {
-    hello: { name: "Sohan's booth", Body: Hello, look: 'desk:right-8 desk:w-[19rem]' },
+    hello: {
+      name: "Sohan's booth",
+      Body: Hello, // Its padding is for the bubble's tail and the tilted planks, which scrolling would cut off.
+      look: 'overflow-y-auto pb-1 desk:right-6 desk:w-[21rem] desk:pr-2 desk:pl-5 phone:pt-4',
+    },
     postcard: {
       name: 'Postcard to Sohan',
       Body: Postcard,
