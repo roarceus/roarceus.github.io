@@ -1,10 +1,7 @@
-import { useStore } from '@nanostores/react';
-import { atom } from 'nanostores';
-
 import type { CSSProperties } from 'react';
 
-/** What the page says while the connection is lost (stage-8 #341). The scene sets it (`signal.ts`). */
-interface Warning {
+/** What the page says while the connection is lost (stage-8 #341), as `signal.ts` has it. */
+export interface Warning {
   /** The countdown runs, with this many seconds left, and the ship is on its way back. */
   losing: boolean;
   left: number;
@@ -23,7 +20,6 @@ export const CLEAR: Warning = {
   error: 0,
   note: '',
 };
-export const $warning = atom<Warning>(CLEAR);
 
 const ERROR = 'Unable to connect to the server: net/http: TLS handshake timeout';
 const mix = (token: string, share: number) =>
@@ -45,8 +41,7 @@ const TOP =
  * end. The dark covers the harbor only: the cards and the buttons stay over it, since they keep working. A screen reader
  * hears the warning once and not every second.
  */
-export function SignalWarning() {
-  const { losing, left, homeward, dark, error, note } = useStore($warning);
+export function SignalWarning({ losing, left, homeward, dark, error, note }: Warning) {
   return (
     <div data-signal className="contents in-data-[renderer=svg]:hidden">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-1" style={MIST} />

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   achievementSchema,
   boothSchema,
+  bottleSchema,
   certificationSchema,
   educationSchema,
   experienceSchema,
@@ -272,6 +273,18 @@ describe('boothSchema', () => {
     const board = [{ label: 'Eating', text: 'a {snack}' }];
     expect(boothSchema.safeParse({ ...booth, board }).success).toBe(false);
     expect(boothSchema.safeParse({ ...booth, board: [] }).success).toBe(false);
+  });
+});
+
+describe('bottleSchema', () => {
+  const bottle = { title: 'Found!', text: ['Thanks for coming.'], signed: 'Me' };
+
+  it('accepts a message', () => {
+    expect(bottleSchema.parse(bottle)).toEqual(bottle);
+  });
+
+  it.each([{ title: ' ' }, { text: [] }, { text: [''] }, { signed: '' }])('rejects %j', (wrong) => {
+    expect(bottleSchema.safeParse({ ...bottle, ...wrong }).success).toBe(false);
   });
 });
 

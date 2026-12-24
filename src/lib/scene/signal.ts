@@ -25,7 +25,7 @@ export const ENDINGS = {
   /** With motion off. */
   cut: { lost: 4.2, back: 0 },
 } as const;
-export type Ending = keyof typeof ENDINGS;
+type Ending = keyof typeof ENDINGS;
 
 export interface SignalState {
   phase: 'clear' | 'losing' | 'lost' | 'beam' | 'ride';

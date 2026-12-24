@@ -72,7 +72,7 @@ function setup({
   camera.updateMatrixWorld();
   const sailor = again?.sailor ?? createSailor(layout);
   if (from) sailor.put(from, () => undefined);
-  const on = { dock: vi.fn(), docked: vi.fn(), leave: vi.fn(), wake: vi.fn(), boost: vi.fn() };
+  const on = { dock: vi.fn(), docked: vi.fn(), leave: vi.fn(), read: vi.fn(), wake: vi.fn(), boost: vi.fn() };
   const world = new Scene();
   const ship = new Group().add(new Group());
   world.add(new Group().add(ship));
@@ -651,6 +651,35 @@ describe('boosting', () => {
     expect(boost).toHaveBeenLastCalledWith(false);
     run(8000);
     expect(docked).toHaveBeenCalled();
+  });
+});
+
+describe('by the bottle', () => {
+  const bay = bayOf(layout);
+  const { near } = bay.finds.bottle;
+
+  it('reads its message with E, and moves nowhere', () => {
+    const { run, dock, read, sailor, helm: at } = setup({ bay, from: { at: near, heading: 1 } });
+    run(100);
+    expect(dock).toHaveBeenLastCalledWith('bottle');
+    key('keydown', 'e');
+    expect(read).toHaveBeenCalledOnce();
+    expect(at.docking()).toBe(false);
+    run(500);
+    expect(sailor.at()).toEqual(near);
+  });
+
+  it('has nothing to read out of reach, or while the connection is lost', () => {
+    const { run, dock, read, sailor } = setup({ bay, from: { at: near, heading: 1 } });
+    run(100);
+    locked = true;
+    key('keydown', 'e');
+    locked = false;
+    sailor.put({ at: bay.finds.wreck.near, heading: 0 }, () => undefined);
+    run(100);
+    expect(dock).toHaveBeenLastCalledWith(undefined);
+    key('keydown', 'e');
+    expect(read).not.toHaveBeenCalled();
   });
 });
 

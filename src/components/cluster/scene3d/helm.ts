@@ -5,6 +5,7 @@ import { aimed, courseOf, courseTo, createHelm, createWaters, dockNear, type Cou
 import { createLandView, HELM_EYE } from '@/lib/scene/land-view';
 import type { SceneLayout } from '@/lib/scene/layout';
 import type { Sailor } from '@/lib/scene/sail';
+import { BOTTLE } from '@/lib/state/bottle';
 
 import { buildSearchlight, type LampScene } from './searchlight';
 
@@ -23,7 +24,9 @@ const FOLLOW = { rate: 4, near: 0.02, turned: 0.005 };
 const CUT = Math.PI / 4;
 const FIELD = 'input, textarea, select, [contenteditable]';
 /** Where the arrow keys already move something. */
-const ARROWS_TAKEN = '[role="toolbar"], [data-details], [data-dock]';
+const ARROWS_TAKEN = '[role="toolbar"], [data-details], [data-dock], [data-bottle]';
+/** The bottle can be read from this close: the end of its lane of buoys is 30 away. */
+const READS = 32;
 const KEYS: Partial<Record<string, 'up' | 'down' | 'left' | 'right'>> = {
   KeyW: 'up',
   KeyA: 'left',
@@ -58,8 +61,10 @@ interface HelmScene {
   lamp: Omit<LampScene, 'camera' | 'reduced'>;
   /** It boosts, or no longer. */
   boost: (on: boolean) => void;
-  /** Another dock is in reach, or none. */
+  /** Another dock is in reach, the bottle in the bay (`bottle`), or none. */
   dock: (name: string | undefined) => void;
+  /** The message in the bottle, asked for beside it. */
+  read: () => void;
   /** The ship lies at the dock it was sent to. */
   docked: (name: string) => void;
   /** Esc. */
@@ -201,6 +206,10 @@ export function startHelm(scene: HelmScene): Helm {
   };
   const dock = () => {
     if (inReach === undefined || docking !== undefined || locked()) return;
+    if (inReach === BOTTLE) {
+      scene.read();
+      return;
+    }
     docking = inReach;
     // Still held, it would take the ship back at once.
     endBoost();
@@ -352,7 +361,9 @@ export function startHelm(scene: HelmScene): Helm {
       if (docking === undefined) {
         moves = hand.step(ms, to, boosting);
         if (moves) ship.put(hand.pose(), water.pilot);
-        reach(dockNear(layout, ship.at()));
+        const [x, , z] = ship.at();
+        const [far, , out] = bay?.finds.bottle.at ?? [Infinity, 0, Infinity];
+        reach(dockNear(layout, ship.at()) ?? (Math.hypot(far - x, out - z) < READS ? BOTTLE : undefined));
       } else if (ship.at() === layout.docks[docking]) {
         const name = docking;
         docking = undefined;

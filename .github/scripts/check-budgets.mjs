@@ -42,6 +42,7 @@ const atStartup = startupGraph(dashboard, 'index.html');
 // The lazy 3D scene (stage-4 Task 6): three.js and our scene code, beyond what startup loads.
 const scene = lazyGraph(atStartup, /\/Scene3D\./, reader(dashboard));
 const bay = lazyGraph(scene, /\/bay\./, reader(dashboard)).filter((url) => !atStartup.includes(url));
+const helm = lazyGraph(scene, /\/helm\./, reader(dashboard)).filter((url) => !atStartup.includes(url));
 const measured = {
   islandBytes: sum(dashboard, island),
   startupBytes: startup(dashboard, 'index.html'),
@@ -52,10 +53,7 @@ const measured = {
     lazyGraph(scene, /\/room\./, reader(dashboard)).filter((url) => !atStartup.includes(url)),
   ),
   // The ship's steering (#329), which taking the helm loads.
-  helmBytes: sum(
-    dashboard,
-    lazyGraph(scene, /\/helm\./, reader(dashboard)).filter((url) => !atStartup.includes(url)),
-  ),
+  helmBytes: sum(dashboard, helm),
   // The flight out of the container (#312), which only a first visit loads.
   arrivalBytes: sum(
     dashboard,
@@ -84,6 +82,17 @@ const measured = {
     dashboard,
     lazyGraph(scene, /\/BoothCard\./, reader(dashboard)).filter((url) => !atStartup.includes(url)),
   ),
+  // Losing the connection (#341), beyond the bay and the helm it loads with, and the bottle's message, which reading it loads.
+  signalBytes: sum(
+    dashboard,
+    lazyGraph(bay, /\/signal\./, reader(dashboard)).filter(
+      (url) => ![...atStartup, ...scene, ...bay, ...helm].includes(url),
+    ),
+  ),
+  bottleBytes: sum(
+    dashboard,
+    lazyGraph(scene, /\/BottleNote\./, reader(dashboard)).filter((url) => !atStartup.includes(url)),
+  ),
   // The game commands (Stage 6), which the first game verb loads.
   gameBytes: sum(dashboard, lazyGraph(atStartup, /\/game\./, reader(dashboard))),
   pages: Object.fromEntries(['index.html', 'plain/index.html'].map((page) => [page, startup(prod, page)])),
@@ -107,6 +116,8 @@ const rows = [
   ['Landmarks chunk (lazy)', measured.landmarkBytes, budgets.landmarkBytes],
   ['Booth chunk (lazy)', measured.boothBytes, budgets.boothBytes],
   ['Booth card chunk (lazy)', measured.boothCardBytes, budgets.boothCardBytes],
+  ['Signal chunk (lazy)', measured.signalBytes, budgets.signalBytes],
+  ['Bottle chunk (lazy)', measured.bottleBytes, budgets.bottleBytes],
   ['Game chunk (lazy)', measured.gameBytes, budgets.gameBytes],
   ...Object.entries(measured.pages).map(([page, bytes]) => [
     `Production ${page}`,

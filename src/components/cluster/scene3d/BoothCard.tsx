@@ -13,6 +13,7 @@ import type { Cursor } from '@/lib/utils/cursor';
 import { newTab, url } from '@/lib/utils/url';
 
 import { contactState, useContact } from '../useContact';
+import { useCardFocus } from './card-focus';
 
 /**
  * What I say and hand out at the booth on `personal` (#344): the hello over a signpost, a postcard to write, the short
@@ -397,40 +398,13 @@ const CARDS: Record<BoothView, { name: string; Body: (props: ClusterSnapshot) =>
     },
   };
 
-/** The focus goes back to what opened the booth, or to the scene's heading where that's gone. */
-function giveBack(opener: HTMLElement | undefined) {
-  const heading = document.getElementById('cluster-heading');
-  opener?.focus();
-  if (!opener || document.activeElement !== opener) {
-    heading?.focus();
-    return;
-  }
-  // A turned phone draws a new scene, whose list has no row for the booth yet.
-  setTimeout(() => {
-    if (!opener.isConnected && document.activeElement === document.body) heading?.focus();
-  });
-}
-
 export function BoothCard() {
   const view = useStore($booth);
   const snapshot = useStore($snapshot);
   const ref = useRef<HTMLElement>(null);
   const beforeRef = useRef<BoothView>(undefined);
 
-  // The focus moves here by script, so the browser can't tell a mouse from a keyboard, and drew its ring for both.
-  useLayoutEffect(() => {
-    const card = ref.current;
-    if (!card) return;
-    const by = (pointer: boolean) => card.toggleAttribute('data-pointer', pointer);
-    by(!document.activeElement?.matches(':focus-visible'));
-    const listeners = new AbortController();
-    const options = { capture: true, signal: listeners.signal };
-    document.addEventListener('pointerdown', () => by(true), options);
-    document.addEventListener('keydown', () => by(false), options);
-    return () => {
-      listeners.abort();
-    };
-  }, []);
+  useCardFocus(ref, boothOpener);
 
   useLayoutEffect(() => {
     const card = ref.current;
@@ -443,15 +417,6 @@ export function BoothCard() {
     beforeRef.current = view;
     (plank ?? card).focus({ preventScroll: true });
   }, [view]);
-
-  useLayoutEffect(() => {
-    const card = ref.current;
-    return () => {
-      // Someone who typed a command, or opened another card, is there already.
-      if (!card?.contains(document.activeElement)) return;
-      giveBack(boothOpener());
-    };
-  }, []);
 
   if (view === undefined || snapshot.status !== 'ready') return null;
   const { name, Body, look } = CARDS[view];

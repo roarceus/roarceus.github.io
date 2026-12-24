@@ -210,6 +210,7 @@ export function buildFinds(
   group.add(lantern);
   return {
     group,
+    bottle: floats,
     /** The fire and the lantern flicker, and the bottle floats. */
     step: (time: number) => {
       fire.material.opacity = 0.75 + 0.2 * Math.sin(time * 9) * Math.sin(time * 5.3);

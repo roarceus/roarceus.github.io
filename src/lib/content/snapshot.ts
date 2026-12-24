@@ -16,6 +16,7 @@ import { sortByDateDesc, sortByOrder, sortByRecency, type Entry } from './sort';
 import type {
   achievementSchema,
   boothSchema,
+  bottleSchema,
   certificationSchema,
   educationSchema,
   experienceSchema,
@@ -34,13 +35,14 @@ import type { z } from 'astro/zod';
  * so equal content always gives the same hash; ages are computed in the browser.
  */
 
-export const SNAPSHOT_VERSION = 4;
+export const SNAPSHOT_VERSION = 5;
 const UPDATES = 10;
 
 export interface SnapshotInput {
   build: { version: string; commit: string };
   profile: z.output<typeof profileSchema>;
   booth: z.output<typeof boothSchema>;
+  bottle: z.output<typeof bottleSchema>;
   experience: Entry<z.output<typeof experienceSchema>>[];
   education: Entry<z.output<typeof educationSchema>>[];
   projects: Entry<z.output<typeof projectSchema>>[];
@@ -108,6 +110,8 @@ export interface ClusterSnapshot {
   unscheduled: Pod[];
   /** What I hand out at the booth (#344). */
   booth: Booth;
+  /** The message in the bottle (#341). */
+  bottle: { title: string; text: string[]; signed: string };
   /** Roles on the map (cordoned eras included), newest first. */
   experience: SnapshotRole[];
   /** Degrees on the map (cordoned eras included), newest first. */
@@ -161,6 +165,7 @@ export function buildSnapshot(input: SnapshotInput): ClusterSnapshot {
     nodes,
     unscheduled: unscheduledPods(input.projects),
     booth: boothOf(input),
+    bottle: input.bottle,
     experience: sortByRecency(input.experience)
       .filter(({ data }) => onMap.has(data.node))
       .map(({ id, data }) => ({

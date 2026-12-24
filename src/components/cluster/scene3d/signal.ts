@@ -1,4 +1,4 @@
-import { Color, CylinderGeometry, Group, Mesh, type Fog, type PerspectiveCamera } from 'three';
+import { Color, CylinderGeometry, Group, Mesh, type Fog, type Material, type PerspectiveCamera } from 'three';
 
 import { MOUTH, smoothstep } from '@/lib/scene/bay';
 import { HELM_EYE } from '@/lib/scene/land-view';
@@ -9,7 +9,7 @@ import { createSignal, ENDINGS, flicker, stormOf, type SignalState } from '@/lib
 
 import { readPaint } from './bay-kit';
 import { haze } from './haze';
-import { $warning, CLEAR, SignalWarning } from './SignalWarning';
+import { CLEAR, SignalWarning, type Warning } from './SignalWarning';
 
 import type { BayPlan, BayScene } from './bay';
 import type { SceneObjects } from './build';
@@ -21,7 +21,7 @@ import type { OrbitControls } from 'three/addons/controls/OrbitControls.js';
  * `lib/scene/signal.ts` has the rules. What covers the picture reads `--storm`, `--dark`, and `--warm`.
  */
 
-export { SignalWarning };
+export { SignalWarning, type Warning };
 
 /** Where the way out ends for the ship: the first of these shares with nothing in it. */
 const HOME = [0.72, 0.66, 0.78, 0.6];
@@ -68,6 +68,8 @@ interface SignalScene {
   /** The helm is locked, or free again. */
   lock: (on: boolean) => void;
   wake: () => void;
+  /** What the cards say, whenever that changes. */
+  show: (warning: Warning) => void;
   random?: () => number;
 }
 
@@ -84,10 +86,10 @@ export interface LostSignal {
   /** The countdown runs. */
   losing: () => boolean;
   dispose: () => void;
-  /** For e2e, which has no time to sail out: puts the ship this far past the buoys, and says how the next one ends. */
+  /** For e2e, which has no time to sail: puts the ship somewhere or this far past the buoys, and picks the next ending. */
   test: {
     state: () => SignalState;
-    put: (past: number) => void;
+    put: (to: number | Vec3) => void;
     next: (ending: 'beam' | 'ride') => void;
   };
 }
@@ -103,6 +105,8 @@ export function raiseSignal(scene: SignalScene): LostSignal {
     whale: () => bay.life() !== undefined,
   });
 
+  const sunset = bay.sky.children.map((part) => (part as unknown as { material: Material }).material);
+  const full = sunset.map(({ opacity }) => opacity);
   const paint = readPaint(canvas, ['beam', 'lost-fog'] as const);
   const gray = new Color(paint['lost-fog']);
   const beams = new Group();
@@ -133,8 +137,15 @@ export function raiseSignal(scene: SignalScene): LostSignal {
   let time = 0;
   let storm = 0;
   let moved = false;
+  /** A test put the ship somewhere: locked for a frame, so the helm goes on from there. */
+  let placed = false;
   let shown: SignalState = signal.state();
   let hush: ReturnType<typeof setTimeout> | undefined;
+  let warning = CLEAR;
+  const tell = (next: Partial<Warning>) => {
+    warning = { ...warning, ...next };
+    scene.show(warning);
+  };
 
   const facing = ([x, , z]: Vec3): Pose => ({
     at: [x, 0, z],
@@ -181,9 +192,9 @@ export function raiseSignal(scene: SignalScene): LostSignal {
 
   const say = (note: string) => {
     clearTimeout(hush);
-    $warning.set({ ...$warning.get(), note });
+    tell({ note });
     hush = setTimeout(() => {
-      $warning.set({ ...$warning.get(), note: '' });
+      tell({ note: '' });
     }, SAID);
   };
   const shine = (off: number, power: number) => {
@@ -218,9 +229,7 @@ export function raiseSignal(scene: SignalScene): LostSignal {
       error: phase === 'lost' ? (state.time < 0.6 ? 0 : state.time < 1.1 ? 1 : state.time < 2.7 ? 2 : 3) : 0,
       dark: phase === 'lost' && state.time < DARK.gone,
     };
-    const now = $warning.get();
-    if (Object.entries(next).some(([key, value]) => now[key as keyof typeof next] !== value))
-      $warning.set({ ...now, ...next });
+    if (Object.entries(next).some(([key, value]) => warning[key as keyof typeof next] !== value)) tell(next);
     css('--left', phase === 'losing' ? state.left / 10 : 1);
     if (!ending) return;
     const still = ending === 'cut';
@@ -259,9 +268,10 @@ export function raiseSignal(scene: SignalScene): LostSignal {
   return {
     plan,
     skip,
-    locked: signal.locked,
+    locked: () => placed || signal.locked(),
     losing: () => signal.state().phase === 'losing',
     step: (now) => {
+      placed = false;
       const seconds = last === undefined ? 0 : (now - last) / 1000;
       last = now;
       const dt = Math.min(0.5, seconds);
@@ -288,8 +298,7 @@ export function raiseSignal(scene: SignalScene): LostSignal {
           bay.life()?.splash(x, z, 1.6);
           end(MESSAGES.ride);
         } else if (before.phase === 'beam' && !paused) {
-          const { note } = $warning.get();
-          end(note || MESSAGES.beam);
+          end(warning.note || MESSAGES.beam);
         } else {
           // Halfway through a ride there may be no room for the ship: it goes where the beam finds it.
           moved = false;
@@ -325,7 +334,9 @@ export function raiseSignal(scene: SignalScene): LostSignal {
         fog.color.copy(base.color).lerp(gray, storm);
         made = { near: fog.near, far: fog.far };
         sea.storm.value = storm;
-        bay.dim(1 - 0.96 * storm);
+        sunset.forEach((material, i) => {
+          material.opacity = (full[i] ?? 1) * (1 - 0.96 * storm);
+        });
         css('--storm', storm);
         if (storm === 0) base = undefined;
       }
@@ -344,7 +355,7 @@ export function raiseSignal(scene: SignalScene): LostSignal {
         fog.color.copy(base.color);
       }
       for (const name of ['--storm', '--dark', '--warm', '--left']) cover?.style.removeProperty(name);
-      $warning.set(CLEAR);
+      scene.show(CLEAR);
       beams.removeFromParent();
       for (const { cone, air } of cones) {
         cone.geometry.dispose();
@@ -353,12 +364,14 @@ export function raiseSignal(scene: SignalScene): LostSignal {
     },
     test: {
       state: () => ({ ...signal.state() }),
-      put: (past) => {
-        const far = plan.shore(MOUTH.at) * 0.84 + past;
-        const { at, heading } = facing(plan.at(MOUTH.at, far));
+      put: (to) => {
+        const { at, heading } = facing(
+          typeof to === 'number' ? plan.at(MOUTH.at, plan.shore(MOUTH.at) * 0.84 + to) : to,
+        );
         const pose = { at, heading: heading + Math.PI };
         put(pose);
         watch(pose);
+        placed = true;
         scene.wake();
       },
       next: (ending) => {
