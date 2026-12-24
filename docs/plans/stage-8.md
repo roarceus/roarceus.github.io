@@ -909,8 +909,8 @@ view draws 90,345, and the one from straight above 97,635 as it did before. One 
 the shadows are drawn again. In short windows
 the signpost's planks move closer, and on a sideways phone they stand in three columns, or they'd hang over the chips.
 
-**Limits:** the scene's file went to 190,000, the most agreed (measured 189,992), and the island's to 40,600 (measured 40,236) for the
-command and its state. The booth is 6,671 bytes and its cards 5,595, each a file of its own.
+**Limits:** the scene's file went to 190,000, the most agreed (measured 189,993), and the island's to 40,600 (measured 40,236) for the
+command and its state. The booth is 6,671 bytes and its cards 5,746, each a file of its own.
 
 **From the review:** the camera jumped to the counter, since its limit there held it from the first frame; `clear` under reduced motion
 left it by the lighthouse; the first visit after a deploy reloaded the page but didn't come back; a postcard could be sent twice by looking
@@ -919,6 +919,9 @@ be pressed twice; and a turned phone lost the focus. All have a test now.
 
 **From my look at the preview:** the booth faded when the view was only turned at home, so it now fades by zoom alone (from 130 out, gone
 at 145). My skin is a lot fairer (`#f4b48c`). The life ring hangs on a post: it floated in the mock too. A test finds anything loose.
+
+The menu drew a focus box after a click: the focus moves there by script, so the card now remembers whether a pointer or a key came last.
+The deck's posts ended level with its planks and flickered; a test looks for any two surfaces in the same place.
 
 **From the existing tests:** a click just as the booth arrived could open it from anywhere, since it had no place before its first frame,
 and the middle of the Service's ring inside a pod took no clicks. Turned around at home the harbor draws up to about 96,600 triangles

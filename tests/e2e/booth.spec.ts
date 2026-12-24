@@ -99,8 +99,11 @@ test.describe('my booth @dashboard', () => {
         await load(page, viewport);
         await booth(page, 'there');
         const berth = await page.evaluate(() => window.__scene3d?.ship?.());
-        await choose(page);
+        await page.keyboard.press('Tab');
+        await row(page).focus();
+        await page.keyboard.press('Enter');
         await expect(card(page)).toBeFocused();
+        await expect(card(page)).toHaveCSS('outline-style', 'solid');
         await booth(page, 'here');
         expect(await selected(page)).toBe('node:personal');
         expect(await page.evaluate(() => window.__scene3d?.ship?.())).not.toEqual(berth);
@@ -108,6 +111,36 @@ test.describe('my booth @dashboard', () => {
         await expect(page.getByRole('region', { name: 'Details' })).toBeHidden();
         await expectNoHorizontalOverflow(page);
       });
+
+    test('shows where the focus is to the keyboard, and draws no box for the mouse', async ({ page }) => {
+      const ring = () =>
+        page.evaluate(() => {
+          const at = document.activeElement;
+          return at ? [at.tagName, getComputedStyle(at).outlineStyle] : [];
+        });
+      await load(page, DESK);
+      await booth(page, 'there');
+      await type(page, 'kubectl describe node personal');
+      await expect.poll(() => selected(page)).toBe('node:personal');
+      await still(page);
+      const stall = await spotOf(page, 'service:sohan', 2);
+      await page.mouse.click(stall.x, stall.y);
+      await expect(card(page)).toBeFocused();
+      expect(await ring()).toEqual(['SECTION', 'none']);
+      await plank(page, 'Short resume').click();
+      await expect(card(page, 'Short resume')).toBeFocused();
+      expect(await ring()).toEqual(['SECTION', 'none']);
+      await button(page, 'Roll it up').click();
+      await expect(plank(page, 'Short resume')).toBeFocused();
+      expect(await ring()).toEqual(['BUTTON', 'none']);
+      // A key is pressed: from here on the ring shows.
+      await page.keyboard.press('Enter');
+      await expect(card(page, 'Short resume')).toBeFocused();
+      expect(await ring()).toEqual(['SECTION', 'solid']);
+      await button(page, 'Roll it up').press('Enter');
+      await expect(plank(page, 'Short resume')).toBeFocused();
+      expect(await ring()).toEqual(['BUTTON', 'solid']);
+    });
 
     test('opens from a click on the stall, and a click past it does nothing', async ({ page }) => {
       await load(page, DESK);

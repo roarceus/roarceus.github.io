@@ -417,6 +417,21 @@ export function BoothCard() {
   const ref = useRef<HTMLElement>(null);
   const beforeRef = useRef<BoothView>(undefined);
 
+  // The focus moves here by script, so the browser can't tell a mouse from a keyboard, and drew its ring for both.
+  useLayoutEffect(() => {
+    const card = ref.current;
+    if (!card) return;
+    const by = (pointer: boolean) => card.toggleAttribute('data-pointer', pointer);
+    by(!document.activeElement?.matches(':focus-visible'));
+    const listeners = new AbortController();
+    const options = { capture: true, signal: listeners.signal };
+    document.addEventListener('pointerdown', () => by(true), options);
+    document.addEventListener('keydown', () => by(false), options);
+    return () => {
+      listeners.abort();
+    };
+  }, []);
+
   useLayoutEffect(() => {
     const card = ref.current;
     if (!card || view === undefined) return;
@@ -446,7 +461,7 @@ export function BoothCard() {
       data-booth
       tabIndex={-1}
       aria-label={name}
-      className={`pointer-events-auto absolute z-dock desk:top-[calc(var(--header,7rem)+0.75rem)] desk:max-h-[calc(100%-var(--header,7rem)-var(--dock,0px)-4.75rem)] phone:inset-x-3 phone:bottom-3 phone:max-h-[calc(100%-5rem)] ${look} ${focusRing}`}
+      className={`pointer-events-auto absolute z-dock desk:top-[calc(var(--header,7rem)+0.75rem)] desk:max-h-[calc(100%-var(--header,7rem)-var(--dock,0px)-4.75rem)] phone:inset-x-3 phone:bottom-3 phone:max-h-[calc(100%-5rem)] ${look} ${focusRing} data-pointer:outline-none! data-pointer:[&_[data-plank]]:outline-none!`}
     >
       <Body {...snapshot.data} />
     </section>

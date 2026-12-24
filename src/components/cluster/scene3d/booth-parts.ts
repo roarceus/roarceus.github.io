@@ -220,7 +220,10 @@ export const deck = (): Painted[] => [
       [0.71, 0.16, 6.1],
     ),
   ),
-  ...[-4, 0, 4, 5.8].flatMap((x) => [-1.6, 3.6].map((z) => can('wood-dark', [x, -1, z], 0.16, 0.16, 2, 7))),
+  // They end inside the planks: level with them, their tops flickered through.
+  ...[-4, 0, 4, 5.8].flatMap((x) =>
+    [-1.6, 3.6].map((z) => can('wood-dark', [x, -1.04, z], 0.16, 0.16, 1.92, 7)),
+  ),
   ...[-4.1, -1.6, 1].map((x) => can('wood-dark', [x, 0.4, 3.6], 0.1, 0.12, 1, 7)),
   ...[-4.1, -1.6].map((x) => box('rope', [x + 1.25, 0.7, 3.6], [2.4, 0.06, 0.06])),
   can('wood-dark', [-4.1, 0.4, -1.6], 0.1, 0.12, 1, 7),

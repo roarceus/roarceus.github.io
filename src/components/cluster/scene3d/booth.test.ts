@@ -21,7 +21,7 @@ import { $booth } from '@/lib/state/booth';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 
 import { BOOTH_KEY, buildBooth } from './booth';
-import { BOOTH_COLORS, deck, lights, stand, type BoothPaint } from './booth-parts';
+import { BOOTH_COLORS, deck, ITEMS, lights, stand, type BoothPaint } from './booth-parts';
 import { buildScene } from './build';
 import { setLens } from './camera';
 import { TOKENS, type Palette } from './palette';
@@ -136,6 +136,35 @@ describe('the booth (#344)', () => {
     const held = new Set(boxes.slice(0, 1));
     for (const { box } of held) for (const other of boxes) if (box.intersectsBox(other.box)) held.add(other);
     expect(boxes.filter((part) => !held.has(part)).map(({ name }) => name)).toEqual([]);
+  });
+
+  it('has no two surfaces in the same place, which would flicker', () => {
+    // Boxes on all sides, and the ends of posts and cans; what's tilted meets nothing flat.
+    const parts = [...deck(), ...stand(), ...Object.values(ITEMS).flatMap((item) => item())]
+      .filter(({ geometry, turn = [0, 0, 0] }) => !turn.some(Boolean) && /Box|Cylinder/.test(geometry.type))
+      .map(({ geometry, color, at = [0, 0, 0] }) => {
+        geometry.computeBoundingBox();
+        const box = (geometry.boundingBox ?? new Box3()).clone().translate(new Vector3(...at));
+        return { color, box, round: geometry.type.startsWith('Cylinder'), name: `${color} at ${at.join()}` };
+      });
+    const flat = (['x', 'y', 'z'] as const).flatMap((axis) =>
+      (['min', 'max'] as const).flatMap((side) =>
+        parts.flatMap((a, i) =>
+          parts.slice(i + 1).flatMap((b) => {
+            // Nobody sees what's underneath, and the same color can't flicker.
+            if (a.color === b.color || (axis === 'y' && side === 'min')) return [];
+            if (axis !== 'y' && (a.round || b.round)) return [];
+            if (Math.abs(a.box[side][axis] - b.box[side][axis]) > 0.004) return [];
+            const shared = a.box.clone().intersect(b.box);
+            const over = (['x', 'y', 'z'] as const).filter((other) => other !== axis);
+            return over.every((other) => shared.max[other] - shared.min[other] > 0.01)
+              ? [`${a.name} and ${b.name}, ${side} ${axis}`]
+              : [];
+          }),
+        ),
+      ),
+    );
+    expect(flat).toEqual([]);
   });
 
   it.each([false, true])('picks each thing on its counter, and me, phone: %s', (phone) => {
