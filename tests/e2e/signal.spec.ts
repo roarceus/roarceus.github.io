@@ -323,6 +323,47 @@ test.describe('the message in the bottle @dashboard', () => {
     });
 
   for (const [name, viewport] of sizes)
+    test(`leaves the ship beside it while a visitor writes back (${name})`, async ({ page }) => {
+      await load(page, viewport);
+      await takeHelm(page);
+      const near = await page.evaluate(() => {
+        const [x = NaN, y = NaN, z = NaN] = window.__scene3d?.bay?.()?.finds.bottle.near ?? [];
+        window.__scene3d?.signal?.()?.put([x, y, z]);
+        return [x, z] as const;
+      });
+      const away = () =>
+        page.evaluate(([x, z]) => {
+          const at = window.__scene3d?.ship?.() ?? [NaN, 0, NaN];
+          return Math.hypot(at[0] - x, at[2] - z);
+        }, near);
+      const form = page.locator('form', { has: page.getByRole('button', { name: 'kubectl apply' }) });
+      const writeBack = async () => {
+        await note(page).getByRole('button', { name: 'Write back' }).click();
+        await expect(form).toBeVisible();
+        await still(page);
+        expect(await away()).toBeLessThan(10);
+      };
+      await page.getByRole('button', { name: 'Read the message in the bottle' }).click();
+      await writeBack();
+      // Still at the helm, to sail on once it's written.
+      expect(await steering(page)).toBe(true);
+      await page
+        .locator('[data-details]')
+        .getByRole('button', { name: /^(Hide|Close)$/ })
+        .click();
+      await helm(page).click();
+      await expect(helm(page)).toHaveText('Take the helm');
+      await row(page).focus();
+      await page.keyboard.press('Enter');
+      await writeBack();
+      // A list selects nothing either.
+      await page.getByRole('link', { name: 'Experience', exact: true }).click();
+      await expect(form).toHaveCount(0);
+      await still(page);
+      expect(await away()).toBeLessThan(10);
+    });
+
+  for (const [name, viewport] of sizes)
     test(`is read beside it at the helm, by button, key, and click (${name})`, async ({ page }) => {
       await load(page, viewport);
       await takeHelm(page);

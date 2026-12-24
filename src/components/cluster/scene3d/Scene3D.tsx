@@ -1163,9 +1163,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const stopFollow = $selection.listen((value) => {
         // A command during the arrival: its glide starts from home, not from the container.
         land();
-        // A command that selects nothing leaves the helm, the ship, and the camera to the visitor.
+        // A command that selects nothing with a place, the contact form too, leaves the helm, the ship, and the camera to
+        // the visitor.
+        if ((helm || adrift) && (!value || value.kind === 'contact')) return;
         if (value) leaveHelm();
-        else if (helm) return;
         follow(value);
         steer();
       });
