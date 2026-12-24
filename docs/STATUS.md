@@ -27,7 +27,7 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 
 ## Open questions
 
-For the booth (Task 10e in the [plan](plans/stage-8.md)): the hello is chosen, the notice board is a draft I haven't approved. A chore of mine: global `~/.npmrc` uses `http://`.
+For the booth (Task 10e in the [plan](plans/stage-8.md)): my hello and notice board are final. A chore of mine: global `~/.npmrc` uses `http://`.
 
 ## Where things live
 

@@ -870,13 +870,13 @@ Firefox has no WebGL2 and skips every 3D test, so check 3D changes in Firefox by
 
 **The hello (chosen 2026-12-23):** "Hi, I'm Sohan! You made it to my island. Take a postcard or my resume, or just look around."
 
-**The notice board (a draft, not approved yet):**
+**The notice board (approved 2026-12-23):**
 
 - Looking for: my next role in DevOps, cloud, or full stack (shown while the profile's `openToWork` is on)
 - Studying for: the CKAD. I have my CKA. (from `certifications.yaml`)
 - Building: this harbor, one island at a time
 - Based in: the San Francisco Bay Area (from the profile)
-- Off the clock: watching F1 and playing video games (my own words, 2026-12-23)
+- Off the clock: watching F1 and playing video games
 
 **Files:** create `scene3d/booth.ts` and `scene3d/BoothCard.tsx` (lazy chunks), `src/content/booth.yaml` with its schema,
 `src/lib/content/route.ts` (the short resume's stops), and tests; modify `Scene3D.tsx`, `pick.ts`, `ObjectList.tsx`,
