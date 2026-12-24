@@ -464,6 +464,8 @@ export function buildLandmarks(
       own,
     );
     mesh.castShadow = mesh.receiveShadow = shadows && own === solid;
+    // A click never goes through it to what's behind (`pick.ts`).
+    mesh.userData.solid = true;
     to.add(mesh);
     return mesh;
   };
@@ -555,6 +557,11 @@ export async function raiseLandmarks({
   shadows: boolean;
 }): Promise<Landmarks> {
   const built = buildLandmarks(layout, nodes, objects, readPaint(canvas, LANDMARK_COLORS), shadows);
-  await Promise.all(built.parts.map((part) => renderer.compileAsync(part, camera, objects.scene)));
+  try {
+    await Promise.all(built.parts.map((part) => renderer.compileAsync(part, camera, objects.scene)));
+  } catch (error) {
+    built.dispose();
+    throw error;
+  }
   return built;
 }

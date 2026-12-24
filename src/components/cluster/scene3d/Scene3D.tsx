@@ -30,7 +30,7 @@ import {
   type Route,
 } from '@/lib/scene/packets';
 import { ROOM_VIEW } from '@/lib/scene/room';
-import { portOf } from '@/lib/scene/sail';
+import { nodeOf, portOf } from '@/lib/scene/sail';
 import { $arrival, arrivalEvent, endArrival } from '@/lib/state/arrival';
 import { $game, $gameRoute, $liveSnapshot } from '@/lib/state/game';
 import { $motionPaused, $reducedMotion } from '@/lib/state/motion';
@@ -847,8 +847,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         const island =
           value.kind === 'node'
             ? value.name
-            : (shown.pods.find(({ slug }) => value.kind === 'pod' && slug === value.name)?.node ??
-              layout.markers.find(({ kind, id }) => kind === value.kind && id === value.name)?.node);
+            : value.kind === 'pod'
+              ? nodeOf(shown.pods, value.name)
+              : layout.markers.find(({ kind, id }) => kind === value.kind && id === value.name)?.node;
         const spot = layout.nodes.find(({ name }) => name === island);
         const onLighthouse =
           value.name === 'control-plane' ||
@@ -1110,11 +1111,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         const slug = inside;
         inside = undefined;
         Object.assign(controls, cameraLimits());
-        reach();
         if (!room || slug === undefined) return;
         objects.scene.remove(room.group);
         room.dispose();
         room = undefined;
+        reach();
         objects.inside(false);
         shadowsDue = true;
         pickKeys = clusterKeys;
@@ -1458,6 +1459,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           delete hook.ship;
           delete hook.steering;
           delete hook.bay;
+          delete hook.landmarks;
           delete hook.heading;
           delete hook.mooring;
           delete hook.frames;

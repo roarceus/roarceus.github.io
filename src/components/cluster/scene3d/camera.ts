@@ -126,6 +126,8 @@ export function shiftView(
 export const farthest = (polar: number): number =>
   Math.min(OUT.most, OUT.across / Math.max(0.1, Math.sin(polar)));
 
+const EYE = new PerspectiveCamera();
+const SEEN = new Vector3();
 /**
  * How far the picture slides, in pixels, so that from far out the whole harbor is in the middle of what the header and
  * the cards leave free: the past islands are far on one side of the lighthouse, which the camera turns around (#343).
@@ -138,23 +140,22 @@ export function overviewSlide(
 ): { x: number; y: number } {
   const share = Math.min(1, (distance - OVERVIEW.from) / (OVERVIEW.to - OVERVIEW.from));
   if (share <= 0) return { x: 0, y: 0 };
-  const eye = new PerspectiveCamera(camera.fov, box.width / box.height, camera.near, camera.far);
-  eye.position.copy(camera.position);
-  eye.quaternion.copy(camera.quaternion);
-  eye.updateMatrixWorld();
-  const seen = new Vector3();
+  // The same view without its slide, on each move of the camera: always the same two objects.
+  Object.assign(EYE, { fov: camera.fov, aspect: box.width / box.height, near: camera.near, far: camera.far });
+  EYE.updateProjectionMatrix();
+  EYE.position.copy(camera.position);
+  EYE.quaternion.copy(camera.quaternion);
+  EYE.updateMatrixWorld();
   let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
   for (const { position, radius } of islands)
     for (let i = 0; i < 8; i++) {
       const angle = (i * Math.PI) / 4;
-      seen
-        .set(
-          position[0] + Math.sin(angle) * lineOut(radius),
-          0,
-          position[2] + Math.cos(angle) * lineOut(radius),
-        )
-        .project(eye);
-      const [x, y] = [(seen.x * box.width) / 2, (-seen.y * box.height) / 2];
+      SEEN.set(
+        position[0] + Math.sin(angle) * lineOut(radius),
+        0,
+        position[2] + Math.cos(angle) * lineOut(radius),
+      ).project(EYE);
+      const [x, y] = [(SEEN.x * box.width) / 2, (-SEEN.y * box.height) / 2];
       [left, right, top, bottom] = [
         Math.min(left, x),
         Math.max(right, x),

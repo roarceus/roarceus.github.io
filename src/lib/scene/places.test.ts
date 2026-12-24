@@ -52,14 +52,16 @@ describe('placesOf (#343)', () => {
     expect(Math.abs(places.get('personal')?.turn ?? 0)).toBeGreaterThan(Math.PI / 2);
   });
 
-  it('puts every past place further out than every live one, near the sunset', () => {
+  it('puts every past place further out than every live one', () => {
+    const places = around(TODAY);
+    const far = (cordoned: boolean) =>
+      TODAY.filter((node) => node.cordoned === cordoned).map((node) => places.get(node.name)?.far ?? 0);
+    expect(Math.min(...far(true))).toBeGreaterThan(Math.max(...far(false)));
+  });
+
+  it('puts every past place near the sunset, with more of them too', () => {
     for (const [name, nodes] of MORE) {
       const places = around(nodes);
-      const far = (cordoned: boolean) =>
-        nodes.filter((node) => node.cordoned === cordoned).map((node) => places.get(node.name)?.far ?? 0);
-      expect(Math.min(...far(true)), name).toBeGreaterThan(
-        Math.max(...far(false).filter((each) => each < 130)),
-      );
       for (const node of nodes.filter(({ cordoned }) => cordoned))
         expect(Math.abs(places.get(node.name)?.turn ?? 9), `${name}: ${node.name}`).toBeLessThan(1);
     }

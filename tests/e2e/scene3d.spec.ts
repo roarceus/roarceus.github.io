@@ -2887,9 +2887,14 @@ test.describe('3D scene loader @dashboard', () => {
       await inTheBay(page);
       await still(page);
       const frames = () => page.evaluate(() => window.__scene3d?.frames?.().drawn ?? 0);
-      const before = await frames();
-      await page.waitForTimeout(600);
-      expect(await frames()).toBe(before);
+      // What just loaded shows at once, and the frames that draw it and the tags come right after (#343).
+      const rests = async () => {
+        const before = await frames();
+        await page.waitForTimeout(600);
+        return (await frames()) === before;
+      };
+      await expect.poll(rests, { timeout: 10_000 }).toBe(true);
+      expect(await rests(), 'and it stays at rest').toBe(true);
     });
 
     test('is there again in the other arrangement, once the window turns', async ({ page }) => {

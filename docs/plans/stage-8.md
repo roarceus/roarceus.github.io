@@ -839,7 +839,7 @@ the budgets and `check-budgets.mjs`, SPEC §7, `docs/content-guide.md`.
       at, focused, or selected (it or the island), at desk and phone sizes. A container has its place's angle at the end of a lift, and its barge's at the start.
 - [x] **Step 6: draw it** as the mock: the islands and yards in the scene, the landmarks and group lines after the first picture.
       A failed chunk leaves plain islands. Raw colors become `--scene-*` tokens.
-- [ ] **Step 7:** 3D e2e, contrast from screenshots, frame times against `main`, budgets, SPEC, `pnpm check`, the PR.
+- [x] **Step 7:** 3D e2e, contrast from screenshots, frame times against `main`, budgets, SPEC, `pnpm check`, the PR.
 
 **Learned from the mock:** a crane and its barge must be on the same side of an island. At radius 12 a past island's dock
 touched it, and 11 is right. The fog has to thin out with the camera's height, or the view from above is gray. The ship's
@@ -850,6 +850,11 @@ its place.
 today's. The raft moved with the islands. Trips are longer, so the ship takes longer for them (never over 5.5 units a frame), and at
 the helm it turns a little slower. The view from above goes out to 520 and slides, so the past islands and their lines are under the
 header no more.
+
+**From the review and the tests:** a click went through a landmark to what was behind it, even to the ship, which took the helm.
+Now nothing shows through one, and past an island's crane or trees a click finds only what stands on that island. A link to an
+island left the camera at home on a desk. With three more jobs at once, trips would brush the lighthouse's rock and a barge, so
+check the trips again when that day comes; with one more of any kind they're clear.
 
 #### Task 10e: The booth (#344)
 

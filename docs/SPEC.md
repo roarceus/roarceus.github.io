@@ -350,14 +350,14 @@ view in the panel, and a real command.
   `cluster: false`: they appear as gray, cordoned islands at the edge (`Ready,SchedulingDisabled`), ringed by buoys
   and with no crane or pier, with their projects on them. A built-in `personal` node (`role=personal`) holds side projects.
 - **Where the islands are (#343):** around the lighthouse, on every side. The direction is the kind of work (work, education and
-  teaching, personal), and the distance is the age: the newest are closest and the past ones furthest out, at the sunset. The
+  teaching, personal), and the distance is the age: the past ones are furthest out, at the sunset. The
   home view is low, from behind the lighthouse island. From high above, a dashed line and a tag such as `role=work  3 nodes` go around each kind.
 - **What each island was (#343):** a landmark behind its yard, picked by the entry's `landmark`: a campus, a control tower with
   a gate, an imaging lab, a workshop (`personal`), an old college, or a shed; the harbor office for an entry that picks none.
   At most one small thing moves on an island, and none with reduced or paused motion. They load after the first picture, and
   without them the islands are plain. Not on the flat map.
-- **Names (#343):** certificates always show theirs. A part of the control plane shows its name only while it, or its
-  island, is pointed at, focused, or selected.
+- **Names (#343):** certificates always show theirs. A part of the control plane shows its name only while it is
+  pointed at, focused, or selected, or its island is selected.
 - **Kubelets** = the hut beside each island's pier. Its light blinks when the kubelet reports to the apiserver; a
   cordoned island only has a dim light on a post.
 - **`kubectl`** = the visitor's orange ship (#310), a small feeder ship with its name on the stern, a bridge, two

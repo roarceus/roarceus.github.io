@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-import { Box3, Color, Mesh, PerspectiveCamera, Raycaster, Vector3, type Object3D } from 'three';
+import { Box3, Color, Mesh, PerspectiveCamera, Raycaster, Vector2, Vector3, type Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { LANDMARKS, type Landmark } from '@/lib/content/landmarks';
@@ -8,9 +8,10 @@ import { sceneLayout } from '@/lib/scene/layout';
 import { SNAPSHOT } from '@/lib/scene/test-harbor';
 
 import { buildScene } from './build';
+import { focusView, islandAngle, setLens } from './camera';
 import { buildLandmarks, LANDMARK_COLORS, type LandmarkPaint } from './landmarks';
 import { TOKENS, type Palette } from './palette';
-import { pickable, targetBox } from './pick';
+import { createPicker, homesOf, pickable, reachable, targetBox } from './pick';
 
 const css = readFileSync('src/styles/tokens.css', 'utf8');
 const paint = Object.fromEntries(
@@ -160,4 +161,69 @@ describe('the landmarks (#343)', () => {
     landmarks.dispose();
     expect(count()).toBe(before);
   });
+});
+
+describe('picking around the landmarks (#343)', () => {
+  const harbor = setup();
+  harbor.landmarks.show();
+
+  /** From its front, as a selection shows it with the ship at its pier, and turned to its side and its back. */
+  it.each(SNAPSHOT.nodes.map(({ name }) => name))(
+    'picks what is drawn first, or what stands on the same island: %s',
+    (name) => {
+      const { layout, objects } = harbor;
+      const node = layout.nodes.find((each) => each.name === name);
+      const island = objects.nodes.get(name);
+      if (!node || !island) throw new Error('missing');
+      objects.ship.go(name, true);
+      objects.scene.updateMatrixWorld(true);
+      const [keys, small, homes] = [pickable(objects), reachable(objects), homesOf(objects)];
+      const camera = new PerspectiveCamera();
+      const page = { left: 0, top: 0, width: 1280, height: 800 };
+      const pick = createPicker(
+        camera,
+        () => keys,
+        () => small,
+        () => homes,
+      );
+      const angle = islandAngle(layout.controlPlane.position, node.position);
+      const view = focusView(angle.position, angle.target, new Vector3(...node.position), 'node', 'wide', 1);
+      const caster = new Raycaster();
+      const keyOf = (object: Object3D | null): string | undefined =>
+        object ? (keys.get(object) ?? keyOf(object.parent)) : undefined;
+      const own = new Set([
+        `node:${name}`,
+        ...layout.pods.filter((pod) => pod.node === name).map(({ slug }) => `pod:${slug}`),
+        ...layout.markers.filter((marker) => marker.node === name).map(({ kind, id }) => `${kind}:${id}`),
+      ]);
+      const wrong = new Set<string>();
+      let looked = 0;
+      for (const turn of [0, 1.6, Math.PI, -1.6]) {
+        setLens(camera, page.width / page.height);
+        camera.position
+          .copy(view.position)
+          .sub(view.target)
+          .applyAxisAngle(new Vector3(0, 1, 0), turn)
+          .add(view.target);
+        camera.lookAt(view.target);
+        camera.updateMatrixWorld();
+        for (let x = 240; x <= 1040; x += 32)
+          for (let y = 100; y <= 700; y += 32) {
+            caster.setFromCamera(new Vector2((x / page.width) * 2 - 1, 1 - (y / page.height) * 2), camera);
+            const first = caster
+              .intersectObjects([...keys.keys()], true)
+              .find(({ object }) => object instanceof Mesh && object.visible);
+            if (keyOf(first?.object ?? null) !== `node:${name}`) continue;
+            looked++;
+            const got = pick(x, y, page) ?? 'nothing';
+            if (!own.has(got)) wrong.add(`${got}, turned ${turn.toFixed(1)}`);
+            // Nothing shows through a building, not even the containers behind it.
+            if (first?.object.userData.solid === true && got.startsWith('pod:'))
+              wrong.add(`${got} through it`);
+          }
+      }
+      expect(looked).toBeGreaterThan(80);
+      expect([...wrong]).toEqual([]);
+    },
+  );
 });

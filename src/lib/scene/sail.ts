@@ -138,20 +138,21 @@ function along(path: readonly Vec3[], far: number): { at: Vec3; heading: number 
   return { at: mix(a, b, share), heading: heading + next * Math.abs(share - 0.5) };
 }
 
+/** The island a pod is on. A replica that waits on a barge has none yet: it's by its pod's. */
+export function nodeOf(pods: SceneLayout['pods'], name: string | undefined): string | undefined {
+  const pod = pods.find(({ slug }) => slug === name);
+  return pod?.node ?? pods.find(({ slug }) => slug === pod?.cloneOf)?.node;
+}
+
 /** The island the ship belongs at: the pod's you're inside, else the selection's. Undefined is its berth. */
 export function portOf(
   { nodes, pods, markers }: Pick<SceneLayout, 'nodes' | 'pods' | 'markers'>,
   selection: Pick<Selection, 'kind' | 'name'> | undefined,
   inside?: string,
 ): string | undefined {
-  const podNode = (name: string | undefined) => {
-    const pod = pods.find(({ slug }) => slug === name);
-    // A replica on a barge has no node yet: it's by its pod's.
-    return pod?.node ?? pods.find(({ slug }) => slug === pod?.cloneOf)?.node;
-  };
-  if (inside !== undefined) return podNode(inside);
+  if (inside !== undefined) return nodeOf(pods, inside);
   const { kind, name } = selection ?? {};
-  if (kind === 'pod') return podNode(name);
+  if (kind === 'pod') return nodeOf(pods, name);
   if (kind === 'achievement') return markers.find(({ id }) => id === name)?.node;
   return kind === 'node' ? nodes.find((node) => node.name === name)?.name : undefined;
 }

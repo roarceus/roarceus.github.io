@@ -79,11 +79,11 @@ interface PointerLike {
   detail?: number;
 }
 
-/** The key of the pickable root `object` is part of. */
-function keyOf(keys: ReadonlyMap<Object3D, string>, object: Object3D): string | undefined {
+/** The pickable root `object` is part of, with its key. */
+function rootOf(keys: ReadonlyMap<Object3D, string>, object: Object3D) {
   for (let at: Object3D | null = object; at; at = at.parent) {
     const key = keys.get(at);
-    if (key !== undefined) return key;
+    if (key !== undefined) return { root: at, key };
   }
   return undefined;
 }
@@ -233,25 +233,34 @@ export function createPicker(
       .intersectObjects(cached.roots, true)
       .filter(({ object }) => object instanceof Mesh)
       .flatMap(({ object }) => {
-        const key = keyOf(keys, object);
+        const hit = rootOf(keys, object);
         // A pod the crane took away is still in the scene, hidden, until it's back (#308).
-        return key === undefined || (key.startsWith('pod:') && !object.visible) ? [] : key;
+        return !hit || (hit.key.startsWith('pod:') && !object.visible)
+          ? []
+          : { ...hit, solid: object.userData.solid === true };
       });
-    // An island's crane, trees, and hut are thin: what shows behind them is what the visitor meant (#307).
-    const drawn = hits.find((key) => !key.startsWith('node:'));
-    const front = hits[0];
-    const ground =
-      front === undefined
-        ? undefined
-        : front.startsWith('node:')
-          ? cached.roots.find((root) => keys.get(root) === front)
-          : homes().get(front);
+    const [first] = hits;
+    const front = first?.key;
+    const onIsland = front?.startsWith('node:') === true;
+    const ground = onIsland ? first?.root : front === undefined ? undefined : homes().get(front);
+    // An island's crane, trees, and hut are thin: what shows behind them is what the visitor meant (#307), when it
+    // stands on that island. Nothing shows through its landmark (#343).
+    const wall = hits.findIndex(({ solid }) => solid);
+    const drawn = onIsland
+      ? hits
+          .slice(0, wall < 0 ? undefined : wall)
+          .find(
+            ({ root, key }) => key !== 'ship' && !key.startsWith('node:') && ground && standsOn(root, ground),
+          )?.key
+      : front;
     const flag = drawn?.startsWith('pod:') ? undefined : nearest(x, y, box.width, box.height, ground, true);
     const found = flag ?? drawn ?? nearest(x, y, box.width, box.height, ground) ?? front;
     // A small island takes the taps on what stands on it.
     const home = found === undefined ? undefined : homes().get(found);
     const island = home && onScreen(home, camera, box.width, box.height);
-    return home && island && island.right - island.left < ISLAND_FIRST ? (keyOf(keys, home) ?? found) : found;
+    return home && island && island.right - island.left < ISLAND_FIRST
+      ? (rootOf(keys, home)?.key ?? found)
+      : found;
   };
 }
 
