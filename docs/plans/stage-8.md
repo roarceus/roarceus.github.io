@@ -862,7 +862,21 @@ Now nothing shows through one, and past an island's crane or trees a click finds
 island left the camera at home on a desk. With three more jobs at once, trips would brush the lighthouse's rock and a barge, so
 check the trips again when that day comes; with one more of any kind they're clear.
 
+**Found on the preview:** a page left open across a deploy got stuck against the container when it stepped
+inside a pod, since the deploy removed the room's file. It now reloads once and steps inside (#346, `lib/state/reload.ts`). CI's
+Firefox has no WebGL2 and skips every 3D test, so check 3D changes in Firefox by hand (`tests/e2e/CLAUDE.md` says how).
+
 #### Task 10e: The booth (#344)
+
+**The hello (chosen 2026-12-23):** "Hi, I'm Sohan! You made it to my island. Take a postcard or my resume, or just look around."
+
+**The notice board (approved 2026-12-23):**
+
+- Looking for: my next role in DevOps, cloud, or full stack (shown while the profile's `openToWork` is on)
+- Studying for: the CKAD. I have my CKA. (from `certifications.yaml`)
+- Building: this harbor, one island at a time
+- Based in: the San Francisco Bay Area (from the profile)
+- Off the clock: watching F1 and playing video games
 
 **Files:** create `scene3d/booth.ts` and `scene3d/BoothCard.tsx` (lazy chunks), `src/content/booth.yaml` with its schema,
 `src/lib/content/route.ts` (the short resume's stops), and tests; modify `Scene3D.tsx`, `pick.ts`, `ObjectList.tsx`,
@@ -875,18 +889,46 @@ check the trips again when that day comes; with one more of any kind they're cle
 - `$booth: 'hello' | 'postcard' | 'resume' | 'now' | undefined`. **Everything that moves the camera clears it,** in one place.
 - `useContact()` holds the sending that `ContactManifest` has now, for both forms.
 
-- [ ] **Step 1: failing tests for the content:** the schema, and the stops from fixtures.
-- [ ] **Step 2: the contact code** moves into `useContact()`. Today's form and its tests pass unchanged.
-- [ ] **Step 3: failing component tests:** each card, the postcard sent, invalid, offline, and refused, focus in and back.
-- [ ] **Step 4: failing e2e for the ways in and out:** the stall, the list, the command; `Leave the booth`, the helm (whose
+- [x] **Step 1: failing tests for the content:** the schema, and the stops from fixtures.
+- [x] **Step 2: the contact code** moves into `useContact()`. Today's form and its tests pass unchanged.
+- [x] **Step 3: failing component tests:** each card, the postcard sent, invalid, offline, and refused, focus in and back.
+- [x] **Step 4: failing e2e for the ways in and out:** the stall, the list, the command; `Leave the booth`, the helm (whose
       camera backs out to its own distance), stepping inside, a command, Esc, a turned phone.
-- [ ] **Step 5: draw it** as the mock, with my words in place of the placeholders. Every plank and button names its harbor
+- [x] **Step 5: draw it** as the mock, with my words in place of the placeholders. Every plank and button names its harbor
       cursor (`cursors.test.ts`).
-- [ ] **Step 6:** axe on every card at desk and phone sizes, budgets, SPEC, `pnpm check`, the PR.
+- [x] **Step 6:** axe on every card at desk and phone sizes, budgets, SPEC, `pnpm check`, the PR.
 
 **Learned from the mock:** the helm's camera only ever comes closer, so from the booth it must be told to back out. `newTab`
 takes the address: spread without a call it does nothing, and TypeScript doesn't say so. The awning's shadow makes a face
 far too dark, so I'm lit by a share of my own colors, not by one more light. An open terminal covers a tall card, so it folds.
+
+**Changed while building:** the deck stands about 2.2 further out than in the mock, where it cut into the bigger island's quay. It's
+solid for a ship steered by hand. The booth fades by how far the view is zoomed out, not by its height: all the way out at the
+usual tilt the camera is only 57 high, and the booth took the scene 25 triangles over its limit. With it gone from there, that
+view draws 90,345, and the one from straight above 97,635 as it did before. One frame draws more as the booth comes or goes, since
+the shadows are drawn again. In short windows
+the signpost's planks move closer, and on a sideways phone they stand in three columns, or they'd hang over the chips.
+
+**Limits:** the scene's file went to 190,000, the most agreed (measured 189,993), and the island's to 40,600 (measured 40,236) for the
+command and its state. The booth is 6,671 bytes and its cards 5,746, each a file of its own.
+
+**From the review:** the camera jumped to the counter, since its limit there held it from the first frame; `clear` under reduced motion
+left it by the lighthouse; the first visit after a deploy reloaded the page but didn't come back; a postcard could be sent twice by looking
+away while it was on its way; the `Say hi!` bubble took no clicks; hidden things on the counter did; with a skill filter on, Esc had to
+be pressed twice; and a turned phone lost the focus. All have a test now.
+
+**From my look at the preview:** the booth faded when the view was only turned at home, so it now fades by zoom alone (from 130 out, gone
+at 145). My skin is a lot fairer (`#f4b48c`). The life ring hangs on a post: it floated in the mock too. A test finds anything loose.
+
+The menu drew a focus box after a click: the focus moves there by script, so the card now remembers whether a pointer or a key came last.
+The deck's posts ended level with its planks and flickered; a test looks for any two surfaces in the same place.
+
+**From the existing tests:** a click just as the booth arrived could open it from anywhere, since it had no place before its first frame,
+and the middle of the Service's ring inside a pod took no clicks. Turned around at home the harbor draws up to about 96,600 triangles
+without the booth and 105,100 with it: the limits have only ever been measured from the first view.
+
+**Seen on a phone:** with `personal` selected at 390px wide, the stall is just past the left edge, as the pier and the ship are, since the
+camera frames the island. The object list and the command go there, and one drag to the right brings the stall into view.
 
 #### Task 10b: The animals (#340)
 

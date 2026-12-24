@@ -19,6 +19,12 @@ export const LOAD_MS = 15_000;
 export const FRAMED = { timeout: 30_000 };
 
 /**
+ * `expect` with that room for every wait, for the page beside the scene too: React shows a card only between two frames,
+ * and a slow runner took 2 s for each, so a card that was ready at once came after more than 5 s (#344).
+ */
+export const patient = expect.configure(FRAMED);
+
+/**
  * Waits for a step that takes a number of drawn frames, not seconds: `room` to be the pod we're inside, or, with
  * none, nothing to move or hang from a crane. It gives up after `ms`, or `frames` where those take longer: a slow CI
  * runner draws three a second (#308, #335).
@@ -51,6 +57,10 @@ export async function drawnUntil(
 
 /** Waits until nothing moves but the sea and the gulls. A trip takes up to 30 frames, a drag's end 100. */
 export const still = (page: Page) => drawnUntil(page, 'coming to rest', { ms: 10_000, frames: 150 });
+
+/** Waits until the scene is inside `slug`: from a page that just drew that takes 13 to 22 frames on any computer. */
+export const inRoom = (page: Page, slug: string) =>
+  drawnUntil(page, `stepping into ${slug}`, { ms: 5000, frames: 40, room: slug });
 
 /**
  * Opens as for a visitor who already saw the arrival in this session. For a test that installs the clock before the

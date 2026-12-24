@@ -1,8 +1,9 @@
-import { Box3, BufferGeometry, Color, Material, Raycaster, Vector3 } from 'three';
+import { Box3, BufferGeometry, Color, Material, PerspectiveCamera, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import type { PodPhase } from '@/lib/content/cluster';
 
+import { createPicker } from './pick';
 import { buildRoom, type Room, type RoomPalette } from './room';
 
 import type { BufferAttribute, MeshStandardMaterial, Object3D, Mesh } from 'three';
@@ -49,6 +50,20 @@ const paintsOf = (object: Object3D | undefined) => {
 const byKey = (keys: Map<Object3D, string>) => new Map([...keys].map(([object, key]) => [key, object]));
 
 describe('buildRoom', () => {
+  it('picks the Service by the middle of its ring, where nothing is drawn (#266)', () => {
+    const room = buildRoom('asktrace', 'Running', palette, false);
+    const ring = byKey(room.keys).get('room:service');
+    if (!ring) throw new Error('no ring');
+    ring.updateWorldMatrix(true, true);
+    const middle = ring.getWorldPosition(new Vector3());
+    const camera = new PerspectiveCamera(45, 1);
+    camera.position.copy(ring.localToWorld(new Vector3(0, 0, 4)));
+    camera.lookAt(middle);
+    camera.updateMatrixWorld();
+    const box = { left: 0, top: 0, width: 400, height: 400 };
+    expect(createPicker(camera, () => room.keys)(200, 200, box)).toBe('room:service');
+  });
+
   it('makes the container and four resources pickable, keyed room:<part>, at their spots', () => {
     const room = buildRoom('asktrace', 'Running', palette, false);
     const roots = byKey(room.keys);

@@ -1,15 +1,15 @@
 import { useStore } from '@nanostores/react';
-import { useId, useRef, useState, type SubmitEvent } from 'react';
+import { useId } from 'react';
 
 import { button, focusRing, inputBorder } from '@/components/ui/recipes';
-import { site } from '@/config/site';
 import type { Line } from '@/lib/commands/types';
 import { CONTACT_NOTICE } from '@/lib/contact/notice';
-import { contactPayload, sendContact, toSubmitResult, type SubmitResult } from '@/lib/contact/submit';
-import { validateContact, type ContactField, type ContactMessage } from '@/lib/contact/validate';
-import { printToTerminal } from '@/lib/state/run';
+import type { SubmitResult } from '@/lib/contact/submit';
+import type { ContactField } from '@/lib/contact/validate';
 import { $terminal } from '@/lib/state/terminal';
 import { newTab, url } from '@/lib/utils/url';
+
+import { CONTACT_FIELDS, useContact } from './useContact';
 
 /**
  * The contact manifest (`kubectl apply -f contact.yaml`, ADR 0005, inventory §3): the concept's YAML form.
@@ -23,8 +23,6 @@ interface Props {
 }
 
 const INPUT = 'kubectl apply -f contact.yaml';
-const FIELDS: ContactField[] = ['name', 'email', 'message'];
-const EMPTY: ContactMessage = { name: '', email: '', message: '' };
 const AUTOCOMPLETE: Record<ContactField, string> = { name: 'name', email: 'email', message: 'off' };
 const PLACEHOLDER: Record<ContactField, string> = {
   name: 'Ada Lovelace',
@@ -108,50 +106,13 @@ function Printed({ id, sending }: { id: string; sending: boolean }) {
 }
 
 export function ContactManifest({ email }: Props) {
-  const [values, setValues] = useState<ContactMessage>(EMPTY);
-  const [invalid, setInvalid] = useState<ContactField | undefined>(undefined);
-  const [sending, setSending] = useState(false);
+  const { invalid, sending, onSubmit, botcheckRef, control } = useContact({
+    input: INPUT,
+    invalidLines: errorLines,
+    resultLines: (result) => resultLines(result, email),
+  });
   const formId = useId();
   const printedId = `${formId}-printed`;
-  const botcheckRef = useRef<HTMLInputElement>(null);
-  const controlsRef = useRef<Partial<Record<ContactField, HTMLInputElement | HTMLTextAreaElement | null>>>(
-    {},
-  );
-
-  const finish = (result: SubmitResult) => {
-    const sent = result === 'sent';
-    if (sent) setValues(EMPTY);
-    printToTerminal(INPUT, resultLines(result, email), { apply: sent ? 'created' : undefined });
-  };
-
-  const onSubmit = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (sending) return;
-    const result = validateContact({ ...values, botcheck: botcheckRef.current?.checked ? 'on' : '' });
-    if (result.kind === 'invalid') {
-      // One error at a time, as the concept.
-      const first = FIELDS.find((name) => result.errors[name] !== undefined);
-      setInvalid(first);
-      if (!first) return;
-      printToTerminal(INPUT, errorLines(first, values[first], result.errors[first] ?? ''), {
-        apply: 'rejected',
-      });
-      controlsRef.current[first]?.focus();
-      return;
-    }
-    setInvalid(undefined);
-    if (result.kind === 'spam') {
-      finish('sent');
-      return;
-    }
-    setSending(true);
-    void sendContact(site.contact.endpoint, contactPayload(result.value, site.contact.accessKey)).then(
-      (outcome) => {
-        finish(toSubmitResult(outcome));
-        setSending(false);
-      },
-    );
-  };
 
   return (
     <form
@@ -166,22 +127,14 @@ export function ContactManifest({ email }: Props) {
         <span>kind: ContactMessage</span>
         <span>spec:</span>
       </div>
-      {FIELDS.map((name) => {
+      {CONTACT_FIELDS.map((name) => {
         const id = `${formId}-${name}`;
         const props = {
+          ...control(name),
           id,
-          name,
-          value: values[name],
           placeholder: PLACEHOLDER[name],
           autoComplete: AUTOCOMPLETE[name],
-          'aria-invalid': name === invalid ? true : undefined,
           'aria-describedby': name === invalid ? printedId : undefined,
-          ref: (element: HTMLInputElement | HTMLTextAreaElement | null) => {
-            controlsRef.current[name] = element;
-          },
-          onChange: (event: { target: { value: string } }) => {
-            setValues((current) => ({ ...current, [name]: event.target.value }));
-          },
         };
         return (
           <div key={name} className="flex flex-col">

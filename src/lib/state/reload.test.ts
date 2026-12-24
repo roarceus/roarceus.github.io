@@ -35,6 +35,14 @@ describe('an outdated page (#346)', () => {
     expect(fresh.takeResume()).toBeUndefined();
   });
 
+  it('comes back to the booth too (#344), and to nothing else that is described', async () => {
+    const { RESUME, takeResume } = await page();
+    sessionStorage.setItem(RESUME, 'kubectl describe svc sohan');
+    expect(takeResume()).toBe('kubectl describe svc sohan');
+    sessionStorage.setItem(RESUME, 'kubectl describe svc sohan-2');
+    expect(takeResume()).toBeUndefined();
+  });
+
   it('reloads once when it is asked twice', async () => {
     const { reloadInto } = await page();
     await reloadInto(STEP);

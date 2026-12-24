@@ -1,5 +1,6 @@
 import { formatYearMonth } from '@/lib/utils/dates';
 
+import { BOOTH_SERVICE } from './booth';
 import { deployments, imageOf } from './deployments';
 import { countOrNone, error, exampleNode, notFound, splitTypeName, unknownType } from './format';
 import { COMPONENTS, CONTROL_PLANE, findComponent, KUBE_SYSTEM, NAMESPACES, PROJECTS } from './kube-system';
@@ -253,7 +254,11 @@ export const describe: Command = {
   complete: (args, ctx, namespace) => {
     if (args.length <= 1) return [...TYPE_NAMES, ...podObjectWords(false)];
     const object = podObject(args[0] ?? '');
-    if (object) return args.length === 2 ? podObjectNames(object, ctx) : [];
+    if (object) {
+      if (args.length !== 2) return [];
+      const names = podObjectNames(object, ctx);
+      return object.plural === 'services' && ctx.pod === undefined ? [...names, BOOTH_SERVICE] : names;
+    }
     if (args.length > 2 || !ctx.snapshot) return [];
     switch (typeOf(args[0] ?? '')) {
       case 'node':

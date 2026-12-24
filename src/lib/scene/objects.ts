@@ -34,6 +34,9 @@ export function objectCommand(key: string): string | undefined {
       return `kubectl describe pod ${id}`;
     case 'component':
       return `kubectl describe pod ${id} -n kube-system`;
+    // My booth (#344).
+    case 'service':
+      return `kubectl describe svc ${id}`;
     case 'certificate':
     case 'achievement':
       return `kubectl describe ${kind} ${id}`;

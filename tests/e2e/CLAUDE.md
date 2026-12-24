@@ -129,6 +129,8 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
   and the ship coasts six more. Never expect it to stop near one island, or an island to be in view: ask `anyIsland`.
 - A press ended with `pointercancel` never counts as a click, so it can't show that letting go picks nothing: send
   `pointerup`.
+- What React shows beside the scene waits for frames too: at 2 s a frame a card came after more than 5 s. Specs that open
+  cards over the scene take `patient` (`tests/support/scene.ts`) as their `expect` (#344).
 - CI's first 3D page once took 8 s, when two WebKit tests opened it together; alone it takes 1.2 to 2.1 s. Shader
   compiling may be why, which is a guess. So the dashboard job draws the scene once before its first test
   (`WARM_UP`, `tests/support/warm-up.ts`, #307).

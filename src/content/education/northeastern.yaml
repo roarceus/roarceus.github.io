@@ -11,3 +11,6 @@ highlights:
 node: northeastern
 # What stands on its island in the 3D harbor (docs/content-guide.md).
 landmark: campus
+# Its stop on the booth's short resume.
+booth:
+  what: MS in Information Systems, and TA for cloud computing

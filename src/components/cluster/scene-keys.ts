@@ -13,7 +13,9 @@ export function startSceneKeys(): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.repeat) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-    if (event.target instanceof Element && event.target.closest('form')) return;
+    // The booth's postcard keeps its words by itself (#344), so Esc ends the booth from there too.
+    const { target } = event;
+    if (target instanceof Element && target.closest('form') && !target.closest('[data-booth]')) return;
     if ($panelOpen.get() && !onDesk()) hideDetails();
     else escapeScene();
   };

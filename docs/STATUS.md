@@ -17,9 +17,9 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 1. Tasks 1 to 10 are merged, the last one with PR #337 (the arrival, #312, and a cursor for every control, #338). So
    are zero-flake CI (#322), the helm with the new ship (#329, #331), and the lighthouse beam (#332).
    The bay itself (Task 10a, #339) is merged too, with PR #342 ([design](plans/stage-8-bay-design.md)).
-   Task 10d (#343), bigger islands around the lighthouse, each with a landmark beside its containers and filled around it, is in review on
-   `feat/stage-8-islands` ([design](plans/stage-8-islands-design.md)). Next: the booth where I hand things out (10e,
-   #344), approved; it needs my own words first. Then 10b (#340, animals) and 10c (#341, losing the connection, the
+   So are the bigger islands (Task 10d, #343), each with its landmark, and an outdated page that reloads to step inside a pod
+   (#346), with PR #345. The booth where I hand things out (10e, #344) is built and in review, on
+   `feat/stage-8-booth`. Next: 10b (#340, animals) and 10c (#341, losing the connection, the
    bottle's message). Then sound, off by default, with its own design. Then Task 11 (the flat harbor, #313).
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
@@ -27,7 +27,7 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 
 ## Open questions
 
-For the booth: my own hello and board text (the mock's are placeholders). A chore of mine: global `~/.npmrc` uses `http://`.
+Should the view of `personal` on phones move so the booth is in it? It's just past the left edge now. A chore of mine: global `~/.npmrc` uses `http://`.
 
 ## Where things live
 
@@ -75,9 +75,10 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start. Accepted on 2026-12-15 (`audits/performance.md`, #265).
-- Tight budgets: 3D scene 189148 of 189568 (up to 190000 is agreed, ask before going past it), helm 10576 of 11000, startup
-  109613 of 110628, landmarks 9469 of 9700, game 3752 of 4022; at home 77,700 triangles of 80,000 and 118 draw calls of
-  140, from above 97,800 of 98,000 and 172 of 175.
+- Tight budgets: 3D scene 189993 of 190000 and helm 10998 of 11000 are full, so anything more needs a decision first. Startup
+  110562 of 110628, landmarks 9463 of 9700, game 3747 of 4022; at home 77,740 triangles of 80,000 and 118 draw calls of
+  140, from above 97,635 of 98,000 and 165 of 175.
+- A page from before a release does without the helm until a refresh. Accepted on 2026-12-23: a self-updating page isn't worth it.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.
 - Not tested: Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`).

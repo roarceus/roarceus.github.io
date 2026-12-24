@@ -362,7 +362,7 @@ test('preloads the hashed cluster snapshot @dashboard', async ({ page, request }
   expect(response.status()).toBe(200);
   expect(response.headers()['content-type']).toContain('application/json');
   const snapshot = (await response.json()) as { version: number; nodes: unknown[] };
-  expect(snapshot.version).toBe(3);
+  expect(snapshot.version).toBe(4);
   expect(snapshot.nodes.length).toBeGreaterThan(0);
 });
 

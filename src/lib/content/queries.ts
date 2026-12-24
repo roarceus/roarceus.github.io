@@ -104,7 +104,9 @@ export async function getSnapshot(build: {
   const [profile] = content.profile;
   // Unreachable: assertIntegrity requires exactly one profile. Narrows the type.
   if (!profile) throw new Error('No profile entry');
-  const snapshot = buildSnapshot({ ...content, profile: profile.data, build });
+  const booth = await getEntry('booth', 'booth');
+  if (!booth) throw new Error('No booth entry');
+  const snapshot = buildSnapshot({ ...content, profile: profile.data, booth: booth.data, build });
   return { snapshot, hash: snapshotHash(snapshot) };
 }
 

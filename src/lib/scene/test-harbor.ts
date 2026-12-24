@@ -1,6 +1,8 @@
+import { BOOTH_NODE } from '@/lib/commands/booth';
 import type { ClusterNode } from '@/lib/content/cluster';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 
+import { boothPlace } from './booth-place';
 import { sceneLayout, type SceneLayout, type Vec3 } from './layout';
 import { BARGE, HULL } from './places';
 
@@ -60,8 +62,16 @@ export const pairs = (layout: SceneLayout) =>
   );
 export const apart = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 
-/** Piers and barges as boxes: the middle, the angle they point at, and half their width and length. */
+/** Where my booth's deck is (#344). */
+const decks = (layout: Pick<SceneLayout, 'nodes'>) => {
+  const deck = boothPlace(layout)?.deck;
+  return deck
+    ? [{ name: `${BOOTH_NODE}'s booth`, ...deck, across: deck.width / 2, along: deck.length / 2 }]
+    : [];
+};
+/** Piers, barges, and the booth as boxes: the middle, the angle they point at, and half their width and length. */
 export const boxes = ({ nodes, pods, raft }: SceneLayout) => [
+  ...decks({ nodes }),
   ...(pods.some((pod) => pod.node === undefined)
     ? [{ name: 'the raft', at: raft, angle: 0, across: BARGE.width / 2, along: BARGE.depth / 2 }]
     : []),

@@ -32,6 +32,7 @@ import {
 import { ROOM_VIEW } from '@/lib/scene/room';
 import { nodeOf, portOf } from '@/lib/scene/sail';
 import { $arrival, arrivalEvent, endArrival } from '@/lib/state/arrival';
+import { $booth, leaveBooth, visitBooth } from '@/lib/state/booth';
 import { $game, $gameRoute, $liveSnapshot } from '@/lib/state/game';
 import { $motionPaused, $reducedMotion } from '@/lib/state/motion';
 import { $panel, $panelOpen, closePanel, keepsCamera, pickedPart } from '@/lib/state/panel';
@@ -79,6 +80,8 @@ import { SCENE_BUTTON } from './scene-button';
 import { sceneScreen, watchScreen } from './screen';
 
 import type { BayScene } from './bay';
+import type { Booth } from './booth';
+import type * as Cards from './BoothCard';
 import type { Flight } from './flight';
 import type { Helm } from './helm';
 import type { Landmarks } from './landmarks';
@@ -90,6 +93,8 @@ import type { SceneFit, SceneProps } from './types';
 const FOG = { near: 1.15, far: 2.9, least: 104 };
 /** The lines around the kinds of islands show from this height, all of them this much higher; their tags from `tags`. */
 const GROUPS = { from: 70, over: 45, tags: 90 };
+/** At the booth the camera comes closer than anywhere else, and no further away than this. */
+const AT_BOOTH = { minDistance: 4, maxDistance: 16 };
 /** OrbitControls' damping: a drag settles instead of stopping dead. */
 const DAMPING = 0.08;
 /** The bay comes out of the dusk in this long. */
@@ -147,6 +152,8 @@ const DOCK_ROOM = { side: 12, buttons: 64, boost: 150 };
 const CORNER = `absolute z-dock right-3.5 bottom-[calc(var(--dock,0px)+0.75rem)] desk:right-6 desk:in-[main:has([data-show-details]:not([hidden]))]:right-37`;
 
 type RoomModule = typeof Interior;
+/** My cards at the booth (#344), once the first visit loaded them. Not `React.lazy` (#197). */
+let BoothCard: typeof Cards.BoothCard | undefined;
 
 /** The open object list and our buttons: the labels stay off them, as they do off the crumbs and legend. */
 const OVERLAYS = '[role="toolbar"], [data-step-inside], [data-helm] > *, [data-mooring]';
@@ -173,6 +180,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
   const [roomLabels, setRoomLabels] = useState<LabelItem[]>();
   /** The kinds of islands, whose tags show from above, once their lines are drawn (#343). */
   const [groups, setGroups] = useState<readonly GroupLine[]>([]);
+  /** The visitor is at the booth (#344), with its cards loaded. */
+  const [counter, setCounter] = useState(false);
   const focusRef = useRef<(key: string | undefined) => void>(undefined);
   const invalidateRef = useRef<() => void>(undefined);
   const labelsRef = useRef<LabelsHandle>(null);
@@ -476,6 +485,51 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           // Offline, or after a deploy: the islands stay plain.
         }
       };
+      /** My booth on `personal` (#344), and whether the visitor is at its counter. */
+      let booth: Booth | undefined;
+      let atBooth = false;
+      const loadBooth = async () => {
+        try {
+          const { raiseBooth } = await import('./booth');
+          const raised = await raiseBooth({
+            layout,
+            objects,
+            renderer,
+            camera,
+            canvas,
+            shadows: tier === 'high',
+            phone,
+          });
+          if (!live || !raised) {
+            raised?.dispose();
+            return;
+          }
+          booth = raised;
+          raised.show();
+          clock.add({ duration: BAY_MS, apply: raised.fade });
+          clusterKeys = new Map([...clusterKeys, ...raised.keys]);
+          if (!room) {
+            pickKeys = clusterKeys;
+            setObjects(rows());
+          }
+          shadowsDue = true;
+          reach();
+          loop.invalidate();
+          // Asked for before it was here, by a link.
+          if ($booth.get()) {
+            const typing = document.activeElement;
+            // Whoever has begun to type meanwhile keeps the keyboard, and the island.
+            if (typing instanceof HTMLInputElement && typing.value) leaveBooth();
+            else {
+              land();
+              follow($selection.get());
+            }
+          }
+        } catch {
+          // Offline, or after a deploy: the command still prints my links.
+        }
+      };
+      const rows = () => [...sceneObjects(shown), ...(booth ? [booth.row] : [])];
       const shipAt = () => ({ at: objects.ship.at(), heading: objects.ship.heading() });
       /** Loads the bay, once; without it (offline, or after a deploy) the harbor ends where it did. */
       const loadBay = () =>
@@ -501,6 +555,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           objects.ambient(0);
           bay?.step(0, shipAt(), controls.target.toArray());
           landmarks?.step(0);
+          booth?.step(0);
           return false;
         }
         const dt = idleFrame === undefined ? 0 : Math.min(IDLE_STEP, (now - idleFrame) / 1000);
@@ -508,6 +563,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         objects.ambient(dt);
         bay?.step(dt, shipAt(), controls.target.toArray());
         landmarks?.step(dt);
+        booth?.step(dt);
         return true;
       };
       // Paused until the shaders are compiled, so the first frame (which hides the map) never holds up the page.
@@ -570,7 +626,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           ready = true;
           drawn = { ...renderer.info.memory };
           onReady();
-          void loadLandmarks();
+          void loadLandmarks().then(loadBooth);
         }
         if (!turning) roomFrame = undefined;
         motion =
@@ -736,12 +792,22 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const reach = () => {
         if (room !== undefined) return;
         const { fog } = objects.scene;
+        const away = camera.position.distanceTo(controls.target);
         if (fog && 'near' in fog) {
-          const from = Math.max(FOG.least, camera.position.distanceTo(controls.target) * 1.3);
+          const from = Math.max(FOG.least, away * 1.3);
           fog.near = FOG.near * from;
           fog.far = FOG.far * from;
         }
-        if (!helm) controls.maxDistance = farthest(controls.getPolarAngle());
+        if (atBooth) {
+          controls.minDistance = AT_BOOTH.minDistance;
+          // On its way there it's still further out.
+          controls.maxDistance = Math.max(AT_BOOTH.maxDistance, away);
+        } else if (!helm) {
+          controls.maxDistance = farthest(controls.getPolarAngle());
+          // Leaving the booth it's closer than it may be, and glides out.
+          if (inside === undefined) controls.minDistance = Math.min(cameraLimits().minDistance, away);
+        }
+        if (booth?.look(away)) shadowsDue = true;
         landmarks?.groups.show(Math.min(1, Math.max(0, (camera.position.y - GROUPS.from) / GROUPS.over)));
         if (!flight) applyShift();
       };
@@ -829,11 +895,17 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       ) => {
         // Inside a pod (or stepping in) the room has the camera; leaving hands it back.
         due = undefined;
+        // The limits of a visit that just ended would hold a cut home.
+        endVisit();
         if (inside !== undefined) return;
         // Cleared: home, unless that glide already started, or the panel's list
         // keeps the camera (`top skills`, inventory §1).
         if (value === undefined) {
           if (!atHome && !keepsCamera($panel.get()?.target)) goHome();
+          return;
+        }
+        if (booth && $booth.get()) {
+          visit(booth);
           return;
         }
         const root = roots.get(`${value.kind}:${value.name}`);
@@ -863,6 +935,39 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           follow(value, from);
         };
       };
+      /** To the counter (#344): the other cards fold, and mine comes. */
+      const visit = (to: Booth) => {
+        atHome = false;
+        if (!atBooth) {
+          atBooth = true;
+          visitBooth();
+          to.visit(true);
+          import('./BoothCard').then(
+            (cards) => {
+              BoothCard = cards.BoothCard;
+              if (live && atBooth) setCounter(true);
+            },
+            // After a deploy the page reloads and comes back here (#346); offline, the visitor stays at the island.
+            async () => {
+              if (live && atBooth && !(await reloadInto(to.row.command))) leaveBooth();
+            },
+          );
+        }
+        reach();
+        glideTo(to.view());
+      };
+      // Whatever ends it (`lib/state/booth.ts`), the camera goes to what's selected then.
+      const endVisit = () => {
+        if (!atBooth || $booth.get()) return false;
+        atBooth = false;
+        booth?.visit(false);
+        setCounter(false);
+        reach();
+        return true;
+      };
+      const stopBooth = $booth.listen(() => {
+        if (endVisit()) follow($selection.get());
+      });
       /** Sends the ship to the selection's island, or the pod's we're inside, or home to its berth (#310). */
       const steer = (atOnce = false) => {
         const now = atOnce || $reducedMotion.get();
@@ -892,6 +997,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           .then(([{ startHelm }, raised]) => {
             if (!boarding || !live) return;
             boarding = false;
+            const backOut = atBooth;
+            leaveBooth();
             stopGlide();
             due = late = undefined;
             atHome = false;
@@ -905,6 +1012,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
               risen: () => risen,
               bay: raised?.plan,
               distance: focusDistance('node', arrangement),
+              backOut,
               rise: helmRise(arrangement),
               reduced: () => $reducedMotion.get(),
               lamp: {
@@ -1125,7 +1233,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         pickKeys = clusterKeys;
         roomCommands = new Map();
         roomSpots = undefined;
-        setObjects(sceneObjects(shown));
+        setObjects(rows());
         setRoomLabels(undefined);
         // Just over the pod, as the concept leaves and as near as the limits allow; the selection glides out from here.
         const pod = podPlace(slug);
@@ -1151,6 +1259,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         if ($selection.get() === undefined) goHome();
       });
       let hovered: string | undefined;
+      const mark = (key: string | undefined) => {
+        link.focus(key);
+        booth?.focus(key);
+        loop.invalidate();
+      };
       let listed: string | undefined;
       const isDouble = doubleClicks();
       const picking = startPicking(
@@ -1165,6 +1278,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             catchUp();
             // Letting go after steering (#329), which is no click.
             if (helm?.holding()) return;
+            // At the counter only what's there answers; the click that came here isn't for it yet.
+            if (atBooth) {
+              if (!heading) booth?.pick(key);
+              return;
+            }
             if (key === 'ship') {
               takeHelm();
               return;
@@ -1177,12 +1295,13 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
                 ? `kubectl exec -it ${pod} -- sh`
                 : key === undefined
                   ? undefined
-                  : (roomCommands.get(key) ?? objectCommand(key));
+                  : (roomCommands.get(key) ??
+                    objectCommand(key.startsWith('booth:') ? 'service:sohan' : key));
             if (command !== undefined) void runCommand(command, 'link');
           },
           onHover: (key) => {
             hovered = key;
-            if (listed === undefined) link.focus(key);
+            if (listed === undefined) mark(key);
           },
           steers: () => helm !== undefined,
         },
@@ -1329,7 +1448,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         // The selected one may be a clone that a crane just took to another island.
         if (!adrift) steer(rebuilding);
         setScene({ layout: next, phone });
-        if (inside === undefined) setObjects(sceneObjects(next));
+        if (inside === undefined) setObjects(rows());
         loop.invalidate();
       });
       // A rebuilt scene (a turned phone) finds the ship where it belongs.
@@ -1344,7 +1463,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       // The list's focus wins over a hover, so the outline stays on what the keyboard is on.
       focusRef.current = (key) => {
         listed = key;
-        link.focus(key ?? hovered);
+        mark(key ?? hovered);
       };
       invalidateRef.current = () => {
         loop.invalidate();
@@ -1358,7 +1477,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         boost: (on) => helm?.boost(on),
         look: (at) => helm?.look(at),
       };
-      setObjects(sceneObjects(shown));
+      setObjects(rows());
       setScene({ layout: shown, phone });
       if (hook) {
         hook.state = link.state;
@@ -1370,6 +1489,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         hook.steering = () => helm !== undefined;
         hook.bay = () => (clock.active() ? undefined : bay?.plan);
         hook.landmarks = () => landmarks !== undefined && !clock.active();
+        hook.booth = () => (booth && !clock.active() ? (atBooth ? 'here' : 'there') : undefined);
         hook.heading = objects.ship.heading;
         hook.mooring = () => {
           const [pier, box] = [pierPoint(), canvas.getBoundingClientRect()];
@@ -1414,6 +1534,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         };
       }
       stop = (freed) => {
+        // A turned phone starts away from the booth.
+        if (atBooth) leaveBooth();
         live = false;
         fit = undefined;
         focusRef.current = undefined;
@@ -1428,6 +1550,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         room?.dispose();
         setRoomLabels(undefined);
         stopFollow();
+        stopBooth();
         stopLists();
         stopHome();
         stopReduced();
@@ -1452,6 +1575,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         bay = undefined;
         landmarks?.dispose();
         landmarks = undefined;
+        booth?.dispose();
+        booth = undefined;
         setGroups([]);
         objects.dispose();
         if (hook) {
@@ -1466,6 +1591,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           delete hook.steering;
           delete hook.bay;
           delete hook.landmarks;
+          delete hook.booth;
           delete hook.heading;
           delete hook.mooring;
           delete hook.frames;
@@ -1486,6 +1612,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
     const lost = (event: Event) => {
       event.preventDefault();
       contextLost = true;
+      // The map has no booth.
+      leaveBooth();
       stop?.(false);
       stop = undefined;
       onLost();
@@ -1541,7 +1669,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       {scene && (
         <div
           data-helm
-          className={`${CORNER} pointer-events-none flex flex-col items-end gap-2.5 *:pointer-events-auto in-data-[renderer=svg]:hidden ${panelOpen ? 'phone:hidden' : ''}`}
+          className={`${CORNER} pointer-events-none flex flex-col items-end gap-2.5 *:pointer-events-auto in-data-[renderer=svg]:hidden ${panelOpen ? 'phone:hidden' : ''} ${counter ? 'phone:top-3 phone:bottom-auto' : ''}`}
         >
           <HelmButtons
             ref={leaveRef}
@@ -1568,6 +1696,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           </HelmButtons>
         </div>
       )}
+      {counter && BoothCard && (
+        <div className="contents in-data-[renderer=svg]:hidden">
+          <BoothCard />
+        </div>
+      )}
       {dock !== undefined && scene && (
         <DockPrompt
           // A new pier gets a new one, which comes in there.
@@ -1580,7 +1713,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         />
       )}
       {labels.length > 0 && (
-        <div className="contents in-data-[renderer=svg]:hidden">
+        <div className={`contents in-data-[renderer=svg]:hidden ${counter ? 'invisible' : ''}`}>
           <Labels items={labels} ref={labelsRef} onLayout={onLabelsLayout} />
         </div>
       )}

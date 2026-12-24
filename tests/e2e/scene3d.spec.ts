@@ -8,8 +8,8 @@ import {
 import { expect, test } from '../support/fixtures';
 import {
   arrivedBefore,
-  drawnUntil,
   FRAMED,
+  inRoom,
   inTheBay,
   landed,
   LOAD_MS,
@@ -650,9 +650,6 @@ test.describe('3D scene loader @dashboard', () => {
   };
   /** Checked often, for longer than two heartbeats take (one every 6.5 s), or every check could land on one. */
   const OFTEN = { intervals: [50], timeout: 15_000 };
-  /** Waits until the scene is inside `slug`: from a page that just drew that takes 13 to 22 frames on any computer. */
-  const inRoom = (page: Page, slug: string) =>
-    drawnUntil(page, `stepping into ${slug}`, { ms: 5000, frames: 40, room: slug });
   /** Goes home by keyboard at any size: on a phone the first Esc closes the details, which keeps the selection. */
   const escapeHome = async (page: Page) => {
     await page.keyboard.press('Escape');
@@ -783,12 +780,14 @@ test.describe('3D scene loader @dashboard', () => {
     const stage = await drawn(page);
     const toolbar = stage.getByRole('toolbar', { name: 'Scene objects' });
     const buttons = toolbar.getByRole('button');
+    // My booth's row is the last one, and comes with the booth (#344). The map has none.
+    await expect(buttons.last()).toHaveAttribute('data-object', 'service:sohan', FRAMED);
     // Hidden from sight until it has focus, one Tab stop, and one button per object on the map.
     expect((await toolbar.boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
     const keysOf = (els: Element[]) => els.map((el) => el.getAttribute('data-object'));
     const mapObjects = await stage.locator('[data-cluster-map="wide"] [data-object]').evaluateAll(keysOf);
     const firstKey = mapObjects[0];
-    expect(await buttons.evaluateAll(keysOf)).toEqual(mapObjects);
+    expect(await buttons.evaluateAll(keysOf)).toEqual([...mapObjects, 'service:sohan']);
     await buttons.first().focus();
     await expect(buttons.first()).toBeFocused();
     expect((await toolbar.boundingBox())?.width ?? 0).toBeGreaterThan(100);
@@ -805,7 +804,10 @@ test.describe('3D scene loader @dashboard', () => {
     await Promise.all(Array.from({ length: count - 1 }, () => page.keyboard.down('ArrowRight')));
     await page.keyboard.up('ArrowRight');
     await expect(buttons.last()).toBeFocused();
-    const last = await buttons.last().getAttribute('data-object');
+    await page.keyboard.press('ArrowLeft');
+    const lastPod = buttons.nth(count - 2);
+    await expect(lastPod).toBeFocused();
+    const last = await lastPod.getAttribute('data-object');
     const slug = last?.startsWith('pod:') ? last.slice('pod:'.length) : undefined;
     expect(slug).toBeDefined();
     await expect.poll(async () => (await sceneState(page))?.focused).toBe(`pod:${String(slug)}`);
@@ -813,7 +815,7 @@ test.describe('3D scene loader @dashboard', () => {
     await expect(echo(page, `kubectl describe pod ${String(slug)}`)).toHaveCount(1);
     await expect.poll(async () => (await sceneState(page))?.selected).toBe(`pod:${String(slug)}`);
     // Tab leaves the list in one press.
-    await buttons.last().focus();
+    await lastPod.focus();
     await page.keyboard.press('Tab');
     await expect(toolbar.locator(':focus')).toHaveCount(0);
     // The keyboard let go, so the outline goes back to the pod the pointer still rests on.

@@ -282,9 +282,8 @@ export function buildRoom(slug: string, phase: PodPhase, palette: RoomPalette, s
       // Never drawn, only picked: a click in the ring's middle is a click on the Service.
       const middle = new Mesh(
         own(new CircleGeometry(1.2, 12)),
-        own(new MeshBasicMaterial({ side: DoubleSide })),
+        own(new MeshBasicMaterial({ side: DoubleSide, visible: false })),
       );
-      middle.visible = false;
       mesh.add(middle);
     }
     const points = Array.from({ length: 31 }, (_, n) => new Vector3(...linkAt(at, n / 30)));

@@ -88,7 +88,13 @@ function rootOf(keys: ReadonlyMap<Object3D, string>, object: Object3D) {
   return undefined;
 }
 
-/** The small things that pick from around them: the control plane's parts and the flags. */
+/** Whether `object` shows: a ray also finds what is hidden. A thing only for clicks hides its material, not itself. */
+function shows(object: Object3D): boolean {
+  let at: Object3D | null = object;
+  while (at?.visible) at = at.parent;
+  return at === null;
+}
+
 /** The lighthouse island's ground, under each of its parts and certificates: it takes their taps while it's small. */
 export function homesOf(
   objects: Pick<SceneObjects, 'components' | 'markers' | 'controlPlaneGround'>,
@@ -100,6 +106,7 @@ export function homesOf(
   return new Map(keys.map((key) => [key, objects.controlPlaneGround]));
 }
 
+/** The small things that pick from around them: the control plane's parts and the flags. */
 export function reachable(objects: Pick<SceneObjects, 'components' | 'markers'>): Map<Object3D, string> {
   return new Map([
     ...[...objects.components].map(([name, mesh]): [Object3D, string] => [mesh, `component:${name}`]),
@@ -231,13 +238,12 @@ export function createPicker(
     if (keys !== cached.keys) cached = { keys, roots: [...keys.keys()] };
     const hits = raycaster
       .intersectObjects(cached.roots, true)
-      .filter(({ object }) => object instanceof Mesh)
+      .filter(({ object }) => object instanceof Mesh || object.userData.picks === true)
       .flatMap(({ object }) => {
         const hit = rootOf(keys, object);
-        // A pod the crane took away is still in the scene, hidden, until it's back (#308).
-        return !hit || (hit.key.startsWith('pod:') && !object.visible)
-          ? []
-          : { ...hit, solid: object.userData.solid === true };
+        // A pod the crane took away is still in the scene, hidden, until it's back (#308), and so is the booth from
+        // far out (#344), with all that's on it.
+        return !hit || !shows(object) ? [] : { ...hit, solid: object.userData.solid === true };
       });
     const [first] = hits;
     const front = first?.key;
@@ -246,14 +252,20 @@ export function createPicker(
     // An island's crane, trees, and hut are thin: what shows behind them is what the visitor meant (#307), when it
     // stands on that island. Nothing shows through its landmark (#343).
     const wall = hits.findIndex(({ solid }) => solid);
-    const drawn = onIsland
+    const thing = onIsland
       ? hits
           .slice(0, wall < 0 ? undefined : wall)
           .find(
             ({ root, key }) => key !== 'ship' && !key.startsWith('node:') && ground && standsOn(root, ground),
           )?.key
       : front;
-    const flag = drawn?.startsWith('pod:') ? undefined : nearest(x, y, box.width, box.height, ground, true);
+    // What's on my counter picks over the stall around it (#344).
+    const drawn = thing?.startsWith('service:')
+      ? (hits.find(({ key }) => key.startsWith('booth:'))?.key ?? thing)
+      : thing;
+    const flag = /^(pod|booth|service):/.test(drawn ?? '')
+      ? undefined
+      : nearest(x, y, box.width, box.height, ground, true);
     const found = flag ?? drawn ?? nearest(x, y, box.width, box.height, ground) ?? front;
     // A small island takes the taps on what stands on it.
     const home = found === undefined ? undefined : homes().get(found);

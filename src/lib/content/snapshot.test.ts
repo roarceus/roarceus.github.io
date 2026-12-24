@@ -13,6 +13,12 @@ const input = (): SnapshotInput => ({
     resume: 'resume.pdf',
     openToWork: true,
   },
+  booth: {
+    hello: { title: 'Hi!', text: 'Look around.' },
+    now: [{ text: 'Looking for a role', openToWork: true }],
+    board: [{ label: 'Based in', text: 'the {location}', openToWork: false }],
+    skills: [],
+  },
   experience: [
     {
       id: 'mastercontrol',
@@ -155,7 +161,7 @@ describe('buildSnapshot', () => {
 
   it('carries the version, build, and profile basics', () => {
     expect(snapshot.version).toBe(SNAPSHOT_VERSION);
-    expect(SNAPSHOT_VERSION).toBe(3);
+    expect(SNAPSHOT_VERSION).toBe(4);
     expect(snapshot.build).toEqual({ version: '0.4.0', commit: 'abc1234' });
     expect(snapshot.profile).toEqual({
       name: 'Sohan Patil',
@@ -279,6 +285,18 @@ describe('buildSnapshot', () => {
       expect.objectContaining({ id: 'old-prize', node: undefined }),
       expect.objectContaining({ id: 'school-prize', node: 'mumbai' }),
     ]);
+  });
+});
+
+describe('the booth in the snapshot', () => {
+  it('has my words with the blanks filled in', () => {
+    expect(buildSnapshot(input()).booth).toEqual({
+      hello: { title: 'Hi!', text: 'Look around.' },
+      board: [{ label: 'Based in', text: 'the San Francisco Bay Area' }],
+      stops: [{ when: 'Now', where: 'San Francisco Bay Area', what: 'Looking for a role', points: [] }],
+      skills: [],
+      certified: expect.any(Array) as string[],
+    });
   });
 });
 

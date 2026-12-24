@@ -33,6 +33,28 @@ export const privacySchema = z.object({
   contact: z.object({ text, link: text }),
 });
 
+/** A line of mine at the booth. The blanks are filled in from the content (`content/route.ts`). */
+const boothText = text.regex(
+  /^(?:[^{}]|\{(?:location|studying|certified)\})+$/,
+  'only {location}, {studying}, and {certified} can be filled in',
+);
+const boothLine = z.object({
+  text: boothText,
+  /** Only while the profile's `openToWork` is on. */
+  openToWork: z.boolean().default(false),
+});
+
+/** What I say at the booth on `personal` (#344). */
+export const boothSchema = z.object({
+  hello: z.object({ title: text, text }),
+  now: z.array(boothLine).min(1),
+  board: z.array(boothLine.extend({ label: text })).min(1),
+  skills: z.array(text),
+});
+
+/** What a role or a school says on the booth's short resume; without it, it's in the full one only. */
+const boothStop = z.object({ what: text, points: z.array(text).default([]) }).optional();
+
 export const experienceSchema = z
   .object({
     org: text,
@@ -49,6 +71,7 @@ export const experienceSchema = z
     cluster: z.boolean().default(true),
     /** What stands on its island in the 3D harbor; without one, a harbor office (#343). */
     landmark: z.enum(LANDMARKS).optional(),
+    booth: boothStop,
   })
   .refine(rangeIsOrdered, rangeError);
 
@@ -66,6 +89,7 @@ export const educationSchema = z
     cluster: z.boolean().default(true),
     /** What stands on its island in the 3D harbor; without one, a harbor office (#343). */
     landmark: z.enum(LANDMARKS).optional(),
+    booth: boothStop,
   })
   .refine(rangeIsOrdered, rangeError);
 

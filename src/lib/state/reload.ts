@@ -1,13 +1,13 @@
 /**
  * A page left open across a deploy (stage-8 #346): a deploy removes the files of the one before it, so a part that
  * loads only when it's asked for, as a pod's inside does, is gone. The page then reloads, once, and steps inside the
- * pod that was asked for.
+ * pod that was asked for, or goes to the booth (#344).
  */
 
 /** The command to run after the reload, in this tab only. */
 export const RESUME = 'roarceus.resume.v1';
-/** Only what steps inside a pod: that is all this is for. */
-const STEP = /^(?:kubectl|k)\s+exec\s/;
+/** Only what steps inside a pod or goes to the booth: that is all this is for. */
+const STEP = /^(?:kubectl|k)\s+(?:exec\s|describe svc sohan$)/;
 
 /** This page is such a reload already, so another one wouldn't help. */
 let resumed = false;

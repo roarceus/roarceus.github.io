@@ -55,7 +55,12 @@ const viewControls = (camera: PerspectiveCamera) => ({
 });
 
 /** `again` takes the helm once more, with the view and the ship as they were left. */
-function setup({ bay, from, again }: { bay?: Bay; from?: Pose; again?: View } = {}) {
+function setup({
+  bay,
+  from,
+  again,
+  backOut = false,
+}: { bay?: Bay; from?: Pose; again?: View; backOut?: boolean } = {}) {
   const canvas = document.createElement('canvas');
   canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 600 }) as DOMRect;
   document.body.append(canvas);
@@ -79,6 +84,7 @@ function setup({ bay, from, again }: { bay?: Bay; from?: Pose; again?: View } = 
     risen: () => new Set(),
     bay,
     distance: 49,
+    backOut,
     rise: bay ? helmRise('wide') : 0.5,
     reduced: () => reduced,
     lamp: {
@@ -387,6 +393,18 @@ describe('the camera', () => {
     }
     run(4000);
     expect(view(all).off).toBeLessThan(0.02);
+  });
+
+  it.each([
+    [true, 49],
+    // Zoomed in by hand it stays there.
+    [false, 9],
+  ])('backs out when it comes from the booth: %s (#344)', (backOut, far) => {
+    const all = setup({ backOut });
+    all.camera.position.set(1, 1, 9);
+    all.controls.target.set(0, 0, 0);
+    all.run(5000);
+    expect(Math.abs(all.camera.position.distanceTo(all.controls.target) - far)).toBeLessThan(1);
   });
 
   it('comes closer while the shore is behind it, stays over the land, and goes back out', () => {

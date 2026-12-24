@@ -10,10 +10,12 @@ import {
   type Pod,
   type PodPhase,
 } from './cluster';
+import { boothOf, type Booth } from './route';
 import { sortByDateDesc, sortByOrder, sortByRecency, type Entry } from './sort';
 
 import type {
   achievementSchema,
+  boothSchema,
   certificationSchema,
   educationSchema,
   experienceSchema,
@@ -32,12 +34,13 @@ import type { z } from 'astro/zod';
  * so equal content always gives the same hash; ages are computed in the browser.
  */
 
-export const SNAPSHOT_VERSION = 3;
+export const SNAPSHOT_VERSION = 4;
 const UPDATES = 10;
 
 export interface SnapshotInput {
   build: { version: string; commit: string };
   profile: z.output<typeof profileSchema>;
+  booth: z.output<typeof boothSchema>;
   experience: Entry<z.output<typeof experienceSchema>>[];
   education: Entry<z.output<typeof educationSchema>>[];
   projects: Entry<z.output<typeof projectSchema>>[];
@@ -103,6 +106,8 @@ export interface ClusterSnapshot {
   };
   nodes: ClusterNode[];
   unscheduled: Pod[];
+  /** What I hand out at the booth (#344). */
+  booth: Booth;
   /** Roles on the map (cordoned eras included), newest first. */
   experience: SnapshotRole[];
   /** Degrees on the map (cordoned eras included), newest first. */
@@ -155,6 +160,7 @@ export function buildSnapshot(input: SnapshotInput): ClusterSnapshot {
     profile: { name, title, location, tagline, links, resume, openToWork },
     nodes,
     unscheduled: unscheduledPods(input.projects),
+    booth: boothOf(input),
     experience: sortByRecency(input.experience)
       .filter(({ data }) => onMap.has(data.node))
       .map(({ id, data }) => ({

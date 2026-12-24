@@ -47,6 +47,8 @@ interface HelmScene {
   bay: Bay | undefined;
   /** The camera comes at least this close. */
   distance: number;
+  /** It comes from the booth (#344), closer than that, so it backs out to it. */
+  backOut: boolean;
   /** How high it looks from, as an angle over the water. */
   rise: number;
   reduced: () => boolean;
@@ -327,7 +329,8 @@ export function startHelm(scene: HelmScene): Helm {
       offset.y -= given.up;
       offset.divideScalar(given.share);
       const far = offset.length();
-      closing &&= far - scene.distance > FOLLOW.near;
+      const over = far - scene.distance;
+      closing &&= (scene.backOut ? Math.abs(over) : over) > FOLLOW.near;
       const long = closing && !looking ? far + (scene.distance - far) * share : far;
       // Behind the ship, looking where its bow points.
       const [yaw, rise] = [Math.atan2(offset.x, offset.z), Math.asin(offset.y / (far || 1))];

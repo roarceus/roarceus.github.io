@@ -21,3 +21,9 @@ tech: [Kubernetes, Helm, Argo CD, Docker, Jenkins, Artifactory, TypeScript, Grad
 node: mastercontrol
 # What stands on its island in the 3D harbor (docs/content-guide.md).
 landmark: gate
+# Its stop on the booth's short resume.
+booth:
+  what: DevOps Engineer (Co-op)
+  points:
+    - AI agent framework that migrated ~55 services in 100+ merged PRs
+    - GitHub App that pauses merges and deployments across 60+ repos
