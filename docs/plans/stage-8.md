@@ -984,18 +984,33 @@ tests; modify `scene3d/bay.ts`, `build.ts`, `__scene3d`, budgets, SPEC.
   `state: { phase: 'clear' | 'losing' | 'lost' | 'beam' | 'ride', left: number, homeward: boolean }`.
 - `helmLocked: boolean` is true in `lost`, `beam`, and `ride`. **The helm itself checks it**, not only the button.
 
-- [ ] **Step 1: failing tests for the countdown:** 10 s, stops and runs back when the ship gets closer, a slow frame or a
+- [x] **Step 1: failing tests for the countdown:** 10 s, stops and runs back when the ship gets closer, a slow frame or a
       hidden tab never eats it, and the endings are 4 to 1 over many seeds.
-- [ ] **Step 2: failing tests for the locked helm** (the bug in the mock): in each locked phase the button, a click on the
+- [x] **Step 2: failing tests for the locked helm** (the bug in the mock): in each locked phase the button, a click on the
       ship, W, arrows, Shift, `Boost`, and a held pointer change neither speed nor course. A key held through the ride does
       nothing after it until pressed again. The helm comes back to whoever had it, and to nobody else.
-- [ ] **Step 3: failing tests for leaving midway:** a command, Esc, `Pause motion`, a turned phone, and a hidden tab in each
+- [x] **Step 3: failing tests for leaving midway:** a command, Esc, `Pause motion`, a turned phone, and a hidden tab in each
       phase all end with clear weather, all names back, and the ship in open water.
-- [ ] **Step 4: draw it** as the mock: warning, weather, error, beam, ride. The warning is an alert that speaks once, not
+- [x] **Step 4: draw it** as the mock: warning, weather, error, beam, ride. The warning is an alert that speaks once, not
       each second. Component tests for its texts and for reduced motion.
-- [ ] **Step 5: the bottle:** failing tests for the schema, `Read` in reach and its key, the click from afar, the keyboard
+- [x] **Step 5: the bottle:** failing tests for the schema, `Read` in reach and its key, the click from afar, the keyboard
       list, focus in and back out, `Write back`, and Esc. Then the paper and the text I approved.
-- [ ] **Step 6:** e2e at desk and phone sizes, axe on both cards, budgets, SPEC, `pnpm check`, the PR.
+- [x] **Step 6:** e2e at desk and phone sizes, axe on both cards, budgets, SPEC, `pnpm check`, the PR.
+
+**Done differently:**
+
+- `createSignal` also takes whether the ship is heading home, since a trip by command counts as coming back, and has `locked()`.
+  The open water past the buoys is its own file (`opening.ts`), so the bay's shape stayed as it was.
+- The countdown flipped on and off each frame while a ship past the buoys headed home, saying "restored" over and over. While
+  it heads home it doesn't start again.
+- **The bottle's message has no store.** One more atom outside the startup code made the page's start 180 bytes bigger, so both cards
+  take what they show from the scene's own state, and the page starts with 85 bytes less than before.
+- On short screens (320x568, a phone held sideways) the paper covered half the helm's buttons and hid its own. There it takes the whole height,
+  and the helm's buttons hide while it's open.
+- The dark covers the harbor only, with my name, the cards, and the buttons above it, as agreed.
+- Limits, agreed first: scene 191,400 bytes (measured 191,054) and helm 12,000 (11,825). The signal's chunk measured 4,831 and the
+  bottle's 1,487 (I expected about 1,200); each limit is that plus 10%. Animals went from 11,050 to 11,387, within their limit.
+- `personal`'s view on phones is left for Task 11, as agreed.
 
 ### Task 11: The flat harbor (#313)
 

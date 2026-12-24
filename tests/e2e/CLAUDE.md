@@ -106,6 +106,9 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
 - The ship sails longer than the camera glides (up to 3.6 s, then its wake fades), so `gliding()` false doesn't mean still:
   wait for `moving()` (#310). To catch it on the way, click and read where it left from in one `evaluate`, or it may
   have landed by the second one. On phones the berth and mastercontrol's dock are only 4 apart: sail further.
+- What lasts seconds (the countdown, the error, #341) is over before a slow page has answered a few questions: write it down
+  in the page (`watch` in `signal.spec.ts`), and hold the scene's time while axe looks (`stopped`).
+  `__scene3d.signal().put(5)` puts the ship 5 past the buoys, and `.next('ride')` picks the ending.
 - A pager's page count comes a moment after its view: no count yet isn't "one page" (`toLastPage`).
 - A selection cuts or glides the camera, then the opening card slides the picture: read `screen()` again each try.
 - A step that takes a number of frames isn't timed in seconds: a slow runner draws three a second (#308, #335). Wait
