@@ -1,12 +1,15 @@
+import type { Animals } from '@/lib/scene/animals';
 import { bayOf, type Bay } from '@/lib/scene/bay';
+import type { Circle, ShipAt } from '@/lib/scene/hull';
 import type { SceneLayout, Vec3 } from '@/lib/scene/layout';
 
 import { buildFinds } from './bay-finds';
 import { BAY_COLORS, createKit, readPaint, type BayPaint } from './bay-kit';
 import { buildLand } from './bay-land';
 import { buildSky } from './bay-sky';
-import { buildBuoys, type ShipAt } from './buoys';
+import { buildBuoys } from './buoys';
 
+import type { AnimalScene } from './animals';
 import type { SceneObjects } from './build';
 import type { Sea } from './sea';
 import type { Sweep } from './sweep';
@@ -27,11 +30,19 @@ interface BayDeps {
   glow: Texture;
   onLand: Sweep['onLand'];
   phone: boolean;
+  camera: Pick<Camera, 'position'>;
+}
+
+/** Where things are, for the ship and its camera. */
+export interface BayPlan extends Bay {
+  /** What moves in the water, where it is now (#340). */
+  movers: () => readonly Circle[];
+  /** Once their own chunk is there. */
+  animals?: Animals;
 }
 
 export interface BayScene {
-  /** Where things are, for the ship and its camera. */
-  plan: Bay;
+  plan: BayPlan;
   /** What it adds, for its shaders to be made before it shows. */
   parts: readonly Object3D[];
   /** Puts it into the harbor, with nothing of it to be seen until it fades in. */
@@ -40,9 +51,14 @@ export interface BayScene {
   fade: (share: number) => void;
   /**
    * Moves it on by this many seconds, none under reduced motion, with the ship and what the camera looks at where they
-   * are now. A ship left far out must not take the sea and the sky from a view of the harbor.
+   * are now. A ship left far out must not take the sea and the sky from a view of the harbor. True while an animal is
+   * up, or water flies.
    */
-  step: (dt: number, ship: ShipAt, look: Vec3) => void;
+  step: (dt: number, ship: ShipAt, look: Vec3) => boolean;
+  /** Motion is off: nothing swims, and the seals lie on their rocks. */
+  rest: () => void;
+  /** The whale, the seals, the dolphins, and the fishing boat come to live in it. */
+  settle: (animals: AnimalScene) => void;
   dispose: () => void;
 }
 
@@ -55,6 +71,7 @@ export function* buildBay({
   glow,
   onLand,
   phone,
+  camera,
 }: BayDeps): Generator<undefined, BayScene> {
   const kit = createKit({ paint, glow, onLand });
   const land = yield* buildLand(kit, bay, phone);
@@ -64,14 +81,19 @@ export function* buildBay({
   const buoys = buildBuoys(kit, bay.lanes);
   const ashore = [land.group, finds.group, ...sky.banks, ...buoys.parts];
   let time = 0;
+  let animals: AnimalScene | undefined;
+  const plan: BayPlan = { ...bay, movers: () => animals?.plan.solids() ?? [] };
   const step = (dt: number, ship: ShipAt, look: Vec3) => {
     time += dt;
     sky.follow(look[0], look[2]);
     for (const part of [land, finds, sky]) part.step(time);
-    buoys.step(dt, ship);
+    buoys.step(dt, ship, animals?.splash);
+    return (
+      animals?.step(dt, ship, camera.position.distanceTo({ x: look[0], y: look[1], z: look[2] })) ?? false
+    );
   };
   return {
-    plan: bay,
+    plan,
     parts: [...ashore, sky.sky, sky.wide],
     show: () => {
       cluster.add(...ashore);
@@ -82,7 +104,14 @@ export function* buildBay({
       kit.shown.value = share;
     },
     step,
+    rest: () => animals?.rest(),
+    settle: (settlers) => {
+      animals = settlers;
+      plan.animals = settlers.plan;
+      settlers.show();
+    },
     dispose: () => {
+      animals?.dispose();
       for (const part of [...ashore, sky.sky, sky.wide]) part.removeFromParent();
       sky.reset();
       kit.dispose();
@@ -90,24 +119,24 @@ export function* buildBay({
   };
 }
 
-/** Builds it for a drawn harbor, with its shaders ready: made in the frame that first has it, they stall the page. */
-export async function raiseBay({
-  layout,
-  objects: { sea, cluster, glow, onLand, scene },
-  renderer,
-  camera,
-  canvas,
-  phone,
-}: {
+interface RaiseDeps {
   layout: SceneLayout;
   objects: Pick<SceneObjects, 'sea' | 'cluster' | 'glow' | 'onLand' | 'scene'>;
   renderer: Pick<WebGLRenderer, 'compileAsync'>;
   camera: Camera;
   canvas: Element;
   phone: boolean;
-}): Promise<BayScene> {
+  /** The animals are there: with motion off, only this draws them. */
+  settled: () => void;
+}
+
+/** Builds it for a drawn harbor, with its shaders ready: made in the frame that first has it, they stall the page. */
+export async function raiseBay(deps: RaiseDeps): Promise<BayScene> {
+  const { layout, objects, renderer, camera, canvas, phone } = deps;
+  const { sea, cluster, glow, onLand, scene } = objects;
   const paint = readPaint(canvas, BAY_COLORS);
-  const parts = buildBay({ bay: bayOf(layout), sea, cluster, paint, glow, onLand, phone });
+  const bay = bayOf(layout);
+  const parts = buildBay({ bay, sea, cluster, paint, glow, onLand, phone, camera });
   let part = parts.next();
   while (!part.done) {
     // A frame may come in between.
@@ -116,5 +145,24 @@ export async function raiseBay({
   }
   const built = part.value;
   await Promise.all(built.parts.map((part) => renderer.compileAsync(part, camera, scene)));
-  return built;
+  let live = true;
+  // Without them (offline, or after a deploy) the bay is as still as before.
+  import('./animals')
+    .then(({ raiseAnimals }) => raiseAnimals({ ...deps, bay }))
+    .then((animals) => {
+      if (!live) {
+        animals.dispose();
+        return;
+      }
+      built.settle(animals);
+      deps.settled();
+    })
+    .catch(() => undefined);
+  return {
+    ...built,
+    dispose: () => {
+      live = false;
+      built.dispose();
+    },
+  };
 }

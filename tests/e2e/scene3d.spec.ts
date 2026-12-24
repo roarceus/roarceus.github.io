@@ -17,6 +17,7 @@ import {
   screenOf,
   spotOf,
   still,
+  steadyTime,
 } from '../support/scene';
 
 import type { Page } from '@playwright/test';
@@ -917,6 +918,8 @@ test.describe('3D scene loader @dashboard', () => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     const stage = await drawn(page);
     const home = await homeAboveTerminal(page);
+    // Or a slow runner draws a whole glide in five frames.
+    await steadyTime(page);
     await countMotion(page);
     await run(page, 'kubectl describe pod asktrace');
     await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
@@ -1029,11 +1032,24 @@ test.describe('3D scene loader @dashboard', () => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await drawn(page);
     await inTheBay(page);
+    // Noted in the page at each of its frames: on a slow runner a packet came and went between two looks from here.
+    await page.evaluate(() => {
+      const most = { flying: 0, pulses: 0 };
+      Object.assign(window, { most });
+      const look = () => {
+        const { flying = 0, pulses = 0 } = window.__scene3d?.packets?.() ?? {};
+        most.flying = Math.max(most.flying, flying);
+        most.pulses = Math.max(most.pulses, pulses);
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    const most = () =>
+      page.evaluate(() => (window as unknown as { most: { flying: number; pulses: number } }).most);
     await run(page, 'kubectl logs updates');
-    // Often: neither lasts as long as the second between two of the usual checks.
-    await expect.poll(async () => (await packetsOf(page)).flying, OFTEN).toBe(1);
+    await expect.poll(async () => (await most()).flying, OFTEN).toBe(1);
     // Each update's node (or the control plane) pulses once the reply lands.
-    await expect.poll(async () => (await packetsOf(page)).pulses, OFTEN).toBeGreaterThan(0);
+    await expect.poll(async () => (await most()).pulses, OFTEN).toBeGreaterThan(0);
     await expect.poll(async () => (await packetsOf(page)).flying, { timeout: 4000 }).toBe(0);
     await expect.poll(async () => (await packetsOf(page)).pulses, { timeout: 8000 }).toBe(0);
   });
@@ -1117,9 +1133,9 @@ test.describe('3D scene loader @dashboard', () => {
     // Nothing but idle motion now, and it draws.
     const { drawn: before, calls, triangles } = await frames();
     await expect.poll(async () => (await frames()).drawn, { timeout: 10_000 }).toBeGreaterThan(before + 5);
-    // The scene's budget (ADR 0014).
+    // The scene's budget (ADR 0014), raised for the animals (#340).
     expect(calls).toBeLessThanOrEqual(140);
-    expect(triangles).toBeLessThanOrEqual(80_000);
+    expect(triangles).toBeLessThanOrEqual(85_000);
     await pause.press('Enter');
     await expect.poll(resting, { timeout: 10_000 }).toBe(true);
     await stage.getByRole('button', { name: 'Resume motion' }).press('Enter');
@@ -1747,7 +1763,7 @@ test.describe('3D scene loader @dashboard', () => {
     test('shows the spyglass while looking around at the helm', async ({ page }) => {
       await drawn(page);
       await page.getByRole('button', { name: 'Take the helm' }).click();
-      await expect(page.getByRole('button', { name: 'Leave the helm' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Leave the helm' })).toBeVisible(FRAMED);
       await still(page);
       const water = await waterOf(page);
       await page.mouse.move(water.x, water.y);
@@ -1913,7 +1929,8 @@ test.describe('3D scene loader @dashboard', () => {
     };
     const docked = async (page: Page, island: string) => {
       await expect
-        .poll(async () => (await sceneState(page))?.selected, { timeout: 10_000 })
+        // The trip there takes about 25 frames, however long each is.
+        .poll(async () => (await sceneState(page))?.selected, FRAMED)
         .toBe(`node:${island}`);
       await expect(page.locator('[data-details]')).toBeVisible();
       await expect(echo(page, `kubectl describe node ${island}`)).toHaveCount(1);
@@ -2004,7 +2021,7 @@ test.describe('3D scene loader @dashboard', () => {
       await view().toBeGreaterThan(0.5);
       // By keyboard, which waits for fewer frames than a click.
       await button(page, 'Take the helm').press('Enter');
-      await expect(button(page, 'Leave the helm')).toBeVisible();
+      await expect(button(page, 'Leave the helm')).toBeVisible(FRAMED);
       await view().toBeLessThan(0.05);
       await drag('right', 250);
       await view().toBeGreaterThan(0.5);
@@ -2109,7 +2126,7 @@ test.describe('3D scene loader @dashboard', () => {
       await drawn(page);
       const spot = await spotOf(page, 'ship');
       await page.mouse.click(spot.x, spot.y);
-      await expect(button(page, 'Leave the helm')).toBeVisible();
+      await expect(button(page, 'Leave the helm')).toBeVisible(FRAMED);
     });
 
     test('steers and docks with a finger on a phone', async ({ browser, browserName }) => {
@@ -2127,7 +2144,7 @@ test.describe('3D scene loader @dashboard', () => {
         });
         await drawn(page, { width: 375, height: 812 });
         await button(page, 'Take the helm').tap();
-        await expect(button(page, 'Leave the helm')).toBeVisible();
+        await expect(button(page, 'Leave the helm')).toBeVisible(FRAMED);
         const cdp = await context.newCDPSession(page);
         const start = await at(page);
         const held = await letGoOnceSailing(page, 'northeastern');
@@ -2863,7 +2880,7 @@ test.describe('3D scene loader @dashboard', () => {
     test.describe.configure({ timeout: LONG_MS });
     const takeHelm = async (page: Page) => {
       await page.getByRole('button', { name: 'Take the helm' }).click();
-      await expect(page.getByRole('button', { name: 'Leave the helm' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Leave the helm' })).toBeVisible(FRAMED);
     };
 
     test('sails out to the bottle, past where the harbor ends, and home from there', async ({ page }) => {

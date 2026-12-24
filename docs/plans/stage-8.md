@@ -813,7 +813,8 @@ first WebGL call in 2 of 592 tests, before any of our scripts loaded; 20 repeats
 
 **Design:** [`stage-8-islands-design.md`](stage-8-islands-design.md), with the mock, `docs/concepts/islands-mock.patch`.
 "As the mock" means its numbers. Added 2026-12-23 and done before 10b, whose animals need to know where the islands are.
-**Status:** approved 2026-12-23. Each PR attaches pictures beside the mock at 1280x800 and 390x844.
+**Status:** approved 2026-12-23, and both merged that day, with PR #345 and PR #347. Each PR attaches pictures beside the mock at
+1280x800 and 390x844.
 
 #### Task 10d: The islands (#343)
 
@@ -938,15 +939,34 @@ tests; modify `scene3d/bay.ts`, `build.ts`, `__scene3d`, budgets, SPEC.
 **Interfaces:** each animal is `step(dt, ship): Pose[]` plus `solids(): Circle[]` for the `movers` of 10a. `splash.ts` has
 `ring`, `foam`, `drop`, `puff`, and `splash`, all from fixed pools, so nothing is created while sailing.
 
-- [ ] **Step 1: failing tests for the whale:** only comes up where its whole length is over open water and 24 or more from
+- [x] **Step 1: failing tests for the whale:** only comes up where its whole length is over open water and 24 or more from
       the ship; its body never jumps between frames; it's solid while up.
-- [ ] **Step 2: failing tests for the seals:** rest, turn, slide, under, look, climb, in that order. In the slide and the
+- [x] **Step 2: failing tests for the seals:** rest, turn, slide, under, look, climb, in that order. In the slide and the
       climb alike the nose leads: the way it moves and the way it faces differ by less than 90 degrees on every frame.
-- [ ] **Step 3: failing tests for the dolphins:** 1 to 3, gaps of 60 to 180 s of sailing, the same with and without boost,
+- [x] **Step 3: failing tests for the dolphins:** 1 to 3, gaps of 60 to 180 s of sailing, the same with and without boost,
       never closer to the hull than their own size, none while docked.
-- [ ] **Step 4: the fishing boat** steers around the ship and never pins it: a random run around it always gets free.
-- [ ] **Step 5: draw them** and the water effects as the mock. Fixed pools, checked by counting objects after 5 minutes.
-- [ ] **Step 6:** 3D e2e with `__scene3d.bay.call('whale')`, frame times, budgets, SPEC, `pnpm check`, the PR.
+- [x] **Step 4: the fishing boat** steers around the ship and never pins it: a random run around it always gets free.
+- [x] **Step 5: draw them** and the water effects as the mock. Fixed pools, checked by counting objects after 5 minutes.
+- [x] **Step 6:** 3D e2e with `__scene3d.bay.call('whale')`, frame times, budgets, SPEC, `pnpm check`, the PR.
+
+**Done differently:**
+
+- `movers` are the third argument's (`createWaters(layout, risen, bay)`), and each animal keeps its own state instead of
+  returning poses: `lib/scene/animals.ts` steps them all, and `scene3d/animals.ts` draws them in a lazy chunk of its own.
+  Tests reach them with `__scene3d.bay().animals.whale.call()`.
+- **The whale comes up at random where the visitor sees it.** At the berth that's an open spot in the home view, 60 to 210
+  from the camera, before the haze takes it; while sailing, ahead of or beside the ship, 24 to 75 away. It keeps off the
+  ways between docks and never comes during a commanded trip. With no room in view it waits a second and looks again.
+- Two seals lie on sand, on `northeastern` and `mastercontrol`. The fishing boat has a stretch of the west side to itself.
+- Dolphins came every 1 to 3 minutes of sailing at first, which hardly anyone saw, since visitors stop in between. Now the
+  first come 8 to 18 s after the visitor sails and the next every 30 to 60 s, stops included, and only with room to leap.
+- The animals keep out of each other too: a seal once came up inside the whale's flipper. A seal has its whole way in and
+  out to itself from before it moves, and a fast ship has 1.5 s before it meets a whale's line, so the water shows it first.
+  Parking at a dock counts as a trip, since nothing stops the ship then.
+- Limits, agreed first: scene 190,400 bytes, helm 11,500, home 85,000 triangles. The animals' chunk measured 10,877
+  bytes, over the 6 to 8 KB I expected; its limit is that plus 10%. A drop has 4 sides, which keeps a whole visit at
+  84,300 triangles and 130 calls at 1280x800. A frame with the whale up takes 0.7 ms longer than without the animals.
+- Main's CI was red after PR #347: planning the ship's way was cut into parts too long for a slow computer. Fixed here.
 
 #### Task 10c: Losing the connection, and the bottle (#341)
 

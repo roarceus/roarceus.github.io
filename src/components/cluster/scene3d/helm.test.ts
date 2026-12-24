@@ -308,11 +308,15 @@ describe('docking', () => {
   };
 
   it('parks at the dock in reach on E, and only then says it docked', () => {
-    const { sailor, run, docked, at } = near();
+    const { sailor, run, docked, at, helm: held } = near();
+    expect(held.docking()).toBe(false);
     key('keydown', 'e');
     run(100);
     expect(docked).not.toHaveBeenCalled();
+    // Nothing stops it on its way in, so the animals have to know (#340).
+    expect(held.docking()).toBe(true);
     run(4000);
+    expect(held.docking()).toBe(false);
     expect(sailor.at()).toEqual(at);
     expect(docked).toHaveBeenCalledExactlyOnceWith('northeastern');
   });

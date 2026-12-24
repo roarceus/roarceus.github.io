@@ -8,7 +8,7 @@ import {
 import { expect, test } from '../support/fixtures';
 import { drawnUntil, FRAMED, landed } from '../support/scene';
 
-import type { Page } from '@playwright/test';
+import type { Page, Request } from '@playwright/test';
 
 /**
  * The arrival (SPEC §9, #312): a first visit starts inside a container while the page loads. A test about the time in
@@ -76,6 +76,35 @@ async function holdScene(page: Page): Promise<() => void> {
     await route.continue().catch(() => undefined);
   });
   return open;
+}
+
+/**
+ * As `finishLoading`, for a page whose 3D chunk is held, which that would wait for too. The page has to have read its
+ * data: with the response only finished, CI's WebKit still reported it cut off, as a page error (#340).
+ */
+async function dataRead(page: Page): Promise<() => Promise<void>> {
+  const under = new Set<Request>();
+  page.on('request', (request) => {
+    if (/\/cluster\.[^/]*\.json$/.test(request.url())) under.add(request);
+  });
+  page.on('requestfinished', (request) => under.delete(request));
+  page.on('requestfailed', (request) => under.delete(request));
+  await page.addInitScript(() => {
+    const real = window.fetch.bind(window);
+    window.fetch = async (...args) => {
+      const response = await real(...args);
+      if (response.url.includes('/cluster.'))
+        void response
+          .clone()
+          .text()
+          .then(() => Object.assign(window, { dataRead: true }));
+      return response;
+    };
+  });
+  return async () => {
+    await expect.poll(() => page.evaluate(() => 'dataRead' in window)).toBe(true);
+    await expect.poll(() => under.size).toBe(0);
+  };
 }
 
 async function visit(page: Page, { viewport = DESK, path = './' } = {}) {
@@ -414,7 +443,9 @@ test.describe('in the container @dashboard', () => {
 
   test('leaves for the plain view', async ({ page }) => {
     await holdScene(page);
+    const read = await dataRead(page);
     await visit(page);
+    await read();
     await page.locator('[data-scene-header]').getByRole('link', { name: 'Plain view' }).press('Enter');
     await expect(page).toHaveURL(/\/plain\/$/);
   });

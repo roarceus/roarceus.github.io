@@ -60,6 +60,7 @@ Format:
 - Open PRs as **draft** while work is in progress; mark ready only when CI is green and the preview works.
 - After opening, post the preview URL and a short summary in chat, then wait for me to review and merge.
   Never merge PRs yourself unless explicitly asked.
+- When a PR is safe to merge, tick the boxes in the issues it closes, only those that are true.
 
 ## Context management (avoid context rot)
 Project state lives in files, not in conversation history or remembered context.

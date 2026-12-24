@@ -454,6 +454,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       let idleFrame: number | undefined;
       /** The land around the harbor (#339). */
       let bay: BayScene | undefined;
+      /** An animal is up in it (#340). */
+      let lively = false;
       let bayLoads: Promise<BayScene | undefined> | undefined;
       /** What each island was, and the lines around the kinds (#343). */
       let landmarks: Landmarks | undefined;
@@ -530,11 +532,27 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         }
       };
       const rows = () => [...sceneObjects(shown), ...(booth ? [booth.row] : [])];
-      const shipAt = () => ({ at: objects.ship.at(), heading: objects.ship.heading() });
+      const shipAt = () => ({
+        at: objects.ship.at(),
+        heading: objects.ship.heading(),
+        trip: sailing && (!helm || helm.docking()),
+      });
       /** Loads the bay, once; without it (offline, or after a deploy) the harbor ends where it did. */
       const loadBay = () =>
         (bayLoads ??= import('./bay')
-          .then(({ raiseBay }) => raiseBay({ objects, layout, renderer, camera, canvas, phone }))
+          .then(({ raiseBay }) =>
+            raiseBay({
+              objects,
+              layout,
+              renderer,
+              camera,
+              canvas,
+              phone,
+              settled: () => {
+                loop.invalidate();
+              },
+            }),
+          )
           .then((raised) => {
             if (!live) {
               raised.dispose();
@@ -553,6 +571,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         if ($reducedMotion.get()) {
           idleFrame = undefined;
           objects.ambient(0);
+          bay?.rest();
           bay?.step(0, shipAt(), controls.target.toArray());
           landmarks?.step(0);
           booth?.step(0);
@@ -561,7 +580,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         const dt = idleFrame === undefined ? 0 : Math.min(IDLE_STEP, (now - idleFrame) / 1000);
         idleFrame = now;
         objects.ambient(dt);
-        bay?.step(dt, shipAt(), controls.target.toArray());
+        lively = bay?.step(dt, shipAt(), controls.target.toArray()) ?? false;
         landmarks?.step(dt);
         booth?.step(dt);
         return true;
@@ -632,7 +651,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         motion =
           gliding || working || settling || flying || sailing || steered
             ? 'moving'
-            : drifting && packets.count().heartbeats > 0
+            : drifting && (lively || packets.count().heartbeats > 0)
               ? 'beating'
               : drifting || turning
                 ? 'ambient'

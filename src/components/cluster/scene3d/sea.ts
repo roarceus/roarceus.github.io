@@ -9,6 +9,7 @@ import {
   PlaneGeometry,
   Vector2,
   Vector3,
+  Vector4,
 } from 'three';
 
 import type { Palette } from './palette';
@@ -30,7 +31,9 @@ export const swell = (at: string) => `.2 * sin(${at}.x * .55 + ${at}.z * .3 + ti
   + .12 * sin(${at}.x * 1.7 + ${at}.z * 1.3)`;
 const WAVES = `vec3 transformed = position;
 vec3 spot = position + drift;
-transformed.y += ${swell('spot')};`;
+transformed.y += ${swell('spot')};
+vec2 off = (spot.xz - bulge.xy) / bulge.w;
+transformed.y += bulge.z * exp(-dot(off, off));`;
 /** Where the sea's middle is. */
 export const SEA_AT: [number, number, number] = [0, SEA.y, SEA.z];
 
@@ -50,6 +53,8 @@ export interface Sea {
   sky: Mesh;
   /** How far the bay (#339) moved the water along with the ship: its waves stay where they are. */
   drift: { value: Vector3 };
+  /** Where something big pushes the water up from below (#340): x and z from the sea's middle, how high, how wide. */
+  bulge: { value: Vector4 };
   /** How far the water goes, and how far apart its corners are. */
   radius: number;
   cell: number;
@@ -123,12 +128,13 @@ export function buildSea(
   );
   const tide: Tide = { value: 0 };
   const drift = { value: new Vector3() };
+  const bulge = { value: new Vector4(0, 0, 0, 1) };
   const water = own(
     new MeshStandardMaterial({ color: palette.sea, roughness: 0.3, metalness: 0.3, flatShading: true }),
   );
   water.onBeforeCompile = (shader) => {
     light(shader);
-    Object.assign(shader.uniforms, { tide, drift });
+    Object.assign(shader.uniforms, { tide, drift, bulge });
     // The low sun's glare on so much water would drown it.
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <lights_fragment_end>',
@@ -137,7 +143,7 @@ reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(.3, .15,
 // Looking down at it there's none, or its flat faces would shine like a checkerboard (#343).
 reflectedLight.directSpecular *= 1. - smoothstep(.1, .28, dot(normalize(vViewPosition), viewMatrix[1].xyz));`,
     );
-    shader.vertexShader = `uniform float tide; uniform vec3 drift;\n${shader.vertexShader.replace('#include <begin_vertex>', WAVES)}`;
+    shader.vertexShader = `uniform float tide; uniform vec3 drift; uniform vec4 bulge;\n${shader.vertexShader.replace('#include <begin_vertex>', WAVES)}`;
   };
   const sea = new Mesh(grid, water);
   sea.position.set(...SEA_AT);
@@ -149,6 +155,7 @@ reflectedLight.directSpecular *= 1. - smoothstep(.1, .28, dot(normalize(vViewPos
     water: sea,
     sky,
     drift,
+    bulge,
     radius,
     cell: (2 * radius) / SEA.cells,
     tide,

@@ -41,6 +41,7 @@ const island = collectGraph(islandEntries(home), reader(dashboard)).filter(
 const atStartup = startupGraph(dashboard, 'index.html');
 // The lazy 3D scene (stage-4 Task 6): three.js and our scene code, beyond what startup loads.
 const scene = lazyGraph(atStartup, /\/Scene3D\./, reader(dashboard));
+const bay = lazyGraph(scene, /\/bay\./, reader(dashboard)).filter((url) => !atStartup.includes(url));
 const measured = {
   islandBytes: sum(dashboard, island),
   startupBytes: startup(dashboard, 'index.html'),
@@ -61,9 +62,13 @@ const measured = {
     lazyGraph(scene, /\/flight\./, reader(dashboard)).filter((url) => !atStartup.includes(url)),
   ),
   // The bay around the harbor (#339), which loads after the scene shows.
-  bayBytes: sum(
+  bayBytes: sum(dashboard, bay),
+  // The animals (#340), which the bay loads once it stands.
+  animalBytes: sum(
     dashboard,
-    lazyGraph(scene, /\/bay\./, reader(dashboard)).filter((url) => !atStartup.includes(url)),
+    lazyGraph([...scene, ...bay], /\/animals\./, reader(dashboard)).filter(
+      (url) => ![...atStartup, ...scene, ...bay].includes(url),
+    ),
   ),
   // What each island was, and the lines around the kinds (#343), which load after the scene shows.
   landmarkBytes: sum(
@@ -98,6 +103,7 @@ const rows = [
   ['Helm chunk (lazy)', measured.helmBytes, budgets.helmBytes],
   ['Arrival chunk (lazy)', measured.arrivalBytes, budgets.arrivalBytes],
   ['Bay chunk (lazy)', measured.bayBytes, budgets.bayBytes],
+  ['Animals chunk (lazy)', measured.animalBytes, budgets.animalBytes],
   ['Landmarks chunk (lazy)', measured.landmarkBytes, budgets.landmarkBytes],
   ['Booth chunk (lazy)', measured.boothBytes, budgets.boothBytes],
   ['Booth card chunk (lazy)', measured.boothCardBytes, budgets.boothCardBytes],

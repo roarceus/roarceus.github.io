@@ -418,6 +418,27 @@
   --scene-bay-ribbon: #e0763f;
   --scene-bay-bottle-glow: #bff5df;
 
+  /* What lives in the bay (#340), and the water it throws up. */
+  --scene-whale-back: #6d93a6;
+  --scene-whale-ridge: #5b8092;
+  --scene-whale-belly: #e8efef;
+  --scene-seal-gray: #5f6b74;
+  --scene-seal-brown: #7d766f;
+  --scene-seal-dark: #4a555e;
+  --scene-seal-pale: #c8c2b8;
+  --scene-seal-flipper: #20282e;
+  --scene-animal-eye: #0c1114;
+  --scene-dolphin-back: #86adc0;
+  --scene-dolphin-belly: #f2f6f5;
+  --scene-fishing-hull: #7d4f3a;
+  --scene-fishing-deck: #c8ad86;
+  --scene-fishing-cabin: #e4dccb;
+  --scene-fishing-roof: #33515e;
+  --scene-fishing-lantern: #ffcf85;
+  --scene-splash-foam: #cfe9ea;
+  --scene-splash-drop: #d5ecee;
+  --scene-splash-mist: #e4f2f3;
+
   /* The container of the arrival (#312, lib/scene/cell.ts): dark is where its lamp does not reach. */
   --scene-cell-dark: #050b10;
   --scene-cell-under-floor: #1a0f08;

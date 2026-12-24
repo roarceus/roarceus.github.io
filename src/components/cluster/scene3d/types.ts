@@ -1,5 +1,4 @@
-import type { Bay } from '@/lib/scene/bay';
-
+import type { BayPlan } from './bay';
 import type { ComponentType } from 'react';
 
 /** What the lazy scene component gets from the loader (stage-4 Task 6). */
@@ -97,7 +96,7 @@ declare global {
       /** Where the visitor's ship is, on the water (#310). */
       ship?: () => readonly [number, number, number];
       /** Where things are in the bay around the harbor, once all of it shows (#339). */
-      bay?: () => Bay | undefined;
+      bay?: () => BayPlan | undefined;
       /** Whether all of the landmarks shows (#343). */
       landmarks?: () => boolean;
       /** My booth once all of it shows (#344): `here` while the visitor is at its counter. */
