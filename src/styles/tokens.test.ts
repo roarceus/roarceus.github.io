@@ -51,6 +51,16 @@ const TEXT_PAIRS: [string, string][] = [
   // Dark text on the orange primary buttons, at rest and on hover.
   ['on-accent', 'primary'],
   ['on-accent', 'primary-hover'],
+  // The booth's cards (#344): paper, fields, notes, and painted planks.
+  ...['ink', 'faded', 'teal', 'stamp'].flatMap((fg) =>
+    ['paper', 'field'].map((bg): [string, string] => [`scene-booth-${fg}`, `scene-booth-${bg}`]),
+  ),
+  ['scene-booth-paper', 'scene-booth-teal-dark'],
+  ['scene-booth-note-ink', 'scene-booth-note'],
+  ...['1', '2', '3', '4', '5', 'back'].map((plank): [string, string] => [
+    `scene-booth-plank-ink-${plank}`,
+    `scene-booth-plank-${plank}`,
+  ]),
   // Node cards in the cluster scene carry text, links, and status pills.
   ...['text', 'accent-soft'].flatMap((fg) =>
     ['scene-platform', 'scene-platform-selected'].map((bg): [string, string] => [fg, bg]),
@@ -58,6 +68,8 @@ const TEXT_PAIRS: [string, string][] = [
 ];
 
 const UI_PAIRS: [string, string][] = [
+  // The line a postcard's name and email are written on.
+  ['scene-booth-line', 'scene-booth-paper'],
   // Inputs are identified by their boundary, so it needs 3:1. The harbor's button outline passes too.
   ...['border-input', 'border-strong'].flatMap((fg) => SURFACES.map((bg): [string, string] => [fg, bg])),
   // Focus rings, selected borders, accent bars, and primary button fills.
