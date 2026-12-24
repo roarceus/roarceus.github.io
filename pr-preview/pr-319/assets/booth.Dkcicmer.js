@@ -1,0 +1,1 @@
+var e=`sohan`,t=`personal`;export{e as n,t};
