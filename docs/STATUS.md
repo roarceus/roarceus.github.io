@@ -17,7 +17,7 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 1. Tasks 1 to 10 are merged, the last one with PR #337 (the arrival, #312, and a cursor for every control, #338). So
    are zero-flake CI (#322), the helm with the new ship (#329, #331), and the lighthouse beam (#332).
    The bay itself (Task 10a, #339) is merged too, with PR #342 ([design](plans/stage-8-bay-design.md)).
-   Task 10d (#343), bigger islands around the lighthouse with a landmark each, is built and in review on
+   Task 10d (#343), bigger islands around the lighthouse, each with a landmark beside its containers and filled around it, is in review on
    `feat/stage-8-islands` ([design](plans/stage-8-islands-design.md)). Next: the booth where I hand things out (10e,
    #344), approved; it needs my own words first. Then 10b (#340, animals) and 10c (#341, losing the connection, the
    bottle's message). Then sound, off by default, with its own design. Then Task 11 (the flat harbor, #313).
@@ -75,9 +75,9 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start. Accepted on 2026-12-15 (`audits/performance.md`, #265).
-- Tight budgets: 3D scene 188825 of 189568 (up to 190000 is agreed, ask before going past it), helm 10563 of 11000, startup
-  109362 of 110628, landmarks 6231 of 6823, game 3752 of 4022; at home 76,000 triangles of 80,000 and 118 draw calls of
-  140, from above 97,700 of 98,000 and 172 of 175.
+- Tight budgets: 3D scene 189133 of 189568 (up to 190000 is agreed, ask before going past it), helm 10576 of 11000, startup
+  109362 of 110628, landmarks 9415 of 9700, game 3752 of 4022; at home 77,700 triangles of 80,000 and 118 draw calls of
+  140, from above 97,800 of 98,000 and 172 of 175.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.
 - Not tested: Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`).

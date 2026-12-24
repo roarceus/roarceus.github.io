@@ -716,6 +716,7 @@ function harbor() {
       barge: undefined,
       crane: { at: [-7.6, 0, -3.23], angle: 0 },
       front: 0,
+      side: 1,
       trees: [],
     });
     objects.cranes.set('acme', crane);

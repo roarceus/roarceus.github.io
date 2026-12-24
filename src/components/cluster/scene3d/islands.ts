@@ -21,7 +21,7 @@ import {
 } from 'three';
 
 import type { SceneLayout, Vec3 } from '@/lib/scene/layout';
-import { BARGE, CRANE, DECK, HUT, ISLAND, LIGHT, POD, REACH } from '@/lib/scene/places';
+import { BARGE, CRANE, DECK, HUT, ISLAND, LIGHT, POD, QUAY, REACH } from '@/lib/scene/places';
 
 import { craneKit, type Crane } from './cranes';
 import { merged, type Part, shining, shore, turned, wander } from './geometry';
@@ -84,12 +84,11 @@ const MARK = [
   [0.12, 2.7, 1.95, 0],
   [0.12, 2.7, -1.95, 0],
 ] as const;
-/** The quay at the island's front: its wall, its floor, the line along its edge, and the path to what's behind. */
-const QUAY = [
-  [22.4, 1.9, 9.8, 0, -0.9, 4.4],
-  [21.8, 0.16, 9.3, 0, 0.08, 4.4],
-  [21.8, 0.05, 0.22, 0, 0.175, 9.05],
-  [2, 0.1, 4.4, -0.4, 0.05, -2.2],
+/** The containers' quay, six-sided: its wall, its floor, and the line along its edge, by radius, height, and middle. */
+const QUAY_PARTS = [
+  [QUAY.out + 0.3, 1.9, -0.9],
+  [QUAY.out, 0.16, 0.08],
+  [QUAY.out, 0.1, 0.17],
 ] as const;
 /** The lines lie on its floor. */
 const MARK_Y = 0.17;
@@ -190,10 +189,10 @@ export function islandKit(
 
   /** Shore, rocks, and the yard on its quay. Everything is measured from the middle of the island. */
   const ground = (
-    { radius: r, cordoned, position, slots, ground: places, front }: Node,
+    { radius: r, cordoned, position, slots, ground: places, front, side }: Node,
     seed: number,
   ): Part[] => {
-    const [shallows, sand, rock, grass, wall, yard, edge, path, mark, boulder] = cordoned
+    const [shallows, sand, rock, grass, wall, yard, edge, mark, boulder] = cordoned
       ? ([
           palette.pastShallows,
           palette.pastSand,
@@ -202,7 +201,6 @@ export function islandKit(
           palette.pastYardWall,
           palette.pastYard,
           palette.pastYardEdge,
-          palette.pastYard,
           palette.pastMark,
           palette.pastBoulder,
         ] as const)
@@ -214,7 +212,6 @@ export function islandKit(
           palette.yardWall,
           palette.yard,
           palette.yardEdge,
-          palette.yardPath,
           palette.mark,
           palette.boulder,
         ] as const);
@@ -227,11 +224,14 @@ export function islandKit(
       { geometry: shore(r * 1.24, r * 1.38, 0.7, seed), color: sand, at: [0, 0.14, 0] },
       { geometry: shore(r * 1.1, r * 1.2, 1.5, seed), color: rock, at: [0, 0.95, 0] },
       { geometry: shore(r * 1.08, r * 1.1, 0.3, seed), color: grass, at: [0, 1.8, 0] },
-      ...QUAY.map(([w, h, d, x, y, z], i): Part => {
-        const [ax, , az] = turned([x * s, 0, z * s], front);
+      ...QUAY_PARTS.map(([out, h, y], i): Part => {
+        const [ax, , az] = turned([side * QUAY.x * s, 0, QUAY.z * s], front);
         return {
-          geometry: box(w, h, d),
-          color: [wall, yard, edge, path][i] ?? yard,
+          geometry:
+            i === 2
+              ? new TorusGeometry(out, h, 4, 6).rotateX(Math.PI / 2)
+              : new CylinderGeometry(out, out, h, 6).rotateY(Math.PI / 6),
+          color: [wall, yard, edge][i] ?? yard,
           at: [ax, DECK + y * s, az],
           turn: [0, front, 0],
           scale: s,

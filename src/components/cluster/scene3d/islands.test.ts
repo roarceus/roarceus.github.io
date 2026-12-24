@@ -29,6 +29,7 @@ const node = (more: Partial<SceneLayout['nodes'][number]> = {}): SceneLayout['no
   barge: undefined,
   crane: { at: [12.4, 0, 6.77], angle: 0 },
   front: 0,
+  side: 1,
   trees: [
     { at: [11, 0, 14], size: 1.2 },
     { at: [27, 0, 3], size: 0.9 },

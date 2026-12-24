@@ -46,8 +46,8 @@ pages when you do.
   `pending` project, which then waits as a Pending pod.
 - `landmark` (optional, experience and education) is what stands on the org's island in 3D: `campus`, `gate` (a control
   tower and its gate), `lab`, `workshop`, `college`, `shed`, or `office`, which it gets without one. When an org has several
-  entries, the newest one with a landmark decides. A new one is drawn in `scene3d/landmarks.ts` and named in
-  `src/lib/content/landmarks.ts`.
+  entries, the newest one with a landmark decides. A new one is drawn in `scene3d/landmarks.ts`, gets what
+  stands around it in `scene3d/grounds.ts`, and is named in `src/lib/content/landmarks.ts`.
 
 How to add an update, a project, or a role, step by step:
 [`docs/runbooks/adding-content.md`](runbooks/adding-content.md).

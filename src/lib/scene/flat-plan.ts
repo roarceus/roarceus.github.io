@@ -4,6 +4,7 @@ import { GROUND_PLACES } from './clones';
 import {
   dockOf,
   facing,
+  hexagon,
   toward,
   yard,
   type Harbor,
@@ -101,29 +102,6 @@ const round = (n: number): number => Math.round(n * 100) / 100 + 0;
 const rad = (degrees: number) => (degrees * Math.PI) / 180;
 
 /**
- * Places on a hex lattice around the middle: the seven nearest from back to front, left before right (the
- * concept's order), then the next nearest ones.
- */
-function groundSlots(count: number): Spot[] {
-  const points: { x: number; z: number; d: number }[] = [];
-  // Enough rings that the nearest `count` points are all in the lattice.
-  const rings = Math.ceil(1.2 * Math.sqrt(count)) + 2;
-  for (let i = -rings; i <= rings; i++) {
-    for (let j = -rings; j <= rings; j++) {
-      const x = (i + j / 2) * POD.across;
-      const z = j * POD.deep;
-      const d = round(Math.hypot(x, z));
-      // The six around the middle count as equally near.
-      points.push({ x, z, d: d > 0 && d <= POD.across ? POD.across : d });
-    }
-  }
-  return points
-    .sort((p, q) => p.d - q.d || p.z - q.z || p.x - q.x)
-    .slice(0, count)
-    .map(({ x, z }) => [x, z]);
-}
-
-/**
  * An island of at least `base` in radius that fits `count` pods of its own on the ground, and its places:
  * the ones on the ground, then enough on a second level for `NODE_PODS`. A bigger `base` draws everything
  * on it bigger, as the concept does.
@@ -134,7 +112,7 @@ function island(count: number, base: number): Island {
     count,
     POD.size * scale,
     scale,
-    groundSlots(Math.max(GROUND_PLACES, count)),
+    hexagon(Math.max(GROUND_PLACES, count), POD),
   );
   return { ...rest, radius: round(Math.max(base, reach / Math.cos(Math.PI / 6) + 0.9)) };
 }

@@ -4,6 +4,7 @@ import {
   CylinderGeometry,
   Group,
   MeshBasicMaterial,
+  OctahedronGeometry,
   SphereGeometry,
   TorusGeometry,
 } from 'three';
@@ -11,77 +12,21 @@ import {
 import type { ClusterNode } from '@/lib/content/cluster';
 import type { Landmark } from '@/lib/content/landmarks';
 import type { SceneLayout, Vec3 } from '@/lib/scene/layout';
-import { DECK, ISLAND } from '@/lib/scene/places';
+import { DECK, ISLAND, LANDMARK } from '@/lib/scene/places';
 
 import { createKit, readPaint } from './bay-kit';
+import { grounds } from './grounds';
 import { buildGroups, type Groups } from './groups';
+import { LANDMARK_COLORS, type Paint, type Painted } from './landmark-kit';
 
 import type { SceneObjects } from './build';
-import type { Part } from './geometry';
 import type { Object3D, WebGLRenderer } from 'three';
 
 /**
- * What each island was (stage-8 #343, ADR 0014 rule 15): a landmark behind its yard, what a quay has around it, the
+ * What each island was (stage-8 #343, ADR 0014 rule 15): a landmark beside its quay, what fills the rest (`grounds.ts`), the
  * lighthouse's railing, and from above the lines around the kinds. A lazy chunk that loads once the harbor shows, and
  * fades in. Nothing on an island looks like a container, and nothing is red, which means failing.
  */
-
-/** Their tokens are `--scene-<name>` (tokens.css). */
-export const LANDMARK_COLORS = [
-  'lighthouse-cream',
-  'lighthouse-iron',
-  'lighthouse-brick',
-  'gold',
-  'group-line',
-  'group-fill',
-  'port-dark',
-  'port-metal',
-  'port-lamp',
-  'mark-window',
-  'mark-white',
-  'mark-steel',
-  'mark-cream',
-  'campus-brick',
-  'campus-brick-dark',
-  'campus-slate',
-  'campus-wood',
-  'campus-bench',
-  'campus-board',
-  'campus-hand',
-  'campus-chalk',
-  'gate-wall',
-  'gate-lane',
-  'gate-line',
-  'gate-glass',
-  'gate-signal',
-  'gate-bar',
-  'lab-teal',
-  'lab-roof',
-  'lab-screen',
-  'lab-window',
-  'lab-pulse',
-  'lab-ring',
-  'lab-dot',
-  'shop-wall',
-  'shop-roof',
-  'shop-beam',
-  'shop-bench',
-  'shop-water',
-  'shop-grass',
-  'past-stone',
-  'past-stone-light',
-  'past-stone-dark',
-  'past-roof',
-  'past-dome',
-  'past-palm',
-  'past-palm-trunk',
-  'past-window',
-  'past-lamp',
-] as const;
-type Paint = (typeof LANDMARK_COLORS)[number];
-
-/** A part painted with a color's name. */
-type Painted = Omit<Part, 'color'> & { color: Paint };
 
 interface Drawing {
   solid: Painted[];
@@ -96,7 +41,7 @@ interface Drawing {
   };
 }
 
-/** Everything stands on the ground around the island's middle, with the yard in front, at +z. */
+/** Everything stands on the ground around the island's middle with its front at +z, and then moves to `LANDMARK`. */
 const Y = DECK;
 /** A box on the ground, or `y` over it. */
 const box = (
@@ -123,7 +68,8 @@ const round = (
   at: [x, Y + y + h / 2, z],
 });
 const ball = (color: Paint, [x, y, z]: Vec3, r: number): Painted => ({
-  geometry: new SphereGeometry(r, 8, 6),
+  // A few pixels wide at most.
+  geometry: r < 0.15 ? new OctahedronGeometry(r) : new SphereGeometry(r, 6, 4),
   color,
   at: [x, Y + y, z],
 });
@@ -161,7 +107,7 @@ const palm = (at: readonly [number, number], h: number): Painted[] => [
   })),
 ];
 
-/** A brick hall with a clock tower, and a class in the open air. */
+/** A brick hall with a clock tower. */
 const campus = (): Drawing => ({
   solid: [
     box('campus-brick', [-1.4, -7], [9.4, 4.4, 4.2]),
@@ -177,10 +123,6 @@ const campus = (): Drawing => ({
       at: [4.7, Y + 10.9, -6.6],
       turn: [0, Math.PI / 4, 0],
     },
-    // The class: a board, and rows of benches in front of it.
-    box('campus-wood', [-8, -5.3], [3, 1.9, 0.25], 0.8, 0.3),
-    box('campus-board', [-7.96, -5.16], [2.6, 1.45, 0.12], 1.02, 0.3),
-    ...times(3, (i) => box('campus-bench', [-7.7 + i * 0.3, -3.9 + i * 0.95], [2.9, 0.3, 0.5], 0, 0.3)),
   ],
   lit: [
     ...times(10, (i) =>
@@ -190,9 +132,6 @@ const campus = (): Drawing => ({
     disc('port-lamp', [4.7, 6.7, -5.2], 0.85, 20, 0.1),
     box('campus-hand', [4.7, -5.12], [0.1, 0.6, 0.04], 6.7),
     box('campus-hand', [4.92, -5.12], [0.5, 0.1, 0.04], 6.65),
-    ...times(3, (i) =>
-      box('campus-chalk', [-8.2 + i * 0.12, -5.02], [1.5 - i * 0.35, 0.09, 0.06], 2 - i * 0.32, 0.3),
-    ),
   ],
 });
 
@@ -264,7 +203,7 @@ const lab = (): Drawing => ({
     box('port-metal', [0.8, -6.9], [0.25, 0.6, 0.25], 3.6),
     // The scanner: a ring on a foot, and the table that slides into it.
     {
-      geometry: new TorusGeometry(1.7, 0.62, 8, 18),
+      geometry: new TorusGeometry(1.7, 0.62, 6, 16),
       color: 'mark-white',
       at: [5.4, Y + 2.45, -5],
       turn: [0, -0.35, 0],
@@ -277,7 +216,7 @@ const lab = (): Drawing => ({
     ...times(4, (i) => box('lab-window', [-5 + i * 1.7, -5.18], [1.1, 1, 0.08], 1)),
     box('mark-window', [1.7, -5.18], [1, 1.9, 0.08], 0.2),
     {
-      geometry: new TorusGeometry(1.2, 0.07, 4, 20),
+      geometry: new TorusGeometry(1.2, 0.07, 3, 16),
       color: 'lab-ring',
       at: [5.6, Y + 2.45, -4.45],
       turn: [0, -0.35, 0],
@@ -354,14 +293,14 @@ const college = (): Drawing => ({
     box('past-stone', [0, -6.8], [3.4, 5.4, 3.8]),
     round('past-stone', [0, -6.8], [1.5, 1.5, 0.8], 5.4, 12),
     {
-      geometry: new SphereGeometry(1.6, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+      geometry: new SphereGeometry(1.6, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2),
       color: 'past-dome',
       at: [0, Y + 6.2, -6.8],
     },
     round('past-stone-light', [0, -6.8], [0.05, 0.12, 1.1], 7.7, 5),
     ...[-4.7, -3.3, -2.1, 2.1, 3.3, 4.7].flatMap((x) => [
       box('past-stone-dark', [x, -5.27], [0.8, 1.7, 0.06], 0.2),
-      disc('past-stone-dark', [x, 1.9, -5.27], 0.4, 12),
+      disc('past-stone-dark', [x, 1.9, -5.27], 0.4, 8),
     ]),
     ...palm([-7.4, -4.6], 4.6),
     ...palm([7.3, -5.4], 5.2),
@@ -391,19 +330,6 @@ const office = (): Drawing => ({
 });
 
 const DRAWINGS: Record<Landmark, () => Drawing> = { campus, gate, lab, workshop, college, shed, office };
-
-/** Around the quay, whose wall and floor are in the scene (`islands.ts`): fenders, bollards, and two floodlights. */
-const port = (past: boolean): Drawing => ({
-  solid: [
-    ...times(5, (i) => box('port-dark', [-9 + i * 4.5, 9.4], [0.7, 1.3, 0.35], -1.7)),
-    ...times(5, (i) => round('port-dark', [-7.4 + i * 4.5, 8.7], [0.2, 0.26, 0.5], 0.15, 6)),
-    ...(past ? [] : [-10.2, 10.2]).flatMap((x) => [
-      round('port-metal', [x, 8], [0.09, 0.15, 6.4], 0, 5),
-      box('port-dark', [x, 7.9], [1.3, 0.5, 0.4], 6.3),
-    ]),
-  ],
-  lit: (past ? [] : [-10.2, 10.2]).map((x) => box('port-lamp', [x, 8.12], [1.1, 0.34, 0.06], 6.38)),
-});
 
 /** The lighthouse's gallery and lamp room, in its own units: a railing, the window's bars, and a gold ring over them. */
 const gallery = (): Painted[] => {
@@ -472,12 +398,16 @@ export function buildLandmarks(
   const steps: ((time: number) => void)[] = [];
   const places: [parent: Object3D | undefined, part: Object3D][] = [];
   const picked = new Map(nodes.map(({ name, landmark }) => [name, landmark]));
-  for (const { name, cordoned, radius, front } of layout.nodes) {
-    const { solid: own, lit: lights, moving } = DRAWINGS[picked.get(name) ?? 'office']();
-    const quay = port(cordoned);
+  for (const { name, cordoned, radius, front, side } of layout.nodes) {
+    const landmark = picked.get(name) ?? 'office';
+    const { solid: own, lit: lights, moving } = DRAWINGS[landmark]();
+    const around = grounds(landmark, cordoned, side);
+    const [mx, mz] = [side * LANDMARK.x, LANDMARK.z];
+    const beside = (parts: readonly Painted[]) =>
+      parts.map(({ at: [x, y, z] = [0, 0, 0], ...part }): Painted => ({ ...part, at: [x + mx, y, z + mz] }));
     const group = new Group();
-    add(group, [...quay.solid, ...own]);
-    add(group, [...quay.lit, ...lights], lit);
+    add(group, [...around.solid, ...beside(own)]);
+    add(group, [...around.lit, ...beside(lights)], lit);
     if (moving) {
       const thing = new Group();
       thing.position.set(...moving.at);
@@ -485,7 +415,10 @@ export function buildLandmarks(
       // The shadows are drawn only when something of the harbor's moves, so its own would lag behind.
       if (bar) bar.castShadow = false;
       add(thing, moving.lit, lit);
-      group.add(thing);
+      const place = new Group();
+      place.position.set(mx, 0, mz);
+      place.add(thing);
+      group.add(place);
       steps.push((time) => {
         moving.step(thing, time);
       });

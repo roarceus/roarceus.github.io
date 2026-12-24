@@ -67,7 +67,7 @@ These rules carry over from ADR 0007 or replace its exceptions:
 14. **The lighthouse is brick red and white,** not teal, which got lost against the sea (2026-12-22, #339). Red keeps
     its meaning everywhere else: a failing pod.
 15. **The islands stand around the lighthouse** (added 2026-12-23). The concept has them in rows behind each other, and home
-    shows every node. Ours are bigger, each with a landmark, and stand by the kind of work (direction) and its age
+    shows every node. Ours are bigger, each with a landmark beside its containers, never behind them, and stand by the kind of work (direction) and its age
     (distance), balanced but never mirrored. Home is a low view of the lighthouse island and the sunset, so it no longer
     shows every node: free look, scrolling out, the object list, and the commands do. From above, a dashed line groups them
     by `role`. The [islands design](../plans/stage-8-islands-design.md) has it.

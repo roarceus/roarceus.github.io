@@ -20,6 +20,7 @@ const node = {
   barge: undefined,
   crane: { at: [12, 0, 6.6] as [number, number, number], angle: 0 },
   front: 0,
+  side: 1,
   trees: [],
 };
 const build = (shadows = true) => {

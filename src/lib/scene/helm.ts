@@ -1,6 +1,6 @@
 import { type SceneLayout, type Vec3 } from './layout';
 import { easeInOutCubic } from './motion';
-import { BARGE, HULL } from './places';
+import { BARGE, HULL, REACH } from './places';
 import { sailMs, type Pilot, type Pose } from './sail';
 
 import type { Bay } from './bay';
@@ -35,8 +35,8 @@ const BEHIND = 2.1;
 const STILL = 0.15;
 /** The ship slows down this far from the pointer, and stops this far from it. */
 const NEAR = { slow: 9, stop: 1.5 };
-/** Drawn from the middle: an island's sand, a past island's buoys (shares of its radius), and the lighthouse's rock. */
-const LAND = { island: 1.42, buoys: 1.82, lighthouse: 12.9 };
+/** Drawn from the middle: an island's sand (a share of its radius), and the lighthouse's rock. */
+const LAND = { island: 1.42, lighthouse: 12.9 };
 /** How wide a pier is. */
 const PIER = 2.1;
 /** The water kept between the hull and anything else: a docked ship is 0.38 from its pier. */
@@ -787,7 +787,7 @@ export function createWaters(layout: SceneLayout, risen: () => ReadonlySet<strin
   const shapes: Shape[] = [
     round(controlPlane.position, LAND.lighthouse),
     ...nodes.flatMap(({ position, radius, cordoned, pier }) => [
-      round(position, radius * (cordoned ? LAND.buoys : LAND.island)),
+      round(position, cordoned ? REACH.buoys(radius) : radius * LAND.island),
       ...(pier ? [box(pier.at, pier.angle, PIER, pier.length)] : []),
     ]),
     ...(pods.some(({ node }) => !node) ? [box(raft, 0, BARGE.width, BARGE.depth)] : []),

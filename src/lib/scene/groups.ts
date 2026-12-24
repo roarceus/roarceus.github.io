@@ -69,7 +69,8 @@ function dashed(edge: readonly Spot[]): GroupLine['dashes'] {
     // A dash that goes around a corner is in two parts.
     for (let start = -(along % step); start < leg; start += step) {
       const [a, b] = [Math.max(0, start), Math.min(leg, start + DASH)];
-      if (b > a) dashes.push([at(a), at(b)]);
+      // A sliver from rounding has no direction to be drawn in.
+      if (b - a > 1e-3) dashes.push([at(a), at(b)]);
     }
     along += leg;
   }

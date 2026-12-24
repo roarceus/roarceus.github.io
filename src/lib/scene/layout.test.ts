@@ -8,6 +8,7 @@ import { scaleSteps } from '@/lib/game/steps';
 import { cloneSlots, NODE_PODS, placeUnder, waitingOn, type ClonePlaces } from './clones';
 import { FLAT } from './flat-plan';
 import { arcAt, sceneLayout, withClones, type SceneLayout, type Vec3 } from './layout';
+import { ISLAND, POD, QUAY } from './places';
 
 /** The scene's harbor in its bay, and the 2D map's two (#343). */
 const PLANS = { bay: undefined, ...FLAT };
@@ -256,11 +257,16 @@ describe('sceneLayout', () => {
 
   it.each(EVERY)("moves a grown island's barge aside instead of onto its neighbors (%s)", (arrangement) => {
     for (const grown of ['northeastern', 'mastercontrol', 'personal', 'capgemini']) {
-      const nodes = TODAY.map((each) => (each.name === grown ? { ...each, pods: pods(grown, 9) } : each));
+      // With today's roles: each of these has a stand of its own to stay on.
+      const today = TODAY.map((each): ClusterNode =>
+        each.name === 'northeastern' ? { ...each, role: 'education' } : each,
+      );
+      const nodes = today.map((each) => (each.name === grown ? { ...each, pods: pods(grown, 9) } : each));
       const layout = sceneLayout(snapshot(nodes), PLANS[arrangement]);
       expect(touching(layout, SIZE[arrangement]), grown).toEqual([]);
-      // It stays in its place.
-      const before = sceneLayout(snapshot(), PLANS[arrangement]).nodes.find((n) => n.name === grown);
+      // It stays in its place, but for the one so near the lighthouse that it only has room to grow further out.
+      if (arrangement === 'bay' && grown === 'northeastern') continue;
+      const before = sceneLayout(snapshot(today), PLANS[arrangement]).nodes.find((n) => n.name === grown);
       expect(layout.nodes.find((n) => n.name === grown)?.position, grown).toEqual(before?.position);
     }
   });
@@ -317,7 +323,7 @@ describe('sceneLayout', () => {
     }
   });
 
-  it('stands the pods in a yard at the front of the island, turned with it, and leaves the back free (#343)', () => {
+  it('stands the pods on a hexagon beside the landmark, turned with the island (#343)', () => {
     for (const count of [1, 7, 9, 12, 20]) {
       const layout = sceneLayout(snapshot([node('yard', count), ...TODAY]));
       for (const each of layout.nodes) {
@@ -329,10 +335,23 @@ describe('sceneLayout', () => {
             dx * Math.sin(each.front) + dz * Math.cos(each.front),
           ] as const;
         });
+        const grown = each.radius / ISLAND;
         for (const [right, ahead] of ground) {
-          expect(ahead).toBeGreaterThan(size / 2);
-          expect(Math.hypot(right, ahead) + size * 0.7).toBeLessThan(each.radius);
+          // Its marks lie on the quay, inside all six of its sides.
+          const [dx, dz] = [right - each.side * QUAY.x * grown, ahead - QUAY.z * grown].map(Math.abs);
+          const scale = size / POD.size;
+          const [x, z] = [(dx ?? 0) + 1.95 * scale, (dz ?? 0) + 1.35 * scale];
+          const flat = Math.cos(Math.PI / 6);
+          expect(Math.max(z, x * flat + z / 2)).toBeLessThan(QUAY.out * grown * flat + 0.05);
+          // The other half of the front is the landmark's.
+          expect(each.side * right).toBeGreaterThan(-0.1 * each.radius);
         }
+        // The usual seven from the back: two, three, and two in front.
+        const rows = ground.slice(0, 7).map(([, ahead]) => Math.round((ahead / size) * 5));
+        expect(rows).toEqual([...rows].sort((a, b) => a - b));
+        expect([...new Set(rows)].map((row) => rows.filter((each) => each === row).length)).toEqual([
+          2, 3, 2,
+        ]);
         ground.forEach((a, i) => {
           for (const b of ground.slice(i + 1))
             expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(size * 1.4);
@@ -363,8 +382,8 @@ describe('sceneLayout', () => {
   it('grows an island whose own pods pass 7, so all of them stand on the ground', () => {
     const layout = sceneLayout(snapshot([node('grown', 9), node('usual', 7)]));
     const [grown, usual] = layout.nodes;
-    expect(usual?.radius).toBe(13.3);
-    expect(grown?.radius).toBeGreaterThan(13.3);
+    expect(usual?.radius).toBe(15.5);
+    expect(grown?.radius).toBeGreaterThan(15.5);
     expect(grown?.ground).toBe(9);
     const heights = layout.pods.filter((pod) => pod.node === 'grown').map((pod) => pod.position[1]);
     expect(new Set(heights).size).toBe(1);
@@ -697,7 +716,7 @@ describe('sceneLayout edge cases', () => {
     const layout = sceneLayout(snapshot([node('solo', 0)]));
     expect(layout.nodes).toHaveLength(1);
     const [solo] = layout.nodes;
-    expect(solo?.radius).toBe(13.3);
+    expect(solo?.radius).toBe(15.5);
     for (const value of solo?.position ?? []) expect(Number.isFinite(value)).toBe(true);
     expect(sceneLayout(snapshot([])).nodes).toEqual([]);
   });
@@ -879,9 +898,7 @@ describe('pods waiting for a node (#280)', () => {
       // Where the parked hook hangs, 13 out along the jib.
       const [x, , z] = crane.at;
       const hook = own([x + Math.cos(crane.angle) * 13, 0, z - Math.sin(crane.angle) * 13]);
-      expect(Math.abs(hook[0]), name).toBeLessThan(5);
-      expect(hook[1], name).toBeGreaterThan(0);
-      expect(hook[1], name).toBeLessThan(6);
+      expect(Math.hypot(hook[0] - side * QUAY.x, hook[1] - QUAY.z), name).toBeLessThan(QUAY.out);
       expect(barge.inReach, name).toBe(true);
       for (const slot of barge.slots) expect(dist([slot[0], 0, slot[2]], crane.at), name).toBeGreaterThan(3);
     }

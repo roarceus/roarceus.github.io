@@ -52,7 +52,6 @@ export const TOKENS = {
   yard: 'scene-yard',
   yardWall: 'scene-yard-wall',
   yardEdge: 'scene-yard-edge',
-  yardPath: 'scene-yard-path',
   mark: 'scene-mark',
   boulder: 'scene-boulder',
   trunk: 'scene-trunk',

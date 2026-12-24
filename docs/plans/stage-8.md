@@ -851,6 +851,12 @@ today's. The raft moved with the islands. Trips are longer, so the ship takes lo
 the helm it turns a little slower. The view from above goes out to 520 and slides, so the past islands and their lines are under the
 header no more.
 
+**Changed after the first build (approved 2026-12-23):** the containers went from a yard in front of the landmark to a six-sided
+quay beside it, islands grew from 13.3 to 15.5 (past ones from 11 to 12.8), and `scene3d/grounds.ts` fills the rest of each one
+([design §3](stage-8-islands-design.md)). `landmark-kit.ts` has the colors both files share. A past island's mooring now follows its
+buoys: at the new size the ship lay on one. An island grows when it gets an eighth project of its own, by half for eight to ten.
+`northeastern`, the closest to the lighthouse, has no room for that and would then stand further out, so give it a new place first.
+
 **From the review and the tests:** a click went through a landmark to what was behind it, even to the ship, which took the helm.
 Now nothing shows through one, and past an island's crane or trees a click finds only what stands on that island. A link to an
 island left the camera at home on a desk. With three more jobs at once, trips would brush the lighthouse's rock and a barge, so

@@ -4,12 +4,16 @@ import { Box3, Color, Mesh, PerspectiveCamera, Raycaster, Vector2, Vector3, type
 import { describe, expect, it } from 'vitest';
 
 import { LANDMARKS, type Landmark } from '@/lib/content/landmarks';
+import { bargePath, craneAt, cranePath, HOOK } from '@/lib/scene/crane';
 import { sceneLayout } from '@/lib/scene/layout';
+import { LIFT_MS } from '@/lib/scene/lift';
+import { CRANE, LANDMARK, POD } from '@/lib/scene/places';
 import { SNAPSHOT } from '@/lib/scene/test-harbor';
 
 import { buildScene } from './build';
 import { focusView, islandAngle, setLens } from './camera';
-import { buildLandmarks, LANDMARK_COLORS, type LandmarkPaint } from './landmarks';
+import { LANDMARK_COLORS } from './landmark-kit';
+import { buildLandmarks, type LandmarkPaint } from './landmarks';
 import { TOKENS, type Palette } from './palette';
 import { createPicker, homesOf, pickable, reachable, targetBox } from './pick';
 
@@ -48,7 +52,7 @@ describe('the landmarks (#343)', () => {
     }
   });
 
-  it.each(LANDMARKS)('stands on its island, behind the yard and off the crane: %s', (landmark) => {
+  it.each(LANDMARKS)('stands on its island, beside the containers and off the crane: %s', (landmark) => {
     const { layout, objects, landmarks } = setup(landmark);
     const before = childrenOf(objects);
     landmarks.show();
@@ -66,15 +70,63 @@ describe('the landmarks (#343)', () => {
         own.fromBufferAttribute(at, i).applyMatrix4(mesh.matrixWorld);
         const [x, z] = [own.x - node.position[0], own.z - node.position[2]];
         expect(Math.hypot(x, z)).toBeLessThan(node.radius * 1.12);
-        // In the island's own directions: over the yard there's only the quay's things, at its edges.
+        // In the island's own directions, with the containers to the right.
         const ahead = x * Math.sin(node.front) + z * Math.cos(node.front);
-        const across = x * Math.cos(node.front) - z * Math.sin(node.front);
-        if (ahead > 0.2 && ahead < 8 && own.y > 2.5) expect(Math.abs(across)).toBeGreaterThan(9);
+        const across = node.side * (x * Math.cos(node.front) - z * Math.sin(node.front));
+        if (ahead > -1 && ahead < 9 && own.y > 2.5) expect(across).toBeLessThan(0.5);
         if (ahead < 0) [behind, high] = [Math.min(behind, ahead), Math.max(high, own.y)];
       }
     }
     expect(behind).toBeLessThan(-6);
     expect(high).toBeGreaterThan(4);
+  });
+
+  it.each(LANDMARKS)('never has a container on a crane go through it: %s', (landmark) => {
+    const { layout, objects, landmarks } = setup(landmark);
+    const before = childrenOf(objects);
+    landmarks.show();
+    objects.scene.updateMatrixWorld(true);
+    const node = layout.nodes[0];
+    const crane = objects.cranes.get(FIRST);
+    if (!node?.barge || !node.crane || !crane) throw new Error('missing');
+    const [mx, , mz] = node.crane.at;
+    const points = [...childrenOf(objects)]
+      .filter((child) => !before.has(child))
+      .flatMap(meshes)
+      .flatMap((mesh) => {
+        const at = mesh.geometry.getAttribute('position');
+        return Array.from({ length: at.count }, (_, i) =>
+          new Vector3().fromBufferAttribute(at, i).applyMatrix4(mesh.matrixWorld),
+        );
+      })
+      // High enough and near enough for a container on the hook.
+      .filter(({ x, y, z }) => y > CRANE.jib - 6 && Math.hypot(x - mx, z - mz) < CRANE.reach + 3);
+    const hit = new Set<string>();
+    const hooked = (middle: number) => middle + HOOK - POD.size / 2;
+    for (const [i, [x, y, z]] of node.slots.entries()) {
+      const slot = { ...crane.aim(x, z), height: hooked(y) };
+      const paths = [
+        cranePath('in', crane.pose(), crane.yard, slot),
+        cranePath('out', crane.pose(), crane.yard, slot),
+        ...node.barge.slots.map((from) =>
+          bargePath(crane.pose(), { ...crane.aim(from[0], from[2]), height: hooked(from[1]), turn: 0 }, slot),
+        ),
+      ];
+      for (const path of paths)
+        for (let ms = 0; ms <= LIFT_MS.barge; ms += 30) {
+          const pose = craneAt(path, ms);
+          if (!pose.carrying) continue;
+          const under = crane.under(pose);
+          // Half its length, whichever way it's turned.
+          if (
+            points.some((at) => at.y > pose.height - HOOK && Math.hypot(at.x - under.x, at.z - under.z) < 2.1)
+          )
+            hit.add(`to place ${String(i)}`);
+          // Nor through the crane's own mast.
+          if (pose.reach < 2) hit.add(`mast, place ${String(i)}`);
+        }
+    }
+    expect([...hit]).toEqual([]);
   });
 
   it('draws the office for an island that picked none', () => {
@@ -103,8 +155,11 @@ describe('the landmarks (#343)', () => {
     const node = layout.nodes[0];
     if (!node) throw new Error('no island');
     // Down onto the hall's roof.
-    const back = new Vector3(-Math.sin(node.front), 0, -Math.cos(node.front)).multiplyScalar(7);
-    const from = new Vector3(...node.position).add(back).setY(60);
+    const hall = new Vector3(node.side * LANDMARK.x - 1.4, 0, LANDMARK.z - 7);
+    const from = hall
+      .applyAxisAngle(new Vector3(0, 1, 0), node.front)
+      .add(new Vector3(...node.position))
+      .setY(60);
     const keys = pickable(objects);
     const caster = new Raycaster(from, new Vector3(0, -1, 0));
     // The lights are sprites, which need one.

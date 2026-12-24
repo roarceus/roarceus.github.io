@@ -47,6 +47,8 @@ describe('groupLines (#343)', () => {
       }, 0);
       const drawn = ends.reduce((sum, dash) => sum + dash, 0);
       expect(Math.max(...ends)).toBeLessThanOrEqual(4.2 + 1e-6);
+      // One without a length has no direction, and its corners are NaN.
+      expect(Math.min(...ends)).toBeGreaterThan(1e-3);
       expect(drawn / long).toBeGreaterThan(0.53);
       expect(drawn / long).toBeLessThan(0.63);
     }

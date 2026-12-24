@@ -44,6 +44,7 @@ const layout: SceneLayout = {
       barge: { angle: 0.5, at: [30, 0, 4], slots: [], inReach: false },
       crane: { at: [4.6, 0, -1.4], angle: 0 },
       front: 0,
+      side: 1,
       trees: [{ at: [8, 2.3, 4], size: 1 }],
     },
     {
@@ -58,6 +59,7 @@ const layout: SceneLayout = {
       barge: undefined,
       crane: undefined,
       front: 0,
+      side: 1,
       trees: [],
     },
   ],

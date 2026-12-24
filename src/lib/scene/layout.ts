@@ -21,6 +21,7 @@ import {
   placesOf,
   POD,
   RAFT,
+  QUAY,
   REACH,
   TREE_GAP,
   TREES,
@@ -56,12 +57,13 @@ export interface SceneLayout {
     barge:
       | { angle: number; at: Vec3; slots: Vec3[]; /** The hook gets to all of its deck. */ inReach: boolean }
       | undefined;
-    /** Its mast, on the outer side, and where the parked jib points: over the yard. A past island has none. */
+    /** Its mast, on the outer side, and where the parked jib points: over the containers. A past island has none. */
     crane: { at: Vec3; angle: number } | undefined;
     /** Where its trees stand on the ground, and how big each is; a past island has none. */
     trees: { at: Vec3; size: number }[];
-    /** Which way its yard faces. */
+    /** Which way its front faces, and which side of the front its pier, crane, and containers are on: 1 is its right. */
     front: number;
+    side: number;
   }[];
   controlPlane: {
     position: Vec3;
@@ -125,7 +127,7 @@ const SHAPES: Record<string, Shape> = {
 /** Names lie in the water in front of their island, past the shallows or the buoys, as shares of its radius. */
 const NAME_Y = 0;
 const NAME_OUT = { live: 1.5, past: 1.75, aside: 0.35 };
-/** How far a parked jib points to the front of the yard, in radians. */
+/** How far a parked jib points to the front, in radians. */
 const JIB_AHEAD = 0.35;
 /**
  * The concept's names on the lighthouse island (#309): the island's, in the water; the controller manager's, on the
@@ -292,33 +294,49 @@ export function yard(count: number, size: number, scale: number, spots: readonly
   return { size, slots, ground: spots.length, reach };
 }
 
-/** The yard is the front of an island, and its landmark stands behind it (#343): four at the back, three in front. */
-const YARD: readonly Spot[] = [
-  [-2.75, 2],
-  [2.75, 2],
-  [-5.5, 6.7],
-  [5.5, 6.7],
-  [0, 6.7],
-  [-8.25, 2],
-  [8.25, 2],
-];
-/** The yard's places, then the next nearest ones on longer and further rows. */
-function yardSpots(count: number): Spot[] {
-  const more: Spot[] = [];
-  const rows = Math.ceil(Math.sqrt(count)) + 1;
-  for (let row = 0; row < rows; row++) {
-    for (let i = -rows; i <= rows; i++) {
-      const [x, z] = [(i + (row % 2 === 0 ? 0.5 : 0)) * POD.across, 2 + row * POD.deep];
-      if (!YARD.some(([yx, yz]) => Math.hypot(yx - x, yz - z) < 0.1)) more.push([x, z]);
+/**
+ * Places on a hex lattice around the middle: the seven nearest from back to front, left before right (the
+ * concept's order), then the next nearest ones.
+ */
+export function hexagon(count: number, { across, deep }: { across: number; deep: number }): Spot[] {
+  const points: { x: number; z: number; d: number }[] = [];
+  // Enough rings that the nearest `count` points are all in the lattice.
+  const rings = Math.ceil(1.2 * Math.sqrt(count)) + 2;
+  for (let i = -rings; i <= rings; i++) {
+    for (let j = -rings; j <= rings; j++) {
+      const x = (i + j / 2) * across;
+      const z = j * deep;
+      const d = round(Math.hypot(x, z));
+      // The six around the middle count as equally near.
+      points.push({ x, z, d: d > 0 && d <= across ? across : d });
     }
   }
-  const far = ([x, z]: Spot) => Math.hypot(x, z);
-  return [...YARD, ...more.sort((a, b) => far(a) - far(b) || a[0] - b[0])].slice(0, count);
+  return points
+    .sort((p, q) => p.d - q.d || p.z - q.z || p.x - q.x)
+    .slice(0, count)
+    .map(({ x, z }) => [x, z]);
 }
+
+/** How far out a quay's corners must be for the marks around these places to lie on it. */
+const quayOut = (spots: readonly Spot[]): number =>
+  Math.max(
+    ...spots.map(([x, z]) => {
+      const deep = (Math.abs(z) + 1.35) / Math.cos(Math.PI / 6);
+      return Math.max(deep, Math.abs(x) + 2 + deep / 2);
+    }),
+  );
+/** An island whose own pods pass the ground places grows until its quay holds them all, and all on it grows too. */
 function islandOf(count: number, base: number): Island {
   const scale = base / ISLAND;
-  const { reach, ...rest } = yard(count, POD.size * scale, scale, yardSpots(Math.max(GROUND_PLACES, count)));
-  return { ...rest, radius: round(Math.max(base, reach / Math.cos(Math.PI / 6) + 0.85 * scale)) };
+  const places = hexagon(Math.max(GROUND_PLACES, count), POD);
+  // The back ones fill first, so what's in front of them is free for as long as it can be.
+  const spots = [
+    ...places.slice(0, GROUND_PLACES).sort((a, b) => a[1] - b[1] || a[0] - b[0]),
+    ...places.slice(GROUND_PLACES),
+  ];
+  const { size, slots, ground } = yard(count, POD.size * scale, scale, spots);
+  const grown = count > GROUND_PLACES ? quayOut(spots) / QUAY.out : 1;
+  return { size, slots, ground, radius: round(base * grown) };
 }
 
 /** The scene's harbor: islands all around the lighthouse, by role and age (#343). */
@@ -336,7 +354,14 @@ const HARBOR: Plan = {
       raft: RAFT,
       islands: islands.flatMap((island) => {
         const place = places.get(island.node.name);
-        return place ? [{ ...island, ...place, bargeFar: REACH.barge(island.radius) }] : [];
+        if (!place) return [];
+        const grown = island.radius / ISLAND;
+        const slots = island.slots.map(([x, y, z]): Vec3 => [
+          x + place.side * QUAY.x * grown,
+          y,
+          z + QUAY.z * grown,
+        ]);
+        return [{ ...island, ...place, slots, bargeFar: REACH.barge(island.radius) }];
       }),
     };
   },
@@ -462,12 +487,13 @@ export function sceneLayout(snapshot: ClusterSnapshot, { sizes, harbor: plan }: 
                 (spot) => Math.hypot(spot[0] - mast[0], spot[2] - mast[2]) <= sizes.crane.reach,
               ),
             },
-      // Parked, the jib points over the yard, a little to its front.
+      // Parked, the jib points over the containers, a little to its front.
       crane: node.cordoned
         ? undefined
         : { at: mast, angle: front + (side < 0 ? -JIB_AHEAD : Math.PI + JIB_AHEAD) },
       trees,
       front,
+      side,
     });
     // In the water in front, off to the side that has no pier.
     const [ax, az] = own(

@@ -8,10 +8,16 @@ import type { ClusterNode } from '@/lib/content/cluster';
 /** What the camera looks at best: a wide screen, or an upright phone. */
 export type Arrangement = 'wide' | 'upright';
 
-/** An island's radius, a past one's, and the size of the pods that go with it (1.4 and 1.2 times the concept's). */
-export const ISLAND = 13.3;
-export const PAST_ISLAND = 11;
+/** An island's radius, a past one's, and the size of the pods that go with it (1.6 and 1.2 times the concept's). */
+export const ISLAND = 15.5;
+export const PAST_ISLAND = 12.8;
 export const POD = { size: 2.784, across: 5.5, deep: 4.7 };
+/**
+ * The containers' quay is a hexagon beside the landmark, never in front of it (#343): its middle from the island's,
+ * toward the side of the pier, and how far out its corners are. The landmark is on the other side, a little back.
+ */
+export const QUAY = { x: 6.6, z: 3, out: 8.2 };
+export const LANDMARK = { x: -6.5, z: 2 };
 /** The top of an island and of the lighthouse's rock. */
 export const DECK = 2.2;
 /**
@@ -80,8 +86,10 @@ export const REACH = {
   /** The end of a pier, where the ship's side is. */
   pierTo: (radius: number) => radius + 8.17,
   dock: (radius: number) => radius + 10.45,
-  /** A past island has no pier; the ship stays a bit further out. */
-  pastDock: (radius: number) => radius + 11.4,
+  /** A past island's buoys, from the outside. */
+  buoys: (radius: number) => radius * 1.82,
+  /** A past island has no pier; the ship stays a bit further out, clear of the buoys. */
+  pastDock: (radius: number) => Math.max(radius + 11.4, radius * 1.82 + HULL.beam / 2 + 0.5),
   barge: (radius: number) => Math.max(radius + BARGE_OUT, radius * 1.25 + 4.6),
 };
 
@@ -105,7 +113,7 @@ export const RAFT = out(1.5, 60);
 export interface Place {
   at: Spot;
   radius: number;
-  /** Which way its yard faces: to the lighthouse, give or take. */
+  /** Which way its front faces: to the lighthouse, give or take. */
   front: number;
   /** Its crane's side, seen from the lighthouse; the pier and the barge are on it too. */
   side: 1 | -1;
@@ -136,7 +144,7 @@ const LIVE: Record<Kind, Sector> = {
   personal: { stands: [[2.3, 84, -0.25]], more: { from: 2, to: 3.1, far: 96 } },
 };
 const PAST: Record<Kind, Sector> = {
-  work: { stands: [[-0.2, 148, 0]], more: { from: -0.55, to: -0.95, far: 160 } },
+  work: { stands: [[-0.185, 148, 0]], more: { from: -0.55, to: -0.95, far: 160 } },
   education: { stands: [[0.22, 163, 0]], more: { from: 0.55, to: 0.95, far: 158 } },
   personal: { stands: [], more: { from: 0.55, to: 0.95, far: 158 } },
 };

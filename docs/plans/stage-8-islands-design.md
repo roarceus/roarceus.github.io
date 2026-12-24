@@ -27,20 +27,34 @@ timings are the ones to match. Its code is a picture to match, not code to paste
 - **Where they stand:** around the lighthouse. The direction is the kind of work: jobs left of the sunset, education right
   of it, `personal` behind the start view. The distance is age, so past places lie far out by the sunset. Every distance,
   gap, and turn is its own: balanced, never mirrored. A new job takes a place by its role and date, never by its name.
-- **Size:** live islands are 1.4 times today's, containers, cranes, and barges 1.2 times. An island still holds 12 pods.
+- **Size:** live islands are 1.6 times today's (1.4 at first, before the change below), containers, cranes, and barges 1.2 times. An island still holds 12 pods.
 - **From above:** a dashed line on the water around each `role` group, with a tag such as `role=work  3 nodes`. It fades
   in with height.
-- **Containers** stand in a yard at the front of the island. They're my projects, and nothing else on an island looks like one.
-- **Landmarks** behind the yard. Each is picked in the content, and an island without one gets the harbor office:
+- **Containers** stand on a six-sided quay beside the landmark, two, three, and two, as before Stage 8's bigger islands. In
+  a yard at the front, as the first build had them, they blocked the landmarks (changed and approved 2026-12-23). They're
+  my projects, and nothing else on an island looks like one.
+- **Landmarks** beside the quay. Each is picked in the content, and an island without one gets the harbor office:
 
   | Island              | Landmark                                                        |
   | ------------------- | --------------------------------------------------------------- |
-  | `northeastern`      | A brick hall with a clock tower, and a class in the open air    |
+  | `northeastern`      | A brick hall with a clock tower                                 |
   | `mastercontrol`     | A control tower and a gate, for the app that pauses deployments |
   | `capgemini`         | An imaging lab with a scanner ring and a teal pulse on a screen |
   | `personal`          | A workshop, and a bench with a model of this harbor             |
   | `mumbai`            | An old college with arches and a dome, under palms, dim         |
   | `sparks-foundation` | A shed with one lamp                                            |
+
+- **The rest of each island** is filled, low in front so the landmark stays clear, and tall only behind the containers. A
+  path goes from the pier to the landmark, and nothing stands on it:
+
+  | Island              | On the lawn                                                                                                  | Behind the containers             |
+  | ------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------- |
+  | `northeastern`      | A class in the open air (I was a teaching assistant), and a husky                                            | A library                         |
+  | `mastercontrol`     | A lane from the gate to the pier, robots that carry parts (my AI agents), and a pause switch (my GitHub App) | A radar and masts                 |
+  | `capgemini`         | A garden with a heart-shaped pool (the heart imaging)                                                        | Three tanks (the scans it stored) |
+  | `personal`          | A boat still being built, and a campfire                                                                     | A greenhouse and vegetable beds   |
+  | `mumbai`            | A cricket ground, and a sundial (my Analog Clock project)                                                    | A tea stall under a tree          |
+  | `sparks-foundation` | Rows of seedlings, and a pond with a rowboat                                                                 | A wind pump and pines             |
 
   At most one small, slow thing moves per island, and it stops with reduced or paused motion. No red, which means failing.
 
@@ -125,6 +139,9 @@ Measured on the mock, in Chromium at 1280x800:
 
 These calls and triangles are from before the booth. At the counter, with it, the mock draws 51 calls and 66,000
 triangles. If the scene can't stay under 190,000 without the landmarks and the booth, I'm asked first.
+
+Filling the islands took the landmarks' file to 9,415 bytes, with a limit of 9,700 agreed first. As built, home draws 118
+calls and 77,740 triangles, and from as far out as it goes 167 and 97,837.
 
 ## 9. Not tested in the mock
 

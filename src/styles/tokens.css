@@ -161,7 +161,6 @@
   --scene-yard: #a39f93;
   --scene-yard-wall: #7d8791;
   --scene-yard-edge: #d9a441;
-  --scene-yard-path: #8d8674;
   --scene-mark: #5f7fb8;
   --scene-boulder: #8d7d6c;
   --scene-trunk: #6b4a30;
@@ -277,6 +276,20 @@
   --scene-past-palm-trunk: #6b5a4a;
   --scene-past-window: #68512e;
   --scene-past-lamp: #8c6f40;
+  /* What fills the islands around the landmarks (#343, scene3d/grounds.ts). */
+  --scene-ground-path: #c9b48c;
+  --scene-ground-past-path: #6d7470;
+  --scene-ground-metal: #5b6a70;
+  --scene-ground-lane: #3f4a4f;
+  --scene-ground-timber: #c98f52;
+  --scene-ground-timber-light: #dcab6e;
+  --scene-ground-library: #a56244;
+  --scene-ground-signal: #6fe3ff;
+  --scene-ground-pool: #7fe0d6;
+  --scene-ground-glass: #9fdccb;
+  --scene-ground-sprout: #7bbf5a;
+  --scene-ground-past-field: #5f7362;
+  --scene-ground-past-straw: #998e71;
   /* The bay around the harbor (#339, scene3d/bay-kit.ts). */
   --scene-bay-sand: #a99274;
   --scene-bay-cliff: #74655c;

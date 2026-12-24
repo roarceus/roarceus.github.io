@@ -352,8 +352,9 @@ view in the panel, and a real command.
 - **Where the islands are (#343):** around the lighthouse, on every side. The direction is the kind of work (work, education and
   teaching, personal), and the distance is the age: the past ones are furthest out, at the sunset. The
   home view is low, from behind the lighthouse island. From high above, a dashed line and a tag such as `role=work  3 nodes` go around each kind.
-- **What each island was (#343):** a landmark behind its yard, picked by the entry's `landmark`: a campus, a control tower with
+- **What each island was (#343):** a landmark beside the hexagon its containers stand on, picked by the entry's `landmark`: a campus, a control tower with
   a gate, an imaging lab, a workshop (`personal`), an old college, or a shed; the harbor office for an entry that picks none.
+  Around them stand things from the entry's work, such as robots on `mastercontrol`'s lane, with a clear path to the pier.
   At most one small thing moves on an island, and none with reduced or paused motion. They load after the first picture, and
   without them the islands are plain. Not on the flat map.
 - **Names (#343):** certificates always show theirs. A part of the control plane shows its name only while it is
