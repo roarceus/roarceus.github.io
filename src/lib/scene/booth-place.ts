@@ -8,7 +8,7 @@ import type { SceneLayout, Vec3 } from './layout';
 const PLACE = { out: 3.8, aside: -7, up: 1.35 };
 export const BOOTH_SCALE = 0.9;
 /** Its deck, from the middle of the stall and before it's scaled: x along the counter, z toward the ship. */
-export const BOOTH_DECK = { left: -4.35, right: 6.2, back: -2.3, front: 3.8 };
+const BOOTH_DECK = { left: -4.35, right: 6.2, back: -2.3, front: 3.8 };
 
 /** Its middle, which way it faces, and its deck as a box on the water. None without its island. */
 export function boothPlace({ nodes }: Pick<SceneLayout, 'nodes'>) {
