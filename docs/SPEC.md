@@ -406,7 +406,7 @@ view in the panel, and a real command.
   keyboard's list of objects. Esc closes it. The plain view leaves it out, since it says nothing about my work.
 - **Sound (#350):** off until a visitor turns it on with the speaker beside `Pause motion`, which this browser remembers. Then
   there's the sea and wind, quiet music, the ship's horn and engine, the cranes, the animals, the storm and both rescues, the bottle, and a note for a
-  new badge. All of it is made in code, in a chunk that only turning it on loads. Inside a container it's muffled, and at my
+  new badge. All of it is made in code, in a chunk that only turning it on loads. Inside a container it's muffled, but a badge stays clear, and at my
   booth the music comes from a radio. Nothing is told by sound alone, `Pause motion` doesn't mute it, and a hidden tab is silent. A visitor
   who left it on hears it after their first click or key, since browsers play nothing before that. Not on the flat map.
 - **The beam (#332):** the lighthouse shines both ways, narrow at the lamp and wider and softer outward, a little down.
