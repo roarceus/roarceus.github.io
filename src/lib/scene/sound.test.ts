@@ -22,7 +22,6 @@ const REST: Harbor = {
   at: [0, 0, 0],
   boost: false,
   lifts: [],
-  gulls: 0,
   animals: animals(),
   signal: undefined,
   room: false,
@@ -33,7 +32,7 @@ const REST: Harbor = {
 };
 
 function setup(first: Partial<Harbor> = {}) {
-  const ears = createEars({ random: () => 0.5 });
+  const ears = createEars();
   let now = 1000;
   let harbor = { ...REST, ...first };
   const levels: Record<string, number> = {};
@@ -84,7 +83,6 @@ describe('the harbor at rest', () => {
       badges: 4,
       note: true,
       lifts: ['in:asktrace'],
-      gulls: 1,
       animals: animals({ whale: true, seals: true, dolphins: true }),
     });
     expect(begun).toEqual(['play sea', 'play wind', 'play music']);
@@ -182,7 +180,7 @@ describe('the cranes', () => {
 
   it('name the lift, so its own times count', () => {
     const cues = (() => {
-      const ears = createEars({ random: () => 0 });
+      const ears = createEars();
       ears.hear(0, REST);
       return ears.hear(LOOK, { ...REST, lifts: ['barge:a'] });
     })();
@@ -207,18 +205,6 @@ describe('a lift', () => {
 });
 
 describe('the animals', () => {
-  it('have wings with one gull every 20 to 45 seconds at most', () => {
-    const { go } = setup();
-    let wings = 0;
-    // A gull every 6.5 seconds, as the heartbeats are.
-    for (let time = 0; time < 325_000; time += 6500) {
-      wings += go({ gulls: 1 }, 3000).filter((cue) => cue === 'play gull').length;
-      go({ gulls: 0 }, 3500);
-    }
-    expect(wings).toBeGreaterThanOrEqual(7);
-    expect(wings).toBeLessThanOrEqual(16);
-  });
-
   it('are heard when they come, once a visit', () => {
     const { go } = setup();
     expect(go({ animals: animals({ whale: true }) }, 9000)).toEqual(['play whale']);
@@ -240,12 +226,12 @@ describe('the animals', () => {
   it('are silent once motion is off, in the middle of a sound too', () => {
     const { go, loops } = setup();
     go({}, 6000);
-    go({ gulls: 1, animals: animals({ whale: true, seals: true, dolphins: true }) });
-    expect([...loops]).toEqual(expect.arrayContaining(['gull', 'whale', 'seals', 'dolphins']));
+    go({ animals: animals({ whale: true, seals: true, dolphins: true }) });
+    expect([...loops]).toEqual(expect.arrayContaining(['whale', 'seals', 'dolphins']));
     go({ still: true });
     expect([...loops]).toEqual(['sea', 'wind', 'music']);
-    go({ gulls: 0, animals: animals() }, 60_000);
-    expect(go({ gulls: 1, animals: animals({ whale: true }) }, 1000)).toEqual([]);
+    go({ animals: animals() }, 60_000);
+    expect(go({ animals: animals({ whale: true }) }, 1000)).toEqual([]);
   });
 
   it('may not be there yet', () => {
@@ -292,7 +278,7 @@ describe('losing the connection', () => {
     go({ lifts: ['in:a'], note: true });
     signal({ phase: 'lost', left: 0, ending: 'beam' }, 2);
     expect([...loops]).toEqual([]);
-    expect(go({ lifts: ['in:a', 'in:b'], gulls: 1, badges: 1 }, 100)).toEqual([]);
+    expect(go({ lifts: ['in:a', 'in:b'], badges: 1 }, 100)).toEqual([]);
   });
 
   const lose = (ending: 'beam' | 'ride' | 'cut') => {

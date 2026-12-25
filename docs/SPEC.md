@@ -405,7 +405,7 @@ view in the panel, and a real command.
   form. It opens by a click or tap on the bottle from anywhere, by `Read` or E beside it at the helm, and from the
   keyboard's list of objects. Esc closes it. The plain view leaves it out, since it says nothing about my work.
 - **Sound (#350):** off until a visitor turns it on with the speaker beside `Pause motion`, which this browser remembers. Then
-  there's the sea and wind, quiet music, the ship's horn and engine, the cranes, gulls, and animals, the storm and both rescues, the bottle, and a note for a
+  there's the sea and wind, quiet music, the ship's horn and engine, the cranes, the animals, the storm and both rescues, the bottle, and a note for a
   new badge. All of it is made in code, in a chunk that only turning it on loads. Inside a container it's muffled, and at my
   booth the music comes from a radio. Nothing is told by sound alone, `Pause motion` doesn't mute it, and a hidden tab is silent. A visitor
   who left it on hears it after their first click or key, since browsers play nothing before that. Not on the flat map.

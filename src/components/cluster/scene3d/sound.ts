@@ -87,7 +87,7 @@ export function startSound(ctx: AudioContext, read: () => Harbor | undefined): S
   const { shots, loops } = harborSounds(kit);
   const dB = (trim: number) => 10 ** (trim / 20);
 
-  const ears = createEars({ random: Math.random });
+  const ears = createEars();
   const now = () => ctx.currentTime * 1000;
   let playing: (Playing & { id?: string | undefined })[] = [];
   const levels: Levels = { speed: 0, boost: 0, storm: 0, hush: 0 };

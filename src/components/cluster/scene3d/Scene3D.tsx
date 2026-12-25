@@ -1619,7 +1619,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         at: objects.ship.at(),
         boost: rushing,
         lifts: link.lifts(),
-        gulls: packets.count().heartbeats,
         animals: bay?.life()?.plan,
         signal: signal?.state(),
         room: room !== undefined,

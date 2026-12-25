@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Harbor sound test</title>
-<meta name="claude:search" content="A listening page for a harbor scene at dusk. Play moments such as sailing, losing the connection, and riding a whale, hear the gull's wings, then mark what to keep and copy the choices. Dark, with a drawn harbor on top. Also: sound board, soundboard, audio picker.">
+<meta name="claude:search" content="A listening page for a harbor scene at dusk. Play moments such as sailing, losing the connection, and riding a whale, then mark what to keep and copy the choices. Dark, with a drawn harbor on top. Also: sound board, soundboard, audio picker.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
@@ -263,17 +263,6 @@ function createKit(ctx) {
   };
   /* A bright, light click of metal. */
   const click = (t, f, level, to) => { tap(t, 'white', f, level, 0.012, to); for (const [k, v] of [[1, 0.3], [1.52, 0.2], [2.31, 0.12]]) { const g = gain(0, to); line(g.gain, t, [[0, 0], [0.001, level * v]]); g.gain.setTargetAtTime(0, t + 0.002, 0.022); osc('sine', f * k, t, 0.16, g); } };
-  /* Air that swells and fades as a smooth hill, so nothing clicks or snaps. peak: where its top is, 0 to 1. */
-  const air = (t, dur, level, tone, peak, to) => {
-    const g = gain(0, to), f = filter('lowpass', tone * 2.2, 0.2, filter('highpass', 750, 0.3, filter('highpass', 500, 0.3, g))), hill = new Float32Array(64);
-    for (let i = 0; i < 64; i++) { const p = i / 63, k = p < peak ? p / peak : (1 - p) / (1 - peak); hill[i] = level * (0.5 - 0.5 * Math.cos(Math.PI * k)) ** 1.3; }
-    g.gain.setValueCurveAtTime(hill, t, dur);
-    line(f.frequency, t, [[0, tone * 1.3], [dur * peak, tone * 2.2], [dur, tone * 1.1]]);
-    noise('pink', t, dur + 0.02, f);
-  };
-  /* Slow strokes, each a soft push down and a fainter lift. */
-  const strokes = (t, levels, gap, to) => levels.forEach((v, i) => { air(t + i * gap, 0.52, v, 1150, 0.45, to); air(t + (i + 0.52) * gap, 0.36, v * 0.3, 1500, 0.5, to); });
-  const across = (t, dur, to) => { const p = pan(-0.4, to); p.pan.setValueAtTime(-0.4, t); p.pan.linearRampToValueAtTime(0.5, t + dur); return p; };
   /* The first round's bark, dry and with its edge taken off. */
   const bark = (t, f0, level, to) => {
     const g = gain(0, filter('lowpass', 1500, 0.3, to)); line(g.gain, t, [[0, 0], [0.035, level], [0.12, level * 0.7], [0.23, 0]]);
@@ -408,7 +397,6 @@ function createKit(ctx) {
         click(t + 2.38, 1100, 0.2, s); steel(t + 2.5, 0.2, 0.9, s); } },
     ],
     thud: [{ dur: 1.4, shot(t, to) { thud(t, 0.6, space(to, 0.2)); } }],
-    gull: [{ dur: 2.5, shot(t, to) { strokes(t, [0.7, 0.75, 0.58], 0.78, across(t, 2.4, to)); } }],
     whale: [
       { dur: 2.6, shot(t, to) { const s = space(to, 0.22); puff(t, 0.4, s); hum(t + 0.6, [[0, 390], [0.25, 470], [0.5, 430], [0.78, 690]], 0.3, s); hum(t + 1.55, [[0, 620], [0.1, 810], [0.24, 700]], 0.2, s); } },
     ],
@@ -442,7 +430,7 @@ function createKit(ctx) {
     chime: [{ dur: 2, shot(t, to) { const s = space(to, 0.4); [77, 81, 84].forEach((m, i) => kalimba(t + i * 0.11, m, 0.2, s)); } }],
   };
   /* Measured, then set so nothing jumps out: loops lowest, the horn highest. In dB. */
-  const trims = { sea: [-15], wind: [6], engine: [-13, -8], crane: [-2, 4, 6, -5, -6], thud: [-6], gull: [-5], whale: [-6], seals: [-1], dolphins: [4],
+  const trims = { sea: [-15], wind: [6], engine: [-13, -8], crane: [-2, 4, 6, -5, -3], thud: [-6], whale: [-6], seals: [-1], dolphins: [4],
     storm: [-15], bottle: [5], horn: [-5], music: [-6, -9, -8, -7], ride: [-7], found: [-2], chime: [-6] };
   for (const [id, list] of Object.entries(sounds)) list.forEach((v, i) => {
     const ways = new WeakMap(), level = 10 ** (trims[id][i] / 20);
@@ -458,7 +446,6 @@ function createKit(ctx) {
 const $ = (id) => document.getElementById(id);
 const GROUPS = [
  ['Remade for you', 'The version you played last is the one the moments use.', [
-  ['gull', 'Gull', 'Three light flaps, a little faster than before.', ['Play']],
  ]],
  ['Already kept', 'Here to play again. Change your mind any time.', [
   ['crane', 'Crane and container', 'The magnet: a hum and a clack.', ['Play']],
@@ -480,7 +467,7 @@ const GROUPS = [
 ];
 const IDS = GROUPS.flatMap((g) => g[2]);
 const KEY = 'harbor-sound-test.v1';
-const FIRST = { horn: 0, crane: 0, gull: 0, whale: 0, seals: 0, music: 1, engine: 0 }, KEPT = ['crane', 'horn', 'seals', 'whale', 'engine', 'music', 'radio', 'ride', 'found', 'chime', 'sea', 'wind', 'dolphins', 'storm', 'bottle'];
+const FIRST = { horn: 0, crane: 0, whale: 0, seals: 0, music: 1, engine: 0 }, KEPT = ['crane', 'horn', 'seals', 'whale', 'engine', 'music', 'radio', 'ride', 'found', 'chime', 'sea', 'wind', 'dolphins', 'storm', 'bottle'];
 let saved = { round: 9, use: { ...FIRST, crane: 4 }, vote: Object.fromEntries(KEPT.map((id) => [id, 'Keep'])), note: {}, mix: { vworld: 35, vmusic: 90 } };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.use && s.round === 9) saved = { ...saved, ...s, use: { ...saved.use, ...s.use } };
  // From earlier rounds only the levels and the notes on what was kept stay: the versions are others now.
@@ -529,8 +516,7 @@ function begin(button) {
   on = { button, stops: [], timers: [] }; button?.setAttribute('aria-pressed', 'true');
   ease(bus.wall.frequency, 18000, 0.05); ease(bus.mwall.frequency, 18000, 0.05); ease(bus.thin.frequency, 20, 0.05);
 }
-const gulls = (first = 4000) => at(first, () => { shot('gull'); gulls(20000 + Math.random() * 25000); });
-const harbor = (music = true) => { loop('sea'); loop('wind'); if (music) loop('music', bus.mfade); gulls(); $('pods').disabled = false; };
+const harbor = (music = true) => { loop('sea'); loop('wind'); if (music) loop('music', bus.mfade); $('pods').disabled = false; };
 const surge = (boost = false) => on?.engine?.set($('speed').value / 100, boost);
 const sail = () => { on.engine = loop('engine'); surge(); helmButtons(true); };
 
@@ -551,7 +537,7 @@ const MOMENTS = [
   at(1200, () => { shot('whale', bus.cue); say('Something answers in the dark.'); });
   at(4200, () => { $('dark').style.opacity = 0; loop('sea'); shot('ride', bus.cue); say('The whale carries the ship home.'); });
   at(18100, () => { k.splash(k.ctx.currentTime + 0.03, 0.4, bus.wfade); say('Back in the bay.'); });
-  at(20100, () => { loop('wind'); loop('music', bus.mfade); gulls(); });
+  at(20100, () => { loop('wind'); loop('music', bus.mfade); });
  }],
  ['Inside a container', () => { harbor(); ease(bus.wall.frequency, 330, 0.5); ease(bus.mwall.frequency, 420, 0.5); say('The door shuts: the same harbor and music, from inside steel walls.'); }],
  ['At my booth', () => { harbor(); radio(); say('The music now comes from a small radio on the counter.'); }],

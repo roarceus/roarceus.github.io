@@ -17,7 +17,6 @@ export const SHOTS = {
   horn: 1300,
   blast: 600,
   thud: 1400,
-  gull: 2400,
   whale: 2600,
   seals: 1800,
   dolphins: 2600,
@@ -53,8 +52,6 @@ export interface Harbor {
   boost: boolean;
   /** What the cranes carry: `in:<slug>`, `out:<slug>`, or `barge:<slug>`. */
   lifts: readonly string[];
-  /** Heartbeats in the air. */
-  gulls: number;
   animals:
     | {
         whale: Pick<Animals['whale'], 'up' | 'spine'>;
@@ -77,8 +74,6 @@ const LEFT = 10;
 const BACK = { beam: 3.5, ride: 9.5 };
 /** The horn first, then the engine. */
 const ENGINE_LATER = 1000;
-/** A gull carries a heartbeat all the time, but its wings are only heard this often. */
-const GULLS = { first: 3000, least: 20_000, more: 25_000 };
 const CRANES = 2;
 /** The whale's first breath: how far along its line its snout is then. */
 const BREATH = 2.2;
@@ -130,7 +125,7 @@ export interface Ears {
   hear: (now: number, harbor: Harbor) => Cue[];
 }
 
-export function createEars({ random }: { random: () => number }): Ears {
+export function createEars(): Ears {
   let was: ReturnType<typeof look> | undefined;
   let then = 0;
   const loops = new Set<Loop>();
@@ -143,7 +138,6 @@ export function createEars({ random }: { random: () => number }): Ears {
   let engineFrom = 0;
   /** The rescue's own music plays until then. */
   let musicFrom = 0;
-  let wingsFrom: number | undefined;
   /** When a dolphin was last seen. */
   let leapt = -Infinity;
   /** The rescue was heard in this dark. */
@@ -206,13 +200,8 @@ export function createEars({ random }: { random: () => number }): Ears {
       }
 
       // The animals.
-      wingsFrom ??= now + GULLS.first;
-      if (still) for (const sound of ['gull', 'whale', 'seals', 'dolphins'] as const) cut(sound);
+      if (still) for (const sound of ['whale', 'seals', 'dolphins'] as const) cut(sound);
       else {
-        if (is.gulls > before.gulls && now >= wingsFrom) {
-          play('gull');
-          wingsFrom = now + GULLS.least + random() * GULLS.more;
-        }
         if (is.whale && !before.whale) play('whale');
         if (is.seals && !before.seals) play('seals');
         if (is.dolphins && !before.dolphins && now - leapt > DIVE) play('dolphins');

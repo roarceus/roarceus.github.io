@@ -13,7 +13,6 @@ const REST: Harbor = {
   at: [0, 0, 0],
   boost: false,
   lifts: [],
-  gulls: 0,
   animals: undefined,
   signal: undefined,
   room: false,

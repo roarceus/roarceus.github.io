@@ -81,28 +81,6 @@ export function harborSounds(kit: Kit): {
     for (const [type, f, v] of tones) osc(type, f, t, seconds + 0.02, gain(v, out));
     return out;
   };
-  /** Air that swells and fades as a smooth hill, so nothing clicks or snaps. `peak` is where its top is, from 0 to 1. */
-  const air = (t: number, seconds: number, level: number, tone: number, peak: number, to: AudioNode) => {
-    const out = gain(0, to);
-    const soft = filter(
-      'lowpass',
-      tone * 2.2,
-      0.2,
-      filter('highpass', 750, 0.3, filter('highpass', 500, 0.3, out)),
-    );
-    const hill = Float32Array.from({ length: 64 }, (_, i) => {
-      const at = i / 63;
-      const k = at < peak ? at / peak : (1 - at) / (1 - peak);
-      return level * (0.5 - 0.5 * Math.cos(Math.PI * k)) ** 1.3;
-    });
-    out.gain.setValueCurveAtTime(hill, t, seconds);
-    line(soft.frequency, t, [
-      [0, tone * 1.3],
-      [seconds * peak, tone * 2.2],
-      [seconds, tone * 1.1],
-    ]);
-    noise('pink', t, seconds + 0.02, soft);
-  };
   const bark = (t: number, f: number, to: AudioNode) => {
     const out = shape(
       t,
@@ -258,7 +236,7 @@ export function harborSounds(kit: Kit): {
         },
       },
       crane: {
-        trim: -6,
+        trim: -3,
         way: 'world',
         // A hum switches on, the box snaps to it, and it lets go, when the crane does.
         play: (t, to, id) => {
@@ -294,22 +272,6 @@ export function harborSounds(kit: Kit): {
           noise('pink', t + grip + 0.02, held + 0.02, filter('bandpass', 1500, 1.2, gain(0.12, on)));
           click(t + drop - 0.12, 1100, 0.2, out);
           steel(t + drop, 0.2, 0.9, out);
-        },
-      },
-      gull: {
-        trim: -5,
-        way: 'world',
-        // Three slow, light flaps, each a soft push down and a fainter lift, from left to right.
-        play: (t, to) => {
-          const side = pan(-0.4, to);
-          line(side.pan, t, [
-            [0, -0.4],
-            [2.4, 0.5],
-          ]);
-          [0.7, 0.75, 0.58].forEach((level, i) => {
-            air(t + i * 0.78, 0.52, level, 1150, 0.45, side);
-            air(t + (i + 0.52) * 0.78, 0.36, level * 0.3, 1500, 0.5, side);
-          });
         },
       },
       whale: { trim: -6, way: 'world', play: calf },

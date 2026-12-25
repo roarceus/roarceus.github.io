@@ -27,7 +27,6 @@ Everything is made in code with the browser's Web Audio. The music is ours too, 
 | ---------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
 | Sea, wind  |                          | Always, very low                                                                                                              |
 | Music      | Night shift              | Always, except from the moment the connection is lost until the rescue's own music has ended                                  |
-| Wings      | Three slow, light flaps  | A gull that carries a heartbeat flies off, but only one every 20 to 45 seconds. Its call was creepy, so it has none           |
 | Crane      | Magnet                   | A crane lifts or lands a container: the hum starts, the box clacks on, it hangs, the crane lets go. In step with the lift     |
 | Engine     | Old diesel, quieter      | At the helm. It follows the ship's speed, and surges with `Boost`                                                             |
 | Horn       | Open and friendly        | One long blast when you take the helm, a short one when you press `Dock`. Never with `Boost`, which people press all the time |
@@ -51,8 +50,7 @@ The ride's tune lasts 15 seconds and the ride 9.5, so the tune plays out over th
 the ride, fades the tune out too.
 
 **Levels** are fixed in code: the harbor at 35 and the music at 90 on the reference's sliders. The storm, the two rescue
-sounds, and the badge play at full level, as I heard them. At those levels the wings are
-the softest thing you can still hear over the music.
+sounds, and the badge play at full level, as I heard them.
 
 **No pile-ups:** at most two cranes sound at once, however many lifts `scale`, `chaos start`, or Self-heal cause. No sound
 starts again while it still plays. A limiter keeps the sum from clipping.
@@ -74,7 +72,7 @@ starts again while it still plays. A limiter keeps the sum from clipping.
 ## 5. Motion, tabs, and phones
 
 - **`Pause motion` and reduced motion don't mute.** Sound has its own switch, and less motion isn't a wish for silence. The
-  sea, wind, music, booth, bottle, and badge go on. What no longer moves makes no sound: no wings, crane, or animals.
+  sea, wind, music, booth, bottle, and badge go on. What no longer moves makes no sound: no crane, and no animals.
   A countdown still has its storm, and `Reconnected` still has the lighthouse's notes.
 - **A hidden tab** fades out in under a second and then stops the audio altogether, so it costs nothing. It fades in again when
   you're back. A page left for another one stops too.
@@ -103,7 +101,7 @@ How the scene and the sound talk:
 ## 8. How it's built
 
 - `src/lib/scene/sound.ts`: the rules, pure and without Web Audio. From the last state and this one it gives what starts, what
-  stops, and the levels. The state: at the helm, speed, boost, docking, lifts, gulls, animals up, connection phase, room, booth,
+  stops, and the levels. The state: at the helm, speed, boost, docking, lifts, animals up, connection phase, room, booth,
   note, badges, motion off, hidden.
 - `scene3d/sound.ts` with `sound-kit.ts` (instruments) and `sound-music.ts`: Web Audio. **A lazy chunk that only turning the
   sound on loads.** For whoever had it on, it loads after the harbor shows.
@@ -121,6 +119,8 @@ Changed while building:
 - **The sound asks the scene** 20 times a second, instead of the scene telling it once a frame. With motion off the scene draws
   nothing for minutes, and the booth, the bottle, and a badge must still be heard.
 - `sound-harbor.ts` holds the harbor's sounds, beside the instruments and the music.
+- **After listening on the preview** (2026-12-25) I had the gull's wings taken out and the crane made 3 dB louder, here and in the
+  reference.
 - **Measured** without a speaker against the reference: how loud each sound is over 0.4 s is within 1 dB, nearly always. Echo and
   noise are random, so single peaks differ by up to 2 dB between two runs, as they do in the reference.
 
