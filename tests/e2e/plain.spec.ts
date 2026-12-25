@@ -386,6 +386,42 @@ test.describe('plain view, section links', () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 
+  // Up there the picture is where the sections' band is, so no section says it's the current one.
+  test('marks About again after a jump straight to the top', async ({ page }) => {
+    await page.goto('./plain/#contact');
+    await expect(links(page).getByRole('link', { name: 'Contact', exact: true })).toHaveAttribute(
+      'aria-current',
+      'location',
+    );
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+    });
+    await expect(about(page)).toHaveAttribute('aria-current', 'location');
+    await expect(links(page).locator('[aria-current="location"]')).toHaveCount(1);
+  });
+
+  // Smooth scrolling is for links on the page: from another page it ran through all of the plain view first.
+  test('lands on a section at once when another page links to it', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.addInitScript(() => {
+      const places = new Set<number>();
+      Object.assign(window, { places });
+      const look = () => {
+        places.add(Math.round(window.scrollY));
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    await page.goto('./updates/');
+    await page.getByRole('banner').getByRole('link', { name: 'Contact', exact: true }).click();
+    await expect(page).toHaveURL(/plain\/#contact$/);
+    await expect(page.getByRole('heading', { level: 2, name: 'Contact', exact: true })).toBeInViewport();
+    await expect(page.locator('html')).toHaveAttribute('data-scroll', 'smooth');
+    // The top, the section, and perhaps a correction once the fonts are in.
+    const places = await page.evaluate(() => (window as unknown as { places: Set<number> }).places.size);
+    expect(places).toBeLessThanOrEqual(3);
+  });
+
   /** Clicks a link and counts the places the page passes on its way to the end of the scroll. */
   const stopsTo = (page: Page, name: string) =>
     page.evaluate(async (label) => {
@@ -415,6 +451,7 @@ test.describe('plain view, section links', () => {
   test('scrolls to a section, with the mark on it all the way', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('./plain/');
+    await expect(page.locator('html')).toHaveAttribute('data-scroll', 'smooth');
     const { stops, marks } = await stopsTo(page, 'Education');
     expect(stops).toBeGreaterThan(3);
     expect(marks).toEqual(['Education']);

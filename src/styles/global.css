@@ -194,9 +194,9 @@
     outline-offset: 2px;
   }
 
-  /* The plain view's section links scroll there instead of jumping (#355). Only that page: `/` has nothing to scroll to. */
+  /* The plain view's section links scroll there instead of jumping (#355). JumpChips turns it on once the page has loaded. */
   @media (prefers-reduced-motion: no-preference) {
-    html:has([data-section-link]) {
+    html[data-scroll='smooth'] {
       scroll-behavior: smooth;
     }
   }

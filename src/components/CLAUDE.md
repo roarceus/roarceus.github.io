@@ -10,5 +10,6 @@
   drop it: check focus moves in e2e.
 - **Plain view's section links (#355):** `JumpChips` moves only its own row, never with `scrollIntoView`: on phones the row is below
   the introduction, so that pulled the page down on load. While a click scrolls the page, the mark is `held` until `scrollend`.
+  Smooth scrolling is off until the page has loaded, or a link from another page (`plain/#contact`) scrolls through all of it.
 - **Pager:** a view opened from the terminal is a store update, so passive effects run after paint;
   anything that sets what the first paint shows (`usePager`'s measure) is a layout effect (#196).

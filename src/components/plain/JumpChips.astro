@@ -83,6 +83,14 @@ import { plainSections } from '@/config/sections';
     .map((id) => document.getElementById(id))
     .filter((section): section is HTMLElement => section !== null);
 
+  /** Where the band starts that says which section is current, below the sticky bar: this part of the window's height. */
+  const BAND = 0.15;
+  /** At the top of the page the picture is in the band, and no section: the first one counts then. */
+  const aboveAll = () => {
+    const [top] = sections;
+    return top && top.getBoundingClientRect().top > window.innerHeight * BAND ? top : undefined;
+  };
+
   const visible = new Set<string>();
   const observer = new IntersectionObserver(
     (entries) => {
@@ -90,15 +98,23 @@ import { plainSections } from '@/config/sections';
         if (entry.isIntersecting) visible.add(entry.target.id);
         else visible.delete(entry.target.id);
       }
-      const first = sections.find((section) => visible.has(section.id));
+      const first = sections.find((section) => visible.has(section.id)) ?? aboveAll();
       if (first && !held) markCurrent(first.id);
     },
-    // A band near the top of the viewport, below the sticky bar.
-    { rootMargin: '-15% 0px -70% 0px' },
+    { rootMargin: `-${String(BAND * 100)}% 0px -70% 0px` },
   );
   for (const section of sections) observer.observe(section);
-  // At the top of the page the picture is in the band, and no section.
-  if (window.scrollY === 0 && location.hash === '') markCurrent('about');
+
+  // Smooth scrolling (global.css) starts after the page's own jump to the section in its address, or a link from another
+  // page would run through all of this one first.
+  const smooth = () =>
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        document.documentElement.dataset.scroll = 'smooth';
+      }),
+    );
+  if (document.readyState === 'complete') smooth();
+  else window.addEventListener('load', smooth, { once: true });
 
   for (const [id, link] of links) {
     link.addEventListener('click', () => {
