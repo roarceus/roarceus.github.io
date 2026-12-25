@@ -108,7 +108,7 @@
   goes in there. At the end it's `back` for a second, while the rest fades in: a new wrapper beside the canvas with no box of its own needs
   `contents`, or what's in it pops up. The sun is the first child of the bay's sky, and sets with `dusk`.
 - **Bottle (#341):** `bottleNote` (`lib/state/bottle.ts`) alone opens and closes it, and folds the other cards. `card-focus.ts` has
-  the focus for it and the booth's card.
+  the focus for it and the booth's card: only the keyboard gets it back, or the next key to steer draws a ring where it went.
 - **Camera at the helm (#339):** `lib/scene/land-view.ts` moves it closer to the ship or up before land or the lighthouse gets in
   its way, and looks to both sides for that, since a turn swings the camera faster than it could rise.
 - **Searchlight (#329):** `searchlight.ts`, in the helm's chunk. One more light in the scene means other shaders for every

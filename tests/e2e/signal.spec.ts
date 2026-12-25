@@ -427,13 +427,23 @@ test.describe('the message in the bottle @dashboard', () => {
       await read.click();
       await expect(note(page)).toBeVisible();
       await expect(read).toHaveCount(0);
+      const closed = async () => {
+        await expect(note(page)).toHaveCount(0);
+        // A key to steer draws no ring around my name, or anything else.
+        await page.keyboard.press('Shift');
+        await expect(page.locator(':focus-visible')).toHaveCount(0);
+      };
       await note(page).getByRole('button', { name: 'Close' }).click();
-      await expect(note(page)).toHaveCount(0);
+      await closed();
+      await page.keyboard.press('e');
+      await expect(note(page)).toBeVisible();
+      await note(page).getByRole('button', { name: 'Close' }).click();
+      await closed();
       await page.keyboard.press('e');
       await expect(note(page)).toBeVisible();
       // Esc closes the paper first, not the helm.
       await page.keyboard.press('Escape');
-      await expect(note(page)).toHaveCount(0);
+      await closed();
       expect(await steering(page)).toBe(true);
       await helm(page).click();
       await expect(helm(page)).toHaveText('Take the helm');

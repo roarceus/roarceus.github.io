@@ -55,6 +55,19 @@ describe('the message in the bottle', () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it('leaves the focus nowhere when nothing had it, as at the helm', () => {
+    cleanup();
+    expect(document.activeElement).toBe(document.body);
+    const heading = document.body.appendChild(document.createElement('h1'));
+    [heading.id, heading.tabIndex] = ['cluster-heading', -1];
+    const { unmount } = render(<BottleNote onClose={vi.fn()} />);
+    expect(document.activeElement).toBe(note());
+    unmount();
+    // Else the next key to steer draws a ring around my name.
+    expect(document.activeElement).toBe(document.body);
+    heading.remove();
+  });
+
   it('closes on Esc, before anyone else hears of it', () => {
     const heard = vi.fn((event: Event) => event.defaultPrevented);
     document.body.addEventListener('keydown', heard, { once: true });
