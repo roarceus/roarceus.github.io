@@ -10,14 +10,14 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 - The look to match: [`harbor-concept.html`](concepts/harbor-concept.html),
   [ADR 0014](adr/0014-the-harbor-is-the-design.md). Tasks: [`plans/stage-8.md`](plans/stage-8.md), one per session.
 - **No release until Task 14:** leave the release-please PR open. If production breaks, roll back to `v0.8.2`.
-  The look on `main` is mixed until Task 12, which also redoes the favicon and share cards (old colors until then).
+  The look on `main` is mixed until Task 12 merges, which also redoes the favicon and share cards.
 
 ## Next steps
 
 1. Tasks 1 to 11 are merged, and so are the bay (10a, PR #342, [design](plans/stage-8-bay-design.md)), the bigger
    islands (10d, PR #345), the booth (10e, PR #347), the animals (10b, PR #348), losing the connection
    (10c, PR #349), and sound (10f, PR #351, [design](plans/stage-8-sound-design.md)). The flat harbor was Task 11 (PR #353).
-   Now: Task 12, the plain view's picture, the share cards, and the icon (#314), on `feat/stage-8-harbor-picture`. Then the
+   Now: Task 12, the plain view's picture, the share cards, and the icon (#314, #355), in review on `feat/stage-8-harbor-picture`. Then the
    booth in the phone's view of `personal` (#354, its place in the order is open), and Tasks 13 and 14.
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).

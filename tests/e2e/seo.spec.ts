@@ -83,7 +83,7 @@ test.describe('page metadata', () => {
       // The tag names production; the same path is served on this build (a preview included).
       const response = await request.get(`./${card}`);
       expect(response.status()).toBe(200);
-      expect(response.headers()['content-type']).toContain('image/png');
+      expect(response.headers()['content-type']).toContain('image/jpeg');
     });
   }
 

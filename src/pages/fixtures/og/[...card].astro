@@ -56,6 +56,8 @@ export const getStaticPaths = (async () => {
 
 const { kind, eyebrow, status, title, summary } = Astro.props;
 const host = new URL(site.url).host;
+// The text stops before the lighthouse, so a long title gets smaller type instead of more lines or a cut.
+const titleSize = title.length > 40 ? 'text-[44px]' : 'text-[60px]';
 ---
 
 <!doctype html>
@@ -87,7 +89,10 @@ const host = new URL(site.url).host;
         aria-hidden="true"
         class="absolute inset-0 bg-linear-to-r from-bg/95 via-bg/90 via-52% to-transparent to-82%"
       ></div>
-      <div class="absolute top-16 bottom-16 left-16 flex w-[560px] flex-col justify-between">
+      <div
+        data-testid="og-text"
+        class="absolute top-16 bottom-16 left-16 flex w-[560px] flex-col justify-between"
+      >
         <div class="flex items-center gap-4">
           <SiteMark class="size-14" />
           <span class="font-mono text-[24px] font-semibold">{site.name}</span>
@@ -103,7 +108,10 @@ const host = new URL(site.url).host;
           </div>
           <h1
             data-testid="og-title"
-            class="m-0 line-clamp-3 text-[60px] leading-[1.1] font-semibold tracking-tight text-balance"
+            class:list={[
+              'm-0 line-clamp-3 leading-[1.1] font-semibold tracking-tight text-balance',
+              titleSize,
+            ]}
           >
             {title}
           </h1>

@@ -94,7 +94,14 @@ test.describe('share card template @dashboard', () => {
           return node.scrollHeight - node.clientHeight < slack && node.scrollWidth <= node.clientWidth;
         };
         const rect = el.getBoundingClientRect();
+        // My name, the text, and the address, from top to bottom, with room between them.
+        const [name, text, host] = [...(box('og-text')?.children ?? [])].map((part) =>
+          part.getBoundingClientRect(),
+        );
+        const room =
+          !!name && !!text && !!host && text.top - name.bottom >= 24 && host.top - text.bottom >= 24;
         return {
+          room,
           title: fits(box('og-title')),
           summary: fits(box('og-summary')),
           card: [rect.width, rect.height],
@@ -102,6 +109,7 @@ test.describe('share card template @dashboard', () => {
         };
       });
       expect(fit, card.route).toEqual({
+        room: true,
         title: true,
         summary: true,
         card: [1200, 630],
