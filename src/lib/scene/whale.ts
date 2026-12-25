@@ -18,7 +18,7 @@ const ALONG = { from: -9, to: 25 };
 /** Half as wide as its flukes. */
 const HALF = 4.6;
 /** Seconds between two visits, before the first one, and after a try that found no room. */
-const REST = { least: 16, more: 22, first: 6, again: 1 };
+const REST = { least: 35, more: 40, first: 6, again: 1 };
 /**
  * The least there is between it and the ship when it comes up, or how many seconds a fast ship sails first: the water
  * has to swell before it stops the ship. And how fast the ship is by hand at most.

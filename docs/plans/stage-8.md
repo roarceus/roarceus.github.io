@@ -960,6 +960,7 @@ tests; modify `scene3d/bay.ts`, `build.ts`, `__scene3d`, budgets, SPEC.
 - **The whale comes up at random where the visitor sees it.** At the berth that's an open spot in the home view, 60 to 210
   from the camera, before the haze takes it; while sailing, ahead of or beside the ship, 24 to 75 away. It keeps off the
   ways between docks and never comes during a commanded trip. With no room in view it waits a second and looks again.
+  Between two visits it rests 35 to 75 s: the first 16 to 38 were too often (changed with the sound, #350).
 - Two seals lie on sand, on `northeastern` and `mastercontrol`. The fishing boat has a stretch of the west side to itself.
 - Dolphins came every 1 to 3 minutes of sailing at first, which hardly anyone saw, since visitors stop in between. Now the
   first come 8 to 18 s after the visitor sails and the next every 30 to 60 s, stops included, and only with room to leap.

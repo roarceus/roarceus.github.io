@@ -124,6 +124,20 @@ describe.each(LAYOUTS)('the whale, %s', (_, layout) => {
     expect(whale.call()).toBe(false);
   });
 
+  it('leaves over half a minute between two visits', () => {
+    const { whale } = setup(3);
+    const rests: number[] = [];
+    let since: number | undefined;
+    for (let time = 0; time < 900; time += STEP) {
+      const was = whale.up();
+      whale.step(STEP, berth);
+      if (was && !whale.up()) since = time;
+      else if (!was && whale.up() && since !== undefined) rests.push(time - since);
+    }
+    expect(rests.length).toBeGreaterThan(6);
+    expect(Math.min(...rests)).toBeGreaterThan(34);
+  });
+
   it('waits while the ship is on a trip of its own', () => {
     const { whale } = setup(2);
     for (let time = 0; time < 60; time += STEP)
