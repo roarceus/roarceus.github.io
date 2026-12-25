@@ -18,6 +18,7 @@ import { createSailor } from '@/lib/scene/sail';
 import { ENDINGS } from '@/lib/scene/signal';
 import { LAYOUTS } from '@/lib/scene/test-harbor';
 
+import { HELM_AWAY } from './camera';
 import { raiseSignal, type LostSignal } from './signal';
 import { CLEAR, type Warning } from './SignalWarning';
 
@@ -65,7 +66,7 @@ function setup({ whale = true } = {}) {
     camera,
     controls,
     canvas,
-    distance: 49,
+    distance: HELM_AWAY,
     rise: 0.3,
     pilot: () => undefined,
     reduced: () => state.reduced,

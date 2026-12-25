@@ -47,7 +47,7 @@ import { connectScene } from './adapter';
 import { buildScene, pickTier } from './build';
 import {
   cameraLimits,
-  focusDistance,
+  HELM_AWAY,
   farthest,
   focusView,
   helmRise,
@@ -1076,7 +1076,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         ])
           .then(([{ startHelm, pilotOf }, [raised, lost]]) => {
             if (!boarding || !live) return;
-            const distance = focusDistance('node', arrangement);
             const rise = helmRise(arrangement);
             if (raised && lost && !signal) {
               signal = lost.raiseSignal({
@@ -1086,7 +1085,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
                 camera,
                 controls,
                 canvas,
-                distance,
+                distance: HELM_AWAY,
                 rise,
                 pilot: () => pilotOf(layout),
                 reduced: () => $reducedMotion.get(),
@@ -1118,7 +1117,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
               risen: () => risen,
               // Without the signal its way out stays closed.
               bay: signal?.plan ?? raised?.plan,
-              distance,
+              distance: HELM_AWAY,
               backOut,
               rise,
               reduced: () => $reducedMotion.get(),

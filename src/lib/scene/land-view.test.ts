@@ -7,7 +7,7 @@ import { LAYOUTS } from './test-harbor';
 import type { Vec3 } from './layout';
 
 /** The camera behind a ship: this far, and this many radians over the water. */
-const offset = (heading: number, far = 49, rise = 0.19): Vec3 => [
+const offset = (heading: number, far = 35, rise = 0.19): Vec3 => [
   -Math.cos(heading) * Math.cos(rise) * far,
   Math.sin(rise) * far,
   Math.sin(heading) * Math.cos(rise) * far,
@@ -113,7 +113,7 @@ describe.each(LAYOUTS)('the view near land, %s', (_, layout) => {
           for (let i = 0; i < 330; i++) {
             const now = view.step(target, offset((i / 60) * spin), FRAME, false);
             // The first half second it only finds its place.
-            const jump = last && i > 30 ? Math.hypot(now.up - last.up, (now.share - last.share) * 49) : 0;
+            const jump = last && i > 30 ? Math.hypot(now.up - last.up, (now.share - last.share) * 35) : 0;
             if (jump > most) [most, from] = [jump, `${spot.join()} at ${String(i)}`];
             last = now;
             const [x, y, z] = place(spot, offset((i / 60) * spin), now);

@@ -209,9 +209,11 @@ export function raiseSignal(scene: SignalScene): LostSignal {
     const [x, , z] = pose.at;
     const [cos, sin] = [Math.cos(pose.heading), -Math.sin(pose.heading)];
     const end = smoothstep(0.7, 1, share);
-    const [back, side] = [24 + 10 * end, 20 - 20 * end];
-    camera.position.set(x - cos * back - sin * side, 11, z - sin * back + cos * side);
-    controls.target.set(x, 3.5, z);
+    const { distance, rise } = scene;
+    const [back, side] = [24 + (distance * Math.cos(rise) - 24) * end, 20 - 20 * end];
+    const high = 11 + (HELM_EYE + distance * Math.sin(rise) - 11) * end;
+    camera.position.set(x - cos * back - sin * side, high, z - sin * back + cos * side);
+    controls.target.set(x, 3.5 + (HELM_EYE - 3.5) * end, z);
     return up;
   };
   let lifted = 0;

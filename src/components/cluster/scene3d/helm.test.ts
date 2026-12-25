@@ -8,7 +8,7 @@ import type { Vec3 } from '@/lib/scene/layout';
 import { createSailor, type Pose, type Sailor } from '@/lib/scene/sail';
 import { LAYOUTS } from '@/lib/scene/test-harbor';
 
-import { helmRise } from './camera';
+import { HELM_AWAY, helmRise } from './camera';
 import { startHelm, type Helm } from './helm';
 import { TOKENS, type Palette } from './palette';
 
@@ -84,7 +84,7 @@ function setup({
     ship: sailor,
     risen: () => new Set(),
     bay,
-    distance: 49,
+    distance: HELM_AWAY,
     backOut,
     rise: bay ? helmRise('wide') : 0.5,
     reduced: () => reduced,
@@ -368,7 +368,7 @@ describe('the camera', () => {
     key('keyup', 'd');
     all.run(5000);
     expect(view(all).off).toBeLessThan(0.02);
-    expect(all.camera.position.distanceTo(all.controls.target)).toBeCloseTo(49, 0);
+    expect(all.camera.position.distanceTo(all.controls.target)).toBeCloseTo(HELM_AWAY, 0);
     expect(all.controls.target.distanceTo(bridge(all.sailor))).toBeLessThan(0.1);
   });
 
@@ -402,7 +402,7 @@ describe('the camera', () => {
   });
 
   it.each([
-    [true, 49],
+    [true, HELM_AWAY],
     // Zoomed in by hand it stays there.
     [false, 9],
   ])('backs out when it comes from the booth: %s (#344)', (backOut, far) => {
@@ -428,7 +428,7 @@ describe('the camera', () => {
     run(5000);
     key('keyup', 'w');
     run(4000);
-    expect(camera.position.distanceTo(controls.target)).toBeCloseTo(49, 0);
+    expect(camera.position.distanceTo(controls.target)).toBeCloseTo(HELM_AWAY, 0);
   });
 
   it('is as far away as ever when the helm is taken again with the shore behind it', () => {
@@ -451,7 +451,7 @@ describe('the camera', () => {
     view.run(5000);
     key('keyup', 'w');
     view.run(4000);
-    expect(view.camera.position.distanceTo(view.controls.target)).toBeCloseTo(49, 0);
+    expect(view.camera.position.distanceTo(view.controls.target)).toBeCloseTo(HELM_AWAY, 0);
   });
 
   it('leaves the zoom to the visitor once it is there', () => {
@@ -459,7 +459,7 @@ describe('the camera', () => {
     run(3000);
     camera.position.sub(controls.target).multiplyScalar(2).add(controls.target);
     run(1000);
-    expect(camera.position.distanceTo(controls.target)).toBeCloseTo(98, 0);
+    expect(camera.position.distanceTo(controls.target)).toBeCloseTo(HELM_AWAY * 2, 0);
   });
 
   it('stops coming closer once two fingers zoom', () => {
@@ -477,7 +477,7 @@ describe('the camera', () => {
     reduced = true;
     const { camera, controls, sailor, run } = setup();
     run(FRAME);
-    expect(camera.position.distanceTo(controls.target)).toBeCloseTo(49);
+    expect(camera.position.distanceTo(controls.target)).toBeCloseTo(HELM_AWAY);
     const start = sailor.at();
     key('keydown', 'd');
     run(500);
