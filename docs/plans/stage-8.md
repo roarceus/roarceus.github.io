@@ -78,7 +78,7 @@ frontend-design and ui-ux-pro-max for Tasks 2, 3, 10, and 12.
 | 11   | #313  | `feat(cluster): draw the flat map as the harbor`                        | 8     |
 | 12   | #314  | `feat(plain): put the harbor picture on the plain view and share cards` | 9, 10 |
 | 12a  | #354  | `feat(cluster): show the booth in the phone's view of personal`         | 11    |
-| 13   | #315  | `fix(a11y): ...` and others, one PR per audit's findings                | 12    |
+| 13   | #315  | `fix(a11y): ...` and others, one PR per audit's findings                | 12a   |
 | 14   | #316  | `docs(docs): sign off stage 8`, then the 0.9.0 release                  | 13    |
 
 ---
@@ -1126,7 +1126,7 @@ icon with an orange outline. Added on the same day: an `About` link and smooth s
 ### Task 12a: The booth in the phone's view of personal (#354)
 
 Decided on 2026-12-25, after Task 11: on upright phones the view of `personal` moves so that the booth is in it. The issue
-has the scope and the criteria. The new view gets shown to me before it's built. Whether it goes before Task 13 is open.
+has the scope and the criteria. The new view gets shown to me before it's built. It goes before Task 13, so that the audits cover the new view.
 
 ### Task 13: Checks on the finished site (#315)
 

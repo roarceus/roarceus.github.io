@@ -18,14 +18,14 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
    islands (10d, PR #345), the booth (10e, PR #347), the animals (10b, PR #348), losing the connection
    (10c, PR #349), and sound (10f, PR #351, [design](plans/stage-8-sound-design.md)). The flat harbor was Task 11 (PR #353).
    Now: Task 12, the plain view's picture, the share cards, and the icon (#314, #355), in review on `feat/stage-8-harbor-picture`. Then the
-   booth in the phone's view of `personal` (#354, its place in the order is open), and Tasks 13 and 14.
+   booth in the phone's view of `personal` (Task 12a, #354), and Tasks 13 and 14.
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
    Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).
 
 ## Open questions
 
-Does #354 go before Task 13? (That the view of `personal` on phones moves so the booth is in it is decided, 2026-12-25.) A chore of mine: global `~/.npmrc` uses `http://`.
+None. A chore of mine: global `~/.npmrc` uses `http://`.
 
 ## Where things live
 
