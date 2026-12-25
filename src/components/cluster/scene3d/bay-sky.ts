@@ -26,7 +26,9 @@ import { SEA_AT, type Sea } from './sea';
  * The wide sea: how far it overlaps the harbor's, how much lower it is, how many cells go around, and how many outward
  * up to where, the last ones long: out there its waves are too small to see.
  */
-const WIDE = { over: 9, y: -0.3, around: 152, near: { to: 460, cells: 14 }, to: 900, cells: 19 };
+const WIDE = { over: 9, y: -0.3, around: 152, near: { to: 460, cells: 14 }, to: 560, cells: 16 };
+/** The sun, half up, at the sea's far edge: with more sea there, water shows behind it (#341). */
+const SUN = { far: WIDE.to - 5, radius: 35, y: 1 };
 /** Further than this from the sea's middle, the sea and the sky come along with the view. */
 const FOLLOW = 85;
 const STARS = { count: 420, far: 570 };
@@ -39,9 +41,9 @@ export function buildSky({ paint, own, fades, halo, light }: Kit, bay: Bay, sea:
   const disc = fades(
     new MeshBasicMaterial({ color: paint['bay-sun'], fog: false, toneMapped: false, transparent: true }),
   );
-  const sun = new Mesh(own(new CircleGeometry(34, 48)), disc);
-  sun.position.set(...way(535, 1));
-  sun.lookAt(...bay.at(0, 0, 1));
+  const sun = new Mesh(own(new CircleGeometry(SUN.radius, 48)), disc);
+  sun.position.set(...way(SUN.far, SUN.y));
+  sun.lookAt(...bay.at(0, 0, SUN.y));
   // Its glow behind it, or the sun turns yellow, and both behind the hills.
   sun.renderOrder = -1;
   const flares = [

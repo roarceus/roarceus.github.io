@@ -154,7 +154,7 @@ describe('losing the connection', () => {
     expect(glow.material.opacity).toBeLessThan(0.3);
     // The sun goes down as the seconds do, and comes up again.
     const { left } = signal.test.state();
-    expect(sun.position.y).toBeCloseTo(1 - 37 * (1 - left / 10), 1);
+    expect(sun.position.y).toBeCloseTo(1 - 38 * (1 - left / 10), 1);
     expect(sun.material.opacity).toBe(0.6);
     state.homing = true;
     run(1);
@@ -287,7 +287,7 @@ describe('leaving midway', () => {
     expect(page.connection).toBeUndefined();
     into(phase);
     expect(page.connection).toBe('lost');
-    expect(sun.position.y).toBe(-36);
+    expect(sun.position.y).toBe(-37);
     // It says who found the ship once it's back, with the rest of the page.
     expect(state.warning.note).toBe('');
     // What a browser does with what hides.

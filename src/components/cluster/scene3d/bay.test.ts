@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 import {
+  Box3,
   Group,
   InstancedMesh,
   Mesh,
@@ -14,14 +15,14 @@ import {
 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
-import { bayOf } from '@/lib/scene/bay';
+import { bayOf, MOUTH } from '@/lib/scene/bay';
 import type { Vec3 } from '@/lib/scene/layout';
 import { LAYOUTS } from '@/lib/scene/test-harbor';
 
 import { buildBay, raiseBay } from './bay';
 import { BAY_COLORS, type BayPaint } from './bay-kit';
 import { TOKENS, type Palette } from './palette';
-import { buildSea } from './sea';
+import { buildSea, SEA_AT } from './sea';
 
 import type { BufferGeometry, Material, Object3D } from 'three';
 
@@ -232,6 +233,21 @@ describe('buildBay', () => {
     expect(steps).toBeLessThan(20);
   });
 
+  it('has the sun on the horizon, half up, with no water behind it', () => {
+    const { bay, built } = setup();
+    built.show();
+    built.step(0.1, HOME, MIDDLE);
+    built.sky.updateWorldMatrix(true, true);
+    const [sun = new Group()] = built.sky.children;
+    const box = new Box3().setFromObject(sun);
+    // The sea ends 560 from its middle: what's left behind the sun is thinner than a line.
+    const far = Math.hypot(sun.position.x - SEA_AT[0], sun.position.z - SEA_AT[2]);
+    expect(far).toBeGreaterThan(545);
+    expect(far).toBeLessThan(560);
+    expect(box.max.y / (box.max.y - box.min.y)).toBeCloseTo(0.5, 1);
+    expect(bay.at(MOUTH.at, 1, 0)[0] * sun.position.x).toBeGreaterThan(0);
+  });
+
   it('has no gap in the wide sea, out to the horizon', () => {
     const { sea, built } = setup();
     built.show();
@@ -256,7 +272,7 @@ describe('buildBay', () => {
       }
     });
     const ends = [...sides.values()].filter(({ count }) => count === 1).map(({ far }) => Math.round(far));
-    expect(new Set(ends)).toEqual(new Set([Math.round(sea.radius - 9), 900]));
+    expect(new Set(ends)).toEqual(new Set([Math.round(sea.radius - 9), 560]));
   });
 
   it('holds still without motion', () => {

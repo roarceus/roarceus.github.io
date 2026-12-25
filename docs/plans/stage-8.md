@@ -1009,6 +1009,7 @@ tests; modify `scene3d/bay.ts`, `build.ts`, `__scene3d`, budgets, SPEC.
   and the helm's buttons hide while it's open.
 - The dark covered the harbor only, as agreed first. Seeing it on the preview I wanted the whole page black, and nothing but the harbor
   until the beam or the whale is done, so commands and buttons wait until then. The sun sets with the countdown instead of fading.
+- Water showed behind the sun, since the sea went on to 900 and the sun stood at 535. The sea ends at 560 now, with the sun at its edge.
 - The sky followed the ship by the sea's cells, so the sun slid and jumped back while sailing. It follows smoothly now.
 - `Write back` sent the ship home, since the contact form counts as a selection. By hand the ship and the helm stay.
 - Limits, agreed first: scene 191,400 bytes (measured 191,096) and helm 12,000 (11,825). The signal's chunk measured 4,831 and the

@@ -49,7 +49,7 @@ const BEAM_LOOK = { rim: 1.5, near: 1, far: 0.55, fades: 0.75 };
 /** The fog in the worst weather. */
 const FOG = { near: 12, far: 105 };
 /** How far the sun goes down with the countdown: all of it is under the horizon then. */
-const SETS = 37;
+const SETS = 38;
 /** How fast the weather clears once the ship is back, a second. */
 const CLEARS = 0.6;
 /** How long a message stays, in ms. */
