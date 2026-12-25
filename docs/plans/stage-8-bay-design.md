@@ -43,8 +43,10 @@ lighthouse`. Fog closes in, the sea gets rougher, the ship's lights flicker (und
    harbor's names fade.
 2. **Turning back** stops the countdown as soon as the ship gets closer to home: `Signal coming back, keep going`,
    then `Connection to sohan-cluster restored`.
-3. **At zero** the scene goes dark and shows what kubectl prints:
-   `Unable to connect to the server: net/http: TLS handshake timeout`.
+   The sun sets with the countdown, and comes up again on the way back.
+3. **At zero** the whole page goes black and shows what kubectl prints:
+   `Unable to connect to the server: net/http: TLS handshake timeout`. The header, the cards, and the buttons stay away
+   until the ship is back.
 4. **The way home.** Four times in five the lighthouse's beam finds the ship, back at the opening and facing home. One
    time in five a whale rises under it and carries it there.
 

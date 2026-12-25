@@ -425,3 +425,17 @@
     display: block;
   }
 }
+
+/*
+ * While the connection to the cluster is lost (#341) the page is only the harbor and what says so, until the ship is
+ * back. Hidden and not removed: nothing changes its size, and nothing can be reached that can't be seen.
+ */
+:root[data-connection='lost'] body * {
+  visibility: hidden !important;
+}
+:root[data-connection='lost'] body :is([data-scene3d] canvas, [data-signal], [data-signal] *) {
+  visibility: visible !important;
+}
+:root[data-connection='lost'] [data-scene3d] canvas {
+  pointer-events: none;
+}

@@ -244,7 +244,7 @@ test.describe('past the last buoys @dashboard', () => {
     await expect.poll(async () => (await ship(page)).join() !== at.join()).toBe(true);
   });
 
-  test('Esc skips to the end, and commands work all the while (phone)', async ({ page }) => {
+  test('Esc skips to the end (phone)', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await load(page, PHONE);
     await loseIt(page);
@@ -257,26 +257,59 @@ test.describe('past the last buoys @dashboard', () => {
     await expect(helm(page)).toHaveText('Take the helm');
   });
 
-  test('a command that goes somewhere ends it at once', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await load(page, DESK);
-    await loseIt(page);
-    await expect.poll(() => phase(page), FRAMED).toBe('lost');
-    const input = page.getByRole('textbox', { name: 'Command' });
-    // One that only answers changes nothing.
-    await input.fill('kubectl version');
-    await input.press('Enter');
-    await expect(page.getByRole('log', { name: 'Terminal output' })).toContainText('Client Version');
-    expect(await phase(page)).not.toBe('clear');
-    await input.fill('kubectl describe node mumbai');
-    await input.press('Enter');
-    await expect.poll(() => phase(page)).toBe('clear');
-    await expect(lost(page)).toHaveCount(0);
-    await expect(helm(page)).toHaveText('Take the helm');
-    expect(await helm(page).getAttribute('aria-disabled')).toBeNull();
-    await still(page);
-    expect(await steering(page)).toBe(false);
-  });
+  for (const [name, viewport] of sizes)
+    test(`leaves only the harbor on the page until the ship is back (${name})`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await load(page, viewport);
+      await loseIt(page);
+      const [title, chips] = [
+        page.getByRole('heading', { level: 1 }),
+        page.getByRole('navigation', { name: 'Commands' }),
+      ];
+      await expect(title).toBeVisible();
+      // On the desk someone types meanwhile, and goes on once it's over.
+      const typed = name === 'desk' ? page.getByRole('textbox', { name: 'Command' }) : helm(page);
+      if (name === 'desk') await typed.fill('kubectl get');
+      else await typed.focus();
+      // From inside the page: each phase is short, and a slow page takes long to answer.
+      const seen = await page.evaluate(async () => {
+        const shows = (selector: string) => {
+          const el = document.querySelector(selector);
+          return el !== null && getComputedStyle(el).visibility === 'visible';
+        };
+        const all: { phase: string; ui: boolean; harbor: boolean; covered: boolean; focus: string }[] = [];
+        const now = () => window.__scene3d?.signal?.()?.state();
+        for (;;) {
+          const at = now();
+          if (at?.phase === 'clear') return all;
+          const dark = document.querySelector('[data-lost]')?.getBoundingClientRect();
+          if (at)
+            all.push({
+              phase: at.phase === 'lost' && at.time < 1 ? 'closing' : at.phase,
+              ui: ['h1', '[data-helm] button', 'nav a', '[data-dock]'].some(shows),
+              harbor: shows('[data-scene3d] canvas'),
+              covered: dark?.width === innerWidth && dark.height === innerHeight,
+              focus: document.activeElement?.tagName ?? '',
+            });
+          await new Promise((next) => requestAnimationFrame(next));
+        }
+      });
+      const lostNow = seen.filter(({ phase: at }) => at === 'lost');
+      const back = seen.filter(({ phase: at }) => at === 'beam');
+      expect(lostNow.length).toBeGreaterThan(0);
+      expect(back.length).toBeGreaterThan(0);
+      expect([...lostNow, ...back].filter(({ ui, harbor }) => ui || !harbor)).toEqual([]);
+      expect(lostNow.some(({ covered }) => covered)).toBe(true);
+      expect(new Set(back.map(({ focus }) => focus))).toEqual(new Set(['BODY']));
+
+      await expect(message(page)).toHaveText('The lighthouse found you. Reconnected to sohan-cluster');
+      await expect(title).toBeVisible();
+      await expect(chips).toBeVisible();
+      await expect(lost(page)).toHaveCount(0);
+      await expect(typed).toBeFocused();
+      if (name === 'desk') await expect(typed).toHaveValue('kubectl get');
+      expect(await steering(page)).toBe(true);
+    });
 });
 
 test.describe('the message in the bottle @dashboard', () => {

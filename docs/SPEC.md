@@ -394,11 +394,12 @@ view in the panel, and a real command.
   water, and climb out again. One to three dolphins swim along soon after a visitor sails, then every 30 to 60 seconds. A fishing boat works the west side. Rings,
   splashes, foam, and mist follow them. The ship never goes through any of them, by hand or on a trip. They're scenery, load
   after the bay, and hold still or stay away with reduced or paused motion. Not on the flat map.
-- **Losing the connection (#341):** past the last buoys in the bay's opening a warning counts down ten seconds while fog, clouds,
-  and flickering lights come in. Heading home stops it and brings the connection back. At zero the harbor goes dark behind
+- **Losing the connection (#341):** past the last buoys in the bay's opening a warning counts down ten seconds while the sun
+  sets and fog and flickering lights come in. Heading home stops it and brings the sun and the connection back. At zero the whole page goes black behind
   kubectl's own error (`Unable to connect to the server: net/http: TLS handshake timeout`), and then either the lighthouse's
-  beam finds the ship (four times in five) or a whale carries it on its back, into the bay's mouth. Nothing steers the ship until it's back. Commands and buttons work
-  the whole time: one that selects something ends it, and Esc skips it. Nothing flashes more than three times a second.
+  beam finds the ship (four times in five) or a whale carries it on its back, into the bay's mouth. Nothing steers the ship until it's back.
+  From the black until then only the harbor is on the page: the header, the cards, and the buttons come back with the ship,
+  and what had the focus has it again. Esc skips to that. Nothing flashes more than three times a second.
   With reduced or paused motion there are only the messages and a cut. Its code loads with the helm.
 - **The bottle (#341):** holds a short message from me (`src/content/bottle.yaml`) on a sheet of paper, with a button to the contact
   form. It opens by a click or tap on the bottle from anywhere, by `Read` or E beside it at the helm, and from the

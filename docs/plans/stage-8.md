@@ -1007,7 +1007,10 @@ tests; modify `scene3d/bay.ts`, `build.ts`, `__scene3d`, budgets, SPEC.
   take what they show from the scene's own state, and the page starts with 85 bytes less than before.
 - On short screens (320x568, a phone held sideways) the paper covered half the helm's buttons and hid its own. There it takes the whole height,
   and the helm's buttons hide while it's open.
-- The dark covers the harbor only, with my name, the cards, and the buttons above it, as agreed.
+- The dark covered the harbor only, as agreed first. Seeing it on the preview I wanted the whole page black, and nothing but the harbor
+  until the beam or the whale is done, so commands and buttons wait until then. The sun sets with the countdown instead of fading.
+- The sky followed the ship by the sea's cells, so the sun slid and jumped back while sailing. It follows smoothly now.
+- `Write back` sent the ship home, since the contact form counts as a selection. By hand the ship and the helm stay.
 - Limits, agreed first: scene 191,400 bytes (measured 191,096) and helm 12,000 (11,825). The signal's chunk measured 4,831 and the
   bottle's 1,487 (I expected about 1,200); each limit is that plus 10%. After the fixes they are 4,862 and 1,526. Animals went from 11,050 to 11,385, within their limit.
 - `personal`'s view on phones is left for Task 11, as agreed.

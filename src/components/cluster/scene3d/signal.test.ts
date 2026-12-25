@@ -47,6 +47,8 @@ function setup({ whale = true } = {}) {
   const ship = { ...sailor, hull: new Group(), lamps };
   const storm = { value: 0 };
   const sun = new Mesh(undefined, new MeshBasicMaterial({ transparent: true, opacity: 0.6 }));
+  sun.position.y = 1;
+  const glow = new Mesh(undefined, new MeshBasicMaterial({ transparent: true, opacity: 0.5 }));
   const [carry, splash] = [vi.fn(), vi.fn()];
   const camera = new PerspectiveCamera();
   const controls = { target: new Vector3() };
@@ -55,7 +57,7 @@ function setup({ whale = true } = {}) {
   const signal = raiseSignal({
     bay: {
       plan: { ...bay, movers: () => [] },
-      sky: new Group().add(sun),
+      sky: new Group().add(sun, glow),
       life: () => (whale ? ({ carry, splash } as never) : undefined),
     },
     objects: { scene, cluster, sea: { storm }, ship } as never,
@@ -107,7 +109,8 @@ function setup({ whale = true } = {}) {
     expect([css('--storm'), css('--dark'), css('--warm')]).toEqual([0, 0, 0]);
     expect(scene.fog).toMatchObject({ near: 120, far: 300 });
     expect((scene.fog as Fog).color.equals(new Color('#112233'))).toBe(true);
-    expect(sun.material.opacity).toBeCloseTo(0.6);
+    expect([sun.position.y, sun.material.opacity, glow.material.opacity]).toEqual([1, 0.6, 0.5]);
+    expect(document.documentElement.dataset.connection).toBeUndefined();
     expect(storm.value).toBe(0);
     expect(lamps.every(({ visible }) => visible)).toBe(true);
     expect(signal.locked()).toBe(false);
@@ -133,6 +136,7 @@ function setup({ whale = true } = {}) {
     splash,
     storm,
     sun,
+    glow,
     box,
     ...on,
   };
@@ -140,14 +144,18 @@ function setup({ whale = true } = {}) {
 
 describe('losing the connection', () => {
   it('brings bad weather with the countdown, and good weather with the way home', () => {
-    const { into, run, css, state, scene, storm, sun, signal, wellAgain, lock } = setup();
+    const { into, run, css, state, scene, storm, sun, glow, signal, wellAgain, lock } = setup();
     into('losing');
     run(3);
     expect(state.warning).toMatchObject({ losing: true, homeward: false });
     expect(css('--storm')).toBeGreaterThan(0.5);
     expect(storm.value).toBeCloseTo(css('--storm'), 2);
     expect((scene.fog as Fog).far).toBeLessThan(250);
-    expect(sun.material.opacity).toBeLessThan(0.4);
+    expect(glow.material.opacity).toBeLessThan(0.3);
+    // The sun goes down as the seconds do, and comes up again.
+    const { left } = signal.test.state();
+    expect(sun.position.y).toBeCloseTo(1 - 37 * (1 - left / 10), 1);
+    expect(sun.material.opacity).toBe(0.6);
     state.homing = true;
     run(1);
     expect(state.warning.homeward).toBe(true);
@@ -246,6 +254,7 @@ describe('leaving midway', () => {
     into(phase);
     signal.dispose();
     expect(box.getAttribute('style') ?? '').toBe('');
+    expect(document.documentElement.dataset.connection).toBeUndefined();
     expect(scene.fog).toMatchObject({ near: 120, far: 300 });
     expect(state.warning).toEqual(CLEAR);
     vi.advanceTimersByTime(10_000);
@@ -253,20 +262,39 @@ describe('leaving midway', () => {
   });
 
   it('takes the storm along when a pod hides the harbor before it cleared', () => {
-    const { signal, into, run, cluster, scene, storm, sun, css } = setup();
+    const { signal, into, run, cluster, scene, storm, sun, glow, css } = setup();
     into('losing');
     run(5);
     expect(storm.value).toBeGreaterThan(0.6);
     cluster.visible = false;
     run(FRAME / 1000);
     expect([storm.value, css('--storm')]).toEqual([0, 0]);
-    expect(sun.material.opacity).toBeCloseTo(0.6);
+    expect([sun.position.y, glow.material.opacity]).toEqual([1, 0.5]);
     expect(scene.fog).toMatchObject({ near: 120, far: 300 });
     signal.test.put(-60);
     run(3);
     cluster.visible = true;
-    run(1);
-    expect(sun.material.opacity).toBeCloseTo(0.6);
+    run(2);
+    expect([sun.position.y, glow.material.opacity]).toEqual([1, 0.5]);
+  });
+
+  it.each(PHASES)('leaves only the harbor on the page in %s, and gives the focus back after it', (phase) => {
+    const { signal, into, state, sun } = setup();
+    const field = document.body.appendChild(document.createElement('input'));
+    const page = document.documentElement.dataset;
+    into('losing');
+    field.focus();
+    expect(page.connection).toBeUndefined();
+    into(phase);
+    expect(page.connection).toBe('lost');
+    expect(sun.position.y).toBe(-36);
+    // It says who found the ship once it's back, with the rest of the page.
+    expect(state.warning.note).toBe('');
+    // What a browser does with what hides.
+    field.blur();
+    signal.skip();
+    expect(page.connection).toBeUndefined();
+    expect(document.activeElement).toBe(field);
   });
 
   it('takes one long frame, as after a hidden tab, for half a second', () => {

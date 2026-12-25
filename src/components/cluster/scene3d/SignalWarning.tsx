@@ -38,7 +38,7 @@ const TOP =
 
 /**
  * The warning with its countdown, the weather over the picture, the dark with kubectl's error, and the message at the
- * end. The dark covers the harbor only: the cards and the buttons stay over it, since they keep working. A screen reader
+ * end. The dark covers the whole page, whose other parts stay away until the ship is back (`signal.ts`). A screen reader
  * hears the warning once and not every second.
  */
 export function SignalWarning({ losing, left, homeward, dark, error, note }: Warning) {
@@ -89,7 +89,7 @@ export function SignalWarning({ losing, left, homeward, dark, error, note }: War
         <div
           aria-hidden="true"
           data-lost
-          className="absolute inset-0 z-3 grid place-items-center bg-(--scene-lost-dark) p-6 font-mono text-sm leading-relaxed text-(--scene-lost-text) opacity-(--dark)"
+          className="fixed inset-0 z-overlay grid place-items-center bg-(--scene-lost-dark) p-6 font-mono text-sm leading-relaxed text-(--scene-lost-text) opacity-(--dark)"
         >
           <p className="w-full max-w-2xl whitespace-pre-wrap">
             {error > 0 && '$ kubectl get nodes\n'}

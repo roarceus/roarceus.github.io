@@ -103,7 +103,9 @@
   bytes. The same goes for a nanostores atom outside startup's code, which pulls `atom` out of it and costs startup 180 bytes,
   so the cards take what they show from the scene's state. The helm asks `locked()` for every input itself, never only the
   button. `weather()` runs after everything else has placed itself in a frame. Whatever leaves midway goes through `skip`
-  or `dispose`, which put back fog, lamps, sunset, names, and lock: add what a new effect changes there and to `wellAgain` in `signal.test.ts`.
+  or `dispose`, which put back fog, lamps, sunset, names, the page, and lock: add what a new effect changes there and to `wellAgain` in `signal.test.ts`.
+  During an ending `data-connection='lost'` on the root hides all but the canvas and `[data-signal]` (`global.css`): what has to show then
+  goes in there. The sun is the first child of the bay's sky, and sets with `dusk`.
 - **Bottle (#341):** `bottleNote` (`lib/state/bottle.ts`) alone opens and closes it, and folds the other cards. `card-focus.ts` has
   the focus for it and the booth's card.
 - **Camera at the helm (#339):** `lib/scene/land-view.ts` moves it closer to the ship or up before land or the lighthouse gets in

@@ -1,4 +1,13 @@
-import { Color, CylinderGeometry, Group, Mesh, type Fog, type Material, type PerspectiveCamera } from 'three';
+import {
+  Color,
+  CylinderGeometry,
+  Group,
+  Mesh,
+  type Fog,
+  type Material,
+  Object3D,
+  type PerspectiveCamera,
+} from 'three';
 
 import { MOUTH, smoothstep, type Bay } from '@/lib/scene/bay';
 import type { Circle } from '@/lib/scene/hull';
@@ -6,7 +15,7 @@ import { HELM_EYE } from '@/lib/scene/land-view';
 import type { SceneLayout, Vec3 } from '@/lib/scene/layout';
 import { openBay, type OpenBay } from '@/lib/scene/opening';
 import type { Pilot, Pose } from '@/lib/scene/sail';
-import { createSignal, ENDINGS, flicker, stormOf, type SignalState } from '@/lib/scene/signal';
+import { createSignal, ENDINGS, flicker, SECONDS, stormOf, type SignalState } from '@/lib/scene/signal';
 
 import { readPaint } from './bay-kit';
 import { haze } from './haze';
@@ -39,6 +48,8 @@ const CONES = [
 const BEAM_LOOK = { rim: 1.5, near: 1, far: 0.55, fades: 0.75 };
 /** The fog in the worst weather. */
 const FOG = { near: 12, far: 105 };
+/** How far the sun goes down with the countdown: all of it is under the horizon then. */
+const SETS = 37;
 /** How fast the weather clears once the ship is back, a second. */
 const CLEARS = 0.6;
 /** How long a message stays, in ms. */
@@ -115,6 +126,9 @@ export function raiseSignal(scene: SignalScene): LostSignal {
 
   const sunset = bay.sky.children.map((part) => (part as unknown as { material: Material }).material);
   const full = sunset.map(({ opacity }) => opacity);
+  /** It comes first, and sets instead of fading like its glow and the stars. */
+  const sun = bay.sky.children[0] ?? new Object3D();
+  const noon = sun.position.y;
   const paint = readPaint(canvas, ['beam', 'lost-fog'] as const);
   const gray = new Color(paint['lost-fog']);
   const beams = new Group();
@@ -144,6 +158,8 @@ export function raiseSignal(scene: SignalScene): LostSignal {
   let last: number | undefined;
   let time = 0;
   let storm = 0;
+  /** How far the sun is down, from 0 to 1. */
+  let dusk = 0;
   let moved = false;
   /** A test put the ship somewhere: locked for a frame, so the helm goes on from there. */
   let placed = false;
@@ -198,6 +214,25 @@ export function raiseSignal(scene: SignalScene): LostSignal {
   };
   let lifted = 0;
 
+  /** What had the focus before the page went away. */
+  let focused: Element | null = null;
+  let away = false;
+  /** Only the harbor and what this file shows stay on the page (`data-connection` in `styles/global.css`), until the ship is back. */
+  const hide = (on: boolean) => {
+    if (on === away) return;
+    away = on;
+    const { documentElement: page } = document;
+    if (on) {
+      focused = document.activeElement;
+      page.dataset.connection = 'lost';
+      return;
+    }
+    delete page.dataset.connection;
+    // The browser took it from what hid, unless something else has it by now.
+    if (focused instanceof HTMLElement && (document.activeElement ?? document.body) === document.body)
+      focused.focus({ preventScroll: true });
+    focused = null;
+  };
   const say = (note: string) => {
     clearTimeout(hush);
     tell({ note });
@@ -225,6 +260,7 @@ export function raiseSignal(scene: SignalScene): LostSignal {
     shine(0, 0);
     css('--dark', 0);
     css('--warm', 0);
+    hide(false);
     scene.lock(false);
     say(note);
   };
@@ -238,9 +274,11 @@ export function raiseSignal(scene: SignalScene): LostSignal {
       dark: phase === 'lost' && state.time < DARK.gone,
     };
     if (Object.entries(next).some(([key, value]) => warning[key as keyof typeof next] !== value)) tell(next);
-    css('--left', phase === 'losing' ? state.left / 10 : 1);
+    css('--left', phase === 'losing' ? state.left / SECONDS : 1);
     if (!ending) return;
     const still = ending === 'cut';
+    // Once the dark has closed over it.
+    if (still || phase !== 'lost' || state.time >= DARK.in) hide(true);
     css(
       '--dark',
       phase !== 'lost'
@@ -253,14 +291,15 @@ export function raiseSignal(scene: SignalScene): LostSignal {
   /** What the storm does to the sea, the sky, and the page. */
   const overcast = () => {
     sea.storm.value = storm;
+    sun.position.y = noon - SETS * dusk;
     sunset.forEach((material, i) => {
-      material.opacity = (full[i] ?? 1) * (1 - 0.96 * storm);
+      if (i > 0) material.opacity = (full[i] ?? 1) * (1 - 0.96 * storm);
     });
     css('--storm', storm);
   };
   const skip = () => {
     if (!signal.skip()) return false;
-    storm = 0;
+    storm = dusk = 0;
     moved = false;
     end(MESSAGES.cut);
     shown = { ...signal.state() };
@@ -305,7 +344,6 @@ export function raiseSignal(scene: SignalScene): LostSignal {
         else if (!moved) bringBack();
         moved = true;
       }
-      if (phase === 'beam' && before.phase !== 'beam') say(MESSAGES.beam);
       if (phase === 'ride') lifted = carry(Math.min(1, state.time / ENDINGS.ride.back));
       if (before.ending && !ending) {
         const paused = before.ending !== 'cut' && still;
@@ -314,7 +352,7 @@ export function raiseSignal(scene: SignalScene): LostSignal {
           bay.life()?.splash(x, z, 1.6);
           end(MESSAGES.ride);
         } else if (before.phase === 'beam' && !paused) {
-          end(warning.note || MESSAGES.beam);
+          end(MESSAGES.beam);
         } else {
           // Halfway through a ride there may be no room for the ship: it goes where the beam finds it.
           moved = false;
@@ -323,6 +361,8 @@ export function raiseSignal(scene: SignalScene): LostSignal {
       }
       const goal = still ? 0 : stormOf(state);
       storm = still ? 0 : phase === 'clear' ? Math.max(goal, storm - CLEARS * dt) : goal;
+      const down = still ? 0 : phase === 'losing' ? 1 - state.left / SECONDS : ending ? 1 : 0;
+      dusk = still ? 0 : phase === 'clear' ? Math.max(0, dusk - CLEARS * dt) : down;
       if (ending && !still) {
         const { time: at } = state;
         if (phase === 'lost' && ending === 'beam')
@@ -333,13 +373,13 @@ export function raiseSignal(scene: SignalScene): LostSignal {
         }
       }
       show(state);
-      return phase !== 'clear' || storm > 0;
+      return phase !== 'clear' || storm > 0 || dusk > 0;
     },
     weather: () => {
       if (!cluster.visible) {
         // Inside a pod, which has its own air, and set the fog's color for it.
         if (storm > 0 || base) {
-          storm = 0;
+          storm = dusk = 0;
           if (base && fog.near === made.near && fog.far === made.far) {
             fog.near = base.near;
             fog.far = base.far;
@@ -347,7 +387,7 @@ export function raiseSignal(scene: SignalScene): LostSignal {
           base = undefined;
           overcast();
         }
-      } else if (storm > 0 || base) {
+      } else if (storm > 0 || dusk > 0 || base) {
         // The camera's distance set it anew, or a pod's room did.
         if (!base || fog.near !== made.near || fog.far !== made.far)
           base = { near: fog.near, far: fog.far, color: base?.color ?? fog.color.clone() };
@@ -356,7 +396,7 @@ export function raiseSignal(scene: SignalScene): LostSignal {
         fog.color.copy(base.color).lerp(gray, storm);
         made = { near: fog.near, far: fog.far };
         overcast();
-        if (storm === 0) base = undefined;
+        if (storm === 0 && dusk === 0) base = undefined;
       }
       const on = flicker(time, storm);
       for (const lamp of ship.lamps) lamp.visible = on;
@@ -367,7 +407,9 @@ export function raiseSignal(scene: SignalScene): LostSignal {
     dispose: () => {
       clearTimeout(hush);
       events.abort();
-      storm = 0;
+      hide(false);
+      storm = dusk = 0;
+      sun.position.y = noon;
       if (base) {
         Object.assign(fog, { near: base.near, far: base.far });
         fog.color.copy(base.color);
