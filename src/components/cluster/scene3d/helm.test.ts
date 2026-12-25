@@ -336,6 +336,26 @@ describe('docking', () => {
     expect(dock.mock.calls.length).toBeGreaterThan(1);
   });
 
+  it('steers from where the ship is by then, when it was taken on its way home', () => {
+    const before = setup();
+    before.sailor.go('northeastern', true);
+    before.sailor.go(undefined);
+    before.run(400);
+    before.helm.stop();
+    const { sailor, run } = setup({ again: before });
+    const taken = sailor.at();
+    run(500);
+    const from = sailor.at();
+    expect(Math.hypot(from[0] - taken[0], from[2] - taken[2])).toBeGreaterThan(5);
+    key('keydown', 'w');
+    run(FRAME);
+    const { x, z } = went(from, sailor.at());
+    expect(Math.hypot(x, z)).toBeLessThan(1);
+    const start = sailor.at();
+    run(800);
+    expect(Math.hypot(went(start, sailor.at()).x, went(start, sailor.at()).z)).toBeGreaterThan(2);
+  });
+
   it('does nothing on E with no dock in reach', () => {
     const { run, docked } = setup();
     key('keydown', 'e');

@@ -355,8 +355,9 @@ export function startHelm(scene: HelmScene): Helm {
       if (docking !== undefined && to) {
         // The visitor steers: they have the ship back.
         docking = undefined;
-        hand = atHand();
       }
+      // It may have sailed on by itself since: to a dock, or home, when the helm was taken on the way.
+      if (to && ship.at() !== hand.pose().at) hand = atHand();
       let moves = docking !== undefined;
       if (docking === undefined) {
         moves = hand.step(ms, to, boosting);
