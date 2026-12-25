@@ -103,6 +103,7 @@ test.describe('the flat harbor @dashboard', () => {
 
   for (const [viewport, command] of [
     [{ width: 900, height: 700 }, undefined],
+    [{ width: 980, height: 700 }, undefined],
     [{ width: 1024, height: 700 }, undefined],
     [{ width: 1280, height: 800 }, undefined],
     [{ width: 900, height: 700 }, 'kubectl describe node mumbai'],
@@ -124,7 +125,8 @@ test.describe('the flat harbor @dashboard', () => {
           ]
             .filter((el) => el.checkVisibility())
             .map((el) => el.getBoundingClientRect());
-          return [...map.querySelectorAll('.node text')]
+          // The whole dark tag, not only its words: engines measure those differently.
+          return [...map.querySelectorAll('.node .box')]
             .filter((el) => el.checkVisibility())
             .filter((el) => {
               const a = el.getBoundingClientRect();
@@ -140,7 +142,7 @@ test.describe('the flat harbor @dashboard', () => {
                 )
               );
             })
-            .map((el) => el.textContent.trim());
+            .map((el) => el.closest<SVGElement>('a')?.dataset.object ?? '');
         });
       await expect.poll(covered).toEqual([]);
     });

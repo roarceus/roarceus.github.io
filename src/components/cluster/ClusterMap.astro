@@ -152,7 +152,9 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
   aria-label="Nodes, pods, and the control plane"
   class:list={[
     // On desk it fills what the header, the legend, and the open cards leave free. The room needs no space for the legend.
-    'cluster-map absolute inset-x-0 bottom-0 h-full w-full desk:h-[calc(100%-var(--header,7rem))] desk:w-[calc(100%-var(--details-cover,0px))] desk:not-data-inside:bottom-12 desk:not-data-inside:h-[calc(100%-var(--header,7rem)-3.75rem)]',
+    'cluster-map absolute inset-x-0 bottom-0 h-full w-full desk:h-[calc(100%-var(--header,7rem))] desk:w-[calc(100%-var(--details-cover,0px))] [--legend:3rem] [--under-header:0.75rem] desk:not-data-inside:bottom-(--legend) desk:not-data-inside:h-[calc(100%-var(--header,7rem)-var(--legend)-var(--under-header))]',
+    // Under 992px the legend takes two lines.
+    'desk:max-[62rem]:[--legend:3.5rem] desk:max-[62rem]:[--under-header:0.5rem]',
     arrangement === 'upright' ? 'hidden upright:block' : 'block upright:hidden',
   ]}
 >
