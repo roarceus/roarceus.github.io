@@ -71,7 +71,7 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start. Accepted on 2026-12-15 (`audits/performance.md`, #265).
-- Tight budgets, so anything more needs a decision first: 3D scene 191,995 of 192,500, sound 6,713 of 7,500, helm 11,841 of 12,000, startup 110,406 of
+- Tight budgets, so anything more needs a decision first: 3D scene 191,826 of 192,500, sound 6,713 of 7,500, helm 11,839 of 12,000, startup 110,565 of
   110,628, animals 11,369 of 11,965; at home up to 84,300 triangles of 85,000 and 130 calls of 140 with the whale up; from above, 97,635 of 98,000 and 165 of 175.
 - A page from before a release does without the helm until a refresh. Accepted on 2026-12-23: a self-updating page isn't worth it.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
