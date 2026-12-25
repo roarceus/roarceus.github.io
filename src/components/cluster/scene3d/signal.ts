@@ -50,6 +50,8 @@ const BEAM_LOOK = { rim: 1.5, near: 1, far: 0.55, fades: 0.75 };
 const FOG = { near: 12, far: 105 };
 /** How far the sun goes down with the countdown: all of it is under the horizon then. */
 const SETS = 38;
+/** How long the page has to fade in again, a bit more than it takes (`data-connection` in `styles/global.css`). */
+const FADE_MS = 1000;
 /** How fast the weather clears once the ship is back, a second. */
 const CLEARS = 0.6;
 /** How long a message stays, in ms. */
@@ -218,7 +220,7 @@ export function raiseSignal(scene: SignalScene): LostSignal {
   let focused: Element | null = null;
   let away = false;
   /** Only the harbor and what this file shows stay on the page (`data-connection` in `styles/global.css`), until the ship is back. */
-  const hide = (on: boolean) => {
+  const hide = (on: boolean, fades = false) => {
     if (on === away) return;
     away = on;
     const { documentElement: page } = document;
@@ -228,6 +230,12 @@ export function raiseSignal(scene: SignalScene): LostSignal {
       return;
     }
     delete page.dataset.connection;
+    if (fades) {
+      page.dataset.connection = 'back';
+      setTimeout(() => {
+        if (page.dataset.connection === 'back') delete page.dataset.connection;
+      }, FADE_MS);
+    }
     // The browser took it from what hid, unless something else has it by now.
     if (focused instanceof HTMLElement && (document.activeElement ?? document.body) === document.body)
       focused.focus({ preventScroll: true });
@@ -260,7 +268,7 @@ export function raiseSignal(scene: SignalScene): LostSignal {
     shine(0, 0);
     css('--dark', 0);
     css('--warm', 0);
-    hide(false);
+    hide(false, !reduced());
     scene.lock(false);
     say(note);
   };

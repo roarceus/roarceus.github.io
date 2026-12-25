@@ -272,16 +272,33 @@ test.describe('past the last buoys @dashboard', () => {
       if (name === 'desk') await typed.fill('kubectl get');
       else await typed.focus();
       // From inside the page: each phase is short, and a slow page takes long to answer.
-      const seen = await page.evaluate(async () => {
+      const { all: seen, stays } = await page.evaluate(async () => {
         const shows = (selector: string) => {
           const el = document.querySelector(selector);
           return el !== null && getComputedStyle(el).visibility === 'visible';
         };
         const all: { phase: string; ui: boolean; harbor: boolean; covered: boolean; focus: string }[] = [];
         const now = () => window.__scene3d?.signal?.()?.state();
+        // What doesn't fade in at the end, read as it starts: on a slow page it's over by the next frame.
+        const stays = new Promise<string[]>((tell) => {
+          const root = document.documentElement;
+          new MutationObserver(() => {
+            if (root.dataset.connection !== 'back') return;
+            const fading = document
+              .getAnimations()
+              .filter((one) => one instanceof CSSAnimation && one.animationName === 'page-back')
+              .map((one) => (one.effect as KeyframeEffect).target);
+            const fades = (selector: string) => {
+              const el = document.querySelector(selector);
+              return el !== null && fading.some((one) => one?.contains(el));
+            };
+            const parts = ['h1', '[data-helm] button', 'nav a', '[data-scene-labels]'];
+            tell(parts.filter((part) => !fades(part)));
+          }).observe(root, { attributeFilter: ['data-connection'] });
+        });
         for (;;) {
           const at = now();
-          if (at?.phase === 'clear') return all;
+          if (at?.phase === 'clear') return { all, stays: await stays };
           const dark = document.querySelector('[data-lost]')?.getBoundingClientRect();
           if (at)
             all.push({
@@ -301,6 +318,7 @@ test.describe('past the last buoys @dashboard', () => {
       expect([...lostNow, ...back].filter(({ ui, harbor }) => ui || !harbor)).toEqual([]);
       expect(lostNow.some(({ covered }) => covered)).toBe(true);
       expect(new Set(back.map(({ focus }) => focus))).toEqual(new Set(['BODY']));
+      expect(stays).toEqual([]);
 
       await expect(message(page)).toHaveText('The lighthouse found you. Reconnected to sohan-cluster');
       await expect(title).toBeVisible();

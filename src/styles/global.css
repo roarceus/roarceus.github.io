@@ -439,3 +439,22 @@
 :root[data-connection='lost'] [data-scene3d] canvas {
   pointer-events: none;
 }
+/*
+ * Then it fades in: all that stands beside the harbor, up from the canvas, and the message about who found the ship.
+ * What has no box can't fade, so what's in it does.
+ */
+:root[data-connection='back'] body:has(canvas) > :not(:has(canvas)),
+:root[data-connection='back'] body :has(canvas) > :not(:has(canvas), canvas, [data-signal]),
+:root[data-connection='back']
+  body
+  :has(canvas)
+  > :is(.contents, astro-island):not(:has(canvas), [data-signal])
+  > *,
+:root[data-connection='back'] [data-signal-note] {
+  animation: page-back calc(var(--duration-slow) * 3) var(--ease-standard) backwards;
+}
+@keyframes page-back {
+  from {
+    opacity: 0;
+  }
+}

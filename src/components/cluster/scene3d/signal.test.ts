@@ -110,7 +110,8 @@ function setup({ whale = true } = {}) {
     expect(scene.fog).toMatchObject({ near: 120, far: 300 });
     expect((scene.fog as Fog).color.equals(new Color('#112233'))).toBe(true);
     expect([sun.position.y, sun.material.opacity, glow.material.opacity]).toEqual([1, 0.6, 0.5]);
-    expect(document.documentElement.dataset.connection).toBeUndefined();
+    // It may still fade in.
+    expect(document.documentElement.dataset.connection).not.toBe('lost');
     expect(storm.value).toBe(0);
     expect(lamps.every(({ visible }) => visible)).toBe(true);
     expect(signal.locked()).toBe(false);
@@ -293,8 +294,19 @@ describe('leaving midway', () => {
     // What a browser does with what hides.
     field.blur();
     signal.skip();
-    expect(page.connection).toBeUndefined();
+    // It fades in, and can be used at once.
+    expect(page.connection).toBe('back');
     expect(document.activeElement).toBe(field);
+    vi.advanceTimersByTime(1000);
+    expect(page.connection).toBeUndefined();
+  });
+
+  it('shows the page at once with motion off', () => {
+    const { signal, into, state } = setup();
+    into('lost');
+    state.reduced = true;
+    signal.skip();
+    expect(document.documentElement.dataset.connection).toBeUndefined();
   });
 
   it('takes one long frame, as after a hidden tab, for half a second', () => {

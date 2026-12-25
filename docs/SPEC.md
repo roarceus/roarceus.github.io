@@ -398,7 +398,7 @@ view in the panel, and a real command.
   sets and fog and flickering lights come in. Heading home stops it and brings the sun and the connection back. At zero the whole page goes black behind
   kubectl's own error (`Unable to connect to the server: net/http: TLS handshake timeout`), and then either the lighthouse's
   beam finds the ship (four times in five) or a whale carries it on its back, into the bay's mouth. Nothing steers the ship until it's back.
-  From the black until then only the harbor is on the page: the header, the cards, and the buttons come back with the ship,
+  From the black until then only the harbor is on the page: the header, the cards, and the buttons fade in once the ship is back,
   and what had the focus has it again. Esc skips to that. Nothing flashes more than three times a second.
   With reduced or paused motion there are only the messages and a cut. Its code loads with the helm.
 - **The bottle (#341):** holds a short message from me (`src/content/bottle.yaml`) on a sheet of paper, with a button to the contact
