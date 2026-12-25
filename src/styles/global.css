@@ -194,7 +194,7 @@
     outline-offset: 2px;
   }
 
-  /* The plain view's section links scroll there instead of jumping (#355). JumpChips turns it on once the page has loaded. */
+  /* The plain view's section links scroll there instead of jumping (#355). JumpChips turns it on for that scroll alone. */
   @media (prefers-reduced-motion: no-preference) {
     html[data-scroll='smooth'] {
       scroll-behavior: smooth;

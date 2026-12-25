@@ -1120,8 +1120,8 @@ icon with an orange outline. Added on the same day: an `About` link and smooth s
 - The cards are JPEGs of about 100 KB: as PNGs with the harbor they were over our 200 KB. A title over 40 characters has smaller
   type, so none is cut and the text keeps 24px from my name and the address.
 - `About` is the first section link and is marked at the top of the page. A click scrolls there; a link from another page lands at
-  once, since smooth scrolling starts only after the page has loaded. With reduced motion nothing scrolls smoothly.
-- The plain view's scripts are 15 bytes under their budget (3,893 of 3,908).
+  once, since only a click's own scroll is smooth. With reduced motion nothing scrolls smoothly.
+- A link that was only just focused still gets to its section: only a click's own scroll is smooth, or Chromium drops the jump.
 
 ### Task 12a: The booth in the phone's view of personal (#354)
 

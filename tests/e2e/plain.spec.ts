@@ -416,7 +416,6 @@ test.describe('plain view, section links', () => {
     await page.getByRole('banner').getByRole('link', { name: 'Contact', exact: true }).click();
     await expect(page).toHaveURL(/plain\/#contact$/);
     await expect(page.getByRole('heading', { level: 2, name: 'Contact', exact: true })).toBeInViewport();
-    await expect(page.locator('html')).toHaveAttribute('data-scroll', 'smooth');
     // The top, the section, and perhaps a correction once the fonts are in.
     const places = await page.evaluate(() => (window as unknown as { places: Set<number> }).places.size);
     expect(places).toBeLessThanOrEqual(3);
@@ -451,11 +450,39 @@ test.describe('plain view, section links', () => {
   test('scrolls to a section, with the mark on it all the way', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('./plain/');
-    await expect(page.locator('html')).toHaveAttribute('data-scroll', 'smooth');
     const { stops, marks } = await stopsTo(page, 'Education');
     expect(stops).toBeGreaterThan(3);
     expect(marks).toEqual(['Education']);
     await expect(page.getByRole('heading', { level: 2, name: 'Education', exact: true })).toBeInViewport();
+  });
+
+  // Chromium drops a jump that starts while the page still scrolls smoothly to the focused link (#355), so Enter soon after
+  // Tab stopped short of the section. Nothing reads the page right after the click: `scrollY` alone made the jump count, which hid the bug.
+  test('gets to the section when the link was only just focused', async ({ page }) => {
+    test.skip(!test.info().project.name.endsWith('-1280'), 'sets its own size, so once per engine');
+    // A narrow window: the links are a row under the introduction there, out of view at the top.
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('./plain/');
+    await page.waitForLoadState('networkidle');
+    const top = await page.evaluate(async () => {
+      const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+      const link = document.querySelector<HTMLAnchorElement>('[data-section-link="skills"]');
+      link?.focus();
+      await wait(150);
+      link?.click();
+      let last: number;
+      do {
+        await wait(1000);
+        last = window.scrollY;
+        await wait(200);
+      } while (window.scrollY !== last);
+      return document.querySelector('#skills')?.getBoundingClientRect().top;
+    });
+    // Under the sticky row on phones, near the top beside the sidebar.
+    expect(top).toBeGreaterThanOrEqual(0);
+    expect(top).toBeLessThan(100);
+    await expect(links(page).locator('[aria-current="location"]')).toHaveText('Skills');
   });
 
   test('jumps at once with reduced motion', async ({ page }) => {

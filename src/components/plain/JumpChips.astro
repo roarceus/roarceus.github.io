@@ -60,10 +60,14 @@ import { plainSections } from '@/config/sections';
   }
 
   // While a clicked link scrolls the page, the mark stays on it instead of running through the sections on the way. It's let
-  // go when the scroll ends, or, in browsers that don't say so, when the visitor scrolls on.
+  // go when the scroll ends, or, in browsers that don't say so, when the visitor scrolls on. Only that scroll is smooth
+  // (global.css): a link from another page lands at once, and so does Tab on a link out of view. Chromium drops a jump
+  // that starts while the page still scrolls smoothly to the focus, so Enter right after Tab stopped short.
+  const { dataset } = document.documentElement;
   let held = false;
   const letGo = () => {
     held = false;
+    delete dataset.scroll;
   };
   for (const event of ['scrollend', 'wheel', 'touchstart', 'pointerdown', 'keydown'])
     document.addEventListener(event, letGo, { passive: true });
@@ -105,20 +109,10 @@ import { plainSections } from '@/config/sections';
   );
   for (const section of sections) observer.observe(section);
 
-  // Smooth scrolling (global.css) starts after the page's own jump to the section in its address, or a link from another
-  // page would run through all of this one first.
-  const smooth = () =>
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        document.documentElement.dataset.scroll = 'smooth';
-      }),
-    );
-  if (document.readyState === 'complete') smooth();
-  else window.addEventListener('load', smooth, { once: true });
-
   for (const [id, link] of links) {
     link.addEventListener('click', () => {
       held = true;
+      dataset.scroll = 'smooth';
       markCurrent(id);
     });
   }
