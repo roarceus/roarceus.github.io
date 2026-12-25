@@ -190,7 +190,7 @@ const FOCUS_OBJECT = 39;
  * island is smaller, and closer up every part of it is big enough to tap (#309).
  */
 const FOCUS_UPRIGHT = { island: 62, lighthouse: 48 };
-export const focusDistance = (kind: string, arrangement: Arrangement): number =>
+const focusDistance = (kind: string, arrangement: Arrangement): number =>
   arrangement === 'upright'
     ? FOCUS_UPRIGHT[AT_LIGHTHOUSE.includes(kind) ? 'lighthouse' : 'island']
     : (FOCUS[kind] ?? FOCUS_OBJECT);
