@@ -3,6 +3,8 @@ import { useCallback, type Ref } from 'react';
 import { focusRing } from '@/components/ui/recipes';
 import { BOTTLE } from '@/lib/state/bottle';
 
+import { letGo } from './scene-button';
+
 interface Props {
   /** The island, or `BOTTLE`. */
   dock: string;
@@ -40,7 +42,10 @@ export function DockPrompt({ dock, onDock, onGone, ref, className = '' }: Props)
           type="button"
           aria-keyshortcuts="E"
           data-cursor="anchor"
-          onClick={onDock}
+          onClick={(event) => {
+            letGo(event);
+            onDock();
+          }}
           className={`group pointer-events-auto flex min-h-11 items-center gap-2 rounded-full border-2 border-accent bg-bg/90 py-1 pr-4 pl-1.5 font-sans text-sm font-semibold whitespace-nowrap text-text hover:bg-accent-fill ${focusRing}`}
         >
           <span

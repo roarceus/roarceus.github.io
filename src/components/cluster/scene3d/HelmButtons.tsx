@@ -1,7 +1,7 @@
 import { BOTTLE } from '@/lib/state/bottle';
 
 import { BoostButton } from './BoostButton';
-import { SCENE_BUTTON } from './scene-button';
+import { letGo, SCENE_BUTTON } from './scene-button';
 
 import type { Spot } from './helm';
 import type { ReactNode, Ref } from 'react';
@@ -65,7 +65,8 @@ export function HelmButtons({
             type="button"
             data-cursor={steering ? 'anchor' : 'cap'}
             aria-disabled={locked || undefined}
-            onClick={() => {
+            onClick={(event) => {
+              letGo(event);
               if (!locked) onHelm();
             }}
             className={`relative ${SCENE_BUTTON} aria-disabled:text-text-muted`}

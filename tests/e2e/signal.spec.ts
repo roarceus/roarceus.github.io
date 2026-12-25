@@ -418,6 +418,8 @@ test.describe('the message in the bottle @dashboard', () => {
     test(`is read beside it at the helm, by button, key, and click (${name})`, async ({ page }) => {
       await load(page, viewport);
       await takeHelm(page);
+      await page.keyboard.press('Shift');
+      await expect(page.locator(':focus-visible')).toHaveCount(0);
       await page.evaluate(() => {
         const near = window.__scene3d?.bay?.()?.finds.bottle.near;
         if (near) window.__scene3d?.signal?.()?.put([...near]);

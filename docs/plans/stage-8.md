@@ -1012,7 +1012,7 @@ tests; modify `scene3d/bay.ts`, `build.ts`, `__scene3d`, budgets, SPEC.
 - Water showed behind the sun, since the sea went on to 900 and the sun stood at 535. The sea ends at 560 now, with the sun at its edge.
 - The helm's camera stayed 62 behind the ship, but 35 after the whale's ride. I liked that better, so it's 35 everywhere (`HELM_AWAY`).
 - Closing the bottle's message put the focus on my name, and the next key to steer drew a ring around it. After a mouse, or where nothing had
-  the focus, it goes nowhere now; the keyboard still gets it back.
+  the focus, it goes nowhere now; the keyboard still gets it back. The helm's buttons let go of a mouse's focus for the same reason.
 - The sky followed the ship by the sea's cells, so the sun slid and jumped back while sailing. It follows smoothly now.
 - `Write back` sent the ship home, since the contact form counts as a selection. By hand the ship and the helm stay.
 - Limits, agreed first: scene 191,400 bytes (measured 191,096) and helm 12,000 (11,825). The signal's chunk measured 4,831 and the

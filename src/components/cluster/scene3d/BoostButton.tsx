@@ -1,5 +1,7 @@
 import { focusRing } from '@/components/ui/recipes';
 
+import { letGo } from './scene-button';
+
 import type { Spot } from './helm';
 import type { KeyboardEvent } from 'react';
 
@@ -47,6 +49,7 @@ export function BoostButton({ boosting, onBoost, onLook }: Props) {
       onKeyDown={onKey(true)}
       onKeyUp={onKey(false)}
       onBlur={end}
+      onClick={letGo}
       onContextMenu={(event) => {
         event.preventDefault();
       }}

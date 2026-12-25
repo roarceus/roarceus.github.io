@@ -77,7 +77,7 @@ import {
   startPicking,
   targetBox,
 } from './pick';
-import { SCENE_BUTTON } from './scene-button';
+import { letGo, SCENE_BUTTON } from './scene-button';
 import { sceneScreen, watchScreen } from './screen';
 
 import type { BayScene } from './bay';
@@ -1810,7 +1810,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
               <button
                 type="button"
                 data-cursor={paused ? 'steam' : 'anchor'}
-                onClick={() => {
+                onClick={(event) => {
+                  letGo(event);
                   $motionPaused.set(!paused);
                 }}
                 className={`relative ${SCENE_BUTTON}`}

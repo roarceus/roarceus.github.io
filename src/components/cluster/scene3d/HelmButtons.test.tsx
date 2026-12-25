@@ -34,6 +34,17 @@ describe('HelmButtons', () => {
     expect(screen.queryByRole('button', { name: 'Take the helm' })).toBeNull();
   });
 
+  it('lets go of the focus after a mouse, so no key to steer draws a ring', () => {
+    const { onHelm } = setup({ steering: true });
+    for (const name of ['Boost', 'Leave the helm']) {
+      const button = screen.getByRole('button', { name });
+      button.focus();
+      fireEvent.click(button, { detail: 1 });
+      expect(document.activeElement).toBe(document.body);
+    }
+    expect(onHelm).toHaveBeenCalledOnce();
+  });
+
   it('has a boost only at the helm', () => {
     const { update } = setup();
     expect(screen.queryByRole('button', { name: 'Boost' })).toBeNull();
