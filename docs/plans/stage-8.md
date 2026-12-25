@@ -1092,6 +1092,7 @@ tests.
 - The ship lies under a past island's name on wide screens, where the neighbor's barge comes up on its inner side.
 - At 1024x700 and less with the details open, the four upper names didn't fit in a row: the past ones move a line down and inward.
 - Past islands' pods fade by their fill only. On the lighter ground their outline is what gives them 3:1.
+- Flags past the usual spots (four certificates, five awards on an island) fly around the island's edge, and the build fails if that's full.
 - Barges are no longer in anything's link: axe found words on screen (`unscheduled`) that the island's name didn't have.
 
 ### Task 12: Plain view, share cards, and icon (#314)

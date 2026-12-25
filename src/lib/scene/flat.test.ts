@@ -232,6 +232,34 @@ describe('flatHarbor', () => {
       ).toBeGreaterThan(24);
   });
 
+  it.each(BOTH)('finds more flags spots of their own, clear of everything there (%s)', (arrangement) => {
+    const flat = harbor(arrangement, undefined, {
+      certifications: Array.from({ length: 7 }, (_, i) => ({ id: `c${String(i)}`, status: 'issued' })),
+      achievements: ['college', 'new-job'].flatMap((on) =>
+        Array.from({ length: 7 }, (_, i) => award(`${on}-${String(i)}`, on)),
+      ),
+    });
+    expect(flat.flags).toHaveLength(21);
+    const targets = [
+      ...flat.flags.map(({ key, at }) => ({ key, box: around(at, TARGET.small) })),
+      ...flat.parts.map(({ name, at }) => ({ key: name, box: around(at, TARGET.small) })),
+      ...flat.islands.flatMap(({ name, slots }) =>
+        slots
+          .slice(0, 7)
+          .map((at, i) => ({ key: `${name} ${String(i)}`, box: around(at, TARGET.width, TARGET.height) })),
+      ),
+    ];
+    const met = targets.flatMap((a, i) =>
+      targets.slice(i + 1).flatMap((b) => (cross(a.box, b.box) ? [`${a.key} and ${b.key}`] : [])),
+    );
+    expect(met).toEqual([]);
+  });
+
+  it('says so when there is no room for one more flag', () => {
+    const certifications = Array.from({ length: 60 }, (_, i) => ({ id: `c${String(i)}`, status: 'issued' }));
+    expect(() => harbor('wide', undefined, { certifications })).toThrow(/no room/);
+  });
+
   it.each(BOTH)(
     'flies every flag inside its island, one in progress at half the pole (%s)',
     (arrangement) => {

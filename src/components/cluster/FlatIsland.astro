@@ -123,7 +123,7 @@ const [wide, high] = [(FLAT_POD.width + 0.4) * size, (FLAT_POD.height + 0.4) * s
     stroke-width: 0.8;
   }
   /* On a phone the front row's barges lie under the map's view, so it's drawn a little smaller while one is up. */
-  :global([data-cluster-map='upright']:has(.low[data-open])) {
+  :global([data-cluster-map='upright']:not([data-inside]):has(.low[data-open])) {
     scale: 0.92;
     transform-origin: top;
   }

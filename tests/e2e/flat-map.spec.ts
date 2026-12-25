@@ -214,6 +214,45 @@ test.describe('the flat harbor @dashboard', () => {
     await expect(page.locator(`${shown} [data-object="node:mumbai"] .count`)).toHaveText('cordoned');
   });
 
+  test('gives each waiting replica its whole place on the barge to click', async ({ page }) => {
+    await open(page, { width: 1280, height: 800 });
+    // Every northeastern project scaled to 4: 12 fit, and 8 wait.
+    await page.waitForFunction(() => window.__game !== undefined);
+    await page.evaluate(() => {
+      const queue = ['huskyhub', 'neu-grade-calculator'].flatMap((slug) =>
+        [2, 3, 4].map((n) => `${slug}-r${String(n)}`),
+      );
+      window.__game?.set({
+        replicas: { asktrace: 4, safehaven: 4, 'aws-iaas': 4, huskyhub: 4, 'neu-grade-calculator': 4 },
+        waiting: [...queue, 'aws-iaas-r3', 'aws-iaas-r4'],
+      });
+    });
+    const waiting = page.locator(`${shown} [data-phase="pending"]`);
+    await expect(waiting).toHaveCount(8);
+    const gaps = () =>
+      waiting.evaluateAll((all) => {
+        const boxes = all.map((el) => el.querySelector('.shape')?.getBoundingClientRect() ?? new DOMRect());
+        const [one, beside, under] = [boxes[0], boxes[1], boxes[2]];
+        if (!one || !beside || !under) return ['none'];
+        const across = [(one.right + beside.left) / 2 - 1, one.y + one.height / 2] as const;
+        const down = [one.x + one.width / 2, (one.bottom + under.top) / 2 - 1] as const;
+        return [across, down].map(
+          ([x, y]) => document.elementFromPoint(x, y)?.closest<SVGElement>('a')?.dataset.phase ?? 'nothing',
+        );
+      });
+    await expect.poll(gaps).toEqual(['pending', 'pending']);
+  });
+
+  test("keeps a pod's room its own size while replicas wait on a phone", async ({ page }) => {
+    await open(page, { width: 375, height: 812 });
+    await page.getByRole('link', { name: 'Step inside a pod', exact: true }).press('Enter');
+    const map = page.locator(shown);
+    await expect(map.locator('.room')).toBeVisible();
+    // Open a front island's barge as map-sync does.
+    await map.evaluate((el) => el.querySelector('.barge.low')?.setAttribute('data-open', ''));
+    expect(await map.evaluate((el) => getComputedStyle(el).scale)).toBe('none');
+  });
+
   test('shows the same harbor on paper', async ({ page }) => {
     await open(page, { width: 1280, height: 800 });
     await page.emulateMedia({ media: 'print' });

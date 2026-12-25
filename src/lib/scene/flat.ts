@@ -152,6 +152,34 @@ const AWARDS = [
   [4.5, -8.75],
 ] as const;
 const LAST_AWARD = [8.9, 4.7] as const;
+type Offset = readonly [number, number];
+const apart = ([x, y]: Offset, [ox, oy]: Offset) =>
+  Math.abs(x - ox) >= TARGET.width || Math.abs(y - oy) >= TARGET.width;
+
+/**
+ * Spots for `count` flags on one island: the usual ones, then what's free around its edge, from the top, never over
+ * its name.
+ */
+function flagSpots(
+  count: number,
+  usual: readonly Offset[],
+  standing: readonly Offset[],
+  edge: number,
+): Offset[] {
+  const rim = [edge, edge + 1, edge + 2].flatMap((radius) =>
+    Array.from({ length: 48 }, (_, i): Offset => {
+      const angle = (Math.ceil(i / 2) * (i % 2 === 0 ? 1 : -1) * Math.PI) / 24;
+      return [Math.sin(angle) * radius, -Math.cos(angle) * radius];
+    }).filter(([, y]) => y < edge * 0.7),
+  );
+  const found = usual.slice(0, count);
+  while (found.length < count) {
+    const next = rim.find((spot) => [...usual, ...standing, ...found].every((other) => apart(spot, other)));
+    if (!next) throw new Error(`The 2D map has no room for ${String(count)} flags on one island (flat.ts)`);
+    found.push(next);
+  }
+  return found;
+}
 
 const point = (x: number, y: number): Point => ({ x: r2(x), y: r2(y) });
 
@@ -256,17 +284,21 @@ export function flatHarbor(snapshot: ClusterSnapshot, arrangement: Arrangement):
     };
   });
 
-  const flown = new Map<string, number>();
-  const awards = snapshot.achievements.flatMap(({ id, node }) => {
-    const home = islands.find(({ name }) => name === node);
-    if (!home) return [];
-    const index = flown.get(home.name) ?? 0;
-    flown.set(home.name, index + 1);
-    const [x, y] = AWARDS[index] ?? LAST_AWARD;
+  const awards = islands.flatMap((island, i) => {
+    const { at, slots } = island;
+    const ground = Math.max(GROUND_PLACES, snapshot.nodes[i]?.pods.length ?? 0);
+    const won = snapshot.achievements.filter(({ node }) => node === island.name);
     // The hut has the lower corner on the lighthouse's side.
-    const flip = index >= AWARDS.length && home.at.x < lighthouse.x ? -1 : 1;
-    return [{ key: `achievement:${id}`, at: point(home.at.x + flip * x, home.at.y + y), half: false }];
+    const usual = [...AWARDS, [at.x < lighthouse.x ? -LAST_AWARD[0] : LAST_AWARD[0], LAST_AWARD[1]] as const];
+    const standing = [island.hut, ...slots.slice(0, ground)].map(({ x, y }): Offset => [x - at.x, y - at.y]);
+    return flagSpots(won.length, usual, standing, RINGS.grass).map(([x, y], n) => ({
+      key: `achievement:${won[n]?.id ?? ''}`,
+      at: point(at.x + x, at.y + y),
+      half: false,
+    }));
   });
+  const parts = Object.values(PARTS);
+  const certificates = flagSpots(snapshot.certifications.length, CERTIFICATES, parts, LIGHTHOUSE_RINGS.rock);
 
   const lowest = Math.max(lighthouse.y, ...islands.map(({ at }) => at.y));
   const raft =
@@ -294,14 +326,11 @@ export function flatHarbor(snapshot: ClusterSnapshot, arrangement: Arrangement):
       return part ? [{ name: part.name, at: point(lighthouse.x + x, lighthouse.y + y) }] : [];
     }),
     flags: [
-      ...snapshot.certifications.map(({ id, status }, i) => {
-        const [x, y] = CERTIFICATES[i % CERTIFICATES.length] ?? CERTIFICATES[0];
-        return {
-          key: `certificate:${id}`,
-          at: point(lighthouse.x + x, lighthouse.y + y),
-          half: status !== 'issued',
-        };
-      }),
+      ...certificates.map(([x, y], i) => ({
+        key: `certificate:${snapshot.certifications[i]?.id ?? ''}`,
+        at: point(lighthouse.x + x, lighthouse.y + y),
+        half: snapshot.certifications[i]?.status !== 'issued',
+      })),
       ...awards,
     ],
     ship: plan.ship,

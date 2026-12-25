@@ -587,13 +587,17 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
       scale 600ms var(--ease-out),
       translate 600ms var(--ease-out);
   }
-  /* One on another, or on a barge, takes clicks where it's drawn, so the one under it keeps the rest of its own. */
-  .pod:is([data-top], [data-phase='pending']) .hit {
+  /* One on another takes clicks where it's drawn, so the one under it keeps the rest of its own. */
+  .pod[data-top] .hit {
     display: none;
   }
-  /* Rounder corners would leave gaps in the dashes where a click goes through. */
+  /* One on a barge has less room than on an island: its target is its own place there (`CELL` in `flat.ts`). */
+  .pod[data-phase='pending'] .hit {
+    transform: scale(0.82, 0.655);
+    transform-box: fill-box;
+    transform-origin: center;
+  }
   .pod[data-phase='pending'] .shape {
-    rx: 0.2px;
     scale: calc(var(--size, 1) * 0.9);
   }
   .pod[data-phase='running'] .shape {
