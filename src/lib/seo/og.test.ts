@@ -5,13 +5,13 @@ import { describe, expect, it } from 'vitest';
 import { TEMPLATE_VERSION, isDraftSource, ogCardPath, ogManifestKey, ogSourceHash } from './og';
 
 describe('ogCardPath', () => {
-  it('puts the home card at og/home.png', () => {
-    expect(ogCardPath('home')).toBe('og/home.png');
+  it('puts the home card at og/home.jpg', () => {
+    expect(ogCardPath('home')).toBe('og/home.jpg');
   });
 
   it.each([
-    ['projects', 'asktrace', 'og/projects/asktrace.png'],
-    ['updates', 'launched-asktrace', 'og/updates/launched-asktrace.png'],
+    ['projects', 'asktrace', 'og/projects/asktrace.jpg'],
+    ['updates', 'launched-asktrace', 'og/updates/launched-asktrace.jpg'],
   ] as const)('puts a %s card under its kind: %s', (kind, slug, expected) => {
     expect(ogCardPath(kind, slug)).toBe(expected);
   });
@@ -55,8 +55,8 @@ describe('ogSourceHash', () => {
     expect(ogSourceHash('a\r\nb\r\n')).toBe(ogSourceHash('a\nb\n'));
   });
 
-  it('is at template version 2 (the cards print sohanpatil.dev)', () => {
-    expect(TEMPLATE_VERSION).toBe(2);
+  it('is at template version 3 (the harbor)', () => {
+    expect(TEMPLATE_VERSION).toBe(3);
   });
 });
 

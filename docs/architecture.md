@@ -27,6 +27,8 @@ flowchart LR
   src -->|astro build| dist["dist/<br/>static HTML, CSS, JS chunks, fonts"]
   src -->|pnpm og: fixtures-only card pages,<br/>screenshot with Playwright| og["public/og/<br/>share cards, committed"]
   og -->|copied as-is| dist
+  src -->|pnpm harbor: the 3D scene,<br/>screenshot on a GPU| harbor["src/assets/harbor.webp<br/>the harbor picture, committed"]
+  harbor -->|plain view, share cards| src
 ```
 
 ## How the home page loads

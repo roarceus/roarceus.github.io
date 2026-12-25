@@ -1102,12 +1102,16 @@ tests.
 `src/components/plain/HarborPicture.astro`; modify `src/pages/plain/index.astro`, the share card template, `public/og/`,
 `public/favicon.svg`, `SiteMark.astro`, the README picture, SPEC §3 (the `assets` folder) and §5.
 
-- [ ] **Step 1: the script** opens the fixtures build on a GPU, hides the cards and names, and saves the harbor at
+**Design (approved 2026-12-25, from mocks over the real pages):** the picture framed and as wide as the page's column (edge to edge on
+phones); cards with the harbor behind all of it, in place of a strip, with narrower text so that nothing runs into the island; the
+icon with an orange outline. Added on the same day: an `About` link and smooth scrolling on the plain view (#355).
+
+- [x] **Step 1: the script** opens the fixtures build on a GPU, hides the cards and names, and saves the harbor at
       2400x900. The file is committed. Running it again gives the same picture.
-- [ ] **Step 2: the plain view** shows it on top through `astro:assets` with width and height, sizes for 320 to 2560,
+- [x] **Step 2: the plain view** shows it on top through `astro:assets` with width and height, sizes for 320 to 2560,
       at most 60 KB on a phone and 160 KB on a desk, `alt="The cluster drawn as a harbor at dusk"`, and not in print.
       Failing e2e first: the picture has a size before it loads, `/plain/` still runs no scene code.
-- [ ] **Step 3: share cards and icon:** orange hexagon, the harbor in place of the hex strip. `pnpm og`.
+- [x] **Step 3: share cards and icon:** orange hexagon, the harbor in place of the hex strip. `pnpm og`.
 - [ ] **Step 4:** Lighthouse on `/plain/` at 90 or more on mobile, `pnpm check`, commit, open the PR.
 
 ### Task 12a: The booth in the phone's view of personal (#354)

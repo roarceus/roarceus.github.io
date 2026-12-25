@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto';
 
 /** Bump when the card template changes, so every card counts as stale until `pnpm og` runs again. */
-export const TEMPLATE_VERSION = 2;
+export const TEMPLATE_VERSION = 3;
 
 export type OgKind = 'home' | 'projects' | 'updates';
 
@@ -27,7 +27,7 @@ export function ogManifestKey(kind: OgKind, slug?: string): string {
 
 /** The card's path under public/, without a leading slash so it can go through `url()`. */
 export function ogCardPath(kind: OgKind, slug?: string): string {
-  return `og/${ogManifestKey(kind, slug)}.png`;
+  return `og/${ogManifestKey(kind, slug)}.jpg`;
 }
 
 /** sha256 hex of the source file text (line endings as LF) plus TEMPLATE_VERSION. */

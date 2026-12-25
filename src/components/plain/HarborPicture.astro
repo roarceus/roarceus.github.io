@@ -1,0 +1,22 @@
+---
+// One still picture of the harbor on top of the plain view (Stage 8, Task 12, #314): no 3D here. `pnpm harbor` makes
+// the file. Its box has its shape before the picture loads, so nothing below moves. Phones show the middle of it, edge
+// to edge; from 640px all of it, as wide as the page's column.
+import { Image } from 'astro:assets';
+
+import harbor from '@/assets/harbor.webp';
+---
+
+<div class="mx-auto max-w-6xl sm:px-8 sm:pt-6 print:hidden">
+  <!-- On a phone the box is 16:9 of an 8:3 picture, so what's drawn is one and a half times as wide as the screen. -->
+  <Image
+    src={harbor}
+    alt="The cluster drawn as a harbor at dusk"
+    widths={[480, 720, 960, 1200, 1632, 2000, 2400]}
+    sizes="(min-width: 72rem) 68rem, (min-width: 40rem) calc(100vw - 4rem), 150vw"
+    quality={70}
+    loading="eager"
+    fetchpriority="high"
+    class="block aspect-video h-auto w-full bg-surface-1 object-cover object-[52%_50%] sm:aspect-[8/3] sm:rounded-xl sm:border sm:border-border"
+  />
+</div>

@@ -2,8 +2,10 @@
 // Share card template (Stage 5 design §5): one 1200x630 card per page, which `pnpm og` screenshots
 // with Chromium. Fixtures build only (ADR 0004), so it never ships in previews or releases. No script:
 // the generator waits for `document.fonts.ready` itself.
-import '@/styles/global.css';
+import { Image } from 'astro:assets';
 
+import '@/styles/global.css';
+import harbor from '@/assets/harbor.webp';
 import SiteMark from '@/components/layout/SiteMark.astro';
 import type { Status } from '@/components/ui/recipes';
 import StatusPill from '@/components/ui/StatusPill.astro';
@@ -54,25 +56,6 @@ export const getStaticPaths = (async () => {
 
 const { kind, eyebrow, status, title, summary } = Astro.props;
 const host = new URL(site.url).host;
-
-// The hex strip: two offset columns of pointy-top hexes like the 2D map's, bleeding off the right
-// edge. Gaps keep it airy; one hex stands for this page (a pod for projects, gold otherwise).
-const R = 54;
-const W = Math.sqrt(3) * R;
-const hexPoints = (cx: number, cy: number, r: number) =>
-  Array.from({ length: 6 }, (_, i) => {
-    const angle = (Math.PI / 3) * i - Math.PI / 2;
-    return `${(cx + r * Math.cos(angle)).toFixed(1)},${(cy + r * Math.sin(angle)).toFixed(1)}`;
-  }).join(' ');
-const hexes = Array.from({ length: 9 }, (_, row) => row).flatMap((row) =>
-  [0, 1]
-    .filter((col) => (row + col * 2) % 3 !== 0)
-    .map((col) => ({
-      key: `${String(row)}-${String(col)}`,
-      points: hexPoints(120 + col * W + (row % 2) * (W / 2), -24 + row * 1.5 * R, R - 5),
-      lit: row === 4 && col === 0,
-    })),
-);
 ---
 
 <!doctype html>
@@ -90,30 +73,27 @@ const hexes = Array.from({ length: 9 }, (_, row) => row).flatMap((row) =>
       data-kind={kind}
       class="relative h-[630px] w-[1200px] overflow-hidden bg-bg font-sans text-text"
     >
-      <div aria-hidden="true" class="absolute inset-4 border border-surface-2"></div>
-      <svg aria-hidden="true" viewBox="0 0 300 630" class="absolute top-0 right-0 h-[630px] w-[300px]">
-        {hexes.map((hex) => (
-          <polygon
-            points={hex.points}
-            stroke-width="3"
-            stroke-linejoin="round"
-            class:list={
-              !hex.lit
-                ? 'fill-(--scene-platform) stroke-(--scene-platform-edge)'
-                : kind === 'projects'
-                  ? 'fill-(--scene-component) stroke-(--scene-edge-selected)'
-                  : 'fill-(--scene-gold) stroke-(--scene-cordoned-edge)'
-            }
-          />
-        ))}
-      </svg>
-      <div class="absolute top-16 bottom-16 left-16 flex w-[760px] flex-col justify-between">
+      <!-- The harbor fills the card, with the lighthouse on the right. A shade keeps the text on the dark side (SPEC §5). -->
+      <Image
+        src={harbor}
+        alt=""
+        width={2400}
+        quality={90}
+        loading="eager"
+        data-testid="og-picture"
+        class="absolute top-[-60px] left-[-160px] h-[777px] w-[2072px] max-w-none"
+      />
+      <div
+        aria-hidden="true"
+        class="absolute inset-0 bg-linear-to-r from-bg/95 via-bg/90 via-52% to-transparent to-82%"
+      ></div>
+      <div class="absolute top-16 bottom-16 left-16 flex w-[560px] flex-col justify-between">
         <div class="flex items-center gap-4">
           <SiteMark class="size-14" />
           <span class="font-mono text-[24px] font-semibold">{site.name}</span>
         </div>
         <div class="flex flex-col gap-6">
-          <div class="flex items-center gap-4 font-mono text-[24px] text-text-muted">
+          <div class="flex items-center gap-4 font-mono text-[24px] whitespace-nowrap text-text-muted">
             <span>{eyebrow}</span>
             {status !== undefined && (
               <span class="[zoom:1.75]">
@@ -123,11 +103,11 @@ const hexes = Array.from({ length: 9 }, (_, row) => row).flatMap((row) =>
           </div>
           <h1
             data-testid="og-title"
-            class="m-0 line-clamp-3 text-[64px] leading-[1.1] font-semibold tracking-tight text-balance"
+            class="m-0 line-clamp-3 text-[60px] leading-[1.1] font-semibold tracking-tight text-balance"
           >
             {title}
           </h1>
-          <p data-testid="og-summary" class="m-0 line-clamp-2 text-[28px] leading-[1.35] text-text-muted">
+          <p data-testid="og-summary" class="m-0 line-clamp-3 text-[26px] leading-[1.35] text-text-muted">
             {summary}
           </p>
         </div>

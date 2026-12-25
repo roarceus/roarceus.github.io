@@ -61,6 +61,8 @@
   `docs/audits/cross-browser.md`. WebKit logs a CSP error for each Playwright screenshot.
 - Firefox's `getBoundingClientRect` counts an SVG shape's stroke, so a map name's box includes its outline (#306):
   to see what touches, measure `getBBox()` through `getScreenCTM()`.
+- WebKit settles `document.fonts.ready` only once the page has loaded: a test that holds a file back polls
+  `document.fonts.status` (#314).
 - WebKit doesn't focus a button on a mouse click: test focus moves with the keyboard (#205).
 - CI's headless Firefox has no WebGL2: a 3D e2e test skips when `getContext('webgl2')` is null (#219).
   Check WebGL2 before resizing a loading page (CI Firefox hung in `setViewportSize`, #221).

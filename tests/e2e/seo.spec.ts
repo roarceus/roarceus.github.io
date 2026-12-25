@@ -12,11 +12,11 @@ const ORIGIN = 'https://sohanpatil.dev';
 const PAGES = ['', 'plain/', 'updates/', 'projects/asktrace/', 'privacy/', 'contact/thanks/'];
 // Each page's share card (Task 10, #210): projects and updates have their own, the rest use home's.
 const CARDS: Record<string, string> = {
-  '': 'og/home.png',
-  'plain/': 'og/home.png',
-  'updates/': 'og/home.png',
-  'projects/asktrace/': 'og/projects/asktrace.png',
-  'updates/completed-safehaven/': 'og/updates/completed-safehaven.png',
+  '': 'og/home.jpg',
+  'plain/': 'og/home.jpg',
+  'updates/': 'og/home.jpg',
+  'projects/asktrace/': 'og/projects/asktrace.jpg',
+  'updates/completed-safehaven/': 'og/updates/completed-safehaven.jpg',
 };
 // Only reached after sending a message, so it stays out of search (noindex, no canonical).
 const NOINDEX = new Set(['contact/thanks/']);
@@ -53,7 +53,8 @@ test.describe('page metadata', () => {
       expect(await meta(page, 'meta[property="og:title"]')).toBe(title);
       expect(await meta(page, 'meta[property="og:description"]')).toBe(description);
       expect(await meta(page, 'meta[property="og:site_name"]')).toBe('Sohan Patil');
-      expect(await meta(page, 'meta[property="og:image"]')).toBe(`${ORIGIN}/${CARDS[path] ?? 'og/home.png'}`);
+      expect(await meta(page, 'meta[property="og:image"]')).toBe(`${ORIGIN}/${CARDS[path] ?? 'og/home.jpg'}`);
+      expect(await meta(page, 'meta[property="og:image:type"]')).toBe('image/jpeg');
       // Every page title already includes the site name, so the alt is the title.
       expect(await meta(page, 'meta[property="og:image:alt"]')).toBe(title);
       expect(await meta(page, 'meta[name="twitter:image"]')).toBe(
