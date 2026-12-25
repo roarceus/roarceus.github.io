@@ -25,6 +25,7 @@ sections:
     body: >-
       Your badges and how much of the cluster you've explored stay in this browser. Nothing about them
       leaves your device, and `kubectl delete badges --all` clears them.
+      Whether you turned the sound on stays in this browser too.
   - heading: Hosting
     body: GitHub hosts this site and logs visitors' IP addresses for security.
 contact:

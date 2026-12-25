@@ -93,6 +93,10 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
   most of the WebKit flakes of Stages 5 to 8. The fixture now fixes `Date` only (`fixDate`). Install the clock in a
   test that has to stop time, keep its scene small, and call `arrivedBefore` first: a whole arrival drawn that way left
   the page deaf for seconds, so it missed a changed `prefers-reduced-motion` (#312).
+- `steadyTime` stretches a glide: at most 0.1 s of it a frame, so at one frame a second 900 ms took 9 s, past the 5 s that `arrived`
+  waited (PR #349's run on main). Whatever waits for a glide takes `FRAMED`. Blocking each frame for 1 s shows it.
+- After turning motion back on with `emulateMedia`, wait for `Pause motion` to show before anything has to move: WebKit told the
+  page late, and the ship was at its dock at once.
 - Desktop WebKit runs at 1 pixel per CSS pixel (`playwright.config.ts`), as the other desktop projects do: at
   Playwright's own 2, a frame on CI took 200 to 600 ms, against 45 to 60 ms.
 - `ResizeObserver loop completed with undelivered notifications` means a size really jumps: find what jumps. In

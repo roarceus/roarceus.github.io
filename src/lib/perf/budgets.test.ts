@@ -139,6 +139,7 @@ describe('checkBudgets', () => {
     boothCardBytes: 7000,
     signalBytes: 7000,
     bottleBytes: 7000,
+    soundBytes: 7000,
     gameBytes: 880,
     pages: { 'index.html': 1000, 'plain/index.html': 500 },
   };
@@ -158,6 +159,7 @@ describe('checkBudgets', () => {
       boothCardBytes: 7000,
       signalBytes: 7000,
       bottleBytes: 7000,
+      soundBytes: 7000,
       gameBytes: 880,
       pages: { 'index.html': 1000, 'plain/index.html': 0 },
     };
@@ -179,6 +181,7 @@ describe('checkBudgets', () => {
       boothCardBytes: 7001,
       signalBytes: 7001,
       bottleBytes: 7001,
+      soundBytes: 7001,
       gameBytes: 881,
       pages: { 'index.html': 1200, 'plain/index.html': 500 },
     };
@@ -196,6 +199,7 @@ describe('checkBudgets', () => {
       'booth card chunk is 7001 bytes gzipped, over the 7000 budget',
       'signal chunk is 7001 bytes gzipped, over the 7000 budget',
       'bottle chunk is 7001 bytes gzipped, over the 7000 budget',
+      'sound chunk is 7001 bytes gzipped, over the 7000 budget',
       'game chunk is 881 bytes gzipped, over the 880 budget',
       'index.html scripts are 1200 bytes gzipped, over the 1000 budget',
     ]);
@@ -216,6 +220,7 @@ describe('checkBudgets', () => {
       boothCardBytes: 0,
       signalBytes: 0,
       bottleBytes: 0,
+      soundBytes: 0,
       gameBytes: 0,
       pages: { 'index.html': 0, 'plain/index.html': 0 },
     };
@@ -231,6 +236,7 @@ describe('checkBudgets', () => {
       'the booth card chunk was not found in the dashboard build',
       'the signal chunk was not found in the dashboard build',
       'the bottle chunk was not found in the dashboard build',
+      'the sound chunk was not found in the dashboard build',
       'the game chunk was not found in the dashboard build',
     ]);
   });
@@ -250,6 +256,7 @@ describe('checkBudgets', () => {
       boothCardBytes: 1,
       signalBytes: 1,
       bottleBytes: 1,
+      soundBytes: 1,
       gameBytes: 1,
       pages: { 'index.html': 0, 'plain/index.html': 0, 'new.html': 5 },
     };

@@ -165,3 +165,6 @@
   so the view transition gets a quick snapshot. The card sizes arrive after the refit frame, so a glide that
   ran before them waits in `late` and is worked out again from where it began. A slow scene draws fewer
   pixels (`sharpness` in `fps.ts`). A double click uses the browser's click count where it gives one.
+- **Sound (#350):** a new thing that's heard is a rule in `lib/scene/sound.ts` (pure, tested), a value in `readHarbor`'s
+  `Harbor`, and a sound in `sound-harbor.ts`. The sound asks for the harbor itself, so the scene never calls it. The rules
+  import only types from the scene's lazy code: a value would split its chunk. Playwright's WebKit on Windows has no Web Audio, so its tests skip there.

@@ -761,7 +761,7 @@ describe('connectScene cranes (#308)', () => {
   it('lifts a pod out to the pier, in step with the game, and sets the new one down', () => {
     const { game, link, api, crane, run } = harbor();
     game.set(phase('api', 0.05));
-    expect(link.state().lifting).toEqual(['out:api']);
+    expect([link.state().lifting, link.lifts()]).toEqual([['out:api'], ['out:api']]);
     run(700);
     const hook = crane.pose();
     // It hangs on the hook now.
@@ -1219,6 +1219,8 @@ describe('connectScene cranes (#308)', () => {
       ]);
       let last: number[] | undefined;
       let highest = 0;
+      // The sound of this one is longer.
+      expect([link.state().lifting, link.lifts()]).toEqual([['in:api-r2'], ['barge:api-r2']]);
       run(400, () => {
         expect(barge.y()).toBe(0);
       });

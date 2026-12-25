@@ -104,6 +104,8 @@ declare global {
       landmarks?: () => boolean;
       /** My booth once all of it shows (#344): `here` while the visitor is at its counter. */
       booth?: () => 'here' | 'there' | undefined;
+      /** The sound (#350): the audio's own state once it's on, and what's heard now. */
+      sound?: () => { audio: AudioContextState | undefined; playing: string[] };
       /** Whether the visitor steers it (#329). */
       steering?: () => boolean;
       /** Where the ship's bow points (`sail.ts`), and where on the page the pier is that `Dock` stands over. */

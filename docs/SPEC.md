@@ -194,7 +194,7 @@ Mobile is a first-class target, not an afterthought. Build mobile-first and scal
     ([ADR 0014](adr/0014-the-harbor-is-the-design.md)): the details on the right (372px wide, 420px from 1800px),
     and the terminal along the bottom (the prompt, ten buttons, and a 124px output). The buttons show names only,
     with the command as a tooltip; the three that act (`Step inside a pod`, `Break something`, `Self-heal`) are
-    outlined. The legend, `Take the helm`, `Pause motion`, and `Show details` sit just above the terminal. The details and the output
+    outlined. The legend, `Take the helm`, `Pause motion`, the speaker (`Sound`), and `Show details` sit just above the terminal. The details and the output
     start folded, each with a pair of buttons (`Show details` and `Hide`, `Show terminal` and `Hide terminal`).
     A run with a view opens the details; a typed run, a game command, or one that only prints text opens the
     output. `Hide` keeps the selection. The cluster centers in what the open cards leave free. Nothing scrolls,
@@ -285,7 +285,7 @@ stays and the hit area grows invisibly (gap audit §6).
 
 **Motion:** quick for UI (150 to 300ms); the scene's timings are the concept's (inventory §4 to §7).
 With `prefers-reduced-motion`: no arrival, packets, heartbeats, pulses, or glides; every state change lands
-at once. The 3D scene's Pause motion button does the same until the page reloads (WCAG 2.2.2).
+at once. The 3D scene's Pause motion button does the same until the page reloads (WCAG 2.2.2). Sound has its own button (section 7).
 
 **Trademarks:** the Kubernetes name and logo belong to the Linux Foundation / CNCF. Use "Kubernetes" and
 `kubectl` descriptively, but never use the official Kubernetes logo (the helm wheel) or a close copy as the
@@ -404,6 +404,11 @@ view in the panel, and a real command.
 - **The bottle (#341):** holds a short message from me (`src/content/bottle.yaml`) on a sheet of paper, with a button to the contact
   form. It opens by a click or tap on the bottle from anywhere, by `Read` or E beside it at the helm, and from the
   keyboard's list of objects. Esc closes it. The plain view leaves it out, since it says nothing about my work.
+- **Sound (#350):** off until a visitor turns it on with the speaker beside `Pause motion`, which this browser remembers. Then
+  there's the sea and wind, quiet music, the ship's horn and engine, the cranes, the animals, the storm and both rescues, the bottle, and a note for a
+  new badge. All of it is made in code, in a chunk that only turning it on loads. Inside a container it's muffled, and at my
+  booth the music comes from a radio. Nothing is told by sound alone, `Pause motion` doesn't mute it, and a hidden tab is silent. A visitor
+  who left it on hears it after their first click or key, since browsers play nothing before that. Not on the flat map.
 - **The beam (#332):** the lighthouse shines both ways, narrow at the lamp and wider and softer outward, a little down.
   It turns clockwise from above, as lighthouses usually do. It lights the water, islands, containers, and ship as it passes, and stands still with reduced or paused motion.
 - **Cursors (#333, #338):** no browser cursor shows on any page, and each of ours says what the thing under it does. Over the 3D harbor the mouse is a navy arrow with an orange edge, a crane hook over what a click
@@ -842,13 +847,15 @@ instanced meshes, render on demand, a capped pixel ratio, paused when hidden).
 A guided tour ("Take the 60-second tour"), visitor rank (Intern to Cluster Admin), and XP.
 
 ### Stage 11: Incidents → v1.2.0
-A timed incident mini-game (best time stored locally), a hidden namespace (the control plane itself is visible from Stage 4), and optional sound
-effects (off by default).
+A timed incident mini-game (best time stored locally), a hidden namespace (the control plane itself is visible from Stage 4). Its sound
+came earlier, in Stage 8 (#350).
 
 ---
 
 ## Changelog
 
+- **2026-12-25** (Stage 8 Task 10f, #350): visitors can turn on the harbor's sound, which came forward from Stage 11. Changed
+  sections 4, 5, 7, and 11.
 - **2026-12-24** (Stage 8 Task 10c, #341): the ship can leave the bay, where it loses its connection and is brought back, and the
   bottle has a message. Changed section 7's bay.
 - **2026-12-24** (Stage 8 Task 10b, #340): a whale, seals, dolphins, and a fishing boat live in the bay. Added them to

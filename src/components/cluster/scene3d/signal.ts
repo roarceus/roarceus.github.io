@@ -106,6 +106,8 @@ export interface LostSignal {
   skip: () => boolean;
   /** The countdown runs. */
   losing: () => boolean;
+  /** Where it is in all of that, for the sound. */
+  state: () => Readonly<SignalState>;
   dispose: () => void;
   /** For e2e, which has no time to sail: puts the ship somewhere or this far past the buoys, and picks the next ending. */
   test: {
@@ -335,6 +337,7 @@ export function raiseSignal(scene: SignalScene): LostSignal {
     skip,
     locked: () => placed || signal.locked(),
     losing: () => signal.state().phase === 'losing',
+    state: signal.state,
     step: (now) => {
       placed = false;
       const seconds = last === undefined ? 0 : (now - last) / 1000;

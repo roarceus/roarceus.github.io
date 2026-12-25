@@ -74,6 +74,7 @@ frontend-design and ui-ux-pro-max for Tasks 2, 3, 10, and 12.
 | 10e  | #344  | `feat(cluster): add a booth where I hand things out`                    | 10d   |
 | 10b  | #340  | `feat(cluster): add a whale, seals, and dolphins to the bay`            | 10e   |
 | 10c  | #341  | `feat(cluster): lose the connection past the bay and find it again`     | 10b   |
+| 10f  | #350  | `feat(cluster): let visitors turn on the harbor's sound`                | 10c   |
 | 11   | #313  | `feat(cluster): draw the flat map as the harbor`                        | 8     |
 | 12   | #314  | `feat(plain): put the harbor picture on the plain view and share cards` | 9, 10 |
 | 13   | #315  | `fix(a11y): ...` and others, one PR per audit's findings                | 12    |
@@ -959,6 +960,7 @@ tests; modify `scene3d/bay.ts`, `build.ts`, `__scene3d`, budgets, SPEC.
 - **The whale comes up at random where the visitor sees it.** At the berth that's an open spot in the home view, 60 to 210
   from the camera, before the haze takes it; while sailing, ahead of or beside the ship, 24 to 75 away. It keeps off the
   ways between docks and never comes during a commanded trip. With no room in view it waits a second and looks again.
+  Between two visits it rests 35 to 75 s: the first 16 to 38 were too often (changed with the sound, #350).
 - Two seals lie on sand, on `northeastern` and `mastercontrol`. The fishing boat has a stretch of the west side to itself.
 - Dolphins came every 1 to 3 minutes of sailing at first, which hardly anyone saw, since visitors stop in between. Now the
   first come 8 to 18 s after the visitor sails and the next every 30 to 60 s, stops included, and only with room to leap.
@@ -972,7 +974,7 @@ tests; modify `scene3d/bay.ts`, `build.ts`, `__scene3d`, budgets, SPEC.
 
 #### Task 10c: Losing the connection, and the bottle (#341)
 
-**Status:** in progress on `feat/stage-8-signal` since 2026-12-24.
+**Status:** merged 2026-12-24 (PR #349).
 
 **Files:** create `src/lib/scene/signal.ts`, `scene3d/signal.ts` (a lazy chunk), `scene3d/SignalWarning.tsx`,
 `scene3d/BottleNote.tsx`, `src/content/bottle.yaml` with its schema, and tests; modify `helm.ts`, `HelmButtons.tsx`,
@@ -1018,6 +1020,44 @@ tests; modify `scene3d/bay.ts`, `build.ts`, `__scene3d`, budgets, SPEC.
 - Limits, agreed first: scene 191,400 bytes (measured 191,096) and helm 12,000 (11,825). The signal's chunk measured 4,831 and the
   bottle's 1,487 (I expected about 1,200); each limit is that plus 10%. After the fixes they are 4,862 and 1,526. Animals went from 11,050 to 11,385, within their limit.
 - `personal`'s view on phones is left for Task 11, as agreed.
+
+### Task 10f: Sound, off by default
+
+**Status:** #350, approved on 2026-12-24, in progress. The issue's text is in [the design](stage-8-sound-design.md) §12.
+
+**Files:** create `src/lib/scene/sound.ts`, `scene3d/sound.ts` (a lazy chunk), `scene3d/sound-kit.ts`,
+`scene3d/sound-harbor.ts`, `scene3d/sound-music.ts`, `scene3d/SoundButton.tsx`, `tests/e2e/sound.spec.ts`, and tests; modify `Scene3D.tsx`, the test hook's
+types, `budgets.json`, `check-budgets.mjs`, `privacy.yaml`, SPEC, ADR 0014, `stage-8-design.md` §8, and the cluster's `CLAUDE.md`.
+
+**Interfaces:**
+
+- `createEars({ random })` in `lib/scene/sound.ts`, with `hear(now, harbor): Cue[]`. `harbor` is how things are now; a cue starts
+  a sound, stops one, or sets a level. No Web Audio, no three.js.
+- `startSound(context, read)` in `scene3d/sound.ts`, with `playing()` and `stop()`. It asks `read` for the harbor every 50 ms.
+- `__scene3d.sound()` says what plays now, for the e2e tests.
+
+- [x] **Step 0: first commit:** STATUS and this plan (10c merged), the design, the reference, and the flake fix: `arrived` in
+      `scene3d.spec.ts` waits with `FRAMED`. Proof, with each frame blocked for 1 s on the way home: the old wait failed at the line CI had, the
+      new one passed. Slowed from start to end the test ran out of its 90 s, so it asks the page once instead of nine times: 66 s now.
+- [x] **Step 1: failing tests for the rules:** each row of design §3 starts and stops when it should; two cranes at most; nothing starts
+      twice; motion off; hidden; inside; the booth; the storm up and down with the countdown; silence in the black; both rescues,
+      skipped with Esc too; the music comes back after the ride's tune; whatever leaves midway leaves nothing playing.
+- [x] **Step 2: failing tests for the switch:** off by default, `aria-pressed`, the stored choice, storage that throws, no Web Audio, a
+      chunk that fails to load, turned off again while it loads, and a returning visitor whose first click or key starts it.
+- [x] **Step 3: the sounds** as the reference has them, with the crane timed from `LIFT_MS`. Measure each one offline against the
+      reference: peak and loudness within 1 dB.
+- [x] **Step 4: wire it in.** If the scene needs more than 192,500 bytes, stop and ask.
+- [x] **Step 5: e2e** at desk and phone sizes: no sound chunk before the click, on, off, remembered, keyboard, hidden tab, flat map, axe, and
+      the row at 320. Find out first whether CI's WebKit has Web Audio: Playwright's WebKit on Windows has none, and there the test
+      checks that no switch shows.
+- [ ] **Step 6:** budgets, SPEC, ADR 0014, the privacy line, `pnpm check`, the review, the PR. I listen on the preview.
+
+**Notes:**
+
+- A second flake turned up in WebKit while this ran: the ship's test picked an island before the page knew that motion was on again.
+  It waits for `Pause motion` now. With the change told 1.5 s late, the old test failed at the same line and the new one passed.
+- The review found three things, fixed: a loop stopped while it still faded in would have clicked, the message that the sound
+  isn't available was out of sight on phones at the booth, and the first click counts now too, for Safari.
 
 ### Task 11: The flat harbor (#313)
 

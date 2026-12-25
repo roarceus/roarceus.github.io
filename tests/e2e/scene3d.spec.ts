@@ -664,7 +664,7 @@ test.describe('3D scene loader @dashboard', () => {
   };
   /** Waits for the camera to arrive, whatever else moves. */
   const arrived = (page: Page) =>
-    expect.poll(() => page.evaluate(() => window.__scene3d?.gliding?.() ?? false)).toBe(false);
+    expect.poll(() => page.evaluate(() => window.__scene3d?.gliding?.() ?? false), FRAMED).toBe(false);
   /** The terminal log's echo of `command` (in the DOM at every width, folded or not; desk shows only the latest). */
   const echo = (page: Page, command: string) =>
     page.locator('[role="log"][aria-label="Terminal output"]').getByText(`$ ${command}`, { exact: true });
@@ -924,7 +924,7 @@ test.describe('3D scene loader @dashboard', () => {
     test.setTimeout(LONG_MS);
     // The config emulates reduced motion everywhere; this test needs the motion.
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    const stage = await drawn(page);
+    await drawn(page);
     const home = await homeAboveTerminal(page);
     // Or a slow runner draws a whole glide in five frames.
     await steadyTime(page);
@@ -932,22 +932,31 @@ test.describe('3D scene loader @dashboard', () => {
     await run(page, 'kubectl describe pod asktrace');
     await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
     await arrived(page);
-    expect(await movingFrames(page)).toBeGreaterThan(5);
-    const close = await cameraOf(page);
+    // All in one call: at a frame a second, one call for each left the way home no time (stage-8 10f).
+    const there = await page.evaluate(() => {
+      const box = (selector: string) =>
+        document.querySelector(selector)?.getBoundingClientRect().toJSON() as DOMRect;
+      return {
+        moving: (window as Window & { __movingFrames?: number }).__movingFrames ?? 0,
+        close: window.__scene3d?.camera?.(),
+        pod: window.__scene3d?.screen?.('pod:asktrace'),
+        scene: box('[data-scene3d] canvas'),
+        details: box('[data-details]'),
+        dock: box('[data-dock]'),
+        header: box('[data-scene-header]'),
+      };
+    });
+    const { close, pod, scene, dock } = there;
+    if (!close || !pod) throw new Error('no camera or pod');
+    expect(there.moving).toBeGreaterThan(5);
+    const top = Math.max(scene.top, there.header.bottom);
     // Looking at the pod, from the front of its island and a little higher than home, over what stands in front (#343).
-    expect(close.distance).toBeCloseTo(39 / (await freeShare(page)), 1);
+    expect(close.distance).toBeCloseTo(39 / ((dock.top - top) / scene.height), 1);
     expect(close.polar).toBeLessThan(home.polar - 0.05);
     expect(close.polar).toBeGreaterThan(1);
-    const pod = await screenOf(page, 'pod:asktrace');
-    const box = await stage.locator('[data-scene3d] canvas').boundingBox();
-    if (!box) throw new Error('no canvas');
     // In the middle of what the cards leave free: left of the details, between the header and the terminal.
-    const right = (await details(page).boundingBox())?.x ?? box.x + box.width;
-    expect(Math.abs(pod.x - (box.x + right) / 2)).toBeLessThan(box.width * 0.05);
-    const dock = (await page.locator('[data-dock]').boundingBox())?.y ?? 0;
-    const header = await page.getByRole('banner').boundingBox();
-    const top = Math.max(box.y, (header?.y ?? 0) + (header?.height ?? 0));
-    expect(Math.abs(pod.y - (top + dock) / 2)).toBeLessThan(box.height * 0.05);
+    expect(Math.abs(pod.x - (scene.left + there.details.left) / 2)).toBeLessThan(scene.width * 0.05);
+    expect(Math.abs(pod.y - (top + dock.top) / 2)).toBeLessThan(scene.height * 0.05);
     await page.keyboard.press('Escape');
     await arrived(page);
     const back = await cameraOf(page);
@@ -1621,8 +1630,11 @@ test.describe('3D scene loader @dashboard', () => {
       await page.keyboard.press('Escape');
       await expect.poll(() => shipOf(page)).toEqual(BERTH);
       await page.emulateMedia({ reducedMotion: 'no-preference' });
+      // Shown once the page knows that motion is on again: before that the ship is there at once.
+      const pause = page.getByRole('button', { name: 'Pause motion' });
+      await expect(pause).toBeVisible();
       await chooseAndSail(page, 'node:northeastern');
-      await page.getByRole('button', { name: 'Pause motion' }).click();
+      await pause.click();
       await expect.poll(() => shipOf(page)).toEqual(dock);
       await still(page);
     });
@@ -2296,7 +2308,8 @@ test.describe('3D scene loader @dashboard', () => {
           const area = (element: Element) => {
             const { left, top, right, bottom } = element.getBoundingClientRect();
             const grow = Math.max(0, (44 - (bottom - top)) / 2);
-            return { name: element.textContent, left, top: top - grow, right, bottom: bottom + grow };
+            const name = element.getAttribute('aria-label') ?? element.textContent;
+            return { name, left, top: top - grow, right, bottom: bottom + grow };
           };
           const scene = document.querySelector('[data-scene3d] canvas')?.getBoundingClientRect();
           return {
@@ -2305,9 +2318,11 @@ test.describe('3D scene loader @dashboard', () => {
               .filter((element) => element.getBoundingClientRect().width > 0)
               .map(area),
             scene: scene && { left: scene.left, right: scene.right, bottom: scene.bottom },
+            // Without it, as in Playwright's WebKit on Windows, there's no Sound button (#350).
+            audio: typeof AudioContext !== 'undefined',
           };
         });
-        expect(boxes.buttons).toHaveLength(4);
+        expect(boxes.buttons).toHaveLength(boxes.audio ? 5 : 4);
         for (const [i, one] of boxes.buttons.entries()) {
           expect(one.right - one.left, one.name).toBeGreaterThanOrEqual(MIN_TARGET);
           expect(one.left, one.name).toBeGreaterThanOrEqual(boxes.scene?.left ?? 0);

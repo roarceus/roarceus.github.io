@@ -26,6 +26,8 @@ export interface Measured {
   /** Losing the connection (#341), which loads with the helm, and the bottle's message, which reading it loads. */
   signalBytes: number;
   bottleBytes: number;
+  /** The harbor's sound (#350), which only turning it on loads. */
+  soundBytes: number;
   /** The game commands' chunk (Stage 6), which the first game verb loads, beyond startup. */
   gameBytes: number;
   /** Startup scripts per production page, keyed by its path in `dist/`. */
@@ -165,6 +167,11 @@ export function checkBudgets(measured: Measured, budgets: Budgets): string[] {
   else if (measured.bottleBytes > budgets.bottleBytes)
     problems.push(
       `bottle chunk is ${String(measured.bottleBytes)} bytes gzipped, over the ${String(budgets.bottleBytes)} budget`,
+    );
+  if (measured.soundBytes === 0) problems.push('the sound chunk was not found in the dashboard build');
+  else if (measured.soundBytes > budgets.soundBytes)
+    problems.push(
+      `sound chunk is ${String(measured.soundBytes)} bytes gzipped, over the ${String(budgets.soundBytes)} budget`,
     );
   if (measured.gameBytes === 0) problems.push('the game chunk was not found in the dashboard build');
   else if (measured.gameBytes > budgets.gameBytes)

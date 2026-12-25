@@ -61,6 +61,11 @@ const measured = {
   ),
   // The bay around the harbor (#339), which loads after the scene shows.
   bayBytes: sum(dashboard, bay),
+  // The harbor's sound (#350), which only turning it on loads.
+  soundBytes: sum(
+    dashboard,
+    lazyGraph(scene, /\/sound\./, reader(dashboard)).filter((url) => ![...atStartup, ...scene].includes(url)),
+  ),
   // The animals (#340), which the bay loads once it stands.
   animalBytes: sum(
     dashboard,
@@ -118,6 +123,7 @@ const rows = [
   ['Booth card chunk (lazy)', measured.boothCardBytes, budgets.boothCardBytes],
   ['Signal chunk (lazy)', measured.signalBytes, budgets.signalBytes],
   ['Bottle chunk (lazy)', measured.bottleBytes, budgets.bottleBytes],
+  ['Sound chunk (lazy)', measured.soundBytes, budgets.soundBytes],
   ['Game chunk (lazy)', measured.gameBytes, budgets.gameBytes],
   ...Object.entries(measured.pages).map(([page, bytes]) => [
     `Production ${page}`,

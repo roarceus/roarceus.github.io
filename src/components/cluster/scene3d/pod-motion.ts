@@ -106,6 +106,8 @@ export interface PodMotion {
   step: (now: number, reduced: boolean, look: (slug: string) => PodLook) => boolean;
   /** The lifts now, `in:<slug>` or `out:<slug>`. */
   lifting: () => string[];
+  /** The same for the sound, which takes as long as the lift: one from a barge is `barge:<slug>`. */
+  lifts: () => string[];
   /** Puts every pod on its place. */
   stop: () => void;
 }
@@ -409,6 +411,7 @@ export function podMotion({
       return moving;
     },
     lifting: () => [...lifts.values()].map(({ dir, slug }) => `${dir}:${slug}`),
+    lifts: () => [...lifts.values()].map(({ dir, slug, berth }) => `${berth ? 'barge' : dir}:${slug}`),
     stop: () => {
       for (const node of [...lifts.keys()]) land(node);
       for (const { body, home, turn, size } of pods.values()) {
