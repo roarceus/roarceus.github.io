@@ -135,7 +135,7 @@ Changed while building:
 
 The reference's sound code, with every version still in it, is 6,901 bytes minified and gzipped. The chosen ones alone should
 be less, but the rules come on top. The scene's need is an estimate: 500 to 1,000 bytes.
-Measured in the end: 7,013 for the sound and 191,983 for the scene, so the limits are the most agreed.
+Measured in the end: 7,013 for the sound and 192,000 for the scene, so the limits are the most agreed.
 
 No new dependency, address, or CSP change. Someone who never turns it on downloads only the switch.
 

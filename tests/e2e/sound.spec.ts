@@ -1,6 +1,6 @@
 import { expectNoHorizontalOverflow, expectNoSeriousA11yViolations } from '../support/checks';
 import { test } from '../support/fixtures';
-import { arrivedBefore, LOAD_MS, LONG_MS, patient as expect } from '../support/scene';
+import { arrivedBefore, FRAMED, LOAD_MS, LONG_MS, patient as expect } from '../support/scene';
 
 import type { Page } from '@playwright/test';
 
@@ -152,6 +152,24 @@ test.describe('sound @dashboard', () => {
       await expect(page.getByText("Sound isn't available right now")).toBeVisible();
       await expect(button(page)).toHaveAttribute('aria-pressed', 'false');
       await expectNoHorizontalOverflow(page);
+    });
+
+    test("says so at my booth on a phone too, where the buttons are at the scene's top", async ({ page }) => {
+      await page.route(CHUNK, (route) => route.abort());
+      await load(page, PHONE);
+      await expect.poll(() => page.evaluate(() => window.__scene3d?.booth?.()), FRAMED).toBe('there');
+      await page
+        .locator('[role="toolbar"][aria-label="Scene objects"] [data-object="service:sohan"]')
+        .evaluate((row: HTMLElement) => {
+          row.click();
+        });
+      await expect(page.getByRole('region', { name: "Sohan's booth", exact: true })).toBeVisible();
+      await button(page).click();
+      const said = page.getByText("Sound isn't available right now");
+      await expect(said).toBeVisible();
+      const [text, ours] = [await said.boundingBox(), await button(page).boundingBox()];
+      if (!text || !ours) throw new Error('no message');
+      expect(text.y).toBeGreaterThan(ours.y + ours.height);
     });
   });
 });

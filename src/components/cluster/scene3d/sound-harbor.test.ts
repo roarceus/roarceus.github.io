@@ -46,6 +46,14 @@ describe('harborSounds', () => {
       }, name).not.toThrow();
   });
 
+  it('fades out what is stopped while it still fades in, without a click', () => {
+    const { context, kit, out, loops } = harbor();
+    const started = [...Object.values(loops).map(({ start }) => start(out)), startMusic(kit, out)];
+    context.currentTime = 0.4;
+    for (const { stop } of started) stop(0.3);
+    expect(context.gains.filter(({ gain }) => gain.jumped)).toEqual([]);
+  });
+
   it('plays the music on and on, and stops it', () => {
     const { context, kit, out } = harbor();
     const music = startMusic(kit, out);

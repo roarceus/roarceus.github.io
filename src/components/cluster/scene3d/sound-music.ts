@@ -59,15 +59,16 @@ export interface Music {
 }
 
 export function startMusic(kit: Kit, to: AudioNode): Music {
-  const { ctx, shape, space, keys, bass, knock, tap } = kit;
+  const { ctx, gain, shape, space, keys, bass, knock, tap } = kit;
   const now = ctx.currentTime;
+  const end = gain(1, space(to, 0.28));
   const out = shape(
     now,
     [
       [0, 0],
       [0.6, 1],
     ],
-    space(to, 0.28),
+    end,
   );
   let next = now + 0.08;
   let bar = 0;
@@ -106,8 +107,7 @@ export function startMusic(kit: Kit, to: AudioNode): Music {
   return {
     step,
     stop: (fade) => {
-      out.gain.cancelScheduledValues(ctx.currentTime);
-      out.gain.setTargetAtTime(0, ctx.currentTime, fade / 4);
+      end.gain.setTargetAtTime(0, ctx.currentTime, fade / 4);
     },
   };
 }

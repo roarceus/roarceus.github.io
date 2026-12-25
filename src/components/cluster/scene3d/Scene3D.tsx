@@ -1851,7 +1851,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
                 {paused ? 'Resume motion' : 'Pause motion'}
               </button>
             )}
-            <SoundButton read={readHarbor} />
+            <SoundButton read={readHarbor} atTop={counter || noteOpen} />
           </HelmButtons>
         </div>
       )}

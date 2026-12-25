@@ -1051,6 +1051,13 @@ types, `budgets.json`, `check-budgets.mjs`, `privacy.yaml`, SPEC, ADR 0014, `sta
       checks that no switch shows.
 - [ ] **Step 6:** budgets, SPEC, ADR 0014, the privacy line, `pnpm check`, the review, the PR. I listen on the preview.
 
+**Notes:**
+
+- A second flake turned up in WebKit while this ran: the ship's test picked an island before the page knew that motion was on again.
+  It waits for `Pause motion` now. With the change told 1.5 s late, the old test failed at the same line and the new one passed.
+- The review found three things, fixed: a loop stopped while it still faded in would have clicked, the message that the sound
+  isn't available was out of sight on phones at the booth, and the first click counts now too, for Safari.
+
 ### Task 11: The flat harbor (#313)
 
 **Files:** modify `ClusterMap.astro` (split: `FlatIsland.astro`, `FlatControlPlane.astro`), `map-sync.ts`, their

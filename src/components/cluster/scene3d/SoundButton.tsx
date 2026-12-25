@@ -36,6 +36,8 @@ interface Audio {
 interface Props {
   /** How the harbor is now, or nothing while none is drawn. */
   read: () => Harbor | undefined;
+  /** The buttons are at the scene's top, which phones do at my booth. */
+  atTop?: boolean;
   /** The code that plays it, a chunk of its own. */
   load?: () => Promise<{ startSound: (context: AudioContext, read: Props['read']) => Sound }>;
 }
@@ -45,7 +47,7 @@ interface Props {
  * key, so for whoever left it on it starts with their first one, anywhere on the page. Safari wants the audio started in the
  * event itself, so that never waits for the code.
  */
-export function SoundButton({ read, load = () => import('./sound') }: Props) {
+export function SoundButton({ read, atTop = false, load = () => import('./sound') }: Props) {
   const [on, setOn] = useState(remembered);
   const [failed, setFailed] = useState(false);
   const audioRef = useRef<Audio>(undefined);
@@ -94,7 +96,7 @@ export function SoundButton({ read, load = () => import('./sound') }: Props) {
       if (!(event instanceof KeyboardEvent && event.key === 'Escape')) start();
     };
     const events = new AbortController();
-    for (const type of ['pointerup', 'keydown'])
+    for (const type of ['pointerup', 'click', 'keydown'])
       window.addEventListener(type, wake, { signal: events.signal, capture: true });
     return () => {
       events.abort();
@@ -156,7 +158,7 @@ export function SoundButton({ read, load = () => import('./sound') }: Props) {
         role="status"
         className={
           failed
-            ? 'absolute right-0 bottom-full mb-2 rounded-md border border-border-strong bg-(--card) px-3 py-2 font-sans text-[0.8125rem] text-text'
+            ? `pointer-events-none absolute right-0 bottom-full my-2 ${atTop ? 'phone:top-full phone:bottom-auto' : ''} rounded-md border border-border-strong bg-(--card) px-3 py-2 font-sans text-[0.8125rem] text-text`
             : 'sr-only'
         }
       >

@@ -11,12 +11,16 @@ function time(...times: number[]) {
 
 class FakeParam {
   value = 0;
+  /** When its last ramp ends, and whether it was cancelled before that: then a browser jumps back to where it began. */
+  ramped = 0;
+  jumped = false;
   setValueAtTime(value: number, at: number) {
     real(value);
     time(at);
     this.value = value;
   }
   linearRampToValueAtTime(value: number, at: number) {
+    this.ramped = at;
     this.setValueAtTime(value, at);
   }
   exponentialRampToValueAtTime(value: number, at: number) {
@@ -34,6 +38,7 @@ class FakeParam {
   }
   cancelScheduledValues(at: number) {
     time(at);
+    this.jumped ||= at < this.ramped;
   }
 }
 

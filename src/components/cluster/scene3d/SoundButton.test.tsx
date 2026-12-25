@@ -85,7 +85,9 @@ describe('SoundButton', () => {
   });
 
   it.each([
-    ['a click', () => fireEvent.pointerUp(window)],
+    ['a press', () => fireEvent.pointerUp(window)],
+    // Safari doesn't always take the other for one.
+    ['a click', () => fireEvent.click(window)],
     ['a key', () => fireEvent.keyDown(window, { key: 'Tab' })],
   ])('is on for whoever left it on, and starts with %s', async (_, first) => {
     localStorage.setItem(KEY, 'on');
@@ -133,6 +135,16 @@ describe('SoundButton', () => {
       vi.advanceTimersByTime(10_000);
     });
     expect(status()).toBe('');
+  });
+
+  it('says it under the button where the row is at the top', async () => {
+    load = () => Promise.reject(new Error('offline'));
+    const { rerender } = render(<SoundButton read={read} load={() => load()} />);
+    fireEvent.click(button());
+    await loaded();
+    expect(screen.getByRole('status').className).not.toContain('phone:top-full');
+    rerender(<SoundButton read={read} load={() => load()} atTop />);
+    expect(screen.getByRole('status').className).toContain('phone:top-full');
   });
 
   it('does the same when the audio or its code throws', async () => {

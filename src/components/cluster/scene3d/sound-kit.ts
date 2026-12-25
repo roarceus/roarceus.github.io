@@ -161,13 +161,15 @@ export function createSoundKit(ctx: BaseAudioContext) {
       keep: <T extends AudioScheduledSourceNode>(node: T) => T,
     ) => Lasting['set'],
   ): Lasting => {
+    // Out on a gain of its own: cancelling a ramp halfway jumps back to its start, which clicks.
+    const end = gain(1, to);
     const out = shape(
       ctx.currentTime,
       [
         [0, 0],
         [1.2, 1],
       ],
-      to,
+      end,
     );
     const parts: AudioScheduledSourceNode[] = [];
     const set = build(ctx.currentTime, out, (node) => {
@@ -178,8 +180,7 @@ export function createSoundKit(ctx: BaseAudioContext) {
       set,
       stop: (fade) => {
         const now = ctx.currentTime;
-        out.gain.cancelScheduledValues(now);
-        out.gain.setTargetAtTime(0, now, fade / 4);
+        end.gain.setTargetAtTime(0, now, fade / 4);
         for (const part of parts) part.stop(now + fade * 1.6);
       },
     };
