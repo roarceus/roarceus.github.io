@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Harbor sound test</title>
+<meta name="claude:search" content="A listening page for a harbor scene at dusk. Play moments such as sailing, losing the connection, and riding a whale, hear the gull's wings, then mark what to keep and copy the choices. Dark, with a drawn harbor on top. Also: sound board, soundboard, audio picker.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07131b;--card:#0d1f28;--lift:#13303c;--line:#2b4c59;--edge:#5d8290;--ink:#eef5f6;--dim:#a9bfc6;--hot:#ff8a4c;--soft:#ffb48f;--on:#1f0d04}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+main,.head{max-width:1240px;margin:auto;padding-inline:max(4vw,16px)}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0 0 8px;font-weight:600}
+h2{font-size:26px;line-height:1.15;margin:0 0 6px;font-weight:600}h3{font-size:17px;margin:0;font-weight:600}
+p{margin:0;max-width:68ch}.dim{color:var(--dim)}
+.head{padding-block:28px 20px}
+#view{position:relative;height:clamp(230px,38vw,430px);overflow:hidden;background:#0b2230}
+#view svg{width:100%;height:100%;display:block}
+#dark{position:absolute;inset:0;background:#000;opacity:0;transition:opacity 1.6s;pointer-events:none}
+#say{position:absolute;left:max(4vw,16px);right:max(4vw,16px);bottom:14px;font:500 14px/1.45 "JetBrains Mono",monospace;text-shadow:0 1px 6px #000}
+button{font:500 15px/1.2 Inter,system-ui,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:8px;min-height:44px;padding:8px 14px;cursor:pointer;touch-action:manipulation}
+button:hover{border-color:var(--soft);color:var(--soft)}
+button[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:var(--on)}
+:focus-visible{outline:2px solid var(--soft);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.deck{background:var(--card);border-bottom:1px solid var(--line)}
+.deck>div{max-width:1240px;margin:auto;padding:18px max(4vw,16px);display:grid;gap:16px}
+.mix{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px 28px}
+label.s{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;min-height:44px;font-size:15px}
+input[type=range]{width:100%;accent-color:var(--hot);height:44px;margin:0}
+section{padding-block:36px 8px}
+.item{border-top:1px solid var(--line);padding:16px 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,.9fr);gap:12px 28px;align-items:start}
+section>.item:first-of-type{margin-top:18px}
+.item p{font-size:15px;color:var(--dim)}
+input[type=text]{font:16px Inter,system-ui,sans-serif;width:100%;min-height:44px;background:var(--bg);color:var(--ink);border:1px solid #60808c;border-radius:8px;padding:8px 12px;margin-top:8px}
+input::placeholder{color:var(--dim)}
+#stop{position:sticky;bottom:12px;margin:16px auto 0;display:block;background:var(--lift);z-index:2;width:max-content}
+#out{white-space:pre-wrap;overflow-wrap:anywhere;font:500 14px/1.6 "JetBrains Mono",monospace;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin:14px 0}
+main{padding-bottom:40px}
+@media(max-width:820px){.item{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){#dark{transition:none}}
+</style></head><body>
+<header class="head"><h1>Harbor sound test</h1><p class="dim">Play a moment to hear how the sounds sit together, then pick each one below. Headphones or good speakers help with the engine and the whale. All of it is made in code.</p></header>
+<div id="view">
+<svg viewBox="0 0 1200 430" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A harbor at dusk: a lighthouse, two islands with containers, and an orange ship">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#0d2b3b"/><stop offset=".62" stop-color="#4d5a63"/><stop offset="1" stop-color="#e08a56"/></linearGradient>
+<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#2d6170"/><stop offset="1" stop-color="#07202b"/></linearGradient>
+<linearGradient id="beam"><stop stop-color="#ffe6b0" stop-opacity=".55"/><stop offset="1" stop-color="#ffe6b0" stop-opacity="0"/></linearGradient></defs>
+<path fill="url(#sky)" d="M0 0h1200v240H0z"/><circle cx="800" cy="226" r="44" fill="#ffc47c"/>
+<path fill="#2f4c57" d="M0 240v-34c90-34 170-8 250-26s150 4 220 24 150 20 230 36zM900 240c60-40 130-22 190-48 50-18 80-6 110-10v58z"/>
+<path fill="url(#sea)" d="M0 238h1200v192H0z"/><path fill="#ffc47c" opacity=".5" d="M760 246h80v4h-80zM774 260h52v4h-52zM750 278h100v5H750zM780 300h48v5h-48z"/>
+<path fill="url(#beam)" d="M352 87 860 20v120z"/>
+<path fill="#1b3a35" d="M210 292c26-34 74-48 146-46 76 0 118 22 138 48z"/><path fill="#0c2a2f" d="M204 292h296l-22 18H232z"/>
+<path fill="#e9e2d6" d="M326 256l10-152h32l10 152z"/><path fill="#93392f" d="M333.200 146h37.600l2.600 36h-42.800zM328.500 218h47l2.500 38h-52z"/><path fill="#c9c1b4" d="M358 104h10l10 152h-14z" opacity=".55"/>
+<path fill="#0d1f28" d="M328 98h48v7h-48zM336 72h32v26h-32z"/><path fill="#ffe6b0" d="M340 76h24v20h-24z"/><path fill="#93392f" d="M332 72l20-18 20 18z"/>
+<path fill="#1e443b" d="M896 330c40-42 92-52 150-50 70 0 110 24 134 50z"/><path fill="#0b272d" d="M890 330h296l-26 22H914z"/>
+<g><path fill="#4fae62" d="M940 270h74v32h-74z"/><path fill="#4a90a8" d="M1020 270h74v32h-74z"/><path fill="#d8b04a" d="M978 236h74v32h-74z"/><path stroke="#07131b" stroke-opacity=".35" stroke-width="3" d="M954 272v28M968 272v28M982 272v28M996 272v28M1034 272v28M1048 272v28M1062 272v28M1076 272v28M992 238v28M1006 238v28M1020 238v28M1034 238v28"/></g>
+<path fill="none" stroke="#c46a3e" stroke-width="7" d="M1120 312V178M1132 180H1000M1120 196l-60-16"/><path stroke="#a9bfc6" stroke-width="2" d="M1014 182v52"/>
+<path fill="#ffb48f" opacity=".25" d="M520 392h250v5H520zM548 404h170v4H548z"/>
+<path fill="#ff8a4c" d="M530 342h232c-8 28-22 44-40 48H566c-20-8-32-26-36-48z"/><path fill="#c55a26" d="M538 364h217c-8 15-19 24-33 26H566c-14-6-23-15-28-26z"/>
+<path fill="#eef5f6" d="M596 300h84v42h-84zM612 272h50v28h-50z"/><path fill="#a9bfc6" d="M664 300h16v42h-16zM650 272h12v28h-12z"/><path fill="#0d2b3b" d="M618 279h28v13h-28zM606 311h16v13h-16zM632 311h16v13h-16z"/><path fill="#0d1f28" d="M690 292h20v50h-20z"/><path fill="#ff8a4c" d="M690 300h20v11h-20z"/>
+</svg><div id="dark"></div><div id="say" role="status">Nothing is playing.</div></div>
+<div class="deck"><div>
+<div class="row" id="moments" role="group" aria-label="Moments"></div>
+<div class="row" id="helm" role="group" aria-label="At the helm"><button id="boost" disabled>Hold to boost</button><button id="blast" disabled>Sound the horn</button><button id="dock" disabled>Dock</button><button id="pods" disabled>Move a container</button></div>
+<div class="mix"><label class="s" for="speed">Ship speed <input id="speed" type="range" min="0" max="100" value="55" disabled></label><label class="s" for="vworld">Harbor <input id="vworld" type="range" min="0" max="150" value="35"></label><label class="s" for="vmusic">Music <input id="vmusic" type="range" min="0" max="150" value="90"></label></div>
+</div></div>
+<main id="list"></main>
+<script>
+'use strict';
+/* Every sound here is made in code with Web Audio: no recordings. Throwaway, for picking by ear. */
+const hz = (m) => 440 * 2 ** ((m - 69) / 12);
+
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function createKit(ctx) {
+  const rand = rng(7);
+  const rate = ctx.sampleRate;
+
+  function buffer(seconds, fill, channels = 1) {
+    const b = ctx.createBuffer(channels, Math.floor(seconds * rate), rate);
+    for (let c = 0; c < channels; c++) fill(b.getChannelData(c));
+    return b;
+  }
+  /* The end is faded over the start, so a loop has no click. */
+  function seamless(d) {
+    const n = Math.floor(rate * 0.4), end = d.length - n;
+    for (let i = 0; i < n; i++) {
+      const k = i / n;
+      d[end + i] = d[end + i] * Math.sqrt(1 - k) + d[i] * Math.sqrt(k);
+    }
+  }
+  const noises = {
+    white: buffer(4, (d) => { for (let i = 0; i < d.length; i++) d[i] = (rand() * 2 - 1) * 0.5; }),
+    pink: buffer(7, (d) => {
+      let a = 0, b = 0, c = 0;
+      for (let i = 0; i < d.length; i++) {
+        const w = rand() * 2 - 1;
+        a = 0.99765 * a + w * 0.099; b = 0.963 * b + w * 0.2965; c = 0.57 * c + w * 1.0527;
+        d[i] = (a + b + c + w * 0.1848) * 0.12;
+      }
+      seamless(d);
+    }),
+    brown: buffer(9, (d) => {
+      let v = 0;
+      for (let i = 0; i < d.length; i++) { v = (v + (rand() * 2 - 1) * 0.02) / 1.002; d[i] = v * 3; }
+      seamless(d);
+    }),
+  };
+  const impulse = buffer(3.2, (d) => {
+    let low = 0;
+    for (let i = 0; i < d.length; i++) {
+      const k = i / d.length;
+      low += ((rand() * 2 - 1) - low) * (0.5 - 0.42 * k);
+      d[i] = low * (1 - k) ** 3.2;
+    }
+  }, 2);
+
+  const gain = (v, to) => { const n = ctx.createGain(); n.gain.value = v; if (to) n.connect(to); return n; };
+  const filter = (type, f, q, to) => {
+    const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; if (to) n.connect(to); return n;
+  };
+  const pan = (v, to) => { const n = ctx.createStereoPanner(); n.pan.value = v; n.connect(to); return n; };
+  /* points: [seconds after t, value], straight lines between them */
+  const line = (param, t, points) => {
+    points.forEach(([dt, v], i) => (i ? param.linearRampToValueAtTime(v, t + dt) : param.setValueAtTime(v, t + dt)));
+  };
+  const osc = (type, f, t, dur, to) => {
+    const n = ctx.createOscillator(); n.type = type; n.frequency.value = f; n.connect(to); n.start(t);
+    if (dur !== undefined) n.stop(t + dur);
+    return n;
+  };
+  const noise = (kind, t, dur, to, speed = 1) => {
+    const n = ctx.createBufferSource(); n.buffer = noises[kind]; n.loop = true; n.playbackRate.value = speed;
+    n.connect(to); n.start(t, rand() * 3); if (dur !== undefined) n.stop(t + dur);
+    return n;
+  };
+  const rooms = new WeakMap();
+  /* A way in to `to` that also echoes over the bay. */
+  const space = (to, wet) => {
+    let room = rooms.get(to);
+    if (!room) { room = ctx.createConvolver(); room.buffer = impulse; room.connect(to); rooms.set(to, room); }
+    const n = gain(1, to); n.connect(gain(wet, room)); return n;
+  };
+  /* A sound that goes on until stop(). */
+  const lasting = (to, level, build) => {
+    const t = ctx.currentTime, out = gain(0, to), parts = [];
+    line(out.gain, t, [[0, 0], [1.2, level]]);
+    const set = build(t, out, (n) => (parts.push(n), n));
+    return {
+      set: set || (() => {}),
+      stop(fade = 0.8) {
+        const now = ctx.currentTime;
+        out.gain.cancelScheduledValues(now); out.gain.setTargetAtTime(0, now, fade / 4);
+        for (const p of parts) p.stop(now + fade * 1.6);
+      },
+    };
+  };
+  const lfo = (keep, t, f, depth, param) => { const g = gain(depth); g.connect(param); keep(osc('sine', f, t, undefined, g)); };
+
+  /* ---------- instruments ---------- */
+  const pad = (t, notes, dur, level, to, bright = 700) => {
+    const g = gain(0, to), f = filter('lowpass', bright, 0.4, g), up = Math.min(2.2, dur * 0.35);
+    line(g.gain, t, [[0, 0], [up, level], [dur * 0.75, level * 0.8], [dur + 1.8, 0]]);
+    line(f.frequency, t, [[0, bright * 0.5], [dur * 0.5, bright], [dur + 1.8, bright * 0.5]]);
+    for (const m of notes) for (const cents of [-6, 6]) {
+      const o = osc('sawtooth', hz(m), t, dur + 1.9, gain(0.22, f)); o.detune.value = cents;
+    }
+  };
+  const keys = (t, m, level, to, long = 2.4) => {
+    const g = gain(0, to), f = hz(m), c = osc('sine', f, t, long, g);
+    line(g.gain, t, [[0, 0], [0.008, level]]); g.gain.setTargetAtTime(0, t + 0.01, long / 5);
+    const i = gain(0, c.frequency); line(i.gain, t, [[0, f * 1.1], [0.5, f * 0.25], [long, 0]]); osc('sine', f, t, long, i);
+    const j = gain(0, c.frequency); line(j.gain, t, [[0, f * 0.7], [0.06, 0]]); osc('sine', f * 7, t, 0.08, j);
+  };
+  const kalimba = (t, m, level, to) => {
+    const f = hz(m);
+    for (const [k, v, d] of [[1, 1, 1.5], [2, 0.18, 0.6], [5.4, 0.12, 0.12]]) {
+      const g = gain(0, to); line(g.gain, t, [[0, 0], [0.004, level * v]]); g.gain.setTargetAtTime(0, t + 0.006, d / 4.5);
+      osc('sine', f * k, t, d + 0.3, g);
+    }
+  };
+  const reed = (t, m, dur, level, to) => {
+    const g = gain(0, to), f = filter('lowpass', 1500, 0.5, g);
+    line(g.gain, t, [[0, 0], [0.07, level], [Math.max(0.1, dur - 0.08), level * 0.85], [dur + 0.12, 0]]);
+    for (const [c, v] of [[-7, 0.3], [7, 0.3]]) { const o = osc('sawtooth', hz(m), t, dur + 0.15, gain(v, f)); o.detune.value = c; }
+    osc('square', hz(m) / 2, t, dur + 0.15, gain(0.07, f));
+  };
+  const bass = (t, m, dur, level, to) => {
+    const g = gain(0, to); line(g.gain, t, [[0, 0], [0.03, level], [dur * 0.6, level * 0.6], [dur, 0]]);
+    osc('sine', hz(m), t, dur, g); osc('triangle', hz(m + 12), t, dur, gain(0.22, g));
+  };
+  const tap = (t, kind, f, level, d, to) => {
+    const g = gain(0, to); line(g.gain, t, [[0, 0], [0.004, level], [d, 0]]); noise(kind, t, d + 0.02, filter('bandpass', f, 0.7, g));
+  };
+  const kick = (t, level, to) => {
+    const g = gain(0, to); line(g.gain, t, [[0, 0], [0.006, level], [0.24, 0]]);
+    line(osc('sine', 90, t, 0.26, g).frequency, t, [[0, 95], [0.09, 48], [0.24, 42]]);
+  };
+
+  /* ---------- things in the harbor ---------- */
+  const splash = (t, level, to) => {
+    const g = gain(0, to), f = filter('bandpass', 1400, 0.5, g);
+    line(g.gain, t, [[0, 0], [0.03, level], [0.2, level * 0.45], [1.1, 0]]); line(f.frequency, t, [[0, 700], [0.08, 2200], [1.1, 900]]);
+    noise('white', t, 1.15, f);
+  };
+  const thud = (t, level, to) => {
+    const g = gain(0, to); line(g.gain, t, [[0, 0], [0.006, level], [0.32, 0]]);
+    line(osc('sine', 95, t, 0.35, g).frequency, t, [[0, 110], [0.1, 58], [0.32, 44]]);
+    tap(t, 'brown', 320, level * 1.6, 0.16, to);
+    [[196, 0.1, 0.7], [331, 0.07, 0.5], [517, 0.045, 0.36], [842, 0.025, 0.2]].forEach(([f, v, d]) => {
+      const m = gain(0, to); line(m.gain, t, [[0, 0], [0.005, level * v]]); m.gain.setTargetAtTime(0, t + 0.006, d / 4); osc('sine', f, t, d + 0.2, m);
+    });
+  };
+  const horn = (t, notes, dur, level, cut, to) => {
+    const g = gain(0, to), f = filter('lowpass', cut, 0.8, g);
+    line(g.gain, t, [[0, 0], [0.09, level], [dur - 0.05, level * 0.92], [dur + 0.28, 0]]);
+    line(f.frequency, t, [[0, cut * 0.35], [0.22, cut], [dur, cut * 0.85], [dur + 0.28, cut * 0.3]]);
+    for (const m of notes) for (const c of [-5, 4]) {
+      const o = osc('sawtooth', hz(m), t, dur + 0.3, gain(0.26, f));
+      line(o.detune, t, [[0, c - 70], [0.16, c], [dur, c], [dur + 0.28, c - 90]]);
+    }
+    noise('brown', t, dur + 0.3, gain(0.12, f));
+  };
+
+  const long = 1.9, short = 0.42;
+  /* Two notes a major interval apart, higher than before, with no sag at the end and little echo: friendly, not a warning. */
+  const warm = (t, notes, dur, level, to) => {
+    const g = gain(0, to), f = filter('lowpass', 1250, 0.4, g);
+    line(g.gain, t, [[0, 0], [0.07, level], [0.3, level * 0.86], [dur - 0.05, level * 0.8], [dur + 0.22, 0]]);
+    line(f.frequency, t, [[0, 600], [0.12, 1250], [dur, 1100], [dur + 0.22, 700]]);
+    notes.forEach((m, i) => { for (const c of [-3, 3]) {
+      const o = osc('sawtooth', hz(m), t, dur + 0.25, gain(0.2, f)); line(o.detune, t, [[0, c - 25], [0.09 + i * 0.03, c]]);
+      osc('triangle', hz(m), t, dur + 0.25, gain(0.16, f));
+    } });
+  };
+  const horns = [[48, 57]].map((notes) => (t, to, d) => warm(t, notes, d === long ? 0.95 : 0.26, 0.5, space(to, 0.2)));
+
+  /* Steel: a knock that rings a bank of narrow filters, so it has no falling tone, which is what sounded like rubber. */
+  const steel = (t, level, ring, to) => {
+    const hit = gain(0); line(hit.gain, t, [[0, 0], [0.001, 1], [0.014, 0.25], [0.03, 0]]); noise('white', t, 0.04, hit);
+    [[173, 1.1], [268, 1], [419, 0.9], [587, 0.8], [911, 0.75], [1373, 0.6], [2147, 0.45], [3310, 0.3]].forEach(([f, v]) => {
+      hit.connect(filter('bandpass', f, 22 * ring, gain(level * v * 9, to)));
+    });
+    tap(t, 'brown', 210, level * 2.2, 0.07, to); tap(t, 'white', 3600, level * 0.35, 0.02, to);
+  };
+  const hiss = (t, dur, level, to) => { const g = gain(0, filter('highpass', 2600, 0.4, to)); line(g.gain, t, [[0, 0], [0.02, level], [dur, 0]]); noise('white', t, dur + 0.02, g); };
+
+  /* A steady part of a machine: tones and noise under one envelope. tones: [type, from Hz, to Hz, level]. */
+  const machine = (t, dur, tones, air, level, to, up = 0.12, down = 0.18) => {
+    const g = gain(0, to); line(g.gain, t, [[0, 0], [up, level], [dur - down, level], [dur, 0]]);
+    for (const [type, a, b, v] of tones) line(osc(type, a, t, dur + 0.02, gain(v, g)).frequency, t, [[0, a], [dur, b]]);
+    if (air) noise('pink', t, dur + 0.02, filter('bandpass', air[0], air[1], gain(air[2], g)));
+    return g;
+  };
+  /* A bright, light click of metal. */
+  const click = (t, f, level, to) => { tap(t, 'white', f, level, 0.012, to); for (const [k, v] of [[1, 0.3], [1.52, 0.2], [2.31, 0.12]]) { const g = gain(0, to); line(g.gain, t, [[0, 0], [0.001, level * v]]); g.gain.setTargetAtTime(0, t + 0.002, 0.022); osc('sine', f * k, t, 0.16, g); } };
+  /* Air that swells and fades as a smooth hill, so nothing clicks or snaps. peak: where its top is, 0 to 1. */
+  const air = (t, dur, level, tone, peak, to) => {
+    const g = gain(0, to), f = filter('lowpass', tone * 2.2, 0.2, filter('highpass', 750, 0.3, filter('highpass', 500, 0.3, g))), hill = new Float32Array(64);
+    for (let i = 0; i < 64; i++) { const p = i / 63, k = p < peak ? p / peak : (1 - p) / (1 - peak); hill[i] = level * (0.5 - 0.5 * Math.cos(Math.PI * k)) ** 1.3; }
+    g.gain.setValueCurveAtTime(hill, t, dur);
+    line(f.frequency, t, [[0, tone * 1.3], [dur * peak, tone * 2.2], [dur, tone * 1.1]]);
+    noise('pink', t, dur + 0.02, f);
+  };
+  /* Slow strokes, each a soft push down and a fainter lift. */
+  const strokes = (t, levels, gap, to) => levels.forEach((v, i) => { air(t + i * gap, 0.52, v, 1150, 0.45, to); air(t + (i + 0.52) * gap, 0.36, v * 0.3, 1500, 0.5, to); });
+  const across = (t, dur, to) => { const p = pan(-0.4, to); p.pan.setValueAtTime(-0.4, t); p.pan.linearRampToValueAtTime(0.5, t + dur); return p; };
+  /* The first round's bark, dry and with its edge taken off. */
+  const bark = (t, f0, level, to) => {
+    const g = gain(0, filter('lowpass', 1500, 0.3, to)); line(g.gain, t, [[0, 0], [0.035, level], [0.12, level * 0.7], [0.23, 0]]);
+    const a = filter('bandpass', 640, 1.6, g), mix = gain(1, a);
+    for (const [type, v] of [['sawtooth', 0.5], ['triangle', 0.7]]) line(osc(type, f0, t, 0.25, gain(v, mix)).frequency, t, [[0, f0 * 0.85], [0.06, f0 * 1.12], [0.23, f0 * 0.76]]);
+    noise('pink', t, 0.25, gain(0.2, mix));
+  };
+
+  /* A small animal: a tone through a mouth that opens and closes. curve and mouth: [part of dur, Hz]. */
+  const pup = (t, dur, curve, mouth, level, to) => {
+    const g = gain(0, to), points = (list, k = 1) => list.map(([p, f]) => [p * dur, f * k]);
+    line(g.gain, t, [[0, 0], [dur * 0.14, level], [dur * 0.6, level * 0.85], [dur, 0]]);
+    const a = filter('bandpass', 700, 1.6, g), b = filter('bandpass', 1900, 2.4, gain(0.4, g)), mix = gain(1, a); mix.connect(b);
+    line(a.frequency, t, points(mouth)); line(b.frequency, t, points(mouth, 2.3));
+    const wobble = gain(9); osc('sine', 11, t, dur + 0.02, wobble);
+    for (const [type, v] of [['sawtooth', 0.35], ['triangle', 0.6]]) { const o = osc(type, curve[0][1], t, dur + 0.02, gain(v, mix)); wobble.connect(o.frequency); line(o.frequency, t, points(curve)); }
+  };
+  const hum = (t, curve, level, to) => {
+    const dur = curve.at(-1)[0], g = gain(0, to); line(g.gain, t, [[0, 0], [Math.min(0.09, dur * 0.25), level], [dur * 0.7, level * 0.8], [dur, 0]]);
+    const vib = gain(7); osc('sine', 6.5, t, dur + 0.02, vib);
+    for (const [k, v] of [[1, 0.8], [2, 0.16], [3, 0.05]]) { const o = osc('sine', curve[0][1] * k, t, dur + 0.02, gain(v, g)); vib.connect(o.frequency); line(o.frequency, t, curve.map(([d, f]) => [d, f * k])); }
+  };
+  const puff = (t, level, to) => { const g = gain(0, to), f = filter('bandpass', 1500, 0.7, g); line(g.gain, t, [[0, 0], [0.03, level], [0.14, level * 0.5], [0.42, 0]]); line(f.frequency, t, [[0, 1000], [0.05, 1900], [0.42, 1100]]); noise('pink', t, 0.45, f); };
+
+  /* ---------- music: play(piece, to) plays bars ahead of time until stop() ---------- */
+  const pieces = [
+    (() => { // Dusk
+      const chords = [[38, 53, 57, 60, 64], [46, 53, 57, 62, 65], [41, 57, 60, 64, 67], [48, 55, 62, 64, 67]];
+      const scale = [62, 65, 67, 69, 72, 74, 77]; let at = 3; const r = rng(21);
+      return { bar: 7.2, play(n, t, to) {
+        const c = chords[n % 4], b = 7.2 / 8;
+        pad(t, c.slice(1), 7.2, 0.17, to, 620); bass(t, c[0], 5.5, 0.16, to);
+        for (const beat of [1, 2.5, 4, 5, 6.5]) if (n > 0 && r() < 0.55) {
+          at = Math.max(0, Math.min(6, at + Math.floor(r() * 5) - 2)); keys(t + beat * b, scale[at], 0.1 + r() * 0.05, to, 3.4);
+        }
+      } };
+    })(),
+    (() => { // Night shift
+      const chords = [[41, 57, 60, 64, 67], [40, 55, 59, 62, 67], [38, 53, 57, 60, 64], [43, 53, 57, 59, 64]];
+      const tune = [[[1, 72], [1.67, 69], [2, 67]], [[2.67, 67], [3, 71]], [[0, 69], [1.67, 65], [2, 64]], [],
+        [[1, 72], [1.67, 74], [2, 76]], [[1.67, 74], [2, 71]], [[0, 72], [1, 69], [2.67, 67]], [[2, 64]]];
+      const r = rng(5), b = 60 / 74;
+      return { bar: b * 4, play(n, t, to) {
+        const c = chords[n % 4];
+        for (const [beat, v] of [[0, 0.075], [2.67, 0.045]]) c.slice(1).forEach((m, i) => keys(t + beat * b + i * 0.014, m, v, to, 2.2));
+        bass(t, c[0], b * 1.6, 0.24, to); bass(t + 2.67 * b, c[0] + (n % 2 ? 7 : 0), b, 0.16, to);
+        if (n < 2) return;
+        kick(t, 0.24, to); kick(t + 2.67 * b, 0.15, to);
+        for (const k of [1, 3]) tap(t + k * b, 'pink', 1500, 0.14, 0.15, to);
+        for (let i = 0; i < 4; i++) { tap(t + i * b, 'white', 7000, 0.035, 0.04, to); tap(t + (i + 0.67) * b, 'white', 7000, 0.018 + r() * 0.012, 0.04, to); }
+        if (n % 16 >= 4 && n % 16 < 12) for (const [beat, m] of tune[(n - 4) % 8]) keys(t + beat * b, m, 0.12, to, 1.8);
+      } };
+    })(),
+    (() => { // Slow shanty
+      const D = [38, 57, 62, 65], C = [36, 55, 60, 64], A = [45, 57, 60, 64], F = [41, 57, 60, 65], B = [46, 58, 62, 65];
+      const chords = [D, C, D, A, F, C, F, D, B, C, D, A, B, C, A, D];
+      const tune = [[[69, 2], [67, 1]], [[64, 1], [67, 1], [72, 1]], [[74, 2], [69, 1]], [[64, 3]], [[65, 1], [69, 1], [72, 1]], [[67, 2], [64, 1]],
+        [[65, 1], [64, 1], [60, 1]], [[62, 3]], [[74, 1], [76, 1], [77, 1]], [[76, 2], [72, 1]], [[74, 1], [72, 1], [69, 1]], [[69, 3]],
+        [[70, 1], [69, 1], [65, 1]], [[67, 1], [69, 1], [64, 1]], [[64, 2], [60, 1]], [[62, 3]]];
+      const b = 0.66;
+      return { bar: b * 3, play(n, t, to) {
+        const c = chords[n % 16], rest = Math.floor(n / 16) % 2 === 1;
+        bass(t, c[0], b * 2.6, 0.24, to);
+        for (const k of [1, 2]) c.slice(1).forEach((m, i) => kalimba(t + k * b + i * 0.02, m, 0.075, to));
+        if (rest) return;
+        let at = 0; for (const [m, d] of tune[n % 16]) { reed(t + at * b, m, d * b * 0.94, 0.17, to); at += d; }
+      } };
+    })(),
+    (() => { // Harbor lights
+      const chords = [[41, 65, 69, 72, 76, 79], [40, 64, 67, 72, 74, 79], [38, 62, 65, 69, 72, 77], [46, 62, 65, 70, 74, 77]];
+      const order = [0, 2, 4, 3, 1, 4, 2, 3], r = rng(11), b = 0.36;
+      return { bar: b * 8, play(n, t, to) {
+        const c = chords[n % 4];
+        pad(t, [c[1] - 12, c[2] - 12, c[3] - 12], b * 8, 0.12, to, 520); bass(t, c[0], b * 6, 0.18, to);
+        order.forEach((k, i) => { if (i === 0 || r() < 0.72) kalimba(t + i * b, c[1 + k], i % 4 ? 0.11 : 0.16, to); });
+      } };
+    })(),
+  ];
+
+  function music(index, to, until) {
+    const out = gain(0, to), room = space(out, 0.28), piece = pieces[index];
+    let next = ctx.currentTime + 0.08, n = 0;
+    line(out.gain, ctx.currentTime, [[0, 0], [0.6, 1]]);
+    const ahead = (till) => { while (next < till) { piece.play(n++, next, room); next += piece.bar; } };
+    if (until !== undefined) { ahead(until); return { stop() {} }; }
+    ahead(ctx.currentTime + 1.6);
+    const timer = setInterval(() => ahead(ctx.currentTime + 1.6), 300);
+    return { stop(fade = 1.2) { clearInterval(timer); out.gain.cancelScheduledValues(ctx.currentTime); out.gain.setTargetAtTime(0, ctx.currentTime, fade / 4); setTimeout(() => out.disconnect(), fade * 2000 + 200); } };
+  }
+
+  /* ---------- the list: loop(to) lasts until stopped, shot(t, to) plays once ---------- */
+  const sounds = {
+    sea: [{ loop: (to) => lasting(to, 1, (t, out, keep) => {
+      const deep = gain(0.3, filter('lowpass', 420, 0.3, out)); keep(noise('brown', t, undefined, deep)); lfo(keep, t, 0.06, 0.08, deep.gain);
+      [[-0.5, 0.093, 620, 1], [0.5, 0.071, 880, 0.83]].forEach(([p, f, tone, speed]) => {
+        const g = gain(0.11, pan(p, out)); lfo(keep, t, f, 0.085, g.gain);
+        const b = filter('bandpass', tone, 0.5, g); lfo(keep, t, f, tone * 0.3, b.frequency); keep(noise('pink', t, undefined, b, speed));
+      });
+    }) }],
+    wind: [{ loop: (to) => lasting(to, 1, (t, out, keep) => {
+      const g = gain(0.16, out), b = filter('bandpass', 430, 2.2, g); keep(noise('pink', t, undefined, b));
+      lfo(keep, t, 0.11, 130, b.frequency); lfo(keep, t, 0.043, 90, b.frequency); lfo(keep, t, 0.077, 0.09, g.gain);
+    }) }],
+    engine: [
+      { loop: (to) => lasting(to, 1, (t, out, keep) => { // old diesel
+        const g = gain(0.34, out), f = filter('lowpass', 240, 0.9, g), chug = gain(0.55, f), beat = gain(0.42, chug.gain);
+        const saw = keep(osc('sawtooth', 44, t, undefined, chug)), sub = keep(osc('triangle', 88, t, undefined, gain(0.5, chug)));
+        const rhythm = keep(osc('triangle', 5, t, undefined, beat)); keep(noise('brown', t, undefined, gain(0.5, chug)));
+        const w = gain(0, out); keep(noise('pink', t, undefined, filter('bandpass', 1100, 0.4, w)));
+        return (speed, boost) => { const now = ctx.currentTime, go = (p, v) => p.setTargetAtTime(v, now, 0.35), k = speed + (boost ? 0.7 : 0);
+          go(saw.frequency, 40 + k * 22); go(sub.frequency, 80 + k * 44); go(rhythm.frequency, 4.4 + k * 6.5); go(f.frequency, 200 + k * 240);
+          go(g.gain, 0.26 + k * 0.1); go(w.gain, k * 0.11); };
+      }) },
+      { loop: (to) => lasting(to, 1, (t, out, keep) => { // soft hum
+        const g = gain(0.2, out), f = filter('lowpass', 300, 0.5, g);
+        const tones = [[55, 0.6], [55.6, 0.5], [110.4, 0.3], [165, 0.1]].map(([h, v]) => [h, keep(osc('triangle', h, t, undefined, gain(v, f)))]);
+        const w = gain(0, out); keep(noise('pink', t, undefined, filter('bandpass', 900, 0.4, w)));
+        return (speed, boost) => { const now = ctx.currentTime, k = speed + (boost ? 0.7 : 0);
+          tones.forEach(([h, o]) => o.frequency.setTargetAtTime(h * (0.85 + k * 0.42), now, 0.5));
+          g.gain.setTargetAtTime(0.12 + k * 0.08, now, 0.4); w.gain.setTargetAtTime(k * 0.16, now, 0.4); };
+      }) },
+    ],
+    crane: [
+      { dur: 3.6, shot(t, to) { // Harbor crane: an electric hum, the cable's whirr, and two locks that turn
+        const s = space(to, 0.12), run = (d, dur, a, b) => machine(t + d, dur, [['triangle', a, b, 0.5], ['sine', a * 2, b * 2, 0.3], ['sine', a * 6, b * 6, 0.06]], [1800, 1.2, 0.22], 0.2, s, 0.2, 0.25);
+        run(0, 1.05, 96, 112); click(t + 1.1, 1250, 0.3, s); click(t + 1.23, 980, 0.34, s); run(1.4, 1.2, 116, 92); steel(t + 2.62, 0.3, 0.8, s); } },
+      { dur: 3.6, shot(t, to) { // Hydraulic arm: a pump, oil pushed through a hose, a firm clamp
+        const s = space(to, 0.08), push = (d, dur, up) => { machine(t + d, dur, [['sawtooth', 58, 62, 0.12], ['sine', 410, up ? 455 : 380, 0.07]], [up ? 950 : 700, 0.9, 0.7], 0.32, s, 0.09, 0.12); hiss(t + d + dur - 0.05, 0.22, 0.06, s); };
+        push(0, 0.85, true); tap(t + 0.98, 'brown', 260, 0.7, 0.09, s); steel(t + 0.99, 0.14, 0.4, s); push(1.3, 1.15, false); tap(t + 2.6, 'brown', 220, 0.8, 0.1, s); steel(t + 2.61, 0.16, 0.5, s); } },
+      { dur: 3.5, shot(t, to) { // Chain hoist: links that run over a wheel, a hook that catches
+        const s = space(to, 0.1), chain = (d, dur, gap) => { for (let x = 0, i = 0; x < dur; x += gap * (0.85 + 0.3 * rand()), i++) click(t + d + x, [2100, 2650, 1850, 2400][i % 4] * (0.96 + 0.08 * rand()), 0.075 + 0.05 * rand(), s); };
+        chain(0, 0.9, 0.055); click(t + 1.02, 1100, 0.32, s); click(t + 1.09, 1480, 0.2, s); chain(1.4, 1.05, 0.065); steel(t + 2.55, 0.3, 1, s); } },
+      { dur: 3.2, shot(t, to) { // Small robot: short steps with a pitch each, then a snap
+        const s = space(to, 0.08), step = (d, dur, f) => machine(t + d, dur, [['triangle', f, f, 0.7], ['square', f * 2, f * 2, 0.07], ['sine', f * 3, f * 3, 0.1]], [f * 5, 1, 0.12], 0.26, s, 0.012, 0.03);
+        [[0, 0.16, 220], [0.2, 0.16, 277], [0.4, 0.3, 330]].forEach((a) => step(...a)); click(t + 0.86, 1700, 0.34, s); click(t + 0.92, 2300, 0.22, s);
+        [[1.25, 0.3, 294], [1.6, 0.16, 247], [1.8, 0.4, 196]].forEach((a) => step(...a)); click(t + 2.32, 900, 0.36, s); steel(t + 2.34, 0.1, 0.6, s); } },
+      { dur: 3.4, shot(t, to) { // Magnet: a hum switches on, the box snaps to it, and it lets go
+        const s = space(to, 0.12);
+        click(t, 1400, 0.16, s); machine(t + 0.05, 0.75, [['sine', 100, 100, 0.6], ['triangle', 200, 200, 0.25], ['sine', 400, 400, 0.07]], undefined, 0.16, s, 0.35, 0.02);
+        steel(t + 0.8, 0.32, 0.7, s); machine(t + 0.82, 1.55, [['sine', 100, 100, 0.6], ['triangle', 200, 200, 0.3], ['sine', 300, 300, 0.12]], [1500, 1.2, 0.12], 0.24, s, 0.02, 0.06);
+        click(t + 2.38, 1100, 0.2, s); steel(t + 2.5, 0.2, 0.9, s); } },
+    ],
+    thud: [{ dur: 1.4, shot(t, to) { thud(t, 0.6, space(to, 0.2)); } }],
+    gull: [{ dur: 2.5, shot(t, to) { strokes(t, [0.7, 0.75, 0.58], 0.78, across(t, 2.4, to)); } }],
+    whale: [
+      { dur: 2.6, shot(t, to) { const s = space(to, 0.22); puff(t, 0.4, s); hum(t + 0.6, [[0, 390], [0.25, 470], [0.5, 430], [0.78, 690]], 0.3, s); hum(t + 1.55, [[0, 620], [0.1, 810], [0.24, 700]], 0.2, s); } },
+    ],
+    seals: [
+      { dur: 1.8, shot(t, to) { [0, 0.33, 0.66, 1.08].forEach((d, i) => bark(t + d, [350, 370, 345, 320][i], 0.4, to)); } },
+    ],
+    dolphins: [{ dur: 2.6, shot(t, to) {
+      const s = space(to, 0.45);
+      [[0, 2300, 3700, 2900], [0.42, 2600, 4100, 2500]].forEach(([d, a, b, c]) => { const g = gain(0, s); line(g.gain, t + d, [[0, 0], [0.05, 0.05], [0.26, 0.045], [0.34, 0]]); line(osc('sine', a, t + d, 0.36, g).frequency, t + d, [[0, a], [0.17, b], [0.34, c]]); });
+      let at = 0.86; for (let i = 0; i < 12; i++) { tap(t + at, 'white', 3200, 0.1, 0.012, s); at += 0.062 - i * 0.003; }
+      splash(t + 1.5, 0.3, s);
+    } }],
+    storm: [{ loop: (to) => lasting(to, 1, (t, out, keep) => {
+      const low = gain(0.55, filter('lowpass', 190, 0.7, out)); keep(noise('brown', t, undefined, low, 0.7)); lfo(keep, t, 0.17, 0.25, low.gain);
+      const g = gain(0.24, out), b = filter('bandpass', 560, 1.8, g); keep(noise('pink', t, undefined, b)); lfo(keep, t, 0.23, 230, b.frequency); lfo(keep, t, 0.31, 0.12, g.gain);
+      keep(noise('white', t, undefined, filter('highpass', 3800, 0.3, gain(0.045, out))));
+    }) }],
+    bottle: [{ dur: 1.6, shot(t, to) { const s = space(to, 0.2);
+      [[1480, 0.09, 0.5], [2790, 0.05, 0.3], [4310, 0.02, 0.15]].forEach(([f, v, d]) => { const g = gain(0, s); line(g.gain, t, [[0, 0], [0.003, v]]); g.gain.setTargetAtTime(0, t + 0.004, d / 4); osc('sine', f, t, d + 0.2, g); });
+      [0.38, 0.55, 0.68, 0.9].forEach((d, i) => tap(t + d, 'white', 2600 + i * 500, 0.09, 0.11, s)); } }],
+    horn: horns.map((h) => ({ dur: 4.2, shot: (t, to) => h(t, to, long), short: (t, to) => h(t, to, short) })),
+    music: pieces.map((_, i) => ({ loop: (to) => music(i, to), offline: (to, until) => music(i, to, until) })),
+    ride: [{ dur: 15, shot(t, to) {
+      const s = space(to, 0.6);
+      [[46, 58, 62, 65], [48, 60, 64, 67], [50, 62, 65, 69], [53, 60, 65, 69, 72]].forEach((c, i) => { pad(t + i * 3, c.slice(1), i === 3 ? 4 : 3, 0.24, s, 900); bass(t + i * 3, c[0], 3.2, 0.26, s); });
+      [[0.5, 70], [1.25, 74], [2, 77], [3.5, 72], [4.25, 76], [5, 79], [6.5, 74], [7.25, 77], [8, 81], [9.2, 84], [9.95, 81], [10.7, 77]].forEach(([d, m]) => kalimba(t + d, m, 0.2, s));
+    } }],
+    found: [{ dur: 6, shot(t, to) {
+      const s = space(to, 0.7); horn(t, [41], 1.6, 0.2, 420, s); pad(t + 0.4, [53, 60, 64, 67, 69], 3, 0.22, s, 950); keys(t + 1.1, 72, 0.13, s, 3); keys(t + 1.7, 77, 0.13, s, 3); keys(t + 2.5, 81, 0.11, s, 3.4);
+    } }],
+    chime: [{ dur: 2, shot(t, to) { const s = space(to, 0.4); [77, 81, 84].forEach((m, i) => kalimba(t + i * 0.11, m, 0.2, s)); } }],
+  };
+  /* Measured, then set so nothing jumps out: loops lowest, the horn highest. In dB. */
+  const trims = { sea: [-15], wind: [6], engine: [-13, -8], crane: [-2, 4, 6, -5, -6], thud: [-6], gull: [-5], whale: [-6], seals: [-1], dolphins: [4],
+    storm: [-15], bottle: [5], horn: [-5], music: [-6, -9, -8, -7], ride: [-7], found: [-2], chime: [-6] };
+  for (const [id, list] of Object.entries(sounds)) list.forEach((v, i) => {
+    const ways = new WeakMap(), level = 10 ** (trims[id][i] / 20);
+    const way = (to) => { if (!ways.has(to)) { const low = filter('highpass', 32, 0.5, to); ways.set(to, gain(level, low)); } return ways.get(to); };
+    for (const k of ['shot', 'short']) if (v[k]) { const f = v[k]; v[k] = (t, to) => f(t, way(to)); }
+    for (const k of ['loop', 'offline']) if (v[k]) { const f = v[k]; v[k] = (to, x) => f(way(to), x); }
+  });
+  return { ctx, sounds, gain, filter, splash, thud, line };
+}
+</script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const GROUPS = [
+ ['Remade for you', 'The version you played last is the one the moments use.', [
+  ['gull', 'Gull', 'Three light flaps, a little faster than before.', ['Play']],
+ ]],
+ ['Already kept', 'Here to play again. Change your mind any time.', [
+  ['crane', 'Crane and container', 'The magnet: a hum and a clack.', ['Play']],
+  ['horn', 'Horn', 'Open and friendly.', ['Long blast']],
+  ['seals', 'Seals', 'The first bark, softened.', ['Play']],
+  ['whale', 'Whale', 'The calf: a puff of air and a squeak.', ['Play']],
+  ['engine', 'Engine', 'The quieter old diesel. It follows the speed slider above.', ['Play']],
+  ['music', 'Music', 'Night shift, the lo-fi beat.', ['Play']],
+  ['radio', 'A radio at my booth', 'The same music from a small radio.', ['Play']],
+  ['ride', 'The whale ride', 'Rises while the whale carries the ship home.', ['Play']],
+  ['found', 'The lighthouse finds you', 'After the silence, as the page comes back.', ['Play']],
+  ['chime', 'A badge unlocks', 'Three small notes.', ['Play']],
+  ['sea', 'Sea', 'Always there, very low.', ['Play']],
+  ['wind', 'Wind', 'Under the sea.', ['Play']],
+  ['dolphins', 'Dolphins', 'When they jump beside the ship.', ['Play']],
+  ['storm', 'Storm', 'With the countdown past the buoys.', ['Play']],
+  ['bottle', 'Bottle', 'When you open the message.', ['Play']],
+ ]],
+];
+const IDS = GROUPS.flatMap((g) => g[2]);
+const KEY = 'harbor-sound-test.v1';
+const FIRST = { horn: 0, crane: 0, gull: 0, whale: 0, seals: 0, music: 1, engine: 0 }, KEPT = ['crane', 'horn', 'seals', 'whale', 'engine', 'music', 'radio', 'ride', 'found', 'chime', 'sea', 'wind', 'dolphins', 'storm', 'bottle'];
+let saved = { round: 9, use: { ...FIRST, crane: 4 }, vote: Object.fromEntries(KEPT.map((id) => [id, 'Keep'])), note: {}, mix: { vworld: 35, vmusic: 90 } };
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.use && s.round === 9) saved = { ...saved, ...s, use: { ...saved.use, ...s.use } };
+ // From earlier rounds only the levels and the notes on what was kept stay: the versions are others now.
+ else if (s && s.use) { saved.mix = { ...saved.mix, ...s.mix }; for (const id of KEPT) if (s.note?.[id]) saved.note[id] = s.note[id]; } } catch { /* starts fresh */ }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* kept for this visit */ } report(); };
+
+$('list').innerHTML = GROUPS.map(([title, text, items]) => `<section><h2>${title}</h2>${text ? `<p class="dim">${text}</p>` : ''}${items.map(([id, name, where, versions]) => `<div class="item"><div><h3>${name}</h3><p>${where}</p></div>
+<div class="row" role="group" aria-label="${name}: play">${versions.map((v, i) => `<button data-play="${id}" data-i="${i}" aria-pressed="false" aria-label="${v === 'Play' ? `Play ${name}` : v}">${v}</button>`).join('')}${id === 'horn' ? '<button data-play="horn" data-i="short" aria-pressed="false">Short blast</button>' : ''}${versions.length > 1 ? `<p id="use-${id}" style="flex-basis:100%"></p>` : ''}</div>
+<div><div class="row" role="group" aria-label="${name}: your verdict">${['Keep', 'Change', 'Drop'].map((v) => `<button data-vote="${id}" data-v="${v}" aria-pressed="false">${v}</button>`).join('')}</div><input type="text" id="note-${id}" data-note="${id}" aria-label="${name}: note" placeholder="Note"></div></div>`).join('')}</section>`).join('')
+ + `<section><h2>Your picks</h2><p class="dim">Copy this into our chat when you're done.</p><pre id="out"></pre><button id="copy">Copy my picks</button> <span id="copied" role="status"></span></section><button id="stop">Stop all sound</button>`;
+
+/* ---------- the way through the speakers ---------- */
+let k, bus, on;                       // the kit, its buses, and what plays now
+const LEVEL = 1.7;
+function start() {
+  if (!k) {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    k = createKit(ctx);
+    const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -9; limit.ratio.value = 12; limit.attack.value = 0.004; limit.release.value = 0.25; limit.connect(ctx.destination);
+    const all = k.gain(LEVEL, limit), wall = k.filter('lowpass', 18000, 0.4, all), mwall = k.filter('lowpass', 18000, 0.4, all), thin = k.filter('highpass', 20, 0.5, mwall);
+    bus = { all, wall, mwall, thin, world: k.gain(1, wall), music: k.gain(0.7, thin) };
+    fresh();
+    mix();
+  }
+  void k.ctx.resume();
+}
+/* New ones for each thing played, so stopping also cuts what plays only once. */
+function fresh() { bus.wfade = k.gain(1, bus.world); bus.mfade = k.gain(1, bus.music); bus.cue = k.gain(1, bus.all); }
+const ease = (p, v, s = 0.4) => { const t = k.ctx.currentTime; p.cancelScheduledValues(t); p.setTargetAtTime(v, t, s); };
+function mix() { if (k) { ease(bus.world.gain, $('vworld').value / 100, 0.05); ease(bus.music.gain, $('vmusic').value / 100, 0.05); } }
+const say = (t) => { $('say').textContent = t; };
+const loop = (id, to = bus.wfade) => { const s = k.sounds[id][saved.use[id] ?? 0].loop(to); on.stops.push(s); return s; };
+const shot = (id, to = bus.wfade, how = 'shot') => k.sounds[id][saved.use[id] ?? 0][how](k.ctx.currentTime + 0.04, to);
+const at = (ms, f) => on.timers.push(setTimeout(f, ms));
+const helmButtons = (v) => { for (const id of ['boost', 'blast', 'dock', 'speed']) $(id).disabled = !v; };
+
+function stop(fade = 0.6) {
+  if (!on) return;
+  on.timers.forEach(clearTimeout); on.stops.forEach((s) => s.stop(fade));
+  const old = [bus.wfade, bus.mfade, bus.cue]; old.forEach((n) => ease(n.gain, 0, fade / 4)); setTimeout(() => old.forEach((n) => n.disconnect()), fade * 2500); fresh();
+  on.button?.setAttribute('aria-pressed', 'false');
+  on = undefined; $('dark').style.opacity = 0; helmButtons(false); $('pods').disabled = true; say('Nothing is playing.');
+}
+function begin(button) {
+  start(); stop();
+  on = { button, stops: [], timers: [] }; button?.setAttribute('aria-pressed', 'true');
+  ease(bus.wall.frequency, 18000, 0.05); ease(bus.mwall.frequency, 18000, 0.05); ease(bus.thin.frequency, 20, 0.05);
+}
+const gulls = (first = 4000) => at(first, () => { shot('gull'); gulls(20000 + Math.random() * 25000); });
+const harbor = (music = true) => { loop('sea'); loop('wind'); if (music) loop('music', bus.mfade); gulls(); $('pods').disabled = false; };
+const surge = (boost = false) => on?.engine?.set($('speed').value / 100, boost);
+const sail = () => { on.engine = loop('engine'); surge(); helmButtons(true); };
+
+const MOMENTS = [
+ ['At home', () => { harbor(); say('Sea, wind, wings now and then, and the music.'); }],
+ ['Take the helm', () => { harbor(); shot('horn'); at(1100, sail); say('A long blast as you leave. Try the speed, Boost, and Dock.'); }],
+ ['Lose the connection', () => {
+  harbor(); sail(); const storm = loop('storm', bus.cue); void storm;
+  ease(bus.mwall.frequency, 260, 3.4); ease(bus.mfade.gain, 0.25, 4); $('dark').style.opacity = 0.25;
+  for (let i = 10; i > 0; i--) at((10 - i) * 1000, () => { say(`Connection to the cluster: ${i} s left. The storm rises and the music sinks.`); });
+  at(6000, () => { $('dark').style.opacity = 0.55; });
+  at(10000, () => { on.stops.forEach((s) => s.stop(0.3)); on.stops = []; on.timers.forEach(clearTimeout); on.timers = []; helmButtons(false); $('pods').disabled = true; on.engine = undefined; $('dark').style.opacity = 1; say('Black and silent.');
+   at(3200, () => { shot('found', bus.cue); say('The lighthouse finds you.'); });
+   at(5200, () => { $('dark').style.opacity = 0; ease(bus.mwall.frequency, 18000, 1); ease(bus.mfade.gain, 1, 1.5); harbor(); say('The harbor and its music come back.'); }); });
+ }],
+ ['Ride the whale', () => {
+  $('dark').style.opacity = 1; say('Black and silent.');
+  at(1200, () => { shot('whale', bus.cue); say('Something answers in the dark.'); });
+  at(4200, () => { $('dark').style.opacity = 0; loop('sea'); shot('ride', bus.cue); say('The whale carries the ship home.'); });
+  at(18100, () => { k.splash(k.ctx.currentTime + 0.03, 0.4, bus.wfade); say('Back in the bay.'); });
+  at(20100, () => { loop('wind'); loop('music', bus.mfade); gulls(); });
+ }],
+ ['Inside a container', () => { harbor(); ease(bus.wall.frequency, 330, 0.5); ease(bus.mwall.frequency, 420, 0.5); say('The door shuts: the same harbor and music, from inside steel walls.'); }],
+ ['At my booth', () => { harbor(); radio(); say('The music now comes from a small radio on the counter.'); }],
+];
+const radio = () => { ease(bus.thin.frequency, 520, 0.4); ease(bus.mwall.frequency, 2700, 0.4); };
+$('moments').innerHTML = MOMENTS.map(([name], i) => `<button data-moment="${i}" aria-pressed="false">${name}</button>`).join('');
+
+/* ---------- controls ---------- */
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.moment !== undefined) { const same = on?.button === b; if (same) return stop(); begin(b); MOMENTS[d.moment][1](); }
+  else if (d.play) {
+    const id = d.play, same = on?.button === b, version = d.i === 'short' ? undefined : +d.i;
+    if (version !== undefined && document.getElementById(`use-${id}`)) { saved.use[id] = version; save(); marks(); }
+    if (same && (id === 'radio' || k.sounds[id][0].loop)) return stop();
+    begin(b); const v = id === 'radio' ? k.sounds.music[saved.use.music] : k.sounds[id][saved.use[id] ?? 0];
+    say(`Playing: ${IDS.find((x) => x[0] === id)[1]}.`);
+    if (id === 'radio') { radio(); loop('music', bus.mfade); }
+    else if (id === 'music') loop('music', bus.mfade);
+    else if (v.loop) { const s = loop(id, bus.cue); if (id === 'engine') { on.engine = s; surge(); $('speed').disabled = $('boost').disabled = false; } }
+    else {
+      const mine = on; shot(id, bus.cue, version === undefined ? 'short' : 'shot');
+      at((version === undefined ? 2.6 : v.dur) * 1000, () => { if (on === mine) stop(); });
+    }
+  }
+  else if (d.vote) { saved.vote[d.vote] = saved.vote[d.vote] === d.v ? undefined : d.v; save(); marks(); }
+  else if (b.id === 'stop') stop();
+  else if (b.id === 'blast') shot('horn', bus.wfade, 'short');
+  else if (b.id === 'pods') shot('crane');
+  else if (b.id === 'dock') { helmButtons(false); on.engine?.set(0, false); shot('horn', bus.wfade, 'short'); say('Docking: a short blast, the engine slows, and the hull meets the tires.'); const e2 = on.engine;
+    at(1900, () => { k.sounds.thud[0].shot(k.ctx.currentTime + 0.03, bus.wfade); e2?.stop(1.5); say('Docked.'); }); }
+  else if (b.id === 'copy') navigator.clipboard.writeText($('out').textContent).then(() => { $('copied').textContent = 'Copied.'; }, () => { getSelection().selectAllChildren($('out')); $('copied').textContent = 'Selected: copy it with your keyboard.'; });
+});
+const boost = $('boost');
+boost.addEventListener('pointerdown', (e) => { boost.setPointerCapture(e.pointerId); surge(true); });
+for (const n of ['pointerup', 'pointercancel', 'blur']) boost.addEventListener(n, () => surge(false));
+boost.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') surge(true); });
+boost.addEventListener('keyup', () => surge(false));
+$('speed').addEventListener('input', () => surge());
+for (const id of ['vworld', 'vmusic']) { if (saved.mix[id] !== undefined) $(id).value = saved.mix[id]; $(id).addEventListener('input', () => { saved.mix[id] = $(id).value; mix(); save(); }); }
+document.addEventListener('input', (e) => { const id = e.target.dataset?.note; if (id) { saved.note[id] = e.target.value; save(); } });
+document.addEventListener('visibilitychange', () => { if (k) ease(bus.all.gain, document.hidden ? 0 : LEVEL, 0.25); });
+
+function marks() {
+  for (const b of document.querySelectorAll('[data-vote]')) b.setAttribute('aria-pressed', String(saved.vote[b.dataset.vote] === b.dataset.v));
+  for (const [id, , , versions] of IDS) if (versions.length > 1) $(`use-${id}`).textContent = `In the moments: ${versions[saved.use[id]]}`;
+}
+function report() {
+  $('out').textContent = [...IDS.map(([id, name, , versions]) => {
+    const which = versions.length > 1 ? ` (${versions[saved.use[id]]})` : '', note = saved.note[id]?.trim();
+    return `${name}${which}: ${saved.vote[id] ?? 'no verdict yet'}${note ? `. ${note}` : ''}`;
+  }), `Levels: harbor ${$('vworld').value}, music ${$('vmusic').value}`].join('\n');
+}
+for (const [id] of IDS) $(`note-${id}`).value = saved.note[id] ?? '';
+marks(); report();
+}
+</script></body></html>

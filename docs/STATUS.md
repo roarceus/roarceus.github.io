@@ -15,9 +15,9 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 ## Next steps
 
 1. Tasks 1 to 10 are merged, and so are the bay (10a, PR #342, [design](plans/stage-8-bay-design.md)), the bigger
-   islands (10d, PR #345), the booth (10e, PR #347), and the animals (10b, PR #348). In review: 10c (#341, losing
-   the connection, the bottle's message), on `feat/stage-8-signal`. Next is sound, off by default, with its own design.
-   Then Task 11 (the flat harbor, #313).
+   islands (10d, PR #345), the booth (10e, PR #347), the animals (10b, PR #348), and losing the connection
+   (10c, PR #349). Next is sound, off by default (Task 10f, [design](plans/stage-8-sound-design.md), on `feat/stage-8-sound`):
+   issue #350, approved, in progress. Then Task 11 (the flat harbor, #313).
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
    Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).
