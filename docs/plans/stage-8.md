@@ -77,6 +77,7 @@ frontend-design and ui-ux-pro-max for Tasks 2, 3, 10, and 12.
 | 10f  | #350  | `feat(cluster): let visitors turn on the harbor's sound`                | 10c   |
 | 11   | #313  | `feat(cluster): draw the flat map as the harbor`                        | 8     |
 | 12   | #314  | `feat(plain): put the harbor picture on the plain view and share cards` | 9, 10 |
+| 12a  | #354  | `feat(cluster): show the booth in the phone's view of personal`         | 11    |
 | 13   | #315  | `fix(a11y): ...` and others, one PR per audit's findings                | 12    |
 | 14   | #316  | `docs(docs): sign off stage 8`, then the 0.9.0 release                  | 13    |
 
@@ -1084,7 +1085,7 @@ tests.
       with room around them (WCAG 2.5.8).
 - [x] **Step 4:** e2e on CI's GPU-less browsers (they see this map), `pnpm check`, commit, open the PR.
 
-**As built (2026-12-25):**
+**As built (merged 2026-12-25, PR #353):**
 
 - `flat-plan.ts` and the layout's `Plan` are gone: `layout.ts` is the 3D scene's alone, and `flat.ts` has the map's spots. More nodes
   than places go in rows of two below, and the view grows, in place of the rings and the search for room for barges.
@@ -1108,6 +1109,11 @@ tests.
       Failing e2e first: the picture has a size before it loads, `/plain/` still runs no scene code.
 - [ ] **Step 3: share cards and icon:** orange hexagon, the harbor in place of the hex strip. `pnpm og`.
 - [ ] **Step 4:** Lighthouse on `/plain/` at 90 or more on mobile, `pnpm check`, commit, open the PR.
+
+### Task 12a: The booth in the phone's view of personal (#354)
+
+Decided on 2026-12-25, after Task 11: on upright phones the view of `personal` moves so that the booth is in it. The issue
+has the scope and the criteria. The new view gets shown to me before it's built. Whether it goes before Task 13 is open.
 
 ### Task 13: Checks on the finished site (#315)
 

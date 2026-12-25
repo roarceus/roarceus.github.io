@@ -14,17 +14,18 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 
 ## Next steps
 
-1. Tasks 1 to 10 are merged, and so are the bay (10a, PR #342, [design](plans/stage-8-bay-design.md)), the bigger
+1. Tasks 1 to 11 are merged, and so are the bay (10a, PR #342, [design](plans/stage-8-bay-design.md)), the bigger
    islands (10d, PR #345), the booth (10e, PR #347), the animals (10b, PR #348), losing the connection
-   (10c, PR #349), and sound (10f, PR #351, [design](plans/stage-8-sound-design.md)). Now: Task 11, the flat harbor (#313),
-   in review on `feat/stage-8-flat-harbor`; its design and what was built are in the [plan](plans/stage-8.md). Then Tasks 12 to 14.
+   (10c, PR #349), and sound (10f, PR #351, [design](plans/stage-8-sound-design.md)). The flat harbor was Task 11 (PR #353).
+   Now: Task 12, the plain view's picture, the share cards, and the icon (#314), on `feat/stage-8-harbor-picture`. Then the
+   booth in the phone's view of `personal` (#354, its place in the order is open), and Tasks 13 and 14.
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
    Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).
 
 ## Open questions
 
-Should the view of `personal` on phones move so the booth is in it? It's just past the left edge now. Not part of Task 11: it would be an issue of its own. A chore of mine: global `~/.npmrc` uses `http://`.
+Does #354 go before Task 13? (That the view of `personal` on phones moves so the booth is in it is decided, 2026-12-25.) A chore of mine: global `~/.npmrc` uses `http://`.
 
 ## Where things live
 
@@ -77,6 +78,9 @@ only what applies everywhere goes below.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.
 - Not tested: the harbor's sound in Safari on a computer (I heard it on my phone and computer), Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`).
+- Once, in a local run with three workers, WebKit lost its WebGL context in `home.spec.ts` ("preloads the terminal data file",
+  2026-12-25). Not seen again in 69 repeats or in CI, cause unknown. If it comes back, find the cause.
+- The 2D map isn't tested on a real phone without WebGL2.
 - Ubuntu's package mirror can be so slow that a browser install uses up a CI job (main's run for PR #327, two WebKit jobs): no fix yet.
   CI's `e2e (webkit)` job takes 11 to 16 minutes of its 20 (2026-12-24).
 - The dashboard's page view waits for the terminal island (`client:idle`), so a visit that leaves `/`
