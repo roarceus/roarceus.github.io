@@ -52,7 +52,12 @@
   pick square (44px or more); etcd is exactly 44 on the desk, so a move of a part or flag can fail it. It also checks
   the controller manager's name stays under the wheel and over the island's. A label's `fallbacks` (the apiserver's,
   down the tower) replace the spot outward that `labelSpots` gives other parts.
-- **The 2D map's spots** come from `lib/scene/flat.ts` and `flat-plan.ts`, not from the 3D ones: islands tilt, what's on them doesn't.
+- **The 2D map (#313)** has its own spots, in `lib/scene/flat.ts`: seen from straight above, in the 3D order, by role and age, never by name.
+  `ClusterMap.astro` puts `FlatIsland`, `FlatControlPlane`, and `FlatName` together. A scoped style there doesn't reach into those: wrap it in
+  `:global()`. `data-berth` on a link is the ship's way from home to its island (`data-dock` is taken: it marks the desk's cards). What a barge says stays
+  out of the island's link, or axe fails its name (2.5.3). `data-pods` marks a count map-sync keeps up to date: live islands only.
+  Under 4.6 px a unit names drop their second line and move (`data-tight`), so check 320x568, 844x390, and 900x700 with the details open after any change.
+  Pods stand on light ground, told by their dark outline (3:1): never fade that, only the fill.
 - **Reach (#343):** a small thing picks from around it only while all of it is in front of the camera (`onScreen`), and over
   an island only if it stands there (`standsOn`). Behind the camera a box projects mirrored and covered the page.
 - Picking caches its targets until `targets()` returns a new map: replace `clusterKeys`, never change it

@@ -43,7 +43,7 @@ Everything is made in code with the browser's Web Audio. The music is ours too, 
 
 Two places change how all of it sounds:
 
-- **Inside a container** the harbor and the music are muffled, as through steel walls.
+- **Inside a container** the harbor and the music are muffled, as through steel walls. A badge stays clear.
 - **At my booth** the music comes from a small radio on the counter.
 
 The ride's tune lasts 15 seconds and the ride 9.5, so the tune plays out over the harbor before the music comes back. Esc, which skips
@@ -173,7 +173,7 @@ Labels `type: feat`, `area: cluster`; milestone `Stage 8: UI refresh`.
 > - [ ] The switch works by mouse, touch, and keyboard, says whether it's on, and is 44px at every width from 320 to 2560.
 > - [ ] The choice is remembered in this browser. On the next visit the sound starts with the first click or key, never before.
 > - [ ] Every sound of design §3 plays when it should, and at most two cranes sound at once.
-> - [ ] Inside a container all of it is muffled, and at the booth the music comes from the radio.
+> - [ ] Inside a container the harbor and the music are muffled, but a badge stays clear, and at the booth the music comes from the radio.
 > - [ ] A hidden tab is silent, and so are the flat map and the page after 3D falls back.
 > - [ ] `Pause motion` and reduced motion silence what no longer moves, and nothing else.
 > - [ ] Leaving anything midway leaves no sound behind.

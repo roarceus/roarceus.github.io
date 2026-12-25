@@ -114,6 +114,36 @@ describe('startMapSync', () => {
     stop();
   });
 
+  it("sends the ship to the selection's dock, and home when it has none (#313)", () => {
+    const root = map();
+    const dock = (key: string, at: string) =>
+      root.querySelector<HTMLElement>(`[data-object="${key}"]`)?.setAttribute('data-berth', at);
+    dock('node:northeastern', '10px -35px');
+    dock('pod:asktrace', '10px -35px');
+    dock('node:mastercontrol', '-10px -35px');
+    const ship = document.createElement('div');
+    ship.dataset.ship = '';
+    root.append(ship);
+    const stop = startMapSync(root);
+    const at = () => ship.style.translate;
+    // It fades at each trip: another value starts the animation again.
+    const trip = () => ship.dataset.trip;
+    expect([at(), trip()]).toEqual(['', undefined]);
+    $selection.set({ kind: 'node', name: 'northeastern' });
+    expect(at()).toBe('10px -35px');
+    const first = trip();
+    expect(first).toBeDefined();
+    // The same island: it stays, and doesn't fade.
+    $selection.set({ kind: 'pod', name: 'asktrace' });
+    expect([at(), trip()]).toEqual(['10px -35px', first]);
+    $selection.set({ kind: 'node', name: 'mastercontrol' });
+    expect(at()).toBe('-10px -35px');
+    expect(trip()).not.toBe(first);
+    $selection.set({ kind: 'component', name: 'etcd-control-plane' });
+    expect(at()).toBe('');
+    stop();
+  });
+
   it('stops following the stores when stopped', () => {
     const root = map();
     startMapSync(root)();
@@ -314,6 +344,24 @@ describe('startMapSync game state (#238)', () => {
     expect(pods(root)).not.toContain('pod:asktrace-r3');
     $game.set(emptyGame());
     expect(pods(root)).toEqual(['pod:asktrace', 'pod:asktrace-tools', 'pod:deployment-gating-bot']);
+    stop();
+  });
+
+  it('counts the pods on a node as the game changes them, shown and in its name (#313)', () => {
+    const root = gameMap();
+    const node = root.querySelector<HTMLElement>('[data-object="node:northeastern"]');
+    node?.setAttribute('aria-label', 'node northeastern, Ready, 1 pods');
+    const count = document.createElement('span');
+    count.dataset.pods = '';
+    count.textContent = 'Ready, 1 pods';
+    node?.append(count);
+    const stop = startMapSync(root);
+    const says = () => [count.textContent, node?.getAttribute('aria-label')];
+    // One waits: it isn't on the node.
+    $game.set(game({ replicas: { asktrace: 4 }, waiting: ['asktrace-r4'] }));
+    expect(says()).toEqual(['Ready, 3 pods', 'node northeastern, Ready, 3 pods']);
+    $game.set(emptyGame());
+    expect(says()).toEqual(['Ready, 1 pods', 'node northeastern, Ready, 1 pods']);
     stop();
   });
 

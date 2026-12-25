@@ -1,16 +1,17 @@
 ---
-// The 2D cluster map (design doc stage-4 §5, Task 4): the scene layout seen from above (`lib/scene/flat.ts`),
-// drawn as SVG from content at build time. Every object is a real link to its plain-view
+// The 2D cluster map (stage-8 Task 11, #313): the harbor from straight above, as the concept's flat map, from
+// `lib/scene/flat.ts`. Drawn as SVG from content at build time. Every object is a real link to its plain-view
 // section; with JavaScript, the page's delegated listener runs its `data-run` command in place and
 // map-sync marks the selection and the skill filter. The page holds one map per arrangement and CSS
 // shows the one that fits, so it works without JavaScript. Scene colors (--scene-*) are allowed here.
 // Each map also holds the pod interior's room (#190): one template, filled by map-sync with the pod
 // the terminal is inside, drawn in place of the cluster.
+import FlatControlPlane from '@/components/cluster/FlatControlPlane.astro';
+import FlatIsland from '@/components/cluster/FlatIsland.astro';
 import { plainHref } from '@/lib/commands/fallback';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { waitingText } from '@/lib/scene/clones';
-import { flatMap } from '@/lib/scene/flat';
-import { FLAT } from '@/lib/scene/flat-plan';
+import { FLAT_POD, flatHarbor, TARGET, type Point } from '@/lib/scene/flat';
 import { sceneLayout, type Arrangement, type Vec3 } from '@/lib/scene/layout';
 import { sceneObjects } from '@/lib/scene/objects';
 import { ROOM, ROOM_VIEW, roomParts } from '@/lib/scene/room';
@@ -22,64 +23,17 @@ interface Props {
 }
 
 const { snapshot, arrangement } = Astro.props;
-const layout = sceneLayout(snapshot, FLAT[arrangement]);
+const layout = sceneLayout(snapshot);
+const flat = flatHarbor(snapshot, arrangement);
 const base = url('');
-
-const flat = flatMap(layout, arrangement);
-const { controlPlane } = layout;
 const r2 = (n: number) => Math.round(n * 100) / 100;
-interface Point {
-  x: number;
-  y: number;
-}
-const hex = ({ x, y }: Point, radius: number) =>
-  Array.from({ length: 6 }, (_, i) => {
-    const angle = (Math.PI / 3) * i;
-    return `${String(r2(x + radius * Math.cos(angle)))},${String(r2(y + radius * Math.sin(angle)))}`;
-  }).join(' ');
-const lighthouse = flat.middle(controlPlane);
-const islands = layout.nodes.map((node) => ({
-  ...node,
-  middle: flat.middle(node),
-  flatBarge: flat.barge(node),
-}));
-const barges = islands.flatMap(({ name, flatBarge }) => (flatBarge ? [{ name, ...flatBarge }] : []));
-/** Holds the projects with no node (none today). */
-const raft = snapshot.unscheduled.length > 0 ? flat.raft : undefined;
-/** Where a pod shows: on its island, or on the raft in the order they wait. */
-const podAt = ({ slug, node, position }: (typeof layout.pods)[number]): Point => {
-  const home = layout.nodes.find(({ name }) => name === node);
-  if (home) return flat.on(home, position);
-  const turn = snapshot.unscheduled.findIndex((project) => project.slug === slug);
-  return flat.raft.slots[turn] ?? lighthouse;
-};
-
-// Fit the view to everything, with room for the labels above and under.
-const boxes = [
-  ...[{ middle: lighthouse, radius: controlPlane.radius }, ...islands].map(
-    ({ middle: { x, y }, radius }) => ({
-      x: x - radius,
-      y: y - radius,
-      width: 2 * radius,
-      height: 2 * radius,
-    }),
-  ),
-  ...barges,
-];
-const PAD = { side: 3, top: 5, bottom: 5 };
-const minX = Math.min(...boxes.map((box) => box.x)) - PAD.side;
-const minY = Math.min(...boxes.map((box) => box.y)) - PAD.top;
-const width = Math.max(...boxes.map((box) => box.x + box.width)) + PAD.side - minX;
-const height = Math.max(...boxes.map((box) => box.y + box.height)) + PAD.bottom - minY;
-const viewBox = [minX, minY, width, height].map((n) => String(r2(n))).join(' ');
+const viewBox = flat.view.map(String).join(' ');
 
 const projects = new Map(snapshot.projects.map((project) => [project.slug, project]));
 const objects = new Map(sceneObjects(layout).map((object) => [object.key, object]));
-const labelOf = (id: string) => layout.labels.find((label) => label.id === id);
-/** A link's attributes from the shared object list, so the 3D scene runs and reads the same. */
 /**
- * A link's name holds the words it shows (WCAG 2.5.3): a tip's hint (a pod's tech, a cordoned node's
- * SchedulingDisabled) follows the object's name, as it does on screen.
+ * A link's attributes from the shared object list, so the 3D scene runs and reads the same. Its name holds the words
+ * it shows (WCAG 2.5.3): a hint (a pod's tech, a live node's Ready) follows the object's name, as it does on screen.
  */
 const link = (key: string, hint = '') => {
   const object = objects.get(key);
@@ -87,11 +41,42 @@ const link = (key: string, hint = '') => {
   const label = hint === '' ? object?.label : object?.label.replace(', ', `, ${hint}, `);
   return { href: plainHref(run, base), 'data-run': run, 'data-object': key, 'aria-label': label };
 };
-const spots = (list: Point[]) => list.map(({ x, y }) => `${String(x)},${String(y)}`).join(' ');
-/** A pod from above and a bit in front, and its target, which meets its neighbors' halfway on an island. */
-const POD = { width: 1.4, height: 0.95 };
-const HIT_POD = { width: 4.4, top: 1.8, bottom: 1.1 };
-const short = (name: string) => name.replace(/-control-plane$/, '');
+
+const islands = new Map(flat.islands.map((island) => [island.name, island]));
+const nodes = new Map(snapshot.nodes.map((node) => [node.name, node]));
+/** The ship's way from home to an island's dock, as map-sync moves it. */
+const dockOf = (node: string | undefined): string | undefined => {
+  const dock = islands.get(node ?? '')?.dock;
+  return dock && `${String(r2(dock.x - flat.ship.x))}px ${String(r2(dock.y - flat.ship.y))}px`;
+};
+const awardNode = new Map(snapshot.achievements.map(({ id, node }) => [`achievement:${id}`, node]));
+const flags = flat.flags.map((flag) => {
+  const at = flag.key.replace(':', '/');
+  const [left, , width] = flat.view;
+  /** Near the map's sides its name goes inward, or a phone cuts it. */
+  const aside = (flag.at.x - left) / width;
+  return {
+    ...flag,
+    text: layout.labels.find(({ id }) => id === at)?.text ?? at,
+    dock: dockOf(awardNode.get(flag.key)),
+    anchor: aside < 0.25 ? 'start' : aside > 0.75 ? 'end' : 'middle',
+  } as const;
+});
+/** The islands' barges, which map-sync opens and labels, and the raft for projects with no node. */
+const decks = [
+  ...flat.islands.flatMap(({ name, at, barge }) =>
+    barge ? [{ ...barge, name, low: at.y > flat.lighthouse.y, text: undefined }] : [],
+  ),
+  ...(flat.raft
+    ? [{ ...flat.raft, name: undefined, low: false, text: waitingText(snapshot.unscheduled.length) }]
+    : []),
+];
+/** Where a pod shows: on its island, or on the raft in the order they wait. */
+const podAt = (slug: string, node: string | undefined): Point => {
+  const island = islands.get(node ?? '');
+  const turn = (nodes.get(node ?? '')?.pods ?? snapshot.unscheduled).findIndex((pod) => pod.slug === slug);
+  return (island?.slots ?? flat.raft?.slots)?.[turn] ?? flat.lighthouse;
+};
 
 /**
  * The room as the 3D scene's camera sees it from the front (#311), in its own view, which map-sync swaps in so the
@@ -166,144 +151,127 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
   role="group"
   aria-label="Nodes, pods, and the control plane"
   class:list={[
-    // On desk it fills what the header and the open cards leave free.
-    'cluster-map absolute inset-x-0 bottom-0 h-full w-full desk:h-[calc(100%-var(--header,7rem))] desk:w-[calc(100%-var(--details-cover,0px))]',
+    // On desk it fills what the header, the legend, and the open cards leave free. The room needs no space for the legend.
+    'cluster-map absolute inset-x-0 bottom-0 h-full w-full desk:h-[calc(100%-var(--header,7rem))] desk:w-[calc(100%-var(--details-cover,0px))] [--legend:3rem] [--under-header:0.75rem] desk:not-data-inside:bottom-(--legend) desk:not-data-inside:h-[calc(100%-var(--header,7rem)-var(--legend)-var(--under-header))]',
+    // Under 992px the legend takes two lines.
+    'desk:max-[62rem]:[--legend:3.5rem] desk:max-[62rem]:[--under-header:0.5rem]',
     arrangement === 'upright' ? 'hidden upright:block' : 'block upright:hidden',
   ]}
 >
   <g aria-hidden="true">
-    {islands
-      .filter((node) => !node.cordoned)
-      .map((node) => {
-        const { x, y } = flat.kubelet(node);
-        return <line class="wire" x1={lighthouse.x} y1={lighthouse.y} x2={x} y2={y} />;
-      })}
+    {flat.islands
+      .filter((island) => !island.cordoned)
+      .map(({ hut }) => (
+        <line class="lights" x1={flat.lighthouse.x} y1={flat.lighthouse.y} x2={hut.x} y2={hut.y} />
+      ))}
   </g>
 
-  {islands.map((node) => {
-    const { x, y } = node.middle;
-    const under = r2(y + node.radius);
-    return (
-      <a
-        {...link(`node:${node.name}`, node.cordoned ? 'SchedulingDisabled' : '')}
-        class:list={['node', { cordoned: node.cordoned }]}
-        data-slots={spots(node.slots.map((slot) => flat.on(node, slot)))}
-        data-waiting={node.flatBarge && spots(node.flatBarge.slots)}
-      >
-        <polygon class="platform" points={hex(node.middle, node.radius)} />
-        <polygon class="kubelet" points={hex(flat.kubelet(node), 0.8)} />
-        <text class="name" x={x} y={under} dy="1em" text-anchor="middle">
-          {node.name}
-        </text>
-        {node.cordoned && ' '}
-        {node.cordoned && (
-          <text class="hint tip" x={x} y={under} dy="2.3em" text-anchor="middle">
-            SchedulingDisabled
-          </text>
-        )}
-      </a>
-    );
-  })}
+  {flat.islands.map((island) => (
+    <FlatIsland
+      island={island}
+      pods={nodes.get(island.name)?.pods.length ?? 0}
+      link={link(`node:${island.name}`, island.cordoned ? '' : 'Ready')}
+      dock={dockOf(island.name) ?? ''}
+    />
+  ))}
 
-  {/* Where replicas wait for room (#306): map-sync shows a barge while one does, with how many. */}
-  {[...barges, ...(raft ? [{ name: undefined, ...raft }] : [])].map(({ name, x, y, width, height }) => (
-    <g class="barge" aria-hidden="true" data-barge={name} data-open={name === undefined}>
-      <rect class="platform" x={x} y={y} width={width} height={height} rx="0.6" />
-      <text class="hint" x={r2(x + width / 2)} y={y} dy="-0.5em" text-anchor="middle" data-waiting-label>
-        {name === undefined ? waitingText(snapshot.unscheduled.length) : ''}
+  {/* Not in their islands' links: what they say isn't in those names (WCAG 2.5.3). The raft is always up. */}
+  {decks.map(({ name, low, text, x, y, width, height, label }) => (
+    <g
+      class:list={['barge', { low }]}
+      aria-hidden="true"
+      data-barge={name}
+      data-open={name === undefined ? '' : undefined}
+    >
+      <rect class="deck" x={x} y={y} width={width} height={height} rx="0.8" />
+      <text
+        class="hint"
+        x={label.x}
+        y={label.y}
+        text-anchor="middle"
+        data-waiting-label={name === undefined ? undefined : ''}
+      >
+        {text}
       </text>
     </g>
   ))}
 
-  {/* The lighthouse island is a node too (#309): its parts and flags, drawn after it, sit on top. */}
-  <a {...link('node:control-plane')} class="node">
-    <polygon class="platform control-plane" points={hex(lighthouse, controlPlane.radius)} />
-    <polygon class="kubelet" points={hex(flat.on(controlPlane, controlPlane.kubelet), 0.8)} />
-    <text
-      class="name"
-      x={lighthouse.x}
-      y={r2(lighthouse.y + controlPlane.radius)}
-      dy="1em"
-      text-anchor="middle"
-    >
-      control-plane
+  {/* The visitor's ship: at home it says so; map-sync moves it to the selected island's dock. */}
+  <g
+    class="ship"
+    data-ship
+    aria-hidden="true"
+    transform={`translate(${String(flat.ship.x)} ${String(flat.ship.y)})`}
+  >
+    <path class="hull" d="M-1.5,3.6V-0.4Q-1.5,-2.4 0,-3.8Q1.5,-2.4 1.5,-0.4V3.6Z"></path>
+    <rect class="crate" x="-0.95" y="-1.2" width="1.9" height="1.5" rx="0.15"></rect>
+    <rect class="bridge" x="-0.95" y="1" width="1.9" height="1.6" rx="0.2"></rect>
+    <text class="you" y="4" dy="0.9em" text-anchor="middle">
+      you
     </text>
-  </a>
+  </g>
 
-  {controlPlane.components.map((component) => {
-    const { name } = component;
-    const { x, y } = flat.on(controlPlane, component.position);
-    return (
-      <a {...link(`component:${name}`)} class="component">
-        {component.shape === 'prism' && <polygon class="shape" points={hex({ x, y }, 2.3)} />}
-        {component.shape === 'cylinder' && <ellipse class="shape" cx={x} cy={y} rx="1.5" ry="1.5" />}
-        {component.shape === 'octahedron' && (
-          <polygon
-            class="shape"
-            points={`${String(x)},${String(r2(y - 1.77))} ${String(r2(x + 1.77))},${String(y)} ${String(x)},${String(r2(y + 1.77))} ${String(r2(x - 1.77))},${String(y)}`}
-          />
-        )}
-        {component.shape === 'torus' && <ellipse class="shape ring" cx={x} cy={y} rx="1.35" ry="1.35" />}
-        <text class="small tip" x={x} y={r2(y - 2.3)} dy="-0.3em" text-anchor="middle">
-          {short(name).replace(/^kube-/, '')}
-        </text>
-      </a>
-    );
-  })}
+  {/* The lighthouse island is a node too (#309). */}
+  <FlatControlPlane
+    at={flat.lighthouse}
+    parts={flat.parts.map((part) => ({ ...part, link: link(`component:${part.name}`) }))}
+    link={link('node:control-plane')}
+  />
 
-  {layout.markers.map((marker) => {
-    const home = layout.nodes.find(({ name }) => name === marker.node) ?? controlPlane;
-    const { x, y } = flat.on(home, marker.position);
-    return (
-      <a {...link(`${marker.kind}:${marker.id}`)} class="marker">
-        {marker.kind === 'certificate' ? (
-          <polygon class="shape" points={hex({ x, y }, 1.15)} />
-        ) : (
-          <polygon
-            class="shape"
-            points={`${String(x)},${String(r2(y - 1.1))} ${String(r2(x + 1))},${String(r2(y + 0.7))} ${String(r2(x - 1))},${String(r2(y + 0.7))}`}
-          />
-        )}
-        <text class="tip" x={x} y={r2(y - 1.15)} dy="-0.4em" text-anchor="middle">
-          {labelOf(`${marker.kind}/${marker.id}`)?.text}
-        </text>
-      </a>
-    );
-  })}
+  {flags.map(({ key, at, half, text, dock, anchor }) => (
+    <a {...link(key)} class="marker" data-berth={dock}>
+      <rect
+        class="hit"
+        x={r2(at.x - TARGET.small / 2)}
+        y={r2(at.y - TARGET.small / 2)}
+        width={TARGET.small}
+        height={TARGET.small}
+        rx="0.4"
+      />
+      <path class="pole" d={`M${String(r2(at.x - 1.1))},${String(r2(at.y + 1.8))}v-3.7`} />
+      <path
+        class="shape"
+        d={`M${String(r2(at.x - 1.1))},${String(r2(at.y - 1.8 + (half ? 1.4 : 0)))}l2.5,0.95l-2.5,0.95z`}
+      />
+      <text class="tip" x={at.x} y={r2(at.y - 2)} dy="-0.4em" text-anchor={anchor}>
+        {text}
+      </text>
+    </a>
+  ))}
 
-  {layout.pods.map((pod) => {
-    const project = projects.get(pod.slug);
-    const { x, y } = podAt(pod);
-    const [w, h] = [pod.size * POD.width, pod.size * POD.height];
-    const hit = { x: r2(x - HIT_POD.width / 2), width: HIT_POD.width };
-    const tech = project?.tech.slice(0, 2).join(', ') ?? '';
+  {layout.pods.map(({ slug, node, phase, faded }) => {
+    const { x, y } = podAt(slug, node);
+    const size = islands.get(node ?? '')?.size ?? 1;
+    const [w, h] = [FLAT_POD.width * size, FLAT_POD.height * size];
+    const tech = projects.get(slug)?.tech ?? [];
+    const hint = tech.slice(0, 2).join(', ');
     return (
       <a
-        {...link(`pod:${pod.slug}`, tech)}
-        class:list={['pod', pod.phase.toLowerCase(), { faded: pod.faded }]}
-        data-phase={pod.phase.toLowerCase()}
+        {...link(`pod:${slug}`, hint)}
+        class:list={['pod', { faded }]}
+        data-phase={phase.toLowerCase()}
         data-at={`${String(x)},${String(y)}`}
-        data-skills={project?.tech.map((skill) => skill.toLowerCase()).join('|')}
+        data-skills={tech.map((skill) => skill.toLowerCase()).join('|')}
+        data-berth={dockOf(node)}
       >
-        {/* A pod with another on top keeps the target's lower edge, so `foot` goes from the upper one. */}
-        <rect class="hit" {...hit} y={r2(y - HIT_POD.top)} height={HIT_POD.top + HIT_POD.bottom} />
         <rect
-          class="hit foot"
-          {...hit}
-          y={r2(y + HIT_POD.bottom)}
-          height={r2(HIT_POD.top - HIT_POD.bottom)}
+          class="hit"
+          x={r2(x - (TARGET.width * size) / 2)}
+          y={r2(y - (TARGET.height * size) / 2)}
+          width={r2(TARGET.width * size)}
+          height={r2(TARGET.height * size)}
         />
-        <rect class="shape" x={r2(x - w / 2)} y={r2(y - h / 2)} width={r2(w)} height={r2(h)} rx="0.27" />
+        <rect class="shape" x={r2(x - w / 2)} y={r2(y - h / 2)} width={r2(w)} height={r2(h)} rx="0.3" />
         {/* Every pod has the live dot; CSS shows it only while the pod is Running, as the game changes it. */}
-        <circle class="live" cx={x} cy={y} r={r2(pod.size * 0.18)} />
+        <circle class="live" cx={x} cy={y} r={r2(size * 0.45)} />
         <g class="tip">
-          <text x={x} y={r2(y - h / 2)} dy={tech === '' ? '-0.4em' : '-1.6em'} text-anchor="middle">
-            {pod.slug}
+          <text x={x} y={r2(y - h / 2)} dy={hint === '' ? '-0.4em' : '-1.6em'} text-anchor="middle">
+            {slug}
           </text>
-          {tech !== '' && ' '}
-          {tech !== '' && (
+          {hint !== '' && ' '}
+          {hint !== '' && (
             <text class="hint" x={x} y={r2(y - h / 2)} dy="-0.4em" text-anchor="middle">
-              {tech}
+              {hint}
             </text>
           )}
         </g>
@@ -479,7 +447,9 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
 
 <style>
   .cluster-map {
-    --label: calc(11px * var(--u, 0.07));
+    /* Map units in a CSS pixel. map-sync measures it; this is close to what a page without JavaScript has. */
+    --u: 0.15;
+    --label: calc(11px * var(--u));
     font-family: var(--font-mono);
     overflow: visible;
     /* Its box in the scene slot takes no pointer. */
@@ -505,81 +475,99 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
       transition: none;
     }
   }
-  .cluster-map a {
+  @media (width < 22.5rem) {
+    .cluster-map {
+      --u: 0.28;
+    }
+  }
+  .cluster-map :global(a) {
     outline: none;
   }
-  .cluster-map text {
+  .cluster-map :global(text) {
     fill: var(--text);
     font-size: var(--label);
     paint-order: stroke;
     stroke: var(--scene-bg);
-    stroke-width: calc(3px * var(--u, 0.07));
+    stroke-width: calc(4px * var(--u));
     stroke-linejoin: round;
   }
-  .cluster-map text.hint,
-  .cluster-map text.small {
+  .cluster-map :global(text.hint) {
     fill: var(--text-muted);
-    font-size: calc(10px * var(--u, 0.07));
+    font-size: calc(10px * var(--u));
   }
-  .wire {
-    stroke: var(--scene-link);
-    stroke-width: 0.18;
-    stroke-dasharray: 1.1 0.9;
+  /* The concept's strings of lights. */
+  .lights {
+    stroke: var(--scene-bulb);
+    stroke-width: 0.5;
+    stroke-dasharray: 0 2;
+    stroke-linecap: round;
   }
-  .platform,
-  .control-plane {
-    fill: var(--scene-platform);
-    stroke: var(--scene-platform-edge);
-    stroke-width: 0.22;
+  .hull {
+    fill: var(--scene-ship);
+    stroke: var(--scene-bg);
+    stroke-width: 0.2;
+  }
+  .crate {
+    fill: var(--scene-ship-crate);
+    stroke: var(--scene-ship-dark);
+    stroke-width: 0.15;
+  }
+  .bridge {
+    fill: var(--scene-ship-light);
+  }
+  .cluster-map .you {
+    fill: var(--accent-soft);
+  }
+  .cluster-map:is([data-filter], :has([data-selected])) .you {
+    display: none;
+  }
+  /* A straight way to the next dock crosses land, so the ship fades, moves unseen, and fades in. Each trip takes the
+     other animation, or it wouldn't start again. */
+  .ship[data-trip] {
+    animation: sail 400ms;
+    transition: translate 0s 200ms;
+  }
+  .ship[data-trip='1'] {
+    animation-name: sail-again;
+  }
+  @keyframes sail {
+    50% {
+      opacity: 0;
+    }
+  }
+  @keyframes sail-again {
+    50% {
+      opacity: 0;
+    }
   }
   /* No water to rise from here: it fades. */
-  .barge {
+  .cluster-map :global(.barge) {
     transition:
       opacity 300ms var(--ease-out),
       visibility 300ms;
   }
-  .barge:not([data-open]) {
+  .cluster-map :global(.barge:not([data-open])) {
     opacity: 0;
     visibility: hidden;
   }
-  /* On a short phone the control plane's name is right over the barge, but the water beside it is free:
-     half the barge's width and a gap to the left, half its height down (`flat.ts`). */
-  @media (min-aspect-ratio: 1 / 2) {
-    [data-cluster-map='upright'] .barge text {
-      text-anchor: end;
-      transform: translate(-8.5px, calc(3.1px + 0.85em));
-    }
+  .cluster-map :global(.deck) {
+    fill: var(--scene-barge-deck);
+    stroke: var(--scene-barge);
+    stroke-width: 0.6;
   }
-  .control-plane {
-    fill: var(--surface-2);
+  /* On phones it lies under its island, and its name under it. */
+  [data-cluster-map='upright'] :global(.barge text) {
+    dominant-baseline: hanging;
   }
-  .kubelet {
-    fill: var(--scene-link);
-  }
-  .node.cordoned .platform {
-    fill-opacity: 0.45;
-    stroke-dasharray: 0.9 0.7;
-  }
-  .node.cordoned .name {
-    fill: var(--text-muted);
-  }
-  .node[data-selected] .platform {
-    fill: var(--scene-platform-selected);
-    stroke: var(--scene-edge-selected);
-    stroke-width: 0.36;
-  }
-  .component .shape {
-    fill: var(--scene-component);
-    stroke: var(--scene-packet);
-    stroke-width: 0.18;
-  }
-  .component .shape.ring {
+  .pole {
     fill: none;
-    stroke: var(--scene-packet);
-    stroke-width: 0.54;
+    stroke: var(--scene-flag-pole);
+    stroke-width: 0.35;
   }
   .marker .shape {
     fill: var(--gold);
+    stroke: var(--scene-bg);
+    stroke-width: 0.18;
   }
   /* Colors follow `data-phase`, which map-sync changes as the game plays (#238); `--size` is the
      game's size target, eased as the concept eases its pods. */
@@ -592,23 +580,27 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
   }
   .pod .shape {
     stroke: var(--scene-bg);
-    stroke-width: 0.14;
+    stroke-width: 0.22;
   }
   /* One on top of another comes down as that one shrinks, by how far up it stands (`lib/scene/flat.ts`). */
   .pod[data-top] :is(.shape, .live) {
-    translate: 0 calc((1 - var(--under, 1)) * 1.3px);
+    translate: 0 calc((1 - var(--under, 1)) * 1.2px);
     transition:
       scale 600ms var(--ease-out),
       translate 600ms var(--ease-out);
   }
-  .pod:is([data-top], [data-phase='pending']) .foot {
+  /* One on another takes clicks where it's drawn, so the one under it keeps the rest of its own. */
+  .pod[data-top] .hit {
     display: none;
   }
-  /* One waiting on a barge has less room than on an island: its target is its own cell (`CELL` in `flat.ts`). */
+  /* One on a barge has less room than on an island: its target is its own place there (`CELL` in `flat.ts`). */
   .pod[data-phase='pending'] .hit {
-    transform: translateY(0.35px) scale(0.84, 0.965);
+    transform: scale(0.82, 0.655);
     transform-box: fill-box;
     transform-origin: center;
+  }
+  .pod[data-phase='pending'] .shape {
+    scale: calc(var(--size, 1) * 0.9);
   }
   .pod[data-phase='running'] .shape {
     fill: var(--status-running);
@@ -646,18 +638,19 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .cluster-map :is(.pod :is(.shape, .live), .barge) {
+    .cluster-map :is(.pod :is(.shape, .live), .ship, :global(.barge)) {
+      animation: none;
       transition: none;
     }
   }
-  /* A cordoned node's finished pods step back, at 3:1 on their platform (WCAG 1.4.11); one the game
-     crashes shows in full. */
+  /* A cordoned node's finished pods step back. Their outline doesn't, so they stay at 3:1 on their island (WCAG
+     1.4.11); one the game crashes shows in full. */
   .pod.faded[data-phase='completed'] .shape {
-    opacity: 0.6;
+    fill-opacity: 0.7;
   }
   /* Inside a pod the room takes the cluster's place (#190). */
   .room,
-  .cluster-map[data-inside] > :not(.room) {
+  .cluster-map[data-inside] > :global(:not(.room)) {
     display: none;
   }
   .cluster-map[data-inside] .room {
@@ -705,11 +698,11 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
   .room .wire {
     fill: none;
     stroke: var(--scene-room-link);
-    stroke-width: calc(1.5px * var(--u, 0.07));
-    stroke-dasharray: calc(6px * var(--u, 0.07)) calc(5px * var(--u, 0.07));
+    stroke-width: calc(1.5px * var(--u));
+    stroke-dasharray: calc(6px * var(--u)) calc(5px * var(--u));
   }
   .cluster-map .room a:focus-visible .shape:not(.ring) {
-    stroke-width: calc(3px * var(--u, 0.07));
+    stroke-width: calc(3px * var(--u));
   }
   /* The ring is all stroke and almost the focus color, so focus draws a circle around it instead. */
   .cluster-map .room a:focus-visible .shape.ring {
@@ -719,14 +712,14 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
     display: none;
     fill: none;
     stroke: var(--text);
-    stroke-width: calc(3px * var(--u, 0.07));
+    stroke-width: calc(3px * var(--u));
   }
   a:focus-visible .halo {
     display: inline;
   }
   .room text .kind {
     fill: var(--text-muted);
-    font-size: calc(10px * var(--u, 0.07));
+    font-size: calc(10px * var(--u));
   }
   /* Drawn small, the pod's name in each label would run into the next one's (map-sync). The details say it, as on
      phones in 3D. */
@@ -737,13 +730,12 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
     transform: translateY(1.25em);
   }
   /* A tile's target: the area round its shape, so a click between shapes and labels still lands. */
-  .tile .hit,
-  .pod .hit {
+  .cluster-map :global(.hit) {
     fill: transparent;
   }
   .tile .shape {
     stroke: var(--scene-bg);
-    stroke-width: calc(1px * var(--u, 0.07));
+    stroke-width: calc(1px * var(--u));
   }
   .legs {
     stroke: var(--scene-trunk);
@@ -808,21 +800,27 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
   .cluster-map [data-dimmed] {
     opacity: 0.25;
   }
-  .tip {
+  .cluster-map :global(.tip) {
     display: none;
   }
-  .cluster-map a:hover .tip,
-  .cluster-map a:focus-visible .tip,
-  .cluster-map a[data-selected] .tip {
+  .cluster-map :global(a:is(:hover, :focus-visible, [data-selected]) .tip) {
     display: inline;
   }
-  .cluster-map a[data-selected] .shape {
+  .cluster-map :global(a[data-selected] .shape) {
     stroke: var(--scene-edge-selected);
-    stroke-width: 0.36;
+    stroke-width: 0.6;
   }
-  .cluster-map a:focus-visible .shape,
-  .cluster-map a:focus-visible .platform {
-    stroke: var(--text);
+  /* Most of these stand on light ground, where only a dark ring shows. */
+  .cluster-map :global(a:focus-visible > .hit),
+  .cluster-map :global(a:focus-visible > g > .hit) {
+    stroke: var(--scene-bg);
     stroke-width: 0.45;
+  }
+  .cluster-map .pod:is([data-top], [data-phase='pending']):focus-visible .shape {
+    stroke: var(--text);
+    stroke-width: 0.6;
+  }
+  .cluster-map .room a:focus-visible .shape {
+    stroke: var(--text);
   }
 </style>

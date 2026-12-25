@@ -1050,7 +1050,7 @@ types, `budgets.json`, `check-budgets.mjs`, `privacy.yaml`, SPEC, ADR 0014, `sta
 - [x] **Step 5: e2e** at desk and phone sizes: no sound chunk before the click, on, off, remembered, keyboard, hidden tab, flat map, axe, and
       the row at 320. Find out first whether CI's WebKit has Web Audio: Playwright's WebKit on Windows has none, and there the test
       checks that no switch shows.
-- [ ] **Step 6:** budgets, SPEC, ADR 0014, the privacy line, `pnpm check`, the review, the PR. I listen on the preview.
+- [x] **Step 6:** budgets, SPEC, ADR 0014, the privacy line, `pnpm check`, the review, the PR. I listen on the preview.
 
 **Notes:**
 
@@ -1064,13 +1064,36 @@ types, `budgets.json`, `check-budgets.mjs`, `privacy.yaml`, SPEC, ADR 0014, `sta
 **Files:** modify `ClusterMap.astro` (split: `FlatIsland.astro`, `FlatControlPlane.astro`), `map-sync.ts`, their
 tests.
 
-- [ ] **Step 1: failing tests:** the map draws every node, pod, part, and flag from `sceneLayout`, each a real link
+**Design (approved 2026-12-25, from mocks over the real page):** the concept's flat map, with these differences.
+
+- **Order from the 3D harbor** ([islands design](stage-8-islands-design.md) §7): work on the left with the newest further up,
+  education upper right, `personal` lower right, past places furthest out (wide) or on top (upright). By role and date, never by name.
+- **Bigger pods, closer rows on phones:** pods stand 26px apart at 375x812, where the concept has about 18px.
+- **Added:** gold flags inside the island's edge, the kubelets' huts, and a barge while replicas wait (on the outer side; on
+  phones in front, with the name under it). The ship lies on the island's inner side, and fades out and in, since a straight
+  line would cross land.
+- **Drawn small,** names drop their second line (`Ready, 2 pods`). Inside a pod nothing changes.
+- **Under 24px** pods stay links, and the island's details list the same ones (WCAG 2.5.8, equivalent): 360x640, 320x568,
+  844x390, and 1024x700 with the details open.
+
+- [x] **Step 1: failing tests:** the map draws every node, pod, part, and flag from `sceneLayout`, each a real link
       with a name; phases, stacks, barges, filter, selection, and the ship's dock follow the stores.
-- [ ] **Step 2: draw it** as the concept's flat map for both arrangements: sea, islands, yards, containers, lighthouse
+- [x] **Step 2: draw it** as the concept's flat map for both arrangements: sea, islands, yards, containers, lighthouse
       island, light strings, ship, and names. It fits the free area beside open cards.
-- [ ] **Step 3: check** without JavaScript, with WebGL off, after a lost context, and in print. Targets at least 24px
+- [x] **Step 3: check** without JavaScript, with WebGL off, after a lost context, and in print. Targets at least 24px
       with room around them (WCAG 2.5.8).
-- [ ] **Step 4:** e2e on CI's GPU-less browsers (they see this map), `pnpm check`, commit, open the PR.
+- [x] **Step 4:** e2e on CI's GPU-less browsers (they see this map), `pnpm check`, commit, open the PR.
+
+**As built (2026-12-25):**
+
+- `flat-plan.ts` and the layout's `Plan` are gone: `layout.ts` is the 3D scene's alone, and `flat.ts` has the map's spots. More nodes
+  than places go in rows of two below, and the view grows, in place of the rings and the search for room for barges.
+- A node with more than seven pods of its own gets smaller pods, not a bigger island.
+- The ship lies under a past island's name on wide screens, where the neighbor's barge comes up on its inner side.
+- At 1024x700 and less with the details open, the four upper names didn't fit in a row: the past ones move a line down and inward.
+- Past islands' pods fade by their fill only. On the lighter ground their outline is what gives them 3:1.
+- Flags past the usual spots (four certificates, five awards on an island) fly around the island's edge, and the build fails if that's full.
+- Barges are no longer in anything's link: axe found words on screen (`unscheduled`) that the island's name didn't have.
 
 ### Task 12: Plain view, share cards, and icon (#314)
 

@@ -9,7 +9,11 @@ import { contrastRatio } from '@/lib/utils/contrast';
 const STYLES = join(process.cwd(), 'src', 'styles');
 const tokensCss = readFileSync(join(STYLES, 'tokens.css'), 'utf8');
 const globalCss = readFileSync(join(STYLES, 'global.css'), 'utf8');
-const mapCss = readFileSync(join(process.cwd(), 'src', 'components', 'cluster', 'ClusterMap.astro'), 'utf8');
+/** The 2D map's CSS, from its three files, as the selectors the browser gets. */
+const mapCss = ['ClusterMap', 'FlatIsland', 'FlatControlPlane']
+  .map((name) => readFileSync(join(process.cwd(), 'src', 'components', 'cluster', `${name}.astro`), 'utf8'))
+  .join('\n')
+  .replaceAll(/:global\((.+)\) \{/g, '$1 {');
 
 /** Custom properties declared in a stylesheet, by name without the leading dashes. */
 function readTokens(css: string): Map<string, string> {
@@ -34,6 +38,8 @@ const SOFT_FILLS = STATUSES.map((status) => `status-${status}-soft`);
 
 // WCAG 2.2 AA: 4.5:1 for normal text (1.4.3), 3:1 for UI component boundaries (1.4.11).
 const TEXT_PAIRS: [string, string][] = [
+  // The barges' names on the 2D map.
+  ['text-muted', 'scene-flat-sea'],
   ...['text', 'text-muted'].flatMap((fg) =>
     [...SURFACES, ...SOFT_FILLS, 'accent-fill', 'scene-bg'].map((bg): [string, string] => [fg, bg]),
   ),
@@ -62,9 +68,7 @@ const TEXT_PAIRS: [string, string][] = [
     `scene-booth-plank-${plank}`,
   ]),
   // Node cards in the cluster scene carry text, links, and status pills.
-  ...['text', 'accent-soft'].flatMap((fg) =>
-    ['scene-platform', 'scene-platform-selected'].map((bg): [string, string] => [fg, bg]),
-  ),
+  ...['text', 'accent-soft'].map((fg): [string, string] => [fg, 'scene-platform']),
 ];
 
 const UI_PAIRS: [string, string][] = [
@@ -74,6 +78,20 @@ const UI_PAIRS: [string, string][] = [
   ...['border-input', 'border-strong'].flatMap((fg) => SURFACES.map((bg): [string, string] => [fg, bg])),
   // Focus rings, selected borders, accent bars, and primary button fills.
   ...['accent-soft', 'accent', 'primary'].flatMap((fg) => SURFACES.map((bg): [string, string] => [fg, bg])),
+];
+
+// The 2D map's islands are light (#313), so what stands on them is told by its dark outline: that against the island,
+// and the fill against that. Then the names in the water.
+const FLAT_PAIRS: [string, string][] = [
+  ...['flat-yard', 'flat-past-yard', 'lighthouse-yard'].map((yard): [string, string] => [
+    'scene-bg',
+    `scene-${yard}`,
+  ]),
+  ...[...STATUSES.map((status) => `status-${status}`), 'gold', 'scene-edge-selected'].map(
+    (fill): [string, string] => [fill, 'scene-bg'],
+  ),
+  ['scene-lighthouse-iron', 'scene-lighthouse-yard'],
+  ['scene-lit', 'scene-lighthouse-yard'],
 ];
 
 // What the 2D map and the room tell apart by color: pods in each phase, components, and markers. Then what each
@@ -89,12 +107,11 @@ const MAP_PAIRS: [string, string][] = [
   ['scene-lock', 'scene-room-safe'],
   ['scene-ship-light', 'scene-bg'],
   ['scene-ship-light', 'scene-room-plank-dark'],
-  // The focus stroke, on a platform and on a selected one, and in the room.
+  // The focus stroke, on a platform and in the room.
   ['text', 'scene-bg'],
   ['text', 'scene-room-plank'],
   ['text', 'scene-room-wall'],
   ['text', 'scene-platform'],
-  ['text', 'scene-platform-selected'],
 ];
 
 /** `fg` at `alpha` over `bg`, as a hex color. */
@@ -152,7 +169,6 @@ const HARBOR: [string, string][] = [
   ['scene-gold', '#ebcb6d'],
   ['scene-packet', '#9fdcff'],
   ['scene-platform-edge', '#4a7382'],
-  ['scene-platform-selected', '#4a2614'],
   ['scene-component', '#2f93a3'],
   ['scene-edge-selected', '#ff8a4c'],
   ['scene-component-selected', '#ff8a4c'],
@@ -172,22 +188,18 @@ describe('design tokens', () => {
     expect(contrastRatio(color(fg), color(bg))).toBeGreaterThanOrEqual(3);
   });
 
-  it.each(MAP_PAIRS)('--%s on --%s meets 3:1 on the map', (fg, bg) => {
+  it.each([...MAP_PAIRS, ...FLAT_PAIRS])('--%s on --%s meets 3:1 on the map', (fg, bg) => {
     expect(contrastRatio(color(fg), color(bg))).toBeGreaterThanOrEqual(3);
   });
 
-  it('keeps the faded pods of a cordoned node at 3:1 on its see-through platform (#264)', () => {
-    const platform = blend(
-      color('scene-platform'),
-      color('scene-bg'),
-      mapNumber('.node.cordoned .platform', 'fill-opacity'),
-    );
-    const pod = blend(
-      color('status-completed'),
-      platform,
-      mapNumber(".pod.faded[data-phase='completed'] .shape", 'opacity'),
-    );
-    expect(contrastRatio(pod, platform)).toBeGreaterThanOrEqual(3);
+  it('keeps the faded pods of a cordoned node at 3:1, by an outline that never fades (#264, #313)', () => {
+    const faded = ".pod.faded[data-phase='completed'] .shape";
+    const [outline, island] = [color('scene-bg'), color('scene-flat-past-yard')];
+    expect(mapRule('.pod .shape')).toContain('stroke: var(--scene-bg);');
+    expect(mapRule(faded)).not.toMatch(/[^-]opacity|stroke/);
+    expect(contrastRatio(outline, island)).toBeGreaterThanOrEqual(3);
+    const fill = blend(color('status-completed'), island, mapNumber(faded, 'fill-opacity'));
+    expect(contrastRatio(fill, outline)).toBeGreaterThanOrEqual(3);
   });
 
   it.each([
@@ -214,8 +226,6 @@ describe('design tokens', () => {
     'scene-bg',
     'scene-platform',
     'scene-platform-edge',
-    'scene-platform-selected',
-    'scene-link',
     'scene-room-wall',
     'scene-room-frame',
     'scene-room-plank',

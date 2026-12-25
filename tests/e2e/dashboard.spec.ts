@@ -137,9 +137,7 @@ test.describe('cluster dashboard @dashboard', () => {
 
   test('draws every kind of object on the map, cordoned eras included', async ({ page }) => {
     const stage = page.getByRole('region', { name: 'Cluster map' });
-    await expect(
-      stage.getByRole('link', { name: 'node mumbai, SchedulingDisabled, cordoned, 6 pods' }),
-    ).toBeVisible();
+    await expect(stage.getByRole('link', { name: 'node mumbai, cordoned, 6 pods' })).toBeVisible();
     await expect(
       stage.getByRole('link', { name: /^pod asktrace, Go, Python, Completed, on northeastern$/ }),
     ).toBeVisible();
@@ -881,7 +879,8 @@ test.describe('one-screen desktop @dashboard', () => {
       return { before, shown, mounted, noticed: height() };
     });
     const { before } = heights;
-    expect(before).toBeGreaterThan(400);
+    // What the header, the legend, and the open terminal leave of 800.
+    expect(before).toBeGreaterThan(350);
     expect(heights).toEqual({ before, shown: before, mounted: before, noticed: before });
   });
 
@@ -1030,7 +1029,7 @@ test.describe('one-screen desktop @dashboard', () => {
     expect(await map.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
     // Safari tabs to links only with Option+Tab (a browser setting), so WebKit skips the map's links.
     if (browserName !== 'webkit')
-      expect(stops, 'map objects take focus').toContain('node mastercontrol, 2 pods');
+      expect(stops, 'map objects take focus').toContain('node mastercontrol, Ready, 2 pods');
     expect(await pageScrolls(page)).toBe(false);
   });
 

@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-24_
+_Last updated: 2026-12-25_
 
 ## Current stage
 
@@ -15,16 +15,16 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 ## Next steps
 
 1. Tasks 1 to 10 are merged, and so are the bay (10a, PR #342, [design](plans/stage-8-bay-design.md)), the bigger
-   islands (10d, PR #345), the booth (10e, PR #347), the animals (10b, PR #348), and losing the connection
-   (10c, PR #349). Next is sound, off by default (Task 10f, [design](plans/stage-8-sound-design.md), on `feat/stage-8-sound`):
-   issue #350, built, in review; I listen on the preview. Then Task 11 (the flat harbor, #313).
+   islands (10d, PR #345), the booth (10e, PR #347), the animals (10b, PR #348), losing the connection
+   (10c, PR #349), and sound (10f, PR #351, [design](plans/stage-8-sound-design.md)). Now: Task 11, the flat harbor (#313),
+   in review on `feat/stage-8-flat-harbor`; its design and what was built are in the [plan](plans/stage-8.md). Then Tasks 12 to 14.
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
    Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).
 
 ## Open questions
 
-Should the view of `personal` on phones move so the booth is in it? It's just past the left edge now. To decide with Task 11. A chore of mine: global `~/.npmrc` uses `http://`.
+Should the view of `personal` on phones move so the booth is in it? It's just past the left edge now. Not part of Task 11: it would be an issue of its own. A chore of mine: global `~/.npmrc` uses `http://`.
 
 ## Where things live
 
@@ -71,21 +71,20 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start. Accepted on 2026-12-15 (`audits/performance.md`, #265).
-- Tight budgets, so anything more needs a decision first: 3D scene 192,000 of 192,500, sound 7,013 of 7,500, helm 11,825 of 12,000, startup 110,406 of
-  110,628, animals 11,387 of 11,965; at home up to 84,300 triangles of 85,000 and 130 calls of 140 with the whale up; from above, 97,635 of 98,000 and 165 of 175.
+- Tight budgets, so anything more needs a decision first: 3D scene 191,826 of 192,500, sound 6,713 of 7,500, helm 11,839 of 12,000, startup 110,565 of
+  110,628, animals 11,369 of 11,965; at home up to 84,300 triangles of 85,000 and 130 calls of 140 with the whale up; from above, 97,635 of 98,000 and 165 of 175.
 - A page from before a release does without the helm until a refresh. Accepted on 2026-12-23: a self-updating page isn't worth it.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.
-- Not tested: the harbor's sound on an iPhone or in Safari (Playwright's WebKit on Windows has no Web Audio), Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`).
+- Not tested: the harbor's sound in Safari on a computer (I heard it on my phone and computer), Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`).
 - Ubuntu's package mirror can be so slow that a browser install uses up a CI job (main's run for PR #327, two WebKit jobs): no fix yet.
   CI's `e2e (webkit)` job takes 11 to 16 minutes of its 20 (2026-12-24).
 - The dashboard's page view waits for the terminal island (`client:idle`), so a visit that leaves `/`
   before it hydrates isn't counted (#231, accepted).
 - Dependabot has 6 open alerts, for Stage 9: cross-spawn (one critical, two high, dev only; Renovate's PR #138 may fix it), css-what (three medium).
 - On phones the ship's `you` label lies over its white bow, so parts of it have almost no contrast (seen 2026-12-22, older).
-- Pods under 24px on the 2D map at 1024x700 and on phones (WCAG 2.5.8 exception).
+- Pods under 24px on the 2D map at 320x568, 360x640, 844x390, and up to 1024x700 with the details open; the island's details list them too (WCAG 2.5.8 exception).
 - Software-WebGL phones keep the 2D map, and CI has no GPU: 3D speed on a real phone is unmeasured.
-- Mumbai's two award markers sit on its node's back edge; on the 2D maps their triangles cross the outline.
 - Badges (#228): two open tabs keep the last tab's write (each reads storage once); a streamed `logs -f`
   shows the unlock line before its lines finish. Both accepted for now.
 - Concept gap (#244): `delete pod`'s final lines print without the `$ kubectl delete pod` line above them.

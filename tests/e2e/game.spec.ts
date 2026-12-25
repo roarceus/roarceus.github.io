@@ -1495,7 +1495,7 @@ test.describe('mastercontrol and capgemini @dashboard', () => {
     test.describe(`at ${String(viewport.width)}`, () => {
       test.describe('in 2D', () => {
         test.use({ webgl: false });
-        test('stands mastercontrol in front of capgemini, with nothing over their pods or names', async ({
+        test('stands my jobs on the left, the newest further up, with nothing over their pods or names (#313)', async ({
           page,
         }) => {
           await page.setViewportSize(viewport);
@@ -1508,12 +1508,12 @@ test.describe('mastercontrol and capgemini @dashboard', () => {
             return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
           };
           const controlPlane = await middle('.control-plane');
-          const front = await middle('[data-object="node:mastercontrol"] .platform');
-          const back = await middle('[data-object="node:capgemini"] .platform');
-          expect(front.x).toBeGreaterThan(controlPlane.x);
-          expect(front.y).toBeGreaterThan(controlPlane.y);
-          expect(back.x).toBeGreaterThan(controlPlane.x);
-          expect(back.y).toBeLessThan(controlPlane.y);
+          const newest = await middle('[data-object="node:mastercontrol"] .platform');
+          const before = await middle('[data-object="node:capgemini"] .platform');
+          expect(newest.x).toBeLessThan(controlPlane.x);
+          expect(newest.y).toBeLessThan(controlPlane.y);
+          expect(before.x).toBeLessThan(controlPlane.x);
+          expect(before.y).toBeGreaterThan(controlPlane.y);
           const hidden = await map.evaluate((root) =>
             [...root.querySelectorAll<SVGElement>('[data-object]')]
               .filter((el) => /(on |node )(mastercontrol|capgemini)/.test(el.ariaLabel ?? ''))

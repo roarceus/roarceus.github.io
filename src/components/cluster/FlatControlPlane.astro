@@ -1,0 +1,134 @@
+---
+// The lighthouse island on the 2D map (#313): a node, and its four parts, each a link of its own over it.
+
+import FlatName from '@/components/cluster/FlatName.astro';
+import { hexagonAt, TARGET, LIGHTHOUSE_RINGS, type FlatHarbor } from '@/lib/scene/flat';
+
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props {
+  at: FlatHarbor['lighthouse'];
+  parts: (FlatHarbor['parts'][number] & { link: HTMLAttributes<'a'> })[];
+  /** Its command, name, and key, as each part's. */
+  link: HTMLAttributes<'a'>;
+}
+const { at, parts, link } = Astro.props;
+const { shallows, rock, yard } = LIGHTHOUSE_RINGS;
+const short = (name: string) => name.replace(/-control-plane$/, '');
+---
+
+<a {...link} class="node">
+  <polygon class="shallows" points={hexagonAt(at, shallows)}></polygon>
+  <polygon class="rock" points={hexagonAt(at, rock)}></polygon>
+  <polygon class="platform control-plane" points={hexagonAt(at, yard)}></polygon>
+  <rect class="hut" x={at.x + 3.2} y={at.y + 3.7} width="1.7" height="1.7" rx="0.25"></rect>
+  <circle class="light" cx={at.x + 4.05} cy={at.y + 4.55} r="0.35"></circle>
+  <FlatName at={{ x: at.x, y: at.y + 10 }} name="control-plane" />
+</a>
+
+{parts.map((part) => (
+  <a {...part.link} class="component">
+    <g transform={`translate(${String(part.at.x)} ${String(part.at.y)})`}>
+      <rect
+        class="hit"
+        x={-TARGET.small / 2}
+        y={-TARGET.small / 2}
+        width={TARGET.small}
+        height={TARGET.small}
+        rx="0.4"
+      />
+      {short(part.name) === 'kube-apiserver' && (
+        <>
+          <circle class="shape tower" r="1.95" />
+          <circle class="cream" r="1.35" />
+          <circle class="lantern" r="0.85" />
+        </>
+      )}
+      {short(part.name) === 'etcd' && (
+        <>
+          <circle class="shape tank" r="1.45" />
+          <circle class="band" r="0.95" />
+        </>
+      )}
+      {short(part.name) === 'kube-scheduler' && (
+        <>
+          <circle class="shape mast" r="1.45" />
+          <path class="arrow" d="M-0.95,0H0.85M0.2,-0.65L0.9,0L0.2,0.65" />
+        </>
+      )}
+      {short(part.name) === 'kube-controller-manager' && <circle class="shape ring" r="1.15" />}
+      <text class="tip" text-anchor="middle" y="-2" dy="-0.3em">
+        {short(part.name).replace(/^kube-/, '')}
+      </text>
+    </g>
+  </a>
+))}
+
+<style>
+  .shallows {
+    fill: var(--scene-flat-shallows);
+  }
+  .rock {
+    fill: var(--scene-lighthouse-rock);
+  }
+  .control-plane {
+    fill: var(--scene-lighthouse-yard);
+  }
+  .hut {
+    fill: var(--scene-hut);
+    stroke: var(--scene-hut-roof);
+    stroke-width: 0.35;
+  }
+  .light {
+    fill: var(--scene-hut-light);
+    stroke: var(--scene-hut-door);
+    stroke-width: 0.2;
+  }
+  .node[data-selected] .platform {
+    stroke: var(--scene-edge-selected);
+    stroke-width: 0.8;
+  }
+  /* Its name gets the light ring; on the light yard only a dark one shows. */
+  .node:focus-visible .platform {
+    stroke: var(--scene-bg);
+    stroke-width: 0.8;
+  }
+  .component .shape {
+    stroke: var(--scene-lighthouse-iron);
+    stroke-width: 0.25;
+  }
+  .tower {
+    fill: var(--scene-lighthouse-brick);
+  }
+  .cream {
+    fill: var(--scene-lighthouse-cream);
+  }
+  .lantern {
+    fill: var(--scene-lighthouse-lamp);
+    stroke: var(--scene-lighthouse-iron);
+    stroke-width: 0.25;
+  }
+  .tank {
+    fill: var(--scene-component);
+  }
+  .band {
+    fill: none;
+    stroke: var(--scene-tank-band);
+    stroke-width: 0.2;
+  }
+  .mast {
+    fill: var(--scene-hut-roof);
+  }
+  .arrow {
+    fill: none;
+    stroke: var(--scene-lighthouse-cream);
+    stroke-width: 0.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .component .shape.ring {
+    fill: none;
+    stroke: var(--scene-lit);
+    stroke-width: 0.7;
+  }
+</style>
