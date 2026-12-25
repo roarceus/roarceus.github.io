@@ -41,7 +41,7 @@ const layout: SceneLayout = {
     position: [0, 0, 0],
     radius: 4.8,
     kubelet: [0, 0, 0],
-    components: [{ name: 'kube-apiserver-control-plane', position: [0, 0, 0], height: 18.6, shape: 'prism' }],
+    components: [{ name: 'kube-apiserver-control-plane', position: [0, 0, 0], height: 18.6 }],
   },
   pods: [
     { slug: 'asktrace', node: 'mastercontrol', position: [0, 0, 0], size: 1, phase: 'Running', faded: false },

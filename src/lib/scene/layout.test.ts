@@ -6,19 +6,8 @@ import { emptyGame, withGame, type GameState } from '@/lib/game/overlay';
 import { scaleSteps } from '@/lib/game/steps';
 
 import { cloneSlots, NODE_PODS, placeUnder, waitingOn, type ClonePlaces } from './clones';
-import { FLAT } from './flat-plan';
 import { arcAt, sceneLayout, withClones, type SceneLayout, type Vec3 } from './layout';
-import { ISLAND, POD, QUAY } from './places';
-
-/** The scene's harbor in its bay, and the 2D map's two (#343). */
-const PLANS = { bay: undefined, ...FLAT };
-const EVERY = ['bay', 'wide', 'upright'] as const;
-/** Their barges. */
-const SIZE: Record<(typeof EVERY)[number], [number, number]> = {
-  bay: [20.4, 7.68],
-  wide: [17, 6.4],
-  upright: [17, 6.4],
-};
+import { BARGE, ISLAND, POD, QUAY } from './places';
 
 const pods = (prefix: string, count: number, phase: Pod['phase'] = 'Completed'): Pod[] =>
   Array.from({ length: count }, (_, i) => ({
@@ -121,7 +110,7 @@ const discAt = (what: string, [cx, , cz]: Vec3, radius: number): Shape => ({
 });
 
 /** Every pair that comes within half a unit, with the concept's shores (Task 5 draws them) and sizes. */
-function touching(layout: SceneLayout, [wide, deep] = [17, 6.4]): string[] {
+function touching(layout: SceneLayout, [wide, deep] = [20.4, 7.68]): string[] {
   const shapes = [
     discAt('lighthouse', layout.controlPlane.position, 13.8),
     discAt('ship', layout.ship, 2.5),
@@ -163,7 +152,6 @@ describe('sceneLayout', () => {
   it('stands the control plane where the concept has it, with its four parts where the concept stands them', () => {
     const { controlPlane } = sceneLayout(snapshot());
     expect(controlPlane.position).toEqual([0, 0, -6]);
-    expect(sceneLayout(snapshot(), FLAT.upright).controlPlane.position).toEqual([0, 0, -2]);
     // On the deck, from the middle of the lighthouse island, and how tall each is (#309).
     expect(
       controlPlane.components.map(({ name, position: [x, y, z], height }) => [
@@ -179,147 +167,43 @@ describe('sceneLayout', () => {
     ]);
   });
 
-  it.each(EVERY)(
-    "falls back down the front of the lighthouse when the apiserver's name can't go over it (%s, #309)",
-    (arrangement) => {
-      const { controlPlane, labels } = sceneLayout(snapshot(), PLANS[arrangement]);
-      const tower = controlPlane.components.find(({ name }) => name === 'kube-apiserver-control-plane');
-      const name = labels.find(({ id }) => id === 'component/kube-apiserver-control-plane');
-      if (!tower || !name) throw new Error('no apiserver');
-      const [x, foot, z] = tower.position;
-      expect(name.anchor[1]).toBeGreaterThan(foot + tower.height);
-      // Lower and lower, on the tower: never off to its side, in the beam.
-      expect(name.fallbacks?.length).toBeGreaterThan(0);
-      let above = name.anchor[1];
-      for (const [fx, fy, fz] of name.fallbacks ?? []) {
-        expect(fx).toBe(x);
-        expect(fy).toBeLessThan(above);
-        expect(fy).toBeGreaterThan(foot);
-        expect(fz).toBeGreaterThan(z);
-        expect(fz - z).toBeLessThan(2.3);
-        above = fy;
-      }
-    },
-  );
-
-  it.each([
-    [
-      'wide',
-      {
-        northeastern: [-32, 0, 8],
-        mastercontrol: [32, 0, 8],
-        capgemini: [29, 0, -45],
-        personal: [-29, 0, -45],
-        mumbai: [-66, 0, -84],
-        'sparks-foundation': [66, 0, -84],
-      },
-    ],
-    [
-      'upright',
-      {
-        northeastern: [-16, 0, 47],
-        mastercontrol: [16, 0, 47],
-        capgemini: [16, 0, -38],
-        personal: [-16, 0, -38],
-        mumbai: [-18, 0, -84],
-        'sparks-foundation': [18, 0, -84],
-      },
-    ],
-  ] as const)("puts today's nodes on the concept's places (%s)", (arrangement, places) => {
-    const { nodes } = sceneLayout(snapshot(), PLANS[arrangement]);
-    expect(Object.fromEntries(nodes.map((n) => [n.name, n.position]))).toEqual(places);
+  it("falls back down the front of the lighthouse when the apiserver's name can't go over it (#309)", () => {
+    const { controlPlane, labels } = sceneLayout(snapshot());
+    const tower = controlPlane.components.find(({ name }) => name === 'kube-apiserver-control-plane');
+    const name = labels.find(({ id }) => id === 'component/kube-apiserver-control-plane');
+    if (!tower || !name) throw new Error('no apiserver');
+    const [x, foot, z] = tower.position;
+    expect(name.anchor[1]).toBeGreaterThan(foot + tower.height);
+    // Lower and lower, on the tower: never off to its side, in the beam.
+    expect(name.fallbacks?.length).toBeGreaterThan(0);
+    let above = name.anchor[1];
+    for (const [fx, fy, fz] of name.fallbacks ?? []) {
+      expect(fx).toBe(x);
+      expect(fy).toBeLessThan(above);
+      expect(fy).toBeGreaterThan(foot);
+      expect(fz).toBeGreaterThan(z);
+      expect(fz - z).toBeLessThan(2.3);
+      above = fy;
+    }
   });
 
-  // The concept has these two the other way round (ADR 0014, rule 11).
-  it.each(['wide', 'upright'] as const)(
-    'gives the second most recent live node the front right place and the third the back right, by recency alone (%s)',
-    (arrangement) => {
-      const { nodes, controlPlane } = sceneLayout(
-        snapshot([node('newest', 1), node('second', 1), node('third', 1)]),
-        PLANS[arrangement],
-      );
-      const [, second, third] = nodes;
-      const middle = controlPlane.position;
-      expect(second?.name).toBe('second');
-      expect(second?.position[0]).toBeGreaterThan(middle[0]);
-      expect(second?.position[2]).toBeGreaterThan(middle[2]);
-      expect(third?.position[0]).toBeGreaterThan(middle[0]);
-      expect(third?.position[2]).toBeLessThan(middle[2]);
-    },
-  );
+  it('keeps every island, pier, barge, dock, and the raft apart, with docks in open water', () => {
+    expect(touching(sceneLayout(snapshot()))).toEqual([]);
+  });
 
-  it.each(EVERY)(
-    'keeps every island, pier, barge, dock, and the raft apart, with docks in open water (%s)',
-    (arrangement) => {
-      expect(touching(sceneLayout(snapshot(), PLANS[arrangement]), SIZE[arrangement])).toEqual([]);
-    },
-  );
-
-  it.each(EVERY)("moves a grown island's barge aside instead of onto its neighbors (%s)", (arrangement) => {
+  it("moves a grown island's barge aside instead of onto its neighbors", () => {
     for (const grown of ['northeastern', 'mastercontrol', 'personal', 'capgemini']) {
       // With today's roles: each of these has a stand of its own to stay on.
       const today = TODAY.map((each): ClusterNode =>
         each.name === 'northeastern' ? { ...each, role: 'education' } : each,
       );
       const nodes = today.map((each) => (each.name === grown ? { ...each, pods: pods(grown, 9) } : each));
-      const layout = sceneLayout(snapshot(nodes), PLANS[arrangement]);
-      expect(touching(layout, SIZE[arrangement]), grown).toEqual([]);
+      const layout = sceneLayout(snapshot(nodes));
+      expect(touching(layout), grown).toEqual([]);
       // It stays in its place, but for the one so near the lighthouse that it only has room to grow further out.
-      if (arrangement === 'bay' && grown === 'northeastern') continue;
-      const before = sceneLayout(snapshot(today), PLANS[arrangement]).nodes.find((n) => n.name === grown);
+      if (grown === 'northeastern') continue;
+      const before = sceneLayout(snapshot(today)).nodes.find((n) => n.name === grown);
       expect(layout.nodes.find((n) => n.name === grown)?.position, grown).toEqual(before?.position);
-    }
-  });
-
-  it('keeps everything apart on the rings too', () => {
-    expect(touching(sceneLayout(snapshot([node('new-job', 2), ...TODAY]), FLAT.wide))).toEqual([]);
-    expect(touching(sceneLayout(snapshot([node('busy', 60), ...TODAY]), FLAT.wide))).toEqual([]);
-  });
-
-  it('rings the nodes by recency, past eras further out, once there are more than the spots hold', () => {
-    const { nodes, controlPlane } = sceneLayout(snapshot([node('new-job', 2), ...TODAY]), FLAT.wide);
-    const live = nodes.filter((n) => !n.cordoned);
-    const out = (n: (typeof nodes)[number]) => dist(n.position, controlPlane.position);
-    const ring = Math.max(...live.map(out));
-    for (const n of live) expect(out(n)).toBeCloseTo(ring, 1);
-    for (const n of nodes.filter((n) => n.cordoned)) expect(out(n)).toBeGreaterThan(ring);
-  });
-
-  it('rings the nodes when one grew too big for its place', () => {
-    const { nodes, controlPlane } = sceneLayout(
-      snapshot([node('northeastern', 5), node('busy', 60), node('third', 1)]),
-      FLAT.wide,
-    );
-    for (const a of nodes) {
-      expect(dist(a.position, controlPlane.position)).toBeGreaterThan(a.radius + controlPlane.radius);
-      for (const b of nodes) {
-        if (a !== b) expect(dist(a.position, b.position)).toBeGreaterThan(a.radius + b.radius);
-      }
-    }
-  });
-
-  it("stands seven pods on the ground and five on top, in the concept's order", () => {
-    for (const each of sceneLayout(snapshot(), FLAT.wide).nodes) {
-      const k = each.radius / 9.5;
-      const at = each.slots.map(([x, , z]) => [(x - each.position[0]) / k, (z - each.position[2]) / k]);
-      [
-        [0, 0],
-        [-2.3, -3.9],
-        [2.3, -3.9],
-        [-4.6, 0],
-        [4.6, 0],
-        [-2.3, 3.9],
-        [2.3, 3.9],
-      ].forEach(([x = 0, z = 0], i) => {
-        expect(at[i]?.[0]).toBeCloseTo(x, 1);
-        expect(at[i]?.[1]).toBeCloseTo(z, 1);
-      });
-      expect(each.ground).toBe(7);
-      expect(at).toHaveLength(NODE_PODS);
-      // The second level, from the back: on slots 1, 2, 3, 4, then the middle.
-      expect(each.slots.slice(7).map(([x, , z]) => [x, z])).toEqual(
-        [1, 2, 3, 4, 0].map((i) => [each.slots[i]?.[0], each.slots[i]?.[2]]),
-      );
     }
   });
 
@@ -406,43 +290,36 @@ describe('sceneLayout', () => {
   });
 
   it("puts a live node's kubelet in the hut beside its pier, and a past one on its rim (#307)", () => {
-    for (const arrangement of EVERY) {
-      const { nodes, controlPlane } = sceneLayout(snapshot(), PLANS[arrangement]);
-      for (const { position, radius, kubelet, pier, cordoned } of nodes) {
-        const [x, z] = [kubelet[0] - position[0], kubelet[2] - position[2]];
-        expect(kubelet[1]).toBe(4.2);
-        if (cordoned || !pier) {
-          expect(Math.hypot(x, z)).toBeCloseTo(radius - 1.8, 1);
-          expect(dist([kubelet[0], 0, kubelet[2]], controlPlane.position)).toBeLessThan(
-            dist(position, controlPlane.position),
-          );
-          continue;
-        }
-        const { angle } = pier;
-        expect(x * Math.sin(angle) + z * Math.cos(angle)).toBeCloseTo(radius * 1.06, 1);
-        expect(x * Math.cos(angle) - z * Math.sin(angle)).toBeCloseTo(3, 1);
+    const { nodes, controlPlane } = sceneLayout(snapshot());
+    for (const { position, radius, kubelet, pier, cordoned } of nodes) {
+      const [x, z] = [kubelet[0] - position[0], kubelet[2] - position[2]];
+      expect(kubelet[1]).toBe(4.2);
+      if (cordoned || !pier) {
+        expect(Math.hypot(x, z)).toBeCloseTo(radius - 1.8, 1);
+        expect(dist([kubelet[0], 0, kubelet[2]], controlPlane.position)).toBeLessThan(
+          dist(position, controlPlane.position),
+        );
+        continue;
       }
+      const { angle } = pier;
+      expect(x * Math.sin(angle) + z * Math.cos(angle)).toBeCloseTo(radius * 1.06, 1);
+      expect(x * Math.cos(angle) - z * Math.sin(angle)).toBeCloseTo(3, 1);
     }
   });
 
   it("keeps a live island's trees off its pier and its hut, and gives a past one none", () => {
-    for (const arrangement of EVERY) {
-      for (const { position, radius, kubelet, pier, trees, cordoned } of sceneLayout(
-        snapshot(),
-        PLANS[arrangement],
-      ).nodes) {
-        if (cordoned || !pier) {
-          expect(trees).toEqual([]);
-          continue;
-        }
-        expect(trees.length).toBeGreaterThan(0);
-        const hut = Math.atan2(kubelet[0] - position[0], kubelet[2] - position[2]);
-        for (const { at } of trees) {
-          const angle = Math.atan2(at[0] - position[0], at[2] - position[2]);
-          expect(dist([at[0], 0, at[2]], position) / radius).toBeGreaterThan(0.99);
-          for (const taken of [pier.angle, hut])
-            expect(Math.cos(angle - taken)).toBeLessThanOrEqual(Math.cos(0.2));
-        }
+    for (const { position, radius, kubelet, pier, trees, cordoned } of sceneLayout(snapshot()).nodes) {
+      if (cordoned || !pier) {
+        expect(trees).toEqual([]);
+        continue;
+      }
+      expect(trees.length).toBeGreaterThan(0);
+      const hut = Math.atan2(kubelet[0] - position[0], kubelet[2] - position[2]);
+      for (const { at } of trees) {
+        const angle = Math.atan2(at[0] - position[0], at[2] - position[2]);
+        expect(dist([at[0], 0, at[2]], position) / radius).toBeGreaterThan(0.99);
+        for (const taken of [pier.angle, hut])
+          expect(Math.cos(angle - taken)).toBeLessThanOrEqual(Math.cos(0.2));
       }
     }
   });
@@ -460,14 +337,6 @@ describe('sceneLayout', () => {
       const [mx, mz] = [crane.at[0] - position[0], crane.at[2] - position[2]];
       expect(Math.sign(right), name).toBe(-Math.sign(mx * Math.cos(front) - mz * Math.sin(front)));
     }
-  });
-
-  // The scene's own places are pinned in `places.test.ts`; these are the 2D map's, which don't change until #313.
-  it("pins today's arrangement", () => {
-    const { nodes, pods: placed, markers } = sceneLayout(snapshot(), FLAT.wide);
-    expect(nodes.map(({ name, position, radius }) => [name, position, radius])).toMatchSnapshot();
-    expect(placed.find((p) => p.slug === 'homelab')).toMatchSnapshot();
-    expect(markers).toMatchSnapshot();
   });
 
   it('fits 20 pods on one node without overlap, all inside the platform', () => {
@@ -595,29 +464,26 @@ describe('sceneLayout', () => {
       );
     }
 
-    it.each(EVERY)(
-      "flies the certificates on the lighthouse island's front corners, one in progress at half height (%s)",
-      (arrangement) => {
-        const { markers, controlPlane } = sceneLayout(real(), PLANS[arrangement]);
-        const certificates = markers.filter((marker) => marker.kind === 'certificate');
-        expect(certificates.map(({ id, node: on, raised }) => [id, on, raised])).toEqual([
-          ['cka', undefined, 1],
-          ['ckad', undefined, 0.56],
-        ]);
-        const [left, right] = certificates.map(({ position: [x, y, z] }) => [
-          x - controlPlane.position[0],
-          y,
-          z - controlPlane.position[2],
-        ]);
-        expect(left?.[0]).toBeLessThan(-4);
-        expect(right?.[0]).toBeGreaterThan(4);
-        for (const at of [left, right]) {
-          expect(at?.[1]).toBe(2.25);
-          expect(at?.[2]).toBeGreaterThan(4);
-          expect(Math.hypot(at?.[0] ?? 0, at?.[2] ?? 0)).toBeLessThan(controlPlane.radius);
-        }
-      },
-    );
+    it("flies the certificates on the lighthouse island's front corners, one in progress at half height", () => {
+      const { markers, controlPlane } = sceneLayout(real());
+      const certificates = markers.filter((marker) => marker.kind === 'certificate');
+      expect(certificates.map(({ id, node: on, raised }) => [id, on, raised])).toEqual([
+        ['cka', undefined, 1],
+        ['ckad', undefined, 0.56],
+      ]);
+      const [left, right] = certificates.map(({ position: [x, y, z] }) => [
+        x - controlPlane.position[0],
+        y,
+        z - controlPlane.position[2],
+      ]);
+      expect(left?.[0]).toBeLessThan(-4);
+      expect(right?.[0]).toBeGreaterThan(4);
+      for (const at of [left, right]) {
+        expect(at?.[1]).toBe(2.25);
+        expect(at?.[2]).toBeGreaterThan(4);
+        expect(Math.hypot(at?.[0] ?? 0, at?.[2] ?? 0)).toBeLessThan(controlPlane.radius);
+      }
+    });
 
     it("flies each award on its own island's rim, a second one on the other side", () => {
       const { markers, nodes } = sceneLayout(real());
@@ -639,30 +505,23 @@ describe('sceneLayout', () => {
       expect(sides).toEqual([-1, 1]);
     });
 
-    it.each(EVERY)(
-      'keeps every flag clear of the parts, the huts, the cranes, the piers, the trees, the places, and each other (%s)',
-      (arrangement) => {
-        expect(crowded(sceneLayout(real(), PLANS[arrangement]))).toEqual([]);
-      },
-    );
+    it('keeps every flag clear of the parts, the huts, the cranes, the piers, the trees, the places, and each other', () => {
+      expect(crowded(sceneLayout(real()))).toEqual([]);
+    });
 
     it('does the same on every place, for 1 to 12 pods and 1 to 3 awards', () => {
       const found: string[] = [];
-      for (const arrangement of EVERY) {
-        for (let spot = 0; spot < 4; spot++) {
-          for (let count = 1; count <= 12; count++) {
-            for (let awards = 1; awards <= 3; awards++) {
-              const nodes = ['a', 'b', 'c', 'd'].map((name, i) => node(name, i === spot ? count : 1));
-              const snap = snapshot(nodes);
-              const target = nodes[spot]?.name ?? 'a';
-              snap.achievements = Array.from({ length: awards }, (_, j) =>
-                award(`${target}-${String(j)}`, target),
-              );
-              const where = `${arrangement}, place ${String(spot)}, ${String(count)} pods`;
-              found.push(
-                ...crowded(sceneLayout(snap, PLANS[arrangement])).map((line) => `${where}: ${line}`),
-              );
-            }
+      for (let spot = 0; spot < 4; spot++) {
+        for (let count = 1; count <= 12; count++) {
+          for (let awards = 1; awards <= 3; awards++) {
+            const nodes = ['a', 'b', 'c', 'd'].map((name, i) => node(name, i === spot ? count : 1));
+            const snap = snapshot(nodes);
+            const target = nodes[spot]?.name ?? 'a';
+            snap.achievements = Array.from({ length: awards }, (_, j) =>
+              award(`${target}-${String(j)}`, target),
+            );
+            const where = `place ${String(spot)}, ${String(count)} pods`;
+            found.push(...crowded(sceneLayout(snap)).map((line) => `${where}: ${line}`));
           }
         }
       }
@@ -699,19 +558,6 @@ describe('arcAt', () => {
 });
 
 describe('sceneLayout edge cases', () => {
-  it('gives a very full node its nearest slots, so the platform stays compact', () => {
-    const layout = sceneLayout(snapshot([node('huge', 60)]), FLAT.wide);
-    const huge = layout.nodes[0];
-    if (!huge) throw new Error('huge');
-    const reach = Math.max(
-      ...layout.pods
-        .filter((p) => p.node === 'huge')
-        .map((p) => Math.hypot(p.position[0] - huge.position[0], p.position[2] - huge.position[2])),
-    );
-    // 60 places 4.6 apart fit within about 4.5 spacings of the center.
-    expect(reach).toBeLessThan(4.6 * 4.6);
-  });
-
   it('handles one live node, no cordoned eras, and a node with no pods', () => {
     const layout = sceneLayout(snapshot([node('solo', 0)]));
     expect(layout.nodes).toHaveLength(1);
@@ -840,40 +686,23 @@ describe('pods waiting for a node (#280)', () => {
   });
   const textOf = (layout: SceneLayout, id: string) => layout.labels.find((label) => label.id === id)?.text;
 
-  it.each(['wide', 'upright'] as const)(
-    'gives each live island a barge with room for 8 (%s)',
-    (arrangement) => {
-      for (const { cordoned, barge, pier } of sceneLayout(snapshot(), PLANS[arrangement]).nodes) {
-        if (cordoned) {
-          expect([barge, pier]).toEqual([undefined, undefined]);
-          continue;
-        }
-        expect(barge?.slots).toHaveLength(8);
-        for (const [i, a] of barge?.slots.entries() ?? []) {
-          // On its deck, inside its edges, none touching.
-          expect(a[1]).toBeCloseTo(1.1 + 2.32 / 2, 1);
-          expect(flat([a[0] - (barge?.at[0] ?? 0), 0, a[2] - (barge?.at[2] ?? 0)])).toBeLessThan(8.5 - 1.16);
-          for (const b of barge?.slots.slice(i + 1) ?? []) expect(dist(a, b)).toBeGreaterThan(2.4);
-        }
+  it('gives each live island a barge with room for 8', () => {
+    for (const { cordoned, barge, pier } of sceneLayout(snapshot()).nodes) {
+      if (cordoned) {
+        expect([barge, pier]).toEqual([undefined, undefined]);
+        continue;
       }
-    },
-  );
-
-  it.each(['wide', 'upright'] as const)(
-    "keeps the 2D map's flags clear of a crane on the outer side of its island (%s)",
-    (arrangement) => {
-      for (const { name, cordoned, position, radius, crane } of sceneLayout(snapshot(), PLANS[arrangement])
-        .nodes) {
-        if (cordoned) {
-          expect(crane, name).toBeUndefined();
-          continue;
-        }
-        const side = position[0] < 0 ? -1 : 1;
-        expect(crane?.at[0], name).toBeCloseTo(position[0] + side * 0.8 * radius, 1);
-        expect(crane?.at[2], name).toBeCloseTo(position[2] - 0.34 * radius, 1);
+      expect(barge?.slots).toHaveLength(8);
+      for (const [i, a] of barge?.slots.entries() ?? []) {
+        // On its deck, inside its edges, none touching.
+        expect(a[1]).toBeCloseTo(BARGE.deck + POD.size / 2, 1);
+        expect(flat([a[0] - (barge?.at[0] ?? 0), 0, a[2] - (barge?.at[2] ?? 0)])).toBeLessThan(
+          20.4 / 2 - POD.size / 2,
+        );
+        for (const b of barge?.slots.slice(i + 1) ?? []) expect(dist(a, b)).toBeGreaterThan(POD.size);
       }
-    },
-  );
+    }
+  });
 
   it('stands the crane beside the yard, its parked jib over it, on the same side as the pier and the barge (#343)', () => {
     for (const { name, cordoned, position, radius, front, crane, pier, barge } of sceneLayout(snapshot())
@@ -902,32 +731,6 @@ describe('pods waiting for a node (#280)', () => {
       expect(barge.inReach, name).toBe(true);
       for (const slot of barge.slots) expect(dist([slot[0], 0, slot[2]], crane.at), name).toBeGreaterThan(3);
     }
-  });
-
-  it('moors each barge beside its crane, all of its deck in reach of the hook', () => {
-    const live = sceneLayout(snapshot(), FLAT.wide).nodes.filter((each) => !each.cordoned);
-    expect(live).toHaveLength(4);
-    for (const { name, position, crane, barge } of live) {
-      if (!crane || !barge) throw new Error(`${name} has no crane or barge`);
-      expect(barge.inReach, name).toBe(true);
-      expect(Math.sign(barge.at[0] - position[0]), name).toBe(Math.sign(position[0]));
-      for (const [x, , z] of barge.slots) {
-        const reach = dist([x, 0, z], crane.at);
-        expect(reach, name).toBeLessThanOrEqual(13.6);
-        // Clear of the mast.
-        expect(reach, name).toBeGreaterThan(3);
-      }
-    }
-  });
-
-  it("leaves a phone's barges where its columns have room, out of reach", () => {
-    const { nodes } = sceneLayout(snapshot(), FLAT.upright);
-    expect(nodes.flatMap(({ barge }) => (barge ? [barge.inReach] : []))).toEqual([
-      false,
-      false,
-      false,
-      false,
-    ]);
   });
 
   it("draws at most 8 projects with no node, with how many more in the raft's name", () => {

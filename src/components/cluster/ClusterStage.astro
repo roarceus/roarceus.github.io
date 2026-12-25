@@ -47,6 +47,8 @@ const cellPaint = Object.fromEntries(
   class:list={[
     // On desk it spans the page's two rows: the scene fills both, the 2D map and the legend stay in the first.
     'relative isolate flex min-h-0 flex-col bg-(--scene-bg) desk:grid desk:grid-rows-subgrid print:min-h-96',
+    // The concept's sea behind the 2D map (#313): not in a pod's room, nor while the page waits for 3D.
+    'from-(--scene-bg) to-(--scene-flat-sea) data-[renderer=svg]:not-has-data-inside:not-in-data-hold3d:bg-linear-to-b',
     className,
   ]}
 >

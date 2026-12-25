@@ -69,14 +69,13 @@ const layout: SceneLayout = {
     radius: 10,
     kubelet: [-45, 5.3, -6.5],
     components: [
-      { name: 'kube-apiserver-control-plane', position: [-40, 2.25, -1.6], height: 18.6, shape: 'prism' },
-      { name: 'etcd-control-plane', position: [-46, 2.25, 1.2], height: 5.2, shape: 'cylinder' },
-      { name: 'kube-scheduler-control-plane', position: [-34, 2.25, 1.2], height: 6.6, shape: 'octahedron' },
+      { name: 'kube-apiserver-control-plane', position: [-40, 2.25, -1.6], height: 18.6 },
+      { name: 'etcd-control-plane', position: [-46, 2.25, 1.2], height: 5.2 },
+      { name: 'kube-scheduler-control-plane', position: [-34, 2.25, 1.2], height: 6.6 },
       {
         name: 'kube-controller-manager-control-plane',
         position: [-40, 2.25, 6],
         height: 4.6,
-        shape: 'torus',
       },
     ],
   },

@@ -56,7 +56,7 @@ Package manager: **pnpm**. Node: current **LTS**, pinned in `.nvmrc` and `packag
 | Interactive UI | React + TypeScript (strict) | Islands only: terminal and detail panel |
 | Styling | Tailwind CSS + CSS variables | Design tokens as CSS variables (section 5) |
 | Animation | CSS, and our own scene code in 3D | Respect `prefers-reduced-motion` everywhere |
-| Cluster | Plain three.js ([ADR 0006](adr/0006-plain-three-js.md)), and a server-drawn SVG map from the same layout | Lazy-loaded; the 2D map is the fallback |
+| Cluster | Plain three.js ([ADR 0006](adr/0006-plain-three-js.md)), and a server-drawn SVG map of the same harbor from above | Lazy-loaded; the 2D map is the fallback |
 | Terminal | Custom React component | Not xterm.js: we need clickable output, links, and accessibility |
 | State (islands) | nanostores ([ADR 0003](adr/0003-nanostores-for-island-state.md)) | Shared state between terminal, map, and detail panel |
 | Content | Astro content collections, YAML + Markdown, Zod schemas | Build fails on invalid content |
@@ -268,8 +268,8 @@ Pills and alerts put the status color on its own dark fill: running `#10301F`, p
 completed `#182A36`. The other scene colors are in `src/styles/tokens.css`.
 
 **Orange is the visitor: the ship, the selection, and the main button** (links and focus rings use its soft shade).
-**Red, yellow, and green mean health:** pod status, the green message of a kubelet's heartbeat, and the amber buoys (3D) or edge (2D)
-of a cordoned node. Awards are gold.
+**Red, yellow, and green mean health:** pod status, the green message of a kubelet's heartbeat, and the amber buoys of a cordoned node (3D;
+the 2D map says `cordoned`). Awards are gold.
 
 **Status colors are the site's state language.** Use them consistently: project status, cluster health,
 chaos, form validation.
@@ -357,6 +357,12 @@ view in the panel, and a real command.
   Around them stand things from the entry's work, such as robots on `mastercontrol`'s lane, with a clear path to the pier.
   At most one small thing moves on an island, and none with reduced or paused motion. They load after the first picture, and
   without them the islands are plain. Not on the flat map.
+- **From above (#313):** the 2D map, for browsers without WebGL2 or JavaScript, and in print, is the concept's flat map: the same harbor
+  as hexagons, in the 3D order (work on the left with the newest further up, education upper right, `personal` lower right, past
+  ones furthest out, or on top held upright), but closer together, so a pod is 24px or more from 375x812 up. A name says
+  `Ready, 2 pods` or `cordoned`; drawn small, only the name. The visitor's ship lies below the lighthouse and fades over to the
+  selected island. Barges come up as in 3D. Where pods are smaller than 24px (320x568, 360x640, 844x390, and 1024x700 or less with the
+  details open), the island's details list the same ones. Nodes past its places go in rows of two below.
 - **My booth (#344):** a stall on a deck beside `personal`'s pier, with me behind the counter and the sign `svc/sohan`. A click on it,
   the object list, and `kubectl describe svc sohan` take the camera there and the ship to `personal`. I hand out a postcard
   (the contact form, sent as `contact.yaml` is), a short resume made from the content, GitHub, LinkedIn, and a notice board. The

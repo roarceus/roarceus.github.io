@@ -1,0 +1,82 @@
+---
+// An island's name on the 2D map (#313): the concept's dark tag, always the same size on screen. Inside `.px` one unit
+// is a CSS pixel (map-sync sets `--u`). Drawn small, the second line goes (`data-tight`).
+import type { Point } from '@/lib/scene/flat';
+
+interface Props {
+  at: Point;
+  name: string;
+  /** The second line; `pods` when it's a live node's count, which map-sync keeps up to date. */
+  line?: string;
+  pods?: boolean;
+}
+const { at, name, line, pods = false } = Astro.props;
+/** JetBrains Mono's letters are 0.6em wide. The count has room for two digits. */
+const wide = (letters: number, size: number) => letters * size * 0.6;
+const small = Math.ceil(wide(name.length, 12)) + 16;
+const full = Math.max(small, Math.ceil(wide((line?.length ?? 0) + (pods ? 1 : 0), 10)) + 16);
+---
+
+<g transform={`translate(${String(at.x)} ${String(at.y)})`}>
+  <g class:list={['px', { two: line }]}>
+    {line && <rect class="box full" x={-full / 2} y="-18" width={full} height="36" rx="6" />}
+    <rect class:list={['box', { small: line }]} x={-small / 2} y="-11" width={small} height="22" rx="6" />
+    <text class="name" text-anchor="middle" dy="4">
+      {name}
+    </text>
+    {line && ' '}
+    {line && (
+      <text class="count" text-anchor="middle" dy="12" data-pods={pods || undefined}>
+        {line}
+      </text>
+    )}
+  </g>
+</g>
+
+<style>
+  .px {
+    transform: scale(var(--u));
+  }
+  .box {
+    fill: var(--bg);
+    fill-opacity: 0.88;
+  }
+  .small {
+    display: none;
+  }
+  .px text {
+    font-size: 12px;
+    font-weight: 600;
+    stroke: none;
+  }
+  .two .name {
+    translate: 0 -7px;
+  }
+  .px .count {
+    fill: var(--text-muted);
+    font-size: 10px;
+    font-weight: 400;
+  }
+  :global(.cluster-map[data-tight]) .small {
+    display: inline;
+  }
+  :global(.cluster-map[data-tight]) :is(.full, .count) {
+    display: none;
+  }
+  :global(.cluster-map[data-tight]) .two .name {
+    translate: none;
+  }
+  /* On the smallest phones names are wide enough to run under the lighthouse's tip, so they lie a little higher. */
+  :global([data-cluster-map='upright'][data-tight]) .two {
+    translate: 0 calc(-7px * var(--u));
+  }
+  /* The island's outline and its name go orange together, so the outline isn't the only sign. */
+  :global(.cluster-map a[data-selected]) .box {
+    stroke: var(--scene-edge-selected);
+    stroke-width: 1.5px;
+  }
+  :global(.cluster-map a:focus-visible) .box {
+    stroke: var(--text);
+    stroke-width: 2.5px;
+  }
+</style>

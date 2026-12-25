@@ -17,7 +17,7 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 1. Tasks 1 to 10 are merged, and so are the bay (10a, PR #342, [design](plans/stage-8-bay-design.md)), the bigger
    islands (10d, PR #345), the booth (10e, PR #347), the animals (10b, PR #348), losing the connection
    (10c, PR #349), and sound (10f, PR #351, [design](plans/stage-8-sound-design.md)). Now: Task 11, the flat harbor (#313),
-   on `feat/stage-8-flat-harbor`; its design is in the [plan](plans/stage-8.md). Then Tasks 12 to 14.
+   in review on `feat/stage-8-flat-harbor`; its design and what was built are in the [plan](plans/stage-8.md). Then Tasks 12 to 14.
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
    Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).
@@ -83,9 +83,8 @@ only what applies everywhere goes below.
   before it hydrates isn't counted (#231, accepted).
 - Dependabot has 6 open alerts, for Stage 9: cross-spawn (one critical, two high, dev only; Renovate's PR #138 may fix it), css-what (three medium).
 - On phones the ship's `you` label lies over its white bow, so parts of it have almost no contrast (seen 2026-12-22, older).
-- Pods under 24px on the 2D map at 1024x700 and on phones (WCAG 2.5.8 exception).
+- Pods under 24px on the 2D map at 320x568, 360x640, 844x390, and up to 1024x700 with the details open; the island's details list them too (WCAG 2.5.8 exception).
 - Software-WebGL phones keep the 2D map, and CI has no GPU: 3D speed on a real phone is unmeasured.
-- Mumbai's two award markers sit on its node's back edge; on the 2D maps their triangles cross the outline.
 - Badges (#228): two open tabs keep the last tab's write (each reads storage once); a streamed `logs -f`
   shows the unlock line before its lines finish. Both accepted for now.
 - Concept gap (#244): `delete pod`'s final lines print without the `$ kubectl delete pod` line above them.

@@ -23,14 +23,24 @@ import { $selection } from '@/lib/state/selection';
 
 const objects = (root: Element) => [...root.querySelectorAll<SVGElement | HTMLElement>('[data-object]')];
 
-/** Nothing selected (the about panel) clears every mark. */
+/**
+ * Nothing selected (the about panel) clears every mark, and the ship goes home (#313). A link's `data-berth` is the
+ * way from there to its island. Each trip changes `data-trip`, which starts the fade again.
+ */
 function select(root: Element, key: string | undefined): void {
+  let port = '';
   for (const el of objects(root)) {
     const on = el.dataset.object === key;
     el.toggleAttribute('data-selected', on);
-    if (on) el.setAttribute('aria-current', 'true');
-    else el.removeAttribute('aria-current');
+    if (on) {
+      el.setAttribute('aria-current', 'true');
+      port = el.dataset.berth ?? '';
+    } else el.removeAttribute('aria-current');
   }
+  const ship = root.querySelector<HTMLElement>('[data-ship]');
+  if (!ship || ship.style.translate === port) return;
+  ship.style.translate = port;
+  ship.dataset.trip = ship.dataset.trip === '1' ? '2' : '1';
 }
 
 function filter(root: Element, skill: string | undefined): void {
@@ -185,6 +195,13 @@ function play(root: Element, live: ClusterSnapshot, places: ClonePlaces): boolea
     const name = barge.querySelector('[data-waiting-label]');
     if (name) name.textContent = count === undefined ? '' : waitingText(count);
   }
+  for (const { name, pods } of live.nodes) {
+    const node = root.querySelector(`[data-object="node:${name}"]`);
+    const count = node?.querySelector('[data-pods]');
+    if (!node || !count) continue;
+    count.textContent = `Ready, ${String(pods.length)} pods`;
+    node.setAttribute('aria-label', `node ${name}, ${count.textContent}`);
+  }
   const phases = new Map(live.projects.map((project) => [project.slug, project.phase]));
   for (const el of podsOf(root)) {
     const slug = el.dataset.object?.slice('pod:'.length) ?? '';
@@ -215,15 +232,15 @@ function play(root: Element, live: ClusterSnapshot, places: ClonePlaces): boolea
 
 /**
  * Labels keep one on-screen size however large the map draws: `--u` is scene units per CSS pixel, and
- * the label styles multiply their pixel sizes by it. Drawn at under 30 pixels a unit, a pod's room has no space for
- * the names in its labels. Runs on each resize and each change of view.
+ * the label styles multiply their pixel sizes by it. Drawn small, a pod's room has no space for the names in its
+ * labels, nor the islands for their second lines. Runs on each resize and each change of view.
  */
 const labelSizer = (root: Element) => () => {
   if (!(root instanceof SVGSVGElement)) return;
   const { width, height } = root.viewBox.baseVal;
   const scale = Math.min(root.clientWidth / width, root.clientHeight / height);
   if (scale > 0) root.style.setProperty('--u', String(1 / scale));
-  root.toggleAttribute('data-tight', scale < 30);
+  root.toggleAttribute('data-tight', scale < (root.hasAttribute('data-inside') ? 30 : 4.6));
 };
 
 export function startMapSync(root: Element): () => void {

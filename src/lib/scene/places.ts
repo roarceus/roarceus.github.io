@@ -2,7 +2,7 @@ import type { ClusterNode } from '@/lib/content/cluster';
 
 /**
  * Where the harbor's islands stand, and how big things are on them (stage-8 #306, #343), in the concept's units.
- * `layout.ts` puts the nodes on them; the 2D map has its own, in `flat-plan.ts`.
+ * `layout.ts` puts the nodes on them; the 2D map has its own, in `flat.ts`.
  */
 
 /** What the camera looks at best: a wide screen, or an upright phone. */

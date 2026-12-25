@@ -70,7 +70,8 @@ These rules carry over from ADR 0007 or replace its exceptions:
     shows every node. Ours are bigger, each with a landmark beside its containers, never behind them, and stand by the kind of work (direction) and its age
     (distance), balanced but never mirrored. Home is a low view of the lighthouse island and the sunset, so it no longer
     shows every node: free look, scrolling out, the object list, and the commands do. From above, a dashed line groups them
-    by `role`. The [islands design](../plans/stage-8-islands-design.md) has it.
+    by `role`. The [islands design](../plans/stage-8-islands-design.md) has it. The 2D map has the concept's look and this
+    order, closer together so its pods stay big enough to click (added 2026-12-25, #313).
 16. **I stand at a booth on `personal`** (added 2026-12-23), drawn in the harbor's style, and hand out a postcard form, a short
     resume, and links. It's an addition: everything there can be reached without it, and `Contact` and `Resume` don't change.
 17. **The harbor has sound, off by default** (added 2026-12-24, #350). The concept is silent. A visitor turns it on with one button

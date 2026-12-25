@@ -119,9 +119,7 @@
   --scene-bg: #0b212b;
   --scene-platform: #1b3843;
   --scene-platform-edge: #4a7382;
-  --scene-platform-selected: #4a2614;
   --scene-edge-selected: #ff8a4c;
-  --scene-link: #42636f;
   /* The 3D scene: the control plane and its parts, and the gold flags. */
   --scene-component: #2f93a3;
   --scene-component-selected: #ff8a4c;
@@ -192,6 +190,11 @@
   --scene-hut-light: #62f58a;
   --scene-barge: #3c5964;
   --scene-barge-deck: #8b9ea4;
+  /* The 2D map (#313) has no lights on it, so what the scene's sun changes most has its own colors there. */
+  --scene-flat-sea: #0d3a45;
+  --scene-flat-shallows: #4f9a9d;
+  --scene-flat-yard: #e0dacd;
+  --scene-flat-past-yard: #6b7875;
   /* Where a barge comes up or sinks. */
   --scene-foam: #d9f0f0;
   /* Your ship and its wake, and the strings of lights from the lighthouse to the islands. */
