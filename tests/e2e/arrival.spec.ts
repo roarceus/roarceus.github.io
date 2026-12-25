@@ -205,9 +205,11 @@ test.describe('the arrival @dashboard', () => {
     await finishLoading(page);
     // Neither used it up.
     await holdScene(page);
+    const read = await dataRead(page);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('./');
     await expect(html(page)).toHaveAttribute('data-arrival', 'loading');
+    await read();
     await page.reload();
     await expect(html(page)).not.toHaveAttribute('data-arrival');
     await expect(box(page)).toBeHidden();
