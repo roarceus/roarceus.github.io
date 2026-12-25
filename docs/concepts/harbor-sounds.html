@@ -282,15 +282,6 @@ function createKit(ctx) {
     noise('pink', t, 0.25, gain(0.2, mix));
   };
 
-  /* A small animal: a tone through a mouth that opens and closes. curve and mouth: [part of dur, Hz]. */
-  const pup = (t, dur, curve, mouth, level, to) => {
-    const g = gain(0, to), points = (list, k = 1) => list.map(([p, f]) => [p * dur, f * k]);
-    line(g.gain, t, [[0, 0], [dur * 0.14, level], [dur * 0.6, level * 0.85], [dur, 0]]);
-    const a = filter('bandpass', 700, 1.6, g), b = filter('bandpass', 1900, 2.4, gain(0.4, g)), mix = gain(1, a); mix.connect(b);
-    line(a.frequency, t, points(mouth)); line(b.frequency, t, points(mouth, 2.3));
-    const wobble = gain(9); osc('sine', 11, t, dur + 0.02, wobble);
-    for (const [type, v] of [['sawtooth', 0.35], ['triangle', 0.6]]) { const o = osc(type, curve[0][1], t, dur + 0.02, gain(v, mix)); wobble.connect(o.frequency); line(o.frequency, t, points(curve)); }
-  };
   const hum = (t, curve, level, to) => {
     const dur = curve.at(-1)[0], g = gain(0, to); line(g.gain, t, [[0, 0], [Math.min(0.09, dur * 0.25), level], [dur * 0.7, level * 0.8], [dur, 0]]);
     const vib = gain(7); osc('sine', 6.5, t, dur + 0.02, vib);
