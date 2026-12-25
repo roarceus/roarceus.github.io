@@ -97,8 +97,7 @@ How to make the sounds:
 
 How the scene and the sound talk:
 
-1. **The scene says how things are, once a frame, and the sound works out what changed (chosen).** One small call from the
-   scene, and all rules sit in one pure file that's easy to test.
+1. **The scene says how things are, and the sound works out what changed (chosen).** One small call, and all rules sit in one pure file that's easy to test.
 2. A call at every event: about a dozen hooks in a scene file with 300 bytes left, and easy to forget when leaving midway.
 
 ## 8. How it's built
@@ -117,6 +116,14 @@ How the scene and the sound talk:
   plays with a short fade. No sound outlives what made it, except a tail under a second, and the tune of a ride that
   ended by itself.
 
+Changed while building:
+
+- **The sound asks the scene** 20 times a second, instead of the scene telling it once a frame. With motion off the scene draws
+  nothing for minutes, and the booth, the bottle, and a badge must still be heard.
+- `sound-harbor.ts` holds the harbor's sounds, beside the instruments and the music.
+- **Measured** without a speaker against the reference: how loud each sound is over 0.4 s is within 1 dB, nearly always. Echo and
+  noise are random, so single peaks differ by up to 2 dB between two runs, as they do in the reference.
+
 ## 9. What it costs
 
 | What              | Now     | Limit now | I ask for                                                   |
@@ -128,6 +135,7 @@ How the scene and the sound talk:
 
 The reference's sound code, with every version still in it, is 6,901 bytes minified and gzipped. The chosen ones alone should
 be less, but the rules come on top. The scene's need is an estimate: 500 to 1,000 bytes.
+Measured in the end: 7,013 for the sound and 191,983 for the scene, so the limits are the most agreed.
 
 No new dependency, address, or CSP change. Someone who never turns it on downloads only the switch.
 

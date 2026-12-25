@@ -31,12 +31,14 @@ import {
 } from '@/lib/scene/packets';
 import { ROOM_VIEW } from '@/lib/scene/room';
 import { nodeOf, portOf } from '@/lib/scene/sail';
+import type { Harbor } from '@/lib/scene/sound';
 import { $arrival, arrivalEvent, endArrival } from '@/lib/state/arrival';
 import { $booth, leaveBooth, visitBooth } from '@/lib/state/booth';
 import { BOTTLE, bottleNote } from '@/lib/state/bottle';
 import { $game, $gameRoute, $liveSnapshot } from '@/lib/state/game';
 import { $motionPaused, $reducedMotion } from '@/lib/state/motion';
 import { $panel, $panelOpen, closePanel, keepsCamera, pickedPart } from '@/lib/state/panel';
+import { progress } from '@/lib/state/progress';
 import { reloadInto } from '@/lib/state/reload';
 import { $lastRun, leavePod, runCommand } from '@/lib/state/run';
 import { $homeView, $insidePod, $sceneFilter } from '@/lib/state/scene';
@@ -79,6 +81,7 @@ import {
 } from './pick';
 import { letGo, SCENE_BUTTON } from './scene-button';
 import { sceneScreen, watchScreen } from './screen';
+import { SoundButton } from './SoundButton';
 
 import type { BayScene } from './bay';
 import type { Booth } from './booth';
@@ -223,6 +226,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
   const helmRef = useRef<
     Pick<Helm, 'dock' | 'boost' | 'look'> & { toggle: () => void; read: () => void; close: () => void }
   >(undefined);
+  /** How the harbor is now, for its sound (#350). */
+  const harborRef = useRef<() => Harbor>(undefined);
+  const readHarbor = useCallback(() => harborRef.current?.(), []);
   /** Step inside pressed from the keyboard: once the room's list is in, focus goes to it. */
   const focusRoomRef = useRef(false);
   const paused = useStore($motionPaused);
@@ -471,6 +477,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       let adrift = false;
       /** The connection past the last buoys (#341), once the helm has loaded it. */
       let signal: LostSignal | undefined;
+      /** For the sound: `Boost` is held, the bottle's message is open, and how often the ship docked. */
+      let rushing = false;
+      let reading = false;
+      let docks = 0;
       let sailFrame: number | undefined;
       /** Moves the ship and its wake on; true while either moves. */
       const sail = (now: number): boolean => {
@@ -1055,7 +1065,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         setDock(undefined);
       };
       /** My message in the bottle (#341), from the helm beside it or from anywhere. */
-      const note = bottleNote(setNoteOpen);
+      const note = bottleNote((open) => {
+        reading = open;
+        setNoteOpen(open);
+      });
       const read = () => {
         import('./BottleNote').then(
           (notes) => {
@@ -1129,6 +1142,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
                 palette,
               },
               boost: (on) => {
+                rushing = on;
                 objects.ship.rush(on);
                 setBoosting(on);
               },
@@ -1137,6 +1151,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
                 setDock(name);
               },
               docked: (name) => {
+                docks++;
                 leaveHelm();
                 const command = objectCommand(`node:${name}`);
                 if (command !== undefined) void runCommand(command, 'link');
@@ -1597,6 +1612,22 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         boost: (on) => helm?.boost(on),
         look: (at) => helm?.look(at),
       };
+      harborRef.current = () => ({
+        helm: helm !== undefined,
+        docking: helm?.docking() ?? false,
+        docks,
+        at: objects.ship.at(),
+        boost: rushing,
+        lifts: link.lifts(),
+        gulls: packets.count().heartbeats,
+        animals: bay?.life()?.plan,
+        signal: signal?.state(),
+        room: room !== undefined,
+        booth: atBooth,
+        note: reading,
+        badges: progress().badges.length,
+        still: $reducedMotion.get(),
+      });
       setObjects(rows());
       setScene({ layout: shown, phone });
       if (hook) {
@@ -1662,6 +1693,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         focusRef.current = undefined;
         invalidateRef.current = undefined;
         helmRef.current = undefined;
+        harborRef.current = undefined;
         leaveHelm();
         setObjects([]);
         setScene(undefined);
@@ -1819,6 +1851,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
                 {paused ? 'Resume motion' : 'Pause motion'}
               </button>
             )}
+            <SoundButton read={readHarbor} />
           </HelmButtons>
         </div>
       )}

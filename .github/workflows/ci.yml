@@ -207,7 +207,7 @@ jobs:
           - {
               part: chromium-1280-1,
               engine: chromium,
-              files: 'tests/e2e/(?!scene3d|signal|animals|booth)',
+              files: 'tests/e2e/(?!scene3d|signal|animals|booth|sound)',
               args: --project=chromium-1280,
             }
           - {
@@ -225,7 +225,7 @@ jobs:
           - {
               part: chromium-1280-4,
               engine: chromium,
-              files: 'tests/e2e/(signal|animals|booth)',
+              files: 'tests/e2e/(signal|animals|booth|sound)',
               args: --project=chromium-1280,
             }
           - { part: chromium-rest, engine: chromium, args: --project=chromium-1920 --project=chromium-p* }
@@ -233,19 +233,19 @@ jobs:
           - {
               part: webkit-1280-1,
               engine: webkit,
-              files: 'tests/e2e/(?!scene3d|signal|animals|booth)',
+              files: 'tests/e2e/(?!scene3d|signal|animals|booth|sound)',
               args: --project=webkit-1280,
             }
           - {
               part: webkit-1280-2,
               engine: webkit,
-              files: 'tests/e2e/(scene3d|signal|animals|booth)',
+              files: 'tests/e2e/(scene3d|signal|animals|booth|sound)',
               args: --project=webkit-1280 --shard=1/2,
             }
           - {
               part: webkit-1280-3,
               engine: webkit,
-              files: 'tests/e2e/(scene3d|signal|animals|booth)',
+              files: 'tests/e2e/(scene3d|signal|animals|booth|sound)',
               args: --project=webkit-1280 --shard=2/2,
             }
           - { part: webkit-rest, engine: webkit, args: --project=webkit-1920 --project=webkit-i* }

@@ -152,9 +152,9 @@ until Task 13. The fallback to the flat map stays.
 
 ## 8. Out of scope
 
-A drivable ship, missions, sounds, weather or a day cycle, light theme, new content, Dependabot triage, TypeScript 7.
-Visual regression tests are decided in Stage 9. The ship you steer (#329) and [the bay](stage-8-bay-design.md) came in
-later.
+A drivable ship, missions, weather or a day cycle, light theme, new content, Dependabot triage, TypeScript 7.
+Visual regression tests are decided in Stage 9. The ship you steer (#329), [the bay](stage-8-bay-design.md), and
+[sound](stage-8-sound-design.md) (#350) came in later.
 
 ## 9. Tests
 

@@ -1025,28 +1025,28 @@ tests; modify `scene3d/bay.ts`, `build.ts`, `__scene3d`, budgets, SPEC.
 **Status:** #350, approved on 2026-12-24, in progress. The issue's text is in [the design](stage-8-sound-design.md) §12.
 
 **Files:** create `src/lib/scene/sound.ts`, `scene3d/sound.ts` (a lazy chunk), `scene3d/sound-kit.ts`,
-`scene3d/sound-music.ts`, `scene3d/SoundButton.tsx`, `tests/e2e/sound.spec.ts`, and tests; modify `Scene3D.tsx`, the test hook's
+`scene3d/sound-harbor.ts`, `scene3d/sound-music.ts`, `scene3d/SoundButton.tsx`, `tests/e2e/sound.spec.ts`, and tests; modify `Scene3D.tsx`, the test hook's
 types, `budgets.json`, `check-budgets.mjs`, `privacy.yaml`, SPEC, ADR 0014, `stage-8-design.md` §8, and the cluster's `CLAUDE.md`.
 
 **Interfaces:**
 
-- `createEars({ random })` in `lib/scene/sound.ts`, with `hear(now, harbor): Cue[]`. `harbor` is how things are this frame; a cue starts
+- `createEars({ random })` in `lib/scene/sound.ts`, with `hear(now, harbor): Cue[]`. `harbor` is how things are now; a cue starts
   a sound, stops one, or sets a level. No Web Audio, no three.js.
-- `startSound(context)` in `scene3d/sound.ts`, with `hear(harbor)`, `fade(on)`, and `stop()`.
+- `startSound(context, read)` in `scene3d/sound.ts`, with `playing()` and `stop()`. It asks `read` for the harbor every 50 ms.
 - `__scene3d.sound()` says what plays now, for the e2e tests.
 
-- [ ] **Step 0: first commit:** STATUS and this plan (10c merged), the design, the reference, and the flake fix: `arrived` in
+- [x] **Step 0: first commit:** STATUS and this plan (10c merged), the design, the reference, and the flake fix: `arrived` in
       `scene3d.spec.ts` waits with `FRAMED`. Proof, with each frame blocked for 1 s on the way home: the old wait failed at the line CI had, the
       new one passed. Slowed from start to end the test ran out of its 90 s, so it asks the page once instead of nine times: 66 s now.
-- [ ] **Step 1: failing tests for the rules:** each row of design §3 starts and stops when it should; two cranes at most; nothing starts
+- [x] **Step 1: failing tests for the rules:** each row of design §3 starts and stops when it should; two cranes at most; nothing starts
       twice; motion off; hidden; inside; the booth; the storm up and down with the countdown; silence in the black; both rescues,
       skipped with Esc too; the music comes back after the ride's tune; whatever leaves midway leaves nothing playing.
-- [ ] **Step 2: failing tests for the switch:** off by default, `aria-pressed`, the stored choice, storage that throws, no Web Audio, a
+- [x] **Step 2: failing tests for the switch:** off by default, `aria-pressed`, the stored choice, storage that throws, no Web Audio, a
       chunk that fails to load, turned off again while it loads, and a returning visitor whose first click or key starts it.
-- [ ] **Step 3: the sounds** as the reference has them, with the crane timed from `LIFT_MS`. Measure each one offline against the
+- [x] **Step 3: the sounds** as the reference has them, with the crane timed from `LIFT_MS`. Measure each one offline against the
       reference: peak and loudness within 1 dB.
-- [ ] **Step 4: wire it in** with one call a frame. If the scene needs more than 192,500 bytes, stop and ask.
-- [ ] **Step 5: e2e** at desk and phone sizes: no sound chunk before the click, on, off, remembered, keyboard, hidden tab, flat map, axe, and
+- [x] **Step 4: wire it in.** If the scene needs more than 192,500 bytes, stop and ask.
+- [x] **Step 5: e2e** at desk and phone sizes: no sound chunk before the click, on, off, remembered, keyboard, hidden tab, flat map, axe, and
       the row at 320. Find out first whether CI's WebKit has Web Audio: Playwright's WebKit on Windows has none, and there the test
       checks that no switch shows.
 - [ ] **Step 6:** budgets, SPEC, ADR 0014, the privacy line, `pnpm check`, the review, the PR. I listen on the preview.

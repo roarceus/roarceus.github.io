@@ -113,6 +113,8 @@ export interface SceneLink {
   remove: (slug: string) => void;
   /** Puts every pod at its height for a frame's time; returns whether one keeps moving. */
   step: (now: number, reduced: boolean) => boolean;
+  /** The lifts now, for the sound (`pod-motion.ts`). */
+  lifts: () => string[];
   stop: () => void;
 }
 
@@ -439,6 +441,7 @@ export function connectScene(
     },
     step: (now, reduced) =>
       motion.step(now, reduced, (slug) => ({ selected: selected === `pod:${slug}`, lit: lit.has(slug) })),
+    lifts: motion.lifts,
     stop: () => {
       stopSelection();
       stopPanel();

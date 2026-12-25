@@ -73,6 +73,9 @@ These rules carry over from ADR 0007 or replace its exceptions:
     by `role`. The [islands design](../plans/stage-8-islands-design.md) has it.
 16. **I stand at a booth on `personal`** (added 2026-12-23), drawn in the harbor's style, and hand out a postcard form, a short
     resume, and links. It's an addition: everything there can be reached without it, and `Contact` and `Resume` don't change.
+17. **The harbor has sound, off by default** (added 2026-12-24, #350). The concept is silent. A visitor turns it on with one button
+    and nothing is told by sound alone. It's made in code: no files, no new address, no dependency. The
+    [sound design](../plans/stage-8-sound-design.md) has it.
 
 ## Alternatives considered
 

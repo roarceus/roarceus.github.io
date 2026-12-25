@@ -155,7 +155,8 @@ describe('losing the connection', () => {
     expect((scene.fog as Fog).far).toBeLessThan(250);
     expect(glow.material.opacity).toBeLessThan(0.3);
     // The sun goes down as the seconds do, and comes up again.
-    const { left } = signal.test.state();
+    const { left, phase } = signal.state();
+    expect(phase).toBe('losing');
     expect(sun.position.y).toBeCloseTo(1 - 38 * (1 - left / 10), 1);
     expect(sun.material.opacity).toBe(0.6);
     state.homing = true;
