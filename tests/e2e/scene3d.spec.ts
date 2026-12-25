@@ -2308,7 +2308,8 @@ test.describe('3D scene loader @dashboard', () => {
           const area = (element: Element) => {
             const { left, top, right, bottom } = element.getBoundingClientRect();
             const grow = Math.max(0, (44 - (bottom - top)) / 2);
-            return { name: element.textContent, left, top: top - grow, right, bottom: bottom + grow };
+            const name = element.getAttribute('aria-label') ?? element.textContent;
+            return { name, left, top: top - grow, right, bottom: bottom + grow };
           };
           const scene = document.querySelector('[data-scene3d] canvas')?.getBoundingClientRect();
           return {
@@ -2317,9 +2318,11 @@ test.describe('3D scene loader @dashboard', () => {
               .filter((element) => element.getBoundingClientRect().width > 0)
               .map(area),
             scene: scene && { left: scene.left, right: scene.right, bottom: scene.bottom },
+            // Without it, as in Playwright's WebKit on Windows, there's no Sound button (#350).
+            audio: typeof AudioContext !== 'undefined',
           };
         });
-        expect(boxes.buttons).toHaveLength(4);
+        expect(boxes.buttons).toHaveLength(boxes.audio ? 5 : 4);
         for (const [i, one] of boxes.buttons.entries()) {
           expect(one.right - one.left, one.name).toBeGreaterThanOrEqual(MIN_TARGET);
           expect(one.left, one.name).toBeGreaterThanOrEqual(boxes.scene?.left ?? 0);
