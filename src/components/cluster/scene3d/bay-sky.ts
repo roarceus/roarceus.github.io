@@ -26,7 +26,9 @@ import { SEA_AT, type Sea } from './sea';
  * The wide sea: how far it overlaps the harbor's, how much lower it is, how many cells go around, and how many outward
  * up to where, the last ones long: out there its waves are too small to see.
  */
-const WIDE = { over: 9, y: -0.3, around: 152, near: { to: 460, cells: 14 }, to: 900, cells: 19 };
+const WIDE = { over: 9, y: -0.3, around: 152, near: { to: 460, cells: 14 }, to: 560, cells: 16 };
+/** The sun, half up, at the sea's far edge: with more sea there, water shows behind it (#341). */
+const SUN = { far: WIDE.to - 5, radius: 35, y: 1 };
 /** Further than this from the sea's middle, the sea and the sky come along with the view. */
 const FOLLOW = 85;
 const STARS = { count: 420, far: 570 };
@@ -39,9 +41,9 @@ export function buildSky({ paint, own, fades, halo, light }: Kit, bay: Bay, sea:
   const disc = fades(
     new MeshBasicMaterial({ color: paint['bay-sun'], fog: false, toneMapped: false, transparent: true }),
   );
-  const sun = new Mesh(own(new CircleGeometry(34, 48)), disc);
-  sun.position.set(...way(535, 1));
-  sun.lookAt(...bay.at(0, 0, 1));
+  const sun = new Mesh(own(new CircleGeometry(SUN.radius, 48)), disc);
+  sun.position.set(...way(SUN.far, SUN.y));
+  sun.lookAt(...bay.at(0, 0, SUN.y));
   // Its glow behind it, or the sun turns yellow, and both behind the hills.
   sun.renderOrder = -1;
   const flares = [
@@ -156,20 +158,23 @@ export function buildSky({ paint, own, fades, halo, light }: Kit, bay: Bay, sea:
 
   const put = (x: number, z: number) => {
     sea.drift.value.set(x, 0, z);
-    for (const part of [sea.sky, sky]) part.position.set(x, 0, z);
     sea.water.position.set(SEA_AT[0] + x, SEA_AT[1], SEA_AT[2] + z);
   };
   return {
     sky,
     wide,
     banks: banks.map(({ bank }) => bank),
-    /** Keeps the sea under a view that goes far, by whole cells, so its waves stay where they are. */
+    /**
+     * Keeps the sea under a view that goes far, by whole cells, so its waves stay where they are. The sky goes along
+     * smoothly: by cells the sun slid one way and jumped back, over and over (#341).
+     */
     follow: (x: number, z: number) => {
       const [dx, dz] = [x - SEA_AT[0], z - SEA_AT[2]];
       const far = Math.hypot(dx, dz);
       const share = far > FOLLOW ? (far - FOLLOW) / far : 0;
       const whole = (off: number) => Math.round((off * share) / sea.cell) * sea.cell;
       put(whole(dx), whole(dz));
+      for (const part of [sea.sky, sky]) part.position.set(dx * share, 0, dz * share);
     },
     /** The fog drifts. */
     step: (time: number) => {
@@ -178,6 +183,7 @@ export function buildSky({ paint, own, fades, halo, light }: Kit, bay: Bay, sea:
     /** The harbor's own sea and sky are where they were. */
     reset: () => {
       put(0, 0);
+      for (const part of [sea.sky, sky]) part.position.set(0, 0, 0);
     },
   };
 }

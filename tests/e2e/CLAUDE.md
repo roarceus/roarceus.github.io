@@ -1,5 +1,6 @@
 # E2e conventions
 
+- One Playwright run at a time, and never rebuild `dist` during one.
 - Local runs: `--workers=2` (3 at most) in the background: a full run in two browsers with more ran this computer out
   of memory, and 39 tests failed (#308). Run Chromium and WebKit (Firefox runs in CI). Read CI
   annotations for retries before calling a PR green.
@@ -98,10 +99,16 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
   #322 and #309 it was the 2D map (`src/components/cluster/CLAUDE.md`), and no error in most runs: log every box's
   height up from the observed element on each frame, and one jump shows in every run.
 - Something that took 6 s waited for the 3D hold's end: log what the page waits for (`requestIdleCallback`, #309).
-- A glide takes 900 ms, so catch it from inside the page, not by polling (`transitions.spec.ts`, mid-glide).
+- A glide takes 900 ms, so catch it from inside the page, not by polling (`transitions.spec.ts`, mid-glide). The same goes
+  for anything short-lived you count. `steadyTime` (`tests/support/scene.ts`) gives a glide its frames on a slow runner.
+- Idle motion moves at most 0.1 s a frame, so on a slow runner what the animals do takes many times as long.
+- Mobile WebKit has no mouse wheel.
 - The ship sails longer than the camera glides (up to 3.6 s, then its wake fades), so `gliding()` false doesn't mean still:
   wait for `moving()` (#310). To catch it on the way, click and read where it left from in one `evaluate`, or it may
   have landed by the second one. On phones the berth and mastercontrol's dock are only 4 apart: sail further.
+- What lasts seconds (the countdown, the error, #341) is over before a slow page has answered a few questions: write it down
+  in the page (`watch` in `signal.spec.ts`), and hold the scene's time while axe looks (`stopped`).
+  `__scene3d.signal().put(5)` puts the ship 5 past the buoys, and `.next('ride')` picks the ending.
 - A pager's page count comes a moment after its view: no count yet isn't "one page" (`toLastPage`).
 - A selection cuts or glides the camera, then the opening card slides the picture: read `screen()` again each try.
 - A step that takes a number of frames isn't timed in seconds: a slow runner draws three a second (#308, #335). Wait
@@ -134,7 +141,7 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
 - CI's first 3D page once took 8 s, when two WebKit tests opened it together; alone it takes 1.2 to 2.1 s. Shader
   compiling may be why, which is a guess. So the dashboard job draws the scene once before its first test
   (`WARM_UP`, `tests/support/warm-up.ts`, #307).
-- The Chromium dashboard specs run in four CI jobs and WebKit's in three (#322, #329); `tests/static/ci-e2e.test.ts` checks that none is left out. `--shard` cuts by number of tests, not time:
+- The Chromium dashboard specs run in five CI jobs and WebKit's in four (#322, #329, #341); `tests/static/ci-e2e.test.ts` checks that none is left out. `--shard` cuts by number of tests, not time:
   after adding 3D tests, compare the jobs' times, and move files between parts before one nears its 15 minutes (#339).
 - CI's WebKit draws 3D in software: don't step fake time far at once (each fake frame is a real draw), and click
   "nothing" at a spot clear of every object right then (`emptySpot`), since the scene moves under a fixed spot.

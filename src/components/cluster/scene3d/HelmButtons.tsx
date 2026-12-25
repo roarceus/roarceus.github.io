@@ -1,5 +1,7 @@
+import { BOTTLE } from '@/lib/state/bottle';
+
 import { BoostButton } from './BoostButton';
-import { SCENE_BUTTON } from './scene-button';
+import { letGo, SCENE_BUTTON } from './scene-button';
 
 import type { Spot } from './helm';
 import type { ReactNode, Ref } from 'react';
@@ -8,6 +10,8 @@ interface Props {
   /** Not inside a pod, where there's no ship. */
   available: boolean;
   steering: boolean;
+  /** The connection is lost (#341): until the ship is back nobody has the helm, and the button does nothing. */
+  locked?: boolean;
   /** The island whose dock is in reach. */
   dock: string | undefined;
   boosting: boolean;
@@ -26,7 +30,8 @@ interface Props {
  */
 export function HelmButtons({
   available,
-  steering,
+  steering: atHelm,
+  locked = false,
   dock,
   boosting,
   onHelm,
@@ -35,6 +40,7 @@ export function HelmButtons({
   ref,
   children,
 }: Props) {
+  const steering = atHelm && !locked;
   return (
     <>
       <p role="status" className="sr-only">
@@ -42,7 +48,9 @@ export function HelmButtons({
           ? ''
           : dock === undefined
             ? 'You have the helm. W or the up arrow sails ahead, A and D turn, and S backs up. Hold Shift to boost. Escape leaves it.'
-            : `${dock} is in reach. Press Dock, or E, to dock.`}
+            : dock === BOTTLE
+              ? 'A message in a bottle is in reach. Press Read, or E, to read it.'
+              : `${dock} is in reach. Press Dock, or E, to dock.`}
       </p>
       {available && steering && (
         // Beside the details, which cover the corner over the buttons.
@@ -56,8 +64,12 @@ export function HelmButtons({
             ref={ref}
             type="button"
             data-cursor={steering ? 'anchor' : 'cap'}
-            onClick={onHelm}
-            className={`relative ${SCENE_BUTTON}`}
+            aria-disabled={locked || undefined}
+            onClick={(event) => {
+              letGo(event);
+              if (!locked) onHelm();
+            }}
+            className={`relative ${SCENE_BUTTON} aria-disabled:text-text-muted`}
           >
             {steering ? 'Leave the helm' : 'Take the helm'}
           </button>

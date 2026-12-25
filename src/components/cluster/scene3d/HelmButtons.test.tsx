@@ -6,10 +6,10 @@ import { HelmButtons } from './HelmButtons';
 
 afterEach(cleanup);
 
-const setup = (props: { available?: boolean; steering?: boolean; dock?: string } = {}) => {
+const setup = (props: { available?: boolean; steering?: boolean; locked?: boolean; dock?: string } = {}) => {
   const actions = { boosting: false, onHelm: vi.fn(), onBoost: vi.fn(), onLook: vi.fn() };
-  const show = ({ available = true, steering = false, dock }: typeof props) => (
-    <HelmButtons available={available} steering={steering} dock={dock} {...actions}>
+  const show = ({ available = true, steering = false, locked, dock }: typeof props) => (
+    <HelmButtons available={available} steering={steering} locked={locked ?? false} dock={dock} {...actions}>
       <button type="button">Pause motion</button>
     </HelmButtons>
   );
@@ -34,6 +34,17 @@ describe('HelmButtons', () => {
     expect(screen.queryByRole('button', { name: 'Take the helm' })).toBeNull();
   });
 
+  it('lets go of the focus after a mouse, so no key to steer draws a ring', () => {
+    const { onHelm } = setup({ steering: true });
+    for (const name of ['Boost', 'Leave the helm']) {
+      const button = screen.getByRole('button', { name });
+      button.focus();
+      fireEvent.click(button, { detail: 1 });
+      expect(document.activeElement).toBe(document.body);
+    }
+    expect(onHelm).toHaveBeenCalledOnce();
+  });
+
   it('has a boost only at the helm', () => {
     const { update } = setup();
     expect(screen.queryByRole('button', { name: 'Boost' })).toBeNull();
@@ -44,6 +55,30 @@ describe('HelmButtons', () => {
   it('has no helm to take inside a pod, where motion can still pause', () => {
     setup({ available: false });
     expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Pause motion']);
+  });
+
+  it('has no helm to take or leave while the connection is lost, and keeps its focus', () => {
+    const { onHelm, update } = setup({ steering: true });
+    const button = screen.getByRole('button', { name: 'Leave the helm' });
+    button.focus();
+    update({ steering: true, locked: true });
+    expect(button.textContent).toBe('Take the helm');
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(button);
+    fireEvent.click(button);
+    expect(onHelm).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Boost' })).toBeNull();
+    update({ steering: true });
+    expect(button.textContent).toBe('Leave the helm');
+    fireEvent.click(button);
+    expect(onHelm).toHaveBeenCalledOnce();
+  });
+
+  it('says that the message can be read beside the bottle, and nothing of a dock', () => {
+    setup({ steering: true, dock: 'bottle' });
+    expect(screen.getByRole('status').textContent).toBe(
+      'A message in a bottle is in reach. Press Read, or E, to read it.',
+    );
   });
 
   it('says how to steer and which dock is in reach, in a live region that is always there', () => {

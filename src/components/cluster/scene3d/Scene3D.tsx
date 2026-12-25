@@ -33,6 +33,7 @@ import { ROOM_VIEW } from '@/lib/scene/room';
 import { nodeOf, portOf } from '@/lib/scene/sail';
 import { $arrival, arrivalEvent, endArrival } from '@/lib/state/arrival';
 import { $booth, leaveBooth, visitBooth } from '@/lib/state/booth';
+import { BOTTLE, bottleNote } from '@/lib/state/bottle';
 import { $game, $gameRoute, $liveSnapshot } from '@/lib/state/game';
 import { $motionPaused, $reducedMotion } from '@/lib/state/motion';
 import { $panel, $panelOpen, closePanel, keepsCamera, pickedPart } from '@/lib/state/panel';
@@ -46,7 +47,7 @@ import { connectScene } from './adapter';
 import { buildScene, pickTier } from './build';
 import {
   cameraLimits,
-  focusDistance,
+  HELM_AWAY,
   farthest,
   focusView,
   helmRise,
@@ -76,17 +77,20 @@ import {
   startPicking,
   targetBox,
 } from './pick';
-import { SCENE_BUTTON } from './scene-button';
+import { letGo, SCENE_BUTTON } from './scene-button';
 import { sceneScreen, watchScreen } from './screen';
 
 import type { BayScene } from './bay';
 import type { Booth } from './booth';
 import type * as Cards from './BoothCard';
+import type * as Notes from './BottleNote';
 import type { Flight } from './flight';
 import type { Helm } from './helm';
 import type { Landmarks } from './landmarks';
 import type * as Interior from './room';
 import type { Room } from './room';
+import type { LostSignal } from './signal';
+import type * as Signals from './signal';
 import type { SceneFit, SceneProps } from './types';
 
 /** The fog, in how far the camera is, but never closer than `least`: the far water fades out. */
@@ -155,8 +159,21 @@ type RoomModule = typeof Interior;
 /** My cards at the booth (#344), once the first visit loaded them. Not `React.lazy` (#197). */
 let BoothCard: typeof Cards.BoothCard | undefined;
 
+/** The message in the bottle (#341), once the first visitor to read it loaded it. */
+let BottleNote: typeof Notes.BottleNote | undefined;
+/** The bottle's row for the keyboard; it runs no command. */
+const BOTTLE_ROW: SceneObject = {
+  key: BOTTLE,
+  command: BOTTLE,
+  label: 'message in a bottle',
+  name: BOTTLE,
+  detail: 'a message to read',
+};
+/** The cards past the last buoys (#341), once the first helm loaded them. */
+let SignalWarning: typeof Signals.SignalWarning | undefined;
+
 /** The open object list and our buttons: the labels stay off them, as they do off the crumbs and legend. */
-const OVERLAYS = '[role="toolbar"], [data-step-inside], [data-helm] > *, [data-mooring]';
+const OVERLAYS = '[role="toolbar"], [data-step-inside], [data-helm] > *, [data-mooring], [data-bottle]';
 /**
  * What floats over the scene from outside it: on desk the header (#305), the details, and the terminal; on phones
  * the details are a window, and the rest isn't over it.
@@ -182,6 +199,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
   const [groups, setGroups] = useState<readonly GroupLine[]>([]);
   /** The visitor is at the booth (#344), with its cards loaded. */
   const [counter, setCounter] = useState(false);
+  /** The bottle's message is open (#341). */
+  const [noteOpen, setNoteOpen] = useState(false);
+  const closeNote = useCallback(() => helmRef.current?.close(), []);
   const focusRef = useRef<(key: string | undefined) => void>(undefined);
   const invalidateRef = useRef<() => void>(undefined);
   const labelsRef = useRef<LabelsHandle>(null);
@@ -190,6 +210,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
   const [steering, setSteering] = useState(false);
   const [dock, setDock] = useState<string>();
   const [boosting, setBoosting] = useState(false);
+  /** Past the last buoys (#341): its cards, and whether the helm is locked. */
+  const [warning, setWarning] = useState<Signals.Warning>();
+  const [locked, setLocked] = useState(false);
   /** The helm's button, and `Dock` at its pier. */
   const leaveRef = useRef<HTMLButtonElement>(null);
   const mooringRef = useRef<HTMLDivElement>(null);
@@ -197,7 +220,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
   useEffect(() => {
     if (dock !== undefined) invalidateRef.current?.();
   }, [dock]);
-  const helmRef = useRef<Pick<Helm, 'dock' | 'boost' | 'look'> & { toggle: () => void }>(undefined);
+  const helmRef = useRef<
+    Pick<Helm, 'dock' | 'boost' | 'look'> & { toggle: () => void; read: () => void; close: () => void }
+  >(undefined);
   /** Step inside pressed from the keyboard: once the room's list is in, focus goes to it. */
   const focusRoomRef = useRef(false);
   const paused = useStore($motionPaused);
@@ -364,7 +389,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       };
       /** Where the pier in reach is in the picture; a past island has only the spot the ship stops at. */
       const pierPoint = () => {
-        const at = layout.nodes.find(({ name }) => name === moored)?.pier?.at ?? layout.docks[moored ?? ''];
+        const at =
+          moored === BOTTLE
+            ? bay?.plan.finds.bottle.at
+            : (layout.nodes.find(({ name }) => name === moored)?.pier?.at ?? layout.docks[moored ?? '']);
         if (!at) return undefined;
         const { width, height } = size();
         point.set(at[0], OVER_PIER, at[2]).project(camera);
@@ -441,6 +469,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       let steered = false;
       /** The visitor left the ship where it is: it stays there until something is selected. */
       let adrift = false;
+      /** The connection past the last buoys (#341), once the helm has loaded it. */
+      let signal: LostSignal | undefined;
       let sailFrame: number | undefined;
       /** Moves the ship and its wake on; true while either moves. */
       const sail = (now: number): boolean => {
@@ -531,11 +561,16 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           // Offline, or after a deploy: the command still prints my links.
         }
       };
-      const rows = () => [...sceneObjects(shown), ...(booth ? [booth.row] : [])];
+      const rows = () => [
+        ...sceneObjects(shown),
+        ...(booth ? [booth.row] : []),
+        ...(bay ? [BOTTLE_ROW] : []),
+      ];
       const shipAt = () => ({
         at: objects.ship.at(),
         heading: objects.ship.heading(),
-        trip: sailing && (!helm || helm.docking()),
+        // Lost, it's put here and there: nothing may come up beside it.
+        trip: signal?.locked() === true || (sailing && (!helm || helm.docking())),
       });
       /** Loads the bay, once; without it (offline, or after a deploy) the harbor ends where it did. */
       const loadBay = () =>
@@ -560,6 +595,12 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             }
             bay = raised;
             raised.show();
+            smallKeys = new Map([...smallKeys, [raised.bottle, BOTTLE]]);
+            clusterKeys = new Map([...clusterKeys, [raised.bottle, BOTTLE]]);
+            if (!room) {
+              pickKeys = clusterKeys;
+              setObjects(rows());
+            }
             clock.add({ duration: BAY_MS, apply: raised.fade });
             loop.invalidate();
             return raised;
@@ -571,7 +612,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         if ($reducedMotion.get()) {
           idleFrame = undefined;
           objects.ambient(0);
-          bay?.rest();
+          bay?.life()?.rest();
           bay?.step(0, shipAt(), controls.target.toArray());
           landmarks?.step(0);
           booth?.step(0);
@@ -621,6 +662,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const draw = (now: number, _hidden: boolean, idle: boolean): Motion => {
         refit();
         steered = helm?.step(now) ?? false;
+        if (signal?.step(now)) steered = true;
         // Before the packets: a reply follows it.
         sailing = sail(now);
         const gliding = clock.step(now);
@@ -632,6 +674,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         settling = flight ? false : controls.update();
         // After the sea: the container rocks with the ship.
         const flying = arrive(now);
+        signal?.weather();
         // The last frame of a move still changes where things are, so one more counts.
         const casting = working || turning || sailing;
         renderer.shadowMap.needsUpdate = shadowsDue || casting || castersMoving;
@@ -900,6 +943,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         if (inside !== undefined) return;
         leaveHelm();
         goHome();
+        // Nobody watches it out there: it sails home too.
+        if (signal?.losing()) steer();
       });
       /** A pod's place, wherever a crane has it now. */
       const podPlace = (slug: string) => {
@@ -999,6 +1044,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       /** Its code is loading: whatever ends steering ends this too. */
       let boarding = false;
       const leaveHelm = () => {
+        signal?.skip();
         boarding = false;
         helm?.stop();
         helm = undefined;
@@ -1008,13 +1054,53 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         setSteering(false);
         setDock(undefined);
       };
+      /** My message in the bottle (#341), from the helm beside it or from anywhere. */
+      const note = bottleNote(setNoteOpen);
+      const read = () => {
+        import('./BottleNote').then(
+          (notes) => {
+            BottleNote = notes.BottleNote;
+            if (live && inside === undefined) note.open();
+          },
+          // Offline or after a deploy: the bottle stays closed.
+          () => undefined,
+        );
+      };
       const takeHelm = () => {
-        if (helm || boarding || inside !== undefined) return;
+        if (helm || boarding || inside !== undefined || signal?.locked()) return;
         boarding = true;
         // The bay too: it's where the ship can go.
-        Promise.all([import('./helm'), loadBay()])
-          .then(([{ startHelm }, raised]) => {
+        Promise.all([
+          import('./helm'),
+          loadBay().then(async (raised) => [raised, await raised?.signal().catch(() => undefined)] as const),
+        ])
+          .then(([{ startHelm, pilotOf }, [raised, lost]]) => {
             if (!boarding || !live) return;
+            const rise = helmRise(arrangement);
+            if (raised && lost && !signal) {
+              signal = lost.raiseSignal({
+                bay: raised,
+                objects,
+                layout,
+                camera,
+                controls,
+                canvas,
+                distance: HELM_AWAY,
+                rise,
+                pilot: () => pilotOf(layout),
+                reduced: () => $reducedMotion.get(),
+                homing: () => !adrift && sailing,
+                show: setWarning,
+                lock: (on) => {
+                  setLocked(on);
+                  picking.showCursor();
+                },
+                wake: () => {
+                  loop.invalidate();
+                },
+              });
+              SignalWarning = lost.SignalWarning;
+            }
             boarding = false;
             const backOut = atBooth;
             leaveBooth();
@@ -1029,11 +1115,13 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
               layout,
               ship: objects.ship,
               risen: () => risen,
-              bay: raised?.plan,
-              distance: focusDistance('node', arrangement),
+              // Without the signal its way out stays closed.
+              bay: signal?.plan ?? raised?.plan,
+              distance: HELM_AWAY,
               backOut,
-              rise: helmRise(arrangement),
+              rise,
               reduced: () => $reducedMotion.get(),
+              locked: () => signal?.locked() === true,
               lamp: {
                 ship: objects.ship.group,
                 world: objects.scene,
@@ -1053,7 +1141,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
                 const command = objectCommand(`node:${name}`);
                 if (command !== undefined) void runCommand(command, 'link');
               },
-              leave: leaveHelm,
+              read,
+              leave: () => {
+                if (!signal?.skip()) leaveHelm();
+              },
               wake: () => {
                 loop.invalidate();
               },
@@ -1071,9 +1162,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const stopFollow = $selection.listen((value) => {
         // A command during the arrival: its glide starts from home, not from the container.
         land();
-        // A command that selects nothing leaves the helm, the ship, and the camera to the visitor.
+        // A command that selects nothing with a place, the contact form too, leaves the helm, the ship, and the camera to
+        // the visitor.
+        if ((helm || adrift) && (!value || value.kind === 'contact')) return;
         if (value) leaveHelm();
-        else if (helm) return;
         follow(value);
         steer();
       });
@@ -1146,7 +1238,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       let clusterKeys = pickable(objects);
       let pickKeys: ReadonlyMap<Object3D, string> = clusterKeys;
       /** The parts and flags, which pick from around them too (#309); inside a pod there are none. */
-      const smallKeys = reachable(objects);
+      let smallKeys: ReadonlyMap<Object3D, string> = reachable(objects);
       const noKeys: ReadonlyMap<Object3D, string> = new Map();
       const near = () => (room === undefined && inside === undefined ? smallKeys : noKeys);
       const smallHomes = homesOf(objects);
@@ -1265,6 +1357,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         loop.invalidate();
       };
       const stopInside = $insidePod.listen((slug) => {
+        note.close();
         land();
         leaveHelm();
         steer();
@@ -1281,6 +1374,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const mark = (key: string | undefined) => {
         link.focus(key);
         booth?.focus(key);
+        bay?.bottle.scale.setScalar(key === BOTTLE ? 1.3 : 1);
         loop.invalidate();
       };
       let listed: string | undefined;
@@ -1300,6 +1394,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             // At the counter only what's there answers; the click that came here isn't for it yet.
             if (atBooth) {
               if (!heading) booth?.pick(key);
+              return;
+            }
+            if (key === BOTTLE) {
+              read();
               return;
             }
             if (key === 'ship') {
@@ -1322,7 +1420,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             hovered = key;
             if (listed === undefined) mark(key);
           },
-          steers: () => helm !== undefined,
+          steers: () => helm !== undefined || signal?.locked() === true,
         },
         near,
         homes,
@@ -1489,9 +1587,12 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       };
       helmRef.current = {
         toggle: () => {
+          if (signal?.locked()) return;
           if (helm) leaveHelm();
           else takeHelm();
         },
+        read,
+        close: note.close,
         dock: () => helm?.dock(),
         boost: (on) => helm?.boost(on),
         look: (at) => helm?.look(at),
@@ -1507,6 +1608,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         hook.ship = objects.ship.at;
         hook.steering = () => helm !== undefined;
         hook.bay = () => (clock.active() ? undefined : bay?.plan);
+        hook.signal = () => signal?.test;
         hook.landmarks = () => landmarks !== undefined && !clock.active();
         hook.booth = () => (booth && !clock.active() ? (atBooth ? 'here' : 'there') : undefined);
         hook.heading = objects.ship.heading;
@@ -1590,6 +1692,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         controls.dispose();
         loop.dispose();
         link.stop();
+        note.close();
+        signal?.dispose();
         bay?.dispose();
         bay = undefined;
         landmarks?.dispose();
@@ -1609,6 +1713,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           delete hook.ship;
           delete hook.steering;
           delete hook.bay;
+          delete hook.signal;
           delete hook.landmarks;
           delete hook.booth;
           delete hook.heading;
@@ -1688,12 +1793,13 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       {scene && (
         <div
           data-helm
-          className={`${CORNER} pointer-events-none flex flex-col items-end gap-2.5 *:pointer-events-auto in-data-[renderer=svg]:hidden ${panelOpen ? 'phone:hidden' : ''} ${counter ? 'phone:top-3 phone:bottom-auto' : ''}`}
+          className={`${CORNER} pointer-events-none flex flex-col items-end gap-2.5 *:pointer-events-auto in-data-[renderer=svg]:hidden ${panelOpen ? 'phone:hidden' : ''} ${counter || noteOpen ? 'phone:top-3 phone:bottom-auto' : ''} ${noteOpen ? 'phone:[@media(max-height:600px)]:hidden' : ''}`}
         >
           <HelmButtons
             ref={leaveRef}
             available={insidePod === undefined}
             steering={steering}
+            locked={locked}
             dock={dock}
             boosting={boosting}
             onBoost={(on) => helmRef.current?.boost(on)}
@@ -1704,7 +1810,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
               <button
                 type="button"
                 data-cursor={paused ? 'steam' : 'anchor'}
-                onClick={() => {
+                onClick={(event) => {
+                  letGo(event);
                   $motionPaused.set(!paused);
                 }}
                 className={`relative ${SCENE_BUTTON}`}
@@ -1715,12 +1822,18 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           </HelmButtons>
         </div>
       )}
+      {warning && SignalWarning && scene && <SignalWarning {...warning} />}
       {counter && BoothCard && (
         <div className="contents in-data-[renderer=svg]:hidden">
           <BoothCard />
         </div>
       )}
-      {dock !== undefined && scene && (
+      {noteOpen && BottleNote && scene && (
+        <div className="contents in-data-[renderer=svg]:hidden">
+          <BottleNote onClose={closeNote} />
+        </div>
+      )}
+      {dock !== undefined && scene && !(noteOpen && dock === BOTTLE) && (
         <DockPrompt
           // A new pier gets a new one, which comes in there.
           key={dock}
@@ -1746,7 +1859,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             objects={objects}
             phases={Object.fromEntries(Object.entries(game.pods).map(([slug, pod]) => [slug, pod.phase]))}
             onFocus={(key) => focusRef.current?.(key)}
-            onRun={(command) => void runCommand(command, 'link')}
+            onRun={(command) => {
+              if (command === BOTTLE) helmRef.current?.read();
+              else void runCommand(command, 'link');
+            }}
           />
           {stepInto !== undefined && (
             <button

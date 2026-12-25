@@ -8,7 +8,7 @@ import type { Vec3 } from '@/lib/scene/layout';
 import { createSailor, type Pose, type Sailor } from '@/lib/scene/sail';
 import { LAYOUTS } from '@/lib/scene/test-harbor';
 
-import { helmRise } from './camera';
+import { HELM_AWAY, helmRise } from './camera';
 import { startHelm, type Helm } from './helm';
 import { TOKENS, type Palette } from './palette';
 
@@ -23,9 +23,10 @@ const palette = Object.fromEntries(Object.keys(TOKENS).map((key) => [key, '#8080
 
 let helm: Helm | undefined;
 let reduced = false;
+let locked = false;
 beforeEach(() => {
   vi.useFakeTimers();
-  reduced = false;
+  reduced = locked = false;
 });
 afterEach(() => {
   helm?.stop();
@@ -71,7 +72,7 @@ function setup({
   camera.updateMatrixWorld();
   const sailor = again?.sailor ?? createSailor(layout);
   if (from) sailor.put(from, () => undefined);
-  const on = { dock: vi.fn(), docked: vi.fn(), leave: vi.fn(), wake: vi.fn(), boost: vi.fn() };
+  const on = { dock: vi.fn(), docked: vi.fn(), leave: vi.fn(), read: vi.fn(), wake: vi.fn(), boost: vi.fn() };
   const world = new Scene();
   const ship = new Group().add(new Group());
   world.add(new Group().add(ship));
@@ -83,10 +84,11 @@ function setup({
     ship: sailor,
     risen: () => new Set(),
     bay,
-    distance: 49,
+    distance: HELM_AWAY,
     backOut,
     rise: bay ? helmRise('wide') : 0.5,
     reduced: () => reduced,
+    locked: () => locked,
     lamp: {
       ship,
       world,
@@ -366,7 +368,7 @@ describe('the camera', () => {
     key('keyup', 'd');
     all.run(5000);
     expect(view(all).off).toBeLessThan(0.02);
-    expect(all.camera.position.distanceTo(all.controls.target)).toBeCloseTo(49, 0);
+    expect(all.camera.position.distanceTo(all.controls.target)).toBeCloseTo(HELM_AWAY, 0);
     expect(all.controls.target.distanceTo(bridge(all.sailor))).toBeLessThan(0.1);
   });
 
@@ -400,7 +402,7 @@ describe('the camera', () => {
   });
 
   it.each([
-    [true, 49],
+    [true, HELM_AWAY],
     // Zoomed in by hand it stays there.
     [false, 9],
   ])('backs out when it comes from the booth: %s (#344)', (backOut, far) => {
@@ -426,7 +428,7 @@ describe('the camera', () => {
     run(5000);
     key('keyup', 'w');
     run(4000);
-    expect(camera.position.distanceTo(controls.target)).toBeCloseTo(49, 0);
+    expect(camera.position.distanceTo(controls.target)).toBeCloseTo(HELM_AWAY, 0);
   });
 
   it('is as far away as ever when the helm is taken again with the shore behind it', () => {
@@ -449,7 +451,7 @@ describe('the camera', () => {
     view.run(5000);
     key('keyup', 'w');
     view.run(4000);
-    expect(view.camera.position.distanceTo(view.controls.target)).toBeCloseTo(49, 0);
+    expect(view.camera.position.distanceTo(view.controls.target)).toBeCloseTo(HELM_AWAY, 0);
   });
 
   it('leaves the zoom to the visitor once it is there', () => {
@@ -457,7 +459,7 @@ describe('the camera', () => {
     run(3000);
     camera.position.sub(controls.target).multiplyScalar(2).add(controls.target);
     run(1000);
-    expect(camera.position.distanceTo(controls.target)).toBeCloseTo(98, 0);
+    expect(camera.position.distanceTo(controls.target)).toBeCloseTo(HELM_AWAY * 2, 0);
   });
 
   it('stops coming closer once two fingers zoom', () => {
@@ -475,7 +477,7 @@ describe('the camera', () => {
     reduced = true;
     const { camera, controls, sailor, run } = setup();
     run(FRAME);
-    expect(camera.position.distanceTo(controls.target)).toBeCloseTo(49);
+    expect(camera.position.distanceTo(controls.target)).toBeCloseTo(HELM_AWAY);
     const start = sailor.at();
     key('keydown', 'd');
     run(500);
@@ -649,6 +651,131 @@ describe('boosting', () => {
     expect(boost).toHaveBeenLastCalledWith(false);
     run(8000);
     expect(docked).toHaveBeenCalled();
+  });
+});
+
+describe('by the bottle', () => {
+  const bay = bayOf(layout);
+  const { near } = bay.finds.bottle;
+
+  it('reads its message with E, and moves nowhere', () => {
+    const { run, dock, read, sailor, helm: at } = setup({ bay, from: { at: near, heading: 1 } });
+    run(100);
+    expect(dock).toHaveBeenLastCalledWith('bottle');
+    key('keydown', 'e');
+    expect(read).toHaveBeenCalledOnce();
+    expect(at.docking()).toBe(false);
+    run(500);
+    expect(sailor.at()).toEqual(near);
+  });
+
+  it('has nothing to read out of reach, or while the connection is lost', () => {
+    const { run, dock, read, sailor } = setup({ bay, from: { at: near, heading: 1 } });
+    run(100);
+    locked = true;
+    key('keydown', 'e');
+    locked = false;
+    sailor.put({ at: bay.finds.wreck.near, heading: 0 }, () => undefined);
+    run(100);
+    expect(dock).toHaveBeenLastCalledWith(undefined);
+    key('keydown', 'e');
+    expect(read).not.toHaveBeenCalled();
+  });
+});
+
+describe('while the connection is lost', () => {
+  const [w, up, left] = ['w', 'ArrowUp', 'ArrowLeft'];
+  /** Where the ship is after this long. */
+  const still = ({ run, sailor }: ReturnType<typeof setup>, ms = 1500) => {
+    const [at, heading] = [sailor.at(), sailor.heading()];
+    run(ms);
+    expect(sailor.at()).toEqual(at);
+    expect(sailor.heading()).toBe(heading);
+  };
+
+  it.each([w, up, left, 'd', 's'])('takes no %s, held from before or pressed then', (name) => {
+    const scene = setup();
+    key('keydown', name);
+    scene.run(500);
+    locked = true;
+    still(scene);
+    key('keyup', name);
+    key('keydown', name);
+    still(scene);
+  });
+
+  it('takes no Shift, no Boost, and no E', () => {
+    const scene = setup();
+    scene.sailor.put({ at: sure(layout.docks.mumbai), heading: 0 }, () => undefined);
+    scene.run(50);
+    expect(scene.dock).toHaveBeenLastCalledWith('mumbai');
+    key('keydown', 'Shift');
+    scene.run(200);
+    expect(scene.boost).toHaveBeenLastCalledWith(true);
+    locked = true;
+    scene.run(50);
+    expect(scene.boost).toHaveBeenLastCalledWith(false);
+    scene.boost.mockClear();
+    key('keyup', 'Shift');
+    key('keydown', 'Shift');
+    scene.helm.boost(true);
+    key('keydown', 'e');
+    scene.helm.dock();
+    still(scene);
+    expect(scene.boost).not.toHaveBeenCalled();
+    expect(scene.helm.docking()).toBe(false);
+    expect(scene.dock).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('takes no pointer, held from before or pressed then', () => {
+    const scene = setup();
+    pointer('pointerdown', scene.canvas, 400, 200);
+    scene.run(600);
+    locked = true;
+    still(scene);
+    pointer('pointermove', scene.canvas, 500, 200);
+    still(scene);
+    pointer('pointerup', scene.canvas, 500, 200);
+    pointer('pointerdown', scene.canvas, 400, 200);
+    pointer('pointermove', scene.canvas, 300, 200);
+    still(scene);
+    locked = false;
+    still(scene);
+    pointer('pointerup', scene.canvas, 300, 200);
+    pointer('pointerdown', scene.canvas, 400, 200);
+    const at = scene.sailor.at();
+    scene.run(800);
+    expect(scene.sailor.at()).not.toEqual(at);
+  });
+
+  it('leaves the ship and the camera to whoever carries them, and sails on from there', () => {
+    const { run, sailor, camera } = setup();
+    key('keydown', w);
+    run(1000);
+    locked = true;
+    run(50);
+    const eye = camera.position.clone();
+    const there: Pose = { at: [60, 0, 60], heading: 1 };
+    sailor.put(there, () => undefined);
+    run(1000);
+    expect(camera.position.distanceTo(eye)).toBe(0);
+    expect(sailor.at()).toEqual(there.at);
+    locked = false;
+    // Still held: it counts again only once it's pressed anew.
+    key('keydown', w, document.body, { repeat: true });
+    run(1000);
+    expect(sailor.at()).toEqual(there.at);
+    key('keyup', w);
+    key('keydown', w);
+    run(1000);
+    expect(went(there.at, sailor.at()).x).toBeGreaterThan(3);
+  });
+
+  it('still tells the scene about Esc, which skips to the end', () => {
+    const { leave } = setup();
+    locked = true;
+    expect(key('keydown', 'Escape').defaultPrevented).toBe(true);
+    expect(leave).toHaveBeenCalledOnce();
   });
 });
 

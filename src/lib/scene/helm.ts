@@ -5,7 +5,8 @@ import { easeInOutCubic } from './motion';
 import { BARGE, HULL, REACH } from './places';
 import { sailMs, type Pilot, type Pose } from './sail';
 
-import type { Bay } from './bay';
+import type { Bay as Closed } from './bay';
+import type { OpenBay } from './opening';
 
 /**
  * Steering the visitor's ship by hand (stage-8 #329). `sail.ts` keeps where the ship is; this says where it goes next.
@@ -291,6 +292,8 @@ const PARTS = { each: 50, most: 10 };
 /** The same for a look at how much water there is, which is quicker. */
 const LOOKS = 3000;
 type Search<T> = Generator<undefined, T>;
+/** The bay, maybe with its way out open (`opening.ts`, #341). */
+type Bay = Closed & Partial<Pick<OpenBay, 'inward' | 'way'>>;
 
 /** The harbor with only these shapes in it. `trail` is the way into the tight spot the ship is in, oldest first. */
 function chart(
@@ -321,7 +324,7 @@ function chart(
         const [px, pz] = [x + a * cos + b * sin, z + b * cos - a * sin];
         if (bay) {
           const far = bay.farOf(px, pz) || 1;
-          const [inX, inZ] = [(bay.middle[0] - px) / far, (bay.middle[1] - pz) / far];
+          const [inX, inZ] = bay.inward?.(px, pz) ?? [(bay.middle[0] - px) / far, (bay.middle[1] - pz) / far];
           take({ deep: -bay.room(px, pz), x: inX, z: inZ });
           continue;
         }
@@ -709,9 +712,16 @@ function chart(
     map ??= yield* mapBay(bay);
     yield;
     const { near, next, at } = map;
-    const first = near(last.at).find((cell) => isClear(last.at, at(cell)));
-    if (first === undefined) return undefined;
+    const seen = (from: Vec3) => near(from).find((cell) => isClear(from, at(cell)));
     const way = [last.at];
+    let first = seen(last.at);
+    if (first === undefined) {
+      // Past the last buoys, further out than the map (#341): straight to the way in.
+      const via = bay.way?.find((spot) => isClear(last.at, spot));
+      first = via && seen(via);
+      if (!via || first === undefined) return undefined;
+      way.push(via);
+    }
     for (let cell = first; cell >= 0; cell = next[cell] ?? -1) way.push(at(cell));
     const poses = [...start];
     let heading = last.heading;

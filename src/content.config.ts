@@ -5,6 +5,7 @@ import { defineCollection } from 'astro:content';
 import {
   achievementSchema,
   boothSchema,
+  bottleSchema,
   certificationSchema,
   educationSchema,
   experienceSchema,
@@ -58,6 +59,11 @@ export const collections = {
   booth: defineCollection({
     loader: glob({ pattern: 'booth.yaml', base: './src/content' }),
     schema: boothSchema,
+  }),
+  /** One entry: the message in the bottle, in the 3D harbor's bay. */
+  bottle: defineCollection({
+    loader: glob({ pattern: 'bottle.yaml', base: './src/content' }),
+    schema: bottleSchema,
   }),
   /** Test pages built only with the `fixtures` flag (src/pages/fixtures/). Not portfolio content. */
   fixtures: defineCollection({

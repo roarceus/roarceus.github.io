@@ -83,6 +83,9 @@ async function gone(page: Page) {
   await expect.poll(() => page.evaluate(() => window.__scene3d?.booth?.()), FRAMED).not.toBe('here');
 }
 
+/** Two files are called `booth`: the one that draws it uses three.js, and the page starts with the other. */
+const draws = (code: string) => code.includes('three.core');
+
 test.describe('my booth @dashboard', () => {
   // Room for that, and for a visit after it.
   test.describe.configure({ timeout: LONG_MS + 60_000 });
@@ -175,9 +178,8 @@ test.describe('my booth @dashboard', () => {
     test('leaves the keyboard to someone who types while a link still loads it', async ({ page }) => {
       const { promise: waiting, resolve: go } = Promise.withResolvers<undefined>();
       await page.route(/\/booth\.[^/]*\.js$/, async (route) => {
-        // Two files have this name: the small one is the command's, which the page starts with.
         const response = await route.fetch();
-        if ((await response.body()).length > 1000) await waiting;
+        if (draws(await response.text())) await waiting;
         await route.fulfill({ response });
       });
       await load(page, DESK, `./?run=${encodeURIComponent(COMMAND)}`);
@@ -196,7 +198,7 @@ test.describe('my booth @dashboard', () => {
     test('keeps the harbor, and prints my links', async ({ page }) => {
       await page.route(/\/booth\.[^/]*\.js$/, async (route) => {
         const response = await route.fetch();
-        if ((await response.body()).length > 1000) await route.abort();
+        if (draws(await response.text())) await route.abort();
         else await route.fulfill({ response });
       });
       const stage = await load(page, DESK);
@@ -233,13 +235,13 @@ test.describe('my booth @dashboard', () => {
     test('Esc goes home, from the postcard too, whose words wait for the next visit', async ({ page }) => {
       await visit(page);
       await plank(page, 'Send a postcard').click();
-      await page.getByLabel('Message').fill('Half a thought');
+      await cards(page).getByLabel('Message').fill('Half a thought');
       await page.keyboard.press('Escape');
       await gone(page);
       await expect.poll(() => selected(page)).toBeUndefined();
       await choose(page);
       await plank(page, 'Send a postcard').click();
-      await expect(page.getByLabel('Message')).toHaveValue('Half a thought');
+      await expect(cards(page).getByLabel('Message')).toHaveValue('Half a thought');
     });
 
     test('another command ends it, and shows what it shows', async ({ page }) => {

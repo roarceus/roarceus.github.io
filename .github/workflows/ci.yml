@@ -200,12 +200,14 @@ jobs:
         # Chromium in one job ran past the 15 minutes allowed on slower runners, and half of its 1280 took 10. `--shard`
         # over every project would put nearly all of it in the first half. It cuts by the number of tests, and the slow
         # ones are all in scene3d.spec.ts: as the last of three parts it ran past the limit alone (#339), so it has two.
+        # What sails through the bay has one too: the rest took 13 minutes with it, and over 15 with #341.
+        # WebKit's half with nearly all of the 3D took 14, so its 3D tests have two parts too.
         # `tests/static/ci-e2e.test.ts` checks that every project runs in one part.
         include:
           - {
               part: chromium-1280-1,
               engine: chromium,
-              files: 'tests/e2e/(?!scene3d)',
+              files: 'tests/e2e/(?!scene3d|signal|animals|booth)',
               args: --project=chromium-1280,
             }
           - {
@@ -220,10 +222,32 @@ jobs:
               files: tests/e2e/scene3d,
               args: --project=chromium-1280 --shard=2/2,
             }
+          - {
+              part: chromium-1280-4,
+              engine: chromium,
+              files: 'tests/e2e/(signal|animals|booth)',
+              args: --project=chromium-1280,
+            }
           - { part: chromium-rest, engine: chromium, args: --project=chromium-1920 --project=chromium-p* }
           - { part: firefox, engine: firefox, args: --project=firefox-* }
-          - { part: webkit-1280-1, engine: webkit, args: --project=webkit-1280 --shard=1/2 }
-          - { part: webkit-1280-2, engine: webkit, args: --project=webkit-1280 --shard=2/2 }
+          - {
+              part: webkit-1280-1,
+              engine: webkit,
+              files: 'tests/e2e/(?!scene3d|signal|animals|booth)',
+              args: --project=webkit-1280,
+            }
+          - {
+              part: webkit-1280-2,
+              engine: webkit,
+              files: 'tests/e2e/(scene3d|signal|animals|booth)',
+              args: --project=webkit-1280 --shard=1/2,
+            }
+          - {
+              part: webkit-1280-3,
+              engine: webkit,
+              files: 'tests/e2e/(scene3d|signal|animals|booth)',
+              args: --project=webkit-1280 --shard=2/2,
+            }
           - { part: webkit-rest, engine: webkit, args: --project=webkit-1920 --project=webkit-i* }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

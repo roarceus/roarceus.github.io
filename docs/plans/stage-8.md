@@ -933,6 +933,8 @@ camera frames the island. The object list and the command go there, and one drag
 
 #### Task 10b: The animals (#340)
 
+**Status:** merged 2026-12-24 (PR #348).
+
 **Files:** create `src/lib/scene/whale.ts`, `seals.ts`, `dolphins.ts`, `scene3d/animals.ts`, `scene3d/splash.ts`, and
 tests; modify `scene3d/bay.ts`, `build.ts`, `__scene3d`, budgets, SPEC.
 
@@ -970,6 +972,8 @@ tests; modify `scene3d/bay.ts`, `build.ts`, `__scene3d`, budgets, SPEC.
 
 #### Task 10c: Losing the connection, and the bottle (#341)
 
+**Status:** in progress on `feat/stage-8-signal` since 2026-12-24.
+
 **Files:** create `src/lib/scene/signal.ts`, `scene3d/signal.ts` (a lazy chunk), `scene3d/SignalWarning.tsx`,
 `scene3d/BottleNote.tsx`, `src/content/bottle.yaml` with its schema, and tests; modify `helm.ts`, `HelmButtons.tsx`,
 `DockPrompt.tsx`, `ObjectList.tsx`, `pick.ts`, `sail.ts`, `Scene3D.tsx`, the snapshot, `docs/content-guide.md`, SPEC.
@@ -980,18 +984,40 @@ tests; modify `scene3d/bay.ts`, `build.ts`, `__scene3d`, budgets, SPEC.
   `state: { phase: 'clear' | 'losing' | 'lost' | 'beam' | 'ride', left: number, homeward: boolean }`.
 - `helmLocked: boolean` is true in `lost`, `beam`, and `ride`. **The helm itself checks it**, not only the button.
 
-- [ ] **Step 1: failing tests for the countdown:** 10 s, stops and runs back when the ship gets closer, a slow frame or a
+- [x] **Step 1: failing tests for the countdown:** 10 s, stops and runs back when the ship gets closer, a slow frame or a
       hidden tab never eats it, and the endings are 4 to 1 over many seeds.
-- [ ] **Step 2: failing tests for the locked helm** (the bug in the mock): in each locked phase the button, a click on the
+- [x] **Step 2: failing tests for the locked helm** (the bug in the mock): in each locked phase the button, a click on the
       ship, W, arrows, Shift, `Boost`, and a held pointer change neither speed nor course. A key held through the ride does
       nothing after it until pressed again. The helm comes back to whoever had it, and to nobody else.
-- [ ] **Step 3: failing tests for leaving midway:** a command, Esc, `Pause motion`, a turned phone, and a hidden tab in each
+- [x] **Step 3: failing tests for leaving midway:** a command, Esc, `Pause motion`, a turned phone, and a hidden tab in each
       phase all end with clear weather, all names back, and the ship in open water.
-- [ ] **Step 4: draw it** as the mock: warning, weather, error, beam, ride. The warning is an alert that speaks once, not
+- [x] **Step 4: draw it** as the mock: warning, weather, error, beam, ride. The warning is an alert that speaks once, not
       each second. Component tests for its texts and for reduced motion.
-- [ ] **Step 5: the bottle:** failing tests for the schema, `Read` in reach and its key, the click from afar, the keyboard
+- [x] **Step 5: the bottle:** failing tests for the schema, `Read` in reach and its key, the click from afar, the keyboard
       list, focus in and back out, `Write back`, and Esc. Then the paper and the text I approved.
-- [ ] **Step 6:** e2e at desk and phone sizes, axe on both cards, budgets, SPEC, `pnpm check`, the PR.
+- [x] **Step 6:** e2e at desk and phone sizes, axe on both cards, budgets, SPEC, `pnpm check`, the PR.
+
+**Done differently:**
+
+- `createSignal` also takes whether the ship is heading home, since a trip by command counts as coming back, and has `locked()`.
+  The open water past the buoys is its own file (`opening.ts`), so the bay's shape stayed as it was.
+- The countdown flipped on and off each frame while a ship past the buoys headed home, saying "restored" over and over. While
+  it heads home it doesn't start again.
+- **The bottle's message has no store.** One more atom outside the startup code made the page's start 180 bytes bigger, so both cards
+  take what they show from the scene's own state, and the page starts with 85 bytes less than before.
+- On short screens (320x568, a phone held sideways) the paper covered half the helm's buttons and hid its own. There it takes the whole height,
+  and the helm's buttons hide while it's open.
+- The dark covered the harbor only, as agreed first. Seeing it on the preview I wanted the whole page black, and nothing but the harbor
+  until the beam or the whale is done, so commands and buttons wait until then. The sun sets with the countdown instead of fading.
+- Water showed behind the sun, since the sea went on to 900 and the sun stood at 535. The sea ends at 560 now, with the sun at its edge.
+- The helm's camera stayed 62 behind the ship, but 35 after the whale's ride. I liked that better, so it's 35 everywhere (`HELM_AWAY`).
+- Closing the bottle's message put the focus on my name, and the next key to steer drew a ring around it. After a mouse, or where nothing had
+  the focus, it goes nowhere now; the keyboard still gets it back. The helm's buttons let go of a mouse's focus for the same reason.
+- The sky followed the ship by the sea's cells, so the sun slid and jumped back while sailing. It follows smoothly now.
+- `Write back` sent the ship home, since the contact form counts as a selection. By hand the ship and the helm stay.
+- Limits, agreed first: scene 191,400 bytes (measured 191,096) and helm 12,000 (11,825). The signal's chunk measured 4,831 and the
+  bottle's 1,487 (I expected about 1,200); each limit is that plus 10%. After the fixes they are 4,862 and 1,526. Animals went from 11,050 to 11,385, within their limit.
+- `personal`'s view on phones is left for Task 11, as agreed.
 
 ### Task 11: The flat harbor (#313)
 

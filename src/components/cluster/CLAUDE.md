@@ -86,7 +86,7 @@
   It's a lazy chunk that `loadBay` in Scene3D asks for once, after the first frame; the helm waits for it, and gets only the
   harbor if it failed. Its shaders are made first (`compileAsync`), and it's built in parts with frames in between. Anything that goes around the bay is cut into
   pieces, since three.js draws all of a mesh that's partly in view (at most 85,000 triangles and 140 calls at home, with the whale up). It fades in by leaving pixels out (`fades` in `bay-kit.ts`), so take
-  materials from the kit. `drift` in `sea.ts` moves the water with the view by whole cells. After a change to the shape run
+  materials from the kit. `drift` in `sea.ts` moves the water with the view by whole cells; the sky and the sun follow smoothly, or the sun jumps. After a change to the shape run
   `HELM_SEEDS=30` on `lib/scene/helm.test.ts`. A trip home is planned in parts (`PART`): the search is a generator, and the ship waits.
 - **Animals (#340):** the rules are in `lib/scene/` (`animals.ts` steps `whale`, `seals`, `dolphins`, and `fishing`), and a lazy chunk
   that the bay loads draws them. What moves and is solid goes in `solids()`; the helm reads it as `movers`. They're idle
@@ -95,6 +95,20 @@
   1280x800 and 390x844 (over half of the calls now). Phones see the water past `northeastern` only.
   Before you call a whale in a script, `rest()` it, or you watch one that was already up. `splash.ts` has fixed pools: keep its pieces to a few
   triangles, since hundreds are out at once. After a change to where they go, run `HELM_SEEDS=30` on `lib/scene/animals.test.ts` too.
+  Both files with 30 seeds take long: split them by seed, `-t "seed (0|1|2|3)\b"` and so on. The animals settle after the
+  bay shows, so with motion off something must ask the loop for a frame (`settled`). What a visitor should find has to
+  show within seconds: nobody sails for minutes without a stop.
+- **Losing the connection (#341):** `lib/scene/signal.ts` has the rules, `lib/scene/opening.ts` the water past the buoys, and `scene3d/signal.ts`
+  draws it. The bay loads that file (`bay.signal()`): loaded beside the bay it cut what both use into one more file, 350
+  bytes. The same goes for a nanostores atom outside startup's code, which pulls `atom` out of it and costs startup 180 bytes,
+  so the cards take what they show from the scene's state. The helm asks `locked()` for every input itself, never only the
+  button. `weather()` runs after everything else has placed itself in a frame. Whatever leaves midway goes through `skip`
+  or `dispose`, which put back fog, lamps, sunset, names, the page, and lock: add what a new effect changes there and to `wellAgain` in `signal.test.ts`.
+  During an ending `data-connection='lost'` on the root hides all but the canvas and `[data-signal]` (`global.css`): what has to show then
+  goes in there. At the end it's `back` for a second, while the rest fades in: a new wrapper beside the canvas with no box of its own needs
+  `contents`, or what's in it pops up. The sun is the first child of the bay's sky, and sets with `dusk`.
+- **Bottle (#341):** `bottleNote` (`lib/state/bottle.ts`) alone opens and closes it, and folds the other cards. `card-focus.ts` has
+  the focus for it and the booth's card: only the keyboard gets it back, or the next key to steer draws a ring where it went.
 - **Camera at the helm (#339):** `lib/scene/land-view.ts` moves it closer to the ship or up before land or the lighthouse gets in
   its way, and looks to both sides for that, since a turn swings the camera faster than it could rise.
 - **Searchlight (#329):** `searchlight.ts`, in the helm's chunk. One more light in the scene means other shaders for every

@@ -52,6 +52,9 @@ export const boothSchema = z.object({
   skills: z.array(text),
 });
 
+/** The message in the bottle, in the bay (#341). */
+export const bottleSchema = z.object({ title: text, text: z.array(text).min(1), signed: text });
+
 /** What a role or a school says on the booth's short resume; without it, it's in the full one only. */
 const boothStop = z.object({ what: text, points: z.array(text).default([]) }).optional();
 

@@ -23,6 +23,9 @@ export interface Measured {
   /** My booth on `personal` (#344), which loads after the landmarks, and its cards, which the first visit loads. */
   boothBytes: number;
   boothCardBytes: number;
+  /** Losing the connection (#341), which loads with the helm, and the bottle's message, which reading it loads. */
+  signalBytes: number;
+  bottleBytes: number;
   /** The game commands' chunk (Stage 6), which the first game verb loads, beyond startup. */
   gameBytes: number;
   /** Startup scripts per production page, keyed by its path in `dist/`. */
@@ -152,6 +155,16 @@ export function checkBudgets(measured: Measured, budgets: Budgets): string[] {
   else if (measured.boothCardBytes > budgets.boothCardBytes)
     problems.push(
       `booth card chunk is ${String(measured.boothCardBytes)} bytes gzipped, over the ${String(budgets.boothCardBytes)} budget`,
+    );
+  if (measured.signalBytes === 0) problems.push('the signal chunk was not found in the dashboard build');
+  else if (measured.signalBytes > budgets.signalBytes)
+    problems.push(
+      `signal chunk is ${String(measured.signalBytes)} bytes gzipped, over the ${String(budgets.signalBytes)} budget`,
+    );
+  if (measured.bottleBytes === 0) problems.push('the bottle chunk was not found in the dashboard build');
+  else if (measured.bottleBytes > budgets.bottleBytes)
+    problems.push(
+      `bottle chunk is ${String(measured.bottleBytes)} bytes gzipped, over the ${String(budgets.bottleBytes)} budget`,
     );
   if (measured.gameBytes === 0) problems.push('the game chunk was not found in the dashboard build');
   else if (measured.gameBytes > budgets.gameBytes)

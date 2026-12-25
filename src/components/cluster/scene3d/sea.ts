@@ -31,7 +31,7 @@ export const swell = (at: string) => `.2 * sin(${at}.x * .55 + ${at}.z * .3 + ti
   + .12 * sin(${at}.x * 1.7 + ${at}.z * 1.3)`;
 const WAVES = `vec3 transformed = position;
 vec3 spot = position + drift;
-transformed.y += ${swell('spot')};
+transformed.y += (${swell('spot')}) * (1. + storm * 2.2);
 vec2 off = (spot.xz - bulge.xy) / bulge.w;
 transformed.y += bulge.z * exp(-dot(off, off));`;
 /** Where the sea's middle is. */
@@ -59,6 +59,8 @@ export interface Sea {
   radius: number;
   cell: number;
   tide: Tide;
+  /** How bad the weather is past the last buoys (#341), from 0 to 1: the waves get higher and faster. */
+  storm: { value: number };
   /** Moves the waves on by this many seconds. */
   flow: (seconds: number) => void;
 }
@@ -127,6 +129,7 @@ export function buildSea(
     }),
   );
   const tide: Tide = { value: 0 };
+  const storm = { value: 0 };
   const drift = { value: new Vector3() };
   const bulge = { value: new Vector4(0, 0, 0, 1) };
   const water = own(
@@ -134,7 +137,7 @@ export function buildSea(
   );
   water.onBeforeCompile = (shader) => {
     light(shader);
-    Object.assign(shader.uniforms, { tide, drift, bulge });
+    Object.assign(shader.uniforms, { tide, storm, drift, bulge });
     // The low sun's glare on so much water would drown it.
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <lights_fragment_end>',
@@ -143,7 +146,7 @@ reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(.3, .15,
 // Looking down at it there's none, or its flat faces would shine like a checkerboard (#343).
 reflectedLight.directSpecular *= 1. - smoothstep(.1, .28, dot(normalize(vViewPosition), viewMatrix[1].xyz));`,
     );
-    shader.vertexShader = `uniform float tide; uniform vec3 drift; uniform vec4 bulge;\n${shader.vertexShader.replace('#include <begin_vertex>', WAVES)}`;
+    shader.vertexShader = `uniform float tide; uniform float storm; uniform vec3 drift; uniform vec4 bulge;\n${shader.vertexShader.replace('#include <begin_vertex>', WAVES)}`;
   };
   const sea = new Mesh(grid, water);
   sea.position.set(...SEA_AT);
@@ -159,8 +162,9 @@ reflectedLight.directSpecular *= 1. - smoothstep(.1, .28, dot(normalize(vViewPos
     radius,
     cell: (2 * radius) / SEA.cells,
     tide,
+    storm,
     flow: (seconds) => {
-      tide.value += seconds * TIDE;
+      tide.value += seconds * TIDE * (1 + storm.value * 0.8);
     },
   };
 }

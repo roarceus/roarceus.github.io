@@ -27,7 +27,7 @@ import { createSailor, type Sailor } from '@/lib/scene/sail';
 import { fading, merged, shining, turned, type Part } from './geometry';
 
 import type { Palette } from './palette';
-import type { Material, Texture } from 'three';
+import type { Material, Object3D, Texture } from 'three';
 
 /** The visitor's ship (stage-8 #310), a small feeder ship (#331): requests leave from it and come back to it. */
 
@@ -273,6 +273,8 @@ export interface Ship extends Pick<Sailor, 'go' | 'at' | 'heading' | 'put'> {
   group: Group;
   /** What rocks on the water inside it: the arrival's container stands on it (#312). */
   hull: Group;
+  /** What shines on it, which fails in bad weather (#341). */
+  lamps: readonly Object3D[];
   wake: InstancedMesh;
   /** From the funnel, while it boosts. */
   smoke: InstancedMesh;
@@ -393,6 +395,7 @@ export function buildShip(
   return {
     group,
     hull,
+    lamps: [lights, cabin],
     wake: foam.mesh,
     smoke: smoke.mesh,
     at: sailor.at,

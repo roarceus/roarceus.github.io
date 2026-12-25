@@ -385,8 +385,8 @@ view in the panel, and a real command.
   place of the cursor, and lights the water, pier, or island there; a quick click never flashes it. With reduced or paused motion the ship still moves while steered, with no wake and
   no gliding camera: the view cuts to the bow's direction instead of turning, and the searchlight is there at once. Nothing needs it: every island is still a click or a command away. Not on the flat map or in a pod.
 - **The bay (#339):** the harbor lies in a wide bay with a shore all around: beaches, cliffs, pines, a village, and hills, with
-  the setting sun in its one opening, which buoys close. Lit buoys line the ways out and move aside for the ship. A shipwreck, a sea cave, a
-  camp, and a bottle are there to find; they're scenery, and hold nothing that isn't elsewhere. The ship never goes
+  the setting sun in its one opening, which the ship can sail out of. Lit buoys line the ways out and move aside for the ship. A shipwreck, a sea cave, a
+  camp, and a bottle are there to find; they're scenery, and hold nothing that isn't elsewhere, except the bottle's few words. The ship never goes
   through land, nor does the camera at its helm, and selecting anything sails the ship home from anywhere. The bay loads after the harbor shows and
   fades in; without it (offline, say) the ship stays in the harbor. With reduced or paused motion it's all there, and still. Not on the flat map.
 - **The animals (#340):** a humpback whale comes up at random in view, blows twice, and dives with its tail up, only where all
@@ -394,6 +394,16 @@ view in the panel, and a real command.
   water, and climb out again. One to three dolphins swim along soon after a visitor sails, then every 30 to 60 seconds. A fishing boat works the west side. Rings,
   splashes, foam, and mist follow them. The ship never goes through any of them, by hand or on a trip. They're scenery, load
   after the bay, and hold still or stay away with reduced or paused motion. Not on the flat map.
+- **Losing the connection (#341):** past the last buoys in the bay's opening a warning counts down ten seconds while the sun
+  sets and fog and flickering lights come in. Heading home stops it and brings the sun and the connection back. At zero the whole page goes black behind
+  kubectl's own error (`Unable to connect to the server: net/http: TLS handshake timeout`), and then either the lighthouse's
+  beam finds the ship (four times in five) or a whale carries it on its back, into the bay's mouth. Nothing steers the ship until it's back.
+  From the black until then only the harbor is on the page: the header, the cards, and the buttons fade in once the ship is back,
+  and what had the focus has it again. Esc skips to that. Nothing flashes more than three times a second.
+  With reduced or paused motion there are only the messages and a cut. Its code loads with the helm.
+- **The bottle (#341):** holds a short message from me (`src/content/bottle.yaml`) on a sheet of paper, with a button to the contact
+  form. It opens by a click or tap on the bottle from anywhere, by `Read` or E beside it at the helm, and from the
+  keyboard's list of objects. Esc closes it. The plain view leaves it out, since it says nothing about my work.
 - **The beam (#332):** the lighthouse shines both ways, narrow at the lamp and wider and softer outward, a little down.
   It turns clockwise from above, as lighthouses usually do. It lights the water, islands, containers, and ship as it passes, and stands still with reduced or paused motion.
 - **Cursors (#333, #338):** no browser cursor shows on any page, and each of ours says what the thing under it does. Over the 3D harbor the mouse is a navy arrow with an orange edge, a crane hook over what a click
@@ -839,6 +849,8 @@ effects (off by default).
 
 ## Changelog
 
+- **2026-12-24** (Stage 8 Task 10c, #341): the ship can leave the bay, where it loses its connection and is brought back, and the
+  bottle has a message. Changed section 7's bay.
 - **2026-12-24** (Stage 8 Task 10b, #340): a whale, seals, dolphins, and a fishing boat live in the bay. Added them to
   section 7.
 - **2026-12-23** (Stage 8 Task 10e, #344): I stand at a booth on `personal` and hand things out. Added it to section 7, and

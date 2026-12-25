@@ -190,10 +190,12 @@ const FOCUS_OBJECT = 39;
  * island is smaller, and closer up every part of it is big enough to tap (#309).
  */
 const FOCUS_UPRIGHT = { island: 62, lighthouse: 48 };
-export const focusDistance = (kind: string, arrangement: Arrangement): number =>
+const focusDistance = (kind: string, arrangement: Arrangement): number =>
   arrangement === 'upright'
     ? FOCUS_UPRIGHT[AT_LIGHTHOUSE.includes(kind) ? 'lighthouse' : 'island']
     : (FOCUS[kind] ?? FOCUS_OBJECT);
+/** How far behind the ship the camera is at the helm, and where the whale leaves it (#341). */
+export const HELM_AWAY = 35;
 /** How high over the water the camera behind the ship looks from (#329): low, to see the shore and the sunset (#339). */
 export const helmRise = (arrangement: Arrangement): number => (arrangement === 'upright' ? 0.26 : 0.19);
 /** The camera ends at least this share of the distance above the object. */

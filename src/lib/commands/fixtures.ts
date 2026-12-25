@@ -4,7 +4,7 @@ import type { CommandContext, DataContext } from './types';
 
 /** One snapshot shaped like the real content, shared by every command test. */
 export const SNAPSHOT: ClusterSnapshot = {
-  version: 4,
+  version: 5,
   build: { version: '0.4.0', commit: 'abc1234' },
   profile: {
     name: 'Sohan Patil',
@@ -49,6 +49,7 @@ export const SNAPSHOT: ClusterSnapshot = {
     skills: ['Kubernetes', 'React'],
     certified: ['CKA'],
   },
+  bottle: { title: 'You found the bottle!', text: ['Thanks for visiting.', 'Write back.'], signed: 'Sohan' },
   experience: [
     {
       name: 'northeastern-ta',

@@ -19,6 +19,7 @@ const input = (): SnapshotInput => ({
     board: [{ label: 'Based in', text: 'the {location}', openToWork: false }],
     skills: [],
   },
+  bottle: { title: 'Found!', text: ['Thanks for coming.'], signed: 'Me' },
   experience: [
     {
       id: 'mastercontrol',
@@ -161,7 +162,7 @@ describe('buildSnapshot', () => {
 
   it('carries the version, build, and profile basics', () => {
     expect(snapshot.version).toBe(SNAPSHOT_VERSION);
-    expect(SNAPSHOT_VERSION).toBe(4);
+    expect(SNAPSHOT_VERSION).toBe(5);
     expect(snapshot.build).toEqual({ version: '0.4.0', commit: 'abc1234' });
     expect(snapshot.profile).toEqual({
       name: 'Sohan Patil',
@@ -297,6 +298,14 @@ describe('the booth in the snapshot', () => {
       skills: [],
       certified: expect.any(Array) as string[],
     });
+  });
+});
+
+it('has the message in the bottle', () => {
+  expect(buildSnapshot(input()).bottle).toEqual({
+    title: 'Found!',
+    text: ['Thanks for coming.'],
+    signed: 'Me',
   });
 });
 

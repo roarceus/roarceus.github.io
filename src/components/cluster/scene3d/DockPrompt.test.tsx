@@ -6,9 +6,9 @@ import { DockPrompt } from './DockPrompt';
 
 afterEach(cleanup);
 
-const setup = () => {
+const setup = (dock = 'mumbai') => {
   const [onDock, onGone] = [vi.fn(), vi.fn()];
-  const { unmount } = render(<DockPrompt dock="mumbai" onDock={onDock} onGone={onGone} />);
+  const { unmount } = render(<DockPrompt dock={dock} onDock={onDock} onGone={onGone} />);
   // Hidden until the scene places it.
   const button = screen.getByRole('button', { hidden: true });
   return { onDock, onGone, unmount, button };
@@ -21,6 +21,14 @@ describe('DockPrompt', () => {
     button.querySelector('[aria-hidden]')?.remove();
     expect(button.textContent).toBe('Dock at mumbai');
     expect(button.getAttribute('aria-keyshortcuts')).toBe('E');
+    fireEvent.click(button);
+    expect(onDock).toHaveBeenCalledOnce();
+  });
+
+  it('reads the message by the bottle', () => {
+    const { button, onDock } = setup('bottle');
+    button.querySelector('[aria-hidden]')?.remove();
+    expect(button.textContent).toBe('Read the message in the bottle');
     fireEvent.click(button);
     expect(onDock).toHaveBeenCalledOnce();
   });

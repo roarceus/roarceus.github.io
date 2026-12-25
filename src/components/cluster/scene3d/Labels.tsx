@@ -158,7 +158,7 @@ export const Labels = memo(function Labels({ items, ref, onLayout }: Props) {
       ref={layerRef}
       aria-hidden="true"
       // Over the header's fade (z-1, ClusterStage).
-      className="pointer-events-none absolute inset-0 z-2 overflow-hidden"
+      className="pointer-events-none absolute inset-0 z-2 overflow-hidden opacity-[calc(1-var(--storm,0))]"
       data-scene-labels
     >
       {items.map((item) => (

@@ -106,7 +106,15 @@ export async function getSnapshot(build: {
   if (!profile) throw new Error('No profile entry');
   const booth = await getEntry('booth', 'booth');
   if (!booth) throw new Error('No booth entry');
-  const snapshot = buildSnapshot({ ...content, profile: profile.data, booth: booth.data, build });
+  const bottle = await getEntry('bottle', 'bottle');
+  if (!bottle) throw new Error('No bottle entry');
+  const snapshot = buildSnapshot({
+    ...content,
+    profile: profile.data,
+    booth: booth.data,
+    bottle: bottle.data,
+    build,
+  });
   return { snapshot, hash: snapshotHash(snapshot) };
 }
 

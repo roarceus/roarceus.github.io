@@ -64,6 +64,8 @@ export type AnimalPaint = Record<(typeof ANIMAL_COLORS)[number], string>;
 const FAR = { from: 130, over: 15 };
 /** How long they take to fade in, in seconds. */
 const FADE = 1.2;
+/** Carrying the ship home (#341): its size then, its nose, and how often it leaves rings and breathes. */
+const RIDE = { size: 1.5, nose: 9.4, every: 0.34, breath: 3.4 };
 /** How wide the water swells over the whale. */
 const BULGE = 5.5 * SIZE;
 /** Where the whale may come up in the view: how far from its middle, and from the camera, before the haze takes it. */
@@ -258,6 +260,11 @@ export interface AnimalScene {
   /** Motion is off: the whale and the dolphins are gone at once, and the seals lie on their rocks. */
   rest: () => void;
   splash: (x: number, z: number, power: number) => void;
+  /**
+   * The whale under the ship (#341), `up` from 0, under water, to 1; without a ship it's gone. The next `step` draws it.
+   * This is a ride, not one of its visits: those keep off the ship.
+   */
+  carry: (ship?: ShipAt, up?: number) => void;
   dispose: () => void;
 }
 
@@ -367,6 +374,39 @@ export function* buildAnimals({
   };
   let time = 0;
   let raised = 0;
+  let ride: { ship: ShipAt; up: number } | undefined;
+  let ripple = 0;
+  /** Its whole back just under the water, with the ship on it. */
+  const carries = (dt: number) => {
+    if (!ride) return;
+    const { ship, up } = ride;
+    const { spine } = plan.whale;
+    const back = (x: number) => -0.35 - (1 - up) * 7 + 0.16 * Math.sin(x * 0.4 + time);
+    spine.forEach((point, i) => {
+      point.x = RIDE.nose - i * SPINE.apart;
+      point.y = back(point.x);
+      point.a = Math.atan(back(point.x + 0.5) - back(point.x - 0.5));
+    });
+    whale.visible = true;
+    whale.scale.setScalar(RIDE.size);
+    whale.position.set(ship.at[0], 0, ship.at[2]);
+    whale.rotation.y = ship.heading;
+    bend();
+    const [x, , z] = ship.at;
+    const [cos, sin] = [Math.cos(ship.heading), -Math.sin(ship.heading)];
+    const spotOf = (far: number): [number, number] => [x + cos * far * RIDE.size, z + sin * far * RIDE.size];
+    ripple -= dt;
+    if (ripple <= 0 && up > 0.3) {
+      ripple = RIDE.every;
+      for (const far of [RIDE.nose, -9]) water.ring(...spotOf(far), 2, 8, 2.3, 0.4);
+      water.foam(...spotOf(random() * 16 - 8), 0.8, 2.4, 1.8, 0.4);
+    }
+    const breath = time % RIDE.breath;
+    if (breath < 0.75 && up > 0.6) {
+      const [holeX, holeZ] = spotOf(RIDE.nose - 1.5);
+      water.blow(holeX, 2.6, holeZ, ship.heading, breath / 0.75, dt);
+    }
+  };
   const draw = () => {
     plan.seals.all.forEach((seal, i) => {
       const mesh = seals[i];
@@ -410,9 +450,10 @@ export function* buildAnimals({
       if (dt <= 0 || !cluster.visible) return false;
       time += dt;
       const busy = plan.step(dt, ship);
-      const wet = water.step(dt, shown, camera.quaternion);
       draw();
-      return shown > 0 && (busy || wet);
+      carries(dt);
+      const wet = water.step(dt, shown, camera.quaternion);
+      return shown > 0 && (busy || wet || ride !== undefined);
     },
     rest: () => {
       raised = 1;
@@ -421,6 +462,11 @@ export function* buildAnimals({
       draw();
     },
     splash: water.splash,
+    carry: (ship, up = 1) => {
+      if (ship && !ride) plan.rest();
+      if (!ship) whale.scale.setScalar(SIZE);
+      ride = ship && { ship, up };
+    },
     dispose: () => {
       group.removeFromParent();
       sea.bulge.value.z = 0;

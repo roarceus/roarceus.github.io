@@ -137,6 +137,8 @@ describe('checkBudgets', () => {
     landmarkBytes: 7000,
     boothBytes: 7000,
     boothCardBytes: 7000,
+    signalBytes: 7000,
+    bottleBytes: 7000,
     gameBytes: 880,
     pages: { 'index.html': 1000, 'plain/index.html': 500 },
   };
@@ -154,6 +156,8 @@ describe('checkBudgets', () => {
       landmarkBytes: 7000,
       boothBytes: 7000,
       boothCardBytes: 7000,
+      signalBytes: 7000,
+      bottleBytes: 7000,
       gameBytes: 880,
       pages: { 'index.html': 1000, 'plain/index.html': 0 },
     };
@@ -173,6 +177,8 @@ describe('checkBudgets', () => {
       landmarkBytes: 7001,
       boothBytes: 7001,
       boothCardBytes: 7001,
+      signalBytes: 7001,
+      bottleBytes: 7001,
       gameBytes: 881,
       pages: { 'index.html': 1200, 'plain/index.html': 500 },
     };
@@ -188,6 +194,8 @@ describe('checkBudgets', () => {
       'landmarks chunk is 7001 bytes gzipped, over the 7000 budget',
       'booth chunk is 7001 bytes gzipped, over the 7000 budget',
       'booth card chunk is 7001 bytes gzipped, over the 7000 budget',
+      'signal chunk is 7001 bytes gzipped, over the 7000 budget',
+      'bottle chunk is 7001 bytes gzipped, over the 7000 budget',
       'game chunk is 881 bytes gzipped, over the 880 budget',
       'index.html scripts are 1200 bytes gzipped, over the 1000 budget',
     ]);
@@ -206,6 +214,8 @@ describe('checkBudgets', () => {
       landmarkBytes: 0,
       boothBytes: 0,
       boothCardBytes: 0,
+      signalBytes: 0,
+      bottleBytes: 0,
       gameBytes: 0,
       pages: { 'index.html': 0, 'plain/index.html': 0 },
     };
@@ -219,6 +229,8 @@ describe('checkBudgets', () => {
       'the landmarks chunk was not found in the dashboard build',
       'the booth chunk was not found in the dashboard build',
       'the booth card chunk was not found in the dashboard build',
+      'the signal chunk was not found in the dashboard build',
+      'the bottle chunk was not found in the dashboard build',
       'the game chunk was not found in the dashboard build',
     ]);
   });
@@ -236,6 +248,8 @@ describe('checkBudgets', () => {
       landmarkBytes: 1,
       boothBytes: 1,
       boothCardBytes: 1,
+      signalBytes: 1,
+      bottleBytes: 1,
       gameBytes: 1,
       pages: { 'index.html': 0, 'plain/index.html': 0, 'new.html': 5 },
     };

@@ -12,6 +12,7 @@ import { buildBuoys } from './buoys';
 import type { AnimalScene } from './animals';
 import type { SceneObjects } from './build';
 import type { Sea } from './sea';
+import type * as Signals from './signal';
 import type { Sweep } from './sweep';
 import type { Camera, Group, Object3D, Texture, WebGLRenderer } from 'three';
 
@@ -55,10 +56,15 @@ export interface BayScene {
    * up, or water flies.
    */
   step: (dt: number, ship: ShipAt, look: Vec3) => boolean;
-  /** Motion is off: nothing swims, and the seals lie on their rocks. */
-  rest: () => void;
   /** The whale, the seals, the dolphins, and the fishing boat come to live in it. */
   settle: (animals: AnimalScene) => void;
+  /** The sun, its light, and the stars, which bad weather hides, and the bottle with my message (#341). */
+  sky: Group;
+  bottle: Object3D;
+  /** Losing the connection past the last buoys (#341). From here, or the bundler cuts what it shares with the bay out. */
+  signal: () => Promise<typeof Signals>;
+  /** The animals' drawing, once their chunk is there. */
+  life: () => AnimalScene | undefined;
   dispose: () => void;
 }
 
@@ -80,6 +86,7 @@ export function* buildBay({
   const sky = buildSky(kit, bay, sea);
   const buoys = buildBuoys(kit, bay.lanes);
   const ashore = [land.group, finds.group, ...sky.banks, ...buoys.parts];
+  const parts = [...ashore, sky.sky, sky.wide];
   let time = 0;
   let animals: AnimalScene | undefined;
   const plan: BayPlan = { ...bay, movers: () => animals?.plan.solids() ?? [] };
@@ -94,7 +101,7 @@ export function* buildBay({
   };
   return {
     plan,
-    parts: [...ashore, sky.sky, sky.wide],
+    parts,
     show: () => {
       cluster.add(...ashore);
       sea.group.add(sky.sky);
@@ -104,7 +111,10 @@ export function* buildBay({
       kit.shown.value = share;
     },
     step,
-    rest: () => animals?.rest(),
+    sky: sky.sky,
+    bottle: finds.bottle,
+    signal: () => import('./signal'),
+    life: () => animals,
     settle: (settlers) => {
       animals = settlers;
       plan.animals = settlers.plan;
@@ -112,7 +122,7 @@ export function* buildBay({
     },
     dispose: () => {
       animals?.dispose();
-      for (const part of [...ashore, sky.sky, sky.wide]) part.removeFromParent();
+      for (const part of parts) part.removeFromParent();
       sky.reset();
       kit.dispose();
     },
