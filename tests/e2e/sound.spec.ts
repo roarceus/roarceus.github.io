@@ -154,7 +154,7 @@ test.describe('sound @dashboard', () => {
       await expectNoHorizontalOverflow(page);
     });
 
-    test("says so at my booth on a phone too, where the buttons are at the scene's top", async ({ page }) => {
+    test('says so at my booth on a phone too, over my card', async ({ page }) => {
       await page.route(CHUNK, (route) => route.abort());
       await load(page, PHONE);
       await expect.poll(() => page.evaluate(() => window.__scene3d?.booth?.()), FRAMED).toBe('there');
@@ -169,7 +169,14 @@ test.describe('sound @dashboard', () => {
       await expect(said).toBeVisible();
       const [text, ours] = [await said.boundingBox(), await button(page).boundingBox()];
       if (!text || !ours) throw new Error('no message');
-      expect(text.y).toBeGreaterThan(ours.y + ours.height);
+      expect(text.y + text.height).toBeLessThanOrEqual(ours.y);
+      expect(text.x + text.width).toBeLessThanOrEqual(PHONE.width);
+      const onTop = await said.evaluate((el: HTMLElement) => {
+        el.style.pointerEvents = 'auto';
+        const { left, top, width, height } = el.getBoundingClientRect();
+        return document.elementFromPoint(left + width / 2, top + height / 2) === el;
+      });
+      expect(onTop).toBe(true);
     });
   });
 });

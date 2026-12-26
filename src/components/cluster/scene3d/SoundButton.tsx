@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { Icon } from '@/components/ui/Icon';
+import { letGo } from '@/components/ui/let-go';
+import { plateButton } from '@/components/ui/recipes';
 import type { Harbor } from '@/lib/scene/sound';
-
-import { letGo, SCENE_BUTTON } from './scene-button';
 
 import type { Sound } from './sound';
 
@@ -36,8 +37,6 @@ interface Audio {
 interface Props {
   /** How the harbor is now, or nothing while none is drawn. */
   read: () => Harbor | undefined;
-  /** The buttons are at the scene's top, which phones do at my booth. */
-  atTop?: boolean;
   /** The code that plays it, a chunk of its own. */
   load?: () => Promise<{ startSound: (context: AudioContext, read: Props['read']) => Sound }>;
 }
@@ -47,7 +46,7 @@ interface Props {
  * key, so for whoever left it on it starts with their first one, anywhere on the page. Safari wants the audio started in the
  * event itself, so that never waits for the code.
  */
-export function SoundButton({ read, atTop = false, load = () => import('./sound') }: Props) {
+export function SoundButton({ read, load = () => import('./sound') }: Props) {
   const [on, setOn] = useState(remembered);
   const [failed, setFailed] = useState(false);
   const audioRef = useRef<Audio>(undefined);
@@ -130,8 +129,8 @@ export function SoundButton({ read, atTop = false, load = () => import('./sound'
       <button
         type="button"
         aria-label="Sound"
-        aria-pressed={on}
         title="Sound"
+        aria-pressed={on}
         data-cursor={on ? 'shut' : 'open'}
         onClick={(event) => {
           letGo(event);
@@ -141,24 +140,17 @@ export function SoundButton({ read, atTop = false, load = () => import('./sound'
           if (on) stop();
           else start();
         }}
-        className={`relative justify-center ${SCENE_BUTTON}`}
+        className={`${plateButton()} px-0!`}
       >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-          className="size-4.5 fill-none stroke-current stroke-2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" />
-          <path d={on ? 'M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.3a8 8 0 0 1 0 11.4' : 'm16 9.5 5 5m0-5-5 5'} />
-        </svg>
+        <Icon
+          d={`M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z${on ? 'M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.3a8 8 0 0 1 0 11.4' : 'M16 9.5l5 5m0-5-5 5'}`}
+        />
       </button>
       <p
         role="status"
         className={
           failed
-            ? `pointer-events-none absolute right-0 bottom-full my-2 ${atTop ? 'phone:top-full phone:bottom-auto' : ''} rounded-md border border-border-strong bg-(--card) px-3 py-2 font-sans text-[0.8125rem] text-text`
+            ? 'pointer-events-none absolute right-0 bottom-full my-2 rounded-md border border-border-strong bg-(--card) px-3 py-2 font-sans text-[0.8125rem] text-text phone:right-3'
             : 'sr-only'
         }
       >

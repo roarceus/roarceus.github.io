@@ -1,4 +1,4 @@
-import { expectHydrated } from '../support/checks';
+import { chip, expectHydrated, explore } from '../support/checks';
 import { expect, test } from '../support/fixtures';
 
 import type { Page } from '@playwright/test';
@@ -93,16 +93,26 @@ test.describe('cursors @dashboard', () => {
       'scale to 3': 'steam',
       Demo: 'away',
       'Show terminal': 'open',
-      Projects: 'hook',
-      'Step inside a pod': 'doors',
-      'Break something': 'storm',
-      'Self-heal': 'ring',
+      Explore: 'ahead',
+      'Hide buttons': 'shut',
     });
+    await explore(page);
+    const sections = new Map((await cursors(page)).map(({ says, cursor }) => [says, cursor]));
+    expect(Object.fromEntries(sections)).toMatchObject({ Explore: 'astern', Projects: 'hook' });
     const command = page.getByRole('textbox', { name: 'Command' });
     expect(nameOf(await command.evaluate((el) => getComputedStyle(el).cursor))).toBe('text');
     await page.getByRole('button', { name: 'Show terminal' }).click();
     const hide = page.getByRole('button', { name: 'Hide terminal' });
     expect(nameOf(await hide.evaluate((el) => getComputedStyle(el).cursor))).toBe('shut');
+    await command.fill('kubectl chaos start');
+    await command.press('Enter');
+    await expect(await chip(page, 'Self-heal')).toBeVisible();
+    const acts = new Map((await cursors(page)).map(({ says, cursor }) => [says, cursor]));
+    expect(Object.fromEntries(acts)).toMatchObject({
+      'Step inside a pod': 'doors',
+      'Break something': 'storm',
+      'Self-heal': 'ring',
+    });
   });
 
   test('says what each control of the plain view does', async ({ page, isMobile }) => {

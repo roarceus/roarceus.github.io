@@ -8,6 +8,8 @@ import { button } from '@/components/ui/recipes';
 import { getProfile } from '@/lib/content/queries';
 import { newTab, url } from '@/lib/utils/url';
 
+import { headerButton } from './header-button';
+
 interface Props {
   /** Which view the page is: the cluster home, the plain view, or any other page. */
   view: 'cluster' | 'plain' | 'page';
@@ -28,20 +30,28 @@ const viewLink =
 
 // Compact padding below 640px so the three controls and the name fit at 320px.
 const compact = 'max-sm:gap-1.5 max-sm:px-2.5';
-// Over the scene (#305) the buttons are the harbor concept's: 44px tall, 10px corners, `Plain view` in full (its
-// symbol drops under 375px), and the outlined ones get the card's fill, so the picture never shows through. The top bar keeps its 36px buttons with a 44px hit area.
+// Over the scene the three are one plate, like the groups at the bottom (#359). The top bar keeps its 36px buttons
+// with a 44px hit area.
 const scene = view === 'cluster';
-const size = scene ? 'target' : 'concept';
-const filled = scene ? 'rounded-lg! bg-(--card)' : undefined;
 ---
 
 <nav aria-label="Site">
-  <ul role="list" class="flex items-center gap-1.5 sm:gap-2">
+  <ul
+    role="list"
+    class:list={
+      scene
+        ? 'plate h-10! overflow-visible! text-sm! phone:h-9! phone:text-[0.78125rem]! *:flex'
+        : 'flex items-center gap-1.5 sm:gap-2'
+    }
+  >
     <li>
-      <a href={viewLink.href} class:list={[button('secondary', size), compact, filled]}>
+      <a
+        href={viewLink.href}
+        class:list={scene ? headerButton('view') : [button('secondary', 'concept'), compact]}
+      >
         {scene ? (
           <>
-            <viewLink.Icon aria-hidden="true" class="size-4 shrink-0 max-[374px]:hidden" />
+            <viewLink.Icon aria-hidden="true" class="size-3.75 shrink-0" />
             {viewLink.full}
           </>
         ) : (
@@ -60,7 +70,7 @@ const filled = scene ? 'rounded-lg! bg-(--card)' : undefined;
       <a
         href={url(profile.resume)}
         {...newTab(profile.resume)}
-        class:list={[button('secondary', size), compact, filled]}
+        class:list={scene ? headerButton('resume') : [button('secondary', 'concept'), compact]}
       >
         Resume
       </a>
@@ -70,7 +80,7 @@ const filled = scene ? 'rounded-lg! bg-(--card)' : undefined;
         href={url('plain/#contact')}
         data-run={contactRun}
         data-leave={contactRun === undefined ? undefined : ''}
-        class:list={[button('primary', size), compact, scene && 'rounded-lg!']}
+        class:list={scene ? headerButton('solid') : [button('primary', 'concept'), compact]}
       >
         Contact
       </a>

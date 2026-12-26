@@ -257,6 +257,12 @@ test.describe('my booth @dashboard', () => {
     test('clear goes all the way home at once under reduced motion', async ({ page }) => {
       await load(page, DESK);
       await booth(page, 'there');
+      // Typing opens the terminal (#359), and going home with it open stands further back.
+      await type(page, 'kubectl describe pod asktrace');
+      await expect.poll(() => selected(page)).toBe('pod:asktrace');
+      await page.keyboard.press('Escape');
+      await expect.poll(() => selected(page)).toBeUndefined();
+      await still(page);
       const home = (await camera(page)).distance;
       await choose(page);
       await booth(page, 'here');
@@ -342,7 +348,7 @@ test.describe('my booth @dashboard', () => {
           await expectNoHorizontalOverflow(page);
           // Its planks too, which hang out of the card where it's too short for them and doesn't scroll.
           const covered = await cards(page).evaluate((mine) => {
-            const others = [...document.querySelectorAll('[data-helm] button, [data-dock], header a')];
+            const others = [...document.querySelectorAll('[data-helm] button, [data-group], header a')];
             const clip =
               getComputedStyle(mine).overflowY === 'auto' ? mine.getBoundingClientRect() : undefined;
             return [mine, ...mine.querySelectorAll('a, button')].flatMap((el) => {

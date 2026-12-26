@@ -1,10 +1,10 @@
 ---
 // `/` (SPEC §4, design doc §4.6): the cluster dashboard (live from v0.5.0, ADR 0009).
 // - From 900px wide (the `desk` variant, ADR 0008): one screen, no page scroll. The scene fills the window, and
-//   the header (SceneHeader, #305) and two cards float over it (ADR 0014): the details at the right, folded
-//   until something is selected, and the terminal along the bottom.
-// - Every other screen (the `phone` variant): my name and role and the three buttons, then the map, and a row of
-//   buttons, with no page scroll. The panel is a window over the map, closed until something is tapped.
+//   the header (SceneHeader, #305), the details at the right, folded until something is selected, and three small
+//   groups of buttons along the bottom (#359) float over it (ADR 0014).
+// - Every other screen (the `phone` variant): my name and role and the three buttons, then the map with one plate of
+//   buttons over its bottom, with no page scroll. The panel is a window over the map, closed until something is tapped.
 import Arrival from '@/components/cluster/Arrival.astro';
 import ClusterStage from '@/components/cluster/ClusterStage.astro';
 import DetailPanel from '@/components/cluster/DetailPanel.astro';
@@ -31,22 +31,19 @@ const panel = panelView(terminal.snapshot, undefined);
        first visit (#312, scene3d/hold.ts). -->
   <script slot="head" is:inline set:html={HOLD_SCRIPT} />
   <main id="main" class="flex flex-col">
-    <!-- On desk the scene covers both rows; the terminal's height sets the second, so the details and the scene's
-         own buttons stay above it. With the details open the first row keeps room for them under the header (the
+    <!-- The scene covers both rows; the second is the row of buttons (#359), with the open terminal, so the details
+         stay above it. With the details open the first row keeps room for them under the header (the
          card starts 92px down), and a short window scrolls (WCAG 1.4.10). A phone keeps the height of its row of
          buttons from the first paint, which may come before they do: else the arrival's events jump up. -->
-    <div class="grid min-h-0 flex-1 grid-cols-1 desk:grid-rows-[minmax(0,1fr)_auto] desk:has-[[data-details]:not([hidden])]:grid-rows-[minmax(20.5rem,1fr)_auto] phone:grid-rows-[minmax(0,1fr)_minmax(3.8125rem,auto)]">
-      <ClusterStage
-        snapshot={terminal.snapshot}
-        class="desk:col-start-1 desk:row-span-2 desk:row-start-1 phone:col-start-1 phone:row-start-1"
-      />
+    <div class="grid min-h-0 flex-1 grid-cols-1 desk:grid-rows-[minmax(0,1fr)_auto] desk:has-[[data-details]:not([hidden])]:grid-rows-[minmax(20.5rem,1fr)_auto] phone:grid-rows-[minmax(0,1fr)_minmax(4.125rem,auto)]">
+      <ClusterStage snapshot={terminal.snapshot} class="col-start-1 row-span-2 row-start-1" />
       <Arrival />
       <!-- Its button and its card are items of this grid. On phones the card is a window in the map's own cell. -->
       {panel && <DetailPanel view={panel} />}
       <!-- Not there yet during the arrival. -->
       <div
         data-dock
-        class="min-w-0 desk:in-data-arrival:invisible desk:z-dock desk:col-start-1 desk:row-start-2 desk:mx-6 desk:mb-4.5"
+        class="pointer-events-none min-w-0 desk:in-data-arrival:invisible z-dock col-start-1 row-start-2 desk:mx-6 desk:mb-5 phone:pt-2 phone:pb-3.5"
       >
         <TerminalDock snapshot={terminal.snapshot} snapshotHref={snapshotHref} />
       </div>

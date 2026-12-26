@@ -79,8 +79,8 @@
   for the next trip. `adrift` in Scene3D keeps a ship left by hand where it is until a selection moves it. Everything
   that selects, goes home, steps inside, or rebuilds must call `leaveHelm`. The helm's Esc runs on the body and uses
   the event up, before the page's own on the document. `helm.test.ts` steers at random and then docks: after moving an
-  island, pier, or barge, run it with `HELM_SEEDS=30`. The buttons sit in `[data-helm]`
-  and `Dock` in `[data-mooring]`, which `placeDock` moves over the pier each frame, clear of where `Boost` (`[data-boost]`) is
+  island, pier, or barge, run it with `HELM_SEEDS=30`. `Take the helm` is `[data-helm-button]` in the row at the bottom
+  (#359), `Boost` and the helm's words are in `[data-helm]`, and `Dock` in `[data-mooring]`, which `placeDock` moves over the pier each frame, clear of where `Boost` (`[data-boost]`) is
   measured to be (`lib/scene/dock-place.ts`, #357): never a fixed distance, since the corner's buttons move with the cards. `__scene3d.moorAt(x, y)` puts the pier anywhere for a test. The labels keep clear of both. At the
   helm OrbitControls gets other `mouseButtons` and `touches` (the right button turns), which `stop()` puts back. Only
   barges that are up (`risen`) stop the ship, except one that comes up under it; its own trips keep off all of them.
@@ -149,10 +149,11 @@
   It adds no light, which would compile every shader again: `inside()` moves the sun instead.
 - **Cards (#304):** `insets.ts` says what the open cards leave free. Scene3D reads every `[data-details]`,
   `[data-dock]`, and `[data-scene-header]` (a card at the scene's top takes the top, #305), so a new floating card
-  needs one of those. `--header` on the body (header-size.ts) is the header's height: the object list starts under it. A card that folds alone only slides the picture;
+  needs one of those. `--header` on the body (header-size.ts) is the header's height: the object list starts under it. A card that folds alone only slides the picture, and the terminal not even that: only its prompt counts, in the row of buttons (#359);
   a command's glide is worked out again on the next frame (`due`, `refit`), once React has drawn the cards.
 - The header's dark fade is in the stage (`data-header-fade`), over the scene and the maps and under the 3D labels. Labels
-  keep off what the header shows (`LABEL_COVERS`), not its whole strip (#309).
+  keep off what the header and the groups at the bottom show (`LABEL_COVERS`), not their whole strips (#309, #359), and off
+  the lighthouse's lamp (`lampBox`) while nothing is selected.
 - The 2D maps and the fallback notice sit in their own box beside the scene slot (`ClusterStage.astro`). WebKit gives an
   item of a subgrid half the window's height once that grid gains, loses, or hides a child (#322, #309): the slot, where
   3D mounts, must not be a grid, and nothing may add or hide a direct child of the section.

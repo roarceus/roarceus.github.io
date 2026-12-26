@@ -94,6 +94,15 @@ export function labelItems(
   return items;
 }
 
+/**
+ * The square around the lighthouse's lamp on the screen, which no name may cover (#359): from its middle, and a point
+ * as far beside it as the lamp room is wide.
+ */
+export function lampBox(middle: { x: number; y: number }, beside: { x: number; y: number }) {
+  const reach = Math.hypot(beside.x - middle.x, beside.y - middle.y);
+  return { left: middle.x - reach, top: middle.y - reach, width: 2 * reach, height: 2 * reach };
+}
+
 /** How far a crowded control plane label may move outward; a certificate's, then further. */
 const OUTWARD = 5.8;
 const FURTHER = 9.2;
@@ -106,8 +115,8 @@ const OVER_PODS = 6;
 
 /**
  * Where each label may go in the scene, best first. A live node's name goes under its platform, else a
- * little outward, else over its middle, else past its far edge (which can sit beside the next platform and read as its name). A
- * cordoned node's is long and its platform small, so it starts past the far edge, off the pods.
+ * little outward, else over its middle or a little behind that, else past its far edge (which can sit beside the next platform and
+ * read as its name). A cordoned node's is long and its platform small, so it starts past the far edge, off the pods.
  */
 export function labelSpots(layout: Pick<SceneLayout, 'nodes' | 'labels'>): Map<string, Vec3[]> {
   const nodes = new Map(layout.nodes.map((node) => [`node/${node.name}`, node]));
@@ -121,8 +130,10 @@ export function labelSpots(layout: Pick<SceneLayout, 'nodes' | 'labels'>): Map<s
         const far: Vec3 = [2 * x - anchor[0], node.cordoned ? OVER_PODS : y, 2 * z - anchor[2]];
         const over: Vec3 = [x, y, z];
         const aside: Vec3 = [anchor[0] + (x < 0 ? -ASIDE : ASIDE), y, anchor[2]];
+        // Between the last two: clear of the lamp and of the screen's edge on the smallest phones (#359).
+        const between: Vec3 = [(x + far[0]) / 2, y, (z + far[2]) / 2];
         if (node.cordoned) return [labelKey(id), [far, anchor, over]];
-        return [labelKey(id), [anchor, aside, over, far]];
+        return [labelKey(id), [anchor, aside, over, between, far]];
       }
       const spots: Vec3[] = [anchor];
       if (fallbacks) {

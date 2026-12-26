@@ -1,4 +1,5 @@
 import {
+  chip,
   expectHydrated,
   expectNoHorizontalOverflow,
   expectNoSeriousA11yViolations,
@@ -113,23 +114,18 @@ test.describe('header on /', () => {
     await finishLoading(page);
   });
 
-  test('names me, once, with my role, then the tagline on desk and Open to work but sideways', async ({
-    page,
-  }) => {
+  test('names me, once, with my role and Open to work, but not that sideways (#359)', async ({ page }) => {
     const banner = page.getByRole('banner');
     const name = banner.getByRole('heading', { level: 1, name: 'Sohan Patil' });
     await expect(name).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await expect(banner.getByText('Software Engineer (DevOps, Cloud, Full Stack)')).toBeVisible();
-    const tagline = banner.getByText('I build backend services, CI/CD pipelines, and Kubernetes tooling.');
     const open = banner.getByText('Open to work', { exact: true });
     const size = await name.evaluate((el) => getComputedStyle(el).fontSize);
     if (isDesk(page)) {
-      await expect(tagline).toBeVisible();
       await expect(open).toBeVisible();
       expect(size).toBe(width(page) >= 1800 ? '32px' : '26px');
     } else {
-      await expect(tagline).toBeHidden();
       // As in the concept: the pill under my role on an upright phone, and not on a phone on its side.
       const sideways = width(page) > (page.viewportSize()?.height ?? 0);
       await (sideways ? expect(open).toBeHidden() : expect(open).toBeVisible());
@@ -180,12 +176,41 @@ test.describe('header on /', () => {
     expect(fill).toBe(orange);
   });
 
-  test('shows cluster status and version on desk only', async ({ page }) => {
-    const banner = page.getByRole('banner');
-    const health = banner.getByText('All pods healthy', { exact: true });
-    const version = banner.getByText(/^v\d+\.\d+\.\d+/);
-    await (isDesk(page) ? expect(health).toBeVisible() : expect(health).toBeHidden());
-    await (isDesk(page) ? expect(version).toBeVisible() : expect(version).toBeHidden());
+  test('shows the health pill only while a pod fails, on desk (#359)', async ({ page }) => {
+    test.skip(!isDesk(page), 'phones have no pill');
+    await expectHydrated(page);
+    const pill = page.getByRole('banner').locator('[data-health-pill]');
+    await expect(pill).toBeHidden();
+    await expect(page.getByRole('banner').getByText(/^v\d+\.\d+/)).toHaveCount(0);
+    await (await chip(page, 'Break something')).click();
+    await expect(pill).toBeVisible();
+    await expect(pill).toHaveText('1 pod failing');
+    await (await chip(page, 'Self-heal')).click();
+    await expect(pill).toBeHidden();
+  });
+
+  test('has equal gaps between the buttons, in two short lines (#359)', async ({ page }) => {
+    await page.evaluate(() => document.fonts.ready);
+    const nav = page.getByRole('banner').getByRole('navigation', { name: 'Site' });
+    const { plain, resume, contact } = await nav.evaluate((el) => {
+      const [first, second, last] = [...el.querySelectorAll('a')];
+      const words = (link: Element | undefined) => {
+        const range = document.createRange();
+        if (link) range.selectNodeContents(link);
+        const { left, right } = range.getBoundingClientRect();
+        return { left, right };
+      };
+      return { plain: words(first), resume: words(second), contact: last?.getBoundingClientRect().left ?? 0 };
+    });
+    expect(Math.abs(resume.left - plain.right - (contact - resume.right))).toBeLessThanOrEqual(1);
+    const header = await boxOf(page.getByRole('banner'));
+    const size = page.viewportSize() ?? { width: 0, height: 0 };
+    if (isDesk(page)) expect(header.height).toBeLessThanOrEqual(74);
+    else expect(header.height).toBeLessThanOrEqual(size.width > size.height ? 70 : 110);
+    // Cut off only where it can't fit.
+    if (size.width < 390) return;
+    const role = page.locator('[data-top-role]');
+    expect(await role.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   });
 
   test('floats over the scene on desk, and sits above it on phones', async ({ page }) => {
@@ -197,14 +222,15 @@ test.describe('header on /', () => {
       expect(header.y + header.height).toBeGreaterThan(stage.y);
       return;
     }
-    // Name, role (and the pill), the three buttons (beside them when sideways), then the harbor.
+    // My name with the three buttons beside it, my role, then the harbor. At 320 the buttons go last (#359).
     const name = await boxOf(page.getByRole('heading', { level: 1 }));
     const role = await boxOf(page.locator('[data-top-role]'));
     const nav = await boxOf(page.getByRole('banner').getByRole('navigation', { name: 'Site' }));
     expect(name.y + name.height).toBeLessThanOrEqual(role.y + 0.5);
     const sideways = width(page) > (page.viewportSize()?.height ?? 0);
     if (sideways) expect(nav.x).toBeGreaterThanOrEqual(role.x + role.width - 0.5);
-    else expect(role.y + role.height).toBeLessThanOrEqual(nav.y + 0.5);
+    else if (width(page) < 360) expect(role.y + role.height).toBeLessThanOrEqual(nav.y + 0.5);
+    else expect(nav.y + nav.height).toBeLessThanOrEqual(role.y + 0.5);
     expect(header.y + header.height).toBeLessThanOrEqual(stage.y + 0.5);
   });
 
@@ -214,7 +240,7 @@ test.describe('header on /', () => {
     await expect(page.getByRole('banner')).toBeHidden();
   });
 
-  // The footer moved off `/` (design §4): its privacy link is in the about view, one Show details away.
+  // The footer moved off `/` (design §4): its privacy link is in the about view, under Explore (#359).
   test('reaches Plain view and the privacy link by keyboard', async ({ page, browserName }) => {
     test.skip(!isDesk(page), 'phones have no keyboard focus order to walk');
     await expectHydrated(page);
@@ -223,22 +249,27 @@ test.describe('header on /', () => {
     if (browserName === 'webkit') {
       // WebKit's Tab skips links (tests/e2e/CLAUDE.md): check they are in the order instead.
       expect(await plain.evaluate((el: HTMLElement) => el.tabIndex)).toBe(0);
-      await page.getByRole('button', { name: 'Show details', exact: true }).press('Enter');
+      await (await chip(page, 'About')).press('Enter');
       await expect(privacy).toBeVisible();
       expect(await privacy.evaluate((el: HTMLElement) => el.tabIndex)).toBe(0);
       return;
     }
-    const tabTo = async (target: Locator, most: number) => {
+    const tabTo = async (target: Locator, most: number, key = 'Tab') => {
       for (let step = 0; step < most; step += 1) {
-        await page.keyboard.press('Tab');
+        await page.keyboard.press(key);
         if (await target.evaluate((el) => el === document.activeElement)) return;
       }
       throw new Error(`not reached in ${String(most)} presses`);
     };
     await tabTo(plain, 10);
-    await tabTo(page.getByRole('button', { name: 'Show details', exact: true }), 40);
+    await tabTo(page.getByRole('button', { name: 'Explore', exact: true }), 40);
+    // Opens with the focus on its first section, About.
     await page.keyboard.press('Enter');
-    await tabTo(privacy, 40);
+    await expect(page.getByRole('link', { name: 'About', exact: true })).toBeFocused();
+    await page.keyboard.press('Enter');
+    // Back: the details come before the buttons, and past the last one Firefox's Tab leaves the page for good.
+    await expect(privacy).toBeVisible();
+    await tabTo(privacy, 15, 'Shift+Tab');
     await expect(privacy).toBeFocused();
   });
 });

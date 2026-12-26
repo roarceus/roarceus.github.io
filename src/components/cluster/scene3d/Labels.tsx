@@ -34,7 +34,7 @@ const TONES: Record<LabelItem['tone'], string> = {
   component: 'border-(--scene-tag-component) text-label text-text',
   certificate: 'border-(--scene-tag-gold) text-tag text-gold',
   achievement: 'border-(--scene-tag-gold) text-tag text-gold',
-  you: 'border-transparent text-label text-accent-soft [text-shadow:0_0_5px_var(--bg),0_0_3px_var(--bg)]',
+  you: 'border-accent-soft text-label text-accent-soft',
   group: 'border-accent text-panel text-accent-soft',
   cfg: 'border-(--scene-tag-cfg) text-label text-cfg',
   sec: 'border-(--scene-tag-sec) text-label text-sec',
@@ -172,7 +172,7 @@ export const Labels = memo(function Labels({ items, ref, onLayout }: Props) {
           data-hidden=""
           data-look="plain"
           // No transitions: the global reduced-motion rule would have the old padding measured.
-          className={`group absolute top-0 left-0 rounded-md border ${item.tone === 'you' ? '' : 'bg-bg/85'} px-2 py-0.75 font-mono leading-tight font-medium whitespace-nowrap transition-none data-hidden:invisible data-[look=focused]:border-accent-soft ${TONES[item.tone]}`}
+          className={`group absolute top-0 left-0 rounded-md border bg-bg/85 px-2 py-0.75 font-mono leading-tight font-medium whitespace-nowrap transition-none data-hidden:invisible data-[look=focused]:border-accent-soft ${TONES[item.tone]}`}
         >
           {item.phase !== undefined && <span className="hidden group-data-[look=selected]:inline">pod/</span>}
           {item.text}

@@ -3,10 +3,12 @@
 // live (health-pill.ts): `data-health` turns it bad while a pod is in CrashLoopBackOff, with no animation
 // (chrome). The text box is as wide as its longest text in the mono font (16ch), so the bar never shifts.
 interface Props {
+  /** Only shows while a pod fails: the header over the scene (#359). */
+  quiet?: boolean;
   class?: string;
 }
 
-const { class: className } = Astro.props;
+const { class: className, quiet = false } = Astro.props;
 ---
 
 <span
@@ -14,6 +16,7 @@ const { class: className } = Astro.props;
   data-health="ok"
   class:list={[
     "inline-flex shrink-0 items-center gap-1.5 rounded-full bg-status-running-soft px-2.5 py-0.5 font-mono text-xs font-medium whitespace-nowrap text-status-running before:size-1.75 before:rounded-full before:bg-current before:content-[''] data-[health=bad]:bg-status-failed-soft data-[health=bad]:text-status-failed",
+    quiet && 'data-[health=ok]:hidden',
     className,
   ]}
 >

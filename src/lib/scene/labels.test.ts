@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { labelItems, labelSpots, partsShown } from './labels';
+import { labelItems, lampBox, labelSpots, partsShown } from './labels';
 
 import type { SceneLayout } from './layout';
 
@@ -160,6 +160,8 @@ describe('labelSpots', () => {
       // Two names side by side on a narrow phone: the second one moves over, not onto its pods (#306).
       [16, 1.2, 4.4],
       [10, 1.2, 0],
+      // On the smallest phones the lighthouse's lamp is in the way of that, and the screen's edge of the last (#359).
+      [10, 1.2, -2.2],
       [10, 1.2, -4.4],
     ]);
   });
@@ -191,6 +193,24 @@ describe('labelSpots', () => {
       [0, 21, 0],
       [0, 15, 1],
     ]);
+  });
+});
+
+describe('lampBox (#359)', () => {
+  it("is a square around the lighthouse's lamp, as wide as it looks from here", () => {
+    expect(lampBox({ x: 100, y: 50 }, { x: 112, y: 50 })).toEqual({
+      left: 88,
+      top: 38,
+      width: 24,
+      height: 24,
+    });
+    // Seen from the other side, or with the camera tipped.
+    expect(lampBox({ x: 100, y: 50 }, { x: 97, y: 46 })).toEqual({
+      left: 95,
+      top: 45,
+      width: 10,
+      height: 10,
+    });
   });
 });
 

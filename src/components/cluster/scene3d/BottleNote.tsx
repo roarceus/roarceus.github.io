@@ -11,8 +11,8 @@ const BUTTON = `min-h-11 px-4 font-sans text-sm font-semibold focus-visible:outl
 
 /**
  * The message from the bottle in the bay (#341), on a sheet of paper; the words are content (`bottle.yaml`). It takes the
- * focus and gives it back. On phones it's a window over the bottom, and
- * on short ones over the helm's buttons too, which hide meanwhile (Scene3D). Loaded the first time someone reads it.
+ * focus and gives it back. On phones it's a window over the row of buttons, and
+ * on short ones over `Boost`, which hides meanwhile (Scene3D). Loaded the first time someone reads it.
  */
 export function BottleNote({ onClose }: { onClose: () => void }) {
   const snapshot = useStore($snapshot);
@@ -48,7 +48,7 @@ export function BottleNote({ onClose }: { onClose: () => void }) {
       data-bottle
       tabIndex={-1}
       aria-labelledby="bottle-title"
-      className={`pointer-events-auto absolute z-dock overflow-y-auto rounded-sm border-y-8 border-(--scene-booth-roll) bg-(--scene-booth-paper) p-5 text-(--scene-booth-ink) shadow-2xl desk:top-[calc(var(--header,7rem)+0.75rem)] desk:right-6 desk:max-h-[calc(100%-var(--header,7rem)-var(--dock,0px)-4.75rem)] desk:w-96 desk:rotate-1 phone:inset-x-3 phone:bottom-3 phone:max-h-[calc(100%-5rem)] phone:[@media(max-height:600px)]:max-h-[calc(100%-1.5rem)] phone:[@media(max-height:600px)]:p-3 ${focusRing} data-pointer:outline-none!`}
+      className={`pointer-events-auto absolute z-dock overflow-y-auto rounded-sm border-y-8 border-(--scene-booth-roll) bg-(--scene-booth-paper) p-5 text-(--scene-booth-ink) shadow-2xl desk:top-[calc(var(--header,7rem)+0.75rem)] desk:right-6 desk:max-h-[calc(100%-var(--header,7rem)-var(--dock,0px)-4.75rem)] desk:w-96 desk:rotate-1 phone:inset-x-3 phone:bottom-[calc(var(--dock,0px)+0.75rem)] phone:max-h-[calc(100%-var(--dock,0px)-1.5rem)] phone:[@media(max-height:600px)]:p-3 ${focusRing} data-pointer:outline-none!`}
     >
       <h2 id="bottle-title" className="text-lg font-bold">
         {title}

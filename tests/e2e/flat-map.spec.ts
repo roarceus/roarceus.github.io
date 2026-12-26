@@ -1,4 +1,5 @@
 import {
+  chip,
   expectHydrated,
   expectNoHorizontalOverflow,
   expectNoSeriousA11yViolations,
@@ -120,7 +121,7 @@ test.describe('the flat harbor @dashboard', () => {
         page.locator(shown).evaluate((map) => {
           const cards = [
             ...document.querySelectorAll(
-              '[data-details], [data-dock], [aria-label="Legend"], [data-scene-header] > *',
+              '[data-details], [data-group], [data-scene-overlay][data-on], [data-scene-header] > *',
             ),
           ]
             .filter((el) => el.checkVisibility())
@@ -247,7 +248,7 @@ test.describe('the flat harbor @dashboard', () => {
 
   test("keeps a pod's room its own size while replicas wait on a phone", async ({ page }) => {
     await open(page, { width: 375, height: 812 });
-    await page.getByRole('link', { name: 'Step inside a pod', exact: true }).press('Enter');
+    await (await chip(page, 'Step inside a pod')).press('Enter');
     const map = page.locator(shown);
     await expect(map.locator('.room')).toBeVisible();
     // Open a front island's barge as map-sync does.

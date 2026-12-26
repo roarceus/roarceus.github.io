@@ -28,3 +28,9 @@ export const $insidePod = atom<string | undefined>(undefined);
 export type SceneMode = { mode: '3d' } | { mode: '2d'; reason?: 'lost' | 'failed' | 'error' | 'slow' };
 
 export const $sceneMode = atom<SceneMode>({ mode: '2d' });
+
+/**
+ * The visitor steers the ship (#329). Here and not in the scene's code: an atom outside what the page starts with costs
+ * 180 bytes.
+ */
+export const $steering = atom(false);

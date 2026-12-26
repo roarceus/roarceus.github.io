@@ -77,7 +77,8 @@ frontend-design and ui-ux-pro-max for Tasks 2, 3, 10, and 12.
 | 10f  | #350  | `feat(cluster): let visitors turn on the harbor's sound`                | 10c   |
 | 11   | #313  | `feat(cluster): draw the flat map as the harbor`                        | 8     |
 | 12   | #314  | `feat(plain): put the harbor picture on the plain view and share cards` | 9, 10 |
-| 12a  | #354  | `feat(cluster): show the booth in the phone's view of personal`         | 11    |
+| 12b  | #359  | `feat(ui): make the harbor's header and controls compact`               | 12    |
+| 12a  | #354  | `feat(cluster): show the booth in the phone's view of personal`         | 12b   |
 | 13   | #315  | `fix(a11y): ...` and others, one PR per audit's findings                | 12a   |
 | 14   | #316  | `docs(docs): sign off stage 8`, then the 0.9.0 release                  | 13    |
 
@@ -1125,12 +1126,165 @@ icon with an orange outline. Added on the same day: an `About` link and smooth s
 
 ### Bug fix before Task 12a: Dock covers Boost at the helm (#357)
 
-Found in CI on PR #356 and decided on 2026-12-25: it goes first, in its own PR (`fix/stage-8-dock-over-boost`), then Task 12a
-(#354), then Task 13 (#315). Only where `Dock` stands changes, not how it or `Boost` looks.
+Found in CI on PR #356 and merged on 2026-12-25 as PR #358, in its own PR (`fix/stage-8-dock-over-boost`). Only where `Dock` stands changes, not how it or `Boost` looks.
 
 - [x] A failing test that puts the pier's point all over the picture, with the details open and folded.
 - [x] `Dock` and `Read` go by where `Boost` really is.
 - [x] The four "fits its buttons" tests repeated without retries (Chromium five times, WebKit twice).
+
+### Task 12b: A compact header and three small groups at the bottom (#359)
+
+Decided on 2026-12-25, before Task 12a: the harbor is calm, the controls under it aren't. Picked from mocks over the real page:
+[`harbor-controls.jpg`](../concepts/harbor-controls.jpg). The issue has the scope and the criteria. One PR,
+`feat(ui): make the harbor's header and controls compact`, on `feat/stage-8-calm-controls`. The header joined it the same day:
+[`harbor-header.jpg`](../concepts/harbor-header.jpg).
+
+**Design:**
+
+| Group  | At rest                                       | Changes to                                                                                          |
+| ------ | --------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Left   | `$`, the input (`kubectl get pods`), an arrow | The terminal over it, 560px or 48vw, with `Or try` and the two acting buttons on its last line      |
+| Middle | `Explore`, `Take the helm`                    | `<` and the seven sections; or the keys and `Leave the helm`; `Self-heal`, `Break something` added  |
+| Right  | Pause and sound as icons, `Hide buttons`      | `Show buttons` alone. Under 1100px it says `Hide` and `Show`, with the full name for screen readers |
+
+- **Sizes:** 44px tall everywhere (38px on the desk until 2026-12-26: too small beside the scene, and under our own 44px target).
+  13px words, 14px from 1280 and 15px from 1440, where the open sections still fit in the middle. 24px from the sides, 20px from the bottom, at least 12px
+  between groups. The prompt is 212px at rest and grows up to the middle group while the terminal is open, since commands are longer.
+- **One thing open at a time:** the terminal folds the sections, and the sections fold the terminal. A pod that starts to fail folds
+  the sections too, so `Self-heal` is in sight.
+- **The sections:** 9px of room at both ends, a thin line after `<`, and an underline as wide as the word. A section keeps its mark
+  while its view shows.
+- **When a pod fails:** `Self-heal` in the failed color, then `Break something` while a pod is left to break. One that restarts counts
+  as neither. The commands work as before at any time.
+- **Hidden:** `Dock`, `Read`, and `Boost` stay at the helm, and Esc still leaves it. Whatever opens the terminal brings the buttons back,
+  so no answer is lost. Nothing is stored.
+- **`Show details`** stays where it is, but only while closed details have a view or a selection to go back to.
+- **The color key** keeps its look and its place, but shows only with a node or a pod selected, or a pod failing. Not on phones, as now.
+- **Phones:** one plate: `Explore`, `Take the helm`, pause, sound. No `Hide buttons` (it doesn't fit at 320). `Self-heal` is a plate of its
+  own over it, at the right. The scene fills both rows of the page's grid, and the details window keeps its cell above the plate.
+- **Before the page is ready, and without JavaScript:** `Explore` is a link to the plain view. Without JavaScript the ten links show.
+- **Hover, at the top and the bottom:** the text or icon turns `--accent` and a 2px line slides in under it from the left
+  ([`harbor-hover.png`](../concepts/harbor-hover.png)). No fills: I turned down blue, white, peach, and solid orange. `Contact` keeps its
+  dark text and gets a dark line, and `Self-heal` a red one. The prompt gets an `--accent-soft` border and brighter text. `Take the helm` stays
+  dark orange at rest (`--accent-fill`). The open section's line is white, so it isn't mistaken for the hover's. No slide with reduced
+  motion, only for a pointer that hovers, and the focus ring stays as it is.
+- **Copy:** `Try a chip below, or double-click a pod to step inside it` becomes `Try Explore below, or double-click a pod to step inside it`.
+
+**The header on `/`** (the other pages keep their top bar as it is):
+
+- **Left, two lines:** my name at its size now, then my role (still 14px, so it stays the largest paint) and `Open to work`. While
+  something is selected the crumbs take the second line, on the desk. The tagline goes: the about view and the plain view have it.
+- **Right, one plate:** `Plain view` with its symbol, `Resume`, and `Contact` in solid orange, joined like the groups below. It is 40px tall
+  on the desk with 14px text (34px and 12.5px until 2026-12-26), 36px on phones with 12.5px text, and each button takes a press over
+  44px. It stays shorter than the groups below on purpose: the solid orange looks bigger than it is.
+- **Even gaps:** 16px (13px on phones) between `Plain view` and `Resume`, and the same from `Resume` to the orange. Equal padding on
+  every button looks uneven, because two paddings meet between the first two.
+- **Health** shows only while a pod fails, on the desk as now. **The version** moves to a `Version` row in the about view.
+- **Heights:** 66px at 1280 (109px now), and 104px at 390 and 110px at 320 (152px now). Phones: my name and the plate on one row, my
+  role, then `Open to work`. Under 360px `Open to work` goes beside my name and the plate goes last. The symbol shows at 320 too.
+
+**Files:**
+
+- Header: `SceneHeader.astro`, `SiteNav.astro`, `HealthPill.astro`, `crumbs.ts`, `lib/commands/panel.ts`, and the fade behind the header in
+  `ClusterStage.astro`. `Arrival.astro` hides parts of the header by `data-intro`, so it changes too.
+- Create: `src/lib/game/health.ts`, `src/lib/state/controls.ts`, `src/components/terminal/ExploreBar.tsx`,
+  `src/components/terminal/HideButtons.tsx`, `tests/e2e/controls.spec.ts`, and a test beside each.
+- Modify: `chips.ts` (a `group`), `random.ts` and `delete.ts` (read `health.ts`), `Terminal.tsx`, `TerminalInput.tsx`, `recipes.ts`,
+  `lib/state/scene.ts`, `Scene3D.tsx`, `HelmButtons.tsx`, `SoundButton.tsx`, `DetailPanel.tsx`, `ClusterStage.astro`, `index.astro`,
+  `Arrival.astro`, `Labels.tsx`, `lib/scene/labels.ts`, `lib/scene/arrival.ts`, `global.css`.
+- Docs: SPEC §4 (layouts), "Terminal behavior", and the arrival's line; ADR 0012 (`Self-heal` is no longer always there) and ADR 0014;
+  the `CLAUDE.md` of the components and of the cluster.
+
+**Interfaces:**
+
+- `health.ts`: `failingPods(snapshot: ClusterSnapshot): string[]` and `breakablePods(snapshot: ClusterSnapshot): string[]`, both slugs.
+  `pickChaosTarget` and `delete.ts` use them, so the buttons and the commands can't disagree.
+- `controls.ts`: `$exploreOpen: atom<boolean>`, `$controlsHidden: atom<boolean>`, `openExplore(): void`, `closeExplore(): void`. The
+  rules of "one thing open at a time" and "hidden" are listeners here, not in components.
+- `lib/state/scene.ts`: `$steering: atom<boolean>`, set by Scene3D. It goes there because an atom outside startup's code costs 180 bytes.
+- `chips.ts`: `group: 'section' | 'pod' | 'break' | 'heal'` in place of `acts`.
+- `recipes.ts`: `plate` and `plateButton(kind?: 'main' | 'heal')` in place of `commandChip`.
+- Slots in the terminal's island, empty in React: `[data-slot="helm"]` in the middle and `[data-slot="view"]` on the right. Scene3D draws the
+  helm's button and keys, pause, and sound into them with `createPortal`. `Boost` stays in `[data-helm]`.
+
+**Steps:** each one starts with its failing tests and ends with a commit.
+
+- [x] **Step 0: first commit:** STATUS and this plan (#357 merged), the issue, the picture.
+- [x] **Step 1: which pods, and the state** (`health.test.ts`, `controls.test.ts`). All healthy: none failing, all on Ready nodes breakable.
+      Some failing: both lists hold some. All failing: none breakable. `ContainerCreating` and `Terminating` are in neither, a past node's
+      pods in neither, and clones count. `openExplore()` sets `$terminalOpen` to false; `$terminalOpen` true closes the sections and shows
+      the buttons; a first failing pod closes the sections.
+- [x] **Step 2: the desk's row** (`Terminal.test.tsx`, `ExploreBar.test.tsx`, `HideButtons.test.tsx`). `Explore` has `aria-expanded`; opening
+      it moves the focus to the marked section or the first, and `<` or Esc gives it back. A click on the prompt or its first letter opens
+      the terminal, focus alone doesn't. `Hide buttons` moves the focus to `Show buttons` and back, and the terminal returns as it was.
+      The empty space between groups lets clicks through to the sea.
+- [x] **Step 3: the scene's buttons in the row** (`HelmButtons.test.tsx`, `SoundButton.test.tsx`). Pause is an icon named `Pause motion` or
+      `Resume motion`. At the helm the left and middle groups give way to `W A S D steer`, `E dock`, and `Leave the helm`; a coarse pointer
+      gets `Hold the water to steer` in place of the keys. On the 2D map both slots are empty. The labels keep off the three groups, not
+      the whole row (`LABEL_COVERS`), and the home view is worked out from the row's real height.
+- [x] **Step 4: phones.** The scene to the bottom of the screen, the home view fitted above the plate, `Boost` above it, and the sections as a
+      line to swipe that keeps the marked one in view. At 320, 390, and 844x390.
+- [x] **Step 5: what shows only when it helps:** the color key, `Show details`, the lamp kept clear of every island's name (one more box for
+      `labels.ts` to avoid, never a rule by name), and the dark tag for `you`.
+- [x] **Step 6: the header and the hover** (the line shows on hover, not on a touch, and doesn't slide with reduced motion).
+      Tests: `panel.test.ts`, `crumbs.test.ts`, `health-pill.test.ts`, and `top-bar.spec.ts`. The about view has the version, and
+      its tagline still. The pill is hidden while all is healthy, on `/` only. e2e: the gaps between the buttons are equal to 1px, a press
+      takes 44px, the role isn't cut at 390, and the longest crumbs with a pod failing overlap nothing at 900.
+- [x] **Step 7: e2e** (`controls.spec.ts`): the groups' share of the width at 1280 and 1920 (50% at most), one line and no overlap at 900, 1024, and
+      2560, `Explore` open at 900, break until nothing is left and heal, hide and show, the keyboard through all of it, no JavaScript, the 2D map, and axe in
+      every state. Older tests change only where a button moved; the PR lists them (about 14 files press a chip or a card's button).
+- [x] **Step 8:** SPEC (the header in §4 too), the ADRs, `CLAUDE.md`, budgets, `pnpm check`, side by side with the pictures at 1280 and 390, the review, the PR.
+
+**What could bite:**
+
+1. Taking the helm, or breaking a pod, with the sections open: the way back is in sight. Test: Steps 1 and 3.
+2. The window crosses 900px with the terminal or the sections open, or with the buttons hidden: a phone has no `Show buttons`, so nothing
+   may stay hidden there. Test: Step 7.
+3. The 3D scene goes (lost context) at the helm: the slots empty and `$steering` ends, so the prompt is back. Test: Step 3.
+4. The data file fails to load with the buttons hidden or on a phone: the error and `Retry` show. Test: Step 2.
+5. A larger default text size or 200% zoom: the groups go on two lines, not over each other. The header too. Test: Step 7.
+
+**Budgets:** startup and `/` have 62 bytes left, so this goes over. Asked for: up to 112,500 for both, and the island's limit by the same
+amount. The scene stays under 192,500. If it needs more, stop and ask.
+
+**As built:** startup 112,493 and `/` 112,495, the island's limit 42,472, and the scene 192,499. Two things differ from the pictures: the open
+terminal grows for a table, whose words broke at 48vw, and a live island has one more spot for its name, clear of the lamp at 320.
+
+**The harbor holds still (2026-12-26):** the scene framed itself over the open terminal, so opening it slid the harbor up 95px at
+1280x720. The terminal covers only the left half now, so only the row of buttons counts, and the terminal lies over the water.
+
+### Task 12c: Suggestions in the terminal (#361)
+
+Decided on 2026-12-26, to build right after Task 12b and before 12a. The issue has the scope and the criteria. #359 moved the
+sections behind `Explore`, which left the terminal with two suggestions and nothing while you type. Picked: next steps while the
+prompt is empty, and a list of matches while you type, both inside the terminal's box. One PR,
+`feat(terminal): suggest commands and next steps`, on `feat/stage-8-terminal-suggestions`.
+
+**Design:**
+
+| Prompt          | The box shows                                                                         |
+| --------------- | ------------------------------------------------------------------------------------- |
+| Empty           | The result, and `Next` with up to three buttons that fit it, in the place of `Or try` |
+| A command       | Up to five matches, one per row, with a plain name beside each                        |
+| A name in it    | Matches in columns, featured projects first: for `k scale`, only what can scale       |
+| Too many to fit | As many as fit, and `9 of 12, keep typing to narrow it down` on the last line         |
+
+- **One word at a time:** picking a word fills it in and suggests the next. It never runs a half-finished command.
+- **Matching:** anywhere in a name or in the plain name. `oct` finds `deploy/oct-data-api`, and `skills` finds `kubectl top skills`.
+- **Keys:** nothing is picked until an arrow is pressed, so Enter runs what was typed. Esc closes the list. Up and Down go through the
+  history while the prompt is empty. Tab completes as it does now.
+- **The box** keeps its size and doesn't scroll, and the harbor doesn't move.
+
+**How:** `completions` in `lib/commands/run.ts` already knows the names each command takes. New: matching inside a name, the order,
+and the next steps, all pure and in `lib/commands/`. Startup has 12 bytes left, so the list is its own chunk, loaded when the prompt
+is first used. If it still needs a bigger budget, stop and ask.
+
+- [ ] **Step 1: failing unit tests, then the code,** for the matches (a prefix first, then inside a name, featured first), the plain
+      names, and the next steps for each kind of result.
+- [ ] **Step 2: failing component tests, then the list,** with its keys, its count, and what a screen reader hears.
+- [ ] **Step 3: `Next`** in the place of `Or try`.
+- [ ] **Step 4: e2e** at 900, 1280, and 1920: scale a deployment by keyboard, by mouse, and by touch, with axe on the open list.
+- [ ] **Step 5: budgets, SPEC "Terminal behavior", and the pictures.**
 
 ### Task 12a: The booth in the phone's view of personal (#354)
 

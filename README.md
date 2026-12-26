@@ -8,7 +8,7 @@ DevOps, cloud, and full stack. My jobs and schools are the nodes, and my project
 
 **Live:** https://sohanpatil.dev/
 
-![The cluster as a harbor at dusk: a lighthouse island for the control plane, islands for the nodes with their project pods as containers, my ship, and the prompt with command buttons below](docs/assets/screenshot-dashboard.png)
+![The cluster as a harbor at dusk: a lighthouse island for the control plane, islands for the nodes with their project pods as containers, my ship, and three small groups of buttons below, with the prompt on the left](docs/assets/screenshot-dashboard.png)
 
 ## Features
 
