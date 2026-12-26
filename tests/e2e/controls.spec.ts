@@ -225,6 +225,34 @@ test.describe('the buttons over the harbor @dashboard', () => {
       await expectNoHorizontalOverflow(page);
     });
 
+    for (const [from, to] of [
+      [
+        [1180, 820],
+        [820, 1180],
+      ],
+      [
+        [820, 1180],
+        [1180, 820],
+      ],
+    ] as const)
+      test(`has either my role or the crumbs when a tablet turns from ${from.join('x')}`, async ({
+        page,
+      }) => {
+        await open(page, ...from);
+        await (await chip(page, 'About')).press('Enter');
+        const node = page.locator('[data-object="node:northeastern"]:visible').first();
+        await node.press('Enter');
+        const role = page.locator('[data-top-role]');
+        const crumbs = page.locator('[data-crumbs]');
+        const check = async (desk: boolean) => {
+          await expect(crumbs).toBeVisible({ visible: desk });
+          await expect(role).toBeVisible({ visible: !desk });
+        };
+        await check(from[0] > 900);
+        await page.setViewportSize({ width: to[0], height: to[1] });
+        await check(to[0] > 900);
+      });
+
     test('keeps the longest crumbs clear of the health pill and the buttons at 900', async ({ page }) => {
       await open(page, 900, 700);
       await (await chip(page, 'Break something')).click();

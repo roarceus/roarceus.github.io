@@ -1145,6 +1145,17 @@ test.describe('3D scene loader @dashboard', () => {
     });
   }
 
+  test('names the island behind the lighthouse on the smallest phone, off the lamp (#359)', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const stage = await drawn(page, { width: 320, height: 568 });
+    await arrived(page);
+    for (const key of ['control-plane', 'northeastern'])
+      await expect(stage.locator(`[data-label="node:${key}"]`)).toBeVisible();
+    await expect(stage.locator('[data-label="you"]')).toBeVisible();
+  });
+
   test('keeps the sea moving at rest, until Pause motion or reduced motion stops it (#307)', async ({
     page,
   }) => {

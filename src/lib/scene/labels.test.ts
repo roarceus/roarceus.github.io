@@ -160,10 +160,9 @@ describe('labelSpots', () => {
       // Two names side by side on a narrow phone: the second one moves over, not onto its pods (#306).
       [16, 1.2, 4.4],
       [10, 1.2, 0],
+      // On the smallest phones the lighthouse's lamp is in the way of that, and the screen's edge of the last (#359).
+      [10, 1.2, -2.2],
       [10, 1.2, -4.4],
-      // At 320 the lighthouse's lamp is in the way of the rest: to either side, seen from the lighthouse (#359).
-      [10, 1.2, 16.4],
-      [10, 1.2, -7.6],
     ]);
   });
 
