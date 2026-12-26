@@ -600,6 +600,8 @@ export function DetailPanel({ initial, base }: Props) {
   const key = result ? `run-${String(result.id)}` : contact ? 'contact' : selected.run;
   // Closed in the server's HTML, and until hydration.
   const windowOpen = hydrated && open;
+  /** The closed details have something in them other than the about view, which `Explore` has. */
+  const back = hydrated && target !== undefined && target.kind !== 'home';
   // The desk's card hides or shows around the focused control: focus goes to the other button of the pair.
   // Browsers drop the focus of what hid or left before this runs, and React sends no blur while it commits,
   // so `focusedRef` still holds it.
@@ -617,9 +619,10 @@ export function DetailPanel({ initial, base }: Props) {
       focusedRef.current = null;
       return;
     }
-    if (!windowOpen) showRef.current?.focus();
+    // With nothing to go back to there's no `Show details` (#359): my name takes it, as it does on phones.
+    if (!windowOpen) (showRef.current ?? document.getElementById('cluster-heading'))?.focus();
     else if (from === showRef.current) hideRef.current?.focus();
-  }, [desk, windowOpen]);
+  }, [desk, windowOpen, back]);
   const pager = usePager(boxRef, contentRef, windowOpen, key);
   useWindowFocus(panelRef, { phone: hydrated && !desk, open: windowOpen, runId: lastRun?.id });
   const paging = pager.pages > 1 && (
@@ -757,7 +760,7 @@ export function DetailPanel({ initial, base }: Props) {
 
   return (
     <>
-      {hydrated && desk && (
+      {back && desk && (
         <button
           ref={showRef}
           type="button"

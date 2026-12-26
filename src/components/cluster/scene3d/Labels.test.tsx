@@ -22,6 +22,8 @@ const HOME: Record<string, { x: number; y: number }> = {
   'pod:later': { x: 300, y: 200 },
 };
 
+const YOU: LabelItem = { key: 'you', text: 'you', tone: 'you', rank: 4, phase: undefined };
+
 const frame = (
   extra: Partial<LabelFrame> = {},
   at: Record<string, { x: number; y: number }> = HOME,
@@ -70,6 +72,12 @@ afterEach(() => {
 });
 
 describe('Labels', () => {
+  it("draws the visitor's name on a dark tag like the others (#359)", () => {
+    render(<Labels items={[YOU]} ref={createRef<LabelsHandle>()} />);
+    const tag = document.querySelector('[class*="text-accent-soft"]');
+    expect(tag?.className.split(' ')).toEqual(expect.arrayContaining(['bg-bg/85', 'border-accent-soft']));
+  });
+
   it('renders every label hidden from assistive tech, and hidden until a frame places it', () => {
     const { view, shown } = setup();
     expect(view.container.firstElementChild?.getAttribute('aria-hidden')).toBe('true');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { labelItems, labelSpots, partsShown } from './labels';
+import { labelItems, lampBox, labelSpots, partsShown } from './labels';
 
 import type { SceneLayout } from './layout';
 
@@ -161,6 +161,10 @@ describe('labelSpots', () => {
       [16, 1.2, 4.4],
       [10, 1.2, 0],
       [10, 1.2, -4.4],
+      // At 320 the lighthouse's lamp is in the way of the rest, and outward can be to its side (#359).
+      [22, 1.2, 4.4],
+      [4, 1.2, 4.4],
+      [-2, 1.2, 4.4],
     ]);
   });
 
@@ -191,6 +195,24 @@ describe('labelSpots', () => {
       [0, 21, 0],
       [0, 15, 1],
     ]);
+  });
+});
+
+describe('lampBox (#359)', () => {
+  it("is a square around the lighthouse's lamp, as wide as it looks from here", () => {
+    expect(lampBox({ x: 100, y: 50 }, { x: 112, y: 50 })).toEqual({
+      left: 88,
+      top: 38,
+      width: 24,
+      height: 24,
+    });
+    // Seen from the other side, or with the camera tipped.
+    expect(lampBox({ x: 100, y: 50 }, { x: 97, y: 46 })).toEqual({
+      left: 95,
+      top: 45,
+      width: 10,
+      height: 10,
+    });
   });
 });
 

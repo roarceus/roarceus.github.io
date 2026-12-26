@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { commandChips } from '@/config/chips';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
@@ -79,6 +79,18 @@ describe('ExploreBar (#359)', () => {
       $panelOpen.set(false);
     });
     expect(marked.getAttribute('aria-current')).toBeNull();
+  });
+
+  it('keeps the marked section in sight, since a phone swipes the line', async () => {
+    show();
+    await actAsync(openExplore);
+    const seen = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined);
+    await actAsync(() => {
+      $panel.set({ target: { kind: 'updates' }, id: 2 });
+      $panelOpen.set(true);
+    });
+    expect(seen.mock.contexts).toEqual([screen.getByRole('link', { name: 'Updates' })]);
+    seen.mockRestore();
   });
 
   it('gives the focus back to Explore when the sections close', async () => {

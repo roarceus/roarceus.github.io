@@ -41,6 +41,6 @@ export const CLOSING: { input: string; lines: Line[] } = {
   input: 'kubectl cluster-info',
   lines: [
     { text: 'Kubernetes control plane is running', tone: 'ok' },
-    { text: 'Try a chip below, or double-click a pod to step inside it' },
+    { text: 'Try Explore below, or double-click a pod to step inside it' },
   ],
 };

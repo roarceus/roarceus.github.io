@@ -33,7 +33,7 @@ const ready = (page: Page) =>
 /** The terminal's own lines, folded or not. */
 const terminal = (page: Page) => page.locator('[role="log"][aria-label="Terminal output"]');
 const closing = (page: Page) =>
-  terminal(page).getByText('Try a chip below, or double-click a pod to step inside it', { exact: true });
+  terminal(page).getByText('Try Explore below, or double-click a pod to step inside it', { exact: true });
 
 /** The latest event is all there: beside Skip, never under it, and inside its card. */
 async function expectClearOfSkip(page: Page) {

@@ -89,6 +89,8 @@ export interface SceneObjects {
   ship: Ship;
   /** The soft round glow, for a request's light. */
   glow: Texture;
+  /** Where the lighthouse's lamp is, and its size (0 while it's out of the picture). */
+  lamp: Sweep['lamp'];
   /** Adds the lighthouse's light to a solid thing's shader (#332), for what loads later. */
   onLand: Sweep['onLand'];
   dispose: () => void;
@@ -257,6 +259,7 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
     },
     ship,
     glow: kit.glow,
+    lamp: sweep.lamp,
     onLand: sweep.onLand,
     barges,
     components,

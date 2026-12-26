@@ -1,6 +1,7 @@
 import { useStore } from '@nanostores/react';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
+import { startColorKey } from '@/components/cluster/color-key';
 import { startCrumbs } from '@/components/cluster/crumbs';
 import { startDeepLinks } from '@/components/cluster/deep-link';
 import { startHeaderSize } from '@/components/cluster/header-size';
@@ -167,6 +168,10 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
   }, []);
   // The header's crumbs and the phone's Leave button over the map (#305).
   useEffect(() => startCrumbs(document.body), []);
+  useEffect(() => {
+    const key = document.querySelector<HTMLElement>('ul[data-scene-overlay]');
+    return key ? startColorKey(key) : undefined;
+  }, []);
   useEffect(() => startHeaderSize(document), []);
   useEffect(() => {
     const stops = [...document.querySelectorAll('[data-cluster-map]')].map(startMapSync);

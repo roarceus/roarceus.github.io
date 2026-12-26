@@ -17,7 +17,7 @@ import { dockPlace } from '@/lib/scene/dock-place';
 import type { GroupLine } from '@/lib/scene/groups';
 import { cardInsets, freeArea } from '@/lib/scene/insets';
 import type { LabelItem } from '@/lib/scene/labels';
-import { labelItems, labelSpots, partsShown } from '@/lib/scene/labels';
+import { labelItems, labelSpots, lampBox, partsShown } from '@/lib/scene/labels';
 import { sceneLayout, withClones, type SceneLayout, type Vec3 } from '@/lib/scene/layout';
 import { createClock } from '@/lib/scene/motion';
 import { objectCommand, sceneObjects, type SceneObject } from '@/lib/scene/objects';
@@ -123,6 +123,8 @@ const SLIDE_MS = 300;
 const FLOAT = 1.6;
 /** The ship's label is this far over the water, clear of its mast. */
 const OVER_SHIP = 7.4;
+/** How far the lighthouse's lamp room reaches from its middle. */
+const LAMP_ROOM = 2;
 /** How high over a pier `Dock` stands, and the room it keeps to the sides and to the cards, in pixels. */
 const OVER_PIER = 1.6;
 const DOCK_ROOM = 12;
@@ -190,7 +192,8 @@ const CARDS = '[data-details], [data-dock], [data-scene-header]';
  * it sent the apiserver's name down the tower (#309). Of the row at the bottom only its groups, with open water
  * between them (#359).
  */
-const LABEL_COVERS = '[data-details], [data-group], [data-scene-header] > *';
+const LABEL_COVERS =
+  '[data-details], [data-group], [data-scene-header] > *, [data-scene-overlay][data-on], [data-show-details]';
 /** Where the game's clones sit, kept across rebuilds (a turned phone) so none moves. */
 let clonePlaces: ClonePlaces = new Map();
 
@@ -382,10 +385,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       /** Inside a pod, where the room's labels go. */
       let roomSpots: Map<string, Vec3[]> | undefined;
       const point = new Vector3();
+      const beside = new Vector3();
       /** The island whose dock is in reach. */
       let moored: string | undefined;
       const top = new Vector3();
-      const chrome = canvas.closest('section')?.querySelectorAll('[data-scene-overlay]') ?? [];
+      const chrome = canvas.closest('section')?.querySelectorAll('[data-scene-overlay]:not(ul)') ?? [];
       /** The selected pod's label follows it as it rises, and as a crane carries it. */
       const anchorsOf = (
         key: string,
@@ -455,10 +459,14 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         const handle = labelsRef.current;
         if (!handle) return;
         const box = canvas.getBoundingClientRect();
+        const onScreen = (at: Vector3) => {
+          at.project(camera);
+          return { x: ((at.x + 1) / 2) * box.width, y: ((1 - at.y) / 2) * box.height };
+        };
         const overlays = [
           ...(canvas.parentElement?.querySelectorAll(OVERLAYS) ?? []),
           ...chrome,
-          ...document.querySelectorAll(`[data-show-details], ${LABEL_COVERS}`),
+          ...document.querySelectorAll(LABEL_COVERS),
         ];
         const reserved = overlays
           .map((element) => element.getBoundingClientRect())
@@ -471,16 +479,22 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             height: rect.height,
           }));
         const { selected, focused, lifting } = link.state();
+        const { x: lampX, y: lampY, z: lampZ, w: lampSize } = objects.lamp;
+        // A name you picked may cover it: up close the lighthouse fills the picture.
+        if (lampSize > 0 && selected === undefined) {
+          const middle = onScreen(point.set(lampX, lampY, lampZ));
+          beside.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(LAMP_ROOM * lampSize);
+          reserved.push(lampBox(middle, onScreen(point.set(lampX, lampY, lampZ).add(beside))));
+        }
         handle.update({
           width: box.width - insets.right,
           // On the desk there's room between the groups at the bottom.
           height: box.height - (phone ? insets.bottom : 0),
           project: (key) =>
             anchorsOf(key, selected, lifting)?.map((anchor) => {
-              point.set(...anchor).project(camera);
+              const at = onScreen(point.set(...anchor));
               return {
-                x: ((point.x + 1) / 2) * box.width,
-                y: ((1 - point.y) / 2) * box.height,
+                ...at,
                 // Past the far plane or behind the camera.
                 front: point.z < 1,
               };

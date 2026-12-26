@@ -1221,11 +1221,11 @@ Decided on 2026-12-25, before Task 12a: the harbor is calm, the controls under i
       `Resume motion`. At the helm the left and middle groups give way to `W A S D steer`, `E dock`, and `Leave the helm`; a coarse pointer
       gets `Hold the water to steer` in place of the keys. On the 2D map both slots are empty. The labels keep off the three groups, not
       the whole row (`LABEL_COVERS`), and the home view is worked out from the row's real height.
-- [ ] **Step 4: phones.** The scene to the bottom of the screen, the home view fitted above the plate, `Boost` above it, and the sections as a
+- [x] **Step 4: phones.** The scene to the bottom of the screen, the home view fitted above the plate, `Boost` above it, and the sections as a
       line to swipe that keeps the marked one in view. At 320, 390, and 844x390.
-- [ ] **Step 5: what shows only when it helps:** the color key, `Show details`, the lamp kept clear of every island's name (one more box for
+- [x] **Step 5: what shows only when it helps:** the color key, `Show details`, the lamp kept clear of every island's name (one more box for
       `labels.ts` to avoid, never a rule by name), and the dark tag for `you`.
-- [ ] **Step 6: the header and the hover** (the line shows on hover, not on a touch, and doesn't slide with reduced motion).
+- [x] **Step 6: the header and the hover** (the line shows on hover, not on a touch, and doesn't slide with reduced motion).
       Tests: `panel.test.ts`, `crumbs.test.ts`, `health-pill.test.ts`, and `top-bar.spec.ts`. The about view has the version, and
       its tagline still. The pill is hidden while all is healthy, on `/` only. e2e: the gaps between the buttons are equal to 1px, a press
       takes 44px, the role isn't cut at 390, and the longest crumbs with a pod failing overlap nothing at 900.

@@ -66,6 +66,13 @@ export function ExploreBar({ base, chips, hidden = false }: Props) {
     (list?.querySelector<HTMLElement>('[aria-current]') ?? list?.querySelector<HTMLElement>('a'))?.focus();
   }, [open]);
 
+  useLayoutEffect(() => {
+    if (shown !== undefined)
+      listRef.current
+        ?.querySelector('[aria-current]')
+        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [shown]);
+
   const link = ({ label, command, group }: CommandChip, className: string) => (
     <RunLink
       run={`kubectl ${command}`}
