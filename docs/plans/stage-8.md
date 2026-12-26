@@ -1114,7 +1114,7 @@ icon with an orange outline. Added on the same day: an `About` link and smooth s
 - [x] **Step 3: share cards and icon:** orange hexagon, the harbor in place of the hex strip. `pnpm og`.
 - [x] **Step 4:** Lighthouse on `/plain/` at 90 or more on mobile, `pnpm check`, commit, open the PR.
 
-**As built (2026-12-25, in review):**
+**As built (2026-12-25, merged as PR #356):**
 
 - The picture is 172 KB in the repository and 7 to 55 KB on the page. Lighthouse mobile on `/plain/`: 95, 96, and 99, layout shift 0.
 - The cards are JPEGs of about 100 KB: as PNGs with the harbor they were over our 200 KB. A title over 40 characters has smaller
@@ -1122,6 +1122,15 @@ icon with an orange outline. Added on the same day: an `About` link and smooth s
 - `About` is the first section link and is marked at the top of the page. A click scrolls there; a link from another page lands at
   once, since only a click's own scroll is smooth. With reduced motion nothing scrolls smoothly.
 - A link that was only just focused still gets to its section: only a click's own scroll is smooth, or Chromium drops the jump.
+
+### Bug fix before Task 12a: Dock covers Boost at the helm (#357)
+
+Found in CI on PR #356 and decided on 2026-12-25: it goes first, in its own PR (`fix/stage-8-dock-over-boost`), then Task 12a
+(#354), then Task 13 (#315). Only where `Dock` stands changes, not how it or `Boost` looks.
+
+- [ ] A failing test that puts the pier's point all over the picture, with the details open and folded.
+- [ ] `Dock` and `Read` go by where `Boost` really is.
+- [ ] The four "fits its buttons" tests repeated without retries.
 
 ### Task 12a: The booth in the phone's view of personal (#354)
 

@@ -10,15 +10,12 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 - The look to match: [`harbor-concept.html`](concepts/harbor-concept.html),
   [ADR 0014](adr/0014-the-harbor-is-the-design.md). Tasks: [`plans/stage-8.md`](plans/stage-8.md), one per session.
 - **No release until Task 14:** leave the release-please PR open. If production breaks, roll back to `v0.8.2`.
-  The look on `main` is mixed until Task 12 merges, which also redoes the favicon and share cards.
 
 ## Next steps
 
-1. Tasks 1 to 11 are merged, and so are the bay (10a, PR #342, [design](plans/stage-8-bay-design.md)), the bigger
-   islands (10d, PR #345), the booth (10e, PR #347), the animals (10b, PR #348), losing the connection
-   (10c, PR #349), and sound (10f, PR #351, [design](plans/stage-8-sound-design.md)). The flat harbor was Task 11 (PR #353).
-   Now: Task 12, the plain view's picture, the share cards, and the icon (#314, #355), in review on `feat/stage-8-harbor-picture`. Then the
-   booth in the phone's view of `personal` (Task 12a, #354), and Tasks 13 and 14.
+1. Tasks 1 to 12 are merged, 10a to 10f too (Task 12 as PR #356). Now: `Dock` covers `Boost` at the helm (#357), on
+   `fix/stage-8-dock-over-boost`. Then the booth in the phone's view of `personal` (Task 12a, #354), Task 13 (#315),
+   and Task 14 (#316).
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
    Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).
@@ -63,28 +60,26 @@ only what applies everywhere goes below.
 - **Static tests:** `site-address.test.ts` looks for the old address in every file git tracks, so `git add` first. Rerun
   `pnpm check` after ESLint's `--fix`: it can turn a regex test into `includes()`. `no-raw-html.test.ts` allowlists `set:html`
   and `new Function`. Inline scripts need hashes in `astro.config.mjs`. The contact form's output (source `form`) never swaps the form.
-- **Prettier:** it loops on a markdown list item whose inline code span breaks across two lines (each
-  `--write` changes the indent back). Keep code spans on one line.
+- **Prettier:** it loops on a markdown list item whose inline code span breaks across two lines: keep it on one.
 - **Builds:** `dist` is production, dashboard included; `@dashboard` e2e needs `PUBLIC_ENABLED_FLAGS=fixtures`
   (`tests/e2e/CLAUDE.md`). Delete any extra dist folder before `pnpm check` (Prettier scans it).
 
 ## Known issues
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
-  the 3D scene's start. Accepted on 2026-12-15 (`audits/performance.md`, #265).
+  the 3D scene's start (`audits/performance.md`, #265, accepted).
 - Tight budgets, so anything more needs a decision first: 3D scene 191,826 of 192,500, sound 6,713 of 7,500, helm 11,839 of 12,000, startup 110,565 of
   110,628, animals 11,369 of 11,965; at home up to 84,300 triangles of 85,000 and 130 calls of 140 with the whale up; from above, 97,635 of 98,000 and 165 of 175.
 - A page from before a release does without the helm until a refresh. Accepted on 2026-12-23: a self-updating page isn't worth it.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.
-- Not tested: the harbor's sound in Safari on a computer (I heard it on my phone and computer), Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`).
+- Not tested: the harbor's sound in Safari on a computer (I heard it on my phone and computer), Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`),
+  the 2D map on a phone without WebGL2, Task 12 on a real phone, and the share cards in LinkedIn and Slack (check after 0.9.0).
 - Once, in a local run with three workers, WebKit lost its WebGL context in `home.spec.ts` ("preloads the terminal data file",
   2026-12-25). Not seen again in 69 repeats or in CI, cause unknown. If it comes back, find the cause.
-- The 2D map isn't tested on a real phone without WebGL2.
 - Ubuntu's package mirror can be so slow that a browser install uses up a CI job (main's run for PR #327, two WebKit jobs): no fix yet.
   CI's `e2e (webkit)` job takes 11 to 16 minutes of its 20 (2026-12-24).
-- The dashboard's page view waits for the terminal island (`client:idle`), so a visit that leaves `/`
-  before it hydrates isn't counted (#231, accepted).
+- A visit that leaves `/` before the terminal island hydrates isn't counted as a page view (#231, accepted).
 - Dependabot has 6 open alerts, for Stage 9: cross-spawn (one critical, two high, dev only; Renovate's PR #138 may fix it), css-what (three medium).
 - On phones the ship's `you` label lies over its white bow, so parts of it have almost no contrast (seen 2026-12-22, older).
 - Pods under 24px on the 2D map at 320x568, 360x640, 844x390, and up to 1024x700 with the details open; the island's details list them too (WCAG 2.5.8 exception).
