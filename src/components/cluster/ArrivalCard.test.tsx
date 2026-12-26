@@ -35,7 +35,7 @@ beforeEach(() => {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   }));
-  localStorage.clear();
+  sessionStorage.clear();
   setRunContext({ build: SNAPSHOT.build, base: '/' });
   $snapshot.set({ status: 'ready', data: SNAPSHOT });
   $terminal.set({ entries: [], history: [], announcement: '' });
@@ -119,7 +119,7 @@ describe('the arrival card (#362)', () => {
       throw new Error('denied');
     };
     await show();
-    vi.stubGlobal('localStorage', { getItem: denied, setItem: denied, clear: vi.fn() });
+    vi.stubGlobal('sessionStorage', { getItem: denied, setItem: denied, clear: vi.fn() });
     fireEvent.click(answer('Close'));
     await pass(3000);
     expect(card()).toBeNull();

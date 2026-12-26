@@ -55,7 +55,7 @@ export const test = base.extend<{
       if (!card)
         await page.addInitScript(() => {
           try {
-            localStorage.setItem('roarceus.card.v1', '1');
+            sessionStorage.setItem('card', '1');
           } catch {
             // No storage on this page.
           }

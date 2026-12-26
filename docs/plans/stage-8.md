@@ -1277,8 +1277,9 @@ like someone else's site. So were boxes over the islands, which cluttered the ha
 - **Place:** bottom left on a desk, above the prompt; on phones above the row of buttons. Its `Close` stands over its top right corner.
 - **Small screens:** under 360px the gray hints go, so each answer is one line. On a short screen (844x390) the text and the answers stand
   side by side. Neither was in the mock, so I see a picture of both first.
-- **Once per browser:** answered or closed, it's remembered in `localStorage` (in a try/catch; without storage it shows on each visit).
-  The arrival itself still plays once per session, as now. The privacy text gets a line about it.
+- **Once per session,** as the arrival: answered or closed, it's remembered in `sessionStorage` (in a try/catch; without storage it shows on each page).
+  It was once per browser at first. Changed on 2026-12-26: whoever sees the arrival again gets the card again too.
+  The arrival itself still plays once per session, as now.
 - **It doesn't take the focus.** A polite live region says it's there, and it comes next in the tab order after the header.
 
 **The turn:** the camera stands behind the lighthouse and goes around it clockwise with the light. It starts and ends at the home view.

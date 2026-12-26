@@ -560,7 +560,7 @@ away.
 - **Never** with reduced motion, with `?run=`, without WebGL2, or on a repeat visit in the same session. Those wait for
   3D for up to 6 seconds, as before.
 
-**The arrival card (#362):** once per browser, after the arrival or where there is none, a paper card says what the site is and asks
+**The arrival card (#362):** once per session, after the arrival or where there is none, a paper card says what the site is and asks
 for the purpose of visit. `Hiring` lists the islands I worked and studied on, `Looking around` starts the turn of the light, and
 `Here for the kubectl` opens the terminal (on phones, which have none, it lists the pods). It goes with an answer, `Close`, Esc, a
 press beside it, or anything else that opens, and never shows on a `?run=` link. It doesn't take the focus. The words are in

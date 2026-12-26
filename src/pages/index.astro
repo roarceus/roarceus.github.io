@@ -36,8 +36,12 @@ const panel = panelView(terminal.snapshot, undefined);
          card starts 92px down), and a short window scrolls (WCAG 1.4.10). A phone keeps the height of its row of
          buttons from the first paint, which may come before they do: else the arrival's events jump up. -->
     <div class="grid min-h-0 flex-1 grid-cols-1 desk:grid-rows-[minmax(0,1fr)_auto] desk:has-[[data-details]:not([hidden])]:grid-rows-[minmax(20.5rem,1fr)_auto] phone:grid-rows-[minmax(0,1fr)_minmax(4.125rem,auto)]">
-      <!-- The arrival card (#362), first so that it comes next after the header. -->
-      <div data-card-slot class="contents"></div>
+      <!-- The arrival card (#362), first so that it comes next after the header. It slides in from below the page, which
+           would get a scroll bar for it: cut off at the page's edge, in the rows of this grid. -->
+      <div
+        data-card-slot
+        class="pointer-events-none col-start-1 row-span-2 row-start-1 grid grid-rows-subgrid overflow-clip"
+      ></div>
       <ClusterStage snapshot={terminal.snapshot} class="col-start-1 row-span-2 row-start-1" />
       <Arrival />
       <!-- Its button and its card are items of this grid. On phones the card is a window in the map's own cell. -->

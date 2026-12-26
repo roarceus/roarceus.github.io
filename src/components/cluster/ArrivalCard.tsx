@@ -153,9 +153,9 @@ function ArrivalCard({ data, picked, leaving, onPick, onClose }: Props) {
 
 function seeCard(): void {
   try {
-    localStorage.setItem(CARD_KEY, '1');
+    sessionStorage.setItem(CARD_KEY, '1');
   } catch {
-    // Not stored: the next visit gets it again.
+    // Not stored: the next page gets it again.
   }
 }
 

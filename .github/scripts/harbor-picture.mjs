@@ -41,7 +41,7 @@ async function shoot(browser, url, { width, height, sceneOnly }) {
   });
   // The arrival card (#362) would stand over the harbor's corner.
   await page.addInitScript(() => {
-    localStorage.setItem('roarceus.card.v1', '1');
+    sessionStorage.setItem('card', '1');
   });
   await page.goto(url);
   const gpu = await page.evaluate(() => {

@@ -24,7 +24,7 @@ const load = vi.fn(() =>
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 
 beforeEach(() => {
-  localStorage.clear();
+  sessionStorage.clear();
   history.replaceState(null, '', '/');
   $snapshot.set({ status: 'ready', data: SNAPSHOT });
   $arrival.set('off');
@@ -38,7 +38,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('the arrival card, once per browser (#362)', () => {
+describe('the arrival card, once per visit (#362)', () => {
   it('loads where there is no arrival', async () => {
     startIntro(load);
     await settle();
@@ -58,7 +58,7 @@ describe('the arrival card, once per browser (#362)', () => {
   });
 
   it('never comes back once it was answered or closed', () => {
-    localStorage.setItem(CARD_KEY, '1');
+    sessionStorage.setItem(CARD_KEY, '1');
     expect(cardSeen()).toBe(true);
     startIntro(load);
     expect(load).not.toHaveBeenCalled();
@@ -70,11 +70,11 @@ describe('the arrival card, once per browser (#362)', () => {
     expect(load).not.toHaveBeenCalled();
   });
 
-  it('shows on each visit where nothing can be stored', () => {
+  it('shows on each page where nothing can be stored', () => {
     const denied = () => {
       throw new Error('denied');
     };
-    vi.stubGlobal('localStorage', { getItem: denied, setItem: denied, clear: vi.fn() });
+    vi.stubGlobal('sessionStorage', { getItem: denied, setItem: denied, clear: vi.fn() });
     startIntro(load);
     expect(load).toHaveBeenCalledOnce();
   });

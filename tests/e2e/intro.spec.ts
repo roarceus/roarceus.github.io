@@ -24,15 +24,23 @@ const html = (page: Page) => page.locator('html');
 const skip = (page: Page) => page.getByRole('button', { name: 'Skip', exact: true });
 const log = (page: Page) => page.locator('[role="log"][aria-label="Terminal output"]');
 
+/** A test that sets its own size runs once per browser: on every device it would be the same test again. */
+const oncePerBrowser = () => {
+  test.skip(!test.info().project.name.endsWith('-1280'), 'sets its own size');
+};
+
 async function arrive(page: Page, size?: { width: number; height: number }) {
-  if (size) await page.setViewportSize(size);
+  if (size) {
+    oncePerBrowser();
+    await page.setViewportSize(size);
+  }
   await page.goto('./');
   await expectHydrated(page);
   await expect(card(page)).toBeVisible(FRAMED);
 }
 
 test.describe('the arrival card @dashboard', () => {
-  test('greets a first visit without taking the focus, and never comes back', async ({ page }) => {
+  test('greets a visit without taking the focus, and comes back in the next one', async ({ page }) => {
     await arrive(page);
     await expect(card(page).getByRole('heading', { level: 2 })).toHaveText('Welcome to my portfolio.');
     expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
@@ -53,6 +61,10 @@ test.describe('the arrival card @dashboard', () => {
       ),
     ).toBe(false);
     await expect(card(page)).toHaveCount(0);
+    // A new tab is a new visit, as it is for the arrival.
+    const next = await page.context().newPage();
+    await next.goto('./');
+    await expect(card(next)).toBeVisible(FRAMED);
   });
 
   test('answers: hiring lists the islands, and the kubectl gets its terminal', async ({ page }) => {
@@ -61,7 +73,7 @@ test.describe('the arrival card @dashboard', () => {
     await expect(card(page)).toHaveCount(0);
     await expect(log(page).getByText('kubectl get nodes', { exact: false }).last()).toBeAttached();
     await page.evaluate(() => {
-      localStorage.clear();
+      sessionStorage.clear();
     });
     await finishLoading(page);
     // Not a reload: the address has the command by now.
@@ -83,6 +95,44 @@ test.describe('the arrival card @dashboard', () => {
     await expect(log(page).getByText('mastercontrol').last()).toBeAttached();
     await expect(card(page)).toHaveCount(0);
   });
+
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+    [844, 390],
+  ] as const) {
+    test(`slides in and out without a scroll bar at ${String(width)}x${String(height)}`, async ({ page }) => {
+      oncePerBrowser();
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.setViewportSize({ width, height });
+      // The furthest the page could be scrolled in any frame so far: a scroll bar would push the whole scene aside.
+      await page.addInitScript(() => {
+        Object.assign(window, { spill: 0, sawCard: false });
+        const look = () => {
+          const { scrollHeight, clientHeight, scrollWidth, clientWidth } = document.documentElement;
+          const w = window as unknown as { spill: number; sawCard: boolean };
+          if (document.querySelector('[data-arrival-card]')) {
+            w.sawCard = true;
+            w.spill = Math.max(w.spill, scrollHeight - clientHeight, scrollWidth - clientWidth);
+          }
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      });
+      await page.goto('./');
+      await landed(page);
+      await expect(card(page)).toBeVisible(FRAMED);
+      await expect(card(page)).toHaveCSS('translate', /^(none|0px)$/);
+      await card(page).getByRole('button', { name: 'Close' }).click();
+      await expect(card(page)).toHaveCount(0);
+      expect(
+        await page.evaluate(() => {
+          const { spill, sawCard } = window as unknown as { spill: number; sawCard: boolean };
+          return { spill, sawCard };
+        }),
+      ).toEqual({ spill: 0, sawCard: true });
+    });
+  }
 
   test.describe('on the 2D map', () => {
     test.use({ webgl: false });
@@ -167,7 +217,9 @@ test.describe('the turn of the light @dashboard', () => {
     await expect(card(page)).toBeVisible(FRAMED);
     await still(page);
   }
-  const eye = (page: Page) => page.evaluate(() => window.__scene3d?.camera?.().position);
+  /** To a thousandth: the home view is worked out again on the way back, and may differ in the last digit. */
+  const eye = (page: Page) =>
+    page.evaluate(() => window.__scene3d?.camera?.().position.map((n) => Math.round(n * 1000) / 1000));
   const turning = (page: Page) => expect(html(page)).toHaveAttribute('data-turn', 'on', FRAMED);
   const home = (page: Page) => expect(html(page)).not.toHaveAttribute('data-turn', /.*/, FRAMED);
 
@@ -243,7 +295,8 @@ test.describe('the turn of the light @dashboard', () => {
     await page.keyboard.press('Escape');
     await expect(card(page)).toHaveCount(0);
     await unfold(page, 'details');
-    await page.getByRole('button', { name: 'Show me around' }).click();
+    // A key, not a click: on a small screen it's on a later page of the details.
+    await page.getByRole('button', { name: 'Show me around' }).press('Enter');
     await turning(page);
     await expect(page.locator('[data-details]')).toBeHidden();
     await page.keyboard.press('Escape');

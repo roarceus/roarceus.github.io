@@ -7,15 +7,15 @@ import { $selection } from './selection';
 import { $terminalOpen } from './terminal';
 
 /**
- * The arrival card (#362) greets a first visit once the arrival is over, and never again in this browser once it was
- * answered or closed. Its code loads only then. `$intro` in `scene.ts` says what shows of it.
+ * The arrival card (#362) greets a first visit once the arrival is over, and not again in that visit once it was
+ * answered or closed: as the arrival, it comes back in a new tab. Its code loads only then. `$intro` in `scene.ts` says what shows of it.
  */
 
-export const CARD_KEY = 'roarceus.card.v1';
+export const CARD_KEY = 'card';
 
 export function cardSeen(): boolean {
   try {
-    return localStorage.getItem(CARD_KEY) !== null;
+    return sessionStorage.getItem(CARD_KEY) !== null;
   } catch {
     return false;
   }
