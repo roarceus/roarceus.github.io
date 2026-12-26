@@ -2,7 +2,7 @@
 // Section links for the plain view (design doc §4.7). Below 1024px: a sticky row of chips under the
 // top bar that scrolls sideways inside itself (never the page). From 1024px: the sticky sidebar.
 // One nav either way, so screen readers find a single "On this page" landmark. A small script marks
-// the section in view with aria-current; without JS the links still jump.
+// the section in view with aria-current; without JS the links still work. They scroll there smoothly (global.css).
 import { focusRing, target } from '@/components/ui/recipes';
 import { plainSections } from '@/config/sections';
 ---
@@ -49,12 +49,34 @@ import { plainSections } from '@/config/sections';
     if (link.dataset.sectionLink) links.set(link.dataset.sectionLink, link);
   }
 
+  // Keeps the current chip visible in the sideways-scrolling row. Only the row moves: `scrollIntoView` would also pull the
+  // page down to the row while it's still below the introduction.
+  function showInRow(link: HTMLElement): void {
+    const row = link.closest('ul');
+    if (!row) return;
+    const [chip, box] = [link.getBoundingClientRect(), row.getBoundingClientRect()];
+    if (chip.left < box.left) row.scrollLeft -= box.left - chip.left;
+    else if (chip.right > box.right) row.scrollLeft += chip.right - box.right;
+  }
+
+  // While a clicked link scrolls the page, the mark stays on it instead of running through the sections on the way. It's let
+  // go when the scroll ends, or, in browsers that don't say so, when the visitor scrolls on. Only that scroll is smooth
+  // (global.css): a link from another page lands at once, and so does Tab on a link out of view. Chromium drops a jump
+  // that starts while the page still scrolls smoothly to the focus, so Enter right after Tab stopped short.
+  const { dataset } = document.documentElement;
+  let held = false;
+  const letGo = () => {
+    held = false;
+    delete dataset.scroll;
+  };
+  for (const event of ['scrollend', 'wheel', 'touchstart', 'pointerdown', 'keydown'])
+    document.addEventListener(event, letGo, { passive: true });
+
   function markCurrent(id: string): void {
     for (const [key, link] of links) {
       if (key === id) {
         link.setAttribute('aria-current', 'location');
-        // Keep the current chip visible in the sideways-scrolling row.
-        link.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        showInRow(link);
       } else {
         link.removeAttribute('aria-current');
       }
@@ -65,6 +87,14 @@ import { plainSections } from '@/config/sections';
     .map((id) => document.getElementById(id))
     .filter((section): section is HTMLElement => section !== null);
 
+  /** Where the band starts that says which section is current, below the sticky bar: this part of the window's height. */
+  const BAND = 0.15;
+  /** At the top of the page the picture is in the band, and no section: the first one counts then. */
+  const aboveAll = () => {
+    const [top] = sections;
+    return top && top.getBoundingClientRect().top > window.innerHeight * BAND ? top : undefined;
+  };
+
   const visible = new Set<string>();
   const observer = new IntersectionObserver(
     (entries) => {
@@ -72,16 +102,17 @@ import { plainSections } from '@/config/sections';
         if (entry.isIntersecting) visible.add(entry.target.id);
         else visible.delete(entry.target.id);
       }
-      const first = sections.find((section) => visible.has(section.id));
-      if (first) markCurrent(first.id);
+      const first = sections.find((section) => visible.has(section.id)) ?? aboveAll();
+      if (first && !held) markCurrent(first.id);
     },
-    // A band near the top of the viewport, below the sticky bar.
-    { rootMargin: '-15% 0px -70% 0px' },
+    { rootMargin: `-${String(BAND * 100)}% 0px -70% 0px` },
   );
   for (const section of sections) observer.observe(section);
 
   for (const [id, link] of links) {
     link.addEventListener('click', () => {
+      held = true;
+      dataset.scroll = 'smooth';
       markCurrent(id);
     });
   }

@@ -1,12 +1,24 @@
-# Share cards and search metadata
+# Share cards, the harbor picture, and search metadata
 
 ## What it is
 
 Each page's share card is the 1200x630 picture LinkedIn, Slack, X and others show when someone shares a
-link to it. Project and update pages use their own card (`public/og/projects/<slug>.png`,
-`public/og/updates/<slug>.png`); every other page uses `public/og/home.png`. The page passes its card's
+link to it. Project and update pages use their own card (`public/og/projects/<slug>.jpg`,
+`public/og/updates/<slug>.jpg`); every other page uses `public/og/home.jpg`. The page passes its card's
 path (from `ogCardPath` in `src/lib/seo/og.ts`) to `src/components/layout/SeoHead.astro`. The template is
 `src/pages/fixtures/og/[...card].astro`, built only with the `fixtures` flag.
+The cards show the harbor picture (`src/assets/harbor.webp`), as the plain view does. They're JPEGs, since a PNG of it is over
+twice our limit of 200 KB.
+
+## Making the harbor picture again
+
+Do this after the scene's look changed. It needs a GPU.
+
+1. Run `pnpm harbor` (`.github/scripts/harbor-picture.mjs`). It opens the fixtures build with motion off, and saves the scene
+   alone as `src/assets/harbor.webp` (2400x900) and the page as `docs/assets/screenshot-dashboard.png` for the README. With
+   a fixtures build already in `dist`, `pnpm harbor --from dist` saves the minute it takes to build.
+2. It keeps a file that nobody could tell from the new one, and says so. Look at the ones it wrote.
+3. If `harbor.webp` is new, run `pnpm og` too: the cards' test fails until you do.
 
 ## Regenerating the cards
 
@@ -16,7 +28,7 @@ Do this after adding or editing a project, an update, or the profile, or after c
    `src/lib/seo/og.ts` so every card counts as stale.
 2. Run `pnpm og` (`.github/scripts/og-cards.mjs`). It builds the template into `dist-og`, screenshots
    each card, writes `public/og/` and `public/og/manifest.json`, and deletes `dist-og`. Drafts get no card.
-3. Look at the changed PNGs before committing. `tests/static/og-cards.test.ts` fails, naming `pnpm og`,
+3. Look at the changed cards before committing. `tests/static/og-cards.test.ts` fails, naming `pnpm og`,
    when a card is missing or stale.
 4. After the release, check a page with a link debugger (for example LinkedIn's Post Inspector).
    Sites cache previews, so an old image can stick around for a few days.

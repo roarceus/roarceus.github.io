@@ -77,7 +77,8 @@ frontend-design and ui-ux-pro-max for Tasks 2, 3, 10, and 12.
 | 10f  | #350  | `feat(cluster): let visitors turn on the harbor's sound`                | 10c   |
 | 11   | #313  | `feat(cluster): draw the flat map as the harbor`                        | 8     |
 | 12   | #314  | `feat(plain): put the harbor picture on the plain view and share cards` | 9, 10 |
-| 13   | #315  | `fix(a11y): ...` and others, one PR per audit's findings                | 12    |
+| 12a  | #354  | `feat(cluster): show the booth in the phone's view of personal`         | 11    |
+| 13   | #315  | `fix(a11y): ...` and others, one PR per audit's findings                | 12a   |
 | 14   | #316  | `docs(docs): sign off stage 8`, then the 0.9.0 release                  | 13    |
 
 ---
@@ -1084,7 +1085,7 @@ tests.
       with room around them (WCAG 2.5.8).
 - [x] **Step 4:** e2e on CI's GPU-less browsers (they see this map), `pnpm check`, commit, open the PR.
 
-**As built (2026-12-25):**
+**As built (merged 2026-12-25, PR #353):**
 
 - `flat-plan.ts` and the layout's `Plan` are gone: `layout.ts` is the 3D scene's alone, and `flat.ts` has the map's spots. More nodes
   than places go in rows of two below, and the view grows, in place of the rings and the search for room for barges.
@@ -1101,13 +1102,31 @@ tests.
 `src/components/plain/HarborPicture.astro`; modify `src/pages/plain/index.astro`, the share card template, `public/og/`,
 `public/favicon.svg`, `SiteMark.astro`, the README picture, SPEC §3 (the `assets` folder) and §5.
 
-- [ ] **Step 1: the script** opens the fixtures build on a GPU, hides the cards and names, and saves the harbor at
+**Design (approved 2026-12-25, from mocks over the real pages):** the picture framed and as wide as the page's column (edge to edge on
+phones); cards with the harbor behind all of it, in place of a strip, with narrower text so that nothing runs into the island; the
+icon with an orange outline. Added on the same day: an `About` link and smooth scrolling on the plain view (#355).
+
+- [x] **Step 1: the script** opens the fixtures build on a GPU, hides the cards and names, and saves the harbor at
       2400x900. The file is committed. Running it again gives the same picture.
-- [ ] **Step 2: the plain view** shows it on top through `astro:assets` with width and height, sizes for 320 to 2560,
+- [x] **Step 2: the plain view** shows it on top through `astro:assets` with width and height, sizes for 320 to 2560,
       at most 60 KB on a phone and 160 KB on a desk, `alt="The cluster drawn as a harbor at dusk"`, and not in print.
       Failing e2e first: the picture has a size before it loads, `/plain/` still runs no scene code.
-- [ ] **Step 3: share cards and icon:** orange hexagon, the harbor in place of the hex strip. `pnpm og`.
-- [ ] **Step 4:** Lighthouse on `/plain/` at 90 or more on mobile, `pnpm check`, commit, open the PR.
+- [x] **Step 3: share cards and icon:** orange hexagon, the harbor in place of the hex strip. `pnpm og`.
+- [x] **Step 4:** Lighthouse on `/plain/` at 90 or more on mobile, `pnpm check`, commit, open the PR.
+
+**As built (2026-12-25, in review):**
+
+- The picture is 172 KB in the repository and 7 to 55 KB on the page. Lighthouse mobile on `/plain/`: 95, 96, and 99, layout shift 0.
+- The cards are JPEGs of about 100 KB: as PNGs with the harbor they were over our 200 KB. A title over 40 characters has smaller
+  type, so none is cut and the text keeps 24px from my name and the address.
+- `About` is the first section link and is marked at the top of the page. A click scrolls there; a link from another page lands at
+  once, since only a click's own scroll is smooth. With reduced motion nothing scrolls smoothly.
+- A link that was only just focused still gets to its section: only a click's own scroll is smooth, or Chromium drops the jump.
+
+### Task 12a: The booth in the phone's view of personal (#354)
+
+Decided on 2026-12-25, after Task 11: on upright phones the view of `personal` moves so that the booth is in it. The issue
+has the scope and the criteria. The new view gets shown to me before it's built. It goes before Task 13, so that the audits cover the new view.
 
 ### Task 13: Checks on the finished site (#315)
 

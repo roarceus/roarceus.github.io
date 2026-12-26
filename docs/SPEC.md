@@ -88,6 +88,7 @@ Production-grade layout. New top-level folders or changes to this structure need
 │   └── github/rulesets/        # exported ruleset JSON
 ├── public/                     # resume.pdf, favicon, og/ share cards (served as-is)
 ├── src/
+│   ├── assets/                 # pictures the build resizes: harbor.webp, made by `pnpm harbor`
 │   ├── components/
 │   │   ├── ui/                 # buttons, chips, panels, tables; shared class recipes in recipes.ts
 │   │   ├── layout/             # header on /, top bar and footer elsewhere, SEO head tags
@@ -146,7 +147,7 @@ Production-grade layout. New top-level folders or changes to this structure need
 | Route | Purpose |
 |---|---|
 | `/` | Cluster dashboard (default). Pre-rendered 2D map, name, and links; islands hydrate on top |
-| `/plain/` | Full plain portfolio: one scrollable, print-friendly page with all sections |
+| `/plain/` | Full plain portfolio: one scrollable, print-friendly page with all sections, the harbor picture on top, and links to each section, `About` first, that scroll there smoothly |
 | `/projects/<slug>/` | Static project detail page (shareable, SEO) |
 | `/updates/` | Updates list; `/updates/<slug>/` per entry; `/rss.xml` feed |
 | `/resume.pdf` | Resume download (a file I supply in `public/`) |
@@ -234,7 +235,7 @@ Dark only, always dusk: deep sea blue-greens with one warm accent.
 
 **The UI is the tool, the cluster is the game** ([ADR 0002](adr/0002-design-direction-tool-and-game.md)).
 The chrome (top bar, panel, terminal, plain view, forms, content pages) has no glow and no gradients,
-except the shade behind the floating header (ADR 0014, from Task 3). Flair lives only in the scene (`src/components/cluster/`): motion, 3D, packets,
+except the shade behind the floating header (ADR 0014, from Task 3) and the one behind a share card's text. Flair lives only in the scene (`src/components/cluster/`): motion, 3D, packets,
 and game mechanics, using the `--scene-*` tokens, and a test keeps those out of everything else.
 
 **Palette** (the concept's `:root`; our token names; every text and control pair passes AA):
@@ -291,6 +292,11 @@ at once. The 3D scene's Pause motion button does the same until the page reloads
 `kubectl` descriptively, but never use the official Kubernetes logo (the helm wheel) or a close copy as the
 site's logo, favicon, or branding. Our mark is an original hexagon. Same for cloud provider logos: only in
 a skills/tech context, never as branding.
+
+**The harbor in pictures** (Stage 8, Task 12): one still picture of the scene, `src/assets/harbor.webp`, stands on top of the plain view
+(all of it in a frame as wide as the page's column, edge to edge and cropped to 16:9 under 640px) and fills the share cards, whose
+text stays left of the lighthouse island. At most 60 KB on a phone and 160 KB on a desk. `pnpm harbor` makes it again.
+Our mark is a dark hexagon with an orange outline, my initials, and a green status dot.
 
 **Accuracy matters:** terminal output must look like real `kubectl` output (aligned columns, uppercase
 headers, realistic errors). The concept's strings are the spec; where it's terse, it stays terse.
@@ -860,6 +866,8 @@ came earlier, in Stage 8 (#350).
 
 ## Changelog
 
+- **2026-12-25** (Stage 8 Task 12, #314, #355): the plain view has a picture of the harbor, an `About` link, and smooth scrolling;
+  the share cards show the harbor, and the mark is orange. Changed sections 3, 4, and 5.
 - **2026-12-25** (Stage 8 Task 10f, #350): visitors can turn on the harbor's sound, which came forward from Stage 11. Changed
   sections 4, 5, 7, and 11.
 - **2026-12-24** (Stage 8 Task 10c, #341): the ship can leave the bay, where it loses its connection and is brought back, and the

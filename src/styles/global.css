@@ -194,6 +194,13 @@
     outline-offset: 2px;
   }
 
+  /* The plain view's section links scroll there instead of jumping (#355). JumpChips turns it on for that scroll alone. */
+  @media (prefers-reduced-motion: no-preference) {
+    html[data-scroll='smooth'] {
+      scroll-behavior: smooth;
+    }
+  }
+
   /* Transitions last 0s, not a token 0.01ms: any length makes every change on every element a transition,
      and an inherited one (a shown map's `visibility`) then reaches its links a frame late per level (#292). */
   @media (prefers-reduced-motion: reduce) {

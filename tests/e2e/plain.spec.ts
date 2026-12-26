@@ -3,6 +3,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { expectNoHorizontalOverflow, expectNoSeriousA11yViolations, expectTappable } from '../support/checks';
 import { expect, test } from '../support/fixtures';
 
+import type { Page } from '@playwright/test';
+
 const SECTIONS = [
   'Experience',
   'Projects',
@@ -276,5 +278,216 @@ test.describe('plain view, shortened', () => {
     ).toBeVisible();
     await expect(page.locator('#experience details li').first()).toBeVisible();
     await expect(page.locator('#projects details summary')).toBeHidden();
+  });
+});
+
+// Stage 8, Task 12 (#314): one still picture of the harbor on top, with no 3D.
+test.describe('plain view, harbor picture', () => {
+  const ALT = 'The cluster drawn as a harbor at dusk';
+
+  test('keeps its place before it loads, so nothing moves when it comes', async ({ page }) => {
+    const { promise: held, resolve: send } = Promise.withResolvers<undefined>();
+    await page.route(/\/assets\/harbor\./, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto('./plain/', { waitUntil: 'domcontentloaded' });
+    // Not `fonts.ready`: in WebKit that waits for the page's load, which waits for the picture.
+    await expect.poll(() => page.evaluate(() => document.fonts.status)).toBe('loaded');
+    const picture = page.getByRole('img', { name: ALT });
+    const name = page.getByRole('heading', { level: 1 });
+    const places = async () => ({ picture: await picture.boundingBox(), name: await name.boundingBox() });
+    const before = await places();
+    expect(before.picture?.height).toBeGreaterThan(100);
+    send(undefined);
+    await expect
+      .poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))
+      .toBe(true);
+    expect(await places()).toEqual(before);
+  });
+
+  test('downloads at most 60 KB on a phone and 160 KB on a desk, sharp enough for the screen', async ({
+    page,
+  }) => {
+    await page.goto('./plain/');
+    const picture = page.getByRole('img', { name: ALT });
+    await expect
+      .poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))
+      .toBe(true);
+    const { src, drawn } = await picture.evaluate((img: HTMLImageElement) => {
+      const { width, height } = img.getBoundingClientRect();
+      return { src: img.currentSrc, drawn: Math.max(width, (height * 8) / 3) * devicePixelRatio };
+    });
+    const bytes = (await (await page.request.get(src)).body()).byteLength;
+    const phone = Math.min(page.viewportSize()?.width ?? 0, page.viewportSize()?.height ?? 0) < 600;
+    expect(bytes).toBeLessThanOrEqual((phone ? 60 : 160) * 1024);
+    // The file's own width, which `naturalWidth` divides by the density in `sizes`.
+    const wide = await page.evaluate(async (url) => {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      return image.naturalWidth;
+    }, src);
+    expect(wide).toBeGreaterThanOrEqual(Math.min(2400, drawn) * 0.95);
+  });
+
+  test('runs no scene code', async ({ page }) => {
+    const scripts: string[] = [];
+    page.on('request', (request) => {
+      if (request.resourceType() === 'script') scripts.push(new URL(request.url()).pathname);
+    });
+    await page.goto('./plain/');
+    await page.waitForLoadState('networkidle');
+    expect(scripts.filter((path) => /scene|three|bay|landmarks|react-runtime/i.test(path))).toEqual([]);
+    await expect(page.locator('canvas')).toHaveCount(0);
+  });
+
+  test('stays out of print', async ({ page }) => {
+    await page.goto('./plain/');
+    const picture = page.getByAltText(ALT);
+    await expect(picture).toBeVisible();
+    await page.emulateMedia({ media: 'print' });
+    await expect(picture).toBeHidden();
+  });
+
+  for (const width of [320, 2560]) {
+    test(`fits a ${String(width)}px wide window`, async ({ page }) => {
+      test.skip(!test.info().project.name.endsWith('-1280'), 'sets its own size, so once per engine');
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('./plain/');
+      await expect(page.getByAltText(ALT)).toBeInViewport({ ratio: 1 });
+      await expectNoHorizontalOverflow(page);
+    });
+  }
+});
+
+// #355: a way back up, and links that scroll there instead of jumping.
+test.describe('plain view, section links', () => {
+  const links = (page: Page) => page.getByRole('navigation', { name: 'On this page' });
+  const about = (page: Page) => links(page).getByRole('link', { name: 'About', exact: true });
+
+  test('About comes first and brings my name back from the bottom', async ({ page }) => {
+    await page.goto('./plain/');
+    await expect(links(page).getByRole('link').first()).toHaveText('About');
+    await page.evaluate(() => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+    });
+    await expect(about(page)).not.toHaveAttribute('aria-current');
+    await about(page).click();
+    await expect(page).toHaveURL(/#about$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Sohan Patil' })).toBeInViewport({ ratio: 1 });
+    await expect(about(page)).toHaveAttribute('aria-current', 'location');
+  });
+
+  test('marks About at the top, and loading never scrolls the page', async ({ page }) => {
+    await page.goto('./plain/');
+    await expect(about(page)).toHaveAttribute('aria-current', 'location');
+    await expect(links(page).locator('[aria-current="location"]')).toHaveCount(1);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
+  // Up there the picture is where the sections' band is, so no section says it's the current one.
+  test('marks About again after a jump straight to the top', async ({ page }) => {
+    await page.goto('./plain/#contact');
+    await expect(links(page).getByRole('link', { name: 'Contact', exact: true })).toHaveAttribute(
+      'aria-current',
+      'location',
+    );
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+    });
+    await expect(about(page)).toHaveAttribute('aria-current', 'location');
+    await expect(links(page).locator('[aria-current="location"]')).toHaveCount(1);
+  });
+
+  // Smooth scrolling is for links on the page: from another page it ran through all of the plain view first.
+  test('lands on a section at once when another page links to it', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.addInitScript(() => {
+      const places = new Set<number>();
+      Object.assign(window, { places });
+      const look = () => {
+        places.add(Math.round(window.scrollY));
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    await page.goto('./updates/');
+    await page.getByRole('banner').getByRole('link', { name: 'Contact', exact: true }).click();
+    await expect(page).toHaveURL(/plain\/#contact$/);
+    await expect(page.getByRole('heading', { level: 2, name: 'Contact', exact: true })).toBeInViewport();
+    // The top, the section, and perhaps a correction once the fonts are in.
+    const places = await page.evaluate(() => (window as unknown as { places: Set<number> }).places.size);
+    expect(places).toBeLessThanOrEqual(3);
+  });
+
+  /** Clicks a link and counts the places the page passes on its way to the end of the scroll. */
+  const stopsTo = (page: Page, name: string) =>
+    page.evaluate(async (label) => {
+      const link = [...document.querySelectorAll<HTMLAnchorElement>('[data-section-link]')].find(
+        ({ textContent }) => textContent.trim() === label,
+      );
+      const seen = new Set<number>();
+      const marks = new Set<string>();
+      let last = -1;
+      let rest = 0;
+      link?.click();
+      await new Promise<void>((done) => {
+        const look = () => {
+          const at = window.scrollY;
+          seen.add(at);
+          marks.add(document.querySelector('[aria-current="location"]')?.textContent.trim() ?? '');
+          rest = at === last && at > 0 ? rest + 1 : 0;
+          last = at;
+          if (rest > 20) done();
+          else requestAnimationFrame(look);
+        };
+        look();
+      });
+      return { stops: seen.size, marks: [...marks] };
+    }, name);
+
+  test('scrolls to a section, with the mark on it all the way', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('./plain/');
+    const { stops, marks } = await stopsTo(page, 'Education');
+    expect(stops).toBeGreaterThan(3);
+    expect(marks).toEqual(['Education']);
+    await expect(page.getByRole('heading', { level: 2, name: 'Education', exact: true })).toBeInViewport();
+  });
+
+  // Chromium drops a jump that starts while the page still scrolls smoothly to the focused link (#355), so Enter soon after
+  // Tab stopped short of the section. Nothing reads the page right after the click: `scrollY` alone made the jump count, which hid the bug.
+  test('gets to the section when the link was only just focused', async ({ page }) => {
+    test.skip(!test.info().project.name.endsWith('-1280'), 'sets its own size, so once per engine');
+    // A narrow window: the links are a row under the introduction there, out of view at the top.
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('./plain/');
+    await page.waitForLoadState('networkidle');
+    const top = await page.evaluate(async () => {
+      const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+      const link = document.querySelector<HTMLAnchorElement>('[data-section-link="skills"]');
+      link?.focus();
+      await wait(150);
+      link?.click();
+      let last: number;
+      do {
+        await wait(1000);
+        last = window.scrollY;
+        await wait(200);
+      } while (window.scrollY !== last);
+      return document.querySelector('#skills')?.getBoundingClientRect().top;
+    });
+    // Under the sticky row on phones, near the top beside the sidebar.
+    expect(top).toBeGreaterThanOrEqual(0);
+    expect(top).toBeLessThan(100);
+    await expect(links(page).locator('[aria-current="location"]')).toHaveText('Skills');
+  });
+
+  test('jumps at once with reduced motion', async ({ page }) => {
+    await page.goto('./plain/');
+    const { stops } = await stopsTo(page, 'Education');
+    expect(stops).toBeLessThanOrEqual(2);
   });
 });

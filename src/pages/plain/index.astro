@@ -4,6 +4,7 @@ import CertificationsSection from '@/components/plain/CertificationsSection.astr
 import ContactSection from '@/components/plain/ContactSection.astro';
 import EducationSection from '@/components/plain/EducationSection.astro';
 import ExperienceSection from '@/components/plain/ExperienceSection.astro';
+import HarborPicture from '@/components/plain/HarborPicture.astro';
 import Intro from '@/components/plain/Intro.astro';
 import JumpChips from '@/components/plain/JumpChips.astro';
 import ProjectsSection from '@/components/plain/ProjectsSection.astro';
@@ -20,28 +21,26 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
   view="plain"
 >
   <!--
-    Mobile and tablet: intro, then the section links as a sticky chip row, then the sections, in one
+    The harbor picture, then on mobile and tablet: intro, then the section links as a sticky chip row, then the sections, in one
     column. 1024px and up: the section links become a sticky sidebar on the left (design doc §4.7).
   -->
-  <main
-    id="main"
-    class="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-10 sm:px-8 lg:grid lg:grid-cols-[12rem_minmax(0,48rem)] lg:gap-x-12"
-  >
-    <div class="lg:col-start-2">
-      <Intro />
-    </div>
-    <aside class="sticky top-0 z-sticky -mx-4 border-b border-border bg-bg px-4 sm:-mx-8 sm:px-8 lg:top-6 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mx-0 lg:self-start lg:border-0 lg:bg-transparent lg:px-0">
-      <JumpChips />
-    </aside>
-    <div class="flex flex-col gap-8 lg:col-start-2">
-      <ExperienceSection />
-      <ProjectsSection />
-      <SkillsSection />
-      <EducationSection />
-      <CertificationsSection />
-      <AwardsSection />
-      <UpdatesSection />
-      <ContactSection />
+  <main id="main">
+    <HarborPicture />
+    <div class="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-10 sm:px-8 lg:grid lg:grid-cols-[12rem_minmax(0,48rem)] lg:gap-x-12">
+      <Intro class="lg:col-start-2" />
+      <aside class="sticky top-0 z-sticky -mx-4 border-b border-border bg-bg px-4 sm:-mx-8 sm:px-8 lg:top-6 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mx-0 lg:self-start lg:border-0 lg:bg-transparent lg:px-0">
+        <JumpChips />
+      </aside>
+      <div class="flex flex-col gap-8 lg:col-start-2">
+        <ExperienceSection />
+        <ProjectsSection />
+        <SkillsSection />
+        <EducationSection />
+        <CertificationsSection />
+        <AwardsSection />
+        <UpdatesSection />
+        <ContactSection />
+      </div>
     </div>
   </main>
 </BaseLayout>

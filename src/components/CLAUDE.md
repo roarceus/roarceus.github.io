@@ -8,5 +8,8 @@
 - **Folded cards (#304):** React sends no blur while it commits, and the browser has already dropped the focus of
   what hid when a layout effect runs, so keep the focused element in a ref (`DetailPanel`). happy-dom doesn't
   drop it: check focus moves in e2e.
+- **Plain view's section links (#355):** `JumpChips` moves only its own row, never with `scrollIntoView`: on phones the row is below
+  the introduction, so that pulled the page down on load. While a click scrolls the page, the mark is `held` until `scrollend`.
+  Only a click's own scroll is smooth: else a link from another page scrolls through all of it, and Enter right after Tab stops short in Chromium.
 - **Pager:** a view opened from the terminal is a store update, so passive effects run after paint;
   anything that sets what the first paint shows (`usePager`'s measure) is a layout effect (#196).

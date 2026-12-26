@@ -63,6 +63,21 @@ test.describe('share card template @dashboard', () => {
     expect(lines.get(longestOverall.route)).toBeGreaterThan(1);
   });
 
+  // The picture is bright on the right: text stays on the dark side, clear of the lighthouse island (#314).
+  test('every card shows the harbor, and its text stays left of the lighthouse', async ({ page }) => {
+    for (const card of [longest('projects/'), longest('updates/'), longestOverall]) {
+      await page.goto(`./fixtures/og/${card.route}/`);
+      const picture = page.getByTestId('og-picture');
+      await expect
+        .poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth))
+        .toBeGreaterThan(0);
+      for (const id of ['og-title', 'og-summary']) {
+        const box = await page.getByTestId(id).boundingBox();
+        expect((box?.x ?? 0) + (box?.width ?? 1200), `${card.route} ${id}`).toBeLessThanOrEqual(630);
+      }
+    }
+  });
+
   test('every card keeps its text inside its boxes and the card', async ({ page }) => {
     for (const card of cards) {
       await page.goto(`./fixtures/og/${card.route}/`);
@@ -79,7 +94,14 @@ test.describe('share card template @dashboard', () => {
           return node.scrollHeight - node.clientHeight < slack && node.scrollWidth <= node.clientWidth;
         };
         const rect = el.getBoundingClientRect();
+        // My name, the text, and the address, from top to bottom, with room between them.
+        const [name, text, host] = [...(box('og-text')?.children ?? [])].map((part) =>
+          part.getBoundingClientRect(),
+        );
+        const room =
+          !!name && !!text && !!host && text.top - name.bottom >= 24 && host.top - text.bottom >= 24;
         return {
+          room,
           title: fits(box('og-title')),
           summary: fits(box('og-summary')),
           card: [rect.width, rect.height],
@@ -87,6 +109,7 @@ test.describe('share card template @dashboard', () => {
         };
       });
       expect(fit, card.route).toEqual({
+        room: true,
         title: true,
         summary: true,
         card: [1200, 630],
