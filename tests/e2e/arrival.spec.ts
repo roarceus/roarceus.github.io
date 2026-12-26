@@ -61,6 +61,13 @@ async function expectClearOfSkip(page: Page) {
   expect(lines).toBe(1);
 }
 
+/** The header's buttons are there, all three. */
+async function expectPlate(page: Page) {
+  for (const name of ['Plain view', 'Resume', 'Contact']) {
+    await expect(plate(page).getByRole('link', { name })).toBeVisible();
+  }
+}
+
 /** The same place, within a pixel or a unit: rounded numbers would differ where one is at a half. */
 function expectSame(at: number[], other: number[]) {
   expect(at.length).toBeGreaterThan(0);
@@ -433,8 +440,10 @@ test.describe('in the container @dashboard', () => {
     await page.setViewportSize(DESK);
     await page.goto('./', { waitUntil: 'commit' });
     await expect(html(page)).toHaveAttribute('data-locks', '1');
+    await expect(plate(page)).toBeHidden();
     await skip(page).click();
     await expect(html(page)).not.toHaveAttribute('data-arrival');
+    await expectPlate(page);
     await page.evaluate(() => {
       sessionStorage.clear();
     });
@@ -445,15 +454,14 @@ test.describe('in the container @dashboard', () => {
   });
 
   test('Skip brings the header buttons, and Plain view leaves for the plain view', async ({ page }) => {
+    await needsWebgl(page);
     await holdScene(page);
     const read = await dataRead(page);
     await visit(page);
     await read();
     await expect(plate(page)).toBeHidden();
     await skip(page).click();
-    for (const name of ['Plain view', 'Resume', 'Contact']) {
-      await expect(plate(page).getByRole('link', { name })).toBeVisible();
-    }
+    await expectPlate(page);
     await plate(page).getByRole('link', { name: 'Plain view' }).press('Enter');
     await expect(page).toHaveURL(/\/plain\/$/);
   });
@@ -472,6 +480,7 @@ test.describe('when the harbor fails to come @dashboard', () => {
     await expect(box(page)).toBeHidden();
     await expect(skip(page)).toBeHidden();
     await expect(page.locator('[data-dock]')).toBeVisible();
+    await expectPlate(page);
     await expect(closing(page)).toHaveCount(0);
   }
 
