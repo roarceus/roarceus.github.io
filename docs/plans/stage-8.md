@@ -77,7 +77,7 @@ frontend-design and ui-ux-pro-max for Tasks 2, 3, 10, and 12.
 | 10f  | #350  | `feat(cluster): let visitors turn on the harbor's sound`                | 10c   |
 | 11   | #313  | `feat(cluster): draw the flat map as the harbor`                        | 8     |
 | 12   | #314  | `feat(plain): put the harbor picture on the plain view and share cards` | 9, 10 |
-| 12b  | #359  | `feat(ui): clear the bottom of the harbor to three small groups`        | 12    |
+| 12b  | #359  | `feat(ui): make the harbor's header and controls compact`               | 12    |
 | 12a  | #354  | `feat(cluster): show the booth in the phone's view of personal`         | 12b   |
 | 13   | #315  | `fix(a11y): ...` and others, one PR per audit's findings                | 12a   |
 | 14   | #316  | `docs(docs): sign off stage 8`, then the 0.9.0 release                  | 13    |
@@ -1132,11 +1132,12 @@ Found in CI on PR #356 and merged on 2026-12-25 as PR #358, in its own PR (`fix/
 - [x] `Dock` and `Read` go by where `Boost` really is.
 - [x] The four "fits its buttons" tests repeated without retries (Chromium five times, WebKit twice).
 
-### Task 12b: Three small groups at the bottom (#359)
+### Task 12b: A compact header and three small groups at the bottom (#359)
 
 Decided on 2026-12-25, before Task 12a: the harbor is calm, the controls under it aren't. Picked from mocks over the real page:
 [`harbor-controls.jpg`](../concepts/harbor-controls.jpg). The issue has the scope and the criteria. One PR,
-`feat(ui): clear the bottom of the harbor to three small groups`, on `feat/stage-8-calm-controls`.
+`feat(ui): make the harbor's header and controls compact`, on `feat/stage-8-calm-controls`. The header joined it the same day:
+[`harbor-header.jpg`](../concepts/harbor-header.jpg).
 
 **Design:**
 
@@ -1163,8 +1164,23 @@ Decided on 2026-12-25, before Task 12a: the harbor is calm, the controls under i
 - **Before the page is ready, and without JavaScript:** `Explore` is a link to the plain view. Without JavaScript the ten links show.
 - **Copy:** `Try a chip below, or double-click a pod to step inside it` becomes `Try Explore below, or double-click a pod to step inside it`.
 
+**The header on `/`** (the other pages keep their top bar as it is):
+
+- **Left, two lines:** my name at its size now, then my role (still 14px, so it stays the largest paint) and `Open to work`. While
+  something is selected the crumbs take the second line, on the desk. The tagline goes: the about view and the plain view have it.
+- **Right, one plate:** `Plain view` with its symbol, `Resume`, and `Contact` in solid orange, joined like the groups below. It is 34px tall
+  on the desk with 12.5px text, 36px on phones, and each button still takes a press over 44px. 34px is on purpose: beside the solid
+  orange, 38px looks bigger than the groups below.
+- **Even gaps:** 16px (13px on phones) between `Plain view` and `Resume`, and the same from `Resume` to the orange. Equal padding on
+  every button looks uneven, because two paddings meet between the first two.
+- **Health** shows only while a pod fails, on the desk as now. **The version** moves to a `Version` row in the about view.
+- **Heights:** 66px at 1280 (109px now), and 104px at 390 and 110px at 320 (152px now). Phones: my name and the plate on one row, my
+  role, then `Open to work`. Under 360px `Open to work` goes beside my name and the plate goes last. The symbol shows at 320 too.
+
 **Files:**
 
+- Header: `SceneHeader.astro`, `SiteNav.astro`, `HealthPill.astro`, `crumbs.ts`, `lib/commands/panel.ts`, and the fade behind the header in
+  `ClusterStage.astro`. `Arrival.astro` hides parts of the header by `data-intro`, so it changes too.
 - Create: `src/lib/game/health.ts`, `src/lib/state/controls.ts`, `src/components/terminal/ExploreBar.tsx`,
   `src/components/terminal/HideButtons.tsx`, `tests/e2e/controls.spec.ts`, and a test beside each.
 - Modify: `chips.ts` (a `group`), `random.ts` and `delete.ts` (read `health.ts`), `Terminal.tsx`, `TerminalInput.tsx`, `recipes.ts`,
@@ -1204,19 +1220,22 @@ Decided on 2026-12-25, before Task 12a: the harbor is calm, the controls under i
       line to swipe that keeps the marked one in view. At 320, 390, and 844x390.
 - [ ] **Step 5: what shows only when it helps:** the color key, `Show details`, the lamp kept clear of every island's name (one more box for
       `labels.ts` to avoid, never a rule by name), and the dark tag for `you`.
-- [ ] **Step 6: e2e** (`controls.spec.ts`): the groups' share of the width at 1280 and 1920 (50% at most), one line and no overlap at 900, 1024, and
+- [ ] **Step 6: the header** (`panel.test.ts`, `crumbs.test.ts`, `health-pill.test.ts`, `top-bar.spec.ts`). The about view has the version, and
+      its tagline still. The pill is hidden while all is healthy, on `/` only. e2e: the gaps between the buttons are equal to 1px, a press
+      takes 44px, the role isn't cut at 390, and the longest crumbs with a pod failing overlap nothing at 900.
+- [ ] **Step 7: e2e** (`controls.spec.ts`): the groups' share of the width at 1280 and 1920 (50% at most), one line and no overlap at 900, 1024, and
       2560, `Explore` open at 900, break until nothing is left and heal, hide and show, the keyboard through all of it, no JavaScript, the 2D map, and axe in
       every state. Older tests change only where a button moved; the PR lists them (about 14 files press a chip or a card's button).
-- [ ] **Step 7:** SPEC, the ADRs, `CLAUDE.md`, budgets, `pnpm check`, side by side with the picture at 1280 and 390, the review, the PR.
+- [ ] **Step 8:** SPEC (the header in §4 too), the ADRs, `CLAUDE.md`, budgets, `pnpm check`, side by side with both pictures at 1280 and 390, the review, the PR.
 
 **What could bite:**
 
 1. Taking the helm, or breaking a pod, with the sections open: the way back is in sight. Test: Steps 1 and 3.
 2. The window crosses 900px with the terminal or the sections open, or with the buttons hidden: a phone has no `Show buttons`, so nothing
-   may stay hidden there. Test: Step 6.
+   may stay hidden there. Test: Step 7.
 3. The 3D scene goes (lost context) at the helm: the slots empty and `$steering` ends, so the prompt is back. Test: Step 3.
 4. The data file fails to load with the buttons hidden or on a phone: the error and `Retry` show. Test: Step 2.
-5. A larger default text size or 200% zoom: the groups go on two lines, not over each other. Test: Step 6.
+5. A larger default text size or 200% zoom: the groups go on two lines, not over each other. The header too. Test: Step 7.
 
 **Budgets:** startup and `/` have 62 bytes left, so this goes over. Asked for: up to 112,500 for both, and the island's limit by the same
 amount. The scene stays under 192,500. If it needs more, stop and ask.
