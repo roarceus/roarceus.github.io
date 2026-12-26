@@ -408,7 +408,7 @@ export function BoothCard() {
 
   useLayoutEffect(() => {
     const card = ref.current;
-    if (!card || view === undefined) return;
+    if (!card) return;
     // Back at the counter, focus goes to the plank it left from.
     const plank =
       view === 'hello' && beforeRef.current

@@ -363,9 +363,19 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           canvas.getBoundingClientRect(),
           of.map((card) => card.getBoundingClientRect()),
         );
-      const readInsets = () => cover(cards);
-      /** The row of buttons at the bottom (#359), which is there with every card closed. */
-      const rowInset = () => cover(cards.filter((card) => card.matches('[data-dock]'))).bottom;
+      /**
+       * Of the terminal only its prompt, in the row of buttons: the harbor holds still when it opens (#359). A phone
+       * doesn't show it.
+       */
+      const readInsets = () =>
+        cover(
+          cards.map((card) => {
+            const prompt = card.querySelector('[data-fold] + *');
+            return prompt?.clientHeight ? prompt : card;
+          }),
+        );
+      /** The row of buttons at the bottom (#359), with the open terminal. */
+      const dockInset = () => cover(cards.filter((card) => card.matches('[data-dock]'))).bottom;
       /** What the cards cover, as last measured. */
       let insets = readInsets();
       const lighthouse = layout.controlPlane.position;
@@ -441,7 +451,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             left: DOCK_ROOM,
             top: insets.top + DOCK_ROOM,
             right: width - insets.right - DOCK_ROOM,
-            bottom: height - insets.bottom - DOCK_ROOM,
+            bottom: height - Math.max(insets.bottom, dockInset()) - DOCK_ROOM,
           },
           boost && new DOMRect(boost.left - box.left, boost.top - box.top, boost.width, boost.height),
         );
@@ -870,7 +880,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       /** Reads the cards again and slides the picture to the middle of what they leave free. */
       const aim = (ms = SLIDE_MS) => {
         insets = readInsets();
-        canvas.parentElement?.style.setProperty('--dock', `${String(rowInset())}px`);
+        canvas.parentElement?.style.setProperty('--dock', `${String(dockInset())}px`);
         const { cx, cy } = freeArea(size(), insets);
         if (cx === aimed.cx && cy === aimed.cy) return;
         aimed = { cx, cy };
@@ -979,7 +989,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         aim(heading ? GLIDE_MS : SLIDE_MS);
         catchUp();
         // A phone's window that closes over a home view made for what it left: back to the whole screen.
-        if (phone && atHome && insets.right === 0 && insets.bottom <= rowInset() && !sameCards()) goHome();
+        if (phone && atHome && insets.right === 0 && insets.bottom <= dockInset() && !sameCards()) goHome();
       };
       // Esc and `cluster-info` bring the camera home, refitted if it's already there with other cards open.
       // Inside a pod the room keeps the camera (#293).

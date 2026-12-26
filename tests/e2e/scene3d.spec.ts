@@ -606,16 +606,18 @@ test.describe('3D scene loader @dashboard', () => {
     return camera;
   };
   /**
-   * The share of the scene's height the header and the bottom card leave free: a close view stands back by it, so
-   * its object fits between them (#304, #305).
+   * The share of the scene's height the header and the row of buttons leave free: a close view stands back by it, so
+   * its object fits between them (#304, #305). The open terminal over the row doesn't count (#359).
    */
   const freeShare = (page: Page) =>
     page.evaluate(() => {
       const scene = document.querySelector('[data-scene3d] canvas')?.getBoundingClientRect();
-      const dock = document.querySelector('[data-dock]')?.getBoundingClientRect();
+      const row = document
+        .querySelector('[data-group]:not([data-plate]):has([data-slot="view"])')
+        ?.getBoundingClientRect();
       const header = document.querySelector('[data-scene-header]')?.getBoundingClientRect();
       const top = Math.max(scene?.top ?? 0, header?.bottom ?? 0);
-      return scene && dock ? (dock.top - top) / scene.height : 1;
+      return scene && row ? (row.top - top) / scene.height : 1;
     });
   /** Bare ground at the scene's left edge, clear of the cards and of every object. */
   const bareGround = async (page: Page) => {
@@ -658,19 +660,22 @@ test.describe('3D scene loader @dashboard', () => {
   const homeAboveTerminal = async (page: Page) => {
     const start = (await cameraOf(page)).distance;
     await unfold(page, 'terminal');
-    // Opening a card only slides the view; going home works it out again.
+    // The terminal changes nothing about the view, and neither does going home with it open (#359).
     await page.keyboard.press('Escape');
-    await expect.poll(async () => (await cameraOf(page)).distance).toBeGreaterThan(start);
     await arrived(page);
+    expect((await cameraOf(page)).distance).toBeCloseTo(start, 3);
     return cameraOf(page);
   };
   /** The home view's distance with both cards open, as a typed command leaves them. */
   const homeBesideCards = async (page: Page) => {
     const start = (await cameraOf(page)).distance;
     await run(page, 'kubectl cluster-info');
-    await expect.poll(async () => (await cameraOf(page)).distance).toBeGreaterThan(start);
+    await expect(page.locator('[data-details]')).toBeVisible();
     await arrived(page);
-    return (await cameraOf(page)).distance;
+    // Further back only where the details leave the lighthouse island too little width (#359).
+    const { distance } = await cameraOf(page);
+    expect(distance).toBeGreaterThanOrEqual(start - 0.001);
+    return distance;
   };
   /** Checked often, for longer than two heartbeats take (one every 6.5 s), or every check could land on one. */
   const OFTEN = { intervals: [50], timeout: 15_000 };
@@ -744,13 +749,12 @@ test.describe('3D scene loader @dashboard', () => {
 
   test('still refits the home view after a click on nothing', async ({ page }) => {
     await drawn(page);
-    // The open terminal leaves too little room for the whole lighthouse island, so home is further back.
-    const home = await homeAboveTerminal(page);
+    const home = await homeBesideCards(page);
     const ground = await bareGround(page);
     await page.mouse.click(ground.x, ground.y);
-    // A portrait window has room above and below, so the lighthouse is seen from closer.
+    // Beside the details a portrait window is too narrow for the whole lighthouse island, so it's seen from further back.
     await page.setViewportSize({ width: 1024, height: 1366 });
-    await expect.poll(async () => (await cameraOf(page)).distance).toBeLessThan(home.distance - 2);
+    await expect.poll(async () => (await cameraOf(page)).distance).toBeGreaterThan(home + 2);
   });
 
   test('finishes a glide that a click on nothing interrupts', async ({ page }) => {
@@ -899,13 +903,19 @@ test.describe('3D scene loader @dashboard', () => {
         .poll(async () => (await screenOf(page, 'component:etcd-control-plane')).x)
         .toBeLessThan(before.x - 100);
       expect((await cameraOf(page)).distance, 'a slide, not a zoom').toBeCloseTo(distance, 3);
-      // A command home works the view out again: all on the lighthouse island is left of the details, above the terminal.
+      // A command home works the view out again: all on the lighthouse island is left of the details, over the buttons.
+      // The open terminal lies over the island's shore (#359), and at 1024x700 over some of its parts too.
       // The other islands are around it, some behind the camera (#343).
       await homeBesideCards(page);
       const box = await stage.boundingBox();
       const card = await details(page).boundingBox();
-      const dock = await page.locator('[data-dock]').boundingBox();
-      if (!box || !card || !dock) throw new Error('no box');
+      const terminal = await page.locator('[data-dock]').boundingBox();
+      const row = await page
+        .locator('[data-group]')
+        .filter({ has: page.getByRole('button', { name: 'Hide buttons' }) })
+        .last()
+        .boundingBox();
+      if (!box || !card || !terminal || !row) throw new Error('no box');
       const keys = await stage
         .locator('[data-cluster-map="wide"] [data-object]')
         .evaluateAll((els) =>
@@ -919,7 +929,10 @@ test.describe('3D scene loader @dashboard', () => {
         expect(x, `${String(keys[i])} in from the left`).toBeGreaterThan(box.x);
         expect(x, `${String(keys[i])} left of the details`).toBeLessThan(card.x);
         expect(y, `${String(keys[i])} under the top bar`).toBeGreaterThan(box.y);
-        expect(y, `${String(keys[i])} above the terminal`).toBeLessThan(dock.y);
+        const key = String(keys[i]);
+        expect(y, `${key} over the buttons`).toBeLessThan(row.y);
+        if (viewport.width >= 1280 && key !== 'node:control-plane')
+          expect(y, `${key} over the terminal`).toBeLessThan(terminal.y);
       }
     });
   }
@@ -960,7 +973,7 @@ test.describe('3D scene loader @dashboard', () => {
         pod: window.__scene3d?.screen?.('pod:asktrace'),
         scene: box('[data-scene3d] canvas'),
         details: box('[data-details]'),
-        dock: box('[data-dock]'),
+        dock: box('[data-group]:not([data-plate]):has([data-slot="view"])'),
         header: box('[data-scene-header]'),
       };
     });
@@ -972,7 +985,7 @@ test.describe('3D scene loader @dashboard', () => {
     expect(close.distance).toBeCloseTo(39 / ((dock.top - top) / scene.height), 1);
     expect(close.polar).toBeLessThan(home.polar - 0.05);
     expect(close.polar).toBeGreaterThan(1);
-    // In the middle of what the cards leave free: left of the details, between the header and the terminal.
+    // In the middle of what the cards leave free: left of the details, between the header and the buttons.
     expect(Math.abs(pod.x - (scene.left + there.details.left) / 2)).toBeLessThan(scene.width * 0.05);
     expect(Math.abs(pod.y - (top + dock.top) / 2)).toBeLessThan(scene.height * 0.05);
     await page.keyboard.press('Escape');
@@ -980,6 +993,27 @@ test.describe('3D scene loader @dashboard', () => {
     const back = await cameraOf(page);
     expect(back.distance).toBeCloseTo(home.distance, 3);
     expect(back.target).toEqual(home.target);
+  });
+
+  test('holds still when the terminal opens and closes (#359)', async ({ page }) => {
+    await drawn(page);
+    const spot = () => screenOf(page, 'component:etcd-control-plane');
+    const toggle = async (name: string) => {
+      await page.getByRole('button', { name, exact: true }).click();
+      await arrived(page);
+    };
+    const before = await spot();
+    const camera = await cameraOf(page);
+    await toggle('Show terminal');
+    await expect(page.getByRole('log', { name: 'Terminal output' })).toBeVisible();
+    // Reduced motion slides it at once, two frames after the terminal's box at the latest.
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done)))),
+    );
+    expect(await spot(), 'with the terminal open').toEqual(before);
+    await toggle('Hide terminal');
+    expect(await spot(), 'with it closed again').toEqual(before);
+    expect(await cameraOf(page)).toEqual(camera);
   });
 
   test('keeps the glide when the window resizes the scene', async ({ page }) => {
@@ -2439,10 +2473,31 @@ test.describe('3D scene loader @dashboard', () => {
     test.describe.configure({ timeout: LONG_MS });
     const roomOf = (page: Page) => page.evaluate(() => window.__scene3d?.room?.());
     const labels = (page: Page) => page.locator('[data-scene-labels] [data-label]:not([data-hidden])');
-    /** Where the room's view stands: 0, 6.6, 11.56, back from its target by the free height. */
+    /**
+     * How far from its target the room's view stands: 0, 6.6, 11.56, back by the free height, then by half a unit at a
+     * time until the room's corner (5.6, 0, 3.4) fits left of the details (`roomViews`).
+     */
+    const wideRoom = async (page: Page) => {
+      const [up, back] = [3.9, 12.56];
+      const whole = Math.hypot(up, back);
+      const { width, aspect } = await page.evaluate(() => {
+        const scene = document.querySelector('[data-scene3d] canvas')?.getBoundingClientRect();
+        const card = document.querySelector('[data-details]')?.getBoundingClientRect();
+        if (!scene) throw new Error('no scene');
+        return {
+          width: card?.width ? (card.left - scene.left) / scene.width : 1,
+          aspect: scene.width / scene.height,
+        };
+      });
+      let distance = whole / (await freeShare(page));
+      const nearer = (back * 4.4 - up * 2.7) / whole;
+      const half = Math.tan((21 * Math.PI) / 180) * aspect;
+      while (5.6 / ((distance - nearer) * half) > 0.95 * width) distance += 0.5;
+      return distance;
+    };
     const roomPosition = async (page: Page) => {
-      const share = await freeShare(page);
-      return [0, 2.7 + 3.9 / share, 12.56 / share - 1].map((n) => Math.round(n * 10) / 10);
+      const by = (await wideRoom(page)) / Math.hypot(3.9, 12.56);
+      return [0, 2.7 + 3.9 * by, 12.56 * by - 1].map((n) => Math.round(n * 10) / 10);
     };
     const ROOM = {
       'room:container': 'kubectl describe pod asktrace',
@@ -2503,8 +2558,6 @@ test.describe('3D scene loader @dashboard', () => {
 
     // The room's view refits to the box, one resize per page: on CI, WebKit has taken a second resize (back
     // from a tall box) without laying the page out again, so no resize reached the page (tests/e2e/CLAUDE.md).
-    /** The room's distance in a box wide enough for it (its position and target, as the test above checks). */
-    const wideRoom = async (page: Page) => Math.hypot(3.9, 12.56) / (await freeShare(page));
     /** Polls the camera's distance; a failure says which resizes and refits the page saw. */
     const roomDistance = (page: Page) => {
       const poll = expect.poll(async () => (await cameraOf(page)).distance);
@@ -2580,10 +2633,14 @@ test.describe('3D scene loader @dashboard', () => {
     test("brings the room's view back in when the box widens", async ({ page }) => {
       await drawn(page, { width: 1024, height: 1366 });
       await enterRoom(page);
-      expect((await cameraOf(page)).distance).toBeGreaterThan((await wideRoom(page)) + 2);
+      const narrow = (await cameraOf(page)).distance;
+      expect(narrow).toBeCloseTo(await wideRoom(page), 1);
       await page.setViewportSize({ width: 1280, height: 800 });
-      await expect.poll(() => freeShare(page)).toBeLessThan(0.65);
-      await roomDistance(page).near(await wideRoom(page));
+      // 0.90 of the tall box is free, and 0.83 of this one.
+      await expect.poll(() => freeShare(page)).toBeLessThan(0.87);
+      const wide = await wideRoom(page);
+      expect(wide).toBeLessThan(narrow - 2);
+      await roomDistance(page).near(wide);
     });
 
     test('steps inside on a double click on a pod, not on a control plane component', async ({ page }) => {
@@ -2620,7 +2677,7 @@ test.describe('3D scene loader @dashboard', () => {
         const home = (await cameraOf(page)).distance;
         await enterRoom(page);
         const before = await echo(page, 'kubectl cluster-info').count();
-        // The sections fold the terminal (#359), which only slides the picture.
+        // The sections fold the terminal (#359), which leaves the picture as it is.
         const wide = await wideRoom(page);
         await (await chip(page, 'About')).click();
         await expect(echo(page, 'kubectl cluster-info')).toHaveCount(before + 1);
