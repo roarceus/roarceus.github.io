@@ -1,4 +1,5 @@
 import {
+  chip,
   expectHydrated,
   expectNoHorizontalOverflow,
   expectNoSeriousA11yViolations,
@@ -162,7 +163,7 @@ test.describe('the arrival @dashboard', () => {
     await expect(events(page)).toBeHidden();
     await expect(closing(page)).toBeAttached();
     // Everything is back, and the harbor takes a click.
-    await expect(page.getByRole('button', { name: 'Show details', exact: true })).toBeVisible();
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Contact', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Show terminal', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Pause motion' })).toBeVisible();
     await expect(page.locator('[data-dock]')).toBeVisible();
@@ -306,7 +307,7 @@ test.describe('the arrival @dashboard', () => {
     await finishLoading(page);
     await page.goto('./');
     await ready(page);
-    await page.locator('[data-dock]').getByRole('link', { name: 'Certifications' }).press('Enter');
+    await (await chip(page, 'Certifications')).press('Enter');
     expectSame(await view(), flown);
   });
 

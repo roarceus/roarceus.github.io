@@ -1,6 +1,7 @@
 import { readdirSync } from 'node:fs';
 
 import {
+  chip,
   expectHydrated,
   expectNoHorizontalOverflow,
   expectNoSeriousA11yViolations,
@@ -410,14 +411,12 @@ const GAME_SIZES = [
 ];
 const HEALED = 'the controller recreated it: self-healing';
 const output = (page: Page) => page.locator('[aria-label="Terminal output"]');
-const chip = (page: Page, name: RegExp) =>
-  page.getByRole('navigation', { name: 'Commands' }).getByRole('link', { name });
 const phase = (page: Page, slug: string) =>
   page.locator(`[data-cluster-map] [data-object="pod:${slug}"]:visible`);
 
 /** Clicks Break something and returns the pod it crashed, once its map pod shows it. */
 async function breakOne(page: Page): Promise<string> {
-  await chip(page, /^Break something/).click();
+  await (await chip(page, 'Break something')).click();
   await expect(output(page)).toContainText('is in CrashLoopBackOff');
   const text = (await output(page).textContent()) ?? '';
   const slug = /chaos: (\S+) is in CrashLoopBackOff/.exec(text)?.[1] ?? '';
@@ -443,7 +442,7 @@ test.describe('accessibility of the game on home', () => {
       await page.goto('./');
       await load(page, '', false);
       let slug = await breakOne(page);
-      await chip(page, /^Self-heal/).click();
+      await (await chip(page, 'Self-heal')).click();
       await expect(output(page)).toContainText(HEALED);
       await expect(phase(page, slug)).toHaveAttribute('data-phase', 'running');
       await settle(page);
@@ -457,7 +456,7 @@ test.describe('accessibility of the game on home', () => {
       await settle(page);
       slug = await breakOne(page);
       await settle(page);
-      await chip(page, /^Self-heal/).click();
+      await (await chip(page, 'Self-heal')).click();
       await expect(output(page)).toContainText(`pod "${slug}" deleted`);
       await expect(phase(page, slug)).toHaveAttribute('data-phase', 'terminating');
       // Mid-heal: Terminating lasts its four packets, about 3.4 s; the fades end well before.

@@ -1,10 +1,10 @@
 ---
 // `/` (SPEC §4, design doc §4.6): the cluster dashboard (live from v0.5.0, ADR 0009).
 // - From 900px wide (the `desk` variant, ADR 0008): one screen, no page scroll. The scene fills the window, and
-//   the header (SceneHeader, #305) and two cards float over it (ADR 0014): the details at the right, folded
-//   until something is selected, and the terminal along the bottom.
-// - Every other screen (the `phone` variant): my name and role and the three buttons, then the map, and a row of
-//   buttons, with no page scroll. The panel is a window over the map, closed until something is tapped.
+//   the header (SceneHeader, #305), the details at the right, folded until something is selected, and three small
+//   groups of buttons along the bottom (#359) float over it (ADR 0014).
+// - Every other screen (the `phone` variant): my name and role and the three buttons, then the map with one plate of
+//   buttons over its bottom, with no page scroll. The panel is a window over the map, closed until something is tapped.
 import Arrival from '@/components/cluster/Arrival.astro';
 import ClusterStage from '@/components/cluster/ClusterStage.astro';
 import DetailPanel from '@/components/cluster/DetailPanel.astro';

@@ -273,7 +273,7 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
         )}
       </div>
       {/* No wider than its share, which it keeps while it's hidden, so the middle group stays in the middle; the open
-          terminal reaches over that. */}
+          terminal reaches over that, and grows for a table, whose words never break. */}
       <div className="min-w-24 flex-1 basis-0 phone:hidden">
         <div hidden={hidden || (steering && !open)} className="flex flex-col gap-2">
           <div
@@ -282,7 +282,7 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
             data-group
             hidden={!open}
             {...keepFocus}
-            className="pointer-events-auto flex w-[min(35rem,48vw)] flex-col gap-1.5 rounded-[0.625rem] border border-border-strong bg-(--card) px-3.25 py-2.5"
+            className="pointer-events-auto flex w-[min(35rem,48vw)] flex-col gap-1.5 rounded-[0.625rem] border border-border-strong bg-(--card) px-3.25 py-2.5 has-[[data-latest]_table]:w-max has-[[data-latest]_table]:max-w-[calc(100vw-3rem)] has-[[data-latest]_table]:min-w-[min(35rem,48vw)]"
           >
             {/* The concept's 124px box: the latest result, its echo first, and a last line for
             `-- more (i/n) -- Space for next page`. It keeps that height whatever it holds. */}
@@ -322,7 +322,11 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
               >
                 <div ref={contentRef} className="flex flex-col">
                   {entries.map((entry) => (
-                    <div key={entry.id} className={`flex flex-col ${entry === last ? '' : 'desk:hidden'}`}>
+                    <div
+                      key={entry.id}
+                      data-latest={entry === last || undefined}
+                      className={`flex flex-col ${entry === last ? '' : 'desk:hidden'}`}
+                    >
                       {/* A game sequence's final lines are a new entry with no echo (design §3). */}
                       {entry.source !== 'game' && (
                         <p className="font-mono text-sm whitespace-pre text-text-muted">{`$ ${echoOf(entry.input)}`}</p>

@@ -1,4 +1,5 @@
 import {
+  chip,
   expectHydrated,
   expectNoHorizontalOverflow,
   expectNoSeriousA11yViolations,
@@ -37,25 +38,21 @@ test.describe('game state @dashboard', () => {
     'each test sets its own viewport, so one desktop project per engine runs them',
   );
 
-  test('turns the health pill to 1 pod failing and back, at the same width', async ({ page }) => {
+  test('shows the health pill while a pod fails, and hides it after (#359)', async ({ page }) => {
     await page.goto('./');
     await expectHydrated(page);
     await expect(pill(page)).toHaveText('All pods healthy');
     await expect(pill(page)).toHaveAttribute('data-health', 'ok');
-    // A cold first load can measure the fallback font, about 10px wider (seen once locally).
-    await page.evaluate(() => document.fonts.ready.then(() => undefined));
-    const before = await pill(page).boundingBox();
+    await expect(pill(page)).toBeHidden();
 
     await setGame(page, crash('asktrace'));
     await expect(pill(page)).toHaveText('1 pod failing');
     await expect(pill(page)).toHaveAttribute('data-health', 'bad');
-    const after = await pill(page).boundingBox();
-    // The pill's width is set by its longest text, so nothing in the top bar moves.
-    expect(after?.width).toBeCloseTo(before?.width ?? 0, 0);
-    expect(after?.x).toBeCloseTo(before?.x ?? 0, 0);
+    await expect(pill(page)).toBeVisible();
     await expectNoSeriousA11yViolations(page);
 
     await setGame(page, {});
+    await expect(pill(page)).toBeHidden();
     await expect(pill(page)).toHaveText('All pods healthy');
     await expect(pill(page)).toHaveAttribute('data-health', 'ok');
   });
@@ -106,8 +103,6 @@ test.describe('game state @dashboard', () => {
 });
 
 const log = (page: Page) => page.getByRole('log', { name: 'Terminal output' });
-const selfHeal = (page: Page) =>
-  page.getByRole('navigation', { name: 'Commands' }).getByRole('link', { name: /^Self-heal/ });
 const mapPod = (page: Page, slug: string) =>
   page.locator(`[data-cluster-map] [data-object="pod:${slug}"]:visible`);
 const phaseOf = (page: Page, slug: string) =>
@@ -330,9 +325,6 @@ test.describe('delete pod in 3D @dashboard', () => {
   });
 });
 
-const breakSomething = (page: Page) =>
-  page.getByRole('navigation', { name: 'Commands' }).getByRole('link', { name: /^Break something/ });
-
 /** `__game.seed(1)` makes `chaos start` pick this pod from today's content; new pods can move it. */
 const SEEDED = 'neu-grade-calculator';
 const CHAOS = [`chaos: ${SEEDED} is in CrashLoopBackOff`, `hint: kubectl rollout restart deploy/${SEEDED}`];
@@ -364,7 +356,7 @@ test.describe('chaos start @dashboard', () => {
       await page.goto('./');
       await expectHydrated(page);
       await seed(page);
-      await breakSomething(page).click();
+      await (await chip(page, 'Break something')).click();
       // A game command opens both cards, from a chip too: its lines show nowhere else.
 
       await expect(log(page).getByText(CHAOS[1] ?? '', { exact: true })).toBeVisible();
@@ -394,7 +386,7 @@ test.describe('chaos start @dashboard', () => {
     await page.goto('./');
     await expectHydrated(page);
     await seed(page);
-    await breakSomething(page).click();
+    await (await chip(page, 'Break something')).click();
     const details = page.getByRole('region', { name: 'Details' });
     await expect(details.getByText(CHAOS[0] ?? '', { exact: true })).toBeVisible();
     await expect(details.getByText(CHAOS[1] ?? '', { exact: true })).toBeVisible();
@@ -457,7 +449,7 @@ test.describe('Self-heal @dashboard', () => {
       await page.goto('./');
       await expectHydrated(page);
       await seed(page);
-      await breakSomething(page).click();
+      await (await chip(page, 'Break something')).click();
       await expect(mapPod(page, SEEDED)).toHaveAttribute('data-phase', 'crashloopbackoff');
       await expect(pill(page)).toHaveText('1 pod failing');
 
@@ -466,7 +458,7 @@ test.describe('Self-heal @dashboard', () => {
         await page.getByRole('button', { name: 'Hide terminal', exact: true }).click();
         await expect(log(page)).toBeHidden();
       }
-      await selfHeal(page).click();
+      await (await chip(page, 'Self-heal')).click();
       if (viewport.width > 320) await expect(log(page)).toBeVisible();
       // Phones show the lines in their window; the terminal's DOM holds them at every size.
       const output = page.locator('[aria-label="Terminal output"]');
@@ -499,16 +491,16 @@ test.describe('Self-heal @dashboard', () => {
     await page.goto('./');
     await expectHydrated(page);
     await seed(page);
-    await breakSomething(page).click();
+    await (await chip(page, 'Break something')).click();
     await expect(pill(page)).toHaveText('1 pod failing');
-    await breakSomething(page).click();
+    await (await chip(page, 'Break something')).click();
     await expect(pill(page)).toHaveText('2 pods failing');
     const crashed = (await lines(page)).filter((line) => line.startsWith('chaos: ')).map(crashedIn);
     expect(crashed).toHaveLength(2);
     expect(crashed[0]).toBe(SEEDED);
     const [first = '', second = ''] = crashed;
 
-    await selfHeal(page).click();
+    await (await chip(page, 'Self-heal')).click();
     await expect(
       log(page).getByText('the controller recreated them: self-healing', { exact: true }),
     ).toBeVisible({
@@ -539,7 +531,8 @@ test.describe('Self-heal @dashboard', () => {
       const url = document.querySelector<HTMLLinkElement>('link[rel="preload"][href*="cluster."]')?.href;
       return ((await (await fetch(url ?? '')).json()) as { projects: unknown[] }).projects.length;
     });
-    await selfHeal(page).click();
+    // Its button is there only while a pod fails (#359), so typed.
+    await type(page, 'kubectl delete po --field-selector=status.phase=Failed');
     await expect(
       log(page).getByText('No resources found in projects namespace.', { exact: true }),
     ).toBeVisible();
@@ -626,7 +619,7 @@ test.describe('rollout restart @dashboard', () => {
       await page.goto('./');
       await expectHydrated(page);
       await seed(page);
-      await breakSomething(page).click();
+      await (await chip(page, 'Break something')).click();
       await expect(log(page).getByText(CHAOS[1] ?? '', { exact: true })).toBeVisible();
       await expect(pill(page)).toHaveText('1 pod failing');
 
@@ -695,7 +688,7 @@ test.describe('rollout restart @dashboard', () => {
     await page.goto('./');
     await expectHydrated(page);
     await seed(page);
-    await breakSomething(page).click();
+    await (await chip(page, 'Break something')).click();
     const details = page.getByRole('region', { name: 'Details' });
     await details.getByRole('link', { name: RESTART, exact: true }).click();
     for (const line of RESTART_FINAL.slice(1)) {
@@ -1559,7 +1552,7 @@ test.describe('mastercontrol and capgemini @dashboard', () => {
           const canvas = await stage.locator('canvas').boundingBox();
           if (!canvas) throw new Error('no canvas');
           const over: Box[] = [];
-          const cards = '[data-label]:visible, [data-dock]:visible, [data-scene-header]:visible';
+          const cards = '[data-label]:visible, [data-group]:visible, [data-scene-header] > *:visible';
           for (const each of await page.locator(cards).all()) {
             const box = await each.boundingBox();
             if (box) over.push(box);
@@ -1594,10 +1587,9 @@ test('ships the game in production, without its test hook', async ({ page }) => 
   expect(await page.evaluate(() => typeof window.__game)).toBe('undefined');
   // The Stage 6 sign-off removed `chaosMode`: the game chips show, and the pod panel has its buttons.
   await expect(pill(page)).toHaveText('All pods healthy');
-  await expect(selfHeal(page)).toHaveCount(1);
-  await expect(
-    page.getByRole('navigation', { name: 'Commands' }).getByRole('link', { name: /^Break something/ }),
-  ).toHaveCount(1);
+  await (await chip(page, 'Break something')).click();
+  await (await chip(page, 'Self-heal')).click();
+  await expect(await chip(page, 'Self-heal')).toHaveCount(0);
   await type(page, 'kubectl describe pod safehaven');
   await expect(
     page.getByRole('region', { name: 'Details' }).getByRole('link', { name: 'delete pod', exact: true }),
@@ -1619,8 +1611,6 @@ test('ships the game in production, without its test hook', async ({ page }) => 
 
 const UNLOCKED = 'badge unlocked: first command';
 const details = (page: Page) => page.getByRole('region', { name: 'Details' });
-const chip = (page: Page, name: string) =>
-  page.getByRole('navigation', { name: 'Commands' }).getByRole('link', { name: new RegExp(`^${name}`) });
 /** The badges table's STATUS for one badge. */
 const badgeStatus = (page: Page, name: string) =>
   log(page)
@@ -1641,7 +1631,7 @@ test.describe('badges @dashboard', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('./');
     await expectHydrated(page);
-    await chip(page, 'Experience').click();
+    await (await chip(page, 'Experience')).click();
     // The terminal is folded, so the line shows above the view; unfolded, it's under its output.
     await expect(details(page).getByText(UNLOCKED, { exact: true })).toBeVisible();
     await unfold(page, 'terminal');
@@ -1649,7 +1639,9 @@ test.describe('badges @dashboard', () => {
     // Under the command's own output, in its entry.
     const all = await lines(page);
     expect(all.at(-1)).toBe(UNLOCKED);
-    await chip(page, 'Projects').click();
+    await (await chip(page, 'Projects')).click();
+    // The sections fold the terminal (#359).
+    await unfold(page, 'terminal');
     await expect(log(page).getByRole('table', { name: /get pods -n projects/ })).toBeVisible();
     expect((await lines(page)).filter((line) => line === UNLOCKED)).toHaveLength(1);
     await setGame(page, crash('asktrace'));
@@ -1681,7 +1673,7 @@ test.describe('badges @dashboard', () => {
       await expectHydrated(page);
       // Phones show the about view in the window once About runs; the desk once its details unfold.
       if (viewport.width < 768) {
-        await chip(page, 'About').click();
+        await (await chip(page, 'About')).click();
         // The window shows the view, not the output, so the unlock line sits above it.
         await expect(details(page).getByText(UNLOCKED, { exact: true })).toBeVisible();
       } else await unfold(page, 'details');
@@ -1739,7 +1731,7 @@ test.describe('badges @dashboard', () => {
       await finishLoading(page);
       await page.reload();
       await expectHydrated(page);
-      if (viewport.width < 768) await chip(page, 'About').click();
+      if (viewport.width < 768) await (await chip(page, 'About')).click();
       else await unfold(page, 'details');
       const line = details(page).getByText(/^cluster explored: \d+%/);
       await expect(line).toHaveText(/^cluster explored: 100%\s+get badges$/);
@@ -1807,7 +1799,7 @@ test.describe('badges @dashboard', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('./');
     await expectHydrated(page);
-    await chip(page, 'Experience').click();
+    await (await chip(page, 'Experience')).click();
     await expect(details(page).getByText(UNLOCKED, { exact: true })).toBeVisible();
     await type(page, 'kubectl get badges');
     await expect(badgeStatus(page, 'first-command')).toHaveText('Unlocked');

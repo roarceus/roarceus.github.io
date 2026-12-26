@@ -161,10 +161,9 @@ describe('labelSpots', () => {
       [16, 1.2, 4.4],
       [10, 1.2, 0],
       [10, 1.2, -4.4],
-      // At 320 the lighthouse's lamp is in the way of the rest, and outward can be to its side (#359).
-      [22, 1.2, 4.4],
-      [4, 1.2, 4.4],
-      [-2, 1.2, 4.4],
+      // At 320 the lighthouse's lamp is in the way of the rest: to either side, seen from the lighthouse (#359).
+      [10, 1.2, 16.4],
+      [10, 1.2, -7.6],
     ]);
   });
 

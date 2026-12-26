@@ -4,7 +4,7 @@
 // Two lines at the left (#359): my name (the page's only h1), then my role and `Open to work`, or the crumbs while
 // something is selected (crumbs.ts). At the right the three buttons on one plate, with the health pill before them only
 // while a pod fails. Phones have the name and the plate on one row, then my role, then `Open to work`; under 360px that
-// goes beside my name, and the plate last. Hidden in print, where the plain view prints.
+// goes beside my name, and the plate last. Sideways the plate is beside both lines and `Open to work` leaves. Hidden in print, where the plain view prints.
 import { getProfile } from '@/lib/content/queries';
 
 import HealthPill from './HealthPill.astro';
@@ -22,7 +22,7 @@ const crumbLinks = [
 
 <header
   data-scene-header
-  class="relative z-sticky grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 pt-2.5 pb-2.5 print:hidden desk:pointer-events-none desk:absolute desk:inset-x-0 desk:top-0 desk:grid-cols-[minmax(0,1fr)_auto_auto] desk:px-6 desk:pt-3.5 desk:pb-0 desk:*:pointer-events-auto"
+  class="relative z-sticky grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 pt-2.5 pb-2.5 print:hidden phone:landscape:py-2 desk:pointer-events-none desk:absolute desk:inset-x-0 desk:top-0 desk:grid-cols-[minmax(0,1fr)_auto_auto] desk:px-6 desk:pt-3.5 desk:pb-0 desk:*:pointer-events-auto"
 >
   <!-- Takes focus when the phone's details window closes and what opened it can't (useWindowFocus), and
        when a focused crumb goes (crumbs.ts). -->
@@ -36,7 +36,7 @@ const crumbLinks = [
   <!-- `contents` on a narrow phone, where each part has a row of its own. -->
   <p
     data-intro
-    class="col-span-2 row-start-2 flex w-fit max-w-full items-center gap-x-3.5 phone:max-[30rem]:contents desk:col-span-1"
+    class="col-span-2 row-start-2 flex w-fit max-w-full items-center gap-x-3.5 phone:max-[30rem]:contents phone:landscape:col-span-1 desk:col-span-1"
   >
     <!-- 14px on phones too, not the concept's 13px: in the first paint it must outsize the 2D map's labels,
          which can show late (the 3D hold), or a late label is the largest paint and Lighthouse fails (#305). -->
@@ -49,7 +49,7 @@ const crumbLinks = [
     {profile.openToWork && (
       <span
         data-work
-        class="inline-flex items-center gap-1.75 font-mono text-hint font-medium whitespace-nowrap text-status-running before:size-2 before:rounded-full before:bg-current before:content-[''] phone:max-[22.49rem]:col-start-2 phone:max-[22.49rem]:row-start-1"
+        class="inline-flex items-center gap-1.75 font-mono text-hint font-medium whitespace-nowrap text-status-running before:size-2 before:rounded-full before:bg-current before:content-[''] phone:max-[22.49rem]:col-start-2 phone:max-[22.49rem]:row-start-1 phone:landscape:hidden"
       >
         Open to work
       </span>
@@ -68,7 +68,7 @@ const crumbLinks = [
   <div class="col-start-2 row-start-1 desk:row-span-2 desk:mt-1 desk:self-start phone:hidden">
     <HealthPill quiet />
   </div>
-  <div class="col-start-2 row-start-1 phone:max-[22.49rem]:col-span-2 phone:max-[22.49rem]:col-start-1 phone:max-[22.49rem]:row-start-3 phone:max-[22.49rem]:justify-self-start desk:col-start-3 desk:row-span-2 desk:self-start">
+  <div class="col-start-2 row-start-1 phone:max-[22.49rem]:col-span-2 phone:max-[22.49rem]:col-start-1 phone:max-[22.49rem]:row-start-3 phone:max-[22.49rem]:justify-self-start phone:landscape:row-span-2 desk:col-start-3 desk:row-span-2 desk:self-start">
     <SiteNav view="cluster" />
   </div>
 </header>

@@ -152,9 +152,10 @@ export function ExploreBar({ base, chips, hidden = false }: Props) {
         <div data-slot="helm" className="contents" />
       </div>
       {failing && !open && !steering && (
+        // Phones: over the plate, where the window with the details leaves it free (DetailPanel). Sideways that's at the right.
         <div
           data-heal
-          className="contents phone:plate phone:absolute phone:right-3 phone:bottom-full phone:mb-2.5"
+          className="contents phone:plate phone:absolute phone:right-3 phone:bottom-full phone:mb-2.5 phone:landscape:right-auto phone:landscape:left-3"
         >
           {chips
             .filter(({ group }) => group === 'heal' || (group === 'break' && breakable))

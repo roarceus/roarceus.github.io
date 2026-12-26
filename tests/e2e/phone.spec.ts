@@ -1,7 +1,9 @@
 import {
+  chip,
   expectHydrated,
   expectNoHorizontalOverflow,
   expectNoSeriousA11yViolations,
+  explore,
   MIN_TARGET,
 } from '../support/checks';
 import { expect, test } from '../support/fixtures';
@@ -50,20 +52,24 @@ test.describe('phone page sizes @dashboard', () => {
       await expect(details(page)).toBeHidden();
       await expect(page.getByRole('textbox')).toHaveCount(0);
       await expectOneScreen(page);
+      await expectNoSeriousA11yViolations(page);
+      await explore(page);
       for (const link of await buttons(page).getByRole('link').all()) {
         const box = await boxOf(link);
         expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(MIN_TARGET);
       }
+      await expectOneScreen(page);
       await expectNoSeriousA11yViolations(page);
 
-      await buttons(page).getByRole('link', { name: 'Experience', exact: true }).press('Enter');
+      await (await chip(page, 'Experience')).press('Enter');
       await expect(details(page).getByRole('heading', { name: 'Experience and education' })).toBeVisible();
       const map = await boxOf(stage(page));
       const panel = await boxOf(details(page));
-      expect(panel.y + panel.height, 'the buttons stay clear').toBeLessThanOrEqual(map.y + map.height);
+      const row = await boxOf(buttons(page));
+      expect(panel.y + panel.height, 'the buttons stay clear').toBeLessThanOrEqual(row.y);
       // Over the lower half, or the right half on a phone on its side.
       if (width > height) expect(panel.x).toBeGreaterThanOrEqual(width / 2 - 16);
-      else expect(panel.y).toBeGreaterThan(map.y + map.height * 0.25);
+      else expect(panel.y).toBeGreaterThan(map.y + (row.y - map.y) * 0.25);
       await expectOneScreen(page);
       await expectNoSeriousA11yViolations(page);
     });
@@ -116,7 +122,7 @@ test.describe('phone details window @dashboard', () => {
   test('closes with Esc, and focus goes back to the button that opened it', async ({ page }) => {
     await page.goto('./');
     await expectHydrated(page);
-    const about = buttons(page).getByRole('link', { name: 'About', exact: true });
+    const about = await chip(page, 'About');
     await about.press('Enter');
     await expect(details(page)).toBeFocused();
     await expect(details(page).getByRole('heading', { name: 'Sohan Patil', exact: true })).toBeVisible();
@@ -129,7 +135,7 @@ test.describe('phone details window @dashboard', () => {
   test('closes with Esc from the map under it, and focus stays there', async ({ page }) => {
     await page.goto('./');
     await expectHydrated(page);
-    await buttons(page).getByRole('link', { name: 'About', exact: true }).press('Enter');
+    await (await chip(page, 'About')).press('Enter');
     await expect(details(page)).toBeFocused();
     const node = object(page, 'node:capgemini');
     await node.focus();

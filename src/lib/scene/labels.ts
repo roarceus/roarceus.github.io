@@ -108,6 +108,8 @@ const OUTWARD = 5.8;
 const FURTHER = 9.2;
 /** How far from the middle of the harbor a node's name moves when its neighbor's is in the way. */
 const ASIDE = 6;
+/** How far to either side of its island, as seen from the lighthouse: clear of the lamp on the narrowest phones (#359). */
+const BESIDE = 12;
 /** How far in front of a barge's middle its name may go, whichever way the barge lies. */
 const BEFORE_BARGE = 9;
 /** Over the pods of the island in front of it, from the camera's home angle. */
@@ -116,7 +118,7 @@ const OVER_PODS = 6;
 /**
  * Where each label may go in the scene, best first. A live node's name goes under its platform, else a
  * little outward, else over its middle, else past its far edge (which can sit beside the next platform and read as its name),
- * else further outward, clear of the lighthouse's lamp on the narrowest phones. A
+ * else to either side. A
  * cordoned node's is long and its platform small, so it starts past the far edge, off the pods.
  */
 export function labelSpots(layout: Pick<SceneLayout, 'nodes' | 'labels'>): Map<string, Vec3[]> {
@@ -130,12 +132,11 @@ export function labelSpots(layout: Pick<SceneLayout, 'nodes' | 'labels'>): Map<s
         // As far behind it as the first spot is in front. A past one's goes there first, so over its pods.
         const far: Vec3 = [2 * x - anchor[0], node.cordoned ? OVER_PODS : y, 2 * z - anchor[2]];
         const over: Vec3 = [x, y, z];
-        const aside = (by: number): Vec3 => [anchor[0] + (x < 0 ? -by : by), y, anchor[2]];
+        const aside: Vec3 = [anchor[0] + (x < 0 ? -ASIDE : ASIDE), y, anchor[2]];
+        const reach = Math.hypot(x, z) || 1;
+        const beside = (by: number): Vec3 => [anchor[0] - (z / reach) * by, y, anchor[2] + (x / reach) * by];
         if (node.cordoned) return [labelKey(id), [far, anchor, over]];
-        return [
-          labelKey(id),
-          [anchor, aside(ASIDE), over, far, aside(2 * ASIDE), aside(-ASIDE), aside(-2 * ASIDE)],
-        ];
+        return [labelKey(id), [anchor, aside, over, far, beside(BESIDE), beside(-BESIDE)]];
       }
       const spots: Vec3[] = [anchor];
       if (fallbacks) {

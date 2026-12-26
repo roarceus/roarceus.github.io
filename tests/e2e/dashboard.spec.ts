@@ -1,7 +1,9 @@
 import {
+  chip,
   expectHydrated,
   expectNoHorizontalOverflow,
   expectNoSeriousA11yViolations,
+  explore,
   finishLoading,
   MIN_TARGET,
   unfold,
@@ -72,6 +74,13 @@ test.describe('cluster dashboard @dashboard', () => {
 
   test('folds and unfolds each card from the keyboard, and keeps focus (#304)', async ({ page }) => {
     skipPhones(page);
+    // `Show details` is there once there's something to go back to (#359).
+    await expectHydrated(page);
+    await page.locator('[data-object="pod:asktrace"]:visible').click();
+    await page
+      .getByRole('region', { name: 'Details' })
+      .getByRole('button', { name: 'Hide', exact: true })
+      .press('Enter');
     for (const [show, hide, region] of [
       ['Show details', 'Hide', page.getByRole('region', { name: 'Details' })],
       ['Show terminal', 'Hide terminal', page.getByRole('log', { name: 'Terminal output' })],
@@ -113,7 +122,7 @@ test.describe('cluster dashboard @dashboard', () => {
   test('shows the open to work status under my name and in the about panel', async ({ page }) => {
     skipPhones(page);
     await unfold(page, 'details');
-    // The header has the concept's pill after the tagline (#305), and the about panel its status row.
+    // The header has the concept's pill after my role (#359), and the about panel its status row.
     await expect(page.getByText('Open to work', { exact: true }).filter({ visible: true })).toHaveCount(2);
     await expect(page.getByRole('banner').getByText('Open to work', { exact: true })).toBeVisible();
     const details = page.getByRole('region', { name: 'Details' });
@@ -125,7 +134,7 @@ test.describe('cluster dashboard @dashboard', () => {
     const stage = page.getByRole('region', { name: 'Cluster map' });
     const count = await stage.locator('[data-object^="node:"]').count();
     expect(count).toBeGreaterThan(0);
-    // The header shows the tagline until something is selected (#305).
+    // The header shows my role until something is selected (#305).
     await expect(page.getByRole('navigation', { name: 'Where you are' })).toBeHidden();
     await expect(stage.getByText(/nodes ready/)).toHaveCount(0);
     // Nothing is selected at first: the panel shows the about view (#143).
@@ -254,9 +263,22 @@ test.describe('cluster dashboard @dashboard', () => {
     await expect(
       terminal.getByText(/^Kubernetes control plane is running at /).filter({ visible: true }),
     ).toBeVisible();
-    const chips = terminal.getByRole('navigation', { name: 'Commands' }).getByRole('link');
-    // The concept's ten, in its order (the game's two since Stage 6): names only, the command as a tooltip
-    // (#305), and the three that act outlined.
+    // The concept's seven sections, in its order: names only, the command as a tooltip (#305). The three that act are
+    // in the open terminal, or beside the helm once a pod fails (#359).
+    for (const [name, command] of [
+      ['Step inside a pod', 'exec -it asktrace -- sh'],
+      ['Break something', 'chaos start'],
+    ] as const) {
+      const link = terminal.getByRole('link', { name, exact: true });
+      expect(await link.getAttribute('title')).toBe(`kubectl ${command}`);
+      expect(await link.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('1px');
+    }
+    await expect(terminal.getByRole('link', { name: 'Self-heal' })).toHaveCount(0);
+    await explore(page);
+    const chips = terminal
+      .getByRole('navigation', { name: 'Commands' })
+      .getByRole('link')
+      .filter({ visible: true });
     const COMMANDS = [
       ['About', 'cluster-info'],
       ['Experience', 'get nodes'],
@@ -265,25 +287,11 @@ test.describe('cluster dashboard @dashboard', () => {
       ['Certifications', 'get certificates'],
       ['Achievements', 'get achievements'],
       ['Updates', 'logs updates'],
-      ['Step inside a pod', 'exec -it asktrace -- sh'],
-      ['Break something', 'chaos start'],
-      ['Self-heal', 'delete po --field-selector=status.phase=Failed'],
     ] as const;
     await expect(chips).toHaveText(COMMANDS.map(([label]) => label));
-    const acts = ['Step inside a pod', 'Break something', 'Self-heal'];
     for (const [index, chip] of (await chips.all()).entries()) {
-      const [label, command] = COMMANDS[index] ?? ['', ''];
+      const [, command] = COMMANDS[index] ?? ['', ''];
       expect(await chip.getAttribute('title')).toBe(`kubectl ${command}`);
-      const box = await chip.boundingBox();
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(MIN_TARGET);
-      const { border, fill } = await chip.evaluate((el) => ({
-        border: getComputedStyle(el).borderTopColor,
-        fill: getComputedStyle(el).backgroundColor,
-      }));
-      if (acts.includes(label)) {
-        expect(border, label).not.toBe('rgba(0, 0, 0, 0)');
-        expect(fill, label).toBe('rgba(0, 0, 0, 0)');
-      } else expect(border, label).toBe('rgba(0, 0, 0, 0)');
     }
   });
 
@@ -714,11 +722,12 @@ test.describe('terminal @dashboard', () => {
     await names.getByRole('link').first().click();
     await expect(page.getByRole('region', { name: 'Details' }).getByText(/^describe node\//)).toBeVisible();
     // The chip shows its name only (#305).
-    await terminal.getByRole('link', { name: 'Skills', exact: true }).click();
-    await expect(terminal.getByText('$ kubectl top skills').filter({ visible: true })).toBeVisible();
-    for (const chip of await terminal.getByRole('navigation', { name: 'Commands' }).getByRole('link').all()) {
-      await chip.click();
-    }
+    await (await chip(page, 'Skills')).click();
+    // The sections fold the terminal (#359), which has the output all the same.
+    await expect(page.locator('[aria-label="Terminal output"]')).toContainText('$ kubectl top skills');
+    // Self-heal is there once Break something has broken a pod.
+    for (const name of ['About', 'Projects', 'Updates', 'Break something', 'Self-heal', 'Step inside a pod'])
+      await (await chip(page, name)).click();
     expect(await stayed()).toBe(true);
     expect(new URL(page.url()).pathname).toMatch(/\/$/);
   });
@@ -930,24 +939,24 @@ test.describe('one-screen desktop @dashboard', () => {
       near(stage.bottom, height, 'scene down to the foot');
       near(terminal.left, 24, 'terminal left');
       near(terminal.right, width - 24, 'terminal right');
-      near(terminal.bottom, height - 18, 'terminal near the foot');
+      near(terminal.bottom, height - 20, 'terminal near the foot');
       near(details.top, 92, 'details 92px from the top');
       near(details.right, width - 24, 'details right');
       near(details.right - details.left, width >= 1800 ? 420 : 372, 'details width');
       expect(details.bottom, 'details end above the terminal').toBeLessThan(terminal.top);
 
-      // Both cards share one look: the same 1px line, corners, and see-through background.
+      // Both cards share one see-through background and a 1px line. The terminal has the line and corners of the
+      // groups it opens from (#359).
       const look = (pane: Locator) =>
         pane.evaluate((el) => {
-          const { borderTopWidth, borderTopColor, borderRadius, backgroundColor } = getComputedStyle(el);
-          return { borderTopWidth, borderTopColor, borderRadius, backgroundColor };
+          const { borderTopWidth, borderRadius, backgroundColor } = getComputedStyle(el);
+          return { borderTopWidth, rounded: Number.parseFloat(borderRadius) > 0, backgroundColor };
         });
-      const card = await look(terminalRegion);
-      expect(card.borderTopWidth).toBe('1px');
-      expect(Number.parseFloat(card.borderRadius), 'rounded corners').toBeGreaterThan(0);
+      const card = await look(page.locator('[data-group][data-fold]'));
+      expect(card).toMatchObject({ borderTopWidth: '1px', rounded: true });
       expect(await look(page.getByRole('region', { name: 'Details' }))).toEqual(card);
 
-      // The name, role, tagline, and pill sit in the header, as in the concept (#305): one h1, the buttons on
+      // The name, role, and pill sit in the header, as in the concept (#305): one h1, the buttons on
       // the name's row, and the role at every desk width (it ends in an ellipsis when short of room).
       const heading = page.getByRole('heading', { level: 1, name: 'Sohan Patil' });
       await expect(heading).toBeVisible();
@@ -976,12 +985,10 @@ test.describe('one-screen desktop @dashboard', () => {
   for (const [viewport, min] of [
     [
       { width: 1024, height: 700 },
-      // Three rows of chips until they show their names only (#305).
       { panel: 310, pages: 2 },
     ],
     [
       { width: 1280, height: 800 },
-      // Two rows of chips since `Step inside a pod` (#106), as the concept's ten make.
       { panel: 400, pages: 1 },
     ],
     [
@@ -1036,6 +1043,7 @@ test.describe('one-screen desktop @dashboard', () => {
   test('lists completions over the output without resizing the terminal', async ({ page }) => {
     const input = await open(page, { width: 1024, height: 700 });
     const terminal = page.getByRole('region', { name: 'Terminal' });
+    await unfold(page, 'terminal');
     const before = await terminal.boundingBox();
     await input.fill('kubectl get ');
     await input.press('Tab');
@@ -1050,7 +1058,7 @@ test.describe('one-screen desktop @dashboard', () => {
     await expect(list).toBeHidden();
   });
 
-  // One row from 1024 up, as in the concept, now that the buttons show their names only (#305).
+  // The seven sections are in one row, in the place of `Explore` (#359).
   for (const [width, height, rows] of [
     [1280, 800, 1],
     [1024, 700, 1],
@@ -1060,7 +1068,12 @@ test.describe('one-screen desktop @dashboard', () => {
     }) => {
       await open(page, { width, height });
       await page.evaluate(() => document.fonts.ready);
-      const chips = page.getByRole('navigation', { name: 'Commands' }).getByRole('link');
+      await explore(page);
+      const chips = page
+        .getByRole('navigation', { name: 'Commands' })
+        .getByRole('link')
+        .filter({ visible: true });
+      await expect(chips).toHaveCount(7);
       const boxes = await chips.evaluateAll((els) =>
         els.map((el) => {
           const { y, height } = el.getBoundingClientRect();
@@ -1068,7 +1081,8 @@ test.describe('one-screen desktop @dashboard', () => {
         }),
       );
       expect(new Set(boxes.map((box) => box.y)).size).toBe(rows);
-      for (const box of boxes) expect(box.height).toBeCloseTo(44, 0);
+      // 38px with the plate's edge.
+      for (const box of boxes) expect(box.height).toBeCloseTo(36, 0);
     });
   }
 
@@ -1090,10 +1104,10 @@ test.describe('one-screen desktop @dashboard', () => {
     // As in the concept, going home folds the details, which hold the about view again.
     await expect(details).toBeHidden();
     await expect(page).not.toHaveURL(/run=/);
-    await unfold(page, 'details');
-    await expect(details.getByText('cluster-info', { exact: true })).toBeVisible();
     // Nothing ran: the terminal still shows the last command.
     await expect(page.getByText('$ kubectl get pods -l skill=kafka').filter({ visible: true })).toBeVisible();
+    await unfold(page, 'details');
+    await expect(details.getByText('cluster-info', { exact: true })).toBeVisible();
   });
 
   test('keeps keyboard focus in place when a pressed link is replaced (WCAG 2.4.3, #264)', async ({
@@ -1256,10 +1270,11 @@ test.describe('one-screen desktop @dashboard', () => {
     const font = (locator: Locator) =>
       locator.evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight]);
     expect(await font(log.getByText('$ kubectl cluster-info'))).toEqual(['12.5px', '20px']);
-    expect((await font(input))[0]).toBe('14px');
-    expect(await input.getAttribute('placeholder')).toBe('kubectl exec -it asktrace -- sh');
+    expect((await font(input))[0]).toBe('13px');
+    expect(await input.getAttribute('placeholder')).toBe('kubectl get pods');
     const box = await input.boundingBox();
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(MIN_TARGET);
+    // 36px for a mouse, 44px for a finger (#359).
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(36);
     // iOS zooms into inputs under 16px: on a coarse pointer the prompt is 16px (gap audit §6).
     test.skip(browserName === 'firefox', 'Firefox has no touch emulation');
     const touch = await browser.newContext({ hasTouch: true, viewport: { width: 1280, height: 800 } });
@@ -1268,14 +1283,15 @@ test.describe('one-screen desktop @dashboard', () => {
     const prompt = tablet.getByRole('textbox', { name: 'Command' });
     await expect(prompt).toBeVisible();
     expect((await font(prompt))[0]).toBe('16px');
+    expect((await prompt.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(MIN_TARGET);
     await touch.close();
   });
 
   test('sizes terminal tables to their content, not the full width', async ({ page }) => {
     const input = await open(page, { width: 1920, height: 1080 });
-    await input.fill('kubectl get experience');
+    await input.fill('kubectl get namespaces');
     await input.press('Enter');
-    const table = page.getByRole('table', { name: 'kubectl get experience' });
+    const table = page.getByRole('table', { name: 'kubectl get namespaces' });
     const log = page.getByRole('log', { name: 'Terminal output' });
     const t = (await table.boundingBox())?.width ?? 0;
     const l = (await log.boundingBox())?.width ?? 0;
@@ -1521,8 +1537,6 @@ test.describe('deep links @dashboard', () => {
     await page.goto('./');
     await expect(page.getByRole('textbox', { name: 'Command' })).toBeVisible();
     const about = details(page).getByText('cluster-info', { exact: true });
-    await unfold(page, 'details');
-    await expect(about).toBeVisible();
 
     const node = 'mastercontrol';
     const input = page.getByRole('textbox', { name: 'Command' });
