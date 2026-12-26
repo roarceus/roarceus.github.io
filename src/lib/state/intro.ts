@@ -11,21 +11,13 @@ import { $terminalOpen } from './terminal';
  * answered or closed. Its code loads only then. `$intro` in `scene.ts` says what shows of it.
  */
 
-const KEY = 'roarceus.card.v1';
+export const CARD_KEY = 'roarceus.card.v1';
 
 export function cardSeen(): boolean {
   try {
-    return localStorage.getItem(KEY) !== null;
+    return localStorage.getItem(CARD_KEY) !== null;
   } catch {
     return false;
-  }
-}
-
-export function seeCard(): void {
-  try {
-    localStorage.setItem(KEY, '1');
-  } catch {
-    // Not stored: the next visit gets it again.
   }
 }
 

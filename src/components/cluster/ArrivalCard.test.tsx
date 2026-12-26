@@ -114,6 +114,18 @@ describe('the arrival card (#362)', () => {
     expect(card()).toBeNull();
   });
 
+  it('closes where nothing can be stored too', async () => {
+    const denied = () => {
+      throw new Error('denied');
+    };
+    await show();
+    vi.stubGlobal('localStorage', { getItem: denied, setItem: denied, clear: vi.fn() });
+    fireEvent.click(answer('Close'));
+    await pass(3000);
+    expect(card()).toBeNull();
+    expect(cardSeen()).toBe(false);
+  });
+
   it('opens my experience for Hiring', async () => {
     await show();
     fireEvent.click(answer(/^Hiring/));

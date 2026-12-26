@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 
 import { $arrival } from './arrival';
-import { cardSeen, onOther, otherOpen, seeCard, startIntro } from './intro';
+import { CARD_KEY, cardSeen, onOther, otherOpen, startIntro } from './intro';
 import { $panelOpen, closePanel } from './panel';
 import { $insidePod, $steering } from './scene';
 import { $selection } from './selection';
@@ -58,7 +58,7 @@ describe('the arrival card, once per browser (#362)', () => {
   });
 
   it('never comes back once it was answered or closed', () => {
-    seeCard();
+    localStorage.setItem(CARD_KEY, '1');
     expect(cardSeen()).toBe(true);
     startIntro(load);
     expect(load).not.toHaveBeenCalled();
@@ -75,9 +75,6 @@ describe('the arrival card, once per browser (#362)', () => {
       throw new Error('denied');
     };
     vi.stubGlobal('localStorage', { getItem: denied, setItem: denied, clear: vi.fn() });
-    expect(() => {
-      seeCard();
-    }).not.toThrow();
     startIntro(load);
     expect(load).toHaveBeenCalledOnce();
   });

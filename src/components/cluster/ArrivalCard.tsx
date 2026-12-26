@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
-import { onOther, otherOpen, seeCard } from '@/lib/state/intro';
+import { CARD_KEY, onOther, otherOpen } from '@/lib/state/intro';
 import { runCommand } from '@/lib/state/run';
 import { $intro, $sceneMode } from '@/lib/state/scene';
 import { $snapshot } from '@/lib/state/snapshot-loader';
@@ -149,6 +149,14 @@ function ArrivalCard({ data, picked, leaving, onPick, onClose }: Props) {
       </div>
     </section>
   );
+}
+
+function seeCard(): void {
+  try {
+    localStorage.setItem(CARD_KEY, '1');
+  } catch {
+    // Not stored: the next visit gets it again.
+  }
 }
 
 /**
