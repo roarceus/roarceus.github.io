@@ -1,4 +1,9 @@
-import { expectHydrated, expectNoHorizontalOverflow, expectNoSeriousA11yViolations } from '../support/checks';
+import {
+  chip,
+  expectHydrated,
+  expectNoHorizontalOverflow,
+  expectNoSeriousA11yViolations,
+} from '../support/checks';
 import { expect, test } from '../support/fixtures';
 
 import type { Page } from '@playwright/test';
@@ -43,7 +48,7 @@ test.describe('when the data file fails to load', () => {
       await row.getByRole('button', { name: 'Retry' }).click();
       await expect(row.getByText(LOAD_ERROR)).toBeHidden();
       await expect(buttons(page)).toBeVisible();
-      await buttons(page).getByRole('link', { name: 'Experience', exact: true }).press('Enter');
+      await (await chip(page, 'Experience')).press('Enter');
       await expect(
         page
           .getByRole('region', { name: 'Details' })

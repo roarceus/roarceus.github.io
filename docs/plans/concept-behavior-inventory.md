@@ -259,6 +259,9 @@ boot, no Skip button, the final three lines at once. (The concept boots on every
 
 ## 8. Layout and type
 
+The site differs since #359 (ADR 0014, rule 18): three small groups of buttons, a two-line header, and
+`Try Explore below` in the arrival's last line.
+
 - Grid: top bar, then the scene and a 360px aside, then the full-width terminal; nothing scrolls on
   desktop. Top bar padding 10px 16px; brand mono 500 15px with a 20px accent hex mark; name Inter 600 16px.
 - Aside: `--surface`, page padding 16px 18px, 10px gaps; pager mono 12px.

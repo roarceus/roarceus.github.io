@@ -11,5 +11,10 @@
 - **Plain view's section links (#355):** `JumpChips` moves only its own row, never with `scrollIntoView`: on phones the row is below
   the introduction, so that pulled the page down on load. While a click scrolls the page, the mark is `held` until `scrollend`.
   Only a click's own scroll is smooth: else a link from another page scrolls through all of it, and Enter right after Tab stops short in Chromium.
+- **The harbor's buttons (#359):** `$exploreOpen` and `$controlsHidden` (`lib/state/controls.ts`) with `$terminalOpen` say what is open, one
+  thing at a time. The scene puts its own buttons into the island's `[data-slot]` boxes through portals, so they are outside
+  the scene's region: look for them on the page. What floats at the bottom carries `[data-group]`, and `[data-dock]` is
+  the whole row. A button that can go away while it has the focus uses `useKeepFocus`. The prompt's `$` stays outside its
+  `<label>`: `aria-hidden` doesn't take it out of the label's text, which `getByLabel` matches.
 - **Pager:** a view opened from the terminal is a store update, so passive effects run after paint;
   anything that sets what the first paint shows (`usePager`'s measure) is a layout effect (#196).

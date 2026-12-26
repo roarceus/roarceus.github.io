@@ -10,7 +10,7 @@ import { panelView, type PanelView } from '@/lib/commands/panel';
 import type { PanelTarget } from '@/lib/commands/types';
 import { chaosSteps } from '@/lib/game/steps';
 import { play, resetGame } from '@/lib/state/game';
-import { $panel, $panelOpen, closePanel } from '@/lib/state/panel';
+import { $panel, $panelOpen, closePanel, hideDetails } from '@/lib/state/panel';
 import { printToTerminal, runCommand, seedTerminal, setRunContext } from '@/lib/state/run';
 import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
@@ -88,6 +88,7 @@ describe('DetailPanel', () => {
       ['Pods', `${String(SNAPSHOT.projects.length)} projects`],
       ['GitHub', 'github.com/roarceus'],
       ['LinkedIn', 'linkedin.com/in/sohan'],
+      ['Version', 'v0.4.0'],
     ]);
     const github = screen.getByRole('link', { name: 'github.com/roarceus' });
     expect(github.getAttribute('href')).toBe('https://github.com/roarceus');
@@ -482,9 +483,28 @@ describe('DetailPanel', () => {
     const showButton = () => screen.getByRole('button', { name: 'Show details' });
     const hideButton = () => screen.getByRole('button', { name: 'Hide' });
 
-    it('starts folded, hidden and not only out of sight, with a button that says so', () => {
+    it('has no Show details with nothing to go back to (#359)', async () => {
+      const heading = document.body.appendChild(document.createElement('h1'));
+      Object.assign(heading, { id: 'cluster-heading', tabIndex: -1 });
+      setup();
+      const none = () => {
+        expect(screen.queryByRole('button', { name: 'Show details' })).toBeNull();
+      };
+      none();
+      await run('kubectl cluster-info');
+      hideButton().focus();
+      fireEvent.click(hideButton());
+      expect(card()?.hidden).toBe(true);
+      none();
+      // The button that had the focus is gone, and so is its other half.
+      expect(document.activeElement).toBe(heading);
+    });
+
+    it('starts folded, hidden and not only out of sight, with a button that says so', async () => {
       setup();
       expect(card()?.hidden).toBe(true);
+      await run('kubectl describe pod asktrace');
+      fireEvent.click(hideButton());
       expect(showButton().getAttribute('aria-expanded')).toBe('false');
       expect(showButton().getAttribute('aria-controls')).toBe(card()?.id);
       expect(renderToString(<DetailPanel initial={INITIAL} base={BASE} />)).toMatch(
@@ -492,8 +512,10 @@ describe('DetailPanel', () => {
       );
     });
 
-    it('unfolds and folds with its buttons, and focus goes from one to the other', () => {
+    it('unfolds and folds with its buttons, and focus goes from one to the other', async () => {
       setup();
+      await run('kubectl describe pod asktrace');
+      fireEvent.click(hideButton());
       showButton().focus();
       fireEvent.click(showButton());
       expect(card()?.hidden).toBe(false);
@@ -529,9 +551,16 @@ describe('DetailPanel', () => {
       await run('kubectl describe pod asktrace');
       screen.getAllByRole('link')[0]?.focus();
       act(() => {
-        closePanel();
+        hideDetails();
       });
       expect(document.activeElement).toBe(showButton());
+      // Back at the start there's nothing to show again (#359).
+      const heading = document.body.appendChild(document.createElement('h1'));
+      Object.assign(heading, { id: 'cluster-heading', tabIndex: -1 });
+      act(() => {
+        closePanel();
+      });
+      expect(document.activeElement).toBe(heading);
     });
 
     it('leaves focus alone once the visitor moved on from a link its view lost', async () => {
@@ -549,11 +578,11 @@ describe('DetailPanel', () => {
       prompt.remove();
     });
 
-    it('measures its pages again when it opens', () => {
+    it('measures its pages again when it opens', async () => {
       setup();
       const box = screen.getByTestId('panel-pages');
       size(box, 100);
-      fireEvent.click(showButton());
+      await run('kubectl describe pod asktrace');
       expect(screen.queryByText('1 / 3')).toBeNull();
       fireEvent.click(hideButton());
       size(box, 250);

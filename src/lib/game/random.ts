@@ -1,5 +1,7 @@
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 
+import { breakablePods } from './health';
+
 /**
  * A small seeded generator (mulberry32, design §3), so `chaos start` picks a known pod in tests. Production
  * seeds it from the clock. Returns numbers in [0, 1).
@@ -14,9 +16,6 @@ export function createRandom(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-
-/** Phases a chaos pick skips: failing already, or a `delete pod` under way. */
-const BUSY: ReadonlySet<string> = new Set(['CrashLoopBackOff', 'Terminating', 'ContainerCreating']);
 
 /** The game's generator: seeded from the clock, and by `__game.seed(n)` in the fixtures build. */
 let current = createRandom(Date.now());
@@ -35,11 +34,6 @@ export function seedRandom(seed: number): void {
  * (`withGame`), whose phases are the game's; undefined when every pod is already failing.
  */
 export function pickChaosTarget(snapshot: ClusterSnapshot, rng: () => number): string | undefined {
-  const candidates = snapshot.nodes
-    .filter((node) => !node.cordoned)
-    .flatMap((node) => node.pods)
-    .filter((pod) => !BUSY.has(pod.phase))
-    .map((pod) => pod.slug)
-    .sort();
+  const candidates = breakablePods(snapshot).sort();
   return candidates[Math.floor(rng() * candidates.length)];
 }

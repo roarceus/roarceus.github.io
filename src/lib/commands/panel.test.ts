@@ -21,6 +21,7 @@ describe('panelView objects (inventory §3)', () => {
           key: 'LinkedIn',
           links: [{ label: 'linkedin.com/in/sohan', href: 'https://www.linkedin.com/in/sohan' }],
         },
+        { key: 'Version', value: 'v0.4.0' },
       ],
     });
   });

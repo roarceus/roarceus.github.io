@@ -2,16 +2,20 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { HelmButtons } from './HelmButtons';
+import { $motionPaused } from '@/lib/state/motion';
+
+import { HelmButtons, HelmCorner } from './HelmButtons';
+import { PauseButton } from './PauseButton';
 
 afterEach(cleanup);
 
 const setup = (props: { available?: boolean; steering?: boolean; locked?: boolean; dock?: string } = {}) => {
   const actions = { boosting: false, onHelm: vi.fn(), onBoost: vi.fn(), onLook: vi.fn() };
   const show = ({ available = true, steering = false, locked, dock }: typeof props) => (
-    <HelmButtons available={available} steering={steering} locked={locked ?? false} dock={dock} {...actions}>
-      <button type="button">Pause motion</button>
-    </HelmButtons>
+    <>
+      <HelmCorner steering={steering && !(locked ?? false)} dock={dock} {...actions} />
+      {available && <HelmButtons steering={steering} locked={locked ?? false} onHelm={actions.onHelm} />}
+    </>
   );
   const { rerender } = render(show(props));
   return {
@@ -52,9 +56,15 @@ describe('HelmButtons', () => {
     expect(screen.getByRole('button', { name: 'Boost' })).toBeTruthy();
   });
 
-  it('has no helm to take inside a pod, where motion can still pause', () => {
-    setup({ available: false });
-    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Pause motion']);
+  it('shows the keys at the helm, and what a finger does there, out of the reading order (#359)', () => {
+    const { update } = setup();
+    expect(document.body.textContent).toBe('Take the helm');
+    update({ steering: true });
+    const hint = document.querySelector('[data-keys]');
+    expect(hint?.getAttribute('aria-hidden')).toBe('true');
+    expect(hint?.textContent).toBe('WASDsteerEdockHold the water to steer');
+    update({ steering: true, locked: true });
+    expect(document.querySelector('[data-keys]')).toBeNull();
   });
 
   it('has no helm to take or leave while the connection is lost, and keeps its focus', () => {
@@ -91,5 +101,20 @@ describe('HelmButtons', () => {
     expect(status.textContent).toBe('mumbai is in reach. Press Dock, or E, to dock.');
     update({ steering: false });
     expect(status.textContent).toBe('');
+  });
+});
+
+describe('PauseButton (#359)', () => {
+  it('is an icon that says what it does, and keeps its focus', () => {
+    render(<PauseButton />);
+    const button = screen.getByRole('button', { name: 'Pause motion' });
+    expect(button.getAttribute('title')).toBe('Pause motion');
+    expect(button.textContent).toBe('');
+    button.focus();
+    fireEvent.click(button);
+    expect($motionPaused.get()).toBe(true);
+    expect(screen.getByRole('button', { name: 'Resume motion' })).toBe(document.activeElement);
+    fireEvent.click(button);
+    expect($motionPaused.get()).toBe(false);
   });
 });

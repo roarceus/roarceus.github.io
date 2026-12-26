@@ -78,6 +78,13 @@ These rules carry over from ADR 0007 or replace its exceptions:
     and nothing is told by sound alone. It's made in code: no files, no new address, no dependency. The
     [sound design](../plans/stage-8-sound-design.md) has it.
 
+18. **The harbor's controls are three small groups, and the header is two lines** (added 2026-12-25, #359). The concept has a
+    terminal across the whole bottom with ten buttons, and a header with a tagline, a health pill, and the version. On the
+    real page that hid much of the sea. A control now shows when it has something to do: the sections swap in where
+    `Explore` was, never as a menu over the scene, and the pill, `Self-heal`, the color key, and `Show details` come and go.
+    A line slides in under a button on hover, since a filled background got lost against the sea. `Take the helm`
+    is always bright. The [Stage 8 plan](../plans/stage-8.md) (Task 12b) has the sizes.
+
 ## Alternatives considered
 
 - **Keep the dashboard and restyle it:** cheapest, but the 3D stays a picture in a pane.

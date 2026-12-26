@@ -1,4 +1,4 @@
-import { expectNoHorizontalOverflow, expectNoSeriousA11yViolations } from '../support/checks';
+import { chip, expectNoHorizontalOverflow, expectNoSeriousA11yViolations } from '../support/checks';
 import { test } from '../support/fixtures';
 import { arrivedBefore, FRAMED, LOAD_MS, LONG_MS, patient as expect, spotOf, still } from '../support/scene';
 
@@ -14,7 +14,7 @@ const sizes = [
 ] as const;
 const ERROR = 'Unable to connect to the server: net/http: TLS handshake timeout';
 
-const helm = (page: Page) => page.locator('[data-helm] button').filter({ hasText: /the helm$/ });
+const helm = (page: Page) => page.locator('[data-helm-button]');
 const warning = (page: Page) => page.locator('[data-warning]');
 const lost = (page: Page) => page.locator('[data-lost]');
 const message = (page: Page) => page.locator('[data-signal] [role="status"]');
@@ -74,7 +74,7 @@ const watch = (page: Page) =>
     Object.assign(window, { seen });
     let last = '';
     const look = () => {
-      const button = document.querySelector('[data-helm] button:not([aria-keyshortcuts])');
+      const button = document.querySelector('[data-helm-button]');
       const mist = document.querySelector('[data-signal] > div');
       const now: Seen = {
         phase: window.__scene3d?.signal?.()?.state().phase,
@@ -181,11 +181,12 @@ test.describe('past the last buoys @dashboard', () => {
     await load(page, DESK);
     await loseIt(page);
     await watch(page);
-    const input = page.getByRole('textbox', { name: 'Command' });
-    await input.fill('kubectl describe node mumbai');
+    // From the list of objects: there's no prompt at the helm (#359).
+    const mumbai = page.locator('[role="toolbar"][aria-label="Scene objects"] [data-object="node:mumbai"]');
+    await mumbai.focus();
     // With half of it gone there's something to see coming back.
     await expect.poll(async () => (await signal(page))?.left).toBeLessThan(6);
-    await input.press('Enter');
+    await mumbai.press('Enter');
     await expect(message(page)).toHaveText('Connection to sohan-cluster restored');
     await expect(warning(page)).toHaveCount(0);
     expect(await steering(page)).toBe(false);
@@ -207,7 +208,7 @@ test.describe('past the last buoys @dashboard', () => {
     const off = await page.evaluate(async () => {
       const scene = window.__scene3d;
       const spots: { x: number; z: number; turn: number }[] = [];
-      const button = document.querySelector<HTMLElement>('[data-helm] button:not([aria-keyshortcuts])');
+      const button = document.querySelector<HTMLElement>('[data-helm-button]');
       const enabled: string[] = [];
       while (scene?.signal?.()?.state().phase === 'ride') {
         const [x = 0, , z = 0] = scene.ship?.() ?? [];
@@ -267,10 +268,7 @@ test.describe('past the last buoys @dashboard', () => {
         page.getByRole('navigation', { name: 'Commands' }),
       ];
       await expect(title).toBeVisible();
-      // On the desk someone types meanwhile, and goes on once it's over.
-      const typed = name === 'desk' ? page.getByRole('textbox', { name: 'Command' }) : helm(page);
-      if (name === 'desk') await typed.fill('kubectl get');
-      else await typed.focus();
+      await helm(page).focus();
       // From inside the page: each phase is short, and a slow page takes long to answer.
       const { all: seen, stays } = await page.evaluate(async () => {
         const shows = (selector: string) => {
@@ -292,7 +290,7 @@ test.describe('past the last buoys @dashboard', () => {
               const el = document.querySelector(selector);
               return el !== null && fading.some((one) => one?.contains(el));
             };
-            const parts = ['h1', '[data-helm] button', 'nav a', '[data-scene-labels]'];
+            const parts = ['h1', '[data-helm-button]', 'nav a', '[data-scene-labels]'];
             tell(parts.filter((part) => !fades(part)));
           }).observe(root, { attributeFilter: ['data-connection'] });
         });
@@ -303,7 +301,7 @@ test.describe('past the last buoys @dashboard', () => {
           if (at)
             all.push({
               phase: at.phase === 'lost' && at.time < 1 ? 'closing' : at.phase,
-              ui: ['h1', '[data-helm] button', 'nav a', '[data-dock]'].some(shows),
+              ui: ['h1', '[data-helm-button]', 'nav a', '[data-dock]'].some(shows),
               harbor: shows('[data-scene3d] canvas'),
               covered: dark?.width === innerWidth && dark.height === innerHeight,
               focus: document.activeElement?.tagName ?? '',
@@ -324,8 +322,7 @@ test.describe('past the last buoys @dashboard', () => {
       await expect(title).toBeVisible();
       await expect(chips).toBeVisible();
       await expect(lost(page)).toHaveCount(0);
-      await expect(typed).toBeFocused();
-      if (name === 'desk') await expect(typed).toHaveValue('kubectl get');
+      await expect(helm(page)).toBeFocused();
       expect(await steering(page)).toBe(true);
     });
 });
@@ -366,8 +363,10 @@ test.describe('the message in the bottle @dashboard', () => {
       await expect(note(page)).toBeFocused();
       for (const name of ['Write back', 'Close'])
         await expect(note(page).getByRole('button', { name })).toBeInViewport({ ratio: 1 });
-      // The helm's buttons would be half under the paper.
-      await expect(helm(page)).toBeHidden();
+      // The paper ends over the row of buttons (#359).
+      const [paper, buttons] = [await note(page).boundingBox(), await helm(page).boundingBox()];
+      if (!paper || !buttons) throw new Error('no box');
+      expect(paper.y + paper.height).toBeLessThanOrEqual(buttons.y);
       await page.keyboard.press('Escape');
       await expect(helm(page)).toBeVisible();
       await expect(row(page)).toBeFocused();
@@ -408,7 +407,7 @@ test.describe('the message in the bottle @dashboard', () => {
       await page.keyboard.press('Enter');
       await writeBack();
       // A list selects nothing either.
-      await page.getByRole('link', { name: 'Experience', exact: true }).click();
+      await (await chip(page, 'Experience')).click();
       await expect(form).toHaveCount(0);
       await still(page);
       expect(await away()).toBeLessThan(10);

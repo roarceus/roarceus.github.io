@@ -1,5 +1,6 @@
 import { useStore } from '@nanostores/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ACESFilmicToneMapping,
   PCFShadowMap,
@@ -16,7 +17,7 @@ import { dockPlace } from '@/lib/scene/dock-place';
 import type { GroupLine } from '@/lib/scene/groups';
 import { cardInsets, freeArea } from '@/lib/scene/insets';
 import type { LabelItem } from '@/lib/scene/labels';
-import { labelItems, labelSpots, partsShown } from '@/lib/scene/labels';
+import { labelItems, labelSpots, lampBox, partsShown } from '@/lib/scene/labels';
 import { sceneLayout, withClones, type SceneLayout, type Vec3 } from '@/lib/scene/layout';
 import { createClock } from '@/lib/scene/motion';
 import { objectCommand, sceneObjects, type SceneObject } from '@/lib/scene/objects';
@@ -42,7 +43,7 @@ import { $panel, $panelOpen, closePanel, keepsCamera, pickedPart } from '@/lib/s
 import { progress } from '@/lib/state/progress';
 import { reloadInto } from '@/lib/state/reload';
 import { $lastRun, leavePod, runCommand } from '@/lib/state/run';
-import { $homeView, $insidePod, $sceneFilter } from '@/lib/state/scene';
+import { $homeView, $insidePod, $sceneFilter, $sceneMode, $steering } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 
@@ -63,13 +64,14 @@ import {
 } from './camera';
 import { DockPrompt } from './DockPrompt';
 import { countsFrame, sharpness, watchFps } from './fps';
-import { HelmButtons } from './HelmButtons';
+import { HelmButtons, HelmCorner } from './HelmButtons';
 import { Labels, type LabelsHandle } from './Labels';
 import { startLoop, type Motion } from './loop';
 import { GLIDE_MS, glideCamera, type View } from './motion';
 import { ObjectList } from './ObjectList';
 import { createPackets } from './packets';
 import { readPalette } from './palette';
+import { PauseButton } from './PauseButton';
 import {
   createPicker,
   doubleClicks,
@@ -80,7 +82,7 @@ import {
   startPicking,
   targetBox,
 } from './pick';
-import { letGo, SCENE_BUTTON } from './scene-button';
+import { SCENE_BUTTON } from './scene-button';
 import { sceneScreen, watchScreen } from './screen';
 import { SoundButton } from './SoundButton';
 
@@ -121,9 +123,11 @@ const SLIDE_MS = 300;
 const FLOAT = 1.6;
 /** The ship's label is this far over the water, clear of its mast. */
 const OVER_SHIP = 7.4;
-/** How high over a pier `Dock` stands, and the room it keeps to the sides and over the buttons, in pixels. */
+/** How far the lighthouse's lamp room reaches from its middle. */
+const LAMP_ROOM = 2;
+/** How high over a pier `Dock` stands, and the room it keeps to the sides and to the cards, in pixels. */
 const OVER_PIER = 1.6;
-const DOCK_ROOM = { side: 12, buttons: 64 };
+const DOCK_ROOM = 12;
 
 /**
  * The 3D scene island (stage-4 Tasks 7 and 7b, ADR 0006): draws the cluster from the content snapshot,
@@ -156,7 +160,7 @@ const DOCK_ROOM = { side: 12, buttons: 64 };
  * camera looks at is in the middle of what they leave free, and the home view fits the cluster in there.
  */
 
-/** At the bottom right, above the desk's terminal card (`--dock`) and left of `Show details` while that shows. */
+/** At the bottom right, above the row of buttons (`--dock`) and left of `Show details` while that shows. */
 const CORNER = `absolute z-dock right-3.5 bottom-[calc(var(--dock,0px)+0.75rem)] desk:right-6 desk:in-[main:has([data-show-details]:not([hidden]))]:right-37`;
 
 type RoomModule = typeof Interior;
@@ -176,18 +180,20 @@ const BOTTLE_ROW: SceneObject = {
 /** The cards past the last buoys (#341), once the first helm loaded them. */
 let SignalWarning: typeof Signals.SignalWarning | undefined;
 
-/** The open object list and our buttons: the labels stay off them, as they do off the crumbs and legend. */
+/** The open object list and what we put over the scene: the labels stay off them, as they do off the crumbs and legend. */
 const OVERLAYS = '[role="toolbar"], [data-step-inside], [data-helm] > *, [data-mooring], [data-bottle]';
 /**
- * What floats over the scene from outside it: on desk the header (#305), the details, and the terminal; on phones
- * the details are a window, and the rest isn't over it.
+ * What floats over the scene from outside it: the details, the row of buttons at the bottom with the open terminal, and
+ * on the desk the header (#305), which is above a phone's scene.
  */
 const CARDS = '[data-details], [data-dock], [data-scene-header]';
 /**
  * What no label may cover. Of the header only what it shows: its empty middle is over the lighthouse, and counting
- * it sent the apiserver's name down the tower (#309).
+ * it sent the apiserver's name down the tower (#309). Of the row at the bottom only its groups, with open water
+ * between them (#359).
  */
-const LABEL_COVERS = '[data-details], [data-dock], [data-scene-header] > *';
+const LABEL_COVERS =
+  '[data-details], [data-group], [data-scene-header] > *, [data-scene-overlay][data-on], [data-show-details]';
 /** Where the game's clones sit, kept across rebuilds (a turned phone) so none moves. */
 let clonePlaces: ClonePlaces = new Map();
 
@@ -211,7 +217,13 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
   const labelsRef = useRef<LabelsHandle>(null);
   const topRef = useRef<HTMLDivElement>(null);
   /** The visitor steers the ship (#329), and the island whose dock is in reach. */
-  const [steering, setSteering] = useState(false);
+  const steering = useStore($steering);
+  /** The groups at the bottom of the page that our buttons go in (#359). On the 2D map they stay empty. */
+  const in3d = useStore($sceneMode).mode === '3d';
+  const [helmSlot, viewSlot] = useMemo(
+    () => ['helm', 'view'].map((name) => document.querySelector(`[data-slot="${name}"]`)),
+    [],
+  );
   const [dock, setDock] = useState<string>();
   const [boosting, setBoosting] = useState(false);
   /** Past the last buoys (#341): its cards, and whether the helm is locked. */
@@ -346,11 +358,24 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       let flight: Flight | undefined;
       let tookOff: number | undefined;
       const size = () => ({ width: canvas.clientWidth, height: canvas.clientHeight });
-      const readInsets = () =>
+      const cover = (of: Element[]) =>
         cardInsets(
           canvas.getBoundingClientRect(),
-          cards.map((card) => card.getBoundingClientRect()),
+          of.map((card) => card.getBoundingClientRect()),
         );
+      /**
+       * Of the terminal only its prompt, in the row of buttons: the harbor holds still when it opens (#359). A phone
+       * doesn't show it.
+       */
+      const readInsets = () =>
+        cover(
+          cards.map((card) => {
+            const prompt = card.querySelector('[data-fold] + *');
+            return prompt?.clientHeight ? prompt : card;
+          }),
+        );
+      /** The row of buttons at the bottom (#359), with the open terminal. */
+      const dockInset = () => cover(cards.filter((card) => card.matches('[data-dock]'))).bottom;
       /** What the cards cover, as last measured. */
       let insets = readInsets();
       const lighthouse = layout.controlPlane.position;
@@ -369,7 +394,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       /** The island whose dock is in reach. */
       let moored: string | undefined;
       const top = new Vector3();
-      const chrome = canvas.closest('section')?.querySelectorAll('[data-scene-overlay]') ?? [];
+      const chrome = canvas.closest('section')?.querySelectorAll('[data-scene-overlay]:not(ul)') ?? [];
       /** The selected pod's label follows it as it rises, and as a crane carries it. */
       const anchorsOf = (
         key: string,
@@ -423,10 +448,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           pier,
           { width: prompt.offsetWidth, height: prompt.offsetHeight },
           {
-            left: DOCK_ROOM.side,
-            top: insets.top + DOCK_ROOM.side,
-            right: width - insets.right - DOCK_ROOM.side,
-            bottom: height - insets.bottom - DOCK_ROOM.buttons,
+            left: DOCK_ROOM,
+            top: insets.top + DOCK_ROOM,
+            right: width - insets.right - DOCK_ROOM,
+            bottom: height - Math.max(insets.bottom, dockInset()) - DOCK_ROOM,
           },
           boost && new DOMRect(boost.left - box.left, boost.top - box.top, boost.width, boost.height),
         );
@@ -439,10 +464,14 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         const handle = labelsRef.current;
         if (!handle) return;
         const box = canvas.getBoundingClientRect();
+        const onScreen = (at: Vector3) => {
+          at.project(camera);
+          return { x: ((at.x + 1) / 2) * box.width, y: ((1 - at.y) / 2) * box.height };
+        };
         const overlays = [
           ...(canvas.parentElement?.querySelectorAll(OVERLAYS) ?? []),
           ...chrome,
-          ...document.querySelectorAll(`[data-show-details], ${LABEL_COVERS}`),
+          ...document.querySelectorAll(LABEL_COVERS),
         ];
         const reserved = overlays
           .map((element) => element.getBoundingClientRect())
@@ -455,15 +484,22 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             height: rect.height,
           }));
         const { selected, focused, lifting } = link.state();
+        const { lamp } = objects;
+        // A name you picked may cover it: up close the lighthouse fills the picture.
+        if (lamp.w > 0 && selected === undefined) {
+          const middle = onScreen(point.copy(lamp));
+          point.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(LAMP_ROOM * lamp.w);
+          reserved.push(lampBox(middle, onScreen(point.add(lamp))));
+        }
         handle.update({
           width: box.width - insets.right,
-          height: box.height - insets.bottom,
+          // On the desk there's room between the groups at the bottom.
+          height: box.height - (phone ? insets.bottom : 0),
           project: (key) =>
             anchorsOf(key, selected, lifting)?.map((anchor) => {
-              point.set(...anchor).project(camera);
+              const at = onScreen(point.set(...anchor));
               return {
-                x: ((point.x + 1) / 2) * box.width,
-                y: ((1 - point.y) / 2) * box.height,
+                ...at,
                 // Past the far plane or behind the camera.
                 front: point.z < 1,
               };
@@ -844,7 +880,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       /** Reads the cards again and slides the picture to the middle of what they leave free. */
       const aim = (ms = SLIDE_MS) => {
         insets = readInsets();
-        canvas.parentElement?.style.setProperty('--dock', `${String(phone ? 0 : insets.bottom)}px`);
+        canvas.parentElement?.style.setProperty('--dock', `${String(dockInset())}px`);
         const { cx, cy } = freeArea(size(), insets);
         if (cx === aimed.cx && cy === aimed.cy) return;
         aimed = { cx, cy };
@@ -953,7 +989,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         aim(heading ? GLIDE_MS : SLIDE_MS);
         catchUp();
         // A phone's window that closes over a home view made for what it left: back to the whole screen.
-        if (phone && atHome && insets.right + insets.bottom === 0 && !sameCards()) goHome();
+        if (phone && atHome && insets.right === 0 && insets.bottom <= dockInset() && !sameCards()) goHome();
       };
       // Esc and `cluster-info` bring the camera home, refitted if it's already there with other cards open.
       // Inside a pod the room keeps the camera (#293).
@@ -1069,7 +1105,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         picking.showCursor();
         steered = false;
         moored = undefined;
-        setSteering(false);
+        $steering.set(false);
         setDock(undefined);
       };
       /** My message in the bottle (#341), from the helm beside it or from anywhere. */
@@ -1172,7 +1208,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
                 loop.invalidate();
               },
             });
-            setSteering(true);
+            $steering.set(true);
             picking.showCursor();
             // The ship leaves the island it was at, and a phone's window would cover the buttons.
             closePanel();
@@ -1833,40 +1869,43 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 hidden h-8 bg-linear-to-b from-(--scene-bg) to-transparent upright:block"
       />
-      {/* The heartbeats never end, so the page has its own way to stop them (WCAG 2.2.2). On phones the open details
-          window covers that corner. */}
+      {/* On phones the open details window covers that corner. */}
       {scene && (
         <div
           data-helm
-          className={`${CORNER} pointer-events-none flex flex-col items-end gap-2.5 *:pointer-events-auto in-data-[renderer=svg]:hidden ${panelOpen ? 'phone:hidden' : ''} ${counter || noteOpen ? 'phone:top-3 phone:bottom-auto' : ''} ${noteOpen ? 'phone:[@media(max-height:600px)]:hidden' : ''}`}
+          className={`${CORNER} pointer-events-none *:pointer-events-auto in-data-[renderer=svg]:hidden ${panelOpen ? 'phone:hidden' : ''} ${counter || noteOpen ? 'phone:top-3 phone:bottom-auto' : ''} ${noteOpen ? 'phone:[@media(max-height:600px)]:hidden' : ''}`}
         >
-          <HelmButtons
-            ref={leaveRef}
-            available={insidePod === undefined}
-            steering={steering}
-            locked={locked}
+          <HelmCorner
+            steering={steering && !locked}
             dock={dock}
             boosting={boosting}
             onBoost={(on) => helmRef.current?.boost(on)}
             onLook={(at) => helmRef.current?.look(at)}
-            onHelm={() => helmRef.current?.toggle()}
-          >
-            {(paused || !reduced) && (
-              <button
-                type="button"
-                data-cursor={paused ? 'steam' : 'anchor'}
-                onClick={(event) => {
-                  letGo(event);
-                  $motionPaused.set(!paused);
-                }}
-                className={`relative ${SCENE_BUTTON}`}
-              >
-                {paused ? 'Resume motion' : 'Pause motion'}
-              </button>
-            )}
-            <SoundButton read={readHarbor} atTop={counter || noteOpen} />
-          </HelmButtons>
+          />
         </div>
+      )}
+      {scene && in3d && (
+        <>
+          {helmSlot &&
+            insidePod === undefined &&
+            createPortal(
+              <HelmButtons
+                ref={leaveRef}
+                steering={steering}
+                locked={locked}
+                onHelm={() => helmRef.current?.toggle()}
+              />,
+              helmSlot,
+            )}
+          {viewSlot &&
+            createPortal(
+              <>
+                {(paused || !reduced) && <PauseButton />}
+                <SoundButton read={readHarbor} />
+              </>,
+              viewSlot,
+            )}
+        </>
       )}
       {warning && SignalWarning && scene && <SignalWarning {...warning} />}
       {counter && BoothCard && (

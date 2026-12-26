@@ -5,10 +5,10 @@ import {
   STATUS_PILL,
   button,
   chip,
-  commandChip,
   focusRing,
   inputBorder,
   panel,
+  plateButton,
   target,
 } from './recipes';
 
@@ -49,11 +49,22 @@ describe('ui recipes', () => {
     ['secondary button', button('secondary')],
     ['ghost button', button('ghost')],
     ['chip', chip()],
-    ['command chip', commandChip()],
-    ['acting command chip', commandChip(true)],
   ])('gives every %s a 44px target and the focus ring', (_name, recipe) => {
     expect(classes(recipe)).toEqual(expect.arrayContaining([...classes(target), ...classes(focusRing)]));
     expect(classes(target)).toEqual(expect.arrayContaining(['min-h-11', 'min-w-11']));
+  });
+
+  it("draws a line under a plate's button on hover, and never fills it (#359)", () => {
+    for (const drawn of [plateButton(), plateButton('main'), plateButton('heal')].map(classes)) {
+      expect(drawn).toEqual(expect.arrayContaining(['hover:before:scale-x-100', ...classes(focusRing)]));
+      expect(drawn.filter((c) => c.startsWith('hover:bg-'))).toEqual([]);
+    }
+    expect(classes(plateButton())).toContain('hover:text-accent');
+    expect(classes(plateButton('main'))).toEqual(
+      expect.arrayContaining(['bg-accent-fill', 'text-accent-soft', 'hover:text-accent']),
+    );
+    expect(classes(plateButton('heal'))).toContain('text-status-failed');
+    expect(classes(plateButton('heal'))).not.toContain('hover:text-accent');
   });
 
   it('sets buttons in the concept type: Inter 13px', () => {

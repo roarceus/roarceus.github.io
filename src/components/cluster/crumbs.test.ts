@@ -1,12 +1,11 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import { play, resetGame } from '@/lib/state/game';
 import { $insidePod, $sceneFilter } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
-import { DESK_QUERY } from '@/lib/utils/screen';
 
 import { crumbsFor, startCrumbs } from './crumbs';
 
@@ -89,7 +88,7 @@ function header(): HTMLElement {
     el('button', { leavePod: '', phone: '' }, 'Leave pod/', el('span', { crumbPod: '' })),
     { hidden: true },
   );
-  const root = el('header', {}, h1, el('div', { intro: '' }, 'tagline'), nav, leave);
+  const root = el('header', {}, h1, nav, leave);
   document.body.append(root);
   return root;
 }
@@ -103,16 +102,7 @@ const get = (root: Element, selector: string) => {
 const text = (element: Element) => [...element.children].map((child) => child.textContent).join(' ');
 
 let stop: () => void = () => undefined;
-// Desk unless a test says phone: the crumbs show on desk only.
-let desk = true;
-
 beforeEach(() => {
-  desk = true;
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: desk && query === DESK_QUERY,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-  }));
   document.body.replaceChildren();
   $insidePod.set(undefined);
   $selection.set(undefined);
@@ -123,23 +113,20 @@ beforeEach(() => {
 afterEach(() => {
   stop();
   resetGame();
-  vi.unstubAllGlobals();
 });
 
 describe('startCrumbs', () => {
-  it('shows the intro and no crumbs at home', () => {
+  it('shows no crumbs at home', () => {
     const root = header();
     stop = startCrumbs(root);
-    expect(get(root, '[data-intro]').hidden).toBe(false);
     expect(get(root, '[data-crumbs]').hidden).toBe(true);
   });
 
-  it('swaps the intro for the crumbs, links as buttons that run their commands', () => {
+  it('shows the crumbs, links as buttons that run their commands', () => {
     const root = header();
     stop = startCrumbs(root);
     $selection.set({ kind: 'pod', name: 'asktrace' });
     const nav = get(root, '[data-crumbs]');
-    expect(get(root, '[data-intro]').hidden).toBe(true);
     expect(nav.hidden).toBe(false);
     expect(text(nav)).toBe('sohan-cluster / northeastern / pod/asktrace');
     const buttons = [...nav.querySelectorAll('button')];
@@ -150,14 +137,6 @@ describe('startCrumbs', () => {
     // Crumbs are navigation: they leave a pod the terminal is in (#259).
     expect(buttons.every((button) => button.dataset.leave === '')).toBe(true);
     expect(get(nav, 'b').textContent).toBe('pod/asktrace');
-  });
-
-  it('keeps Open to work on a phone, where the crumbs never show, so the header keeps its height', () => {
-    desk = false;
-    const root = header();
-    stop = startCrumbs(root);
-    $selection.set({ kind: 'pod', name: 'asktrace' });
-    expect(get(root, '[data-intro]').hidden).toBe(false);
   });
 
   it('adds exit inside a pod, which leaves it, and shows the Leave button', () => {

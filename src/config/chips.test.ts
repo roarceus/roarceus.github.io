@@ -17,4 +17,9 @@ describe('commandChips', () => {
       ['Self-heal', 'delete po --field-selector=status.phase=Failed'],
     ]);
   });
+
+  it('says which are sections, and what the others do (#359)', () => {
+    const groups = commandChips().map(({ group }) => group);
+    expect(groups).toEqual([...Array.from({ length: 7 }, () => 'section'), 'pod', 'break', 'heal']);
+  });
 });

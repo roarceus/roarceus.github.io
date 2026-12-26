@@ -1,3 +1,4 @@
+import { $exploreOpen, closeExplore } from '@/lib/state/controls';
 import { $panelOpen, hideDetails } from '@/lib/state/panel';
 import { escapeScene, leavePod } from '@/lib/state/run';
 import { $sceneFilter } from '@/lib/state/scene';
@@ -5,7 +6,7 @@ import { onDesk } from '@/lib/utils/screen';
 
 /**
  * Esc on the dashboard (concept behavior inventory §4): clears the skill filter, else goes back to the
- * about view and the home camera. On phones it closes the details window first, which keeps the selection. A
+ * about view and the home camera. The open sections fold before that (#359). On phones it closes the details window first, which keeps the selection. A
  * form keeps its Esc, so a drafted message isn't lost. The phone's "Clear" button clears the filter too, and its
  * "Leave" button leaves the pod (#107). Returns a function that stops it.
  */
@@ -17,6 +18,7 @@ export function startSceneKeys(): () => void {
     const { target } = event;
     if (target instanceof Element && target.closest('form') && !target.closest('[data-booth]')) return;
     if ($panelOpen.get() && !onDesk()) hideDetails();
+    else if ($exploreOpen.get()) closeExplore();
     else escapeScene();
   };
   const onClick = (event: MouseEvent) => {

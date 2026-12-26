@@ -1,7 +1,8 @@
 import {
+  chip,
   expectNoHorizontalOverflow,
-  finishLoading,
   expectNoSeriousA11yViolations,
+  finishLoading,
   MIN_TARGET,
   unfold,
 } from '../support/checks';
@@ -121,6 +122,13 @@ test.describe('3D scene loader @dashboard', () => {
     const input = page.getByRole('textbox', { name: 'Command' });
     await input.fill(command);
     await input.press('Enter');
+  }
+
+  /** Runs an object's command from the keyboard's list, which is there at the helm too, where the prompt isn't (#359). */
+  async function fromList(page: Page, key: string) {
+    const row = page.locator(`[role="toolbar"][aria-label="Scene objects"] [data-object="${key}"]`);
+    await row.focus();
+    await row.press('Enter');
   }
 
   const sceneState = (page: Page) => page.evaluate(() => window.__scene3d?.state?.());
@@ -275,7 +283,8 @@ test.describe('3D scene loader @dashboard', () => {
       const [camera, open] = [await cameraOf(page), await screenOf(page, 'pod:asktrace')];
       const canvas = await page.locator('[data-scene3d] canvas').boundingBox();
       const cover = await details(page).boundingBox();
-      if (!canvas || !cover) throw new Error('no box');
+      const buttons = await page.locator('[data-dock]').boundingBox();
+      if (!canvas || !cover || !buttons) throw new Error('no box');
       await details(page).getByRole('button', { name: 'Close' }).click();
       await expect(details(page)).toBeHidden();
       await still(page);
@@ -287,7 +296,9 @@ test.describe('3D scene loader @dashboard', () => {
       const slide = (size: number, covered: number) => (size - Math.max(120, size - covered)) / 2;
       const beside = width > height;
       const across = beside ? slide(canvas.width, canvas.x + canvas.width - cover.x) : 0;
-      const down = beside ? 0 : slide(canvas.height, canvas.y + canvas.height - cover.y);
+      // The row of buttons stays, over the scene's bottom (#359).
+      const row = slide(canvas.height, canvas.y + canvas.height - buttons.y);
+      const down = beside ? 0 : slide(canvas.height, canvas.y + canvas.height - cover.y) - row;
       expect(Math.abs(closed.x - open.x - across)).toBeLessThan(2);
       expect(Math.abs(closed.y - open.y - down)).toBeLessThan(2);
     });
@@ -314,7 +325,9 @@ test.describe('3D scene loader @dashboard', () => {
           if (!label || getComputedStyle(label).visibility === 'hidden') return ['no name'];
           const at = label.getBoundingClientRect();
           return [
-            ...document.querySelectorAll('[data-step-inside], [data-helm] button, [data-scene-overlay]'),
+            ...document.querySelectorAll(
+              '[data-step-inside], [data-helm] button, [data-group], [data-scene-overlay][data-on]',
+            ),
           ]
             .filter((button) => {
               const box = button.getBoundingClientRect();
@@ -373,7 +386,7 @@ test.describe('3D scene loader @dashboard', () => {
       expect((await cameraOf(page)).position).toEqual(view.position);
     }
     // `About` goes home, as a second Esc does with a keyboard.
-    await page.getByRole('link', { name: 'About', exact: true }).click();
+    await (await chip(page, 'About')).click();
     await expect(details(page)).toBeVisible();
     await still(page);
     expect((await sceneState(page))?.selected).toBeUndefined();
@@ -494,7 +507,7 @@ test.describe('3D scene loader @dashboard', () => {
     const pod = await screenOf(page, 'pod:asktrace');
     await page.mouse.click(pod.x, pod.y);
     await expectClear(page, 'pod:asktrace');
-    await page.getByRole('navigation', { name: 'Commands' }).getByRole('link', { name: 'Skills' }).click();
+    await (await chip(page, 'Skills')).click();
     await expect.poll(async () => (await sceneState(page))?.selected).toBeUndefined();
     await expectClear(page, 'pod:asktrace');
   });
@@ -593,16 +606,18 @@ test.describe('3D scene loader @dashboard', () => {
     return camera;
   };
   /**
-   * The share of the scene's height the header and the bottom card leave free: a close view stands back by it, so
-   * its object fits between them (#304, #305).
+   * The share of the scene's height the header and the row of buttons leave free: a close view stands back by it, so
+   * its object fits between them (#304, #305). The open terminal over the row doesn't count (#359).
    */
   const freeShare = (page: Page) =>
     page.evaluate(() => {
       const scene = document.querySelector('[data-scene3d] canvas')?.getBoundingClientRect();
-      const dock = document.querySelector('[data-dock]')?.getBoundingClientRect();
+      const row = document
+        .querySelector('[data-group]:not([data-plate]):has([data-slot="view"])')
+        ?.getBoundingClientRect();
       const header = document.querySelector('[data-scene-header]')?.getBoundingClientRect();
       const top = Math.max(scene?.top ?? 0, header?.bottom ?? 0);
-      return scene && dock ? (dock.top - top) / scene.height : 1;
+      return scene && row ? (row.top - top) / scene.height : 1;
     });
   /** Bare ground at the scene's left edge, clear of the cards and of every object. */
   const bareGround = async (page: Page) => {
@@ -632,7 +647,11 @@ test.describe('3D scene loader @dashboard', () => {
     spots.sort((a, b) => b.room - a.room);
     // The booth and the bottle aren't on the map.
     return page.evaluate((all) => {
-      const free = all.find(({ x, y }) => window.__scene3d?.pick?.(x, y) === undefined);
+      const free = all.find(
+        ({ x, y }) =>
+          window.__scene3d?.pick?.(x, y) === undefined &&
+          document.elementFromPoint(x, y) === document.querySelector('[data-scene3d] canvas'),
+      );
       if (!free) throw new Error('no empty spot');
       return free;
     }, spots);
@@ -641,19 +660,22 @@ test.describe('3D scene loader @dashboard', () => {
   const homeAboveTerminal = async (page: Page) => {
     const start = (await cameraOf(page)).distance;
     await unfold(page, 'terminal');
-    // Opening a card only slides the view; going home works it out again.
+    // The terminal changes nothing about the view, and neither does going home with it open (#359).
     await page.keyboard.press('Escape');
-    await expect.poll(async () => (await cameraOf(page)).distance).toBeGreaterThan(start);
     await arrived(page);
+    expect((await cameraOf(page)).distance).toBeCloseTo(start, 3);
     return cameraOf(page);
   };
   /** The home view's distance with both cards open, as a typed command leaves them. */
   const homeBesideCards = async (page: Page) => {
     const start = (await cameraOf(page)).distance;
     await run(page, 'kubectl cluster-info');
-    await expect.poll(async () => (await cameraOf(page)).distance).toBeGreaterThan(start);
+    await expect(page.locator('[data-details]')).toBeVisible();
     await arrived(page);
-    return (await cameraOf(page)).distance;
+    // Further back only where the details leave the lighthouse island too little width (#359).
+    const { distance } = await cameraOf(page);
+    expect(distance).toBeGreaterThanOrEqual(start - 0.001);
+    return distance;
   };
   /** Checked often, for longer than two heartbeats take (one every 6.5 s), or every check could land on one. */
   const OFTEN = { intervals: [50], timeout: 15_000 };
@@ -727,12 +749,12 @@ test.describe('3D scene loader @dashboard', () => {
 
   test('still refits the home view after a click on nothing', async ({ page }) => {
     await drawn(page);
-    const home = await cameraOf(page);
+    const home = await homeBesideCards(page);
     const ground = await bareGround(page);
     await page.mouse.click(ground.x, ground.y);
-    // A portrait window has room above and below, so the lighthouse is seen from closer.
+    // Beside the details a portrait window is too narrow for the whole lighthouse island, so it's seen from further back.
     await page.setViewportSize({ width: 1024, height: 1366 });
-    await expect.poll(async () => (await cameraOf(page)).distance).toBeLessThan(home.distance - 2);
+    await expect.poll(async () => (await cameraOf(page)).distance).toBeGreaterThan(home + 2);
   });
 
   test('finishes a glide that a click on nothing interrupts', async ({ page }) => {
@@ -764,10 +786,10 @@ test.describe('3D scene loader @dashboard', () => {
     const stage = await drawn(page);
     const details = page.getByRole('region', { name: 'Details' });
     const about = details.getByText('cluster-info', { exact: true });
-    const ground = await bareGround(page);
     await run(page, 'kubectl describe pod asktrace');
     await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
     await arrived(page);
+    const ground = await emptySpot(page);
     const close = await cameraOf(page);
     await page.mouse.click(ground.x, ground.y);
     await expect(details.getByText('describe pod/asktrace', { exact: true })).toBeVisible();
@@ -881,13 +903,19 @@ test.describe('3D scene loader @dashboard', () => {
         .poll(async () => (await screenOf(page, 'component:etcd-control-plane')).x)
         .toBeLessThan(before.x - 100);
       expect((await cameraOf(page)).distance, 'a slide, not a zoom').toBeCloseTo(distance, 3);
-      // A command home works the view out again: all on the lighthouse island is left of the details, above the terminal.
+      // A command home works the view out again: all on the lighthouse island is left of the details, over the buttons.
+      // The open terminal lies over the island's shore (#359), and at 1024x700 over some of its parts too.
       // The other islands are around it, some behind the camera (#343).
       await homeBesideCards(page);
       const box = await stage.boundingBox();
       const card = await details(page).boundingBox();
-      const dock = await page.locator('[data-dock]').boundingBox();
-      if (!box || !card || !dock) throw new Error('no box');
+      const terminal = await page.locator('[data-dock]').boundingBox();
+      const row = await page
+        .locator('[data-group]')
+        .filter({ has: page.getByRole('button', { name: 'Hide buttons' }) })
+        .last()
+        .boundingBox();
+      if (!box || !card || !terminal || !row) throw new Error('no box');
       const keys = await stage
         .locator('[data-cluster-map="wide"] [data-object]')
         .evaluateAll((els) =>
@@ -901,7 +929,10 @@ test.describe('3D scene loader @dashboard', () => {
         expect(x, `${String(keys[i])} in from the left`).toBeGreaterThan(box.x);
         expect(x, `${String(keys[i])} left of the details`).toBeLessThan(card.x);
         expect(y, `${String(keys[i])} under the top bar`).toBeGreaterThan(box.y);
-        expect(y, `${String(keys[i])} above the terminal`).toBeLessThan(dock.y);
+        const key = String(keys[i]);
+        expect(y, `${key} over the buttons`).toBeLessThan(row.y);
+        if (viewport.width >= 1280 && key !== 'node:control-plane')
+          expect(y, `${key} over the terminal`).toBeLessThan(terminal.y);
       }
     });
   }
@@ -942,7 +973,7 @@ test.describe('3D scene loader @dashboard', () => {
         pod: window.__scene3d?.screen?.('pod:asktrace'),
         scene: box('[data-scene3d] canvas'),
         details: box('[data-details]'),
-        dock: box('[data-dock]'),
+        dock: box('[data-group]:not([data-plate]):has([data-slot="view"])'),
         header: box('[data-scene-header]'),
       };
     });
@@ -954,7 +985,7 @@ test.describe('3D scene loader @dashboard', () => {
     expect(close.distance).toBeCloseTo(39 / ((dock.top - top) / scene.height), 1);
     expect(close.polar).toBeLessThan(home.polar - 0.05);
     expect(close.polar).toBeGreaterThan(1);
-    // In the middle of what the cards leave free: left of the details, between the header and the terminal.
+    // In the middle of what the cards leave free: left of the details, between the header and the buttons.
     expect(Math.abs(pod.x - (scene.left + there.details.left) / 2)).toBeLessThan(scene.width * 0.05);
     expect(Math.abs(pod.y - (top + dock.top) / 2)).toBeLessThan(scene.height * 0.05);
     await page.keyboard.press('Escape');
@@ -962,6 +993,27 @@ test.describe('3D scene loader @dashboard', () => {
     const back = await cameraOf(page);
     expect(back.distance).toBeCloseTo(home.distance, 3);
     expect(back.target).toEqual(home.target);
+  });
+
+  test('holds still when the terminal opens and closes (#359)', async ({ page }) => {
+    await drawn(page);
+    const spot = () => screenOf(page, 'component:etcd-control-plane');
+    const toggle = async (name: string) => {
+      await page.getByRole('button', { name, exact: true }).click();
+      await arrived(page);
+    };
+    const before = await spot();
+    const camera = await cameraOf(page);
+    await toggle('Show terminal');
+    await expect(page.getByRole('log', { name: 'Terminal output' })).toBeVisible();
+    // Reduced motion slides it at once, two frames after the terminal's box at the latest.
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done)))),
+    );
+    expect(await spot(), 'with the terminal open').toEqual(before);
+    await toggle('Hide terminal');
+    expect(await spot(), 'with it closed again').toEqual(before);
+    expect(await cameraOf(page)).toEqual(camera);
   });
 
   test('keeps the glide when the window resizes the scene', async ({ page }) => {
@@ -1104,9 +1156,9 @@ test.describe('3D scene loader @dashboard', () => {
       // Two beats and the quiet between them take 20 s on any computer.
       test.setTimeout(LONG_MS);
       await page.emulateMedia({ reducedMotion: 'no-preference' });
-      const stage = await drawn(page, viewport);
-      const pause = stage.getByRole('button', { name: 'Pause motion' });
-      const resume = stage.getByRole('button', { name: 'Resume motion' });
+      await drawn(page, viewport);
+      const pause = page.getByRole('button', { name: 'Pause motion' });
+      const resume = page.getByRole('button', { name: 'Resume motion' });
       await expect(pause).toBeVisible({ timeout: 15_000 });
       await expect.poll(async () => (await packetsOf(page)).heartbeats, OFTEN).toBeGreaterThan(0);
       await pause.press('Enter');
@@ -1127,12 +1179,23 @@ test.describe('3D scene loader @dashboard', () => {
     });
   }
 
+  test('names the island behind the lighthouse on the smallest phone, off the lamp (#359)', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const stage = await drawn(page, { width: 320, height: 568 });
+    await arrived(page);
+    for (const key of ['control-plane', 'northeastern'])
+      await expect(stage.locator(`[data-label="node:${key}"]`)).toBeVisible();
+    await expect(stage.locator('[data-label="you"]')).toBeVisible();
+  });
+
   test('keeps the sea moving at rest, until Pause motion or reduced motion stops it (#307)', async ({
     page,
   }) => {
     test.setTimeout(LONG_MS);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    const stage = await drawn(page);
+    await drawn(page);
     const frames = async () => {
       const count = await page.evaluate(() => window.__scene3d?.frames?.());
       if (!count) throw new Error('no frames hook');
@@ -1144,7 +1207,7 @@ test.describe('3D scene loader @dashboard', () => {
       await page.waitForTimeout(500);
       return (await frames()).drawn === before;
     };
-    const pause = stage.getByRole('button', { name: 'Pause motion' });
+    const pause = page.getByRole('button', { name: 'Pause motion' });
     await expect(pause).toBeVisible({ timeout: 15_000 });
     await still(page);
     // Nothing but idle motion now, and it draws.
@@ -1155,33 +1218,30 @@ test.describe('3D scene loader @dashboard', () => {
     expect(triangles).toBeLessThanOrEqual(85_000);
     await pause.press('Enter');
     await expect.poll(resting, { timeout: 10_000 }).toBe(true);
-    await stage.getByRole('button', { name: 'Resume motion' }).press('Enter');
+    await page.getByRole('button', { name: 'Resume motion' }).press('Enter');
     await expect.poll(resting, { timeout: 10_000 }).toBe(false);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect.poll(resting, { timeout: 10_000 }).toBe(true);
   });
 
   test('offers no Pause motion button when the system already reduces motion', async ({ page }) => {
-    const stage = await drawn(page);
-    await expect(stage.getByRole('button', { name: 'Pause motion' })).toHaveCount(0);
+    await drawn(page);
+    await expect(page.getByRole('button', { name: 'Take the helm' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Pause motion' })).toHaveCount(0);
   });
 
-  test('hides Pause motion under the open details window on phones (WCAG 2.4.11)', async ({ page }) => {
+  test('keeps Pause motion clear of the open details window on phones (WCAG 2.4.11)', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    const stage = await drawn(
-      page,
-      { width: 320, height: 568 },
-      './?run=kubectl%20describe%20pod%20asktrace',
-    );
-    const pause = stage.getByRole('button', { name: 'Pause motion' });
-    await expect(page.getByRole('region', { name: 'Details' })).toBeVisible();
-    await expect(pause).toBeHidden();
-    await page.keyboard.press('Escape');
+    await drawn(page, { width: 320, height: 568 }, './?run=kubectl%20describe%20pod%20asktrace');
+    const pause = page.getByRole('button', { name: 'Pause motion' });
+    const details = page.getByRole('region', { name: 'Details' });
+    await expect(details).toBeVisible();
     await expect(pause).toBeVisible();
-    const box = await pause.boundingBox();
-    if (!box) throw new Error('no box');
-    // 36px drawn, 44px to tap.
-    expect(box.height).toBeGreaterThanOrEqual(36);
+    const [box, over] = [await pause.boundingBox(), await details.boundingBox()];
+    if (!box || !over) throw new Error('no box');
+    // The window ends over the row of buttons (#359).
+    expect(over.y + over.height).toBeLessThanOrEqual(box.y);
+    expect(box.height).toBeGreaterThanOrEqual(MIN_TARGET);
   });
 
   test('drops the packets in flight when reduced motion turns on', async ({ page }) => {
@@ -1264,7 +1324,11 @@ test.describe('3D scene loader @dashboard', () => {
           key: el.getAttribute('data-label') ?? '',
           ...box(el),
         })),
-        overlays: [...document.querySelectorAll('[data-scene-overlay]')].map(box),
+        overlays: [
+          ...document.querySelectorAll(
+            '[data-scene-overlay]:not(ul), [data-scene-overlay][data-on], [data-group]',
+          ),
+        ].map(box),
       };
     });
   }
@@ -1336,7 +1400,7 @@ test.describe('3D scene loader @dashboard', () => {
 
   test('brings a dragged camera home from the About chip, with nothing selected', async ({ page }) => {
     const stage = await drawn(page);
-    const about = page.getByRole('navigation', { name: 'Commands' }).getByRole('link', { name: /^About/ });
+    const about = await chip(page, 'About');
     // The first press opens the details: the lighthouse still fits beside them, so only the picture slides (#343).
     const TOWER = 'component:kube-apiserver-control-plane';
     const before = await screenOf(page, TOWER);
@@ -1466,7 +1530,7 @@ test.describe('3D scene loader @dashboard', () => {
       const header = page.locator('[data-scene-header]');
       // A little closer, so the roof brings the name up beside my intro, where the header is empty.
       await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.45);
-      for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -120);
+      for (let i = 0; i < 9; i++) await page.mouse.wheel(0, -120);
       await expect.poll(async () => (await cameraOf(page)).distance).toBeLessThan(start);
       await arrived(page);
       // A part has its name only while it's pointed at, focused, or selected (#343).
@@ -2188,12 +2252,14 @@ test.describe('3D scene loader @dashboard', () => {
       }
     });
 
-    test('leaves the keys to the prompt while it has focus, until the scene is clicked', async ({ page }) => {
+    test('leaves the keys to a field while it has focus, until the scene is clicked', async ({ page }) => {
       await drawn(page);
       await takeHelm(page);
       await still(page);
       const start = await at(page);
-      const prompt = page.getByRole('textbox', { name: 'Command' });
+      // The prompt leaves at the helm (#359), but the contact form opens there.
+      await page.getByRole('banner').getByRole('link', { name: 'Contact', exact: true }).click();
+      const prompt = details(page).getByRole('textbox').first();
       await prompt.click();
       await page.keyboard.type('wasde');
       await page.keyboard.press('ArrowLeft');
@@ -2223,19 +2289,25 @@ test.describe('3D scene loader @dashboard', () => {
 
     test('keeps the helm for a list, and sends requests from where the ship is', async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'no-preference' });
-      await drawn(page);
+      // There's no prompt at the helm (#359), so Back runs the list again.
+      await drawn(page, undefined, './?run=kubectl%20get%20pods%20-n%20projects');
+      await run(page, 'kubectl describe node northeastern');
+      await expect(page).toHaveURL(/describe\+node/);
+      await page.keyboard.press('Escape');
+      await expect.poll(async () => (await sceneState(page))?.selected).toBeUndefined();
+      await still(page);
       await takeHelm(page);
       await holdKey(page, 'a', () => pastX(page, -2));
       await still(page);
       const left = await at(page);
       const sent = await page.evaluate(() => window.__scene3d?.packets?.().sent ?? 0);
-      await run(page, 'kubectl get pods -n projects');
+      await page.goBack();
       await expect
         .poll(() => page.evaluate(() => window.__scene3d?.packets?.().sent ?? 0))
         .toBeGreaterThan(sent);
       expect(await steering(page)).toBe(true);
       expect(await at(page)).toEqual(left);
-      await run(page, 'kubectl describe node mastercontrol');
+      await fromList(page, 'node:mastercontrol');
       await docked(page, 'mastercontrol');
     });
 
@@ -2277,7 +2349,8 @@ test.describe('3D scene loader @dashboard', () => {
     test('offers no helm inside a pod or on the flat map', async ({ page }) => {
       const stage = await drawn(page);
       await takeHelm(page);
-      await run(page, 'kubectl exec -it asktrace -- sh');
+      await fromList(page, 'pod:asktrace');
+      await details(page).getByRole('link', { name: 'Step inside', exact: true }).click();
       await inRoom(page, 'asktrace');
       await expect(page.getByRole('button', { name: /the helm$/ })).toHaveCount(0);
       expect(await steering(page)).toBe(false);
@@ -2298,7 +2371,7 @@ test.describe('3D scene loader @dashboard', () => {
         if (!moorAt || !dock) throw new Error('no Dock');
         const others = [
           ...document.querySelectorAll(
-            '[data-helm] button, [aria-label="Legend"], [data-show-details]:not([hidden]), [data-details], [data-dock]',
+            '[data-helm] button, [data-scene-overlay][data-on], [data-show-details]:not([hidden]), [data-details], [data-group]',
           ),
         ]
           .map((element) => ({
@@ -2330,7 +2403,7 @@ test.describe('3D scene loader @dashboard', () => {
       { width: 2560, height: 1440 },
     ]) {
       test(`fits its buttons at ${String(viewport.width)}x${String(viewport.height)}`, async ({ page }) => {
-        // With motion on, so Pause motion is beside them.
+        // With motion on, so Pause motion is there too.
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         await drawn(page, viewport);
         await takeHelm(page);
@@ -2346,8 +2419,16 @@ test.describe('3D scene loader @dashboard', () => {
           };
           const scene = document.querySelector('[data-scene3d] canvas')?.getBoundingClientRect();
           return {
-            buttons: [...document.querySelectorAll('[data-helm] button, [data-mooring] button')].map(area),
-            others: [...document.querySelectorAll('[aria-label="Legend"], [data-show-details]:not([hidden])')]
+            buttons: [
+              ...document.querySelectorAll('[data-helm] button, [data-mooring] button, [data-dock] button'),
+            ]
+              .filter((element) => element.getBoundingClientRect().width > 0)
+              .map(area),
+            others: [
+              ...document.querySelectorAll(
+                '[data-scene-overlay][data-on], [data-show-details]:not([hidden])',
+              ),
+            ]
               .filter((element) => element.getBoundingClientRect().width > 0)
               .map(area),
             scene: scene && { left: scene.left, right: scene.right, bottom: scene.bottom },
@@ -2355,9 +2436,12 @@ test.describe('3D scene loader @dashboard', () => {
             audio: typeof AudioContext !== 'undefined',
           };
         });
-        expect(boxes.buttons).toHaveLength(boxes.audio ? 5 : 4);
+        // `Dock`, `Boost`, `Leave the helm`, pause, and sound, and on the desk `Hide buttons`.
+        const desk = viewport.width >= 900;
+        expect(boxes.buttons).toHaveLength((boxes.audio ? 5 : 4) + (desk ? 1 : 0));
         for (const [i, one] of boxes.buttons.entries()) {
-          expect(one.right - one.left, one.name).toBeGreaterThanOrEqual(MIN_TARGET);
+          // A mouse has the icons' 36px, a finger 44.
+          expect(one.right - one.left, one.name).toBeGreaterThanOrEqual(desk ? 36 : MIN_TARGET);
           expect(one.left, one.name).toBeGreaterThanOrEqual(boxes.scene?.left ?? 0);
           expect(one.right, one.name).toBeLessThanOrEqual(boxes.scene?.right ?? 0);
           for (const other of [...boxes.buttons.slice(i + 1), ...boxes.others]) {
@@ -2375,7 +2459,9 @@ test.describe('3D scene loader @dashboard', () => {
         expect(await dockTouches(page), 'folded').toEqual([]);
         // On phones the open details cover all of these buttons.
         if (viewport.width < 900) return;
-        await unfold(page, 'details', 'terminal');
+        // The contact form opens the details and leaves the helm to the visitor.
+        await page.getByRole('banner').getByRole('link', { name: 'Contact', exact: true }).click();
+        await expect(details(page)).toBeVisible();
         await expect(button(page, 'Dock at northeastern')).toBeVisible();
         // The scene reads the cards' new size a frame or more after they open.
         await expect.poll(() => dockTouches(page), { ...FRAMED, message: 'open' }).toEqual([]);
@@ -2387,10 +2473,31 @@ test.describe('3D scene loader @dashboard', () => {
     test.describe.configure({ timeout: LONG_MS });
     const roomOf = (page: Page) => page.evaluate(() => window.__scene3d?.room?.());
     const labels = (page: Page) => page.locator('[data-scene-labels] [data-label]:not([data-hidden])');
-    /** Where the room's view stands: 0, 6.6, 11.56, back from its target by the free height. */
+    /**
+     * How far from its target the room's view stands: 0, 6.6, 11.56, back by the free height, then by half a unit at a
+     * time until the room's corner (5.6, 0, 3.4) fits left of the details (`roomViews`).
+     */
+    const wideRoom = async (page: Page) => {
+      const [up, back] = [3.9, 12.56];
+      const whole = Math.hypot(up, back);
+      const { width, aspect } = await page.evaluate(() => {
+        const scene = document.querySelector('[data-scene3d] canvas')?.getBoundingClientRect();
+        const card = document.querySelector('[data-details]')?.getBoundingClientRect();
+        if (!scene) throw new Error('no scene');
+        return {
+          width: card?.width ? (card.left - scene.left) / scene.width : 1,
+          aspect: scene.width / scene.height,
+        };
+      });
+      let distance = whole / (await freeShare(page));
+      const nearer = (back * 4.4 - up * 2.7) / whole;
+      const half = Math.tan((21 * Math.PI) / 180) * aspect;
+      while (5.6 / ((distance - nearer) * half) > 0.95 * width) distance += 0.5;
+      return distance;
+    };
     const roomPosition = async (page: Page) => {
-      const share = await freeShare(page);
-      return [0, 2.7 + 3.9 / share, 12.56 / share - 1].map((n) => Math.round(n * 10) / 10);
+      const by = (await wideRoom(page)) / Math.hypot(3.9, 12.56);
+      return [0, 2.7 + 3.9 * by, 12.56 * by - 1].map((n) => Math.round(n * 10) / 10);
     };
     const ROOM = {
       'room:container': 'kubectl describe pod asktrace',
@@ -2451,8 +2558,6 @@ test.describe('3D scene loader @dashboard', () => {
 
     // The room's view refits to the box, one resize per page: on CI, WebKit has taken a second resize (back
     // from a tall box) without laying the page out again, so no resize reached the page (tests/e2e/CLAUDE.md).
-    /** The room's distance in a box wide enough for it (its position and target, as the test above checks). */
-    const wideRoom = async (page: Page) => Math.hypot(3.9, 12.56) / (await freeShare(page));
     /** Polls the camera's distance; a failure says which resizes and refits the page saw. */
     const roomDistance = (page: Page) => {
       const poll = expect.poll(async () => (await cameraOf(page)).distance);
@@ -2528,10 +2633,14 @@ test.describe('3D scene loader @dashboard', () => {
     test("brings the room's view back in when the box widens", async ({ page }) => {
       await drawn(page, { width: 1024, height: 1366 });
       await enterRoom(page);
-      expect((await cameraOf(page)).distance).toBeGreaterThan((await wideRoom(page)) + 2);
+      const narrow = (await cameraOf(page)).distance;
+      expect(narrow).toBeCloseTo(await wideRoom(page), 1);
       await page.setViewportSize({ width: 1280, height: 800 });
-      await expect.poll(() => freeShare(page)).toBeLessThan(0.65);
-      await roomDistance(page).near(await wideRoom(page));
+      // 0.90 of the tall box is free, and 0.83 of this one.
+      await expect.poll(() => freeShare(page)).toBeLessThan(0.87);
+      const wide = await wideRoom(page);
+      expect(wide).toBeLessThan(narrow - 2);
+      await roomDistance(page).near(wide);
     });
 
     test('steps inside on a double click on a pod, not on a control plane component', async ({ page }) => {
@@ -2564,17 +2673,17 @@ test.describe('3D scene loader @dashboard', () => {
         test.slow();
         await page.emulateMedia({ reducedMotion: motion });
         await drawn(page);
-        const home = await homeBesideCards(page);
+        // With the terminal folded, as About leaves it (#359).
+        const home = (await cameraOf(page)).distance;
         await enterRoom(page);
         const before = await echo(page, 'kubectl cluster-info').count();
-        await page
-          .getByRole('navigation', { name: 'Commands' })
-          .getByRole('link', { name: /^About/ })
-          .click();
+        // The sections fold the terminal (#359), which leaves the picture as it is.
+        const wide = await wideRoom(page);
+        await (await chip(page, 'About')).click();
         await expect(echo(page, 'kubectl cluster-info')).toHaveCount(before + 1);
         await arrived(page);
         expect(await roomOf(page)).toBe('asktrace');
-        expect((await cameraOf(page)).distance).toBeCloseTo(await wideRoom(page), 1);
+        expect((await cameraOf(page)).distance).toBeCloseTo(wide, 1);
         await crumb(page, 'sohan-cluster').click();
         await expect.poll(() => roomOf(page)).toBeUndefined();
         await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(home, 1);
@@ -2993,7 +3102,7 @@ test.describe('3D scene loader @dashboard', () => {
           }),
       );
       expect(await there).toBeLessThan(20);
-      await run(page, 'kubectl describe node mastercontrol');
+      await fromList(page, 'node:mastercontrol');
       await expect.poll(async () => (await sceneState(page))?.selected, FRAMED).toBe('node:mastercontrol');
       await expect(page.getByRole('button', { name: 'Leave the helm' })).toHaveCount(0);
       await still(page);

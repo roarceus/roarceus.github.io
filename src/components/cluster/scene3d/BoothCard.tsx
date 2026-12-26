@@ -408,7 +408,7 @@ export function BoothCard() {
 
   useLayoutEffect(() => {
     const card = ref.current;
-    if (!card || view === undefined) return;
+    if (!card) return;
     // Back at the counter, focus goes to the plank it left from.
     const plank =
       view === 'hello' && beforeRef.current
@@ -426,7 +426,7 @@ export function BoothCard() {
       data-booth
       tabIndex={-1}
       aria-label={name}
-      className={`pointer-events-auto absolute z-dock desk:top-[calc(var(--header,7rem)+0.75rem)] desk:max-h-[calc(100%-var(--header,7rem)-var(--dock,0px)-4.75rem)] phone:inset-x-3 phone:bottom-3 phone:max-h-[calc(100%-5rem)] ${look} ${focusRing} data-pointer:outline-none! data-pointer:[&_[data-plank]]:outline-none!`}
+      className={`pointer-events-auto absolute z-dock max-h-[calc(100%-var(--header,7rem)-var(--dock,0px)-1.5rem)] desk:top-[calc(var(--header,7rem)+0.75rem)] phone:inset-x-3 phone:bottom-[calc(var(--dock,0px)+0.75rem)] phone:[--header:0px] ${look} ${focusRing} data-pointer:outline-none! data-pointer:[&_[data-plank]]:outline-none!`}
     >
       <Body {...snapshot.data} />
     </section>

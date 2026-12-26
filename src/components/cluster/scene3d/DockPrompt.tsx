@@ -1,9 +1,8 @@
 import { useCallback, type Ref } from 'react';
 
+import { letGo } from '@/components/ui/let-go';
 import { focusRing } from '@/components/ui/recipes';
 import { BOTTLE } from '@/lib/state/bottle';
-
-import { letGo } from './scene-button';
 
 interface Props {
   /** The island, or `BOTTLE`. */

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { $exploreOpen, closeExplore, openExplore } from '@/lib/state/controls';
 import { $panel, $panelOpen } from '@/lib/state/panel';
 import { $sceneFilter } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
@@ -16,6 +17,7 @@ beforeEach(() => {
   desk = true;
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: desk && query === DESK_QUERY }));
   $panelOpen.set(true);
+  closeExplore();
   const input = document.createElement('input');
   input.id = 'cmd';
   const form = document.createElement('form');
@@ -51,6 +53,25 @@ describe('startSceneKeys', () => {
     expect($sceneFilter.get()).toBeUndefined();
     expect($selection.get()).toBeDefined();
     expect($panelOpen.get()).toBe(true);
+  });
+
+  it('folds the sections before it goes home (#359)', () => {
+    openExplore();
+    press();
+    expect($exploreOpen.get()).toBe(false);
+    expect($selection.get()).toBeDefined();
+    press();
+    expect($selection.get()).toBeUndefined();
+  });
+
+  it('on phones, closes the details window before the sections (#359)', () => {
+    desk = false;
+    openExplore();
+    press();
+    expect($panelOpen.get()).toBe(false);
+    expect($exploreOpen.get()).toBe(true);
+    press();
+    expect($exploreOpen.get()).toBe(false);
   });
 
   it('on phones, closes the details window first, then clears the filter', () => {

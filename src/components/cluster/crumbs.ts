@@ -3,7 +3,6 @@ import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { $liveSnapshot } from '@/lib/state/game';
 import { $insidePod, $sceneFilter } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
-import { onDesk } from '@/lib/utils/screen';
 
 /** One crumb: a step back is a link that runs its command; the last one is where you are. */
 export interface Crumb {
@@ -78,14 +77,13 @@ function draw(nav: HTMLElement, crumbs: Crumb[], inside: boolean): void {
 }
 
 /**
- * Keeps the header's crumbs in step with the stores (#305): at home the tagline and `Open to work`
- * show (`[data-intro]`), else the crumbs (`[data-crumbs]`). A focused crumb that goes hands focus to my
+ * Keeps the header's crumbs in step with the stores (#305): at home my role and `Open to work` show, else the crumbs
+ * (`[data-crumbs]`), and CSS hides the first two then (SceneHeader), so a turned tablet is right too (#359). A focused crumb that goes hands focus to my
  * name. Phones have no crumbs, so their Leave button (`[data-leave-pod]` outside the crumbs) shows inside a
  * pod. Returns a function that stops it.
  */
 export function startCrumbs(root: Element): () => void {
   const nav = root.querySelector<HTMLElement>('[data-crumbs]');
-  const intro = root.querySelector<HTMLElement>('[data-intro]');
   const render = () => {
     const pod = $insidePod.get();
     const crumbs = crumbsFor($selection.get(), pod, $sceneFilter.get()?.skill, $liveSnapshot.get());
@@ -101,8 +99,6 @@ export function startCrumbs(root: Element): () => void {
     const kept = focused?.dataset.run ?? (focused?.dataset.leavePod === undefined ? undefined : 'exit');
     draw(nav, crumbs, pod !== undefined);
     nav.hidden = crumbs.length === 0;
-    // Desk only: phones never show the crumbs, so `Open to work` stays and the header keeps its height (#305).
-    if (intro) intro.hidden = crumbs.length > 0 && onDesk();
     if (!focused) return;
     const same = [...nav.querySelectorAll<HTMLElement>('button')].find(
       (button) =>

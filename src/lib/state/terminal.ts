@@ -36,6 +36,19 @@ export const $terminal = map<{ entries: Entry[]; history: string[]; announcement
 /** Whether the terminal's output shows on the desk. It starts folded; the prompt and the buttons always show. */
 export const $terminalOpen = atom(false);
 
+/** The terminal was open when the buttons went (#359), so it comes back with them. */
+let again = false;
+
+/** Folds the terminal for something that needs its room. With `back`, `unfoldTerminal` opens it again if it was open. */
+export function foldTerminal(back = false): void {
+  again = back && $terminalOpen.get();
+  $terminalOpen.set(false);
+}
+
+export function unfoldTerminal(): void {
+  if (again) $terminalOpen.set(true);
+}
+
 let nextId = 1;
 
 /** A new entry's id: unique for the page, so the output keys stay stable. */

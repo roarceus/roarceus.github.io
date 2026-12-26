@@ -35,6 +35,9 @@ write down why. Stage 7 changes two things the concept shows (design `plans/stag
   `kube-node-lease`, `kube-public`, `kube-system`, `projects`), and only the two that hold pods link
   to `get pods -n <name>`. Phones show my name in the corner, as before. Built with #260.
 
+- **Since 2026-12-25 (#359)** the Self-heal button isn't always on the page: it shows beside the helm only while a pod
+  fails, when it has something to do. Its command is the same.
+
 ## Alternatives considered
 
 - **Keep the concept's chip:** a demo of self-healing that breaks a healthy pod reads as the wrong

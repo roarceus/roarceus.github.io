@@ -23,7 +23,7 @@ describe('cursorForRun (#338)', () => {
   });
 
   it('tells the command buttons apart that act on the cluster', () => {
-    const acting = commandChips().filter(({ acts }) => acts);
+    const acting = commandChips().filter(({ group }) => group !== 'section');
     expect(acting.map(({ label, command }) => [label, cursorForRun(`kubectl ${command}`)])).toEqual([
       ['Step inside a pod', 'doors'],
       ['Break something', 'storm'],

@@ -1,4 +1,4 @@
-import { expectHydrated, finishLoading, unfold } from '../support/checks';
+import { chip, expectHydrated, finishLoading, unfold } from '../support/checks';
 import { expect, test } from '../support/fixtures';
 import { landed, LOAD_MS, steadyTime } from '../support/scene';
 
@@ -186,11 +186,6 @@ test.describe('in-page transitions', () => {
   test.use({ webgl: false });
 
   const details = (page: Page) => page.getByRole('region', { name: 'Details' });
-  const command = (page: Page, label: string) =>
-    page
-      .getByRole('navigation', { name: 'Commands' })
-      .getByRole('link', { name: new RegExp(`^${label}( |$)`) });
-
   /** The longest transition duration on an element, in ms, and its opacity. */
   const motionOf = (locator: Locator) =>
     locator.evaluate((element) => {
@@ -211,7 +206,7 @@ test.describe('in-page transitions', () => {
     test(`opens the phone's details window (motion: ${reducedMotion})`, async ({ page, isMobile }) => {
       test.skip(!isMobile, 'the details window is the phone layout');
       await open(page, reducedMotion);
-      await command(page, 'Experience').press('Enter');
+      await (await chip(page, 'Experience')).press('Enter');
       // Focus moves in as it opens, before the slide ends.
       await expect(details(page)).toBeFocused({ timeout: 100 });
       const motion = await motionOf(details(page));
@@ -228,7 +223,7 @@ test.describe('in-page transitions', () => {
         .locator('[data-details]')
         .evaluate((element) => getComputedStyle(element).display);
       expect(display).toBe('none');
-      await expect(command(page, 'Experience')).toBeFocused({ timeout: 100 });
+      await expect(await chip(page, 'Experience')).toBeFocused({ timeout: 100 });
     });
 
     test(`fades in the panel view and the terminal result (motion: ${reducedMotion})`, async ({
@@ -237,7 +232,7 @@ test.describe('in-page transitions', () => {
     }) => {
       test.skip(isMobile, 'phones show results in the details window');
       await open(page, reducedMotion);
-      await command(page, 'Experience').click();
+      await (await chip(page, 'Experience')).click();
       await expect(details(page).getByRole('heading', { name: 'Experience and education' })).toBeVisible();
       // A chip opens only the details: open the terminal to see its result too.
       await unfold(page, 'terminal');

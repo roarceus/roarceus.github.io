@@ -5,8 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import type { CommandResult } from '@/lib/commands/types';
 import { emptyGame } from '@/lib/game/overlay';
+import { $controlsHidden, closeExplore, openExplore } from '@/lib/state/controls';
 import { $game, play, resetGame } from '@/lib/state/game';
-import { $insidePod } from '@/lib/state/scene';
+import { $insidePod, $steering } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 import { $terminal, $terminalOpen } from '@/lib/state/terminal';
@@ -31,6 +32,9 @@ beforeEach(() => {
   history.replaceState(null, '', BASE);
   $terminal.set({ entries: [], history: [], announcement: '' });
   // Open, as after a first typed command; the folding tests start folded.
+  $steering.set(false);
+  $controlsHidden.set(false);
+  closeExplore();
   $terminalOpen.set(true);
   $selection.set(undefined);
   $snapshot.set({ status: 'ready', data: SNAPSHOT });
@@ -57,8 +61,10 @@ function setup() {
       base={BASE}
       initial={{ input: 'kubectl get experience', result: INITIAL }}
       chips={[
-        { label: 'Projects', command: 'get pods -n projects' },
-        { label: 'Skills', command: 'top skills' },
+        { label: 'Projects', command: 'get pods -n projects', group: 'section' },
+        { label: 'Skills', command: 'top skills', group: 'section' },
+        { label: 'Step inside a pod', command: 'exec -it asktrace -- sh', group: 'pod' },
+        { label: 'Break something', command: 'chaos start', group: 'break' },
       ]}
     />,
   );
@@ -159,6 +165,34 @@ describe('Terminal', () => {
       expect(document.activeElement).toBe(toggle('Show terminal'));
     });
 
+    it('opens for a click on the prompt and for its first letter, not for the focus alone (#359)', () => {
+      const input = setup();
+      input.focus();
+      expect(output()).toBeNull();
+      fireEvent.click(input);
+      expect(output()).toBeTruthy();
+      fireEvent.click(toggle('Hide terminal'));
+      fireEvent.change(input, { target: { value: 'k' } });
+      expect(output()).toBeTruthy();
+    });
+
+    it('offers what a visitor may try, on its last line (#359)', async () => {
+      setup();
+      expect(screen.queryByRole('link', { name: 'Break something' })).toBeNull();
+      fireEvent.click(toggle('Show terminal'));
+      expect(screen.getByRole('link', { name: 'Step inside a pod' })).toBeTruthy();
+      screen.getByRole('link', { name: 'Break something' }).focus();
+      await actAsync(() => {
+        void play([
+          { kind: 'phase', slug: 'asktrace', phase: 'CrashLoopBackOff' },
+          { kind: 'phase', slug: 'deployment-gating-bot', phase: 'CrashLoopBackOff' },
+        ]);
+      });
+      // Nothing is left to break: the focus goes to the prompt.
+      expect(screen.queryByRole('link', { name: 'Break something' })).toBeNull();
+      expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Command' }));
+    });
+
     it('opens for a typed command', async () => {
       await type(setup(), 'kubectl version');
       expect(output()).toBeTruthy();
@@ -166,6 +200,7 @@ describe('Terminal', () => {
 
     it('stays folded for a chip with a view, and still says its result', async () => {
       setup();
+      await actAsync(openExplore);
       await actAsync(() => {
         fireEvent.click(screen.getByRole('link', { name: 'Skills' }));
       });
@@ -264,6 +299,7 @@ describe('Terminal', () => {
 
   it('runs a chip instead of following its plain-view link', async () => {
     setup();
+    await actAsync(openExplore);
     // Its name only, the command as a tooltip (#305).
     const chip = screen.getByRole('link', { name: 'Skills' });
     expect(chip.getAttribute('title')).toBe('kubectl top skills');
@@ -305,6 +341,23 @@ describe('Terminal', () => {
     return region;
   };
 
+  it('gives a phone the whole plate for the open sections (#359)', async () => {
+    setup();
+    const view = () =>
+      document.querySelector('[data-slot="view"]')?.closest('[data-group]:not([data-plate])');
+    expect(view()?.className).not.toContain('phone:hidden');
+    await actAsync(openExplore);
+    expect(view()?.className).toContain('phone:hidden');
+  });
+
+  it('hides nothing on a phone, which has no button to bring it back (#359)', async () => {
+    setup();
+    await actAsync(() => {
+      $controlsHidden.set(true);
+    });
+    expect(screen.getByRole('button', { name: 'Explore' })).toBeTruthy();
+  });
+
   it('keeps an empty status region for the load error, so the error is announced when it comes', () => {
     setup();
     expect(screen.queryByText(LOAD_ERROR)).toBeNull();
@@ -314,6 +367,9 @@ describe('Terminal', () => {
     ).toBe(true);
   });
 
+  /** Phones have one plate, with every button in it. */
+  const plate = () => document.querySelector('[data-plate]');
+
   it("on phones, puts the load error and Retry in the button row's place", () => {
     $snapshot.set({ status: 'error' });
     setup();
@@ -321,12 +377,12 @@ describe('Terminal', () => {
     expect(within(region).getByText(LOAD_ERROR).className).toContain('text-status-failed');
     expect(within(region).getByRole('button', { name: 'Retry' })).toBeTruthy();
     // Phones show the row instead of the buttons, which would only print the same error.
-    expect(screen.getByRole('navigation', { name: 'Commands' }).className).toContain('phone:hidden');
+    expect(plate()?.className).toContain('phone:hidden');
   });
 
   it('gives the buttons back on phones once the data loads', () => {
     setup();
-    expect(screen.getByRole('navigation', { name: 'Commands' }).className).not.toContain('phone:hidden');
+    expect(plate()?.className).not.toContain('phone:hidden');
   });
 
   it('keeps the error row while it retries, with Retry held, and moves focus on once it loads', async () => {
@@ -359,7 +415,7 @@ describe('Terminal', () => {
     await actAsync(() => undefined);
     expect(screen.queryByText(LOAD_ERROR)).toBeNull();
     // Phones: the first button, where Retry was.
-    expect(document.activeElement).toBe(screen.getByRole('link', { name: /Projects/ }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Explore' }));
   });
 
   it('shows Retry again, still focused, when the retry fails too', async () => {
@@ -405,7 +461,7 @@ describe('Terminal', () => {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
     expect(screen.getByRole('textbox', { name: 'Command' }).getAttribute('placeholder')).toBe(
-      'kubectl exec -it asktrace -- sh',
+      'kubectl get pods',
     );
   });
 
@@ -559,6 +615,32 @@ describe('Terminal', () => {
       fireEvent.keyDown(document.body, { key: ' ' });
       fireEvent.keyDown(document.body, { key: ' ' });
       expect(screen.getByText('-- more (3/3) -- Space for next page')).toBeTruthy();
+    });
+
+    it('hides everything but the way back, and an error (#359)', async () => {
+      const input = setup();
+      await actAsync(() => {
+        $controlsHidden.set(true);
+      });
+      expect(input.closest('[hidden]')).not.toBeNull();
+      expect(document.querySelector('[data-slot="view"]')?.closest('[hidden]')).not.toBeNull();
+      expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Show buttons']);
+      await actAsync(() => {
+        $snapshot.set({ status: 'error' });
+      });
+      expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+    });
+
+    it('gives the prompt its place at the helm only while the terminal is open (#359)', async () => {
+      const input = setup();
+      await actAsync(() => {
+        $steering.set(true);
+      });
+      expect(input.closest('[hidden]')).not.toBeNull();
+      await actAsync(() => {
+        $terminalOpen.set(true);
+      });
+      expect(input.closest('[hidden]')).toBeNull();
     });
 
     it('sizes the output to whole pages plus the paging line', () => {

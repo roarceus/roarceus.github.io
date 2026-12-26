@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-25_
+_Last updated: 2026-12-26_
 
 ## Current stage
 
@@ -13,9 +13,9 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 
 ## Next steps
 
-1. Tasks 1 to 12 are merged, 10a to 10f too (Task 12 as PR #356). Now: `Dock` covers `Boost` at the helm (#357), in review on
-   `fix/stage-8-dock-over-boost`. Then the booth in the phone's view of `personal` (Task 12a, #354), Task 13 (#315),
-   and Task 14 (#316).
+1. Tasks 1 to 12 are merged, 10a to 10f too, and the fix for `Dock` over `Boost` (PR #358). A compact header and three small
+   groups of buttons at the bottom (Task 12b, #359) are built and in review. Then suggestions in the terminal (Task 12c, #361), the booth in the phone's view of `personal`
+   (Task 12a, #354; show me the view before building it), Task 13 (#315), and Task 14 (#316).
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
    Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).
@@ -68,15 +68,16 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start (`audits/performance.md`, #265, accepted).
-- Tight budgets, so anything more needs a decision first: 3D scene 192,013 of 192,500, sound 6,713 of 7,500, helm 11,842 of 12,000, startup 110,565 of
-  110,628, animals 11,369 of 11,965; at home up to 84,300 triangles of 85,000 and 130 calls of 140 with the whale up; from above, 97,635 of 98,000 and 165 of 175.
+- Tight budgets, so anything more needs a decision first: 3D scene 192,499 of 192,500, sound 6,713 of 7,500, helm 11,841 of 12,000, startup 112,493 of
+  112,500, animals 11,368 of 11,965, booth card 5,959 of 5,959; at home up to 84,300 triangles of 85,000 and 130 calls of 140 with the whale up; from above, 97,635 of 98,000 and 165 of 175.
 - A page from before a release does without the helm until a refresh. Accepted on 2026-12-23: a self-updating page isn't worth it.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.
 - Not tested: the harbor's sound in Safari on a computer (I heard it on my phone and computer), Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`),
   the 2D map on a phone without WebGL2, Task 12 on a real phone, and the share cards in LinkedIn and Slack (check after 0.9.0).
-- Once, in a local run with three workers, WebKit lost its WebGL context in `home.spec.ts` ("preloads the terminal data file",
-  2026-12-25). Not seen again in 69 repeats or in CI, cause unknown. If it comes back, find the cause.
+- WebKit lost its WebGL context in two local runs on 2026-12-25: once in `home.spec.ts`, and once in two tests at the same
+  time (`top-bar`, `transitions`), after 10 minutes. Never in CI or in 200 repeats. No crash or driver reset in Windows' log,
+  but it had warned of too little memory that day (a game had 12 GB), so that may be it, but it isn't proven.
 - Ubuntu's package mirror can be so slow that a browser install uses up a CI job (main's run for PR #327, two WebKit jobs): no fix yet.
   CI's `e2e (webkit)` job takes 11 to 16 minutes of its 20 (2026-12-24).
 - A visit that leaves `/` before the terminal island hydrates isn't counted as a page view (#231, accepted).

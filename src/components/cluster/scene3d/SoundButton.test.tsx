@@ -137,14 +137,14 @@ describe('SoundButton', () => {
     expect(status()).toBe('');
   });
 
-  it('says it under the button where the row is at the top', async () => {
+  it('says it over the row, which stays at the bottom everywhere (#359)', async () => {
     load = () => Promise.reject(new Error('offline'));
-    const { rerender } = render(<SoundButton read={read} load={() => load()} />);
+    render(<SoundButton read={read} load={() => load()} />);
     fireEvent.click(button());
     await loaded();
-    expect(screen.getByRole('status').className).not.toContain('phone:top-full');
-    rerender(<SoundButton read={read} load={() => load()} atTop />);
-    expect(screen.getByRole('status').className).toContain('phone:top-full');
+    expect(screen.getByRole('status').className.split(' ')).toEqual(
+      expect.arrayContaining(['absolute', 'bottom-full']),
+    );
   });
 
   it('does the same when the audio or its code throws', async () => {

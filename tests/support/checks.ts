@@ -9,9 +9,45 @@ export async function expectHydrated(page: Page): Promise<void> {
   await expect(page.getByLabel('Command', { exact: true })).toBeAttached();
 }
 
-/** Unfolds the desk's cards, which start folded (SPEC §4). Phones have neither. */
+const bar = (page: Page) => page.getByRole('navigation', { name: 'Commands' });
+
+/** Swaps the sections in, in the place of `Explore` (#359). */
+export async function explore(page: Page): Promise<void> {
+  const button = bar(page).getByRole('button', { name: 'Explore', exact: true });
+  await expect(button).toBeVisible();
+  if ((await button.getAttribute('aria-expanded')) === 'false') await button.press('Enter');
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+}
+
+/**
+ * The button that runs a command, wherever it is now (#359): `Self-heal` and `Break something` beside the helm while a
+ * pod fails, those two that act in the desk's open terminal, and the rest under `Explore`. Shows it first.
+ */
+export async function chip(page: Page, name: string): Promise<Locator> {
+  const link = bar(page).getByRole('link', { name, exact: true });
+  if (name === 'Self-heal' || (await link.isVisible())) return link;
+  if ((page.viewportSize()?.width ?? 0) >= 900 && /^(Step|Break)/.test(name)) {
+    const show = page.getByRole('button', { name: 'Show terminal', exact: true });
+    if (await show.isVisible()) await show.press('Enter');
+    return page.locator('[data-fold]').getByRole('link', { name, exact: true });
+  }
+  await explore(page);
+  return link;
+}
+
+/**
+ * Opens the desk's cards, which start folded (SPEC §4). Phones have neither. With nothing to go back to there's no
+ * `Show details` (#359), so the about view opens.
+ */
 export async function unfold(page: Page, ...cards: ('details' | 'terminal')[]): Promise<void> {
-  for (const card of cards) await page.getByRole('button', { name: `Show ${card}`, exact: true }).click();
+  await expectHydrated(page);
+  for (const card of cards) {
+    const show = page.getByRole('button', { name: `Show ${card}`, exact: true });
+    if (card === 'details' && !(await show.isVisible())) {
+      await (await chip(page, 'About')).click();
+      await expect(page.getByRole('region', { name: 'Details' })).toBeVisible();
+    } else await show.click();
+  }
 }
 
 /**

@@ -144,7 +144,7 @@ function linkLabel(href: string): string {
 
 const linksRow = (links: PanelLink[]): PanelKv[] => (links.length > 0 ? [{ key: 'Links', links }] : []);
 
-function aboutView({ profile, nodes, projects }: ClusterSnapshot): PanelView {
+function aboutView({ build, profile, nodes, projects }: ClusterSnapshot): PanelView {
   const cordoned = nodes.filter((node) => node.cordoned).length;
   const { github, linkedin } = profile.links;
   return {
@@ -158,6 +158,7 @@ function aboutView({ profile, nodes, projects }: ClusterSnapshot): PanelView {
       { key: 'Pods', value: `${String(projects.length)} projects` },
       { key: 'GitHub', links: [{ label: shortUrl(github), href: github }] },
       { key: 'LinkedIn', links: [{ label: shortUrl(linkedin), href: linkedin }] },
+      { key: 'Version', value: `v${build.version}` },
     ],
   };
 }
