@@ -238,7 +238,7 @@ test.describe('the buttons over the harbor @dashboard', () => {
       test(`has either my role or the crumbs when a tablet turns from ${from.join('x')}`, async ({
         page,
       }) => {
-        await open(page, ...from);
+        await open(page, from[0], from[1]);
         await (await chip(page, 'About')).press('Enter');
         const node = page.locator('[data-object="node:northeastern"]:visible').first();
         await node.press('Enter');
