@@ -156,11 +156,12 @@ Production-grade layout. New top-level folders or changes to this structure need
 **Always-visible simple controls** (on every page): name, `Plain view` / `Cluster view` toggle, `Resume`,
 `Contact`. These never hide behind interaction. Other pages show them in a top bar with a footer under the page.
 On `/` they are in a header over the scene (#305): my name (the page's one `h1`, 26px, 32px from 1800px), role (14px
-everywhere: it must outsize the 2D map's labels, which can paint late, to stay the largest paint),
-then the tagline and `Open to work` (only while `openToWork` is true), or the crumbs while something is selected
+everywhere: it must outsize the 2D map's labels, which can paint late, to stay the largest paint) with
+`Open to work` (only while `openToWork` is true), or the crumbs in their place while something is selected
 (`sohan-cluster / <node> / pod/<slug>`, each step back a link that runs its command, and `exit` inside a pod).
-Health, version, and the three buttons sit on the right, `Contact` in orange. `/` has no footer: its privacy link
-is at the end of the about view, and the plain view's footer has the rest.
+The three buttons share one plate on the right, `Contact` in orange. The health pill shows only while a pod fails, and
+the version is in the about view (#359). `/` has no footer: its privacy link is at the end of the about view, and the
+plain view's footer has the rest.
 
 **Phones and upright tablets (under 900px wide):** `/` is only the 3D cluster, full screen, with no page scroll
 ([ADR 0008](adr/0008-3d-at-every-size.md)). Tapping an object opens its details in a window over the scene, and
@@ -170,7 +171,7 @@ in the header.
 **No-JS:** `/` must show the 2D map, my name, and links to all sections without JavaScript.
 
 **One playground** ([ADR 0005](adr/0005-3d-cluster-one-screen.md)): with JavaScript on, the cluster view never
-sends visitors to another page. Command chips, table names, nodes, pods, and control plane components run
+sends visitors to another page. The sections under `Explore`, table names, nodes, pods, and control plane components run
 their command in place: output in the terminal, details in the detail panel (a window over the scene on phones).
 On desktop the whole portfolio lives on one fixed screen: no page scroll, and no scrolling inside any panel
 (long content pages instead, see "Responsive and mobile requirements"). The URL follows along as `?run=<command>` (for example
@@ -180,7 +181,7 @@ viewed and links can be shared. A query string, so it never clashes with in-page
 `cluster-info`) up to 200 characters; anything else is ignored and the page loads normally. Only the `Plain view` toggle and
 `kubectl config use-context plain` go to `/plain/`, plus real outbound links (`port-forward`, project repos
 and demos, Resume), which open in a new tab. Contact runs `kubectl apply -f contact.yaml` and opens the form
-in the panel, from the chip, the terminal, and the header. Chips and names stay real links underneath, so
+in the panel, from the terminal and the header. Sections and names stay real links underneath, so
 without JavaScript they still reach the plain view.
 
 ### Responsive and mobile requirements
@@ -193,19 +194,24 @@ Mobile is a first-class target, not an afterthought. Build mobile-first and scal
   - **Desk, from 900px wide:** one fixed screen ([ADR 0005](adr/0005-3d-cluster-one-screen.md)). The 3D scene
     (2D map without WebGL2) fills the window, and the header and two cards float over it
     ([ADR 0014](adr/0014-the-harbor-is-the-design.md)): the details on the right (372px wide, 420px from 1800px),
-    and the terminal along the bottom (the prompt, ten buttons, and a 124px output). The buttons show names only,
-    with the command as a tooltip; the three that act (`Step inside a pod`, `Break something`, `Self-heal`) are
-    outlined. The legend, `Take the helm`, `Pause motion`, the speaker (`Sound`), and `Show details` sit just above the terminal. The details and the output
-    start folded, each with a pair of buttons (`Show details` and `Hide`, `Show terminal` and `Hide terminal`).
+    and three small groups of buttons along the bottom (#359): the terminal's prompt at the left, `Explore` and
+    `Take the helm` in the middle, and `Pause motion`, the speaker (`Sound`), and `Hide buttons` at the right. They
+    take half the width at most from 1280px, and `Hide buttons` leaves only itself. `Explore` swaps in seven sections
+    in its own place, never over the scene, with the command as a tooltip and the one on show marked. The prompt opens
+    its output (124px) above itself, with `Step inside a pod` and `Break something` on the output's last line. While a
+    pod fails, `Self-heal` and `Break something` stand beside the helm. One thing is open at a time. The color key shows
+    only while something is selected, filtered, or failing, and `Show details` only when there's something to go back to.
+    The details and the output start folded.
     A run with a view opens the details; a typed run, a game command, or one that only prints text opens the
     output. `Hide` keeps the selection. The cluster centers in what the open cards leave free. Nothing scrolls,
     neither the page nor any card: the details split long content into pages (Previous, `1 / 2`, Next), and the
     terminal shows only the latest result and pages a long one (`-- more (1/2) -- Space for next page`). Under
     560px tall, or a little over it with both cards open, the page itself scrolls, so content is never cut off
     (WCAG 1.4.10).
-  - **Under 900px (phones, upright tablets, 200% zoom):** my name, role, and `Open to work`, then the three buttons
-    (on my name's row and with no pill when sideways), then the 3D scene, with no page scroll, no side panel, and no terminal. Details open in a window over the lower part of the scene
-    and page when long; a row of buttons runs along the bottom. Nodes stand in an upright arrangement.
+  - **Under 900px (phones, upright tablets, 200% zoom):** my name with the three buttons beside it, my role with `Open to work`
+    (the buttons go last at 320px, and sideways there's no pill), then the 3D scene, with no page scroll, no side panel, and no terminal. Details open in a window over the lower part of the scene
+    and page when long. One plate of buttons stands over the scene's bottom: `Explore`, the helm, pause, and sound, or
+    the sections in one line that slides, with the two that act at its end. Nodes stand in an upright arrangement.
   - Print uses normal flow, and shows both cards unfolded. So does the desk layout without JavaScript.
 - **No horizontal page scroll at any width.** Wide content (tables, YAML, code) scrolls inside its own container.
   Terminal tables reflow or switch to a stacked "card" format on narrow screens.
@@ -286,7 +292,7 @@ stays and the hit area grows invisibly (gap audit §6).
 
 **Motion:** quick for UI (150 to 300ms); the scene's timings are the concept's (inventory §4 to §7).
 With `prefers-reduced-motion`: no arrival, packets, heartbeats, pulses, or glides; every state change lands
-at once. The 3D scene's Pause motion button does the same until the page reloads (WCAG 2.2.2). Sound has its own button (section 7).
+at once. The harbor's `Pause motion` button does the same until the page reloads (WCAG 2.2.2). Sound has its own button (section 7).
 
 **Trademarks:** the Kubernetes name and logo belong to the Linux Foundation / CNCF. Use "Kubernetes" and
 `kubectl` descriptively, but never use the official Kubernetes logo (the helm wheel) or a close copy as the
@@ -484,16 +490,16 @@ Commands we shipped before ADR 0007 that the concept lacks (`version`, `port-for
 
 ### Terminal behavior
 - History (Up/Down); Tab completion stays as an extra.
-- Ten two-line chips under the input (About, Experience, Projects, Skills, Certifications, Achievements,
-  Updates, Step inside a pod, Break something, Self-heal), each showing its `kubectl` command; clicking runs
-  it visibly.
+- Ten buttons run a command visibly, with it as their tooltip (section 4 says where each is): the seven sections (About,
+  Experience, Projects, Skills, Certifications, Achievements, Updates), and Step inside a pod, Break something, and
+  Self-heal.
 - Clicking anything in the scene runs its command in the terminal, glides the camera to it, and shows a
   floating label on a selected pod. A double click on a pod steps inside it. Esc leaves a pod, else clears
   the skill filter, else goes back to the about view.
 - On the desk layout the output starts folded (section 4) and shows only the latest result; a long result pages
   (`-- more (1/2) -- Space for next page`; Space outside the input shows the next page).
 - Nothing in the terminal or the scene loads a new page (see "One playground" in section 4); an e2e test
-  fails if clicking a chip, a row, a node, or a pod navigates away.
+  fails if clicking a section, a row, a node, or a pod navigates away.
 - Output region uses `aria-live="polite"`; input is a real labeled `<input>`; full keyboard support,
   including a keyboard list of every scene object.
 
@@ -513,9 +519,9 @@ state is an overlay on the content ([ADR 0011](adr/0011-game-state-overlay.md)),
   (`Terminating` → `ContainerCreating` → `Running`). In 3D the island's crane carries the pod out to the pier and
   sets the new one down, in step with the terminal's lines; a pod that stood on top waits on the ground meanwhile.
   Several pods come back one after another. The `Self-heal`
-  chip (`delete po --field-selector=status.phase=Failed`) heals every crashed pod in the order it crashed.
-- **Chaos:** the `Break something` chip (`chaos start`) puts a random pod in `CrashLoopBackOff`; the health
-  pill turns red; `rollout restart deploy/<slug>` fixes it, one pod at a time when it has replicas.
+  button (`delete po --field-selector=status.phase=Failed`) heals every crashed pod in the order it crashed.
+- **Chaos:** the `Break something` button (`chaos start`) puts a random pod in `CrashLoopBackOff`, until none is left; a red
+  health pill shows; `rollout restart deploy/<slug>` fixes it, one pod at a time when it has replicas.
 - **Scale:** `scale deploy/<slug> --replicas=1..4` adds or removes replica pods on the same node,
   the newest removed first.
   A node holds 12 pods; a replica that doesn't fit waits as `Pending`, and the oldest is placed when room frees.
@@ -545,7 +551,7 @@ paint, with my name, `Plain view`, `Resume`, and `Skip` over it.
   `still pulling image "harbor"`. Desk lists them all; phones show the latest one.
 - **Then** the doors open (0.6 s) and the camera flies out over the harbor to the home view (2.2 s). Nothing else is
   added to the loading time. On desk the terminal gets `$ kubectl cluster-info`,
-  `Kubernetes control plane is running`, and `Try a chip below, or double-click a pod to step inside it`.
+  `Kubernetes control plane is running`, and `Try Explore below, or double-click a pod to step inside it`.
 - **It ends at any point** with `Skip`, Esc, any command, or coming back to the tab. `Skip` from the keyboard moves focus
   to my name.
 - **When the harbor can't come** (no graphics, a failed download, start, or data file), the flat map shows at once. After

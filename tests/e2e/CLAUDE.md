@@ -6,11 +6,13 @@
   annotations for retries before calling a PR green.
 - `@dashboard` needs the fixtures build, `PUBLIC_ENABLED_FLAGS=fixtures` (`pnpm check` rebuilds
   without it). The game ships in production since the Stage 6 sign-off, so both builds show the
-  concept's ten chips. Untagged specs run on the production build, which has the dashboard on `/` too. Only one `astro preview` at a time (`pnpm exec astro preview stop`).
+  concept's ten buttons. Untagged specs run on the production build, which has the dashboard on `/` too. Only one `astro preview` at a time (`pnpm exec astro preview stop`).
 - Game state (#241): `window.__game.set({ pods, replicas, waiting })` replaces the game's state (what it leaves
   out is empty) and `__game.state()` reads it, in the fixtures build only. Wait for the hook first: it
   comes with the island. Read phases from `data-phase`, the pill's `data-health`, and the terminal.
-- The desk's cards start folded (#304): `unfold(page, 'details', 'terminal')`. A typed command opens the terminal
+- **Never press one of the harbor's buttons by name alone (#359):** most aren't on the page until something calls for them.
+  `await chip(page, 'Break something')` shows the button first, wherever it is at this size, and `explore(page)` opens the sections.
+- The desk's cards start folded (#304): `unfold(page, 'details', 'terminal')`, which opens the about view. A typed command opens the terminal
   and any view's details; a chip or a click opens the details only. `getByRole` skips what's folded, so read a
   folded log with a CSS locator (`echo` in `scene3d.spec.ts`). Camera distances depend on the open cards.
 - Scope terminal text to `getByRole('log', { name: 'Terminal output' })`: the sr-only live region
