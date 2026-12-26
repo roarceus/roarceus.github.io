@@ -1128,9 +1128,9 @@ icon with an orange outline. Added on the same day: an `About` link and smooth s
 Found in CI on PR #356 and decided on 2026-12-25: it goes first, in its own PR (`fix/stage-8-dock-over-boost`), then Task 12a
 (#354), then Task 13 (#315). Only where `Dock` stands changes, not how it or `Boost` looks.
 
-- [ ] A failing test that puts the pier's point all over the picture, with the details open and folded.
-- [ ] `Dock` and `Read` go by where `Boost` really is.
-- [ ] The four "fits its buttons" tests repeated without retries.
+- [x] A failing test that puts the pier's point all over the picture, with the details open and folded.
+- [x] `Dock` and `Read` go by where `Boost` really is.
+- [x] The four "fits its buttons" tests repeated without retries (Chromium five times, WebKit twice).
 
 ### Task 12a: The booth in the phone's view of personal (#354)
 

@@ -12,6 +12,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { cloneSlots, stacks, waitingOn, type ClonePlaces } from '@/lib/scene/clones';
+import { dockPlace } from '@/lib/scene/dock-place';
 import type { GroupLine } from '@/lib/scene/groups';
 import { cardInsets, freeArea } from '@/lib/scene/insets';
 import type { LabelItem } from '@/lib/scene/labels';
@@ -122,7 +123,7 @@ const FLOAT = 1.6;
 const OVER_SHIP = 7.4;
 /** How high over a pier `Dock` stands, and the room it keeps to the sides and over the buttons, in pixels. */
 const OVER_PIER = 1.6;
-const DOCK_ROOM = { side: 12, buttons: 64, boost: 150 };
+const DOCK_ROOM = { side: 12, buttons: 64 };
 
 /**
  * The 3D scene island (stage-4 Tasks 7 and 7b, ADR 0006): draws the cluster from the content snapshot,
@@ -393,8 +394,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         top.copy(pod.position);
         return [[top.x, top.y + FLOAT, top.z]];
       };
+      /** Test-only: where the pier is instead (#357). */
+      let pierAt: { x: number; y: number } | undefined;
       /** Where the pier in reach is in the picture; a past island has only the spot the ship stops at. */
       const pierPoint = () => {
+        if (pierAt) return pierAt;
         const at =
           moored === BOTTLE
             ? bay?.plan.finds.bottle.at
@@ -413,14 +417,18 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         const pier = pierPoint();
         if (!prompt || !pier) return;
         const { width, height } = size();
-        const [wide, tall] = [prompt.offsetWidth, prompt.offsetHeight];
-        const within = (value: number, least: number, most: number) => Math.max(least, Math.min(most, value));
-        const left = within(pier.x - wide / 2, DOCK_ROOM.side, width - insets.right - wide - DOCK_ROOM.side);
-        const byBoost = left + wide > width - insets.right - DOCK_ROOM.boost;
-        const top = within(
-          pier.y - tall,
-          insets.top + DOCK_ROOM.side,
-          height - insets.bottom - (byBoost ? DOCK_ROOM.boost : DOCK_ROOM.buttons) - tall,
+        const box = canvas.getBoundingClientRect();
+        const boost = canvas.parentElement?.querySelector('[data-boost]')?.getBoundingClientRect();
+        const { left, top } = dockPlace(
+          pier,
+          { width: prompt.offsetWidth, height: prompt.offsetHeight },
+          {
+            left: DOCK_ROOM.side,
+            top: insets.top + DOCK_ROOM.side,
+            right: width - insets.right - DOCK_ROOM.side,
+            bottom: height - insets.bottom - DOCK_ROOM.buttons,
+          },
+          boost && new DOMRect(boost.left - box.left, boost.top - box.top, boost.width, boost.height),
         );
         prompt.style.transform = `translate(${String(Math.round(left))}px, ${String(Math.round(top))}px)`;
         prompt.style.visibility = '';
@@ -1646,6 +1654,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           const [pier, box] = [pierPoint(), canvas.getBoundingClientRect()];
           return pier && { x: box.left + pier.x, y: box.top + pier.y };
         };
+        hook.moorAt = (x, y) => {
+          const box = canvas.getBoundingClientRect();
+          pierAt = { x: x - box.left, y: y - box.top };
+          placeDock();
+        };
         hook.frames = () => ({
           drawn: frames,
           calls: renderer.info.render.calls,
@@ -1749,6 +1762,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           delete hook.booth;
           delete hook.heading;
           delete hook.mooring;
+          delete hook.moorAt;
           delete hook.frames;
         }
         if (freed) hook?.memory.push({ baseline, drawn, freed: { ...renderer.info.memory } });

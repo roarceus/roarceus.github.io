@@ -13,7 +13,7 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 
 ## Next steps
 
-1. Tasks 1 to 12 are merged, 10a to 10f too (Task 12 as PR #356). Now: `Dock` covers `Boost` at the helm (#357), on
+1. Tasks 1 to 12 are merged, 10a to 10f too (Task 12 as PR #356). Now: `Dock` covers `Boost` at the helm (#357), in review on
    `fix/stage-8-dock-over-boost`. Then the booth in the phone's view of `personal` (Task 12a, #354), Task 13 (#315),
    and Task 14 (#316).
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
@@ -68,7 +68,7 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start (`audits/performance.md`, #265, accepted).
-- Tight budgets, so anything more needs a decision first: 3D scene 191,826 of 192,500, sound 6,713 of 7,500, helm 11,839 of 12,000, startup 110,565 of
+- Tight budgets, so anything more needs a decision first: 3D scene 192,013 of 192,500, sound 6,713 of 7,500, helm 11,842 of 12,000, startup 110,565 of
   110,628, animals 11,369 of 11,965; at home up to 84,300 triangles of 85,000 and 130 calls of 140 with the whale up; from above, 97,635 of 98,000 and 165 of 175.
 - A page from before a release does without the helm until a refresh. Accepted on 2026-12-23: a self-updating page isn't worth it.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
