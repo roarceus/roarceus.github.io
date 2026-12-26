@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-25_
+_Last updated: 2026-12-26_
 
 ## Current stage
 
@@ -14,7 +14,7 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 ## Next steps
 
 1. Tasks 1 to 12 are merged, 10a to 10f too, and the fix for `Dock` over `Boost` (PR #358). A compact header and three small
-   groups of buttons at the bottom (Task 12b, #359) are built and in review. Then the booth in the phone's view of `personal`
+   groups of buttons at the bottom (Task 12b, #359) are built and in review. Then suggestions in the terminal (Task 12c, #361), the booth in the phone's view of `personal`
    (Task 12a, #354; show me the view before building it), Task 13 (#315), and Task 14 (#316).
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
@@ -68,7 +68,7 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start (`audits/performance.md`, #265, accepted).
-- Tight budgets, so anything more needs a decision first: 3D scene 192,465 of 192,500, sound 6,713 of 7,500, helm 11,841 of 12,000, startup 112,488 of
+- Tight budgets, so anything more needs a decision first: 3D scene 192,499 of 192,500, sound 6,713 of 7,500, helm 11,841 of 12,000, startup 112,493 of
   112,500, animals 11,368 of 11,965, booth card 5,959 of 5,959; at home up to 84,300 triangles of 85,000 and 130 calls of 140 with the whale up; from above, 97,635 of 98,000 and 165 of 175.
 - A page from before a release does without the helm until a refresh. Accepted on 2026-12-23: a self-updating page isn't worth it.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds

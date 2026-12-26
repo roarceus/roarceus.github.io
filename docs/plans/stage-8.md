@@ -1147,7 +1147,8 @@ Decided on 2026-12-25, before Task 12a: the harbor is calm, the controls under i
 | Middle | `Explore`, `Take the helm`                    | `<` and the seven sections; or the keys and `Leave the helm`; `Self-heal`, `Break something` added  |
 | Right  | Pause and sound as icons, `Hide buttons`      | `Show buttons` alone. Under 1100px it says `Hide` and `Show`, with the full name for screen readers |
 
-- **Sizes:** 38px tall on the desk, 44px on phones and for a coarse pointer. 24px from the sides, 20px from the bottom, at least 12px
+- **Sizes:** 44px tall everywhere (38px on the desk until 2026-12-26: too small beside the scene, and under our own 44px target).
+  13px words, 14px from 1280 and 15px from 1440, where the open sections still fit in the middle. 24px from the sides, 20px from the bottom, at least 12px
   between groups. The prompt is 212px at rest and grows up to the middle group while the terminal is open, since commands are longer.
 - **One thing open at a time:** the terminal folds the sections, and the sections fold the terminal. A pod that starts to fail folds
   the sections too, so `Self-heal` is in sight.
@@ -1173,9 +1174,9 @@ Decided on 2026-12-25, before Task 12a: the harbor is calm, the controls under i
 
 - **Left, two lines:** my name at its size now, then my role (still 14px, so it stays the largest paint) and `Open to work`. While
   something is selected the crumbs take the second line, on the desk. The tagline goes: the about view and the plain view have it.
-- **Right, one plate:** `Plain view` with its symbol, `Resume`, and `Contact` in solid orange, joined like the groups below. It is 34px tall
-  on the desk with 12.5px text, 36px on phones, and each button still takes a press over 44px. 34px is on purpose: beside the solid
-  orange, 38px looks bigger than the groups below.
+- **Right, one plate:** `Plain view` with its symbol, `Resume`, and `Contact` in solid orange, joined like the groups below. It is 40px tall
+  on the desk with 14px text (34px and 12.5px until 2026-12-26), 36px on phones with 12.5px text, and each button takes a press over
+  44px. It stays shorter than the groups below on purpose: the solid orange looks bigger than it is.
 - **Even gaps:** 16px (13px on phones) between `Plain view` and `Resume`, and the same from `Resume` to the orange. Equal padding on
   every button looks uneven, because two paddings meet between the first two.
 - **Health** shows only while a pod fails, on the desk as now. **The version** moves to a `Version` row in the about view.
@@ -1246,8 +1247,44 @@ Decided on 2026-12-25, before Task 12a: the harbor is calm, the controls under i
 **Budgets:** startup and `/` have 62 bytes left, so this goes over. Asked for: up to 112,500 for both, and the island's limit by the same
 amount. The scene stays under 192,500. If it needs more, stop and ask.
 
-**As built:** startup 112,488 and `/` 112,489, the island's limit 42,472, and the scene 192,465. Two things differ from the pictures: the open
+**As built:** startup 112,493 and `/` 112,495, the island's limit 42,472, and the scene 192,499. Two things differ from the pictures: the open
 terminal grows for a table, whose words broke at 48vw, and a live island has one more spot for its name, clear of the lamp at 320.
+
+**The harbor holds still (2026-12-26):** the scene framed itself over the open terminal, so opening it slid the harbor up 95px at
+1280x720. The terminal covers only the left half now, so only the row of buttons counts, and the terminal lies over the water.
+
+### Task 12c: Suggestions in the terminal (#361)
+
+Decided on 2026-12-26, to build right after Task 12b and before 12a. The issue has the scope and the criteria. #359 moved the
+sections behind `Explore`, which left the terminal with two suggestions and nothing while you type. Picked: next steps while the
+prompt is empty, and a list of matches while you type, both inside the terminal's box. One PR,
+`feat(terminal): suggest commands and next steps`, on `feat/stage-8-terminal-suggestions`.
+
+**Design:**
+
+| Prompt          | The box shows                                                                         |
+| --------------- | ------------------------------------------------------------------------------------- |
+| Empty           | The result, and `Next` with up to three buttons that fit it, in the place of `Or try` |
+| A command       | Up to five matches, one per row, with a plain name beside each                        |
+| A name in it    | Matches in columns, featured projects first: for `k scale`, only what can scale       |
+| Too many to fit | As many as fit, and `9 of 12, keep typing to narrow it down` on the last line         |
+
+- **One word at a time:** picking a word fills it in and suggests the next. It never runs a half-finished command.
+- **Matching:** anywhere in a name or in the plain name. `oct` finds `deploy/oct-data-api`, and `skills` finds `kubectl top skills`.
+- **Keys:** nothing is picked until an arrow is pressed, so Enter runs what was typed. Esc closes the list. Up and Down go through the
+  history while the prompt is empty. Tab completes as it does now.
+- **The box** keeps its size and doesn't scroll, and the harbor doesn't move.
+
+**How:** `completions` in `lib/commands/run.ts` already knows the names each command takes. New: matching inside a name, the order,
+and the next steps, all pure and in `lib/commands/`. Startup has 12 bytes left, so the list is its own chunk, loaded when the prompt
+is first used. If it still needs a bigger budget, stop and ask.
+
+- [ ] **Step 1: failing unit tests, then the code,** for the matches (a prefix first, then inside a name, featured first), the plain
+      names, and the next steps for each kind of result.
+- [ ] **Step 2: failing component tests, then the list,** with its keys, its count, and what a screen reader hears.
+- [ ] **Step 3: `Next`** in the place of `Or try`.
+- [ ] **Step 4: e2e** at 900, 1280, and 1920: scale a deployment by keyboard, by mouse, and by touch, with axe on the open list.
+- [ ] **Step 5: budgets, SPEC "Terminal behavior", and the pictures.**
 
 ### Task 12a: The booth in the phone's view of personal (#354)
 
