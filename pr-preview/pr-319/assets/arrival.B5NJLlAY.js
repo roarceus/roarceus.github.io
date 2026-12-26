@@ -1,0 +1,1 @@
+var e={attribute:`data-arrival`,locks:`data-locks`,end:`arrival:end`,ended:`arrival:ended`,seen:`arrived`},t={Scheduled:1,Pulled:2,Created:3,Started:4},n=6e3,r=.6,i=2.2,a={input:`kubectl cluster-info`,lines:[{text:`Kubernetes control plane is running`,tone:`ok`},{text:`Try Explore below, or double-click a pod to step inside it`}]};export{t as a,i,a as n,n as o,r,e as t};
