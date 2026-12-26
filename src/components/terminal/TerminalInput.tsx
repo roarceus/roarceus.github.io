@@ -1,12 +1,11 @@
 import { useId, useState, type KeyboardEvent } from 'react';
 
-import { focusRing, inputBorder } from '@/components/ui/recipes';
 import { completions } from '@/lib/commands/run';
 import type { CommandContext } from '@/lib/commands/types';
 import { $liveSnapshot } from '@/lib/state/game';
 import { clearTerminal, echoCancel, runCommand } from '@/lib/state/run';
 import { $insidePod } from '@/lib/state/scene';
-import { $terminal } from '@/lib/state/terminal';
+import { $terminal, $terminalOpen } from '@/lib/state/terminal';
 
 /**
  * The prompt (design doc stage-3 §5.4): a real labeled input. Enter runs, Up/Down walk history, Tab
@@ -40,6 +39,8 @@ export function TerminalInput({ build, base }: Props) {
   const [options, setOptions] = useState<string[]>([]);
 
   const edit = (next: string) => {
+    // The first letter opens the terminal over it, and so does a click; focus alone doesn't (#359).
+    if (next !== '') $terminalOpen.set(true);
     setValue(next);
     setTabs(0);
     setOptions([]);
@@ -126,33 +127,37 @@ export function TerminalInput({ build, base }: Props) {
 
   return (
     // The completions float over the output, so listing them never resizes the terminal or the scene.
-    <div className="relative flex flex-col">
-      <div className="flex items-center gap-2 font-mono text-sm">
-        <label htmlFor={id} className="sr-only">
-          Command
-        </label>
-        <span aria-hidden="true" className="text-accent-soft">
-          $
-        </span>
-        <input
-          id={id}
-          type="text"
-          value={value}
-          onChange={(event) => {
-            edit(event.target.value);
-          }}
-          onKeyDown={onKeyDown}
-          aria-describedby={`${id}-hint`}
-          autoComplete="off"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          enterKeyHint="go"
-          maxLength={200}
-          className={`min-h-11 min-w-0 flex-1 rounded-md ${inputBorder} bg-bg px-2.5 text-sm text-text placeholder:text-text-muted pointer-coarse:text-base ${focusRing}`}
-          placeholder="kubectl exec -it asktrace -- sh"
-        />
-      </div>
+    <div className="@container relative flex min-w-0 flex-1 items-center gap-1.5 pl-3.25 font-mono text-[0.8125rem] pointer-coarse:text-base">
+      <label htmlFor={id} className="font-bold text-accent-soft">
+        <span className="sr-only">Command</span>
+        <span aria-hidden="true">$</span>
+      </label>
+      <input
+        id={id}
+        type="text"
+        value={value}
+        onChange={(event) => {
+          edit(event.target.value);
+        }}
+        onClick={() => {
+          $terminalOpen.set(true);
+        }}
+        onKeyDown={onKeyDown}
+        aria-describedby={`${id}-hint`}
+        autoComplete="off"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        enterKeyHint="go"
+        maxLength={200}
+        className="peer min-w-0 flex-1 self-stretch bg-transparent text-text outline-none placeholder:text-text-muted placeholder:transition-colors hover:placeholder:text-text"
+        placeholder="kubectl get pods"
+      />
+      {/* The block after the words at rest, as a terminal waits. */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute left-[calc(1.4375rem+17ch)] hidden h-3.75 w-1.75 bg-accent-soft @min-[10rem]:peer-placeholder-shown:peer-not-focus:block"
+      />
       <p
         id={`${id}-hint`}
         className="absolute inset-x-0 bottom-full z-sticky mb-1 rounded-md font-mono text-xs text-text-muted not-empty:border not-empty:border-border not-empty:bg-surface-2 not-empty:px-2.5 not-empty:py-1.5"

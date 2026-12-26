@@ -97,11 +97,11 @@ const cellPaint = Object.fromEntries(
       <Fragment set:html={cellSvg(cellPaint)} />
     </div>
     <!--
-      The maps' own box, the room above the terminal on desk. It lies over the 3D canvas, so only a map or the
+      The maps' own box, the room above the row of buttons. It lies over the 3D canvas, so only a map or the
       notice in it takes the pointer. WebKit gives an item of a subgrid half the window when that grid gains or
       loses a child (#322, #309), so never add, remove, or hide a child of the section while the page runs.
     -->
-    <div class="pointer-events-none absolute inset-0 desk:relative desk:col-start-1 desk:row-start-1 desk:min-h-0">
+    <div class="pointer-events-none absolute inset-0 phone:bottom-16.5 desk:relative desk:col-start-1 desk:row-start-1 desk:min-h-0">
       <ClusterMap snapshot={snapshot} arrangement="wide" />
       <ClusterMap snapshot={snapshot} arrangement="upright" />
       <!--

@@ -1213,11 +1213,11 @@ Decided on 2026-12-25, before Task 12a: the harbor is calm, the controls under i
       Some failing: both lists hold some. All failing: none breakable. `ContainerCreating` and `Terminating` are in neither, a past node's
       pods in neither, and clones count. `openExplore()` sets `$terminalOpen` to false; `$terminalOpen` true closes the sections and shows
       the buttons; a first failing pod closes the sections.
-- [ ] **Step 2: the desk's row** (`Terminal.test.tsx`, `ExploreBar.test.tsx`, `HideButtons.test.tsx`). `Explore` has `aria-expanded`; opening
+- [x] **Step 2: the desk's row** (`Terminal.test.tsx`, `ExploreBar.test.tsx`, `HideButtons.test.tsx`). `Explore` has `aria-expanded`; opening
       it moves the focus to the marked section or the first, and `<` or Esc gives it back. A click on the prompt or its first letter opens
       the terminal, focus alone doesn't. `Hide buttons` moves the focus to `Show buttons` and back, and the terminal returns as it was.
       The empty space between groups lets clicks through to the sea.
-- [ ] **Step 3: the scene's buttons in the row** (`HelmButtons.test.tsx`, `SoundButton.test.tsx`). Pause is an icon named `Pause motion` or
+- [x] **Step 3: the scene's buttons in the row** (`HelmButtons.test.tsx`, `SoundButton.test.tsx`). Pause is an icon named `Pause motion` or
       `Resume motion`. At the helm the left and middle groups give way to `W A S D steer`, `E dock`, and `Leave the helm`; a coarse pointer
       gets `Hold the water to steer` in place of the keys. On the 2D map both slots are empty. The labels keep off the three groups, not
       the whole row (`LABEL_COVERS`), and the home view is worked out from the row's real height.

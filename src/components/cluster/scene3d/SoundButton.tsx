@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { letGo } from '@/components/ui/let-go';
+import { plateButton } from '@/components/ui/recipes';
 import type { Harbor } from '@/lib/scene/sound';
-
-import { letGo, SCENE_BUTTON } from './scene-button';
 
 import type { Sound } from './sound';
 
@@ -36,8 +36,6 @@ interface Audio {
 interface Props {
   /** How the harbor is now, or nothing while none is drawn. */
   read: () => Harbor | undefined;
-  /** The buttons are at the scene's top, which phones do at my booth. */
-  atTop?: boolean;
   /** The code that plays it, a chunk of its own. */
   load?: () => Promise<{ startSound: (context: AudioContext, read: Props['read']) => Sound }>;
 }
@@ -47,7 +45,7 @@ interface Props {
  * key, so for whoever left it on it starts with their first one, anywhere on the page. Safari wants the audio started in the
  * event itself, so that never waits for the code.
  */
-export function SoundButton({ read, atTop = false, load = () => import('./sound') }: Props) {
+export function SoundButton({ read, load = () => import('./sound') }: Props) {
   const [on, setOn] = useState(remembered);
   const [failed, setFailed] = useState(false);
   const audioRef = useRef<Audio>(undefined);
@@ -141,12 +139,12 @@ export function SoundButton({ read, atTop = false, load = () => import('./sound'
           if (on) stop();
           else start();
         }}
-        className={`relative justify-center ${SCENE_BUTTON}`}
+        className={`${plateButton()} px-0!`}
       >
         <svg
           aria-hidden="true"
           viewBox="0 0 24 24"
-          className="size-4.5 fill-none stroke-current stroke-2"
+          className="size-4.25 fill-none stroke-current stroke-2"
           strokeLinecap="round"
           strokeLinejoin="round"
         >
@@ -158,7 +156,7 @@ export function SoundButton({ read, atTop = false, load = () => import('./sound'
         role="status"
         className={
           failed
-            ? `pointer-events-none absolute right-0 bottom-full my-2 ${atTop ? 'phone:top-full phone:bottom-auto' : ''} rounded-md border border-border-strong bg-(--card) px-3 py-2 font-sans text-[0.8125rem] text-text`
+            ? 'pointer-events-none absolute right-0 bottom-full my-2 rounded-md border border-border-strong bg-(--card) px-3 py-2 font-sans text-[0.8125rem] text-text phone:right-3'
             : 'sr-only'
         }
       >

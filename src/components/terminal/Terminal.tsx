@@ -9,30 +9,37 @@ import { startPageRunLinks } from '@/components/cluster/page-run-links';
 import { startSceneKeys } from '@/components/cluster/scene-keys';
 import { startScene3d, startScene3dWithHook } from '@/components/cluster/scene3d/load';
 import { startHealthPill } from '@/components/layout/health-pill';
-import { button, commandChip, focusRing } from '@/components/ui/recipes';
+import { button, focusRing, plateButton } from '@/components/ui/recipes';
 import { useDesk, useHydrated } from '@/components/ui/useDesk';
+import { useKeepFocus } from '@/components/ui/useKeepFocus';
 import { usePager } from '@/components/ui/usePager';
 import type { CommandChip } from '@/config/chips';
 import { isEnabled } from '@/config/features';
 import type { CommandContext, CommandResult } from '@/lib/commands/types';
+import { breakablePods } from '@/lib/game/health';
 import { echoOf } from '@/lib/parser/parse';
-import { resetGame } from '@/lib/state/game';
+import { $controlsHidden, $exploreOpen } from '@/lib/state/controls';
+import { $liveSnapshot, resetGame } from '@/lib/state/game';
 import { takeResume } from '@/lib/state/reload';
 import { runCommand, seedTerminal, setRunContext } from '@/lib/state/run';
+import { $steering } from '@/lib/state/scene';
 import { $snapshot, loadSnapshot } from '@/lib/state/snapshot-loader';
 import { $terminal, $terminalOpen, pageRows } from '@/lib/state/terminal';
 
+import { ExploreBar } from './ExploreBar';
 import { startGameHook } from './game-hook';
+import { HideButtons } from './HideButtons';
 import { LiveRegion } from './LiveRegion';
 import { ResultView } from './ResultView';
 import { RunLink } from './RunLink';
 import { TerminalInput } from './TerminalInput';
 
 /**
- * The docked terminal island (design doc stage-3 §5.4). The server renders today's
- * `kubectl get experience` and the chips as plain-view links, so no-JS and first paint match Stage 2;
- * hydration adds the input and turns chips and names into commands. Every run goes through
- * `runCommand`.
+ * The harbor's controls (#359, design doc stage-3 §5.4): three small groups along the bottom. At the left the prompt,
+ * with the terminal over it while it's open; in the middle `Explore` and the helm; at the right the view's own buttons.
+ * Phones have the last two on one plate, and no prompt. The server renders the first output, and the sections as links
+ * to the plain view for a page without JavaScript; hydration turns them into commands. Every run goes through
+ * `runCommand`, and `lib/state/controls.ts` says what folds what.
  */
 
 interface Props {
@@ -117,6 +124,13 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
   // the concept does. Earlier commands come back with Up/Down in the input. Phones hide the output, and
   // `desk` is false until hydration, so the pager waits for it.
   const desk = useDesk();
+  // Phones have no button that would bring them back.
+  const hidden = useStore($controlsHidden) && desk;
+  const steering = useStore($steering);
+  const exploring = useStore($exploreOpen);
+  const live = useStore($liveSnapshot);
+  const breakable = live === undefined || breakablePods(live).length > 0;
+  const keepFocus = useKeepFocus(sectionRef, 'input');
   const last = entries.at(-1);
   const pager = usePager(outputRef, contentRef, desk && open, lastId);
   const pagerRef = useRef(pager);
@@ -130,7 +144,7 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
   useEffect(() => {
     if (failed || !refocusRef.current) return;
     refocusRef.current = false;
-    sectionRef.current?.querySelector<HTMLElement>(desk ? 'input' : 'nav a')?.focus();
+    sectionRef.current?.querySelector<HTMLElement>(desk ? 'input' : '[data-explore]')?.focus();
   }, [failed, desk]);
 
   // ?run= deep links (design doc stage-3 §5.6). Here, after setRunContext, so runs use the page's base.
@@ -220,80 +234,17 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
     <section
       ref={sectionRef}
       aria-label="Terminal"
-      className="flex flex-col gap-2 border border-border desk:rounded-2xl desk:bg-(--card) desk:p-2 phone:border-x-0 phone:border-b-0 phone:bg-surface-1 phone:px-2 phone:py-2"
+      // Between the groups a click goes through to the sea.
+      className="pointer-events-none relative flex items-end gap-3 desk:flex-wrap phone:justify-center phone:px-3"
     >
-      {/* On phones only the buttons show; the details window has the output. On the
-          one-screen layout this is the concept's 124px box, folded until it's needed: the latest result, its
-          echo first, and a last line for `-- more (i/n) -- Space for next page`. Open, it keeps that height
-          whatever it holds. CSS (`desk:`) switches the layout, so the server-rendered page and the hydrated
-          one match. */}
-      {/* A tap or click on a paged output shows the next page, so touch screens at desk sizes (an iPad
-          in landscape) page it without a keyboard; links in it and a text selection keep theirs. The
-          keyboard has Space and the paging button. */}
-      {/* eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions */}
-      <div
-        ref={frameRef}
-        id={`${outputId}-box`}
-        data-fold
-        hidden={!open}
-        onClick={(event) => {
-          if (!desk || pager.pages < 2) return;
-          if (event.target instanceof Element && event.target.closest(SPACE_KEEPERS)) return;
-          if (window.getSelection()?.isCollapsed === false) return;
-          pager.advance();
-        }}
-        data-cursor={desk && pager.pages > 1 ? 'ahead' : undefined}
-        className="desk:flex desk:h-31 desk:flex-col desk:px-2 desk:pt-1 phone:hidden"
-      >
-        {/* Paging keys on the focusable log, the way the arrow keys scroll a scroll box. */}
-        {/* eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions */}
-        <div
-          id={outputId}
-          ref={outputRef}
-          role="log"
-          aria-live="off"
-          aria-label="Terminal output"
-          // Results added from here on fade in (global.css); the server-rendered one stays still (#208).
-          data-motion={hydrated || undefined}
-          // Takes keyboard focus so Page Up and Down page it (WCAG 2.1.1). Space is the document's: it
-          // pages from anywhere but a control.
-          // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex
-          tabIndex={0}
-          onKeyDown={(event) => {
-            if (event.key !== ' ') pager.onKeyDown(event);
-          }}
-          className="terminal-output relative flex flex-col overflow-hidden rounded-md leading-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-soft desk:h-25 desk:shrink-0"
-        >
-          <div ref={contentRef} className="flex flex-col">
-            {entries.map((entry) => (
-              <div key={entry.id} className={`flex flex-col ${entry === last ? '' : 'desk:hidden'}`}>
-                {/* A game sequence's final lines are a new entry with no echo (design §3). */}
-                {entry.source !== 'game' && (
-                  <p className="font-mono text-sm whitespace-pre text-text-muted">{`$ ${echoOf(entry.input)}`}</p>
-                )}
-                <ResultView result={entry.result} base={base} />
-              </div>
-            ))}
-          </div>
-        </div>
-        {desk && pager.pages > 1 && (
-          // A button, so keyboard and touch reach the next page too; drawn as the concept's text line. Its
-          // tap target is the whole output box above it (the click handler on the frame).
-          <button
-            type="button"
-            data-cursor="ahead"
-            onClick={pager.advance}
-            className={`terminal-output hidden self-start font-mono text-sm leading-5 whitespace-pre text-accent-soft desk:block ${focusRing}`}
-          >
-            {`-- more (${String(pager.page + 1)}/${String(pager.pages)}) -- Space for next page`}
-          </button>
-        )}
-      </div>
       {/* Always in the page, so screen readers announce the error when it comes in (stage-5 design §3).
-          `contents`: no box, so an empty one adds no gap. On phones it takes the buttons' place. */}
+          `contents`: no box, so an empty one adds no gap. On a line of its own: hidden buttons never hide it. On phones it takes the buttons' place. */}
       <div role="status" data-load-error className="contents">
         {failed && (
-          <div className="flex items-center gap-3 font-mono text-sm">
+          <div
+            data-group
+            className="pointer-events-auto flex basis-full items-center gap-3 rounded-[0.625rem] border border-border-strong bg-(--card) p-2 pl-3.25 font-mono text-sm desk:flex-none desk:basis-auto desk:self-start"
+          >
             <p className="min-w-0 flex-1 text-status-failed desk:flex-none">
               Unable to connect to the server: failed to load cluster data
             </p>
@@ -316,48 +267,151 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
           </div>
         )}
       </div>
-      {/* The prompt row: `$`, the input, and the button that folds the output. */}
-      <div className="flex min-h-11 gap-2 desk:pl-2 phone:hidden">
-        {hydrated && (
-          <>
-            <div className="min-w-0 flex-1">
-              <TerminalInput build={build} base={base} />
-            </div>
-            <button
-              type="button"
-              aria-expanded={open}
-              aria-controls={`${outputId}-box`}
-              data-cursor={open ? 'shut' : 'open'}
-              onClick={() => {
-                $terminalOpen.set(!open);
+      {/* No wider than its share, which it keeps while it's hidden, so the middle group stays in the middle; the open
+          terminal reaches over that. */}
+      <div className="min-w-24 flex-1 basis-0 phone:hidden">
+        <div hidden={hidden || (steering && !open)} className="flex flex-col gap-2">
+          <div
+            id={`${outputId}-box`}
+            data-fold
+            data-group
+            hidden={!open}
+            {...keepFocus}
+            className="pointer-events-auto flex w-[min(35rem,48vw)] flex-col gap-1.5 rounded-[0.625rem] border border-border-strong bg-(--card) px-3.25 py-2.5"
+          >
+            {/* The concept's 124px box: the latest result, its echo first, and a last line for
+            `-- more (i/n) -- Space for next page`. It keeps that height whatever it holds. */}
+            {/* A tap or click on a paged output shows the next page, so touch screens at desk sizes (an iPad
+          in landscape) page it without a keyboard; links in it and a text selection keep theirs. The
+          keyboard has Space and the paging button. */}
+            {/* eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions */}
+            <div
+              ref={frameRef}
+              onClick={(event) => {
+                if (!desk || pager.pages < 2) return;
+                if (event.target instanceof Element && event.target.closest(SPACE_KEEPERS)) return;
+                if (window.getSelection()?.isCollapsed === false) return;
+                pager.advance();
               }}
-              className={`${button('secondary')} w-32 print:hidden`}
+              data-cursor={desk && pager.pages > 1 ? 'ahead' : undefined}
+              className="desk:flex desk:h-31 desk:flex-col"
             >
-              {open ? 'Hide terminal' : 'Show terminal'}
-            </button>
-          </>
-        )}
-      </div>
-      <nav aria-label="Commands" className={failed ? 'phone:hidden' : undefined}>
-        <ul
-          role="list"
-          className="flex [scrollbar-width:none] gap-1.5 overflow-x-auto desk:flex-wrap desk:overflow-visible desk:max-[73.75rem]:gap-1"
-        >
-          {chips.map(({ label, command, acts }) => (
-            <li key={command} className="shrink-0 desk:flex-auto">
-              <RunLink
-                run={`kubectl ${command}`}
-                base={base}
-                source="chip"
-                className={commandChip(acts)}
-                title={`kubectl ${command}`}
+              {/* Paging keys on the focusable log, the way the arrow keys scroll a scroll box. */}
+              {/* eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions */}
+              <div
+                id={outputId}
+                ref={outputRef}
+                role="log"
+                aria-live="off"
+                aria-label="Terminal output"
+                // Results added from here on fade in (global.css); the server-rendered one stays still (#208).
+                data-motion={hydrated || undefined}
+                // Takes keyboard focus so Page Up and Down page it (WCAG 2.1.1). Space is the document's: it
+                // pages from anywhere but a control.
+                // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex
+                tabIndex={0}
+                onKeyDown={(event) => {
+                  if (event.key !== ' ') pager.onKeyDown(event);
+                }}
+                className="terminal-output relative flex flex-col overflow-hidden rounded-md leading-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-soft desk:h-25 desk:shrink-0"
               >
-                {label}
-              </RunLink>
-            </li>
-          ))}
-        </ul>
-      </nav>
+                <div ref={contentRef} className="flex flex-col">
+                  {entries.map((entry) => (
+                    <div key={entry.id} className={`flex flex-col ${entry === last ? '' : 'desk:hidden'}`}>
+                      {/* A game sequence's final lines are a new entry with no echo (design §3). */}
+                      {entry.source !== 'game' && (
+                        <p className="font-mono text-sm whitespace-pre text-text-muted">{`$ ${echoOf(entry.input)}`}</p>
+                      )}
+                      <ResultView result={entry.result} base={base} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+              {desk && pager.pages > 1 && (
+                // A button, so keyboard and touch reach the next page too; drawn as the concept's text line. Its
+                // tap target is the whole output box above it (the click handler on the frame).
+                <button
+                  type="button"
+                  data-cursor="ahead"
+                  onClick={pager.advance}
+                  className={`terminal-output hidden self-start font-mono text-sm leading-5 whitespace-pre text-accent-soft desk:block ${focusRing}`}
+                >
+                  {`-- more (${String(pager.page + 1)}/${String(pager.pages)}) -- Space for next page`}
+                </button>
+              )}
+            </div>
+            <p className="flex flex-wrap items-center gap-2 font-sans text-[0.8125rem] text-text-muted print:hidden">
+              Or try
+              {chips
+                .filter(({ group }) => group === 'pod' || (group === 'break' && breakable))
+                .map(({ label, command }) => (
+                  <RunLink
+                    key={command}
+                    run={`kubectl ${command}`}
+                    base={base}
+                    source="chip"
+                    title={`kubectl ${command}`}
+                    className={`inline-flex min-h-7.5 items-center rounded-md border border-border-strong px-2.5 font-medium text-text transition-colors duration-ui hover:border-accent-soft hover:text-accent pointer-coarse:min-h-11 ${focusRing}`}
+                  >
+                    {label}
+                  </RunLink>
+                ))}
+            </p>
+          </div>
+          {/* The prompt: `$`, the input, and the arrow that opens and closes the terminal over it. At rest it's as wide as
+            the words in it, and open as wide as its share, since commands are longer. */}
+          <div
+            data-scripted
+            data-group
+            className={`plate relative w-full transition-colors duration-ui hover:outline-accent-soft has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-accent-soft print:hidden ${open ? '' : 'max-w-53 pointer-coarse:max-w-64'}`}
+          >
+            {hydrated && (
+              <>
+                <TerminalInput build={build} base={base} />
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  aria-controls={`${outputId}-box`}
+                  aria-label={open ? 'Hide terminal' : 'Show terminal'}
+                  title={open ? 'Hide terminal' : 'Show terminal'}
+                  data-cursor={open ? 'shut' : 'open'}
+                  onClick={() => {
+                    $terminalOpen.set(!open);
+                  }}
+                  className={`${plateButton()} px-0!`}
+                >
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    className="size-4 fill-none stroke-current stroke-2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d={open ? 'm6 9 6 6 6-6' : 'm6 15 6-6 6 6'} />
+                  </svg>
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+      {/* Phones have one plate for both. */}
+      <div
+        data-plate
+        data-group
+        className={`max-w-full print:hidden desk:contents phone:plate ${failed ? 'phone:hidden' : ''}`}
+      >
+        <ExploreBar base={base} chips={chips} hidden={hidden} />
+        <div data-scripted className="flex desk:min-w-max desk:flex-1 desk:basis-0 desk:justify-end">
+          <div data-group className={`flex desk:plate ${exploring ? 'phone:hidden' : ''}`}>
+            <div hidden={hidden} className="contents">
+              {/* Pause and sound, which the scene draws in here. */}
+              <div data-slot="view" className="contents" />
+            </div>
+            {hydrated && <HideButtons />}
+          </div>
+        </div>
+      </div>
       <LiveRegion />
     </section>
   );

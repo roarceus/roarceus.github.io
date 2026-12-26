@@ -59,18 +59,29 @@ export function chip(): string {
   ].join(' ');
 }
 
+const PLATE_KINDS = {
+  plain: 'px-3.25 font-medium text-text hover:text-accent phone:max-[22.5rem]:px-2',
+  main: 'bg-accent-fill px-3.25 font-semibold text-accent-soft hover:text-accent phone:max-[22.5rem]:px-2',
+  heal: 'px-3.25 font-semibold text-status-failed',
+  // Seven of them share a line, so they stand closer. The open one keeps its line, in white: orange is the hover's.
+  section:
+    'px-2.25 font-medium text-text hover:text-accent aria-current:before:scale-x-100 not-hover:aria-current:before:bg-text desk:max-[64rem]:px-1.5',
+} as const;
+
 /**
- * Command button under the prompt (the concept's .chipb, 44px tall): its name only, filled, or outlined for
- * the three that act on the cluster (`acts`, #305). Tighter from 900 to 1180px, where ten share a row.
+ * A button on a plate (`plate` in global.css, #359): no edge of its own. On hover its text turns orange and a line slides
+ * in under it from the left, with no fill.
  */
-export function commandChip(acts = false): string {
+export function plateButton(kind: keyof typeof PLATE_KINDS = 'plain'): string {
   return [
-    'flex w-full items-center justify-center rounded-md border px-2.5 font-sans text-[0.8125rem] font-medium',
-    'whitespace-nowrap text-text hover:bg-surface-2 desk:max-[73.75rem]:px-1.5 desk:max-[73.75rem]:text-xs phone:px-3.5',
-    acts ? 'border-border-strong' : 'border-transparent bg-(--chip)',
-    target,
+    'relative isolate inline-flex min-w-9 shrink-0 items-center justify-center gap-1 phone:min-w-11 pointer-coarse:min-w-11',
+    'font-sans text-[0.8125rem] whitespace-nowrap transition-colors duration-ui ease-out',
+    'before:absolute before:inset-x-(--line,0.8125rem) before:bottom-1.25 before:h-0.5 before:origin-left before:scale-x-0',
+    'before:rounded-full before:bg-current before:transition-transform before:duration-ui hover:before:scale-x-100',
     focusRing,
-    motion,
+    // Inside its edge: the plate cuts off what sticks out.
+    'focus-visible:-outline-offset-2',
+    PLATE_KINDS[kind],
   ].join(' ');
 }
 

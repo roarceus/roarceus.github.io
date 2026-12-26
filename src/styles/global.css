@@ -87,6 +87,29 @@
 }
 
 /*
+ * A small group of buttons over the harbor (#359): one edge around all of them, with nothing between them. The edge is
+ * an outline, so the buttons are as tall as the plate says, 44px on phones and for a finger. It cuts off its corners.
+ */
+@utility plate {
+  display: flex;
+  height: 2.25rem;
+  overflow: hidden;
+  border-radius: 0.625rem;
+  outline: 1px solid var(--border-strong);
+  background: var(--card);
+  color: var(--text);
+  pointer-events: auto;
+
+  @variant phone {
+    height: 2.75rem;
+  }
+
+  @media (pointer: coarse) {
+    height: 2.75rem;
+  }
+}
+
+/*
  * The one-screen desktop dashboard: a screen at least 900px wide, the concept's breakpoint (ADR 0008),
  * except phones on their side (932x430), which are touch screens under 481px tall and
  * 1024px wide.
@@ -152,6 +175,16 @@
       @variant phone {
         display: none !important;
       }
+    }
+
+    /* Nothing swaps the sections in, so all ten links show in place of the buttons. */
+    [data-links][hidden] {
+      display: flex !important;
+      flex-wrap: wrap;
+    }
+
+    [data-scripted] {
+      display: none !important;
     }
 
     main {

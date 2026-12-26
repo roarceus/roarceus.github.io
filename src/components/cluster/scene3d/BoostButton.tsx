@@ -1,6 +1,5 @@
+import { letGo } from '@/components/ui/let-go';
 import { focusRing } from '@/components/ui/recipes';
-
-import { letGo } from './scene-button';
 
 import type { Spot } from './helm';
 import type { KeyboardEvent } from 'react';
