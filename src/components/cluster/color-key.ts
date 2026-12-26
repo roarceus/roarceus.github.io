@@ -1,7 +1,6 @@
 import { computed } from 'nanostores';
 
-import { failingPods } from '@/lib/game/health';
-import { $liveSnapshot } from '@/lib/state/game';
+import { $failing } from '@/lib/state/controls';
 import { $selection } from '@/lib/state/selection';
 
 /**
@@ -10,11 +9,8 @@ import { $selection } from '@/lib/state/selection';
  */
 export function startColorKey(key: HTMLElement): () => void {
   const $on = computed(
-    [$selection, $liveSnapshot],
-    (selection, snapshot) =>
-      selection?.kind === 'node' ||
-      selection?.kind === 'pod' ||
-      (snapshot !== undefined && failingPods(snapshot).length > 0),
+    [$selection, $failing],
+    (selection, failing) => failing || selection?.kind === 'node' || selection?.kind === 'pod',
   );
   return $on.subscribe((on) => {
     key.toggleAttribute('data-on', on);

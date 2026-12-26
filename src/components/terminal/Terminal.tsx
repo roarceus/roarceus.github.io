@@ -10,6 +10,7 @@ import { startPageRunLinks } from '@/components/cluster/page-run-links';
 import { startSceneKeys } from '@/components/cluster/scene-keys';
 import { startScene3d, startScene3dWithHook } from '@/components/cluster/scene3d/load';
 import { startHealthPill } from '@/components/layout/health-pill';
+import { Icon } from '@/components/ui/Icon';
 import { button, focusRing, plateButton } from '@/components/ui/recipes';
 import { useDesk, useHydrated } from '@/components/ui/useDesk';
 import { useKeepFocus } from '@/components/ui/useKeepFocus';
@@ -17,22 +18,21 @@ import { usePager } from '@/components/ui/usePager';
 import type { CommandChip } from '@/config/chips';
 import { isEnabled } from '@/config/features';
 import type { CommandContext, CommandResult } from '@/lib/commands/types';
-import { breakablePods } from '@/lib/game/health';
 import { echoOf } from '@/lib/parser/parse';
-import { $controlsHidden, $exploreOpen } from '@/lib/state/controls';
-import { $liveSnapshot, resetGame } from '@/lib/state/game';
+import { $breakable, $controlsHidden, $exploreOpen } from '@/lib/state/controls';
+import { resetGame } from '@/lib/state/game';
 import { takeResume } from '@/lib/state/reload';
 import { runCommand, seedTerminal, setRunContext } from '@/lib/state/run';
 import { $steering } from '@/lib/state/scene';
 import { $snapshot, loadSnapshot } from '@/lib/state/snapshot-loader';
 import { $terminal, $terminalOpen, pageRows } from '@/lib/state/terminal';
 
+import { ChipLink } from './ChipLink';
 import { ExploreBar } from './ExploreBar';
 import { startGameHook } from './game-hook';
 import { HideButtons } from './HideButtons';
 import { LiveRegion } from './LiveRegion';
 import { ResultView } from './ResultView';
-import { RunLink } from './RunLink';
 import { TerminalInput } from './TerminalInput';
 
 /**
@@ -129,8 +129,7 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
   const hidden = useStore($controlsHidden) && desk;
   const steering = useStore($steering);
   const exploring = useStore($exploreOpen);
-  const live = useStore($liveSnapshot);
-  const breakable = live === undefined || breakablePods(live).length > 0;
+  const breakable = useStore($breakable);
   const keepFocus = useKeepFocus(sectionRef, 'input');
   const last = entries.at(-1);
   const pager = usePager(outputRef, contentRef, desk && open, lastId);
@@ -282,7 +281,7 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
             data-group
             hidden={!open}
             {...keepFocus}
-            className="pointer-events-auto flex w-[min(35rem,48vw)] flex-col gap-1.5 rounded-[0.625rem] border border-border-strong bg-(--card) px-3.25 py-2.5 has-[[data-latest]_table]:w-max has-[[data-latest]_table]:max-w-[calc(100vw-3rem)] has-[[data-latest]_table]:min-w-[min(35rem,48vw)]"
+            className="pointer-events-auto flex w-0 max-w-[calc(100vw-3rem)] min-w-[min(35rem,48vw)] flex-col gap-1.5 rounded-[0.625rem] border border-border-strong bg-(--card) px-3.25 py-2.5 has-[[data-latest]_table]:w-max"
           >
             {/* The concept's 124px box: the latest result, its echo first, and a last line for
             `-- more (i/n) -- Space for next page`. It keeps that height whatever it holds. */}
@@ -353,17 +352,13 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
               Or try
               {chips
                 .filter(({ group }) => group === 'pod' || (group === 'break' && breakable))
-                .map(({ label, command }) => (
-                  <RunLink
-                    key={command}
-                    run={`kubectl ${command}`}
+                .map((chip) => (
+                  <ChipLink
+                    key={chip.command}
+                    chip={chip}
                     base={base}
-                    source="chip"
-                    title={`kubectl ${command}`}
                     className={`inline-flex min-h-7.5 items-center rounded-md border border-border-strong px-2.5 font-medium text-text transition-colors duration-ui hover:border-accent-soft hover:text-accent pointer-coarse:min-h-11 ${focusRing}`}
-                  >
-                    {label}
-                  </RunLink>
+                  />
                 ))}
             </p>
           </div>
@@ -389,15 +384,7 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
                   }}
                   className={`${plateButton()} px-0!`}
                 >
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 24 24"
-                    className="size-4 fill-none stroke-current stroke-2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d={open ? 'm6 9 6 6 6-6' : 'm6 15 6-6 6 6'} />
-                  </svg>
+                  <Icon d={open ? 'm6 9 6 6 6-6' : 'm6 15 6-6 6 6'} className="size-4" />
                 </button>
               </>
             )}
@@ -413,10 +400,8 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
         <ExploreBar base={base} chips={chips} hidden={hidden} />
         <div data-scripted className="flex desk:min-w-max desk:flex-1 desk:basis-0 desk:justify-end">
           <div data-group className={`flex desk:plate ${exploring ? 'phone:hidden' : ''}`}>
-            <div hidden={hidden} className="contents">
-              {/* Pause and sound, which the scene draws in here. */}
-              <div data-slot="view" className="contents" />
-            </div>
+            {/* Pause and sound, which the scene draws in here. */}
+            <div data-slot="view" hidden={hidden} className="contents" />
             {hydrated && <HideButtons />}
           </div>
         </div>

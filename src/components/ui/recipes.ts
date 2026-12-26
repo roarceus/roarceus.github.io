@@ -59,17 +59,9 @@ export function chip(): string {
   ].join(' ');
 }
 
-const TOP_BUTTON =
-  'text-[0.78125rem]! gap-1.5! after:absolute after:inset-x-0 after:-inset-y-1.25 phone:after:-inset-y-1';
-
 const PLATE_KINDS = {
   plain: 'px-3.25 font-medium text-text hover:text-accent phone:max-[22.5rem]:px-2',
   main: 'bg-accent-fill px-3.25 font-semibold text-accent-soft hover:text-accent phone:max-[22.5rem]:px-2',
-  // The header's plate (#359) is 34px tall and doesn't cut anything off, so a press reaches past it to 44px. The gaps
-  // between its words and up to the orange are the same, since two paddings meet between the first two.
-  view: `${TOP_BUTTON} pr-2 pl-3 font-medium text-text hover:text-accent before:right-2! before:left-8.25! phone:pr-1.5 phone:before:right-1.5!`,
-  resume: `${TOP_BUTTON} pr-4 pl-2 font-medium text-text hover:text-accent before:right-4! before:left-2! phone:pr-3.25 phone:pl-1.75 phone:before:right-3.25! phone:before:left-1.75!`,
-  solid: `${TOP_BUTTON} rounded-r-[0.625rem] bg-accent px-3.25 font-semibold text-on-accent`,
   heal: 'px-3.25 font-semibold text-status-failed',
   // Seven of them share a line, so they stand closer. The open one keeps its line, in white: orange is the hover's.
   section:
@@ -80,18 +72,18 @@ const PLATE_KINDS = {
  * A button on a plate (`plate` in global.css, #359): no edge of its own. On hover its text turns orange and a line slides
  * in under it from the left, with no fill.
  */
-export function plateButton(kind: keyof typeof PLATE_KINDS = 'plain'): string {
-  return [
-    'relative isolate inline-flex min-w-9 shrink-0 items-center justify-center gap-1 phone:min-w-11 pointer-coarse:min-w-11',
-    'font-sans text-[0.8125rem] whitespace-nowrap transition-colors duration-ui ease-out',
-    'before:absolute before:inset-x-(--line,0.8125rem) before:bottom-1.25 before:h-0.5 before:origin-left before:scale-x-0',
-    'before:rounded-full before:bg-current before:transition-transform before:duration-ui hover:before:scale-x-100',
-    focusRing,
-    // Inside its edge: the plate cuts off what sticks out.
-    'focus-visible:-outline-offset-2',
-    PLATE_KINDS[kind],
-  ].join(' ');
-}
+export const PLATE_BUTTON = [
+  'relative isolate inline-flex min-w-9 shrink-0 items-center justify-center gap-1 phone:min-w-11 pointer-coarse:min-w-11',
+  'font-sans text-[0.8125rem] whitespace-nowrap transition-colors duration-ui ease-out',
+  'before:absolute before:inset-x-(--line,0.8125rem) before:bottom-1.25 before:h-0.5 before:origin-left before:scale-x-0',
+  'before:rounded-full before:bg-current before:transition-transform before:duration-ui hover:before:scale-x-100',
+  focusRing,
+  // Inside its edge: the plate cuts off what sticks out.
+  'focus-visible:-outline-offset-2',
+].join(' ');
+
+export const plateButton = (kind: keyof typeof PLATE_KINDS = 'plain') =>
+  `${PLATE_BUTTON} ${PLATE_KINDS[kind]}`;
 
 /** Panel surface for cards, the detail panel, and the cluster stage frame. */
 export function panel(): string {

@@ -4,9 +4,11 @@
 import LayoutList from '@lucide/astro/icons/layout-list';
 import Network from '@lucide/astro/icons/network';
 
-import { button, plateButton } from '@/components/ui/recipes';
+import { button } from '@/components/ui/recipes';
 import { getProfile } from '@/lib/content/queries';
 import { newTab, url } from '@/lib/utils/url';
+
+import { headerButton } from './header-button';
 
 interface Props {
   /** Which view the page is: the cluster home, the plain view, or any other page. */
@@ -43,7 +45,7 @@ const scene = view === 'cluster';
     <li>
       <a
         href={viewLink.href}
-        class:list={scene ? plateButton('view') : [button('secondary', 'concept'), compact]}
+        class:list={scene ? headerButton('view') : [button('secondary', 'concept'), compact]}
       >
         {scene ? (
           <>
@@ -66,7 +68,7 @@ const scene = view === 'cluster';
       <a
         href={url(profile.resume)}
         {...newTab(profile.resume)}
-        class:list={scene ? plateButton('resume') : [button('secondary', 'concept'), compact]}
+        class:list={scene ? headerButton('resume') : [button('secondary', 'concept'), compact]}
       >
         Resume
       </a>
@@ -76,7 +78,7 @@ const scene = view === 'cluster';
         href={url('plain/#contact')}
         data-run={contactRun}
         data-leave={contactRun === undefined ? undefined : ''}
-        class:list={scene ? plateButton('solid') : [button('primary', 'concept'), compact]}
+        class:list={scene ? headerButton('solid') : [button('primary', 'concept'), compact]}
       >
         Contact
       </a>

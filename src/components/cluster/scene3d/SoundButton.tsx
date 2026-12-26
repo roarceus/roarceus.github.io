@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { Icon } from '@/components/ui/Icon';
 import { letGo } from '@/components/ui/let-go';
 import { plateButton } from '@/components/ui/recipes';
 import type { Harbor } from '@/lib/scene/sound';
@@ -128,8 +129,8 @@ export function SoundButton({ read, load = () => import('./sound') }: Props) {
       <button
         type="button"
         aria-label="Sound"
-        aria-pressed={on}
         title="Sound"
+        aria-pressed={on}
         data-cursor={on ? 'shut' : 'open'}
         onClick={(event) => {
           letGo(event);
@@ -141,16 +142,9 @@ export function SoundButton({ read, load = () => import('./sound') }: Props) {
         }}
         className={`${plateButton()} px-0!`}
       >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-          className="size-4.25 fill-none stroke-current stroke-2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" />
-          <path d={on ? 'M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.3a8 8 0 0 1 0 11.4' : 'm16 9.5 5 5m0-5-5 5'} />
-        </svg>
+        <Icon
+          d={`M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z${on ? 'M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.3a8 8 0 0 1 0 11.4' : 'M16 9.5l5 5m0-5-5 5'}`}
+        />
       </button>
       <p
         role="status"

@@ -220,10 +220,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
   const steering = useStore($steering);
   /** The groups at the bottom of the page that our buttons go in (#359). On the 2D map they stay empty. */
   const in3d = useStore($sceneMode).mode === '3d';
-  const [slots] = useState(() =>
-    (['helm', 'view'] as const).map((name) => document.querySelector(`[data-slot="${name}"]`)),
+  const [helmSlot, viewSlot] = useMemo(
+    () => ['helm', 'view'].map((name) => document.querySelector(`[data-slot="${name}"]`)),
+    [],
   );
-  const [helmSlot, viewSlot] = slots;
   const [dock, setDock] = useState<string>();
   const [boosting, setBoosting] = useState(false);
   /** Past the last buoys (#341): its cards, and whether the helm is locked. */
@@ -358,18 +358,14 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       let flight: Flight | undefined;
       let tookOff: number | undefined;
       const size = () => ({ width: canvas.clientWidth, height: canvas.clientHeight });
-      const readInsets = () =>
+      const cover = (of: Element[]) =>
         cardInsets(
           canvas.getBoundingClientRect(),
-          cards.map((card) => card.getBoundingClientRect()),
+          of.map((card) => card.getBoundingClientRect()),
         );
+      const readInsets = () => cover(cards);
       /** The row of buttons at the bottom (#359), which is there with every card closed. */
-      const row = cards.filter((card) => card.matches('[data-dock]'));
-      const rowInset = () =>
-        cardInsets(
-          canvas.getBoundingClientRect(),
-          row.map((card) => card.getBoundingClientRect()),
-        ).bottom;
+      const rowInset = () => cover(cards.filter((card) => card.matches('[data-dock]'))).bottom;
       /** What the cards cover, as last measured. */
       let insets = readInsets();
       const lighthouse = layout.controlPlane.position;
@@ -385,7 +381,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       /** Inside a pod, where the room's labels go. */
       let roomSpots: Map<string, Vec3[]> | undefined;
       const point = new Vector3();
-      const beside = new Vector3();
       /** The island whose dock is in reach. */
       let moored: string | undefined;
       const top = new Vector3();
@@ -479,12 +474,12 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             height: rect.height,
           }));
         const { selected, focused, lifting } = link.state();
-        const { x: lampX, y: lampY, z: lampZ, w: lampSize } = objects.lamp;
+        const { lamp } = objects;
         // A name you picked may cover it: up close the lighthouse fills the picture.
-        if (lampSize > 0 && selected === undefined) {
-          const middle = onScreen(point.set(lampX, lampY, lampZ));
-          beside.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(LAMP_ROOM * lampSize);
-          reserved.push(lampBox(middle, onScreen(point.set(lampX, lampY, lampZ).add(beside))));
+        if (lamp.w > 0 && selected === undefined) {
+          const middle = onScreen(point.copy(lamp));
+          point.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(LAMP_ROOM * lamp.w);
+          reserved.push(lampBox(middle, onScreen(point.add(lamp))));
         }
         handle.update({
           width: box.width - insets.right,
@@ -1868,7 +1863,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       {scene && (
         <div
           data-helm
-          className={`${CORNER} pointer-events-none flex flex-col items-end gap-2.5 *:pointer-events-auto in-data-[renderer=svg]:hidden ${panelOpen ? 'phone:hidden' : ''} ${counter || noteOpen ? 'phone:top-3 phone:bottom-auto' : ''} ${noteOpen ? 'phone:[@media(max-height:600px)]:hidden' : ''}`}
+          className={`${CORNER} pointer-events-none *:pointer-events-auto in-data-[renderer=svg]:hidden ${panelOpen ? 'phone:hidden' : ''} ${counter || noteOpen ? 'phone:top-3 phone:bottom-auto' : ''} ${noteOpen ? 'phone:[@media(max-height:600px)]:hidden' : ''}`}
         >
           <HelmCorner
             steering={steering && !locked}
@@ -1879,36 +1874,29 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           />
         </div>
       )}
-      {scene &&
-        in3d &&
-        helmSlot &&
-        insidePod === undefined &&
-        createPortal(
-          <HelmButtons
-            ref={leaveRef}
-            steering={steering}
-            locked={locked}
-            onHelm={() => helmRef.current?.toggle()}
-          />,
-          helmSlot,
-        )}
-      {scene &&
-        in3d &&
-        viewSlot &&
-        createPortal(
-          <>
-            {(paused || !reduced) && (
-              <PauseButton
-                paused={paused}
-                onPause={(pause) => {
-                  $motionPaused.set(pause);
-                }}
-              />
+      {scene && in3d && (
+        <>
+          {helmSlot &&
+            insidePod === undefined &&
+            createPortal(
+              <HelmButtons
+                ref={leaveRef}
+                steering={steering}
+                locked={locked}
+                onHelm={() => helmRef.current?.toggle()}
+              />,
+              helmSlot,
             )}
-            <SoundButton read={readHarbor} />
-          </>,
-          viewSlot,
-        )}
+          {viewSlot &&
+            createPortal(
+              <>
+                {(paused || !reduced) && <PauseButton />}
+                <SoundButton read={readHarbor} />
+              </>,
+              viewSlot,
+            )}
+        </>
+      )}
       {warning && SignalWarning && scene && <SignalWarning {...warning} />}
       {counter && BoothCard && (
         <div className="contents in-data-[renderer=svg]:hidden">

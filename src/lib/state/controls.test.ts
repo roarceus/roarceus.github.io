@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 
 import { $booth, visitBooth } from './booth';
+import { bottleNote } from './bottle';
 import { $controlsHidden, $exploreOpen, closeExplore, openExplore } from './controls';
 import { play, resetGame } from './game';
 import { $steering } from './scene';
@@ -83,6 +84,22 @@ describe('hiding the buttons (#359)', () => {
     $terminalOpen.set(true);
     expect($controlsHidden.get()).toBe(false);
     expect($terminalOpen.get()).toBe(true);
+  });
+
+  it("doesn't open the terminal over the helm or the bottle's message, which began meanwhile", () => {
+    for (const begin of [
+      () => {
+        $steering.set(true);
+      },
+      bottleNote(() => undefined).open,
+    ]) {
+      $steering.set(false);
+      $terminalOpen.set(true);
+      $controlsHidden.set(true);
+      begin();
+      $controlsHidden.set(false);
+      expect($terminalOpen.get()).toBe(false);
+    }
   });
 
   it("doesn't open the terminal over a visit to the booth that began meanwhile", () => {

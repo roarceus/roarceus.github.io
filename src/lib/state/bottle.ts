@@ -1,7 +1,7 @@
 import { $booth, leaveBooth } from './booth';
 import { $panelOpen } from './panel';
 import { $selection } from './selection';
-import { $terminalOpen } from './terminal';
+import { $terminalOpen, foldTerminal } from './terminal';
 
 /** What the bottle in the bay (#341) is called where a dock, an object, or a command would be. */
 export const BOTTLE = 'bottle';
@@ -24,7 +24,7 @@ export function bottleNote(show: (open: boolean) => void): { open: () => void; c
       // The paper needs the room the other cards take.
       leaveBooth();
       $panelOpen.set(false);
-      $terminalOpen.set(false);
+      foldTerminal();
       if (stops.length > 0) return;
       stops = [
         $selection.listen(close),

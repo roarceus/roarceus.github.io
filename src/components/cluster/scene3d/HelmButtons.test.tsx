@@ -2,6 +2,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { $motionPaused } from '@/lib/state/motion';
+
 import { HelmButtons, HelmCorner } from './HelmButtons';
 import { PauseButton } from './PauseButton';
 
@@ -104,17 +106,15 @@ describe('HelmButtons', () => {
 
 describe('PauseButton (#359)', () => {
   it('is an icon that says what it does, and keeps its focus', () => {
-    const onPause = vi.fn();
-    const { rerender } = render(<PauseButton paused={false} onPause={onPause} />);
+    render(<PauseButton />);
     const button = screen.getByRole('button', { name: 'Pause motion' });
     expect(button.getAttribute('title')).toBe('Pause motion');
     expect(button.textContent).toBe('');
     button.focus();
     fireEvent.click(button);
-    expect(onPause).toHaveBeenCalledWith(true);
-    rerender(<PauseButton paused onPause={onPause} />);
+    expect($motionPaused.get()).toBe(true);
     expect(screen.getByRole('button', { name: 'Resume motion' })).toBe(document.activeElement);
     fireEvent.click(button);
-    expect(onPause).toHaveBeenCalledWith(false);
+    expect($motionPaused.get()).toBe(false);
   });
 });

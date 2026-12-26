@@ -33,10 +33,10 @@ const crumbLinks = [
   >
     {profile.name}
   </h1>
-  <!-- `contents` on a narrow phone, where each part has a row of its own. -->
+  <!-- `contents` on a narrow phone, where each part has a row of its own. The crumbs take its place, on desk only. -->
   <p
     data-intro
-    class="col-span-2 row-start-2 flex w-fit max-w-full items-center gap-x-3.5 phone:max-[30rem]:contents phone:landscape:col-span-1 desk:col-span-1"
+    class="col-span-2 row-start-2 flex w-fit max-w-full items-center gap-x-3.5 phone:max-[30rem]:contents phone:landscape:col-span-1 desk:col-span-1 desk:has-[+nav:not([hidden])]:hidden"
   >
     <!-- 14px on phones too, not the concept's 13px: in the first paint it must outsize the 2D map's labels,
          which can show late (the 3D hold), or a late label is the largest paint and Lighthouse fails (#305). -->

@@ -1,19 +1,19 @@
 import { useStore } from '@nanostores/react';
 import { useLayoutEffect, useRef } from 'react';
 
+import { Icon } from '@/components/ui/Icon';
 import { letGo } from '@/components/ui/let-go';
 import { plateButton } from '@/components/ui/recipes';
 import { useHydrated } from '@/components/ui/useDesk';
 import { useKeepFocus } from '@/components/ui/useKeepFocus';
 import type { CommandChip } from '@/config/chips';
 import { panelView } from '@/lib/commands/panel';
-import { breakablePods, failingPods } from '@/lib/game/health';
-import { $exploreOpen, closeExplore, openExplore } from '@/lib/state/controls';
+import { $breakable, $exploreOpen, $failing, closeExplore, openExplore } from '@/lib/state/controls';
 import { $liveSnapshot } from '@/lib/state/game';
 import { $panel, $panelOpen } from '@/lib/state/panel';
 import { $steering } from '@/lib/state/scene';
 
-import { RunLink } from './RunLink';
+import { ChipLink } from './ChipLink';
 
 /**
  * The middle group at the bottom of the harbor (#359): `Explore`, which swaps for the sections in the same place, the
@@ -31,18 +31,6 @@ interface Props {
   hidden?: boolean;
 }
 
-const Chevron = ({ d }: { d: string }) => (
-  <svg
-    aria-hidden="true"
-    viewBox="0 0 24 24"
-    className="size-4 shrink-0 fill-none stroke-current stroke-2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d={d} />
-  </svg>
-);
-
 export function ExploreBar({ base, chips, hidden = false }: Props) {
   const hydrated = useHydrated();
   const open = useStore($exploreOpen) && hydrated;
@@ -55,10 +43,9 @@ export function ExploreBar({ base, chips, hidden = false }: Props) {
   const keepFocus = useKeepFocus(rootRef, '[data-explore]');
 
   // Before the data is here every pod counts as healthy.
-  const snapshot = hydrated ? live : undefined;
-  const failing = snapshot !== undefined && failingPods(snapshot).length > 0;
-  const breakable = snapshot === undefined || breakablePods(snapshot).length > 0;
-  const shown = snapshot && panelOpen ? panelView(snapshot, panel?.target)?.run : undefined;
+  const failing = useStore($failing) && hydrated;
+  const breakable = useStore($breakable) || !hydrated;
+  const shown = live && panelOpen ? panelView(live, panel?.target)?.run : undefined;
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -73,18 +60,17 @@ export function ExploreBar({ base, chips, hidden = false }: Props) {
         ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [shown]);
 
-  const link = ({ label, command, group }: CommandChip, className: string) => (
-    <RunLink
-      run={`kubectl ${command}`}
+  const link = (chip: CommandChip, className: string) => (
+    <ChipLink
+      key={chip.command}
+      chip={chip}
       base={base}
-      source="chip"
       className={className}
-      title={`kubectl ${command}`}
-      current={group === 'section' && shown === `kubectl ${command}`}
-    >
-      {label}
-    </RunLink>
+      current={chip.group === 'section' && shown === `kubectl ${chip.command}`}
+    />
   );
+
+  const ahead = <Icon d="m9 6 6 6-6 6" className="size-4 shrink-0" />;
 
   return (
     <nav
@@ -112,22 +98,14 @@ export function ExploreBar({ base, chips, hidden = false }: Props) {
             }}
             className={`${plateButton()} ${open ? 'border-r border-border-strong' : ''}`}
           >
-            {open ? (
-              <>
-                <Chevron d="m15 6-6 6 6 6" />
-                <span className="sr-only">Explore</span>
-              </>
-            ) : (
-              <>
-                Explore
-                <Chevron d="m9 6 6 6-6 6" />
-              </>
-            )}
+            {open && <Icon d="m15 6-6 6 6 6" className="size-4 shrink-0" />}
+            <span className={open ? 'sr-only' : undefined}>Explore</span>
+            {!open && ahead}
           </button>
         ) : (
           <a href={`${base}plain/`} data-scripted className={plateButton()}>
             Explore
-            <Chevron d="m9 6 6 6-6 6" />
+            {ahead}
           </a>
         ))}
       <ul
@@ -148,26 +126,20 @@ export function ExploreBar({ base, chips, hidden = false }: Props) {
             </li>
           ))}
       </ul>
-      <div hidden={open} className="contents">
-        <div data-slot="helm" className="contents" />
-      </div>
+      <div data-slot="helm" hidden={open} className="contents" />
       {failing && !open && !steering && (
         // Phones: over the plate, where the window with the details leaves it free (DetailPanel). Sideways that's at the right.
         <div
           data-heal
           className="contents phone:plate phone:absolute phone:right-3 phone:bottom-full phone:mb-2.5 phone:landscape:right-auto phone:landscape:left-3"
         >
+          {/* Self-heal first. */}
           {chips
             .filter(({ group }) => group === 'heal' || (group === 'break' && breakable))
-            .sort((a) => (a.group === 'heal' ? -1 : 1))
-            .map((chip) => (
-              <span
-                key={chip.command}
-                className={chip.group === 'break' ? 'contents phone:hidden' : 'contents'}
-              >
-                {link(chip, plateButton(chip.group === 'heal' ? 'heal' : undefined))}
-              </span>
-            ))}
+            .reverse()
+            .map((chip) =>
+              link(chip, chip.group === 'heal' ? plateButton('heal') : `${plateButton()} phone:hidden`),
+            )}
         </div>
       )}
     </nav>

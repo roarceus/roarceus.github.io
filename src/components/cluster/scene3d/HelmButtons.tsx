@@ -34,7 +34,7 @@ export function HelmButtons({ steering: atHelm, locked = false, onHelm, ref }: P
         <span
           aria-hidden="true"
           data-keys
-          className="flex items-center gap-3 px-3.25 font-sans text-[0.8125rem] font-medium phone:px-2.5 phone:text-xs phone:max-[22.5rem]:px-1"
+          className="flex items-center px-3.25 font-sans text-[0.8125rem] font-medium phone:px-2.5 phone:text-xs phone:max-[22.5rem]:px-1"
         >
           <span className="flex items-center gap-0.5 pointer-coarse:hidden">
             <Key>W</Key>
@@ -42,10 +42,10 @@ export function HelmButtons({ steering: atHelm, locked = false, onHelm, ref }: P
             <Key>S</Key>
             <Key>D</Key>
             <span className="ml-1">steer</span>
-          </span>
-          <span className="flex items-center gap-1.5 pointer-coarse:hidden phone:hidden">
-            <Key>E</Key>
-            dock
+            <span className="ml-2.5 flex items-center gap-1.5 phone:hidden">
+              <Key>E</Key>
+              dock
+            </span>
           </span>
           <span className="hidden leading-tight pointer-coarse:inline phone:max-w-22">
             Hold the water to steer
