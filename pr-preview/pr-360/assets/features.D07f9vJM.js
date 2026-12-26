@@ -1,1 +1,0 @@
-function e(e,t){let n={...e},r=(t??``).split(`,`).map(e=>e.trim()).filter(Boolean);for(let t of r){if(!Object.hasOwn(e,t))throw Error(`Unknown feature flag "${t}"`);n[t]=!0}return n}var t=e({fixtures:!1},void 0);function n(e,n=t){return n[e]}export{n as t};
