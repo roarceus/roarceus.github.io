@@ -1209,7 +1209,7 @@ Decided on 2026-12-25, before Task 12a: the harbor is calm, the controls under i
 **Steps:** each one starts with its failing tests and ends with a commit.
 
 - [x] **Step 0: first commit:** STATUS and this plan (#357 merged), the issue, the picture.
-- [ ] **Step 1: which pods, and the state** (`health.test.ts`, `controls.test.ts`). All healthy: none failing, all on Ready nodes breakable.
+- [x] **Step 1: which pods, and the state** (`health.test.ts`, `controls.test.ts`). All healthy: none failing, all on Ready nodes breakable.
       Some failing: both lists hold some. All failing: none breakable. `ContainerCreating` and `Terminating` are in neither, a past node's
       pods in neither, and clones count. `openExplore()` sets `$terminalOpen` to false; `$terminalOpen` true closes the sections and shows
       the buttons; a first failing pod closes the sections.

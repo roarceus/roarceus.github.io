@@ -1,5 +1,6 @@
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { inCrashOrder } from '@/lib/game/crashes';
+import { failingPods } from '@/lib/game/health';
 import { deleteSteps, healSteps } from '@/lib/game/steps';
 import type { ParsedCommand } from '@/lib/parser/parse';
 
@@ -47,14 +48,7 @@ function refusal(snapshot: ClusterSnapshot, name: string): string | undefined {
  * (the game has no `Error` phase). Real Kubernetes calls such a pod's phase Running; ADR 0012 accepts the
  * stretch. Pods mid-delete or mid-restart never match.
  */
-const failing = (snapshot: ClusterSnapshot): string[] =>
-  inCrashOrder(
-    snapshot.projects
-      .filter(
-        (project) => project.phase === 'CrashLoopBackOff' && refusal(snapshot, project.slug) === undefined,
-      )
-      .map((project) => project.slug),
-  );
+const failing = (snapshot: ClusterSnapshot): string[] => inCrashOrder(failingPods(snapshot));
 
 /** `delete pod <slug>`'s first two lines and its sequence. */
 const one = (snapshot: ClusterSnapshot, name: string): CommandResult => ({
