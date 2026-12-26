@@ -254,9 +254,9 @@ test.describe('header on /', () => {
       expect(await privacy.evaluate((el: HTMLElement) => el.tabIndex)).toBe(0);
       return;
     }
-    const tabTo = async (target: Locator, most: number) => {
+    const tabTo = async (target: Locator, most: number, key = 'Tab') => {
       for (let step = 0; step < most; step += 1) {
-        await page.keyboard.press('Tab');
+        await page.keyboard.press(key);
         if (await target.evaluate((el) => el === document.activeElement)) return;
       }
       throw new Error(`not reached in ${String(most)} presses`);
@@ -267,7 +267,9 @@ test.describe('header on /', () => {
     await page.keyboard.press('Enter');
     await expect(page.getByRole('link', { name: 'About', exact: true })).toBeFocused();
     await page.keyboard.press('Enter');
-    await tabTo(privacy, 60);
+    // Back: the details come before the buttons, and past the last one Firefox's Tab leaves the page for good.
+    await expect(privacy).toBeVisible();
+    await tabTo(privacy, 15, 'Shift+Tab');
     await expect(privacy).toBeFocused();
   });
 });
