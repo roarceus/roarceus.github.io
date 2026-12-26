@@ -13,9 +13,9 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 
 ## Next steps
 
-1. Tasks 1 to 12 are merged, 10a to 10f too (Task 12 as PR #356). Now: `Dock` covers `Boost` at the helm (#357), in review on
-   `fix/stage-8-dock-over-boost`. Then the booth in the phone's view of `personal` (Task 12a, #354), Task 13 (#315),
-   and Task 14 (#316).
+1. Tasks 1 to 12 are merged, 10a to 10f too, and the fix for `Dock` over `Boost` (PR #358). Now: three small groups at the bottom
+   (Task 12b, #359), planned on `feat/stage-8-calm-controls` and not started. Then the booth in the phone's view of `personal`
+   (Task 12a, #354), Task 13 (#315), and Task 14 (#316).
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
    Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).
