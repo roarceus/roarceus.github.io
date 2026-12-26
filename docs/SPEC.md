@@ -153,7 +153,7 @@ Production-grade layout. New top-level folders or changes to this structure need
 | `/resume.pdf` | Resume download (a file I supply in `public/`) |
 | `/404` | Themed: `Error from server (NotFound): page "<path>" not found` + links home |
 
-**Always-visible simple controls** (on every page): name, `Plain view` / `Cluster view` toggle, `Resume`,
+**Always-visible simple controls** (on every page, from the end of the arrival on `/`): name, `Plain view` / `Cluster view` toggle, `Resume`,
 `Contact`. These never hide behind interaction. Other pages show them in a top bar with a footer under the page.
 On `/` they are in a header over the scene (#305): my name (the page's one `h1`, 26px, 32px from 1800px), role (14px
 everywhere: it must outsize the 2D map's labels, which can paint late, to stay the largest paint) with
@@ -543,7 +543,8 @@ state is an overlay on the content ([ADR 0011](adr/0011-game-state-overlay.md)),
 
 The loading screen of `/` ([ADR 0014](adr/0014-the-harbor-is-the-design.md), rule 8). On the first visit of a session
 the visitor starts inside a closed container on the ship. It's in the page's HTML as a drawing, so it shows at the first
-paint, with my name, `Plain view`, `Resume`, and `Skip` over it.
+paint, with my name, my role, and `Skip` over it. `Plain view`, `Resume`, and `Contact` come with the harbor, one `Skip`
+away.
 
 - **Events for `pod/visitor`**, each printed when it really happened. Four of them open one of the four door locks,
   always one after another: `Scheduled` (the page is here), `Pulled` (the 3D code is, with the measured time), `Created`

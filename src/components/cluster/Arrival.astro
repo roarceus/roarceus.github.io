@@ -75,16 +75,16 @@ import { button } from '@/components/ui/recipes';
       pointer-events: none;
     }
 
-    /* Nothing else is there yet: only my name, my role, Plain view, Resume, and a phone's row of buttons. They keep
-       their room, so nothing moves when they come. */
+    /* Nothing else is there yet: only my name, my role, and a phone's row of buttons. The rest keeps its room, so
+       nothing moves when it comes. The header's `nav`s are the crumbs and the plate with Plain view, Resume, and
+       Contact: Skip leads to them. */
     html[data-arrival]
       :is(
         [data-work],
-        [data-crumbs],
         [data-health-pill],
         [data-scene-overlay],
         [data-show-details],
-        [data-scene-header] a[href*='contact']
+        [data-scene-header] nav
       ),
     html[data-arrival] [data-scene-slot] [data-scene3d] > :not(canvas) {
       visibility: hidden !important;

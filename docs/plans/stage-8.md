@@ -694,7 +694,8 @@ on the ship, whose four door locks open as real loading steps finish, then the d
   `still pulling image "harbor"`. Past 15 s the map shows, and 3D takes over if it arrives.
 - **Ends at any point** on `Skip`, Esc, or a command. A failed download, start, or data file shows the map at once. A tab left
   and come back to ends it. Repeat visits, `?run=`, and reduced motion never get it and keep the 6 s hold.
-- **Desk:** the events card bottom left, `Skip` bottom right, only my name, role, `Plain view`, and `Resume` besides.
+- **Desk:** the events card bottom left, `Skip` bottom right, only my name and role besides (`Plain view` and `Resume`
+  too until #359).
   **Phones and upright tablets:** one line with the latest event and `Skip`; the row of buttons stays usable.
 - **First paint:** the container is an SVG in the page, drawn at build time from the same faces as the 3D one
   (`lib/scene/cell.ts`), so 3D takes over from it unseen. Its light is baked in: a new light would compile every shader again.
@@ -1179,6 +1180,8 @@ Decided on 2026-12-25, before Task 12a: the harbor is calm, the controls under i
   44px. It stays shorter than the groups below on purpose: the solid orange looks bigger than it is.
 - **Even gaps:** 16px (13px on phones) between `Plain view` and `Resume`, and the same from `Resume` to the orange. Equal padding on
   every button looks uneven, because two paddings meet between the first two.
+- **During the arrival** the plate is hidden and keeps its room (decided 2026-12-26): with only `Contact` hidden it had an empty end.
+  `Skip` and Esc lead to it.
 - **Health** shows only while a pod fails, on the desk as now. **The version** moves to a `Version` row in the about view.
 - **Heights:** 66px at 1280 (109px now), and 104px at 390 and 110px at 320 (152px now). Phones: my name and the plate on one row, my
   role, then `Open to work`. Under 360px `Open to work` goes beside my name and the plate goes last. The symbol shows at 320 too.

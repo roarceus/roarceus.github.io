@@ -26,6 +26,8 @@ const html = (page: Page) => page.locator('html');
 const box = (page: Page) => page.locator('[data-cell]');
 const events = (page: Page) => page.getByRole('log', { name: 'Events for pod/visitor' });
 const skip = (page: Page) => page.getByRole('button', { name: 'Skip', exact: true });
+/** `Plain view`, `Resume`, and `Contact`, on their plate. */
+const plate = (page: Page) => page.locator('[data-scene-header] nav[aria-label="Site"] > ul');
 const map = (page: Page) => page.locator('[data-cluster-map]:visible');
 const ready = (page: Page) =>
   expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute('data-scene3d', 'ready', {
@@ -349,21 +351,19 @@ test.describe('in the container @dashboard', () => {
     { width: 2560, height: 1440 },
   ]) {
     const size = `${String(viewport.width)}x${String(viewport.height)}`;
-    test(`shows my name, Plain view, Resume, the events, and Skip at ${size}`, async ({ page }) => {
+    test(`shows my name, the events, and Skip, without the header's buttons, at ${size}`, async ({
+      page,
+    }) => {
       await needsWebgl(page);
       await holdScene(page);
       await visit(page, { viewport });
       await expect(events(page)).toContainText('Pulling image "harbor"');
       await expect(box(page)).toBeVisible();
       await expect(map(page)).toHaveCount(0);
-      const header = page.locator('[data-scene-header]');
-      const controls = [
-        page.getByRole('heading', { level: 1 }),
-        header.getByRole('link', { name: 'Plain view' }),
-        header.getByRole('link', { name: 'Resume' }),
-        skip(page),
-      ];
-      for (const control of controls) {
+      // The whole plate waits for the harbor, not only its links: an empty one looks broken (#359).
+      await expect(plate(page)).toHaveCount(1);
+      await expect(plate(page)).toBeHidden();
+      for (const control of [page.getByRole('heading', { level: 1 }), skip(page)]) {
         await expect(control).toBeVisible();
         // Nothing lies over it, and it's all in the window.
         const free = await control.evaluate((el) => {
@@ -444,12 +444,17 @@ test.describe('in the container @dashboard', () => {
     await expect(html(page)).not.toHaveAttribute('data-arrival');
   });
 
-  test('leaves for the plain view', async ({ page }) => {
+  test('Skip brings the header buttons, and Plain view leaves for the plain view', async ({ page }) => {
     await holdScene(page);
     const read = await dataRead(page);
     await visit(page);
     await read();
-    await page.locator('[data-scene-header]').getByRole('link', { name: 'Plain view' }).press('Enter');
+    await expect(plate(page)).toBeHidden();
+    await skip(page).click();
+    for (const name of ['Plain view', 'Resume', 'Contact']) {
+      await expect(plate(page).getByRole('link', { name })).toBeVisible();
+    }
+    await plate(page).getByRole('link', { name: 'Plain view' }).press('Enter');
     await expect(page).toHaveURL(/\/plain\/$/);
   });
 });
