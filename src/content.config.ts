@@ -9,6 +9,7 @@ import {
   certificationSchema,
   educationSchema,
   experienceSchema,
+  introSchema,
   privacySchema,
   profileSchema,
   projectSchema,
@@ -64,6 +65,11 @@ export const collections = {
   bottle: defineCollection({
     loader: glob({ pattern: 'bottle.yaml', base: './src/content' }),
     schema: bottleSchema,
+  }),
+  /** One entry: the arrival card and the turn of the lighthouse. */
+  intro: defineCollection({
+    loader: glob({ pattern: 'intro.yaml', base: './src/content' }),
+    schema: introSchema,
   }),
   /** Test pages built only with the `fixtures` flag (src/pages/fixtures/). Not portfolio content. */
   fixtures: defineCollection({

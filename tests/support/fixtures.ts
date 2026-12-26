@@ -31,6 +31,9 @@ const CSP_CONSOLE = /Content[- ]Security[- ]Policy|Refused to (?:execute|load|ap
 export const test = base.extend<{
   expectedConsoleError: RegExp | null;
   webgl: boolean;
+  /** A first visit gets the arrival card (#362), which only its own tests want: it covers the harbor's corner. */
+  card: boolean;
+  noCard: undefined;
   runtimeErrors: string[];
   noWebgl: undefined;
 }>({
@@ -46,6 +49,21 @@ export const test = base.extend<{
    * 2D map: for specs about the map and the shell rather than the 3D scene (design doc stage-4 §13).
    */
   webgl: [true, { option: true }],
+  card: [false, { option: true }],
+  noCard: [
+    async ({ page, card }, use) => {
+      if (!card)
+        await page.addInitScript(() => {
+          try {
+            localStorage.setItem('roarceus.card.v1', '1');
+          } catch {
+            // No storage on this page.
+          }
+        });
+      await use(undefined);
+    },
+    { auto: true },
+  ],
   noWebgl: [
     async ({ page, webgl }, use) => {
       if (!webgl) {

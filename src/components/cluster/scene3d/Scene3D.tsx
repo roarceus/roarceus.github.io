@@ -38,12 +38,13 @@ import { $arrival, arrivalEvent, endArrival } from '@/lib/state/arrival';
 import { $booth, leaveBooth, visitBooth } from '@/lib/state/booth';
 import { BOTTLE, bottleNote } from '@/lib/state/bottle';
 import { $game, $gameRoute, $liveSnapshot } from '@/lib/state/game';
+import { onOther } from '@/lib/state/intro';
 import { $motionPaused, $reducedMotion } from '@/lib/state/motion';
 import { $panel, $panelOpen, closePanel, keepsCamera, pickedPart } from '@/lib/state/panel';
 import { progress } from '@/lib/state/progress';
 import { reloadInto } from '@/lib/state/reload';
 import { $lastRun, leavePod, runCommand } from '@/lib/state/run';
-import { $homeView, $insidePod, $sceneFilter, $sceneMode, $steering } from '@/lib/state/scene';
+import { $homeView, $insidePod, $intro, $sceneFilter, $sceneMode, $steering } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 
@@ -97,6 +98,7 @@ import type * as Interior from './room';
 import type { Room } from './room';
 import type { LostSignal } from './signal';
 import type * as Signals from './signal';
+import type { LightTurn } from './turn';
 import type { SceneFit, SceneProps } from './types';
 
 /** The fog, in how far the camera is, but never closer than `least`: the far water fades out. */
@@ -357,6 +359,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       /** The way out of the container, until the camera is home. */
       let flight: Flight | undefined;
       let tookOff: number | undefined;
+      /** The camera goes around with the light (#362). */
+      let turn: LightTurn | undefined;
       const size = () => ({ width: canvas.clientWidth, height: canvas.clientHeight });
       const cover = (of: Element[]) =>
         cardInsets(
@@ -713,7 +717,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         endArrival();
         return true;
       };
-      const draw = (now: number, _hidden: boolean, idle: boolean): Motion => {
+      const draw = (now: number, hidden: boolean, idle: boolean): Motion => {
         refit();
         steered = helm?.step(now) ?? false;
         if (signal?.step(now)) steered = true;
@@ -734,10 +738,12 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         renderer.shadowMap.needsUpdate = shadowsDue || casting || castersMoving;
         shadowsDue = false;
         castersMoving = casting;
+        const back = turn?.frame(now, hidden);
         renderer.render(objects.scene, camera);
+        back?.();
         frames++;
         // Nothing the labels follow moves with the sea.
-        if (!idle && !flight) placeLabels();
+        if (!idle && !flight && !turn) placeLabels();
         if (!ready) {
           ready = true;
           drawn = { ...renderer.info.memory };
@@ -746,7 +752,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         }
         if (!turning) roomFrame = undefined;
         motion =
-          gliding || working || settling || flying || sailing || steered
+          gliding || working || settling || flying || sailing || steered || turn
             ? 'moving'
             : drifting && (lively || packets.count().heartbeats > 0)
               ? 'beating'
@@ -1218,6 +1224,49 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             boarding = false;
           });
       };
+      const stopIntro = $intro.listen((what) => {
+        // The card came or went: the names keep off it.
+        loop.invalidate();
+        if (what !== 'turn') return;
+        turn?.dispose();
+        turn = undefined;
+        leaveHelm();
+        goHome();
+        // Something that opens while it loads comes first.
+        const deafen = onOther(() => {
+          $intro.set(undefined);
+        });
+        import('./turn').then(
+          ({ startTurn }) => {
+            deafen();
+            // Asked for twice while it loaded, it starts once.
+            if (!live || turn || $intro.get() !== 'turn') return;
+            turn = startTurn({
+              slot: canvas.parentElement?.parentElement ?? document.body,
+              camera,
+              layout,
+              words: data.intro.islands,
+              home: home(),
+              upright: arrangement === 'upright',
+              still: $reducedMotion.get(),
+              beam: objects.pointBeam,
+              expose: (by) => {
+                renderer.toneMappingExposure = EXPOSURE + by;
+              },
+              glare: objects.sea.glare,
+              done: () => {
+                turn = undefined;
+              },
+            });
+            loop.invalidate();
+          },
+          // Offline, or after a deploy: the harbor stays as it is.
+          () => {
+            deafen();
+            $intro.set(undefined);
+          },
+        );
+      });
       const stopFollow = $selection.listen((value) => {
         // A command during the arrival: its glide starts from home, not from the container.
         land();
@@ -1676,7 +1725,13 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       if (hook) {
         hook.state = link.state;
         hook.moving = () =>
-          clock.active() || working || sailing || steered || settling || flight !== undefined;
+          clock.active() ||
+          working ||
+          sailing ||
+          steered ||
+          settling ||
+          flight !== undefined ||
+          turn !== undefined;
         hook.gliding = () => heading !== undefined || settling || due !== undefined;
         hook.packets = packets.count;
         hook.ship = objects.ship.at;
@@ -1751,6 +1806,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         room?.dispose();
         setRoomLabels(undefined);
         stopFollow();
+        stopIntro();
+        turn?.dispose();
         stopBooth();
         stopLists();
         stopHome();

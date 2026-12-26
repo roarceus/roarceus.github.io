@@ -560,6 +560,17 @@ away.
 - **Never** with reduced motion, with `?run=`, without WebGL2, or on a repeat visit in the same session. Those wait for
   3D for up to 6 seconds, as before.
 
+**The arrival card (#362):** once per browser, after the arrival or where there is none, a paper card says what the site is and asks
+for the purpose of visit. `Hiring` lists the islands I worked and studied on, `Looking around` starts the turn of the light, and
+`Here for the kubectl` opens the terminal (on phones, which have none, it lists the pods). It goes with an answer, `Close`, Esc, a
+press beside it, or anything else that opens, and never shows on a `?run=` link. It doesn't take the focus. The words are in
+`src/content/intro.yaml`.
+
+**The turn of the light (#362):** the camera goes around behind the lighthouse with its beam, past every island in turn, and says
+what each one is, in about 15 seconds. The buttons at the bottom wait until it's over. `Skip`, a key, a press, or a scroll ends it.
+With reduced motion it's a cut to each island, 2.5 seconds each. `Show me around` in the about view plays it again. The 2D map has
+none. The stops come from the layout, so a new island joins by itself, but it needs its line in `intro.yaml` or the build fails.
+
 ---
 
 ## 10. Repo, quality, and CI/CD

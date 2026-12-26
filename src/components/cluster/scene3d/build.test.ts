@@ -233,6 +233,19 @@ describe('buildScene', () => {
     }
   });
 
+  it('points the beam where the turn of the light wants it, and goes on from there (#362)', () => {
+    const objects = buildScene(layout, 'high', palette);
+    const beam = objects.scene.getObjectByName('beam');
+    const off = (angle: number) => Math.abs(Math.sin((beam?.rotation.y ?? NaN) - angle));
+    objects.pointBeam(2, 0.5);
+    expect(off(2)).toBeGreaterThan(0.1);
+    objects.pointBeam(2, 1);
+    expect(off(2)).toBeCloseTo(0, 5);
+    objects.ambient(0.1);
+    expect(off(2)).toBeGreaterThan(0);
+    expect(off(2)).toBeLessThan(0.1);
+  });
+
   /** The beam's two sides, one mesh each. */
   const sides = (objects: SceneObjects) =>
     all(objects.scene.getObjectByName('beam') ?? objects.scene, (o): o is Mesh => o instanceof Mesh);

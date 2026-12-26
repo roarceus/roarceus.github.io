@@ -14,7 +14,7 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 ## Next steps
 
 1. Tasks 1 to 12b are merged, 10a to 10f too, and the fix for `Dock` over `Boost` (PR #358). The compact header and buttons came
-   with PR #360. Next: an arrival card and a turn of the lighthouse (Task 12d, #362, planned), suggestions in the terminal (Task 12c, #361), the booth in
+   with PR #360. In review: an arrival card and a turn of the lighthouse (Task 12d, #362). Next: suggestions in the terminal (Task 12c, #361), the booth in
    the phone's view of `personal` (Task 12a, #354; show me the view before building it), Task 13 (#315), and Task 14 (#316).
    To discuss later: a night harbor (dusk and night only, no day), a longer tour, and extras.
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot

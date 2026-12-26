@@ -1,0 +1,23 @@
+# The arrival card and the turn of the lighthouse in the 3D harbor, on a first visit (docs/content-guide.md).
+title: Welcome to my portfolio.
+text: It runs like a Kubernetes cluster. Islands are places I worked or studied, and containers are projects.
+# What each island on the map is called while the light is on it, and one short line about it.
+islands:
+  northeastern:
+    name: Northeastern University
+    line: Master's degree, then teaching assistant
+  mastercontrol:
+    name: MasterControl
+    line: DevOps co-op, 2025
+  capgemini:
+    name: Capgemini
+    line: Software engineer, 2021 to 2023
+  personal:
+    name: My own projects
+    line: Things I built for myself, this site included
+  mumbai:
+    name: University of Mumbai
+    line: Computer engineering degree, 2016 to 2020
+  sparks-foundation:
+    name: The Sparks Foundation
+    line: Web development internship, 2020

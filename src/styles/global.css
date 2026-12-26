@@ -482,6 +482,20 @@
   pointer-events: none;
 }
 /*
+ * While the lighthouse's light goes around (#362) only the header, the picture, its words, and `Skip` are there; the
+ * names wait until the camera is home. Hidden, so nothing that can't be seen can be reached.
+ */
+:root[data-turn] [data-scene-slot] [data-scene3d] > :not(canvas),
+:root[data-turn='on'] :is([data-dock], [data-dock] *, [data-scene-overlay], [data-show-details]) {
+  visibility: hidden !important;
+}
+:root[data-turn='on'] [data-scene-slot] canvas {
+  pointer-events: none;
+}
+:root[data-turn='over'] [data-dock] {
+  animation: page-back calc(var(--duration-slow) * 2) var(--ease-standard);
+}
+/*
  * Then it fades in: all that stands beside the harbor, up from the canvas, and the message about who found the ship.
  * What has no box can't fade, so what's in it does.
  */

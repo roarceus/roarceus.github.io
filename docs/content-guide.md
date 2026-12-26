@@ -18,6 +18,7 @@ description) are checked whenever a page loads content (`src/lib/content/integri
 | `achievements`   | `achievements.yaml`                     | Title, org, date, description, link                                                                               |
 | `booth`          | `booth.yaml`                            | My words at the booth in the 3D harbor: hello, notice board, short resume's first stop and skills                 |
 | `bottle`         | `bottle.yaml`                           | My message in the bottle in the 3D bay: title, paragraphs, and how it's signed                                    |
+| `intro`          | `intro.yaml`                            | The arrival card's welcome, and the name and the line each island gets when the camera passes it                  |
 | `updates`        | `updates/<slug>.md`                     | Title, date, tags, summary, draft; body = post                                                                    |
 | `privacy`        | `privacy.yaml`                          | The `/privacy/` page: title, description, intro, sections (heading, body), contact line; `backticks` show as code |
 
@@ -55,6 +56,8 @@ pages when you do.
   `certifications.yaml`, and a line whose blank stays empty isn't shown. `openToWork: true` shows a line only while the profile says so.
 - `bottle.yaml` has the message in the bottle in the bay (#341). Keep it short: at 320px and on a phone held sideways all of it and its
   buttons fit without scrolling (`signal.spec.ts` checks).
+- `intro.yaml` has the arrival card's words and one name and line per island (#362). The build fails when an island on the map has none,
+  or a line has no island. Keep a line under about 45 characters: it stays on one line on a phone.
 - `booth` (optional, experience and education) puts that role or school on the short resume: what the stop says, and up to a few
   points. The place and the dates come from the entry itself.
 

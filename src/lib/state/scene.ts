@@ -34,3 +34,9 @@ export const $sceneMode = atom<SceneMode>({ mode: '2d' });
  * 180 bytes.
  */
 export const $steering = atom(false);
+
+/**
+ * What shows of the welcome (#362): the arrival card, or the turn of the lighthouse, which the card and the about view
+ * ask for and the 3D scene plays. Here for the same reason.
+ */
+export const $intro = atom<'card' | 'turn' | undefined>(undefined);

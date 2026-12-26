@@ -1310,18 +1310,18 @@ like someone else's site. So were boxes over the islands, which cluttered the ha
 
 **Steps:**
 
-- [ ] **Step 1: failing unit tests, then the path:** every island once, clockwise, home at both ends, no jump between two frames, about 15 s,
+- [x] **Step 1: failing unit tests, then the path:** every island once, clockwise, home at both ends, no jump between two frames, about 15 s,
       and an island added to the layout gets its stop.
-- [ ] **Step 2: failing tests, then the content and the state:** a missing line fails the build; no card after an answer, on a `?run=` link, or without
+- [x] **Step 2: failing tests, then the content and the state:** a missing line fails the build; no card after an answer, on a `?run=` link, or without
       storage twice in a visit.
-- [ ] **Step 3: failing component tests, then the card,** with its answers, keys, stamp, and small screens.
-- [ ] **Step 4: the turn in the scene,** with `Skip`, the caption, and reduced motion. A press on `Skip` must not reach the button under it, which
+- [x] **Step 3: failing component tests, then the card,** with its answers, keys, stamp, and small screens.
+- [x] **Step 4: the turn in the scene,** with `Skip`, the caption, and reduced motion. A press on `Skip` must not reach the button under it, which
       happened in the mock.
-- [ ] **Step 5: the sea at MasterControl.** From behind the lamp its faces look like tiles in the light. Find out why first. A change to how the
+- [x] **Step 5: the sea at MasterControl.** From behind the lamp its faces look like tiles in the light. Find out why first. A change to how the
       sea is drawn gets shown to me before and after.
-- [ ] **Step 6: e2e** (`intro.spec.ts`): each answer at 390 and 1280, `Skip`, Esc, a scroll, reduced motion, the 2D map, a `?run=` link, a second visit,
+- [x] **Step 6: e2e** (`intro.spec.ts`): each answer at 390 and 1280, `Skip`, Esc, a scroll, reduced motion, the 2D map, a `?run=` link, a second visit,
       and axe on the card and the turn, at 320, 390, 844x390, 768, 1280, and 2560. The shared fixture marks the card as seen for every other test.
-- [ ] **Step 7:** SPEC §9, the content guide, the privacy text, budgets, frame rate, `pnpm check`, side by side with the mock, the review, the PR.
+- [x] **Step 7:** SPEC §9, the content guide, the privacy text, budgets, frame rate, `pnpm check`, side by side with the mock, the review, the PR.
 
 **What could bite:**
 
@@ -1334,6 +1334,15 @@ like someone else's site. So were boxes over the islands, which cluttered the ha
 **Budgets:** the scene has 1 byte left, and startup and `/` have 7. Asked for: the scene up to 193,000 (from 192,500), startup and `/` up to
 112,800 (from 112,500), and up to 6,000 for the two new chunks together, which load after the arrival. The mock is 5,289 bytes in all. If
 it needs more, stop and ask.
+
+**Built, and what came out differently:**
+
+- **The tiles in the sea** are the low sun's glare on the water's flat faces, not the lighthouse's light: without the glare they're gone,
+  and without it the home view looks the same. The turn takes the glare away while the camera is out and gives it back on the way home,
+  so nothing changes in the harbor as it was approved. Dragging the camera there by hand still shows them, as before.
+- **Startup** first grew by 2.7 KB, since the lazy chunks each use bits of the state and the bundler cut it into seven files. The state is
+  one chunk now, and the config another (`astro.config.mjs`), so it ends at 112,773.
+- **`Show me around`** closes the details and starts the turn. It isn't there on the 2D map.
 
 ### Task 12c: Suggestions in the terminal (#361)
 

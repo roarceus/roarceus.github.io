@@ -115,6 +115,11 @@ export default defineConfig({
                 name: 'react-runtime',
                 test: /[\\/]node_modules[\\/](?:\.pnpm[\\/][^\\/]+[\\/]node_modules[\\/])?(?:react|react-dom|scheduler)[\\/]/,
               },
+              // The state that the dashboard starts with, in one chunk with what it needs. The lazy chunks use bits of it,
+              // each its own bits, and every one of them would cut it into more files, which compress worse (#362).
+              // The bottle's is the scene's alone, and the config is on every page.
+              { name: 'config', test: /[\\/]src[\\/]config[\\/]/, priority: 1 },
+              { name: 'state', test: /[\\/]src[\\/]lib[\\/]state[\\/](?!bottle)/ },
             ],
           },
         },

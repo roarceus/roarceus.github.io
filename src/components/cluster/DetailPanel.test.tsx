@@ -12,6 +12,7 @@ import { chaosSteps } from '@/lib/game/steps';
 import { play, resetGame } from '@/lib/state/game';
 import { $panel, $panelOpen, closePanel, hideDetails } from '@/lib/state/panel';
 import { printToTerminal, runCommand, seedTerminal, setRunContext } from '@/lib/state/run';
+import { $insidePod, $intro, $sceneMode } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 import { $terminal } from '@/lib/state/terminal';
@@ -312,6 +313,26 @@ describe('DetailPanel', () => {
     select('pod', 'asktrace');
     expect(screen.queryByRole('button', { name: /copy link/i })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
+  });
+
+  it('plays the turn of the lighthouse again from the about view, but not on the 2D map or inside a pod (#362)', () => {
+    $sceneMode.set({ mode: '2d' });
+    $panelOpen.set(true);
+    setup();
+    expect(screen.queryByRole('button', { name: 'Show me around' })).toBeNull();
+    act(() => {
+      $sceneMode.set({ mode: '3d' });
+      $insidePod.set('asktrace');
+    });
+    expect(screen.queryByRole('button', { name: 'Show me around' })).toBeNull();
+    act(() => {
+      $insidePod.set(undefined);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Show me around' }));
+    expect($intro.get()).toBe('turn');
+    expect($panelOpen.get()).toBe(false);
+    $intro.set(undefined);
+    $sceneMode.set({ mode: '2d' });
   });
 
   describe('list views (inventory §3)', () => {

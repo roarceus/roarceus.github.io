@@ -7,6 +7,7 @@ import {
   certificationSchema,
   educationSchema,
   experienceSchema,
+  introSchema,
   privacySchema,
   profileSchema,
   projectSchema,
@@ -286,6 +287,21 @@ describe('bottleSchema', () => {
   it.each([{ title: ' ' }, { text: [] }, { text: [''] }, { signed: '' }])('rejects %j', (wrong) => {
     expect(bottleSchema.safeParse({ ...bottle, ...wrong }).success).toBe(false);
   });
+});
+
+describe('introSchema', () => {
+  const intro = { title: 'Hi!', text: 'A harbor.', islands: { personal: { name: 'Mine', line: 'My own.' } } };
+
+  it('accepts the card and its islands', () => {
+    expect(introSchema.parse(intro)).toEqual(intro);
+  });
+
+  it.each([{ title: '' }, { text: ' ' }, { islands: { personal: { name: 'Mine' } } }])(
+    'rejects %j',
+    (wrong) => {
+      expect(introSchema.safeParse({ ...intro, ...wrong }).success).toBe(false);
+    },
+  );
 });
 
 describe('what a role or a school says at the booth', () => {

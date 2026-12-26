@@ -28,6 +28,8 @@ export interface Measured {
   bottleBytes: number;
   /** The harbor's sound (#350), which only turning it on loads. */
   soundBytes: number;
+  /** The arrival card and the turn of the light (#362), which load after the arrival and for whoever wants it. */
+  introBytes: number;
   /** The game commands' chunk (Stage 6), which the first game verb loads, beyond startup. */
   gameBytes: number;
   /** Startup scripts per production page, keyed by its path in `dist/`. */
@@ -167,6 +169,12 @@ export function checkBudgets(measured: Measured, budgets: Budgets): string[] {
   else if (measured.bottleBytes > budgets.bottleBytes)
     problems.push(
       `bottle chunk is ${String(measured.bottleBytes)} bytes gzipped, over the ${String(budgets.bottleBytes)} budget`,
+    );
+  if (measured.introBytes === 0)
+    problems.push('the arrival card and turn chunks were not found in the dashboard build');
+  else if (measured.introBytes > budgets.introBytes)
+    problems.push(
+      `arrival card and turn chunks are ${String(measured.introBytes)} bytes gzipped, over the ${String(budgets.introBytes)} budget`,
     );
   if (measured.soundBytes === 0) problems.push('the sound chunk was not found in the dashboard build');
   else if (measured.soundBytes > budgets.soundBytes)

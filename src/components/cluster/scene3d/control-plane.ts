@@ -45,6 +45,8 @@ export interface ControlPlane {
   rest: () => void;
   /** Sets the scheduler's arrow at this share of one turn: from 0 back to where it pointed at 1. */
   spin: (share: number) => void;
+  /** Turns the beam this much of the way to an angle (#362). */
+  point: (angle: number, share: number) => void;
 }
 
 /**
@@ -239,9 +241,11 @@ export function buildControlPlane(
   beam.name = 'beam';
   beam.position.y = BEAM.at;
   tower?.add(glass, halo, beam);
+  /** Where the beam started from: the turn of the light (#362) leaves it somewhere else. */
+  let start: number = BEAM.start;
   /** Turns the beam, and the light it throws, to where they are after `time`. */
   const aim = () => {
-    const angle = (beam.rotation.y = BEAM.start + time * BEAM.turn);
+    const angle = (beam.rotation.y = start + time * BEAM.turn);
     const flat = Math.cos(BEAM.tip);
     sweep.way.set(Math.cos(angle) * flat, -Math.sin(BEAM.tip), -Math.sin(angle) * flat);
     if (!tower) return;
@@ -268,6 +272,12 @@ export function buildControlPlane(
     },
     rest: () => {
       lamp.ambient(Infinity);
+    },
+    point: (angle, share) => {
+      // It shines both ways, so half a turn is the most it's off by.
+      const off = angle - beam.rotation.y;
+      start += (off - Math.PI * Math.round(off / Math.PI)) * share;
+      aim();
     },
     spin: (share) => {
       if (arrow) arrow.rotation.y = share >= 1 ? 0 : share * 2 * Math.PI;

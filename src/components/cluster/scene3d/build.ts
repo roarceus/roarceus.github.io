@@ -67,6 +67,8 @@ export interface SceneObjects {
   beat: (node: string | undefined) => void;
   /** Moves what never rests (the waves, the smoke, the huts' lights, the beam, the ring, the flags) on by this many seconds. */
   ambient: (seconds: number) => void;
+  /** Turns the lighthouse's beam this much of the way to an angle (#362); it goes on from there. */
+  pointBeam: (angle: number, share: number) => void;
   /** Sets the scheduler's arrow at this share of its one turn, which a placed pod plays (#309). */
   spinScheduler: (share: number) => void;
   /** Puts the huts' lights at rest (reduced motion); the waves stay where they are. */
@@ -252,6 +254,7 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
       flags.ambient(seconds);
       ship.ambient(seconds);
     },
+    pointBeam: lighthouse.point,
     spinScheduler: lighthouse.spin,
     rest: () => {
       for (const island of islands.values()) island.ambient(Infinity);
