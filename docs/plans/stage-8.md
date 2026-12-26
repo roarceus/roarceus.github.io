@@ -1162,6 +1162,11 @@ Decided on 2026-12-25, before Task 12a: the harbor is calm, the controls under i
 - **Phones:** one plate: `Explore`, `Take the helm`, pause, sound. No `Hide buttons` (it doesn't fit at 320). `Self-heal` is a plate of its
   own over it, at the right. The scene fills both rows of the page's grid, and the details window keeps its cell above the plate.
 - **Before the page is ready, and without JavaScript:** `Explore` is a link to the plain view. Without JavaScript the ten links show.
+- **Hover, at the top and the bottom:** the text or icon turns `--accent` and a 2px line slides in under it from the left
+  ([`harbor-hover.png`](../concepts/harbor-hover.png)). No fills: I turned down blue, white, peach, and solid orange. `Contact` keeps its
+  dark text and gets a dark line, and `Self-heal` a red one. The prompt gets an `--accent-soft` border and brighter text. `Take the helm` stays
+  dark orange at rest (`--accent-fill`). The open section's line is white, so it isn't mistaken for the hover's. No slide with reduced
+  motion, only for a pointer that hovers, and the focus ring stays as it is.
 - **Copy:** `Try a chip below, or double-click a pod to step inside it` becomes `Try Explore below, or double-click a pod to step inside it`.
 
 **The header on `/`** (the other pages keep their top bar as it is):
@@ -1220,13 +1225,14 @@ Decided on 2026-12-25, before Task 12a: the harbor is calm, the controls under i
       line to swipe that keeps the marked one in view. At 320, 390, and 844x390.
 - [ ] **Step 5: what shows only when it helps:** the color key, `Show details`, the lamp kept clear of every island's name (one more box for
       `labels.ts` to avoid, never a rule by name), and the dark tag for `you`.
-- [ ] **Step 6: the header** (`panel.test.ts`, `crumbs.test.ts`, `health-pill.test.ts`, `top-bar.spec.ts`). The about view has the version, and
+- [ ] **Step 6: the header and the hover** (the line shows on hover, not on a touch, and doesn't slide with reduced motion).
+      Tests: `panel.test.ts`, `crumbs.test.ts`, `health-pill.test.ts`, and `top-bar.spec.ts`. The about view has the version, and
       its tagline still. The pill is hidden while all is healthy, on `/` only. e2e: the gaps between the buttons are equal to 1px, a press
       takes 44px, the role isn't cut at 390, and the longest crumbs with a pod failing overlap nothing at 900.
 - [ ] **Step 7: e2e** (`controls.spec.ts`): the groups' share of the width at 1280 and 1920 (50% at most), one line and no overlap at 900, 1024, and
       2560, `Explore` open at 900, break until nothing is left and heal, hide and show, the keyboard through all of it, no JavaScript, the 2D map, and axe in
       every state. Older tests change only where a button moved; the PR lists them (about 14 files press a chip or a card's button).
-- [ ] **Step 8:** SPEC (the header in §4 too), the ADRs, `CLAUDE.md`, budgets, `pnpm check`, side by side with both pictures at 1280 and 390, the review, the PR.
+- [ ] **Step 8:** SPEC (the header in §4 too), the ADRs, `CLAUDE.md`, budgets, `pnpm check`, side by side with the pictures at 1280 and 390, the review, the PR.
 
 **What could bite:**
 
