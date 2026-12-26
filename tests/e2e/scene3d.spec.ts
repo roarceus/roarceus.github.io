@@ -2290,6 +2290,39 @@ test.describe('3D scene loader @dashboard', () => {
       await expect(page.getByRole('button', { name: /the helm$/ })).toHaveCount(0);
     });
 
+    /** What `Dock` touches, with its pier put all over the picture and a little past it. */
+    const dockTouches = (page: Page) =>
+      page.evaluate(() => {
+        const moorAt = window.__scene3d?.moorAt;
+        const dock = document.querySelector('[data-mooring] button');
+        if (!moorAt || !dock) throw new Error('no Dock');
+        const others = [
+          ...document.querySelectorAll(
+            '[data-helm] button, [aria-label="Legend"], [data-show-details]:not([hidden]), [data-details], [data-dock]',
+          ),
+        ]
+          .map((element) => ({
+            name: element.getAttribute('aria-label') ?? element.textContent.slice(0, 40),
+            box: element.getBoundingClientRect(),
+          }))
+          .filter(({ box }) => box.width > 0);
+        const touches = new Map<string, string>();
+        const [across, down] = [80, 40];
+        for (let i = -2; i <= across + 2; i++)
+          for (let j = -2; j <= down + 2; j++) {
+            const [x, y] = [(i / across) * innerWidth, (j / down) * innerHeight];
+            moorAt(x, y);
+            const { left, top, right, bottom } = dock.getBoundingClientRect();
+            const spot = `${[left, top, right, bottom].map(Math.round).join(' ')} for a pier at ${[x, y].map(Math.round).join(' ')}`;
+            if (left < 0 || top < 0 || right > innerWidth || bottom > innerHeight)
+              touches.set('the edge', spot);
+            for (const { name, box } of others)
+              if (left < box.right && box.left < right && top < box.bottom && box.top < bottom)
+                touches.set(name, spot);
+          }
+        return [...touches].map(([name, spot]) => `${name}: ${spot}`);
+      });
+
     for (const viewport of [
       { width: 320, height: 568 },
       { width: 812, height: 375 },
@@ -2338,6 +2371,14 @@ test.describe('3D scene loader @dashboard', () => {
         }
         await expectNoHorizontalOverflow(page);
         await expectNoSeriousA11yViolations(page);
+        // Wherever the pier is (#357), as the ship never stops at quite the same place.
+        expect(await dockTouches(page), 'folded').toEqual([]);
+        // On phones the open details cover all of these buttons.
+        if (viewport.width < 900) return;
+        await unfold(page, 'details', 'terminal');
+        await expect(button(page, 'Dock at northeastern')).toBeVisible();
+        // The scene reads the cards' new size a frame or more after they open.
+        await expect.poll(() => dockTouches(page), { ...FRAMED, message: 'open' }).toEqual([]);
       });
     }
   });

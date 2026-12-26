@@ -54,7 +54,7 @@ export function HelmButtons({
       </p>
       {available && steering && (
         // Beside the details, which cover the corner over the buttons.
-        <div className="desk:mr-[max(0px,calc(var(--details-cover,0px)-1.5rem))]">
+        <div data-boost className="desk:mr-[max(0px,calc(var(--details-cover,0px)-1.5rem))]">
           <BoostButton boosting={boosting} onBoost={onBoost} onLook={onLook} />
         </div>
       )}

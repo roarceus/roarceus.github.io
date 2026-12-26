@@ -80,7 +80,8 @@
   that selects, goes home, steps inside, or rebuilds must call `leaveHelm`. The helm's Esc runs on the body and uses
   the event up, before the page's own on the document. `helm.test.ts` steers at random and then docks: after moving an
   island, pier, or barge, run it with `HELM_SEEDS=30`. The buttons sit in `[data-helm]`
-  and `Dock` in `[data-mooring]`, which `placeDock` moves over the pier each frame; the labels keep clear of both. At the
+  and `Dock` in `[data-mooring]`, which `placeDock` moves over the pier each frame, clear of where `Boost` (`[data-boost]`) is
+  measured to be (`lib/scene/dock-place.ts`, #357): never a fixed distance, since the corner's buttons move with the cards. `__scene3d.moorAt(x, y)` puts the pier anywhere for a test. The labels keep clear of both. At the
   helm OrbitControls gets other `mouseButtons` and `touches` (the right button turns), which `stop()` puts back. Only
   barges that are up (`risen`) stop the ship, except one that comes up under it; its own trips keep off all of them.
   `boost()` takes the button and Shift alike, and tells the scene, which lights the button and strengthens the wake. OrbitControls swaps turning and panning while Shift,

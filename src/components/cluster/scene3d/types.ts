@@ -111,6 +111,8 @@ declare global {
       /** Where the ship's bow points (`sail.ts`), and where on the page the pier is that `Dock` stands over. */
       heading?: () => number;
       mooring?: () => { x: number; y: number } | undefined;
+      /** Puts `Dock` as if its pier were at this spot of the page, until the scene is rebuilt (#357). */
+      moorAt?: (x: number, y: number) => void;
     };
   }
 }
