@@ -367,7 +367,7 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
           <div
             data-scripted
             data-group
-            className={`plate relative w-full transition-colors duration-ui hover:outline-accent-soft has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-accent-soft print:hidden ${open ? '' : 'max-w-53 pointer-coarse:max-w-64'}`}
+            className={`plate relative w-full transition-colors duration-ui hover:outline-accent-soft has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-accent-soft print:hidden ${open ? '' : 'max-w-[16.3em] pointer-coarse:max-w-64'}`}
           >
             {hydrated && (
               <>

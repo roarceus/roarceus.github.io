@@ -127,7 +127,7 @@ export function TerminalInput({ build, base }: Props) {
 
   return (
     // The completions float over the output, so listing them never resizes the terminal or the scene.
-    <div className="@container relative flex min-w-0 flex-1 items-center gap-1.5 pl-3.25 font-mono text-[0.8125rem] pointer-coarse:text-base">
+    <div className="@container relative flex min-w-0 flex-1 items-center gap-1.5 pl-3.25 font-mono pointer-coarse:text-base">
       <label htmlFor={id} className="sr-only">
         Command
       </label>

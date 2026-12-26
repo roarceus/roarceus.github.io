@@ -73,6 +73,24 @@ test.describe('the buttons over the harbor @dashboard', () => {
         if (width >= 1280) expect(share).toBeLessThanOrEqual(0.5);
         const [, middle] = rest;
         expect(Math.abs(((middle?.left ?? 0) + (middle?.right ?? 0)) / 2 - width / 2)).toBeLessThan(2);
+        // Big enough to press, with bigger words where there's room for them.
+        const sizes = (css: string) =>
+          page
+            .locator(css)
+            .filter({ visible: true })
+            .evaluateAll((all) =>
+              all.map((one) => [
+                Math.round(one.getBoundingClientRect().height),
+                getComputedStyle(one).fontSize,
+              ]),
+            );
+        const words = width >= 1440 ? '15px' : width >= 1280 ? '14px' : '13px';
+        const bottom = await sizes('[data-dock] [data-group] :is(button, a)');
+        expect(bottom.length).toBeGreaterThan(2);
+        for (const size of bottom) expect(size).toEqual([44, words]);
+        expect(await sizes('[data-scene-header] nav[aria-label="Site"] a')).toEqual(
+          Array(3).fill([40, '14px']),
+        );
         await explore(page);
         await check('Explore open');
         await expectNoSeriousA11yViolations(page, { targetSize: true });

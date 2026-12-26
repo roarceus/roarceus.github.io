@@ -34,7 +34,7 @@ export function HelmButtons({ steering: atHelm, locked = false, onHelm, ref }: P
         <span
           aria-hidden="true"
           data-keys
-          className="flex items-center px-3.25 font-sans text-[0.8125rem] font-medium phone:px-2.5 phone:text-xs phone:max-[22.5rem]:px-1"
+          className="flex items-center px-3.25 font-sans font-medium phone:px-2.5 phone:text-xs phone:max-[22.5rem]:px-1"
         >
           <span className="flex items-center gap-0.5 pointer-coarse:hidden">
             <Key>W</Key>

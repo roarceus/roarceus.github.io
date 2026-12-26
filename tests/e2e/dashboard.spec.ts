@@ -1081,8 +1081,7 @@ test.describe('one-screen desktop @dashboard', () => {
         }),
       );
       expect(new Set(boxes.map((box) => box.y)).size).toBe(rows);
-      // 38px with the plate's edge.
-      for (const box of boxes) expect(box.height).toBeCloseTo(36, 0);
+      for (const box of boxes) expect(box.height).toBeCloseTo(44, 0);
     });
   }
 
@@ -1270,11 +1269,11 @@ test.describe('one-screen desktop @dashboard', () => {
     const font = (locator: Locator) =>
       locator.evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight]);
     expect(await font(log.getByText('$ kubectl cluster-info'))).toEqual(['12.5px', '20px']);
-    expect((await font(input))[0]).toBe('13px');
+    expect((await font(input))[0]).toBe('14px');
     expect(await input.getAttribute('placeholder')).toBe('kubectl get pods');
     const box = await input.boundingBox();
-    // 36px for a mouse, 44px for a finger (#359).
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(36);
+    // For a mouse and a finger (#359).
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(MIN_TARGET);
     // iOS zooms into inputs under 16px: on a coarse pointer the prompt is 16px (gap audit §6).
     test.skip(browserName === 'firefox', 'Firefox has no touch emulation');
     const touch = await browser.newContext({ hasTouch: true, viewport: { width: 1280, height: 800 } });

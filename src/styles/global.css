@@ -88,24 +88,26 @@
 
 /*
  * A small group of buttons over the harbor (#359): one edge around all of them, with nothing between them. The edge is
- * an outline, so the buttons are as tall as the plate says, 44px on phones and for a finger. It cuts off its corners.
+ * an outline, so the buttons are as tall as the plate says, 44px. It cuts off its corners. The words are 13px, and bigger
+ * where the open sections still fit in the middle.
  */
 @utility plate {
   display: flex;
-  height: 2.25rem;
+  height: 2.75rem;
   overflow: hidden;
   border-radius: 0.625rem;
   outline: 1px solid var(--border-strong);
   background: var(--card);
   color: var(--text);
+  font-size: 0.8125rem;
   pointer-events: auto;
 
-  @variant phone {
-    height: 2.75rem;
+  @media (width >= 80rem) {
+    font-size: 0.875rem;
   }
 
-  @media (pointer: coarse) {
-    height: 2.75rem;
+  @media (width >= 90rem) {
+    font-size: 0.9375rem;
   }
 }
 

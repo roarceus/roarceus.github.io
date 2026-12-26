@@ -1,11 +1,10 @@
 import { PLATE_BUTTON } from '@/components/ui/recipes';
 
 /**
- * The buttons on the harbor's header plate (#359), which is 34px tall and doesn't cut anything off, so a press reaches
- * past it to 44px. Here and not with the other recipes, since no script needs them.
+ * The buttons on the harbor's header plate (#359), which is 40px tall (36px on phones) and doesn't cut anything off, so a
+ * press reaches past it to 44px. Here and not with the other recipes, since no script needs them.
  */
-const TOP_BUTTON =
-  'text-[0.78125rem]! gap-1.5! after:absolute after:inset-x-0 after:-inset-y-1.25 phone:after:-inset-y-1';
+const TOP_BUTTON = 'gap-1.5! after:absolute after:inset-x-0 after:-inset-y-0.5 phone:after:-inset-y-1';
 
 // The gaps between its words and up to the orange are the same, since two paddings meet between the first two.
 const KINDS = {

@@ -70,11 +70,11 @@ const PLATE_KINDS = {
 
 /**
  * A button on a plate (`plate` in global.css, #359): no edge of its own. On hover its text turns orange and a line slides
- * in under it from the left, with no fill.
+ * in under it from the left, with no fill. Its words are as big as the plate says.
  */
 export const PLATE_BUTTON = [
   'relative isolate inline-flex min-w-9 shrink-0 items-center justify-center gap-1 phone:min-w-11 pointer-coarse:min-w-11',
-  'font-sans text-[0.8125rem] whitespace-nowrap transition-colors duration-ui ease-out',
+  'font-sans whitespace-nowrap transition-colors duration-ui ease-out',
   'before:absolute before:inset-x-(--line,0.8125rem) before:bottom-1.25 before:h-0.5 before:origin-left before:scale-x-0',
   'before:rounded-full before:bg-current before:transition-transform before:duration-ui hover:before:scale-x-100',
   focusRing,
