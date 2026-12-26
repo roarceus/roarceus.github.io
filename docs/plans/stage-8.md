@@ -1229,10 +1229,10 @@ Decided on 2026-12-25, before Task 12a: the harbor is calm, the controls under i
       Tests: `panel.test.ts`, `crumbs.test.ts`, `health-pill.test.ts`, and `top-bar.spec.ts`. The about view has the version, and
       its tagline still. The pill is hidden while all is healthy, on `/` only. e2e: the gaps between the buttons are equal to 1px, a press
       takes 44px, the role isn't cut at 390, and the longest crumbs with a pod failing overlap nothing at 900.
-- [ ] **Step 7: e2e** (`controls.spec.ts`): the groups' share of the width at 1280 and 1920 (50% at most), one line and no overlap at 900, 1024, and
+- [x] **Step 7: e2e** (`controls.spec.ts`): the groups' share of the width at 1280 and 1920 (50% at most), one line and no overlap at 900, 1024, and
       2560, `Explore` open at 900, break until nothing is left and heal, hide and show, the keyboard through all of it, no JavaScript, the 2D map, and axe in
       every state. Older tests change only where a button moved; the PR lists them (about 14 files press a chip or a card's button).
-- [ ] **Step 8:** SPEC (the header in §4 too), the ADRs, `CLAUDE.md`, budgets, `pnpm check`, side by side with the pictures at 1280 and 390, the review, the PR.
+- [x] **Step 8:** SPEC (the header in §4 too), the ADRs, `CLAUDE.md`, budgets, `pnpm check`, side by side with the pictures at 1280 and 390, the review, the PR.
 
 **What could bite:**
 
@@ -1245,6 +1245,9 @@ Decided on 2026-12-25, before Task 12a: the harbor is calm, the controls under i
 
 **Budgets:** startup and `/` have 62 bytes left, so this goes over. Asked for: up to 112,500 for both, and the island's limit by the same
 amount. The scene stays under 192,500. If it needs more, stop and ask.
+
+**As built:** startup 112,488 and `/` 112,489, the island's limit 42,472, and the scene 192,465. Two things differ from the pictures: the open
+terminal grows for a table, whose words broke at 48vw, and a live island has one more spot for its name, clear of the lamp at 320.
 
 ### Task 12a: The booth in the phone's view of personal (#354)
 
