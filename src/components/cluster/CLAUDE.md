@@ -174,7 +174,7 @@
 - **Frames (#304):** the loop (`scene3d/loop.ts`) draws a frame anyway when the browser hasn't called back
   in 500 ms (CI's WebKit can drop one, which froze the scene mid-motion), and stops for good on `pageswap`
   so the view transition gets a quick snapshot. Such a frame says `wasHidden`, so where every frame is that slow, what counts
-  no time for hidden frames never ends, and what counts all of a slow frame's skips things: the turn of the light counts at most a second (#368). The card sizes arrive after the refit frame, so a glide that
+  no time for hidden frames never ends, and what counts all of a slow frame's skips things: the turn of the light counts at most 0.75 s (#368). The card sizes arrive after the refit frame, so a glide that
   ran before them waits in `late` and is worked out again from where it began. A slow scene draws fewer
   pixels (`sharpness` in `fps.ts`). A double click uses the browser's click count where it gives one.
 - **Sound (#350):** a new thing that's heard is a rule in `lib/scene/sound.ts` (pure, tested), a value in `readHarbor`'s

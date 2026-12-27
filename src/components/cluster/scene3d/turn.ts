@@ -25,10 +25,11 @@ const WORDS_MS = 160;
 const DARKER = { near: 0.42, back: 0.75 };
 
 /**
- * What one frame counts for at most, in seconds: less than an island's time, so neither a very slow computer nor a tab
- * that was hidden skips one (#368). More than nothing, or the turn would never end there.
+ * What one frame counts for at most, in seconds, so that neither a very slow computer nor a tab that was hidden skips an
+ * island (#368). Each needs two frames, one to get there and one to say it, and the shortest stay is 1.6 s. More than
+ * nothing, or the turn would never end there.
  */
-const FRAME_S = 1;
+const FRAME_S = 0.75;
 
 const KEYS_KEPT = ['Tab', 'Shift', 'Control', 'Alt', 'Meta'];
 
