@@ -522,6 +522,8 @@ state is an overlay on the content ([ADR 0011](adr/0011-game-state-overlay.md)),
   button (`delete po --field-selector=status.phase=Failed`) heals every crashed pod in the order it crashed.
 - **Chaos:** the `Break something` button (`chaos start`) puts a random pod in `CrashLoopBackOff`, until none is left; a red
   health pill shows; `rollout restart deploy/<slug>` fixes it, one pod at a time when it has replicas.
+- **The camera (#362):** on a desk, a command that acts on a pod shows its whole island with the crane, between the open
+  terminal and the details. A click on a pod goes closer, and opening or closing the terminal moves nothing.
 - **Scale:** `scale deploy/<slug> --replicas=1..4` adds or removes replica pods on the same node,
   the newest removed first.
   A node holds 12 pods; a replica that doesn't fit waits as `Pending`, and the oldest is placed when room frees.
@@ -583,7 +585,8 @@ none. The stops come from the layout, so a new island joins by itself, but it ne
   so it must not require PRs or status checks, and must not be auto-deleted.
 - **Conventional Commits** everywhere. PRs are squash-merged, so the **PR title** must be a valid conventional commit (enforced in CI).
 - Docs: `README.md` (short, about 120 lines at most: what a visitor needs, with links to the rest; the sections are in `CLAUDE.md`), `docs/architecture.md` (Mermaid diagrams), `CONTRIBUTING.md`, `CHANGELOG.md` (generated), `docs/adr/` (one ADR per major decision, starting with the stack choice), `docs/content-guide.md` (how to add an update/project).
-- License: MIT for code; content (text, images, resume) all rights reserved. State this in the README.
+- License: MIT for code; content (text, images, resume) all rights reserved. State this in the README, not in `LICENSE`: GitHub calls the license
+  "Other" unless the file is the MIT text alone.
 
 ### Commit and PR format
 - **commitlint** (`@commitlint/config-conventional` base) with `type-enum` and `scope-enum` matching

@@ -179,3 +179,5 @@
   the scene never knows. Its path is `lib/scene/turn.ts` (pure, tested). `html[data-turn]` is `on` while the buttons are gone, then
   `over` while the camera comes home under them. The labels wait for both.
 - **The low sun's glare (#343, #362)** tiles the sea's flat faces from some places: `sea.glare` takes it away for the turn only.
+- **The camera for a game command (#362):** `follow` in `Scene3D.tsx` knows one by `$lastRun`, which `run.ts` sets after the
+  selection, so it follows again then. The terminal counts for it only while the camera is on its way (`acts`, `left`).

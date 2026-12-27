@@ -51,6 +51,7 @@ import { $snapshot } from '@/lib/state/snapshot-loader';
 import { connectScene } from './adapter';
 import { buildScene, pickTier } from './build';
 import {
+  actView,
   cameraLimits,
   HELM_AWAY,
   farthest,
@@ -371,13 +372,22 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
        * Of the terminal only its prompt, in the row of buttons: the harbor holds still when it opens (#359). A phone
        * doesn't show it.
        */
-      const readInsets = () =>
-        cover(
+      const readInsets = () => {
+        // On its way there only, so it holds still when the terminal opens or closes after.
+        if (acts && heading) left = terminalEdge();
+        const from = cover(
           cards.map((card) => {
             const prompt = card.querySelector('[data-fold] + *');
             return prompt?.clientHeight ? prompt : card;
           }),
         );
+        return { ...from, left };
+      };
+      /** The camera is where a game command sent it (#362): it keeps clear of the open terminal, to its `left`. */
+      let acts = false;
+      let left = 0;
+      const terminalEdge = () =>
+        document.querySelector('[data-fold] [role=log]')?.getBoundingClientRect().right ?? 0;
       /** The row of buttons at the bottom (#359), with the open terminal. */
       const dockInset = () => cover(cards.filter((card) => card.matches('[data-dock]'))).bottom;
       /** What the cards cover, as last measured. */
@@ -953,7 +963,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       };
       /** The cards the last view was worked out with. */
       let fitted = insets;
-      const sameCards = () => fitted.right === insets.right && fitted.bottom === insets.bottom;
+      const sameCards = () =>
+        fitted.right === insets.right && fitted.bottom === insets.bottom && fitted.left === insets.left;
       /** The glide to work out again on the next frame. */
       let due: (() => void) | undefined;
       const goHome = () => {
@@ -1019,6 +1030,17 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       ) => {
         // Inside a pod (or stepping in) the room has the camera; leaving hands it back.
         due = undefined;
+        const run = $lastRun.get();
+        // The panel says whose pod it is: a click's own run comes after its selection.
+        acts =
+          inside === undefined &&
+          !phone &&
+          value?.kind === 'pod' &&
+          run?.id === $panel.get()?.id &&
+          run !== undefined &&
+          'result' in run.request &&
+          run.request.result.game !== undefined;
+        left = acts ? terminalEdge() : 0;
         // The limits of a visit that just ended would hold a cut home.
         endVisit();
         if (inside !== undefined) return;
@@ -1054,7 +1076,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           (value.kind === 'certificate' && island === undefined);
         const angle = spot || onLighthouse ? islandAngle(lighthouse, spot?.position) : from;
         const kind = value.name === 'control-plane' ? value.name : value.kind;
-        glideTo(focusView(angle.position, angle.target, at, kind, arrangement, cardShare().y));
+        glideTo(
+          acts && spot
+            ? actView(angle, at, spot.position, cardShare().x)
+            : focusView(angle.position, angle.target, at, kind, arrangement, cardShare().y),
+        );
         due = () => {
           follow(value, from);
         };
@@ -1310,6 +1336,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       };
       // The stores fire on each new run or game route, never for the current one.
       const stopRuns = $lastRun.listen((run) => {
+        // A game command's own selection came before this, so the camera didn't know yet (#362).
+        if (run && 'result' in run.request && run.request.result.game && $selection.get())
+          follow($selection.get());
         if (run) fly(routeOf(run.request, data));
       });
       const stopGameRoutes = $gameRoute.listen((next) => {
@@ -1404,6 +1433,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         loop.invalidate();
       };
       const enter = (slug: string, cut: boolean) => {
+        acts = false;
+        left = 0;
         leave();
         const pod = podPlace(slug);
         if (!pod) return;

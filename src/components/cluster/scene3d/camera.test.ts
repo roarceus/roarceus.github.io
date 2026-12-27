@@ -8,6 +8,7 @@ import { SUNSET } from '@/lib/scene/places';
 import { SNAPSHOT } from '@/lib/scene/test-harbor';
 
 import {
+  actView,
   cameraLimits,
   farthest,
   focusView,
@@ -193,6 +194,32 @@ describe('focusView', () => {
   it('stays well above an object seen from low down', () => {
     const view = focusView(new Vector3(0, 2, 30), new Vector3(), new Vector3(4, 0, 0), 'node');
     expect(view.position.y).toBeCloseTo(62 * 0.35);
+  });
+});
+
+describe('actView (#362)', () => {
+  const angle = { position: new Vector3(0, 26, 0), target: new Vector3(0, 4, 60) };
+  const pod = new Vector3(8, 3, 66);
+  const away = (share: number) => {
+    const view = actView(angle, pod, [0, 0, 60], share);
+    return view.position.distanceTo(view.target);
+  };
+
+  it('looks between the pod and the middle of its island, a little nearer the middle', () => {
+    const { target } = actView(angle, pod, [0, 0, 60], 1);
+    expect(target.x).toBeCloseTo(3.2);
+    expect(target.y).toBeCloseTo(3);
+    expect(target.z).toBeCloseTo(62.4);
+  });
+
+  it('looks nearer the pod where the cards leave little room, so they never cover it', () => {
+    expect(actView(angle, pod, [0, 0, 60], 0.1).target.x).toBeCloseTo(6.8);
+  });
+
+  it('is further out than a click on a pod, and further the less room the cards leave, up to a limit', () => {
+    expect(away(1)).toBeCloseTo(56);
+    expect(away(0.4)).toBeCloseTo(65);
+    expect(away(0.1)).toBeCloseTo(70);
   });
 });
 

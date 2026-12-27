@@ -219,6 +219,15 @@ export function focusView(
   return lookFrom(position, target, object, focusDistance(kind, arrangement) / share, least);
 }
 
+/**
+ * Where a glide ends when a game command acts on a pod (#362): its whole island, with the crane, between the pod and the
+ * island's middle, and nearer the pod the less room there is. `share` is how much of the box's width the cards leave free.
+ */
+export function actView({ position, target }: View, pod: Vector3, [x, , z]: Vec3, share: number): View {
+  const at = pod.clone().lerp(new Vector3(x, pod.y, z), Math.min(0.6, share * 1.5));
+  return lookFrom(position, target, at, Math.min(70, Math.max(56, 26 / share)));
+}
+
 /** Looking at `object` from `distance` away, along the camera's current angle, and never from too low. */
 function lookFrom(
   position: Vector3,
