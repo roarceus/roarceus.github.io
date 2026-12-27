@@ -14,7 +14,7 @@ const LAYOUT = sceneLayout(SNAPSHOT);
 const BOX = { width: 1280, height: 800 };
 const NONE = { top: 0, right: 0, bottom: 0, left: 0 };
 const WORDS = Object.fromEntries(
-  LAYOUT.nodes.map(({ name }) => [name, { name: `The ${name}`, line: `About ${name}` }]),
+  LAYOUT.nodes.map(({ name }) => [name, { name: `The ${name}`, line: `About ${name}, 2016 to 2020` }]),
 );
 const page = document.documentElement;
 const skip = () => document.querySelector<HTMLButtonElement>('[data-turn-skip]');
@@ -127,6 +127,7 @@ describe('the turn of the light (#362)', () => {
     expect(camera.zoom).toBe(1);
   });
 
+  // Its no-break spaces keep the years on one line where a phone wraps the words.
   it('names each island in a live region, and points the beam at it', () => {
     const { play, beam } = begin();
     expect(words()?.getAttribute('role')).toBe('status');
@@ -136,7 +137,7 @@ describe('the turn of the light (#362)', () => {
       if (words()?.hasAttribute('data-on')) said.add(words()?.textContent ?? '');
     }
     expect([...said]).toHaveLength(LAYOUT.nodes.length);
-    expect(said).toContain('The personal About personal');
+    expect(said).toContain('The personal About personal, 2016\u00a0to\u00a02020');
     expect(beam.mock.calls.some(([, share]) => share === 1)).toBe(true);
   });
 

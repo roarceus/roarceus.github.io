@@ -5,19 +5,19 @@ text: It runs like a Kubernetes cluster. Islands are places I worked or studied,
 islands:
   northeastern:
     name: Northeastern University
-    line: Master's degree, then teaching assistant
+    line: Master's in Information Systems, 2024 to 2026
   mastercontrol:
     name: MasterControl
-    line: DevOps co-op, 2025
+    line: DevOps Engineer, 2025
   capgemini:
     name: Capgemini
-    line: Software engineer, 2021 to 2023
+    line: Software Engineer, 2021 to 2023
   personal:
     name: My own projects
     line: Things I built for myself, this site included
   mumbai:
     name: University of Mumbai
-    line: Computer engineering degree, 2016 to 2020
+    line: Bachelor's in Computer Engineering, 2016 to 2020
   sparks-foundation:
     name: The Sparks Foundation
-    line: Web development internship, 2020
+    line: Web Development Intern, 2020

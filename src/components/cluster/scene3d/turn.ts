@@ -94,7 +94,8 @@ export function startTurn(deps: TurnDeps): LightTurn {
     if (!about) return;
     next = setTimeout(() => {
       name.textContent = about.name;
-      line.textContent = about.line;
+      // On a phone the years go to the next line together.
+      line.textContent = about.line.replace(/(\d) to (?=\d)/, '$1\u00a0to\u00a0');
       said.toggleAttribute('data-on', true);
     }, WORDS_MS);
   };
