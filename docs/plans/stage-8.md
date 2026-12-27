@@ -1427,6 +1427,8 @@ A step that can't work is left out (`Run 3 copies` on a cordoned island), and no
   broke first doesn't matter to a visitor.
 - **Esc** (asked for on 2026-12-27): it went home but left the last pod's result and buttons in the terminal. It brings back `cluster-info` now,
   which runs nothing and stays out of the history.
+- **The turn of the light (#362)** stuck at its first island once on CI's WebKit: the loop draws a frame that takes over 500 ms by itself and
+  says the tab was hidden, and the turn counted no time for hidden frames. Such a frame counts for up to a second now.
 - **Later, in its own issue (#367):** a plunger in the harbor that breaks something, and `Break something` beside `Leave` on phones. Pictures first.
 - `Step inside a pod` and `Break something` aren't always in the terminal now: after one project, for example, `Next` is about that
   project. Both come back after `help` or About, and stepping inside is in each project's details too.
