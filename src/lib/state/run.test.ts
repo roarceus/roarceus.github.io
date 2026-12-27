@@ -351,6 +351,49 @@ describe('seedTerminal', () => {
   });
 });
 
+describe('Esc and what the terminal starts with (#361)', () => {
+  const START = 'kubectl cluster-info';
+  const result: CommandResult = { kind: 'lines', about: true, lines: [{ text: 'seed' }] };
+  const newest = () => entries().at(-1);
+  beforeEach(() => {
+    $sceneFilter.set(undefined);
+    $terminalOpen.set(false);
+    seedTerminal(START, result);
+  });
+
+  it('brings it back on the way home, folded or not, and says and remembers nothing', async () => {
+    await runCommand('kubectl describe pod asktrace', 'link');
+    const { history, announcement } = $terminal.get();
+    escapeScene();
+    expect(newest()).toMatchObject({ input: START, source: 'page', result });
+    expect($terminalOpen.get()).toBe(false);
+    expect($terminal.get()).toMatchObject({ history, announcement });
+  });
+
+  it('adds nothing when it shows already', async () => {
+    escapeScene();
+    expect(entries()).toHaveLength(1);
+    await runCommand(START, 'input');
+    escapeScene();
+    escapeScene();
+    expect(entries()).toHaveLength(2);
+  });
+
+  it('brings it back after clear too', () => {
+    clearTerminal();
+    escapeScene();
+    expect(newest()).toMatchObject({ input: START });
+  });
+
+  it('waits for the press that goes home, after the one that clears the lit pods', async () => {
+    await runCommand('kubectl get pods -l skill=go', 'link');
+    escapeScene();
+    expect(newest()?.input).toBe('kubectl get pods -l skill=go');
+    escapeScene();
+    expect(newest()?.input).toBe(START);
+  });
+});
+
 describe('echoCancel', () => {
   it('prints the line with ^C, skipping history and the announcement', async () => {
     await runCommand('kubectl version', 'input');
@@ -518,7 +561,7 @@ describe('nextPod (#259)', () => {
     expect(nextPod(undefined, lines)).toBeUndefined();
   });
 
-  it('enters the pod a result names, and leaves only on leave', () => {
+  it('enters the pod a result names, and leaves on leave', () => {
     expect(nextPod(undefined, { ...lines, pod: 'safehaven' })).toBe('safehaven');
     expect(nextPod('asktrace', { ...lines, pod: 'safehaven' })).toBe('safehaven');
     expect(nextPod('asktrace', { ...lines, leave: true })).toBeUndefined();

@@ -119,7 +119,7 @@ test.describe('3D scene loader @dashboard', () => {
   }
 
   async function run(page: Page, command: string) {
-    const input = page.getByRole('textbox', { name: 'Command' });
+    const input = page.getByRole('combobox', { name: 'Command' });
     await input.fill(command);
     await input.press('Enter');
   }
@@ -2777,6 +2777,21 @@ test.describe('3D scene loader @dashboard', () => {
       expect(await movingFrames(page)).toBe(0);
     });
 
+    test('steps outside to another project that is picked inside a pod (#366)', async ({ page }) => {
+      await drawn(page);
+      await run(page, 'kubectl exec -it huskyhub -- sh');
+      await inRoom(page, 'huskyhub');
+      await run(page, 'kubectl get pods -n projects');
+      await expect(echo(page, 'kubectl get pods -n projects')).toHaveCount(1);
+      expect(await roomOf(page)).toBe('huskyhub');
+      const details = page.getByRole('region', { name: 'Details' });
+      await details.getByRole('link', { name: 'asktrace', exact: true }).click();
+      await expect(details.getByRole('heading', { name: 'askTRACE' })).toBeVisible();
+      await expect.poll(() => roomOf(page)).toBeUndefined();
+      await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
+      await expect(page.getByRole('navigation', { name: 'Where you are' })).not.toContainText('huskyhub');
+    });
+
     test('leaves by a crumb or exit, for what that command shows; other commands stay (#259)', async ({
       page,
     }) => {
@@ -2866,7 +2881,7 @@ test.describe('3D scene loader @dashboard', () => {
       });
       const page = await context.newPage();
       await drawn(page, { width: 1180, height: 820 });
-      const input = page.getByRole('textbox', { name: 'Command' });
+      const input = page.getByRole('combobox', { name: 'Command' });
       await input.tap();
       await expect(input).toBeFocused();
       const at = await spotOf(page, 'node:northeastern', 2);

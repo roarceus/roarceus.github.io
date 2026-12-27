@@ -21,7 +21,7 @@ import {
 } from 'three';
 
 import type { SceneLayout, Vec3 } from '@/lib/scene/layout';
-import { BARGE, CRANE, DECK, HUT, ISLAND, LIGHT, POD, QUAY, REACH } from '@/lib/scene/places';
+import { BARGE, CRANE, DECK, ISLAND, POD, QUAY, REACH } from '@/lib/scene/places';
 
 import { craneKit, type Crane } from './cranes';
 import { merged, type Part, shining, shore, turned, wander } from './geometry';
@@ -136,7 +136,6 @@ export function islandKit(
     halo: halo(palette.hutLight, 0.3),
   };
   const lamps = own(new PointsMaterial({ ...shining(soft, palette.lamp, 0.8), size: 2.6 }));
-  const lampSpots = new Map<string, BufferGeometry>();
   // A hex like the yard: thin, and drawn over the light so the orange stays orange.
   const ring = own(new TorusGeometry(1, 0.018, 6, 6).rotateZ(Math.PI / 6).rotateX(Math.PI / 2));
   const outlined = own(new MeshBasicMaterial({ color: palette.edgeSelected, toneMapped: false }));
@@ -293,7 +292,8 @@ export function islandKit(
     return parts;
   };
 
-  const pier = (r: number, angle: number, length: number): Part[] => {
+  /** The pier, and the hut under its `light`. */
+  const pier = (r: number, angle: number, length: number, light: Vec3): Part[] => {
     const from = REACH.pierFrom(r);
     const part = (geometry: BufferGeometry, color: string, at: Vec3, turn = 0): Part => ({
       geometry,
@@ -301,17 +301,17 @@ export function islandKit(
       at: turned(at, angle),
       turn: [0, angle + turn, 0],
     });
-    const out = r * HUT.out;
+    const [aside, , out] = turned(light, -angle);
     return [
       part(box(2.1, 0.22, length), palette.wood, [0, 1.15, from + length / 2]),
       ...[0, 1, 2, 3].flatMap((i) =>
-        [-0.95, 0.95].map((side) =>
-          part(pole(0.13, 0.13, 2.4), palette.trunk, [side, 0.5, r * 1.22 + i * length * 0.29]),
+        [-0.95, 0.95].map((x) =>
+          part(pole(0.13, 0.13, 2.4), palette.trunk, [x, 0.5, r * 1.22 + i * length * 0.29]),
         ),
       ),
-      part(box(2, 1.7, 1.8), palette.hut, [HUT.aside, 2.1, out]),
-      part(new ConeGeometry(1.8, 1.1, 4), palette.hutRoof, [HUT.aside, 3.5, out], Math.PI / 4),
-      part(box(0.6, 1.05, 0.1), palette.hutDoor, [HUT.aside, 1.8, out + 0.92]),
+      part(box(2, 1.7, 1.8), palette.hut, [aside, 2.8, out]),
+      part(new ConeGeometry(1.8, 1.1, 4), palette.hutRoof, [aside, 4.2, out], Math.PI / 4),
+      part(box(0.6, 1.05, 0.1), palette.hutDoor, [aside, 2.5, out + 0.92]),
     ];
   };
 
@@ -335,10 +335,10 @@ export function islandKit(
       const { radius: r, cordoned, position, kubelet, crane: stands } = node;
       const group = new Group();
       group.position.set(...position);
-      const light: Vec3 = [kubelet[0] - position[0], LIGHT, kubelet[2] - position[2]];
+      const light: Vec3 = [kubelet[0] - position[0], kubelet[1], kubelet[2] - position[2]];
       const parts = ground(node, seed);
       if (cordoned) {
-        const height = LIGHT - 0.2 - DECK;
+        const height = light[1] - 0.2 - DECK;
         parts.push(...buoys(r), {
           geometry: pole(0.1, 0.14, height),
           color: palette.pastMark,
@@ -346,20 +346,15 @@ export function islandKit(
         });
       } else {
         if (stands) parts.push(...mast(stands.at[0] - position[0], stands.at[2] - position[2]));
-        const { angle, length } = node.pier ?? {};
         for (const { at, size } of node.trees)
           parts.push(...tree(at[0] - position[0], at[2] - position[2], size));
-        if (angle !== undefined && length !== undefined) {
-          parts.push(...pier(r, angle, length));
-          const key = `${String(r)}/${String(angle)}`;
-          let spots = lampSpots.get(key);
-          if (!spots) {
-            spots = own(new BufferGeometry());
-            const end = REACH.pierFrom(r) + length - 0.4;
-            const ends = [-0.95, 0.95].flatMap((side) => turned([side, 2, end], angle));
-            spots.setAttribute('position', new Float32BufferAttribute(ends, 3));
-            lampSpots.set(key, spots);
-          }
+        if (node.pier) {
+          const { angle, length } = node.pier;
+          parts.push(...pier(r, angle, length, light));
+          const end = REACH.pierFrom(r) + length - 0.4;
+          const ends = [-0.95, 0.95].flatMap((side) => turned([side, 2, end], angle));
+          const spots = own(new BufferGeometry());
+          spots.setAttribute('position', new Float32BufferAttribute(ends, 3));
           group.add(new Points(spots, lamps));
         }
       }

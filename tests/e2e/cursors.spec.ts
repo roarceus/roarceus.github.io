@@ -99,17 +99,19 @@ test.describe('cursors @dashboard', () => {
     await explore(page);
     const sections = new Map((await cursors(page)).map(({ says, cursor }) => [says, cursor]));
     expect(Object.fromEntries(sections)).toMatchObject({ Explore: 'astern', Projects: 'hook' });
-    const command = page.getByRole('textbox', { name: 'Command' });
+    const command = page.getByRole('combobox', { name: 'Command' });
     expect(nameOf(await command.evaluate((el) => getComputedStyle(el).cursor))).toBe('text');
     await page.getByRole('button', { name: 'Show terminal' }).click();
     const hide = page.getByRole('button', { name: 'Hide terminal' });
     expect(nameOf(await hide.evaluate((el) => getComputedStyle(el).cursor))).toBe('shut');
+    // While a pod fails, `Next` is about that pod (#361).
+    await expect(await chip(page, 'Step inside a pod')).toHaveAttribute('data-cursor', 'doors');
     await command.fill('kubectl chaos start');
     await command.press('Enter');
     await expect(await chip(page, 'Self-heal')).toBeVisible();
     const acts = new Map((await cursors(page)).map(({ says, cursor }) => [says, cursor]));
     expect(Object.fromEntries(acts)).toMatchObject({
-      'Step inside a pod': 'doors',
+      'Fix it': 'ring',
       'Break something': 'storm',
       'Self-heal': 'ring',
     });

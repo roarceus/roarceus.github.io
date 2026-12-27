@@ -14,7 +14,7 @@ import type { Page } from '@playwright/test';
 // view's own at the right. The 2D map has no helm, pause, or sound, so what's about those is in `scene3d.spec.ts`.
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-const prompt = (page: Page) => page.getByRole('textbox', { name: 'Command' });
+const prompt = (page: Page) => page.getByRole('combobox', { name: 'Command' });
 const output = (page: Page) => page.getByRole('log', { name: 'Terminal output' });
 const bar = (page: Page) => page.getByRole('navigation', { name: 'Commands' });
 
@@ -106,12 +106,16 @@ test.describe('the buttons over the harbor @dashboard', () => {
 
       await prompt(page).focus();
       await expect(output(page)).toBeHidden();
+      // The first letter opens the terminal, with what it can go on with in the output's place (#361).
       await prompt(page).pressSequentially('k');
-      await expect(output(page)).toBeVisible();
+      await expect(page.getByRole('listbox', { name: 'Suggestions' })).toBeVisible();
       await expectNoSeriousA11yViolations(page, { targetSize: true });
       await explore(page);
       await expect(output(page)).toBeHidden();
+      // What was typed is still there, and so is its list.
       await prompt(page).click();
+      await expect(page.getByRole('listbox', { name: 'Suggestions' })).toBeVisible();
+      await prompt(page).fill('');
       await expect(output(page)).toBeVisible();
       await expect(button(page, 'Explore')).toHaveAttribute('aria-expanded', 'false');
     });

@@ -417,11 +417,12 @@ export function sceneLayout(snapshot: ClusterSnapshot): SceneLayout {
       const [sx, sz] = own(right, ahead);
       return vec(sx, y, sz);
     });
+    const [turn, out] = side > 0 ? HUT.quay : HUT.path;
     // A live kubelet's hut stands beside the pier; a past one's post on the edge facing the control plane.
     const [kx, kz] =
       pier === undefined
         ? toward(at, facing(at, LIGHTHOUSE_AT), radius - 1.8)
-        : toward(toward(at, pier, radius * HUT.out), pier + Math.PI / 2, HUT.aside);
+        : toward(at, pier + turn, radius * out);
     const [px, pz] = toward(at, pier ?? 0, (REACH.pierFrom(radius) + REACH.pierTo(radius)) / 2);
     const trees = pier === undefined ? [] : treesOf(placed, pier, [kx, kz]);
     const bargeAt = toward(at, barge ?? 0, placed.bargeFar);
@@ -433,7 +434,7 @@ export function sceneLayout(snapshot: ClusterSnapshot): SceneLayout {
       position: vec(x, 0, z),
       radius,
       cordoned: node.cordoned,
-      kubelet: vec(kx, LIGHT, kz),
+      kubelet: vec(kx, pier === undefined ? LIGHT : HUT.light, kz),
       slots,
       ground,
       pier:

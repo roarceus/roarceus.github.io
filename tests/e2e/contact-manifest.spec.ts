@@ -33,7 +33,7 @@ async function open(page: Page) {
   if (isMobile(page)) {
     await page.getByRole('banner').getByRole('link', { name: 'Contact' }).press('Enter');
   } else {
-    const input = page.getByRole('textbox', { name: 'Command' });
+    const input = page.getByRole('combobox', { name: 'Command' });
     await input.fill('kubectl apply -f contact.yaml');
     await input.press('Enter');
   }

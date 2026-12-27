@@ -198,7 +198,7 @@ Mobile is a first-class target, not an afterthought. Build mobile-first and scal
     `Take the helm` in the middle, and `Pause motion`, the speaker (`Sound`), and `Hide buttons` at the right. They
     take half the width at most from 1280px, and `Hide buttons` leaves only itself. `Explore` swaps in seven sections
     in its own place, never over the scene, with the command as a tooltip and the one on show marked. The prompt opens
-    its output (124px) above itself, with `Step inside a pod` and `Break something` on the output's last line. While a
+    its output (124px) above itself, with `Next` on its last line: up to three buttons that go on from the last result (section 7). While a
     pod fails, `Self-heal` and `Break something` stand beside the helm. One thing is open at a time. The color key shows
     only while something is selected, filtered, or failing, and `Show details` only when there's something to go back to.
     The details and the output start folded.
@@ -383,7 +383,7 @@ view in the panel, and a real command.
   cards with the first visit, and it fades out from far away. Everything on it can be reached without it. Not on the flat map.
 - **Names (#343):** certificates always show theirs. A part of the control plane shows its name only while it is
   pointed at, focused, or selected, or its island is selected.
-- **Kubelets** = the hut beside each island's pier. Its light blinks when the kubelet reports to the apiserver; a
+- **Kubelets** = the hut on the grass beside each island's pier, clear of the path (#365). Its light blinks when the kubelet reports to the apiserver; a
   cordoned island only has a dim light on a post.
 - **`kubectl`** = the visitor's orange ship (#310), a small feeder ship with its name on the stern, a bridge, two
   containers, and lights: red to port, green to starboard, white on the mast (#331). It's named `you` while nothing is selected and no skill filter is on. It
@@ -490,6 +490,23 @@ Commands we shipped before ADR 0007 that the concept lacks (`version`, `port-for
 
 ### Terminal behavior
 - History (Up/Down); Tab completion stays as an extra.
+- **While the prompt is empty (#361)** the open terminal shows `Next` under the output: up to three commands that go on from the
+  last result, such as `Step inside it`, `Run 3 copies`, and `Delete it` after one project. `Projects`, `Step inside a pod`, and
+  `Break something` are there at the start and after any other result. While a pod fails, `Self-heal` comes first,
+  then the way to a broken pod. On a broken pod, `Fix it` heals that one, and `Look at another broken pod` goes round the others, if there are any. Esc on the way home brings back what the terminal started with. Inside a pod there
+  are four: the next two things in the room after the one that's open (ConfigMap, Read the secret, Service, Events, Container, and
+  round again), `Break something`, and `Leave`.
+- **While you type (#361)** a list takes the place of the output and `Next`. It suggests one word at a time: whole commands
+  first, one per row with a plain name each, then the names a command takes, in columns, my featured projects first. Letters match
+  anywhere in a command, its plain name, or a pod's name, so `skills` finds `kubectl top skills`.
+  Nothing is picked until an arrow is pressed, so Enter runs exactly what was typed. Picking (Enter, Tab, a click, or a tap) fills the
+  word in and never runs the line. Esc closes the list, and so does leaving the prompt. A line out of the history opens none until it's edited.
+  When not all fit, the last line says which ones show (`1 to 5 of 16`), with `Back` and `More` for the other pages. The arrows go on
+  to them too. A press on those buttons leaves the focus in the prompt, and what is picked goes along to the new page.
+  When a word matches nothing, the list says so and shows what could be in its place: `Nothing matches "z". After k get you can use:`.
+  It stays out of a line that runs, such as one with a short name (`k get svc`).
+  The box keeps its size: five rows, or four under that message. On touch screens it's three, or two when there are more pages or a message. Screen readers
+  hear how many there are and which one is picked.
 - Ten buttons run a command visibly, with it as their tooltip (section 4 says where each is): the seven sections (About,
   Experience, Projects, Skills, Certifications, Achievements, Updates), and Step inside a pod, Break something, and
   Self-heal.
@@ -524,7 +541,8 @@ state is an overlay on the content ([ADR 0011](adr/0011-game-state-overlay.md)),
   health pill shows; `rollout restart deploy/<slug>` fixes it, one pod at a time when it has replicas.
 - **From inside a pod (#362):** `chaos start` crashes that pod, prints `command terminated with exit code 137`, and puts the visitor
   outside to see it. If it can't break (it's failing already, or its node is cordoned), another one breaks, and the visitor steps out to that. Self-heal
-  steps out too; `delete pod` and the others keep the visitor inside. A crashing pod's events end with a `BackOff` warning.
+  steps out too; `delete pod` and the others keep the visitor inside. Opening something else that stands in the harbor (another project,
+  an island, a certificate, a skill's projects) steps outside to it (#366); a list, help, or a mistake doesn't. A crashing pod's events end with a `BackOff` warning.
 - **The camera (#362):** on a desk, a command that acts on a pod shows its whole island with the crane, between the open
   terminal and the details. A click on a pod goes closer, and opening or closing the terminal moves nothing.
 - **Scale:** `scale deploy/<slug> --replicas=1..4` adds or removes replica pods on the same node,

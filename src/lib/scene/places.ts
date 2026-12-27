@@ -21,10 +21,11 @@ export const LANDMARK = { x: -6.5, z: 2 };
 /** The top of an island and of the lighthouse's rock. */
 export const DECK = 2.2;
 /**
- * A kubelet's hut stands beside the pier, this far from its middle line and this share of the radius out. Its
- * light (or a past island's, on a post) is where its requests come and go.
+ * A kubelet's hut stands on the grass beside the pier: how far past the pier's angle, and how far out as a share of
+ * the radius. With the quay on that side of the pier there's less room, so it's nearer the pier and the edge. Its
+ * light is on the roof (a past island's, on a post): where its requests come and go.
  */
-export const HUT = { aside: 3, out: 1.06 };
+export const HUT = { quay: [0.19, 0.99], path: [0.44, 0.94], light: 4.9 } as const;
 export const LIGHT = 4.2;
 /**
  * The crane's mast, as shares of the radius from the middle (`x` to the island's outer side); the jib's height,

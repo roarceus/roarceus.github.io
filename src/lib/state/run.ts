@@ -71,6 +71,15 @@ const askHome = () => {
   $homeView.set($homeView.get() + 1);
 };
 
+/** What a command runs with right now, and what the prompt's suggestions go by (#361). */
+export const runContext = (): CommandContext => ({
+  ...context,
+  snapshot: $liveSnapshot.get(),
+  now: new Date(),
+  // Tab and the list know what is inside the pod you stepped into (#279).
+  pod: $insidePod.get(),
+});
+
 let leaving: Promise<void> | undefined;
 
 /**
@@ -86,7 +95,8 @@ export function leavePod(): Promise<void> {
 
 /**
  * Esc (inventory §4): inside a pod it leaves, as `exit`; else it clears the skill filter, unless the visitor is at the
- * booth (#344), where no lit pod shows; else it shows the about panel and the home view. Only `exit` runs and prints.
+ * booth (#344), where no lit pod shows; else it shows the about panel, the home view, and what the terminal started with (#361).
+ * Only `exit` runs.
  */
 export function escapeScene(): void {
   if ($insidePod.get() !== undefined) {
@@ -99,6 +109,8 @@ export function escapeScene(): void {
   }
   closePanel();
   askHome();
+  if (start && $terminal.get().entries.at(-1)?.input !== start.input)
+    append({ id: newEntryId(), source: 'page', ...start });
 }
 
 function pushHistory(input: string): void {
@@ -121,24 +133,24 @@ async function resultFor(
   const unlocked = resetsBadges(parsed.command) ? [] : recordRun([], {});
   // A lazy chunk (YAML, the interior) can fail to load, offline or after a deploy: say so, as kubectl would. For a step
   // inside a pod, a page from before the deploy reloads first (#346).
-  const result = await execute(parsed.command, {
-    ...context,
-    snapshot: $liveSnapshot.get(),
-    now: new Date(),
-    pod: $insidePod.get(),
-    progress: progress(),
-  }).catch(async (): Promise<CommandResult> => {
-    if (parsed.command.verb === 'exec') await reloadInto(parsed.command.raw);
-    return { kind: 'error', message: 'Unable to connect to the server' };
-  });
+  const result = await execute(parsed.command, { ...runContext(), progress: progress() }).catch(
+    async (): Promise<CommandResult> => {
+      if (parsed.command.verb === 'exec') await reloadInto(parsed.command.raw);
+      return { kind: 'error', message: 'Unable to connect to the server' };
+    },
+  );
   return commandFor(parsed.command) ? { result, command: parsed.command, unlocked } : { result, unlocked };
 }
+
+/** The server-rendered first result, which Esc brings back. */
+let start: Pick<Entry, 'input' | 'result'> | undefined;
 
 /**
  * Shows the server-rendered first result (`kubectl cluster-info`) as the first entry, so the
  * hydrated island matches the HTML. Only before anything has run, so a cleared terminal stays clear.
  */
 export function seedTerminal(input: string, result: CommandResult): void {
+  start = { input, result };
   const { entries, history } = $terminal.get();
   if (entries.length > 0 || history.length > 0) return;
   append({ id: newEntryId(), input, source: 'page', result });
@@ -180,12 +192,17 @@ function badgeLines(command: ParsedCommand | undefined, result: CommandResult, e
 
 /**
  * The pod the terminal is in after `result` (#259): none once it leaves (`exit`, Esc, the
- * breadcrumb, `chaos start`, and Self-heal mark `leave`), the pod it enters, else where it was. An error, a typo, an
- * egg, or another game command inside a pod keeps the visitor there.
+ * breadcrumb, `chaos start`, and Self-heal mark `leave`) or shows something else that stands in the harbor, so the card
+ * and the scene agree (#366); the pod it enters, else where it was. A list, an error, a typo, an egg, or another game
+ * command inside a pod keeps the visitor there.
  */
 export function nextPod(current: string | undefined, result: CommandResult): string | undefined {
-  if (result.leave) return undefined;
-  return result.pod ?? current;
+  // What is in the pod, itself included, comes with `pod`. The contact form stands nowhere.
+  if (result.pod !== undefined) return result.pod;
+  const outside =
+    (result.kind === 'detail' && result.target.kind !== 'contact') ||
+    (result.kind === 'table' && result.filter !== undefined);
+  return result.leave || outside ? undefined : current;
 }
 
 let queue = Promise.resolve();

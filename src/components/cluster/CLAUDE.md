@@ -12,6 +12,8 @@
   quay, and the building clear, `grounds.test.ts` checks; a building itself isn't mirrored), and `groups.ts` are a lazy chunk that loads after the bay, with its own list of tokens and
   the bay's kit (`bay-kit.ts`). A landmark is a child of its island, so it picks as it. Its one moving thing casts no
   shadow, and only `drift` steps it. The lighthouse's railing is `decor` with no raycast, or it changes the tower's pick square.
+- **Huts (#365):** `HUT` (`places.ts`) has a place for each side of the quay. `landmarks.test.ts` measures the ground under the walls
+  with every landmark, since an island without one has no path to stand on.
 - **Booth (#344):** `lib/scene/booth-place.ts` alone says where the deck is (the helm's water and the tests read it), `lib/state/booth.ts`
   is the one place that ends a visit: whatever moves the camera on changes the selection or opens a card, and `run.ts` ends it for any
   other command. Never end it from a new spot in the scene: call `leaveBooth()`. `booth.ts` fades by how far the camera is zoomed out (`FAR`),
@@ -169,7 +171,8 @@
   tab can flash the map for a moment when shown; a loading-state idea for 5c if wanted.
 - **Frames (#304):** the loop (`scene3d/loop.ts`) draws a frame anyway when the browser hasn't called back
   in 500 ms (CI's WebKit can drop one, which froze the scene mid-motion), and stops for good on `pageswap`
-  so the view transition gets a quick snapshot. The card sizes arrive after the refit frame, so a glide that
+  so the view transition gets a quick snapshot. Such a frame says `wasHidden`, so where every frame is that slow, what counts
+  no time for hidden frames never ends (the turn of the light, #361). The card sizes arrive after the refit frame, so a glide that
   ran before them waits in `late` and is worked out again from where it began. A slow scene draws fewer
   pixels (`sharpness` in `fps.ts`). A double click uses the browser's click count where it gives one.
 - **Sound (#350):** a new thing that's heard is a rule in `lib/scene/sound.ts` (pure, tested), a value in `readHarbor`'s

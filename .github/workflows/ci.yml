@@ -203,6 +203,7 @@ jobs:
         # What sails through the bay has one too, with the turn of the light (#362): the rest took 13 minutes with it, and over 15 with #341.
         # WebKit's half with nearly all of the 3D took 14, so its 3D tests have two parts too.
         # Its seven other sizes took 10, and ran past 15 with the turn of the light on each (#362): two parts as well.
+        # Firefox has no 3D here, but both sizes in one job took 11 with #361, and over 15 on a slow runner: one part each.
         # `tests/static/ci-e2e.test.ts` checks that every project runs in one part.
         include:
           - {
@@ -230,7 +231,8 @@ jobs:
               args: --project=chromium-1280,
             }
           - { part: chromium-rest, engine: chromium, args: --project=chromium-1920 --project=chromium-p* }
-          - { part: firefox, engine: firefox, args: --project=firefox-* }
+          - { part: firefox-1280, engine: firefox, args: --project=firefox-1280 }
+          - { part: firefox-1920, engine: firefox, args: --project=firefox-1920 }
           - {
               part: webkit-1280-1,
               engine: webkit,

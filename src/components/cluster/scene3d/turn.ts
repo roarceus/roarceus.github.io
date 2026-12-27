@@ -24,6 +24,12 @@ const WORDS_MS = 160;
 /** The islands by the lamp are lit by it, so the picture gets darker by this; a far one gets some of it back. */
 const DARKER = { near: 0.42, back: 0.75 };
 
+/**
+ * What a hidden tab counts for at most, in seconds. Not nothing: the loop also says hidden for each frame that takes over
+ * half a second, and on a computer that slow the turn stayed at its first island.
+ */
+const HIDDEN_S = 1;
+
 const KEYS_KEPT = ['Tab', 'Shift', 'Control', 'Alt', 'Meta'];
 
 interface TurnDeps {
@@ -181,7 +187,8 @@ export function startTurn(deps: TurnDeps): LightTurn {
     dispose,
     frame: (now, wasHidden) => {
       if (page.dataset.turn === undefined) return () => undefined;
-      if (last !== undefined && !wasHidden) time += (now - last) / 1000;
+      const since = (now - (last ?? now)) / 1000;
+      time += wasHidden ? Math.min(since, HIDDEN_S) : since;
       last = now;
       const pose = plan.at(time);
       const gone = stopped === undefined ? 0 : still ? 1 : soft((now - stopped) / BACK_MS);

@@ -59,6 +59,29 @@ describe('the terminal inside a pod (#106)', () => {
     expect($insidePod.get()).toBe('asktrace');
   });
 
+  it.each([
+    ['describe pod deployment-gating-bot', { kind: 'pod', name: 'deployment-gating-bot' }],
+    ['describe node northeastern', { kind: 'node', name: 'northeastern' }],
+    ['describe certificate cka', { kind: 'certificate', name: 'cka' }],
+    ['get pods -l skill=go', undefined],
+  ])('steps outside to what stands there: %s', async (line, selected) => {
+    await runCommand('kubectl exec -it asktrace -- sh', 'input');
+    // A list keeps the visitor inside until something in it is picked.
+    await runCommand('get pods', 'input');
+    expect($insidePod.get()).toBe('asktrace');
+    await runCommand(line, 'link');
+    expect($insidePod.get()).toBeUndefined();
+    expect($selection.get()).toEqual(selected);
+  });
+
+  it('stays for the pod itself, and for what is not found', async () => {
+    await runCommand('kubectl exec -it asktrace -- sh', 'input');
+    for (const line of ['describe pod asktrace', 'describe pod nope', 'get pods -l skill=nope']) {
+      await runCommand(line, 'input');
+      expect($insidePod.get(), line).toBe('asktrace');
+    }
+  });
+
   it('leaves with exit, and with a breadcrumb run (#259)', async () => {
     $insidePod.set('asktrace');
     await runCommand('exit', 'input');

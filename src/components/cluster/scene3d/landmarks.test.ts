@@ -1,6 +1,16 @@
 import { readFileSync } from 'node:fs';
 
-import { Box3, Color, Mesh, PerspectiveCamera, Raycaster, Vector2, Vector3, type Object3D } from 'three';
+import {
+  type BufferAttribute,
+  Box3,
+  Color,
+  Mesh,
+  PerspectiveCamera,
+  Raycaster,
+  Vector2,
+  Vector3,
+  type Object3D,
+} from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { LANDMARKS, type Landmark } from '@/lib/content/landmarks';
@@ -12,6 +22,7 @@ import { SNAPSHOT } from '@/lib/scene/test-harbor';
 
 import { buildScene } from './build';
 import { focusView, islandAngle, setLens } from './camera';
+import { turned } from './geometry';
 import { LANDMARK_COLORS } from './landmark-kit';
 import { buildLandmarks, type LandmarkPaint } from './landmarks';
 import { TOKENS, type Palette } from './palette';
@@ -103,6 +114,47 @@ describe('the landmarks (#343)', () => {
     }
     expect(behind).toBeLessThan(-6);
     expect(high).toBeGreaterThan(4);
+  });
+
+  it.each(LANDMARKS)('has each hut on the grass, whole and off everything else: %s', (landmark) => {
+    const red = new Color('#ff0000').getHex();
+    const layout = sceneLayout(SNAPSHOT);
+    const huts = { hut: '#ff0000', hutRoof: '#ff0000', hutDoor: '#ff0000' };
+    const objects = buildScene(layout, 'high', { ...palette, ...huts });
+    const nodes = SNAPSHOT.nodes.map((node) => ({ ...node, landmark }));
+    buildLandmarks(layout, nodes, objects, paint, true).show();
+    objects.scene.updateMatrixWorld(true);
+    const ray = new Raycaster();
+    const isHut = (mesh: Mesh, i: number) => {
+      const colors = mesh.geometry.getAttribute('color') as BufferAttribute | undefined;
+      return colors !== undefined && new Color().fromBufferAttribute(colors, i).getHex() === red;
+    };
+    const live = layout.nodes.filter(({ pier }) => pier);
+    expect(live.length).toBeGreaterThan(2);
+    for (const { name, kubelet, pier } of live) {
+      const solids = meshes(objects.nodes.get(name));
+      const heights = solids.flatMap((mesh) => {
+        const spots = mesh.geometry.getAttribute('position');
+        return Array.from({ length: spots.count }, (_, i) => i)
+          .filter((i) => isHut(mesh, i))
+          .map((i) => new Vector3().fromBufferAttribute(spots, i).applyMatrix4(mesh.matrixWorld).y);
+      });
+      // What is under its walls, looking down from below its light: grass, and no path.
+      for (const across of [-1, -0.5, 0, 0.5, 1])
+        for (const along of [-0.95, -0.5, 0, 0.5, 0.95]) {
+          const [x, , z] = turned([across, 0, along], pier?.angle ?? 0);
+          ray.set(new Vector3(kubelet[0] + x, kubelet[1] - 0.3, kubelet[2] + z), new Vector3(0, -1, 0));
+          const under = ray
+            .intersectObjects(solids, false)
+            .find(({ object, face }) => object instanceof Mesh && face && !isHut(object as Mesh, face.a));
+          expect(under?.point.y, name).toBeGreaterThan(1.9);
+          expect(under?.point.y, name).toBeLessThan(2);
+        }
+      // On it, never sunk in, with its light on the roof.
+      expect(Math.min(...heights), name).toBeCloseTo(1.95, 2);
+      expect(kubelet[1], name).toBeGreaterThan(Math.max(...heights));
+      expect(kubelet[1], name).toBeLessThan(Math.max(...heights) + 0.3);
+    }
   });
 
   it.each(LIFTS)(

@@ -25,7 +25,7 @@ async function fresh(stored?: object) {
   const { $terminal } = await import('./terminal');
   const { $progress } = await import('./progress');
   const { $panel } = await import('./panel');
-  const { completions } = await import('@/lib/commands/run');
+  const { completions } = await import('@/lib/commands/complete');
   const last = (): CommandResult | undefined => $terminal.get().entries.at(-1)?.result;
   return { ...run, $terminal, $progress, $panel, completions, last };
 }

@@ -44,6 +44,7 @@ flowchart LR
   scenechunk -->|step inside| room["room chunk<br/>the pod's room in 3D"]
   scenechunk -->|take the helm| helm["helm chunk<br/>steering the ship"]
   scenechunk -->|once it shows| bay["bay chunk<br/>the land around the harbor"]
+  island -->|open terminal| suggest["Suggestions chunk<br/>the list while you type, Next, Tab"]
   island -->|exec| interior["interior chunk<br/>commands inside a pod"]
   island -->|game command, egg| gamechunk["game chunk<br/>delete, chaos, rollout, scale, badges, eggs"]
   island -->|contact| contact["ContactManifest chunk<br/>the contact form"]

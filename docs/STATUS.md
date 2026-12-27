@@ -13,9 +13,9 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 
 ## Next steps
 
-1. Tasks 1 to 12b are merged, 10a to 10f too, and the fix for `Dock` over `Boost` (PR #358). The compact header and buttons came
-   with PR #360. In review: an arrival card and a turn of the lighthouse (Task 12d, #362). Next: suggestions in the terminal (Task 12c, #361), the booth in
-   the phone's view of `personal` (Task 12a, #354; show me the view before building it), Task 13 (#315), and Task 14 (#316).
+1. Tasks 1 to 12b are merged, 10a to 10f too, and 12d, the arrival card and the turn of the lighthouse (PR #363). In review:
+   suggestions in the terminal (Task 12c, #361). Next: the booth in the phone's view of `personal` (Task 12a, #354; show me the
+   view before building it), Task 13 (#315), and Task 14 (#316).
    To discuss later: a night harbor (dusk and night only, no day), a longer tour, and extras.
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
@@ -45,7 +45,7 @@ only what applies everywhere goes below.
   Source `~/.ssh/agent.env` before git network commands; `MSYS2_ENV_CONV_EXCL=BASE_PATH` in Git Bash.
   Python can't see Git Bash's `/tmp` (use the session scratchpad) and writes CRLF unless
   `open(..., newline='\n')`.
-- **Commits:** Git drops commit body lines that start with `#` (a comment): write "PR #243", not "#243". Body
+- **Commits:** header max 72 characters. Check that the commit exists before starting long tests. Git drops commit body lines that start with `#` (a comment): write "PR #243", not "#243". Body
   lines max 100; a body line like `milestone: #204` reads as a footer to commitlint (warning), so reword it.
   A rejected commit sweeps into the next one (check `git show --stat` after).
 - **Unit tests:** happy-dom's `innerText` includes hidden elements, so filter them by hand (#272). A
@@ -69,8 +69,9 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start (`audits/performance.md`, #265, accepted).
-- Tight budgets, so anything more needs a decision first: 3D scene 192,499 of 192,500, sound 6,713 of 7,500, helm 11,841 of 12,000, startup 112,493 of
-  112,500, animals 11,368 of 11,965, booth card 5,959 of 5,959; at home up to 84,300 triangles of 85,000 and 130 calls of 140 with the whale up; from above, 97,635 of 98,000 and 165 of 175.
+- Tight budgets, so anything more needs a decision first (CI can measure about 14 bytes more than here): 3D scene 192,964 of 193,000,
+  room 2,447 of 2,462, sound 6,713 of 7,500, helm 11,841 of 12,000, startup 112,527 of 112,800, island 42,210 of 42,472, suggestions 5,898 of 6,490, animals 11,368
+  of 11,965, booth card 5,940 of 5,959; at home up to 84,300 triangles of 85,000 and 130 calls of 140 with the whale up; from above, 97,635 of 98,000 and 165 of 175.
 - A page from before a release does without the helm until a refresh. Accepted on 2026-12-23: a self-updating page isn't worth it.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.
@@ -80,7 +81,7 @@ only what applies everywhere goes below.
   time (`top-bar`, `transitions`), after 10 minutes. Never in CI or in 200 repeats. No crash or driver reset in Windows' log,
   but it had warned of too little memory that day (a game had 12 GB), so that may be it, but it isn't proven.
 - Ubuntu's package mirror can be so slow that a browser install uses up a CI job (main's run for PR #327, two WebKit jobs): no fix yet.
-  CI's `e2e (webkit)` job takes 11 to 16 minutes of its 20 (2026-12-24).
+  CI's `e2e (webkit)` job takes 15 to 17 minutes of its 20 (2026-12-26). Phones and tablets are two jobs since PR #363.
 - A visit that leaves `/` before the terminal island hydrates isn't counted as a page view (#231, accepted).
 - Dependabot has 6 open alerts, for Stage 9: cross-spawn (one critical, two high, dev only; Renovate's PR #138 may fix it), css-what (three medium).
 - On phones the ship's `you` label lies over its white bow, so parts of it have almost no contrast (seen 2026-12-22, older).
@@ -89,5 +90,6 @@ only what applies everywhere goes below.
 - Badges (#228): two open tabs keep the last tab's write (each reads storage once); a streamed `logs -f`
   shows the unlock line before its lines finish. Both accepted for now.
 - Concept gap (#244): `delete pod`'s final lines print without the `$ kubectl delete pod` line above them.
+- `Take the helm` once showed square corners. Fixed in PR #363, though I only saw it when forcing it: reopen it if it comes back.
 - PR previews serve only the root `404.html`. Scorecard: 8 expected findings. Once, a `?run=describe node` link
   on a preview didn't open the view (typing worked); not investigated.

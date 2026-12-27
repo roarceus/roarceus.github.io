@@ -11,6 +11,7 @@ import { startSceneKeys } from '@/components/cluster/scene-keys';
 import { startScene3d, startScene3dWithHook } from '@/components/cluster/scene3d/load';
 import { startHealthPill } from '@/components/layout/health-pill';
 import { Icon } from '@/components/ui/Icon';
+import { letGo } from '@/components/ui/let-go';
 import { button, focusRing, plateButton } from '@/components/ui/recipes';
 import { useDesk, useHydrated } from '@/components/ui/useDesk';
 import { useKeepFocus } from '@/components/ui/useKeepFocus';
@@ -19,7 +20,7 @@ import type { CommandChip } from '@/config/chips';
 import { isEnabled } from '@/config/features';
 import type { CommandContext, CommandResult } from '@/lib/commands/types';
 import { echoOf } from '@/lib/parser/parse';
-import { $breakable, $controlsHidden, $exploreOpen } from '@/lib/state/controls';
+import { $controlsHidden, $exploreOpen } from '@/lib/state/controls';
 import { resetGame } from '@/lib/state/game';
 import { startIntro } from '@/lib/state/intro';
 import { takeResume } from '@/lib/state/reload';
@@ -28,11 +29,11 @@ import { $steering } from '@/lib/state/scene';
 import { $snapshot, loadSnapshot } from '@/lib/state/snapshot-loader';
 import { $terminal, $terminalOpen, pageRows } from '@/lib/state/terminal';
 
-import { ChipLink } from './ChipLink';
 import { ExploreBar } from './ExploreBar';
 import { startGameHook } from './game-hook';
 import { HideButtons } from './HideButtons';
 import { LiveRegion } from './LiveRegion';
+import { $suggestions, loadSuggestions } from './load-suggestions';
 import { ResultView } from './ResultView';
 import { TerminalInput } from './TerminalInput';
 
@@ -130,7 +131,7 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
   const hidden = useStore($controlsHidden) && desk;
   const steering = useStore($steering);
   const exploring = useStore($exploreOpen);
-  const breakable = useStore($breakable);
+  const suggestions = useStore($suggestions);
   const keepFocus = useKeepFocus(sectionRef, 'input');
   const last = entries.at(-1);
   const pager = usePager(outputRef, contentRef, desk && open, lastId);
@@ -140,6 +141,10 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
   useEffect(() => {
     if ($snapshot.get().status === 'idle') void loadSnapshot(snapshotHref);
   }, [snapshotHref]);
+
+  useEffect(() => {
+    if (desk && open) void loadSuggestions();
+  }, [desk, open]);
 
   // Retry had focus and the row is gone: the prompt on the desk, the first button (where Retry was) on phones.
   useEffect(() => {
@@ -286,84 +291,84 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
             {...keepFocus}
             className="pointer-events-auto flex w-0 max-w-[calc(100vw-3rem)] min-w-[min(35rem,48vw)] flex-col gap-1.5 rounded-[0.625rem] border border-border-strong bg-(--card) px-3.25 py-2.5 has-[[data-latest]_table]:w-max"
           >
-            {/* The concept's 124px box: the latest result, its echo first, and a last line for
+            {/* While the list shows, what it covers is hidden, not only out of sight. */}
+            <div className="relative flex flex-col gap-1.5 not-print:has-[[role=listbox]]:[&_:is([data-frame],[data-next])]:invisible">
+              {/* The concept's 124px box: the latest result, its echo first, and a last line for
             `-- more (i/n) -- Space for next page`. It keeps that height whatever it holds. */}
-            {/* A tap or click on a paged output shows the next page, so touch screens at desk sizes (an iPad
+              {/* A tap or click on a paged output shows the next page, so touch screens at desk sizes (an iPad
           in landscape) page it without a keyboard; links in it and a text selection keep theirs. The
           keyboard has Space and the paging button. */}
-            {/* eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions */}
-            <div
-              ref={frameRef}
-              onClick={(event) => {
-                if (!desk || pager.pages < 2) return;
-                if (event.target instanceof Element && event.target.closest(SPACE_KEEPERS)) return;
-                if (window.getSelection()?.isCollapsed === false) return;
-                pager.advance();
-              }}
-              data-cursor={desk && pager.pages > 1 ? 'ahead' : undefined}
-              className="desk:flex desk:h-31 desk:flex-col"
-            >
-              {/* Paging keys on the focusable log, the way the arrow keys scroll a scroll box. */}
-              {/* eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions */}
+              {/* eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions */}
               <div
-                id={outputId}
-                ref={outputRef}
-                role="log"
-                aria-live="off"
-                aria-label="Terminal output"
-                // Results added from here on fade in (global.css); the server-rendered one stays still (#208).
-                data-motion={hydrated || undefined}
-                // Takes keyboard focus so Page Up and Down page it (WCAG 2.1.1). Space is the document's: it
-                // pages from anywhere but a control.
-                // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex
-                tabIndex={0}
-                onKeyDown={(event) => {
-                  if (event.key !== ' ') pager.onKeyDown(event);
+                ref={frameRef}
+                data-frame
+                onClick={(event) => {
+                  if (!desk || pager.pages < 2) return;
+                  if (event.target instanceof Element && event.target.closest(SPACE_KEEPERS)) return;
+                  if (window.getSelection()?.isCollapsed === false) return;
+                  pager.advance();
                 }}
-                className="terminal-output relative flex flex-col overflow-hidden rounded-md leading-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-soft desk:h-25 desk:shrink-0"
+                data-cursor={desk && pager.pages > 1 ? 'ahead' : undefined}
+                className="desk:flex desk:h-31 desk:flex-col"
               >
-                <div ref={contentRef} className="flex flex-col">
-                  {entries.map((entry) => (
-                    <div
-                      key={entry.id}
-                      data-latest={entry === last || undefined}
-                      className={`flex flex-col ${entry === last ? '' : 'desk:hidden'}`}
-                    >
-                      {/* A game sequence's final lines are a new entry with no echo (design §3). */}
-                      {entry.source !== 'game' && (
-                        <p className="font-mono text-sm whitespace-pre text-text-muted">{`$ ${echoOf(entry.input)}`}</p>
-                      )}
-                      <ResultView result={entry.result} base={base} />
-                    </div>
-                  ))}
-                </div>
-              </div>
-              {desk && pager.pages > 1 && (
-                // A button, so keyboard and touch reach the next page too; drawn as the concept's text line. Its
-                // tap target is the whole output box above it (the click handler on the frame).
-                <button
-                  type="button"
-                  data-cursor="ahead"
-                  onClick={pager.advance}
-                  className={`terminal-output hidden self-start font-mono text-sm leading-5 whitespace-pre text-accent-soft desk:block ${focusRing}`}
+                {/* Paging keys on the focusable log, the way the arrow keys scroll a scroll box. */}
+                {/* eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions */}
+                <div
+                  id={outputId}
+                  ref={outputRef}
+                  role="log"
+                  aria-live="off"
+                  aria-label="Terminal output"
+                  // Results added from here on fade in (global.css); the server-rendered one stays still (#208).
+                  data-motion={hydrated || undefined}
+                  // Takes keyboard focus so Page Up and Down page it (WCAG 2.1.1). Space is the document's: it
+                  // pages from anywhere but a control.
+                  // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex
+                  tabIndex={0}
+                  // Space right after a click drew a ring around it. It pages from the page itself just as well.
+                  onClick={letGo}
+                  onKeyDown={(event) => {
+                    if (event.key !== ' ') pager.onKeyDown(event);
+                  }}
+                  className="terminal-output relative flex flex-col overflow-hidden rounded-md leading-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-soft desk:h-25 desk:shrink-0"
                 >
-                  {`-- more (${String(pager.page + 1)}/${String(pager.pages)}) -- Space for next page`}
-                </button>
-              )}
+                  <div ref={contentRef} className="flex flex-col">
+                    {entries.map((entry) => (
+                      <div
+                        key={entry.id}
+                        data-latest={entry === last || undefined}
+                        className={`flex flex-col ${entry === last ? '' : 'desk:hidden'}`}
+                      >
+                        {/* A game sequence's final lines are a new entry with no echo (design §3). */}
+                        {entry.source !== 'game' && (
+                          <p className="font-mono text-sm whitespace-pre text-text-muted">{`$ ${echoOf(entry.input)}`}</p>
+                        )}
+                        <ResultView result={entry.result} base={base} />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                {desk && pager.pages > 1 && (
+                  // A button, so keyboard and touch reach the next page too; drawn as the concept's text line. Its
+                  // tap target is the whole output box above it (the click handler on the frame).
+                  <button
+                    type="button"
+                    data-cursor="ahead"
+                    onClick={(event) => {
+                      letGo(event);
+                      pager.advance();
+                    }}
+                    className={`terminal-output hidden self-start font-mono text-sm leading-5 whitespace-pre text-accent-soft desk:block ${focusRing}`}
+                  >
+                    {`-- more (${String(pager.page + 1)}/${String(pager.pages)}) -- Space for next page`}
+                  </button>
+                )}
+              </div>
+              {/* `Next`, with room kept for it until its chunk is here, and the list over it and the output. */}
+              <div className="min-h-7.5 print:hidden pointer-coarse:min-h-11">
+                {suggestions && <suggestions.Suggestions base={base} chips={chips} root={sectionRef} />}
+              </div>
             </div>
-            <p className="flex flex-wrap items-center gap-2 font-sans text-[0.8125rem] text-text-muted print:hidden">
-              Or try
-              {chips
-                .filter(({ group }) => group === 'pod' || (group === 'break' && breakable))
-                .map((chip) => (
-                  <ChipLink
-                    key={chip.command}
-                    chip={chip}
-                    base={base}
-                    className={`inline-flex min-h-7.5 items-center rounded-md border border-border-strong px-2.5 font-medium text-text transition-colors duration-ui hover:border-accent-soft hover:text-accent pointer-coarse:min-h-11 ${focusRing}`}
-                  />
-                ))}
-            </p>
           </div>
           {/* The prompt: `$`, the input, and the arrow that opens and closes the terminal over it. At rest it's as wide as
             the words in it, and open as wide as its share, since commands are longer. */}
@@ -374,7 +379,7 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
           >
             {hydrated && (
               <>
-                <TerminalInput build={build} base={base} />
+                <TerminalInput />
                 <button
                   type="button"
                   aria-expanded={open}

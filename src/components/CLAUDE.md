@@ -18,3 +18,7 @@
   `<label>`: `aria-hidden` doesn't take it out of the label's text, which `getByLabel` matches.
 - **Pager:** a view opened from the terminal is a store update, so passive effects run after paint;
   anything that sets what the first paint shows (`usePager`'s measure) is a layout effect (#196).
+- **Suggestions (#361):** the prompt keeps the focus, and hands each key to the chunk's `onKey` first. What both share is in
+  `terminal/line.ts`, apart from the loader, so they don't import each other. The list lies over the output and `Next`, which are
+  `invisible` under it, so `getByRole` finds no output while the prompt has something to suggest. `Next` renders on its own, so it
+  has its own `useKeepFocus`. Without the chunk (offline) the prompt still runs commands, and Tab moves on.

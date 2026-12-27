@@ -1362,24 +1362,76 @@ prompt is empty, and a list of matches while you type, both inside the terminal'
 | Empty           | The result, and `Next` with up to three buttons that fit it, in the place of `Or try` |
 | A command       | Up to five matches, one per row, with a plain name beside each                        |
 | A name in it    | Matches in columns, featured projects first: for `k scale`, only what can scale       |
-| Too many to fit | As many as fit, and `9 of 12, keep typing to narrow it down` on the last line         |
+| Too many to fit | As many as fit, and `1 to 5 of 16` with `Back` and `More` on the last line            |
+| A wrong word    | `Nothing matches "z". After k get you can use:`, and what could be in its place       |
 
 - **One word at a time:** picking a word fills it in and suggests the next. It never runs a half-finished command.
 - **Matching:** anywhere in a name or in the plain name. `oct` finds `deploy/oct-data-api`, and `skills` finds `kubectl top skills`.
 - **Keys:** nothing is picked until an arrow is pressed, so Enter runs what was typed. Esc closes the list. Up and Down go through the
-  history while the prompt is empty. Tab completes as it does now.
-- **The box** keeps its size and doesn't scroll, and the harbor doesn't move.
+  history while the prompt is empty, and a line brought back from it opens no list until it's edited. Tab completes as it does now,
+  but the second Tab's popup goes: the list shows the same matches, and the popup would cover it.
+- **The box** keeps its size and doesn't scroll, and the harbor doesn't move. The list covers the output and the `Next` row, 160px in all:
+  five rows of 27px and a line of 24px for `Back` and `More`. On touch screens each is 44px, so two rows fit beside it.
+- **Names** go in two columns, or three on wide screens. Projects keep their `order`, which puts the three featured ones first.
 
-**How:** `completions` in `lib/commands/run.ts` already knows the names each command takes. New: matching inside a name, the order,
-and the next steps, all pure and in `lib/commands/`. Startup has almost nothing left, so the list is its own chunk, loaded when the prompt
-is first used. If it still needs a bigger budget, stop and ask.
+| After                                 | `Next`                                                                     |
+| ------------------------------------- | -------------------------------------------------------------------------- |
+| Start, About, and anything not listed | Projects, Step inside a pod, Break something                               |
+| Projects                              | The first project, Step inside a pod, Break something                      |
+| One project                           | Step inside it, Run 3 copies, Delete it                                    |
+| Experience or one island              | One of its projects, Projects, Skills                                      |
+| Skills or one skill                   | Projects with the top skill (or the first match), Projects, Certifications |
+| Certifications, Achievements, Updates | The other two, and Projects                                                |
+| Inside a pod                          | The next two things in the room, Break something, Leave                    |
+| Something is broken                   | Self-heal, Look at the (or a) broken pod, Break something                  |
+| A broken pod, with others broken      | Self-heal, Fix it, Look at another broken pod                              |
+| The only broken pod                   | Self-heal, Fix it, Break something                                         |
 
-- [ ] **Step 1: failing unit tests, then the code,** for the matches (a prefix first, then inside a name, featured first), the plain
+A step that can't work is left out (`Run 3 copies` on a cordoned island), and none repeats the last command.
+
+**How** (approved on 2026-12-26):
+
+- `lib/commands/complete.ts`: `completions`, out of `run.ts` and so out of startup, which makes room for the rest.
+- `lib/commands/suggest.ts`: the whole commands with their plain names, the matching, and the order. `lib/commands/next-steps.ts`: the next steps.
+- `components/terminal/Suggestions.tsx`: the list and the `Next` row, a lazy chunk with those three, loaded when the prompt gets the focus or
+  the terminal opens. Its own budget: `suggestBytes`. If startup or the island still needs more, stop and ask.
+- The prompt is a `combobox` for screen readers, so tests that looked for a `textbox` look for that.
+
+- [x] **Step 1: failing unit tests, then the code,** for the matches (a prefix first, then inside a name, featured first), the plain
       names, and the next steps for each kind of result.
-- [ ] **Step 2: failing component tests, then the list,** with its keys, its count, and what a screen reader hears.
-- [ ] **Step 3: `Next`** in the place of `Or try`.
-- [ ] **Step 4: e2e** at 900, 1280, and 1920: scale a deployment by keyboard, by mouse, and by touch, with axe on the open list.
-- [ ] **Step 5: budgets, SPEC "Terminal behavior", and the pictures.**
+- [x] **Step 2: failing component tests, then the list,** with its keys, its count, and what a screen reader hears.
+- [x] **Step 3: `Next`** in the place of `Or try`.
+- [x] **Step 4: e2e** at 900, 1280, and 1920: scale a deployment by keyboard, by mouse, and by touch, with axe on the open list.
+- [x] **Step 5: budgets, SPEC "Terminal behavior", and the pictures.**
+
+**Built, and what came out differently:**
+
+- **No budget was raised.** Completion left startup for the new chunk, so startup ends about 220 bytes smaller than before. The buttons'
+  labels come in as a prop: imported in the chunk, they had joined the config that every page loads.
+- **`Next` keeps all three buttons** down to 900px, where the word `Next` is only for screen readers and a long project name is cut short.
+- **Names** fit in three columns only when they are short, since the box stays 560px wide.
+- **A command that needs a name** (`k scale`) lists the names before the space is typed.
+- **More and Back** (asked for on 2026-12-26, after trying the preview): the last line said `keep typing to narrow it down`, which only helps
+  someone who knows what is there. A mouse or a finger couldn't get past the first page, and a wrong word closed the list. The
+  buttons are 44px tall on touch screens, so a page there has two rows. A scrolling list was turned down: nothing scrolls inside a card.
+- **The review** found 11 things, all fixed with a test each. The worst: a pod that changed while something was picked dropped the pick,
+  so Enter ran half a line.
+- **Two bugs found on the preview,** fixed here. Space after a click on the output drew a ring around it. And the huts hung over
+  the edge of their islands (#365): they were sunk 0.7 into the ground. They now stand on the grass, clear of the path and the outline,
+  a little further from the pier where the path is. The pier lamps' cache never got a hit, so it went, which paid for the change.
+- **Inside a pod** (asked for on 2026-12-26): `Projects` had filled the empty place in `Next`, and picking a project then showed its card
+  over another pod's room. The mismatch was older: v0.8.2 has it too (#366). Now `Next` goes round the room two things at a time, with
+  `Break something` and `Leave` after them, and opening something else in the harbor steps outside to it.
+- **Several broken pods** (asked for on 2026-12-27): the button always led to the first broken pod in the list, so from another broken one it
+  went to askTRACE, and then vanished. It goes round them now, and `Fix it` heals the one that's open. In the harbor's order, since which
+  broke first doesn't matter to a visitor.
+- **Esc** (asked for on 2026-12-27): it went home but left the last pod's result and buttons in the terminal. It brings back `cluster-info` now,
+  which runs nothing and stays out of the history.
+- **The turn of the light (#362)** stuck at its first island once on CI's WebKit: the loop draws a frame that takes over 500 ms by itself and
+  says the tab was hidden, and the turn counted no time for hidden frames. Such a frame counts for up to a second now.
+- **Later, in its own issue (#367):** a plunger in the harbor that breaks something, and `Break something` beside `Leave` on phones. Pictures first.
+- `Step inside a pod` and `Break something` aren't always in the terminal now: after one project, for example, `Next` is about that
+  project. Both come back after `help` or About, and stepping inside is in each project's details too.
 
 ### Task 12a: The booth in the phone's view of personal (#354)
 

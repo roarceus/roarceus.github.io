@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { completions } from './complete';
 import { ctx } from './fixtures';
-import { completions } from './run';
 import { exec } from './test-utils';
 
 describe('apply', () => {

@@ -107,6 +107,11 @@ const measured = {
       ].filter((url) => ![...atStartup, ...scene].includes(url)),
     ),
   ]),
+  // The terminal's suggestions (#361), which it loads when it opens.
+  suggestBytes: sum(
+    dashboard,
+    lazyGraph(atStartup, /\/Suggestions\./, reader(dashboard)).filter((url) => !atStartup.includes(url)),
+  ),
   // The game commands (Stage 6), which the first game verb loads.
   gameBytes: sum(dashboard, lazyGraph(atStartup, /\/game\./, reader(dashboard))),
   pages: Object.fromEntries(['index.html', 'plain/index.html'].map((page) => [page, startup(prod, page)])),
@@ -134,6 +139,7 @@ const rows = [
   ['Bottle chunk (lazy)', measured.bottleBytes, budgets.bottleBytes],
   ['Sound chunk (lazy)', measured.soundBytes, budgets.soundBytes],
   ['Arrival card and turn chunks (lazy)', measured.introBytes, budgets.introBytes],
+  ['Suggestions chunk (lazy)', measured.suggestBytes, budgets.suggestBytes],
   ['Game chunk (lazy)', measured.gameBytes, budgets.gameBytes],
   ...Object.entries(measured.pages).map(([page, bytes]) => [
     `Production ${page}`,

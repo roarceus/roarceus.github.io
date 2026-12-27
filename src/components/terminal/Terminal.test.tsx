@@ -13,6 +13,8 @@ import { $snapshot } from '@/lib/state/snapshot-loader';
 import { $terminal, $terminalOpen } from '@/lib/state/terminal';
 import { DESK_QUERY } from '@/lib/utils/screen';
 
+import { $line } from './line';
+import { loadSuggestions } from './load-suggestions';
 import { Terminal } from './Terminal';
 import { actAsync } from './test-utils';
 
@@ -27,7 +29,7 @@ const INITIAL: CommandResult = {
   rows: [{ name: { text: 'mastercontrol', run: 'kubectl describe node mastercontrol' } }],
 };
 
-beforeEach(() => {
+beforeEach(async () => {
   // Runs write ?run= into the URL (deep links); every test starts from a clean one.
   history.replaceState(null, '', BASE);
   $terminal.set({ entries: [], history: [], announcement: '' });
@@ -44,6 +46,9 @@ beforeEach(() => {
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   }));
+  $line.set({ text: '', quiet: false });
+  // `Next` and Tab come with it.
+  await loadSuggestions();
 });
 
 afterEach(() => {
@@ -68,7 +73,7 @@ function setup() {
       ]}
     />,
   );
-  return screen.getByRole<HTMLInputElement>('textbox', { name: 'Command' });
+  return screen.getByRole<HTMLInputElement>('combobox', { name: 'Command' });
 }
 
 const entries = () => $terminal.get().entries;
@@ -177,9 +182,9 @@ describe('Terminal', () => {
     });
 
     it('offers what a visitor may try, on its last line (#359)', async () => {
-      setup();
+      const input = setup();
       expect(screen.queryByRole('link', { name: 'Break something' })).toBeNull();
-      fireEvent.click(toggle('Show terminal'));
+      await type(input, 'help');
       expect(screen.getByRole('link', { name: 'Step inside a pod' })).toBeTruthy();
       screen.getByRole('link', { name: 'Break something' }).focus();
       await actAsync(() => {
@@ -190,7 +195,7 @@ describe('Terminal', () => {
       });
       // Nothing is left to break: the focus goes to the prompt.
       expect(screen.queryByRole('link', { name: 'Break something' })).toBeNull();
-      expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Command' }));
+      expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Command' }));
     });
 
     it('opens for a typed command', async () => {
@@ -235,25 +240,12 @@ describe('Terminal', () => {
     expect(input.value).toBe('');
   });
 
-  it('completes one match on Tab and lists several on the second Tab', async () => {
+  it('completes one match on Tab, and waits on several', async () => {
     const input = setup();
     await type(input, 'kubectl get no', 'Tab');
     expect(input.value).toBe('kubectl get nodes ');
     await type(input, 'kubectl get p', 'Tab');
     expect(input.value).toBe('kubectl get p');
-    expect(screen.queryByText('pods projects')).toBeNull();
-    await actAsync(() => {
-      fireEvent.keyDown(input, { key: 'Tab' });
-    });
-    expect(screen.getByText('pods projects')).toBeTruthy();
-    // Esc closes the list and goes no further (the scene's own Esc would go home).
-    let passed = true;
-    await actAsync(() => {
-      passed = fireEvent.keyDown(input, { key: 'Escape' });
-    });
-    expect(passed).toBe(false);
-    expect(screen.queryByText('pods projects')).toBeNull();
-    expect(fireEvent.keyDown(input, { key: 'Escape' })).toBe(true);
   });
 
   it("completes a game replica's name", async () => {
@@ -460,7 +452,7 @@ describe('Terminal', () => {
     for (const name of ['Collapse', 'Expand', 'Previous page', 'Next page']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
-    expect(screen.getByRole('textbox', { name: 'Command' }).getAttribute('placeholder')).toBe(
+    expect(screen.getByRole('combobox', { name: 'Command' }).getAttribute('placeholder')).toBe(
       'kubectl get pods',
     );
   });

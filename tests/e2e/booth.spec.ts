@@ -72,7 +72,7 @@ async function visit(page: Page, viewport: { width: number; height: number } = D
 }
 
 const type = async (page: Page, command: string) => {
-  const input = page.getByRole('textbox', { name: 'Command' });
+  const input = page.getByRole('combobox', { name: 'Command' });
   await input.fill(command);
   await input.press('Enter');
 };
@@ -183,7 +183,7 @@ test.describe('my booth @dashboard', () => {
         await route.fulfill({ response });
       });
       await load(page, DESK, `./?run=${encodeURIComponent(COMMAND)}`);
-      const input = page.getByRole('textbox', { name: 'Command' });
+      const input = page.getByRole('combobox', { name: 'Command' });
       await input.fill('kubectl get');
       go(undefined);
       await booth(page, 'there');

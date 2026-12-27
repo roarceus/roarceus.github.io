@@ -12,6 +12,8 @@
   comes with the island. Read phases from `data-phase`, the pill's `data-health`, and the terminal.
 - **Never press one of the harbor's buttons by name alone (#359):** most aren't on the page until something calls for them.
   `await chip(page, 'Break something')` shows the button first, wherever it is at this size, and `explore(page)` opens the sections.
+  In the terminal, `Next` depends on the last result (#361), so `chip` runs `help` first when the button isn't in it.
+- `[data-fold]` is on the details card too: the terminal's box is `[data-group][data-fold]`.
 - The desk's cards start folded (#304): `unfold(page, 'details', 'terminal')`, which opens the about view. A typed command opens the terminal
   and any view's details; a chip or a click opens the details only. `getByRole` skips what's folded, so read a
   folded log with a CSS locator (`echo` in `scene3d.spec.ts`). Camera distances depend on the open cards.
@@ -150,7 +152,7 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
 - CI's first 3D page once took 8 s, when two WebKit tests opened it together; alone it takes 1.2 to 2.1 s. Shader
   compiling may be why, which is a guess. So the dashboard job draws the scene once before its first test
   (`WARM_UP`, `tests/support/warm-up.ts`, #307).
-- The Chromium dashboard specs run in five CI jobs and WebKit's in four (#322, #329, #341); `tests/static/ci-e2e.test.ts` checks that none is left out. `--shard` cuts by number of tests, not time:
+- The Chromium dashboard specs run in five CI jobs, WebKit's in five, and Firefox's in two (#322, #329, #341, #361); `tests/static/ci-e2e.test.ts` checks that none is left out. `--shard` cuts by number of tests, not time:
   after adding 3D tests, compare the jobs' times, and move files between parts before one nears its 15 minutes (#339).
 - CI's WebKit draws 3D in software: don't step fake time far at once (each fake frame is a real draw), and click
   "nothing" at a spot clear of every object right then (`emptySpot`), since the scene moves under a fixed spot.
