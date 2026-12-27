@@ -2,7 +2,7 @@ import { Box3, Color, Mesh, Points, Sprite, Vector3, type Object3D } from 'three
 import { describe, expect, it } from 'vitest';
 
 import type { SceneLayout } from '@/lib/scene/layout';
-import { BARGE, ISLAND, LIGHT, POD, REACH } from '@/lib/scene/places';
+import { BARGE, HUT, ISLAND, LIGHT, POD, REACH } from '@/lib/scene/places';
 
 import { islandKit } from './islands';
 import { TOKENS, type Palette } from './palette';
@@ -19,7 +19,7 @@ const node = (more: Partial<SceneLayout['nodes'][number]> = {}): SceneLayout['no
   radius: R,
   cordoned: false,
   // Beside the pier, as the layout puts it.
-  kubelet: [29.94, LIGHT, 13.42],
+  kubelet: [28.55, HUT.light, 13.89],
   slots: [
     [20, 3.36, 10],
     [24.6, 3.36, 10],
@@ -36,7 +36,15 @@ const node = (more: Partial<SceneLayout['nodes'][number]> = {}): SceneLayout['no
   ],
   ...more,
 });
-const past = () => node({ cordoned: true, pier: undefined, crane: undefined, front: 0, trees: [] });
+const past = () =>
+  node({
+    kubelet: [28.55, LIGHT, 13.89],
+    cordoned: true,
+    pier: undefined,
+    crane: undefined,
+    front: 0,
+    trees: [],
+  });
 
 function build(which = node(), shadows = true) {
   const owned = new Set<{ dispose: () => void }>();
@@ -111,15 +119,15 @@ describe('islandKit', () => {
       return box.getCenter(new Vector3());
     };
     const hut = under(node(), palette.hutRoof);
-    expect([hut.x, hut.z]).toEqual([expect.closeTo(9.94, 1), expect.closeTo(3.42, 1)]);
+    expect([hut.x, hut.z]).toEqual([expect.closeTo(8.55, 1), expect.closeTo(3.89, 1)]);
     const post = under(past(), palette.pastMark);
     expect(post.y).toBeGreaterThan(2);
     const light = (group: Object3D) =>
       sprites(group)[0]
         ?.position.toArray()
         .map((n) => Number(n.toFixed(2)));
-    expect(light(build().group)).toEqual([9.94, LIGHT, 3.42]);
-    expect(light(build(past()).group)).toEqual([9.94, LIGHT, 3.42]);
+    expect(light(build().group)).toEqual([8.55, HUT.light, 3.89]);
+    expect(light(build(past()).group)).toEqual([8.55, LIGHT, 3.89]);
   });
 
   it('marks a place on the ground for every pod that stands there', () => {

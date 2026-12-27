@@ -12,6 +12,8 @@
   quay, and the building clear, `grounds.test.ts` checks; a building itself isn't mirrored), and `groups.ts` are a lazy chunk that loads after the bay, with its own list of tokens and
   the bay's kit (`bay-kit.ts`). A landmark is a child of its island, so it picks as it. Its one moving thing casts no
   shadow, and only `drift` steps it. The lighthouse's railing is `decor` with no raycast, or it changes the tower's pick square.
+- **Huts (#365):** `HUT` (`places.ts`) has a place for each side of the quay. `landmarks.test.ts` measures the ground under the walls
+  with every landmark, since an island without one has no path to stand on.
 - **Booth (#344):** `lib/scene/booth-place.ts` alone says where the deck is (the helm's water and the tests read it), `lib/state/booth.ts`
   is the one place that ends a visit: whatever moves the camera on changes the selection or opens a card, and `run.ts` ends it for any
   other command. Never end it from a new spot in the scene: call `leaveBooth()`. `booth.ts` fades by how far the camera is zoomed out (`FAR`),

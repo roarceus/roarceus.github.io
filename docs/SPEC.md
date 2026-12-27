@@ -383,7 +383,7 @@ view in the panel, and a real command.
   cards with the first visit, and it fades out from far away. Everything on it can be reached without it. Not on the flat map.
 - **Names (#343):** certificates always show theirs. A part of the control plane shows its name only while it is
   pointed at, focused, or selected, or its island is selected.
-- **Kubelets** = the hut beside each island's pier. Its light blinks when the kubelet reports to the apiserver; a
+- **Kubelets** = the hut on the grass beside each island's pier, clear of the path (#365). Its light blinks when the kubelet reports to the apiserver; a
   cordoned island only has a dim light on a post.
 - **`kubectl`** = the visitor's orange ship (#310), a small feeder ship with its name on the stern, a bridge, two
   containers, and lights: red to port, green to starboard, white on the mast (#331). It's named `you` while nothing is selected and no skill filter is on. It

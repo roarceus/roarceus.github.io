@@ -1414,6 +1414,9 @@ A step that can't work is left out (`Run 3 copies` on a cordoned island), and no
   buttons are 44px tall on touch screens, so a page there has two rows. A scrolling list was turned down: nothing scrolls inside a card.
 - **The review** found 11 things, all fixed with a test each. The worst: a pod that changed while something was picked dropped the pick,
   so Enter ran half a line.
+- **Two bugs found on the preview,** fixed here. Space after a click on the output drew a ring around it. And the huts hung over
+  the edge of their islands (#365): they were sunk 0.7 into the ground. They now stand on the grass, clear of the path and the outline,
+  a little further from the pier where the path is. The pier lamps' cache never got a hit, so it went, which paid for the change.
 - `Step inside a pod` and `Break something` aren't always in the terminal now: after one project, for example, `Next` is about that
   project. Both come back after `help` or About, and stepping inside is in each project's details too.
 

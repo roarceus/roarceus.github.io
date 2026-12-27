@@ -293,8 +293,8 @@ describe('sceneLayout', () => {
     const { nodes, controlPlane } = sceneLayout(snapshot());
     for (const { position, radius, kubelet, pier, cordoned } of nodes) {
       const [x, z] = [kubelet[0] - position[0], kubelet[2] - position[2]];
-      expect(kubelet[1]).toBe(4.2);
       if (cordoned || !pier) {
+        expect(kubelet[1]).toBe(4.2);
         expect(Math.hypot(x, z)).toBeCloseTo(radius - 1.8, 1);
         expect(dist([kubelet[0], 0, kubelet[2]], controlPlane.position)).toBeLessThan(
           dist(position, controlPlane.position),
@@ -302,8 +302,16 @@ describe('sceneLayout', () => {
         continue;
       }
       const { angle } = pier;
-      expect(x * Math.sin(angle) + z * Math.cos(angle)).toBeCloseTo(radius * 1.06, 1);
-      expect(x * Math.cos(angle) - z * Math.sin(angle)).toBeCloseTo(3, 1);
+      expect(kubelet[1]).toBe(4.9);
+      const [out, aside] = [
+        x * Math.sin(angle) + z * Math.cos(angle),
+        x * Math.cos(angle) - z * Math.sin(angle),
+      ];
+      // On the island, on the right of its pier, with room to walk between them.
+      expect(out / radius).toBeGreaterThan(0.85);
+      expect(out / radius).toBeLessThan(1);
+      expect(aside - 1).toBeGreaterThan(1.05);
+      expect(aside).toBeLessThan(7);
     }
   });
 
