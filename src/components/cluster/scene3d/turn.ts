@@ -25,10 +25,10 @@ const WORDS_MS = 160;
 const DARKER = { near: 0.42, back: 0.75 };
 
 /**
- * What a hidden tab counts for at most, in seconds. Not nothing: the loop also says hidden for each frame that takes over
- * half a second, and on a computer that slow the turn stayed at its first island.
+ * What one frame counts for at most, in seconds: less than an island's time, so neither a very slow computer nor a tab
+ * that was hidden skips one (#368). More than nothing, or the turn would never end there.
  */
-const HIDDEN_S = 1;
+const FRAME_S = 1;
 
 const KEYS_KEPT = ['Tab', 'Shift', 'Control', 'Alt', 'Meta'];
 
@@ -54,7 +54,7 @@ interface TurnDeps {
 
 export interface LightTurn {
   /** Puts the camera where it is at this time, for one frame; what it returns puts it back. */
-  frame: (now: number, wasHidden: boolean) => () => void;
+  frame: (now: number) => () => void;
   /** Ends it now, with no way back: the scene goes. */
   dispose: () => void;
 }
@@ -185,10 +185,9 @@ export function startTurn(deps: TurnDeps): LightTurn {
   const was = camera.clone();
   return {
     dispose,
-    frame: (now, wasHidden) => {
+    frame: (now) => {
       if (page.dataset.turn === undefined) return () => undefined;
-      const since = (now - (last ?? now)) / 1000;
-      time += wasHidden ? Math.min(since, HIDDEN_S) : since;
+      time += Math.min((now - (last ?? now)) / 1000, FRAME_S);
       last = now;
       const pose = plan.at(time);
       const gone = stopped === undefined ? 0 : still ? 1 : soft((now - stopped) / BACK_MS);

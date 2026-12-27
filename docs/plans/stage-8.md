@@ -1439,7 +1439,7 @@ Decided on 2026-12-25, after Task 11: on upright phones the view of `personal` m
 has the scope and the criteria. The new view gets shown to me before it's built. It goes before Task 13, so that the audits cover the new view.
 One PR on `feat/stage-8-booth-phone-view`, which also fixes the turn of the light skipping an island (#368).
 
-- [ ] **Step 1: #368,** failing test first: a frame of the turn counts for at most a second, hidden or not.
+- [x] **Step 1: #368,** failing test first: a frame of the turn counts for at most a second, hidden or not.
 - [ ] **Step 2: pictures** of the new view beside today's at 390x844, 375x812, and 320x568, and my OK.
 - [ ] **Step 3: failing unit tests, then the view,** for `personal` on upright phones only.
 - [ ] **Step 4: e2e** in `booth.spec.ts`: the booth's spot on screen at the phone sizes, and a tap on it that opens it.

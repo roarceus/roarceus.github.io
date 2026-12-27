@@ -748,7 +748,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         renderer.shadowMap.needsUpdate = shadowsDue || casting || castersMoving;
         shadowsDue = false;
         castersMoving = casting;
-        const back = turn?.frame(now, hidden);
+        const back = turn?.frame(now);
         renderer.render(objects.scene, camera);
         back?.();
         frames++;

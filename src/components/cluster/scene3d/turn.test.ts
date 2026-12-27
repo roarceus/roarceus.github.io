@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { sceneLayout } from '@/lib/scene/layout';
 import { SNAPSHOT } from '@/lib/scene/test-harbor';
+import { planTurn, STILL_S } from '@/lib/scene/turn';
 import { $panelOpen, closePanel } from '@/lib/state/panel';
 import { $intro } from '@/lib/state/scene';
 
@@ -57,7 +58,7 @@ function start(still = false) {
     for (let t = 0; t < seconds; t += frame) {
       now += frame * 1000;
       vi.advanceTimersByTime(frame * 1000);
-      const back = turn.frame(now, false);
+      const back = turn.frame(now);
       camera.updateMatrixWorld();
       looks.push({
         at: camera.position.clone(),
@@ -204,25 +205,26 @@ describe('the turn of the light (#362)', () => {
   it('does not count the time the tab was hidden', () => {
     const { turn, camera, play } = begin();
     play(1);
-    turn.frame(60_000, true)();
+    turn.frame(60_000)();
     expect(page.dataset.turn).toBe('on');
     expect(camera.zoom).toBe(1);
   });
 
-  // The loop draws a frame that takes over half a second by itself, and says the tab was hidden (loop.ts).
-  it.each([0.6, 1.5])('goes on, and ends, where every frame takes %s s', (frame) => {
+  // CI's slowest runner took up to 7 s for a frame, and an island has 2.5 s (#368).
+  it.each([0.6, 1.5, 3, 7])('names every island in order, and ends, where a frame takes %s s', (frame) => {
     const { turn, done } = begin(true);
-    const said = new Set<string | null | undefined>();
+    const said: string[] = [];
     let now = 1000;
-    for (let t = 0; t < 40; t += frame) {
+    for (let frames = 0; frames < 60; frames++) {
       now += frame * 1000;
       vi.advanceTimersByTime(frame * 1000);
-      said.add(words()?.querySelector('b')?.textContent);
-      turn.frame(now, true)();
+      const name = words()?.querySelector('b')?.textContent;
+      if (name && name !== said.at(-1)) said.push(name);
+      turn.frame(now)();
     }
-    said.delete('');
-    said.delete(undefined);
-    expect(said.size).toBe(LAYOUT.nodes.length);
+    const plan = planTurn(LAYOUT, 0, true);
+    const inOrder = LAYOUT.nodes.map((_, i) => WORDS[plan.at((i + 0.5) * STILL_S).node ?? '']?.name);
+    expect(said).toEqual(inOrder);
     expect(done).toHaveBeenCalledOnce();
   });
 
