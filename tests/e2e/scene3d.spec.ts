@@ -2469,6 +2469,20 @@ test.describe('3D scene loader @dashboard', () => {
     }
   });
 
+  test('rounds the end of the buttons without the clip, which a browser can skip (#362)', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await drawn(page);
+    const helm = page.getByRole('button', { name: 'Take the helm', exact: true });
+    const corners = (px: string) => expect(helm).toHaveCSS('border-radius', px);
+    await corners('0px 10px 10px 0px');
+    // Self-heal and Break something stand after it now.
+    await run(page, 'kubectl chaos start');
+    await expect(page.locator('[data-heal]')).toBeVisible();
+    await corners('0px');
+  });
+
   test.describe('the pod room (#191)', () => {
     test.describe.configure({ timeout: LONG_MS });
     const roomOf = (page: Page) => page.evaluate(() => window.__scene3d?.room?.());

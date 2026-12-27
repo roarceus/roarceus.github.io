@@ -102,6 +102,11 @@
   font-size: 0.8125rem;
   pointer-events: auto;
 
+  /* The helm's fill rounds itself at the end of its group: a browser can skip the cut for a moment (#362). */
+  & > [data-slot='helm']:last-child > :last-child {
+    border-radius: 0 0.625rem 0.625rem 0;
+  }
+
   @media (width >= 80rem) {
     font-size: 0.875rem;
   }
