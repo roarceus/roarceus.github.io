@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest';
+
+import { withGame, type GameState } from '@/lib/game/overlay';
+
+import { ctx, SNAPSHOT } from './fixtures';
+import { nextSteps } from './next-steps';
+import { exec } from './test-utils';
+
+import type { CommandContext } from './types';
+
+const steps = async (input: string, overrides: Partial<CommandContext> = {}) =>
+  nextSteps({ input, result: await exec(input, overrides) }, ctx(overrides));
+const labels = async (input: string, overrides: Partial<CommandContext> = {}) =>
+  (await steps(input, overrides)).map(({ label }) => label);
+const live = (game: Partial<GameState>) => ({
+  snapshot: withGame(SNAPSHOT, { pods: {}, replicas: {}, ...game }),
+});
+
+const START = ['Projects', 'Step inside a pod', 'Break something'];
+
+describe('nextSteps', () => {
+  it.each(['kubectl cluster-info', 'help', 'version', 'kubectl nope'])(
+    'has the start for %s',
+    async (input) => {
+      expect(await labels(input)).toEqual(START);
+    },
+  );
+
+  it('has the start with nothing run, and before the data is there', () => {
+    expect(nextSteps(undefined, ctx()).map(({ label }) => label)).toEqual(START);
+    expect(nextSteps(undefined, ctx({ snapshot: undefined })).map(({ label }) => label)).toEqual(START);
+  });
+
+  it.each(['kubectl get pods -n projects', 'get projects', 'k get deploy'])(
+    'after %s, looks at the first project',
+    async (input) => {
+      expect(await steps(input)).toEqual([
+        { label: 'Look at askTRACE', command: 'describe pod asktrace' },
+        { label: 'Step inside a pod', command: 'exec -it asktrace -- sh' },
+        { label: 'Break something', command: 'chaos start' },
+      ]);
+    },
+  );
+
+  it.each(['kubectl describe pod asktrace', 'describe deploy/asktrace', 'k describe pod/asktrace'])(
+    'after %s, goes on with that project',
+    async (input) => {
+      expect(await steps(input)).toEqual([
+        { label: 'Step inside it', command: 'exec -it asktrace -- sh' },
+        { label: 'Run 3 copies', command: 'scale deploy/asktrace --replicas=3' },
+        { label: 'Delete it', command: 'delete pod asktrace' },
+      ]);
+    },
+  );
+
+  it('offers one copy again once it runs more, from a copy too', async () => {
+    const more = live({ replicas: { asktrace: 3 } });
+    expect(await steps('describe pod asktrace-r2', more)).toContainEqual({
+      label: 'Run 1 copy',
+      command: 'scale deploy/asktrace --replicas=1',
+    });
+    expect(await labels('scale deploy/asktrace --replicas=3', more)).toEqual([
+      'Step inside it',
+      'Run 1 copy',
+      'Delete it',
+    ]);
+  });
+
+  it('leaves out what a cordoned island or a project off the map refuses', async () => {
+    const snapshot = { ...SNAPSHOT, nodes: SNAPSHOT.nodes.map((node) => ({ ...node, cordoned: true })) };
+    expect(await labels('describe pod asktrace', { snapshot })).toEqual([
+      'Step inside it',
+      'Projects',
+      'Skills',
+    ]);
+    expect(await labels('describe pod roarceus-github-io')).toEqual(START);
+  });
+
+  it('after the islands or one of them, looks at a project there', async () => {
+    expect(await steps('get nodes')).toEqual([
+      { label: 'Look at askTRACE', command: 'describe pod asktrace' },
+      { label: 'Projects', command: 'get pods -n projects' },
+      { label: 'Skills', command: 'top skills' },
+    ]);
+    expect((await steps('describe node mastercontrol'))[0]).toEqual({
+      label: 'Look at deployment-gating-bot',
+      command: 'describe pod deployment-gating-bot',
+    });
+    // The lighthouse has no projects.
+    expect(await labels('describe node control-plane')).toEqual(['Projects', 'Skills', 'Step inside a pod']);
+  });
+
+  it('after the skills, shows projects with the highest rated one a project uses', async () => {
+    const [first] = SNAPSHOT.projects;
+    if (!first) throw new Error('the fixture has no projects');
+    const snapshot = { ...SNAPSHOT, projects: [{ ...first, tech: ['Git', 'gcp'] }] };
+    expect(await steps('top skills', { snapshot })).toEqual([
+      { label: 'Projects with GCP', command: 'get pods -l skill=gcp' },
+      { label: 'Projects', command: 'get pods -n projects' },
+      { label: 'Certifications', command: 'get certificates' },
+    ]);
+  });
+
+  it('after one skill, looks at the first project with it', async () => {
+    expect((await steps('get pods -l skill=probot'))[0]).toEqual({
+      label: 'Look at deployment-gating-bot',
+      command: 'describe pod deployment-gating-bot',
+    });
+  });
+
+  it.each([
+    ['get certificates', ['Achievements', 'Updates', 'Projects']],
+    ['describe certificate cka', ['Achievements', 'Updates', 'Projects']],
+    ['get achievements', ['Certifications', 'Updates', 'Projects']],
+    ['logs updates', ['Certifications', 'Achievements', 'Projects']],
+    ['get events', ['Certifications', 'Achievements', 'Projects']],
+  ])('after %s, offers the other two', async (input, expected) => {
+    expect(await labels(input)).toEqual(expected);
+  });
+
+  it('inside a pod, offers what is in it, less what was just read', async () => {
+    const pod = 'asktrace';
+    expect(await steps('get pods', { pod })).toEqual([
+      { label: 'ConfigMap', command: 'get configmap asktrace-config -o yaml' },
+      { label: 'Read the secret', command: 'decode asktrace' },
+      { label: 'Leave', command: 'exit' },
+    ]);
+    expect(await labels('decode asktrace', { pod })).toEqual(['ConfigMap', 'Leave', 'Projects']);
+  });
+
+  it('while something is broken, heals first', async () => {
+    const broken = live({ pods: { asktrace: { phase: 'CrashLoopBackOff', size: 1 } } });
+    expect(await steps('get nodes', broken)).toEqual([
+      { label: 'Self-heal', command: 'delete po --field-selector=status.phase=Failed' },
+      { label: 'Look at the broken pod', command: 'describe pod asktrace' },
+      { label: 'Break something', command: 'chaos start' },
+    ]);
+  });
+
+  it('offers no breaking with nothing left to break', async () => {
+    const pod = { phase: 'CrashLoopBackOff', size: 1 } as const;
+    const all = live({ pods: { asktrace: pod, 'deployment-gating-bot': pod } });
+    expect(await labels('help', all)).toEqual(['Self-heal', 'Look at the broken pod', 'Projects']);
+  });
+
+  it('never offers what just ran, however it was typed', async () => {
+    expect(await labels('k   chaos start')).toEqual(['Projects', 'Step inside a pod', 'Skills']);
+  });
+
+  it('offers only commands that work', async () => {
+    for (const input of [
+      'cluster-info',
+      'get pods',
+      'describe pod asktrace',
+      'get nodes',
+      'top skills',
+      'get pods -l skill=go',
+      'logs updates',
+    ]) {
+      const found = await steps(input);
+      expect(found).toHaveLength(3);
+      for (const { command } of found) expect((await exec(command)).kind, command).not.toBe('error');
+    }
+  });
+});
