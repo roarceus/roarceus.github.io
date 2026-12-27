@@ -1260,9 +1260,12 @@ test.describe('one-screen desktop @dashboard', () => {
     await page.keyboard.press('Space');
     await expect(more).not.toHaveText(shown ?? '');
     expect(await ringed(), 'after a click on the paging line').toBe(false);
-    // The keyboard still sees where it is.
-    await log.focus();
-    await page.keyboard.press('PageDown');
+    // The keyboard still sees where it is. By Tab, as `focus()` after a click draws no ring in Firefox.
+    await input.focus();
+    await expect(async () => {
+      await page.keyboard.press('Shift+Tab');
+      await expect(log).toBeFocused({ timeout: 100 });
+    }).toPass();
     expect(await ringed(), 'by keyboard').toBe(true);
   });
 
