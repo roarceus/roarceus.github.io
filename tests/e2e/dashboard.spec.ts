@@ -168,7 +168,7 @@ test.describe('cluster dashboard @dashboard', () => {
     skipPhones(page);
     const stage = page.getByRole('region', { name: 'Cluster map' });
     // Clicks run in place once the terminal has hydrated (before that, they are plain links).
-    await expect(page.getByRole('textbox', { name: 'Command' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Command' })).toBeVisible();
     const pod = stage.locator('[data-object="pod:asktrace"]:visible');
     await pod.click();
     await unfold(page, 'terminal');
@@ -182,7 +182,7 @@ test.describe('cluster dashboard @dashboard', () => {
       'true',
     );
 
-    const input = page.getByRole('textbox', { name: 'Command' });
+    const input = page.getByRole('combobox', { name: 'Command' });
     await input.fill('kubectl get pods -l skill=kafka -n projects');
     await input.press('Enter');
     await expect(page.getByRole('navigation', { name: 'Where you are' })).toHaveText(
@@ -220,7 +220,7 @@ test.describe('cluster dashboard @dashboard', () => {
       skipPhones(page);
       const stage = page.getByRole('region', { name: 'Cluster map' });
       const details = page.getByRole('region', { name: 'Details' });
-      const input = page.getByRole('textbox', { name: 'Command' });
+      const input = page.getByRole('combobox', { name: 'Command' });
       await expect(input).toBeVisible();
       const node = stage.locator('[data-object="node:mastercontrol"]:visible');
       await input.fill('kubectl describe node mastercontrol');
@@ -240,7 +240,7 @@ test.describe('cluster dashboard @dashboard', () => {
     page,
   }) => {
     skipPhones(page);
-    await expect(page.getByRole('textbox', { name: 'Command' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Command' })).toBeVisible();
     const stage = page.getByRole('region', { name: 'Cluster map' });
     const details = page.getByRole('region', { name: 'Details' });
     for (const [key, head, heading] of [
@@ -448,7 +448,7 @@ test.describe('terminal @dashboard', () => {
   async function open(page: Page) {
     skipPhones(page);
     await page.goto('./');
-    const input = page.getByRole('textbox', { name: 'Command' });
+    const input = page.getByRole('combobox', { name: 'Command' });
     await expect(input).toBeVisible();
     return { input, terminal: page.getByRole('region', { name: 'Terminal' }) };
   }
@@ -627,7 +627,7 @@ test.describe('terminal @dashboard', () => {
       await expectHydrated(page);
       const map = page.locator('[data-cluster-map]:visible');
       if (width === 1024) {
-        const input = page.getByRole('textbox').first();
+        const input = page.getByRole('combobox', { name: 'Command' });
         await input.fill('kubectl exec -it neu-grade-calculator -- sh');
         await input.press('Enter');
       } else {
@@ -801,7 +801,7 @@ test.describe('one-screen desktop @dashboard', () => {
   async function open(page: Page, viewport: { width: number; height: number }) {
     await page.setViewportSize(viewport);
     await page.goto('./');
-    const input = page.getByRole('textbox', { name: 'Command' });
+    const input = page.getByRole('combobox', { name: 'Command' });
     await expect(input).toBeVisible();
     return input;
   }
@@ -1001,7 +1001,7 @@ test.describe('one-screen desktop @dashboard', () => {
     }) => {
       await page.setViewportSize(viewport);
       await page.goto('./?run=kubectl%20describe%20pod%20aws-iaas');
-      await expect(page.getByRole('textbox', { name: 'Command' })).toBeVisible();
+      await expect(page.getByRole('combobox', { name: 'Command' })).toBeVisible();
       const details = page.getByRole('region', { name: 'Details' });
       await expect(details.getByText('describe pod/aws-iaas')).toBeVisible();
       const stage = await page.getByRole('region', { name: 'Cluster map' }).boundingBox();
@@ -1040,15 +1040,13 @@ test.describe('one-screen desktop @dashboard', () => {
     expect(await pageScrolls(page)).toBe(false);
   });
 
-  test('lists completions over the output without resizing the terminal', async ({ page }) => {
+  test('lists what can follow over the output without resizing the terminal', async ({ page }) => {
     const input = await open(page, { width: 1024, height: 700 });
     const terminal = page.getByRole('region', { name: 'Terminal' });
     await unfold(page, 'terminal');
     const before = await terminal.boundingBox();
     await input.fill('kubectl get ');
-    await input.press('Tab');
-    await input.press('Tab');
-    const list = terminal.getByText(/nodes experience pods/);
+    const list = page.getByRole('listbox', { name: 'Suggestions' });
     await expect(list).toBeVisible();
     const box = await list.boundingBox();
     const field = await input.boundingBox();
@@ -1112,7 +1110,7 @@ test.describe('one-screen desktop @dashboard', () => {
   test('keeps keyboard focus in place when a pressed link is replaced (WCAG 2.4.3, #264)', async ({
     page,
   }) => {
-    const input = page.getByRole('textbox', { name: 'Command' });
+    const input = page.getByRole('combobox', { name: 'Command' });
     const log = page.getByRole('log', { name: 'Terminal output' });
     const details = page.getByRole('region', { name: 'Details' });
     await page.goto('./');
@@ -1279,7 +1277,7 @@ test.describe('one-screen desktop @dashboard', () => {
     const touch = await browser.newContext({ hasTouch: true, viewport: { width: 1280, height: 800 } });
     const tablet = await touch.newPage();
     await tablet.goto(page.url());
-    const prompt = tablet.getByRole('textbox', { name: 'Command' });
+    const prompt = tablet.getByRole('combobox', { name: 'Command' });
     await expect(prompt).toBeVisible();
     expect((await font(prompt))[0]).toBe('16px');
     expect((await prompt.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(MIN_TARGET);
@@ -1341,12 +1339,12 @@ test.describe('detail panel @dashboard', () => {
   async function open(page: Page) {
     skipPhones(page);
     await page.goto('./');
-    await expect(page.getByRole('textbox', { name: 'Command' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Command' })).toBeVisible();
     return page.getByRole('region', { name: 'Details' });
   }
 
   async function run(page: Page, line: string) {
-    const input = page.getByRole('textbox', { name: 'Command' });
+    const input = page.getByRole('combobox', { name: 'Command' });
     await input.fill(line);
     await input.press('Enter');
   }
@@ -1355,7 +1353,7 @@ test.describe('detail panel @dashboard', () => {
     skipPhones(page);
     const details = await open(page);
     // The page opens on the about view (#143): open a node with pods first.
-    const input = page.getByRole('textbox', { name: 'Command' });
+    const input = page.getByRole('combobox', { name: 'Command' });
     await input.fill('kubectl describe node mastercontrol');
     await input.press('Enter');
     await expect(details.getByText('describe node/mastercontrol')).toBeVisible();
@@ -1534,11 +1532,11 @@ test.describe('deep links @dashboard', () => {
   test('steps back through each describe, then to the starting view', async ({ page }) => {
     skipPhones(page);
     await page.goto('./');
-    await expect(page.getByRole('textbox', { name: 'Command' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Command' })).toBeVisible();
     const about = details(page).getByText('cluster-info', { exact: true });
 
     const node = 'mastercontrol';
-    const input = page.getByRole('textbox', { name: 'Command' });
+    const input = page.getByRole('combobox', { name: 'Command' });
     await input.fill(`kubectl describe node ${node}`);
     await input.press('Enter');
     await expect.poll(() => run(page)).toBe(`kubectl describe node ${node}`);
@@ -1591,7 +1589,7 @@ test.describe('deep links @dashboard', () => {
   test('drops ?run= when the terminal is cleared', async ({ page }) => {
     skipPhones(page);
     await page.goto('./?run=kubectl+get+nodes');
-    const input = page.getByRole('textbox', { name: 'Command' });
+    const input = page.getByRole('combobox', { name: 'Command' });
     await expect(input).toBeVisible();
     await expect.poll(() => run(page)).toBe('kubectl get nodes');
     await input.fill('clear');

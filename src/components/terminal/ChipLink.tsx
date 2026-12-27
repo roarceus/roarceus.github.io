@@ -3,7 +3,7 @@ import type { CommandChip } from '@/config/chips';
 import { RunLink } from './RunLink';
 
 interface Props {
-  chip: CommandChip;
+  chip: Pick<CommandChip, 'label' | 'command'>;
   base: string;
   className: string;
   /** Its view is the one in the details. */

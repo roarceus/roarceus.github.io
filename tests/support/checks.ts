@@ -29,7 +29,14 @@ export async function chip(page: Page, name: string): Promise<Locator> {
   if ((page.viewportSize()?.width ?? 0) >= 900 && /^(Step|Break)/.test(name)) {
     const show = page.getByRole('button', { name: 'Show terminal', exact: true });
     if (await show.isVisible()) await show.press('Enter');
-    return page.locator('[data-fold]').getByRole('link', { name, exact: true });
+    const next = page.locator('[data-fold]').getByRole('link', { name, exact: true });
+    // `Next` goes by the last command (#361): after `help` it has both.
+    await expect(page.locator('[data-next]')).toBeVisible();
+    if (!(await next.isVisible())) {
+      await page.getByLabel('Command', { exact: true }).fill('help');
+      await page.getByLabel('Command', { exact: true }).press('Enter');
+    }
+    return next;
   }
   await explore(page);
   return link;

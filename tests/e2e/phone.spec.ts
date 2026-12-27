@@ -50,7 +50,7 @@ test.describe('phone page sizes @dashboard', () => {
       await expectHydrated(page);
       await expect(page.getByRole('heading', { level: 1, name: 'Sohan Patil' })).toBeVisible();
       await expect(details(page)).toBeHidden();
-      await expect(page.getByRole('textbox')).toHaveCount(0);
+      await expect(page.getByRole('combobox')).toHaveCount(0);
       await expectOneScreen(page);
       await expectNoSeriousA11yViolations(page);
       await explore(page);
@@ -89,7 +89,7 @@ test.describe('phone page sizes @dashboard', () => {
       const page = await context.newPage();
       await page.goto('./');
       await expectHydrated(page);
-      await expect(page.getByRole('textbox', { name: 'Command' })).toHaveCount(prompts);
+      await expect(page.getByRole('combobox', { name: 'Command' })).toHaveCount(prompts);
       await context.close();
     }
   });

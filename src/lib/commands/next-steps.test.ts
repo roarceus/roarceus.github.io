@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { commandChips } from '@/config/chips';
 import { withGame, type GameState } from '@/lib/game/overlay';
 
 import { ctx, SNAPSHOT } from './fixtures';
@@ -8,8 +9,9 @@ import { exec } from './test-utils';
 
 import type { CommandContext } from './types';
 
+const BUTTONS = commandChips();
 const steps = async (input: string, overrides: Partial<CommandContext> = {}) =>
-  nextSteps({ input, result: await exec(input, overrides) }, ctx(overrides));
+  nextSteps({ input, result: await exec(input, overrides) }, ctx(overrides), BUTTONS);
 const labels = async (input: string, overrides: Partial<CommandContext> = {}) =>
   (await steps(input, overrides)).map(({ label }) => label);
 const live = (game: Partial<GameState>) => ({
@@ -27,8 +29,10 @@ describe('nextSteps', () => {
   );
 
   it('has the start with nothing run, and before the data is there', () => {
-    expect(nextSteps(undefined, ctx()).map(({ label }) => label)).toEqual(START);
-    expect(nextSteps(undefined, ctx({ snapshot: undefined })).map(({ label }) => label)).toEqual(START);
+    expect(nextSteps(undefined, ctx(), BUTTONS).map(({ label }) => label)).toEqual(START);
+    expect(nextSteps(undefined, ctx({ snapshot: undefined }), BUTTONS).map(({ label }) => label)).toEqual(
+      START,
+    );
   });
 
   it.each(['kubectl get pods -n projects', 'get projects', 'k get deploy'])(

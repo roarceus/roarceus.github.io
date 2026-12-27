@@ -26,7 +26,7 @@ const SIZES = [
 const stageOf = (page: Page) => page.getByRole('region', { name: 'Cluster map' });
 
 async function run(page: Page, command: string) {
-  const input = page.getByRole('textbox', { name: 'Command' });
+  const input = page.getByRole('combobox', { name: 'Command' });
   await input.fill(command);
   await input.press('Enter');
   await expect(
@@ -235,7 +235,7 @@ async function settle(page: Page) {
 async function motionOnHome(page: Page) {
   await page.keyboard.press('Escape');
   await landed(page);
-  const input = page.getByRole('textbox', { name: 'Command' });
+  const input = page.getByRole('combobox', { name: 'Command' });
   if (await input.isVisible()) await run(page, 'kubectl get nodes');
 }
 

@@ -1,4 +1,4 @@
-import { commandChips, type CommandChip } from '@/config/chips';
+import type { CommandChip } from '@/config/chips';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { breakablePods, failingPods } from '@/lib/game/health';
 import { parse, wordsOf } from '@/lib/parser/parse';
@@ -15,12 +15,8 @@ export type NextStep = Pick<CommandChip, 'label' | 'command'>;
 
 const MOST = 3;
 
-const CHIPS = commandChips();
-/** Buttons the harbor has too, by their names there. */
-const chips = (...labels: string[]): NextStep[] =>
-  labels.flatMap((label) =>
-    CHIPS.filter((chip) => chip.label === label).map(({ command }) => ({ label, command })),
-  );
+/** The harbor's own buttons, by their names. */
+type Chips = (...labels: string[]) => NextStep[];
 
 type Project = ClusterSnapshot['projects'][number];
 
@@ -56,9 +52,10 @@ function withTopSkill({ projects, skills }: ClusterSnapshot): NextStep[] {
 }
 
 const SECTIONS = ['Certifications', 'Achievements', 'Updates'];
-const others = (section: string) => chips(...SECTIONS.filter((label) => label !== section), 'Projects');
+const others = (chips: Chips, section: string) =>
+  chips(...SECTIONS.filter((label) => label !== section), 'Projects');
 
-function after(input: string, result: CommandResult, snapshot: ClusterSnapshot): NextStep[] {
+function after(input: string, result: CommandResult, snapshot: ClusterSnapshot, chips: Chips): NextStep[] {
   const parsed = parse(input);
   if (!parsed.ok || result.kind === 'error') return [];
   const { verb = '', args, flags } = parsed.command;
@@ -68,9 +65,9 @@ function after(input: string, result: CommandResult, snapshot: ClusterSnapshot):
     return withProject(target, snapshot);
   }
   if (verb === 'top') return [...withTopSkill(snapshot), ...chips('Projects', 'Certifications')];
-  if (verb === 'logs' || /^(ev|updates)/i.test(type)) return others('Updates');
-  if (/^cert/i.test(type)) return others('Certifications');
-  if (/^(ach|awards)/i.test(type)) return others('Achievements');
+  if (verb === 'logs' || /^(ev|updates)/i.test(type)) return others(chips, 'Updates');
+  if (/^cert/i.test(type)) return others(chips, 'Certifications');
+  if (/^(ach|awards)/i.test(type)) return others(chips, 'Achievements');
   if (/^(no|nodes?|exp.*)$/i.test(type)) {
     const there = snapshot.projects.find(({ node }) => node !== undefined && (!name || node === name));
     return [...lookAt(there), ...chips('Projects', 'Skills')];
@@ -91,11 +88,19 @@ function after(input: string, result: CommandResult, snapshot: ClusterSnapshot):
   return [];
 }
 
-/** Up to three steps after `last`, the newest command with its result, or for the start without one. */
+/**
+ * Up to three steps after `last`, the newest command with its result, or for the start without one. The `buttons` come
+ * from the page: imported here, they would join the config chunk that every page loads.
+ */
 export function nextSteps(
   last: { input: string; result: CommandResult } | undefined,
   ctx: CommandContext,
+  buttons: readonly CommandChip[],
 ): NextStep[] {
+  const chips: Chips = (...labels) =>
+    labels.flatMap((label) =>
+      buttons.filter((chip) => chip.label === label).map(({ command }) => ({ label, command })),
+    );
   const { snapshot, pod } = ctx;
   const [broken] = snapshot ? failingPods(snapshot) : [];
   const canBreak = !snapshot || breakablePods(snapshot).length > 0;
@@ -112,7 +117,7 @@ export function nextSteps(
       { label: 'Look at the broken pod', command: `describe pod ${broken}` },
       ...chips('Break something'),
     ];
-  } else if (last && snapshot) steps = after(last.input, last.result, snapshot);
+  } else if (last && snapshot) steps = after(last.input, last.result, snapshot, chips);
   const ran = last && wordsOf(last.input);
   const found: NextStep[] = [];
   // The start's fill what is left.

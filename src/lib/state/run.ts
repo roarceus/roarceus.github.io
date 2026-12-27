@@ -71,6 +71,15 @@ const askHome = () => {
   $homeView.set($homeView.get() + 1);
 };
 
+/** What a command runs with right now, and what the prompt's suggestions go by (#361). */
+export const runContext = (): CommandContext => ({
+  ...context,
+  snapshot: $liveSnapshot.get(),
+  now: new Date(),
+  // Tab and the list know what is inside the pod you stepped into (#279).
+  pod: $insidePod.get(),
+});
+
 let leaving: Promise<void> | undefined;
 
 /**
@@ -121,16 +130,12 @@ async function resultFor(
   const unlocked = resetsBadges(parsed.command) ? [] : recordRun([], {});
   // A lazy chunk (YAML, the interior) can fail to load, offline or after a deploy: say so, as kubectl would. For a step
   // inside a pod, a page from before the deploy reloads first (#346).
-  const result = await execute(parsed.command, {
-    ...context,
-    snapshot: $liveSnapshot.get(),
-    now: new Date(),
-    pod: $insidePod.get(),
-    progress: progress(),
-  }).catch(async (): Promise<CommandResult> => {
-    if (parsed.command.verb === 'exec') await reloadInto(parsed.command.raw);
-    return { kind: 'error', message: 'Unable to connect to the server' };
-  });
+  const result = await execute(parsed.command, { ...runContext(), progress: progress() }).catch(
+    async (): Promise<CommandResult> => {
+      if (parsed.command.verb === 'exec') await reloadInto(parsed.command.raw);
+      return { kind: 'error', message: 'Unable to connect to the server' };
+    },
+  );
   return commandFor(parsed.command) ? { result, command: parsed.command, unlocked } : { result, unlocked };
 }
 

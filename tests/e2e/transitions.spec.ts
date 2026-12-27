@@ -128,7 +128,7 @@ test.describe('leaving / while the 3D scene moves @dashboard', () => {
     // WebKit reports the terminal's data file, cut off mid-load, as a page error (checks.ts).
     await finishLoading(page);
     // Describing a pod glides the camera to it (a node keeps the camera where it is).
-    const input = page.getByRole('textbox', { name: 'Command' });
+    const input = page.getByRole('combobox', { name: 'Command' });
     await input.fill('kubectl describe pod asktrace');
     // A slow runner's frame can take longer than the whole 900 ms glide, which then has no middle to leave in (#339).
     await steadyTime(page);
@@ -159,7 +159,7 @@ test('steps through ?run= history in place, never as a page load', async ({ page
   await page.goto('./');
   await page.evaluate(() => Object.assign(window, { __samePage: true }));
   const details = page.getByRole('region', { name: 'Details' });
-  const input = page.getByRole('textbox', { name: 'Command' });
+  const input = page.getByRole('combobox', { name: 'Command' });
   await input.fill('kubectl describe node mastercontrol');
   await input.press('Enter');
   await expect(details.getByText('describe node/mastercontrol')).toBeVisible();

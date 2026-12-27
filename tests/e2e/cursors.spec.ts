@@ -99,7 +99,7 @@ test.describe('cursors @dashboard', () => {
     await explore(page);
     const sections = new Map((await cursors(page)).map(({ says, cursor }) => [says, cursor]));
     expect(Object.fromEntries(sections)).toMatchObject({ Explore: 'astern', Projects: 'hook' });
-    const command = page.getByRole('textbox', { name: 'Command' });
+    const command = page.getByRole('combobox', { name: 'Command' });
     expect(nameOf(await command.evaluate((el) => getComputedStyle(el).cursor))).toBe('text');
     await page.getByRole('button', { name: 'Show terminal' }).click();
     const hide = page.getByRole('button', { name: 'Hide terminal' });

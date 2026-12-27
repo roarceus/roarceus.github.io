@@ -119,7 +119,7 @@ test.describe('3D scene loader @dashboard', () => {
   }
 
   async function run(page: Page, command: string) {
-    const input = page.getByRole('textbox', { name: 'Command' });
+    const input = page.getByRole('combobox', { name: 'Command' });
     await input.fill(command);
     await input.press('Enter');
   }
@@ -2866,7 +2866,7 @@ test.describe('3D scene loader @dashboard', () => {
       });
       const page = await context.newPage();
       await drawn(page, { width: 1180, height: 820 });
-      const input = page.getByRole('textbox', { name: 'Command' });
+      const input = page.getByRole('combobox', { name: 'Command' });
       await input.tap();
       await expect(input).toBeFocused();
       const at = await spotOf(page, 'node:northeastern', 2);

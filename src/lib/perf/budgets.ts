@@ -30,6 +30,8 @@ export interface Measured {
   soundBytes: number;
   /** The arrival card and the turn of the light (#362), which load after the arrival and for whoever wants it. */
   introBytes: number;
+  /** What the terminal suggests (#361), which loads when it opens. */
+  suggestBytes: number;
   /** The game commands' chunk (Stage 6), which the first game verb loads, beyond startup. */
   gameBytes: number;
   /** Startup scripts per production page, keyed by its path in `dist/`. */
@@ -180,6 +182,12 @@ export function checkBudgets(measured: Measured, budgets: Budgets): string[] {
   else if (measured.soundBytes > budgets.soundBytes)
     problems.push(
       `sound chunk is ${String(measured.soundBytes)} bytes gzipped, over the ${String(budgets.soundBytes)} budget`,
+    );
+  if (measured.suggestBytes === 0)
+    problems.push('the suggestions chunk was not found in the dashboard build');
+  else if (measured.suggestBytes > budgets.suggestBytes)
+    problems.push(
+      `suggestions chunk is ${String(measured.suggestBytes)} bytes gzipped, over the ${String(budgets.suggestBytes)} budget`,
     );
   if (measured.gameBytes === 0) problems.push('the game chunk was not found in the dashboard build');
   else if (measured.gameBytes > budgets.gameBytes)
