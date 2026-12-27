@@ -40,7 +40,9 @@ async function arrive(page: Page, size?: { width: number; height: number }) {
 }
 
 test.describe('the arrival card @dashboard', () => {
-  test('greets a visit without taking the focus, and comes back in the next one', async ({ page }) => {
+  test('greets a visit without taking the focus, and only once in a tab', async ({ page }) => {
+    // Loads the harbor twice, with an axe run between.
+    test.setTimeout(LONG_MS);
     await arrive(page);
     await expect(card(page).getByRole('heading', { level: 2 })).toHaveText('Welcome to my portfolio.');
     expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
@@ -61,8 +63,16 @@ test.describe('the arrival card @dashboard', () => {
       ),
     ).toBe(false);
     await expect(card(page)).toHaveCount(0);
-    // A new tab is a new visit, as it is for the arrival.
+  });
+
+  test('comes back in a new tab, which is a new visit as it is for the arrival', async ({ page }) => {
+    // Two harbors to load, one after the other.
+    test.setTimeout(LONG_MS);
+    await arrive(page);
+    await page.keyboard.press('Escape');
+    await expect(card(page)).toHaveCount(0);
     const next = await page.context().newPage();
+    await page.close();
     await next.goto('./');
     await expect(card(next)).toBeVisible(FRAMED);
   });
@@ -223,11 +233,9 @@ test.describe('the turn of the light @dashboard', () => {
   const turning = (page: Page) => expect(html(page)).toHaveAttribute('data-turn', 'on', FRAMED);
   const home = (page: Page) => expect(html(page)).not.toHaveAttribute('data-turn', /.*/, FRAMED);
 
-  test('passes all six islands, says each, and ends where it started', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await harbor(page);
-    const before = await eye(page);
-    await page.evaluate(() => {
+  /** Keeps each name the page says, since a slow runner looks too seldom to see every one of them. */
+  const listen = (page: Page) =>
+    page.evaluate(() => {
       const said: string[] = [];
       Object.assign(window, { said });
       new MutationObserver(() => {
@@ -235,12 +243,19 @@ test.describe('the turn of the light @dashboard', () => {
         if (name && said.at(-1) !== name) said.push(name);
       }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
     });
+  const said = (page: Page) => page.evaluate(() => (window as unknown as { said: string[] }).said);
+
+  test('passes all six islands, says each, and ends where it started', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await harbor(page);
+    const before = await eye(page);
+    await listen(page);
     await answer(page, 'Looking around').click();
     await turning(page);
     await expect(skip(page)).toBeFocused();
     await expect(page.locator('[data-dock]')).toBeHidden();
     await home(page);
-    expect(await page.evaluate(() => (window as unknown as { said: string[] }).said)).toEqual([
+    expect(await said(page)).toEqual([
       'University of Mumbai',
       'Northeastern University',
       'My own projects',
@@ -279,11 +294,13 @@ test.describe('the turn of the light @dashboard', () => {
 
   test('has six still stops with reduced motion, and Esc ends it', async ({ page }) => {
     await harbor(page);
+    await listen(page);
     await answer(page, 'Looking around').click();
     await turning(page);
     const words = page.locator('[data-turn-words][data-on]');
-    await expect(words).toContainText('University of Mumbai', FRAMED);
-    await expect(words).toContainText('Northeastern University', FRAMED);
+    await expect
+      .poll(async () => (await said(page)).slice(0, 2), FRAMED)
+      .toEqual(['University of Mumbai', 'Northeastern University']);
     await expectNoSeriousA11yViolations(page, { targetSize: true });
     await page.keyboard.press('Escape');
     await home(page);
