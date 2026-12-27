@@ -1367,12 +1367,32 @@ prompt is empty, and a list of matches while you type, both inside the terminal'
 - **One word at a time:** picking a word fills it in and suggests the next. It never runs a half-finished command.
 - **Matching:** anywhere in a name or in the plain name. `oct` finds `deploy/oct-data-api`, and `skills` finds `kubectl top skills`.
 - **Keys:** nothing is picked until an arrow is pressed, so Enter runs what was typed. Esc closes the list. Up and Down go through the
-  history while the prompt is empty. Tab completes as it does now.
-- **The box** keeps its size and doesn't scroll, and the harbor doesn't move.
+  history while the prompt is empty, and a line brought back from it opens no list until it's edited. Tab completes as it does now,
+  but the second Tab's popup goes: the list shows the same matches, and the popup would cover it.
+- **The box** keeps its size and doesn't scroll, and the harbor doesn't move. The list covers the output and the `Next` row, 160px in all:
+  five rows of 28px and a line for the count. On touch screens a row is 44px, so three fit.
+- **Names** go in two columns, or three on wide screens. Projects keep their `order`, which puts the three featured ones first.
 
-**How:** `completions` in `lib/commands/run.ts` already knows the names each command takes. New: matching inside a name, the order,
-and the next steps, all pure and in `lib/commands/`. Startup has almost nothing left, so the list is its own chunk, loaded when the prompt
-is first used. If it still needs a bigger budget, stop and ask.
+| After                                 | `Next`                                                                     |
+| ------------------------------------- | -------------------------------------------------------------------------- |
+| Start, About, and anything not listed | Projects, Step inside a pod, Break something                               |
+| Projects                              | The first project, Step inside a pod, Break something                      |
+| One project                           | Step inside it, Run 3 copies, Delete it                                    |
+| Experience or one island              | One of its projects, Projects, Skills                                      |
+| Skills or one skill                   | Projects with the top skill (or the first match), Projects, Certifications |
+| Certifications, Achievements, Updates | The other two, and Projects                                                |
+| Inside a pod                          | ConfigMap, Read the secret, Leave                                          |
+| Something is broken                   | Self-heal, the broken pod, Break something                                 |
+
+A step that can't work is left out (`Run 3 copies` on a cordoned island), and none repeats the last command.
+
+**How** (approved on 2026-12-26):
+
+- `lib/commands/complete.ts`: `completions`, out of `run.ts` and so out of startup, which makes room for the rest.
+- `lib/commands/suggest.ts`: the whole commands with their plain names, the matching, and the order. `lib/commands/next-steps.ts`: the next steps.
+- `components/terminal/Suggestions.tsx`: the list and the `Next` row, a lazy chunk with those three, loaded when the prompt gets the focus or
+  the terminal opens. Its own budget: `suggestBytes`. If startup or the island still needs more, stop and ask.
+- The prompt is a `combobox` for screen readers, so tests that looked for a `textbox` look for that.
 
 - [ ] **Step 1: failing unit tests, then the code,** for the matches (a prefix first, then inside a name, featured first), the plain
       names, and the next steps for each kind of result.
