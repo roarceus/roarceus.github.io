@@ -198,7 +198,7 @@ Mobile is a first-class target, not an afterthought. Build mobile-first and scal
     `Take the helm` in the middle, and `Pause motion`, the speaker (`Sound`), and `Hide buttons` at the right. They
     take half the width at most from 1280px, and `Hide buttons` leaves only itself. `Explore` swaps in seven sections
     in its own place, never over the scene, with the command as a tooltip and the one on show marked. The prompt opens
-    its output (124px) above itself, with `Step inside a pod` and `Break something` on the output's last line. While a
+    its output (124px) above itself, with `Next` on its last line: up to three buttons that go on from the last result (section 7). While a
     pod fails, `Self-heal` and `Break something` stand beside the helm. One thing is open at a time. The color key shows
     only while something is selected, filtered, or failing, and `Show details` only when there's something to go back to.
     The details and the output start folded.
@@ -490,6 +490,16 @@ Commands we shipped before ADR 0007 that the concept lacks (`version`, `port-for
 
 ### Terminal behavior
 - History (Up/Down); Tab completion stays as an extra.
+- **While the prompt is empty (#361)** the open terminal shows `Next` under the output: up to three commands that go on from the
+  last result, such as `Step inside it`, `Run 3 copies`, and `Delete it` after one project. `Projects`, `Step inside a pod`, and
+  `Break something` are there at the start and after any other result. While a pod fails, `Self-heal` comes first.
+- **While you type (#361)** a list takes the place of the output and `Next`. It suggests one word at a time: whole commands
+  first, one per row with a plain name each, then the names a command takes, in columns, my featured projects first. Letters match
+  anywhere in a command, its plain name, or a pod's name, so `skills` finds `kubectl top skills`.
+  Nothing is picked until an arrow is pressed, so Enter runs exactly what was typed. Picking (Enter, Tab, a click, or a tap) fills the
+  word in and never runs the line. Esc closes the list, and so does leaving the prompt. A line out of the history opens none until it's edited.
+  When not all fit, the last line counts them (`10 of 18, keep typing to narrow it down`), and the arrows go on to the rest. The box
+  keeps its size: five rows, or three on touch screens. Screen readers hear how many there are and which one is picked.
 - Ten buttons run a command visibly, with it as their tooltip (section 4 says where each is): the seven sections (About,
   Experience, Projects, Skills, Certifications, Achievements, Updates), and Step inside a pod, Break something, and
   Self-heal.
