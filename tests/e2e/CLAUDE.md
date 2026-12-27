@@ -117,6 +117,8 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
 - The ship sails longer than the camera glides (up to 3.6 s, then its wake fades), so `gliding()` false doesn't mean still:
   wait for `moving()` (#310). To catch it on the way, click and read where it left from in one `evaluate`, or it may
   have landed by the second one. On phones the berth and mastercontrol's dock are only 4 apart: sail further.
+- The booth's card takes the focus as it opens: wait for that (`visit` does) before typing, or `fill`'s text goes to the card
+  and Enter runs an empty line (#354).
 - What lasts seconds (the countdown, the error, #341) is over before a slow page has answered a few questions: write it down
   in the page (`watch` in `signal.spec.ts`), and hold the scene's time while axe looks (`stopped`).
   `__scene3d.signal().put(5)` puts the ship 5 past the buoys, and `.next('ride')` picks the ending.

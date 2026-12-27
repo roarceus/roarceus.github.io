@@ -342,6 +342,8 @@ test.describe('my booth @dashboard', () => {
       await still(page);
       const home = (await camera(page)).distance;
       await choose(page);
+      // The card takes the focus as it opens, and what's typed until then with it.
+      await expect(card(page)).toBeFocused();
       await booth(page, 'here');
       await type(page, 'clear');
       await gone(page);
