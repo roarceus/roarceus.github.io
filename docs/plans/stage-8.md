@@ -1394,12 +1394,24 @@ A step that can't work is left out (`Run 3 copies` on a cordoned island), and no
   the terminal opens. Its own budget: `suggestBytes`. If startup or the island still needs more, stop and ask.
 - The prompt is a `combobox` for screen readers, so tests that looked for a `textbox` look for that.
 
-- [ ] **Step 1: failing unit tests, then the code,** for the matches (a prefix first, then inside a name, featured first), the plain
+- [x] **Step 1: failing unit tests, then the code,** for the matches (a prefix first, then inside a name, featured first), the plain
       names, and the next steps for each kind of result.
-- [ ] **Step 2: failing component tests, then the list,** with its keys, its count, and what a screen reader hears.
-- [ ] **Step 3: `Next`** in the place of `Or try`.
-- [ ] **Step 4: e2e** at 900, 1280, and 1920: scale a deployment by keyboard, by mouse, and by touch, with axe on the open list.
-- [ ] **Step 5: budgets, SPEC "Terminal behavior", and the pictures.**
+- [x] **Step 2: failing component tests, then the list,** with its keys, its count, and what a screen reader hears.
+- [x] **Step 3: `Next`** in the place of `Or try`.
+- [x] **Step 4: e2e** at 900, 1280, and 1920: scale a deployment by keyboard, by mouse, and by touch, with axe on the open list.
+- [x] **Step 5: budgets, SPEC "Terminal behavior", and the pictures.**
+
+**Built, and what came out differently:**
+
+- **No budget was raised.** Completion left startup for the new chunk, so startup ends about 220 bytes smaller than before. The buttons'
+  labels come in as a prop: imported in the chunk, they had joined the config that every page loads.
+- **`Next` keeps all three buttons** down to 900px, where the word `Next` is only for screen readers and a long project name is cut short.
+- **Names** fit in three columns only when they are short, since the box stays 560px wide.
+- **A command that needs a name** (`k scale`) lists the names before the space is typed.
+- **The review** found 11 things, all fixed with a test each. The worst: a pod that changed while something was picked dropped the pick,
+  so Enter ran half a line.
+- `Step inside a pod` and `Break something` aren't always in the terminal now: after one project, for example, `Next` is about that
+  project. Both come back after `help` or About, and stepping inside is in each project's details too.
 
 ### Task 12a: The booth in the phone's view of personal (#354)
 
