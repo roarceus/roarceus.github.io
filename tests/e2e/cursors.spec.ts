@@ -111,7 +111,7 @@ test.describe('cursors @dashboard', () => {
     await expect(await chip(page, 'Self-heal')).toBeVisible();
     const acts = new Map((await cursors(page)).map(({ says, cursor }) => [says, cursor]));
     expect(Object.fromEntries(acts)).toMatchObject({
-      Projects: 'hook',
+      'Fix it': 'ring',
       'Break something': 'storm',
       'Self-heal': 'ring',
     });

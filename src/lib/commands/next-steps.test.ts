@@ -217,13 +217,13 @@ describe('nextSteps', () => {
         ]);
     });
 
-    it('breaks another from the only broken one, right after breaking it too', async () => {
+    it('fixes the only broken one, or breaks another, right after breaking it too', async () => {
       const result = await exec('chaos start');
       for (const last of [undefined, { input: 'kubectl chaos start', result }])
         expect(nextSteps(last, broken('asktrace'), BUTTONS, at('asktrace'))).toEqual([
           HEAL,
+          { label: 'Fix it', command: 'rollout restart deploy/asktrace' },
           BREAK,
-          { label: 'Projects', command: 'get pods -n projects' },
         ]);
     });
 

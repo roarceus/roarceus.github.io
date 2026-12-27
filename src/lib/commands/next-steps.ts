@@ -75,7 +75,6 @@ function inRoom(pod: string, open: Part | undefined, breaking: NextStep[]): Next
 function whileBroken(failing: string[], open: string | undefined, snapshot: ClusterSnapshot, chips: Chips) {
   const heal = chips('Self-heal');
   const at = failing.findIndex((slug) => slug === open);
-  if (at >= 0 && failing.length === 1) return [...heal, ...chips('Break something', 'Projects')];
   const command = `describe pod ${failing[(at + 1) % failing.length] ?? ''}`;
   if (at < 0) {
     const label = failing.length === 1 ? 'Look at the broken pod' : 'Look at a broken pod';
@@ -85,7 +84,7 @@ function whileBroken(failing: string[], open: string | undefined, snapshot: Clus
   return [
     ...heal,
     { label: 'Fix it', command: `rollout restart deploy/${project?.cloneOf ?? open ?? ''}` },
-    { label: 'Look at another broken pod', command },
+    ...(failing.length > 1 ? [{ label: 'Look at another broken pod', command }] : chips('Break something')),
   ];
 }
 
