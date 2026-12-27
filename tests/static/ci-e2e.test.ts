@@ -44,6 +44,14 @@ describe('the e2e dashboard job', () => {
     }
   });
 
+  it('runs each size of Firefox in a part of its own (#361)', () => {
+    const sizes = ['firefox-1280', 'firefox-1920'];
+    const own = sizes.map((size) =>
+      parts.filter(({ projects }) => projects.some((name) => runs(name, size))),
+    );
+    expect(own.map((each) => each.map(({ projects }) => projects))).toEqual(sizes.map((size) => [[size]]));
+  });
+
   it.each(['chromium', 'webkit'])(
     'runs the slow 3D tests in two parts of their own at 1280 in %s (#339, #341)',
     (engine) => {
