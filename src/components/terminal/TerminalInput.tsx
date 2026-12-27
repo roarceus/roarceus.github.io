@@ -1,6 +1,6 @@
 import { useId, useState, type KeyboardEvent } from 'react';
 
-import { completions } from '@/lib/commands/run';
+import { completions } from '@/lib/commands/complete';
 import type { CommandContext } from '@/lib/commands/types';
 import { $liveSnapshot } from '@/lib/state/game';
 import { clearTerminal, echoCancel, runCommand } from '@/lib/state/run';
