@@ -292,6 +292,25 @@ test.describe('header on /', () => {
   });
 });
 
+test('Esc from the details draws no ring around my name, and Tab goes on from it (#362)', async ({
+  page,
+}) => {
+  await page.goto('./?run=kubectl%20describe%20pod%20asktrace');
+  test.skip(!isDesk(page), 'phones have no Esc');
+  await expectHydrated(page);
+  // A click in the card, not on a link: the card takes the focus, and Esc takes the card away.
+  await page.getByRole('region', { name: 'Details' }).getByRole('heading', { name: 'askTRACE' }).click();
+  await page.keyboard.press('Escape');
+  const name = page.getByRole('heading', { level: 1 });
+  await expect(name).toBeFocused();
+  await expect(name).toHaveCSS('outline-style', 'none');
+  await page.keyboard.press('Tab');
+  await expect(name).not.toBeFocused();
+  const next = page.locator(':focus');
+  await expect(next).toHaveCount(1);
+  expect(await next.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none');
+});
+
 test('thickens the link underline on hover and keyboard focus', async ({ page }) => {
   await page.goto('plain/');
   const link = page.locator('main a.link').first();
