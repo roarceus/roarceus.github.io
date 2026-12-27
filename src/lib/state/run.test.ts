@@ -518,7 +518,7 @@ describe('nextPod (#259)', () => {
     expect(nextPod(undefined, lines)).toBeUndefined();
   });
 
-  it('enters the pod a result names, and leaves only on leave', () => {
+  it('enters the pod a result names, and leaves on leave', () => {
     expect(nextPod(undefined, { ...lines, pod: 'safehaven' })).toBe('safehaven');
     expect(nextPod('asktrace', { ...lines, pod: 'safehaven' })).toBe('safehaven');
     expect(nextPod('asktrace', { ...lines, leave: true })).toBeUndefined();

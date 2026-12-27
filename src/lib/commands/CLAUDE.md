@@ -1,8 +1,8 @@
 # Command conventions
 
 - Pods (#259): only a result with `leave` (`exit`, so Esc) or a run with `{ leave: true }` (the
-  crumbs' and the header Contact's `data-leave` (SiteNav), the ConfigMap's skill chips) leaves a pod; `nextPod` keeps it for anything
-  else.
+  crumbs' and the header Contact's `data-leave` (SiteNav), the ConfigMap's skill chips) leaves a pod, or one that shows something
+  else in the harbor (#366: a `detail`, or a table with a skill `filter`); `nextPod` keeps it for anything else.
 - Tab (#275 to #277): a flag already on the line is never offered again (`complete.ts` `candidates`);
   a pod's configmaps, secrets, and services live in `commands/pod-objects.ts`, and outside a pod `run.ts`
   routes them to the interior chunk, which answers NotFound with an exec hint. `get secrets` is no

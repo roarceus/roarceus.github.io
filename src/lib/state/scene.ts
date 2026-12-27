@@ -14,7 +14,7 @@ export const $homeView = atom(0);
 
 /**
  * The pod the terminal is inside (`exec`, #106), or undefined at the cluster level. Each run sets it
- * from its result: the interior commands keep or move it, `help` keeps it, anything else leaves.
+ * from its result (`nextPod` in `run.ts`).
  */
 export const $insidePod = atom<string | undefined>(undefined);
 

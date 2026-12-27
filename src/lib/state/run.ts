@@ -185,12 +185,17 @@ function badgeLines(command: ParsedCommand | undefined, result: CommandResult, e
 
 /**
  * The pod the terminal is in after `result` (#259): none once it leaves (`exit`, Esc, the
- * breadcrumb, `chaos start`, and Self-heal mark `leave`), the pod it enters, else where it was. An error, a typo, an
- * egg, or another game command inside a pod keeps the visitor there.
+ * breadcrumb, `chaos start`, and Self-heal mark `leave`) or shows something else that stands in the harbor, so the card
+ * and the scene agree (#366); the pod it enters, else where it was. A list, an error, a typo, an egg, or another game
+ * command inside a pod keeps the visitor there.
  */
 export function nextPod(current: string | undefined, result: CommandResult): string | undefined {
-  if (result.leave) return undefined;
-  return result.pod ?? current;
+  // What is in the pod, itself included, comes with `pod`. The contact form stands nowhere.
+  if (result.pod !== undefined) return result.pod;
+  const outside =
+    (result.kind === 'detail' && result.target.kind !== 'contact') ||
+    (result.kind === 'table' && result.filter !== undefined);
+  return result.leave || outside ? undefined : current;
 }
 
 let queue = Promise.resolve();
