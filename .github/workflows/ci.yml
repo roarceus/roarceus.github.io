@@ -202,6 +202,7 @@ jobs:
         # ones are all in scene3d.spec.ts: as the last of three parts it ran past the limit alone (#339), so it has two.
         # What sails through the bay has one too, with the turn of the light (#362): the rest took 13 minutes with it, and over 15 with #341.
         # WebKit's half with nearly all of the 3D took 14, so its 3D tests have two parts too.
+        # Its seven other sizes took 10, and ran past 15 with the turn of the light on each (#362): two parts as well.
         # `tests/static/ci-e2e.test.ts` checks that every project runs in one part.
         include:
           - {
@@ -248,7 +249,8 @@ jobs:
               files: 'tests/e2e/(scene3d|signal|animals|booth|sound|intro)',
               args: --project=webkit-1280 --shard=2/2,
             }
-          - { part: webkit-rest, engine: webkit, args: --project=webkit-1920 --project=webkit-i* }
+          - { part: webkit-rest-1, engine: webkit, args: --project=webkit-1920 --project=webkit-iphone-se-* }
+          - { part: webkit-rest-2, engine: webkit, args: --project=webkit-iphone-15* --project=webkit-ipad }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
