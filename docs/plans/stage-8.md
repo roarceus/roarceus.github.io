@@ -1440,10 +1440,21 @@ has the scope and the criteria. The new view gets shown to me before it's built.
 One PR on `feat/stage-8-booth-phone-view`, which also fixes the turn of the light skipping an island (#368).
 
 - [x] **Step 1: #368,** failing test first: a frame of the turn counts for at most a second, hidden or not.
-- [ ] **Step 2: pictures** of the new view beside today's at 390x844, 375x812, and 320x568, and my OK.
-- [ ] **Step 3: failing unit tests, then the view,** for `personal` on upright phones only.
-- [ ] **Step 4: e2e** in `booth.spec.ts`: the booth's spot on screen at the phone sizes, and a tap on it that opens it.
-- [ ] **Step 5: budgets, SPEC section 7, and the pictures in the PR.**
+- [x] **Step 2: pictures** of the new view beside today's at 390x844, 375x812, and 320x568, and my OK.
+- [x] **Step 3: failing unit tests, then the view,** for `personal` on upright phones only.
+- [x] **Step 4: e2e** in `booth.spec.ts`: the booth's spot on screen at the phone sizes, and a tap on it that opens it.
+- [x] **Step 5: budgets, SPEC section 7, and the pictures in the PR.**
+
+**Built, and what came out** (view approved on 2026-12-27, from pictures):
+
+- **The view** looks along the pier, from 70 away and a little higher (`boothSideView` in `camera.ts`). Moved sideways only, the
+  ship covered the counter; from lower down, the `Say hi!` bubble covered a pod.
+- **Tap sizes:** the largest square on a pod goes from 34px to 29px at 390x844 and from 21px to 18px at 320x568, which was under 24px before.
+  The window lists the same pods as links there.
+- **Not in it:** a pod on `personal` still gets today's view. The notice board is behind the ship.
+- **No budget was raised.** The view cost about 100 bytes more than there was room for. It came back from code that was there twice: the
+  camera's placing by angle, a point's spot on the screen, and the test hook's list of names. The loop no longer tells a draw
+  that the tab was hidden, since only the turn of the light asked (#368).
 
 ### Task 13: Checks on the finished site (#315)
 

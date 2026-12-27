@@ -1,6 +1,7 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
+import { BOOTH_SCALE, boothPlace } from '@/lib/scene/booth-place';
 import { groupLines } from '@/lib/scene/groups';
 import { freeArea, type Box, type Insets } from '@/lib/scene/insets';
 import { sceneLayout, type Arrangement, type Vec3 } from '@/lib/scene/layout';
@@ -9,6 +10,7 @@ import { SNAPSHOT } from '@/lib/scene/test-harbor';
 
 import {
   actView,
+  boothSideView,
   cameraLimits,
   farthest,
   focusView,
@@ -194,6 +196,62 @@ describe('focusView', () => {
   it('stays well above an object seen from low down', () => {
     const view = focusView(new Vector3(0, 2, 30), new Vector3(), new Vector3(4, 0, 0), 'node');
     expect(view.position.y).toBeCloseTo(62 * 0.35);
+  });
+});
+
+describe('boothSideView (#354)', () => {
+  const place = boothPlace(LAYOUT);
+  const personal = LAYOUT.nodes.find(({ name }) => name === 'personal');
+  if (!place || !personal?.pier) throw new Error('no booth');
+  const { pier, position } = personal;
+  const view = boothSideView(new Vector3(...position), pier.angle);
+  /** A spot of the stall, as `booth-parts.ts` has it: x along the counter, z toward the ship. */
+  const stall = (x: number, y: number, z: number): Vec3 =>
+    new Vector3(x, y, z)
+      .multiplyScalar(BOOTH_SCALE)
+      .applyAxisAngle(new Vector3(0, 1, 0), place.angle)
+      .add(new Vector3(...place.at))
+      .toArray();
+  const pods = LAYOUT.pods.filter(({ node }) => node === 'personal').map((pod) => pod.position);
+
+  // The header above and the phone's window below, as measured in the browser.
+  it.each([
+    [390, 844, 103, 414],
+    [375, 812, 103, 414],
+    [320, 568, 107, 358],
+  ])(
+    'has the sign, the counter, and the pods between the header and the window at %sx%s',
+    (width, height, top, bottom) => {
+      const box = { width, height };
+      const camera = new PerspectiveCamera();
+      setLens(camera, width / height, 'upright');
+      camera.position.copy(view.position);
+      camera.lookAt(view.target);
+      shiftView(camera, freeArea(box, { ...NONE, top, bottom }), box);
+      camera.updateMatrixWorld();
+      const spots: Vec3[] = [
+        stall(-1.36, 3.98, 2.26),
+        stall(1.36, 3.98, 2.26),
+        stall(-2.6, 1.15, 1.7),
+        stall(2.6, 1.15, 1.7),
+        ...pods,
+      ];
+      expect(pods).toHaveLength(2);
+      for (const spot of spots) {
+        const { x, y } = new Vector3(...spot).project(camera);
+        expect(Math.abs(x)).toBeLessThan(0.95);
+        const down = ((1 - y) / 2) * height;
+        expect(down).toBeGreaterThan(top);
+        expect(down).toBeLessThan(height - bottom);
+      }
+    },
+  );
+
+  it('looks from the ship side of the pier, from further out than at another island', () => {
+    const away = view.position.clone().sub(view.target);
+    expect(away.length()).toBeCloseTo(70);
+    expect(Math.atan2(away.x, away.z)).toBeCloseTo(pier.angle, 0);
+    expect(view.position.y).toBeGreaterThan(25);
   });
 });
 

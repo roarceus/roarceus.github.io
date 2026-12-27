@@ -59,10 +59,7 @@ export function homeView(
   const toward = arrangement === 'upright' ? Math.atan2(newest[0] - x, z - newest[2]) : SUNSET;
   const way = new Vector3(Math.sin(toward + aside), 0, -Math.cos(toward + aside));
   const target = new Vector3(x, at, z);
-  const offset = way
-    .clone()
-    .multiplyScalar(-back)
-    .setY(height - at);
+  const offset = new Vector3().setFromCylindricalCoords(back, -toward - aside, height - at);
 
   const free = freeArea(box, insets);
   const lens = new PerspectiveCamera();
@@ -99,17 +96,12 @@ export function islandAngle(lighthouse: Vec3, island = lighthouse): View {
   if (island === lighthouse) {
     const { back, height, target, aside } = HOME.wide;
     const at = new Vector3(lighthouse[0], target, lighthouse[2]);
-    const away = new Vector3(
-      -Math.sin(SUNSET + aside) * back,
-      height - target,
-      Math.cos(SUNSET + aside) * back,
-    );
+    const away = new Vector3().setFromCylindricalCoords(back, -SUNSET - aside, height - target);
     return { position: away.add(at), target: at };
   }
   const target = new Vector3(island[0], 4, island[2]);
-  const position = new Vector3(lighthouse[0], 0, lighthouse[2]).sub(target).setY(0).setLength(60).add(target);
-  position.y = 26;
-  return { position, target };
+  const toward = Math.atan2(lighthouse[0] - island[0], lighthouse[2] - island[2]);
+  return { position: new Vector3().setFromCylindricalCoords(60, toward, 22).add(target), target };
 }
 
 /**
@@ -220,6 +212,15 @@ export function focusView(
 }
 
 /**
+ * My booth's island on an upright phone (#354): along its pier, which points at `pier`, to a spot between the island's
+ * middle and the booth, so both are in the picture. Higher up than elsewhere, or the booth would cover the pods.
+ */
+export function boothSideView(island: Vector3, pier: number): View {
+  const target = new Vector3().setFromCylindricalCoords(5.7, pier - 0.27, 0).add(island);
+  return standOff(target, 70, 0.42, pier);
+}
+
+/**
  * Where a glide ends when a game command acts on a pod (#362): its whole island, with the crane, between the pod and the
  * island's middle, and nearer the pod the less room there is. `share` is how much of the box's width the cards leave free.
  */
@@ -236,14 +237,14 @@ function lookFrom(
   distance: number,
   least = LEAST_RISE,
 ): View {
-  const direction = position.clone().sub(target).normalize();
-  const rise = Math.max(least, direction.y);
-  // As far away however high it looks from.
-  direction
-    .setY(0)
-    .setLength(Math.sqrt(1 - rise ** 2))
-    .setY(rise);
-  return { position: object.clone().addScaledVector(direction, distance), target: object.clone() };
+  const { x, y, z } = position.clone().sub(target).normalize();
+  return standOff(object, distance, Math.max(least, y), Math.atan2(x, z));
+}
+
+/** Looking at `object` from `distance` away however high that is: `rise` is the share of it that's up, and `angle` the way. */
+function standOff(object: Vector3, distance: number, rise: number, angle: number): View {
+  const position = new Vector3().setFromSphericalCoords(distance, Math.acos(rise), angle).add(object);
+  return { position, target: object.clone() };
 }
 
 /**

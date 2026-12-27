@@ -62,6 +62,18 @@ const choose = (page: Page) =>
     el.click();
   });
 
+/** Selects an island from the object list, and waits until the camera and the ship are there. */
+async function select(page: Page, island: string) {
+  await page
+    .locator(`[role="toolbar"][aria-label="Scene objects"] [data-object="node:${island}"]`)
+    .evaluate((el: HTMLElement) => {
+      el.focus();
+      el.click();
+    });
+  await expect.poll(() => selected(page)).toBe(`node:${island}`);
+  await still(page);
+}
+
 async function visit(page: Page, viewport: { width: number; height: number } = DESK) {
   const stage = await load(page, viewport);
   await booth(page, 'there');
@@ -164,6 +176,71 @@ test.describe('my booth @dashboard', () => {
       const scroll = await spotOf(page, 'booth:resume', 2);
       await page.mouse.click(scroll.x, scroll.y);
       await expect(card(page, 'Short resume')).toBeFocused();
+    });
+
+    // The smallest phone draws a pod under 24px across, as it did before (#354), and its window lists the same ones.
+    for (const [width, height, pod] of [
+      [390, 844, 24],
+      [375, 812, 24],
+      [320, 568, 16],
+    ] as const)
+      test(`is in the picture with personal on an upright phone, and opens from there (${String(width)}x${String(height)})`, async ({
+        page,
+      }) => {
+        await load(page, { width, height });
+        await booth(page, 'there');
+        await select(page, 'personal');
+        // Every spot is in the free part of the scene, and shows the thing itself: nothing covers it.
+        const seen = await page.evaluate(() => {
+          const pickAt = (x: number, y: number) =>
+            document.elementFromPoint(x, y)?.tagName === 'CANVAS'
+              ? window.__scene3d?.pick?.(x, y)
+              : undefined;
+          /** The largest square, up to 24px, that picks only `key`, near where it's drawn. */
+          const square = (key: string) => {
+            const at = window.__scene3d?.screen?.(key);
+            if (!at) return 0;
+            for (let side = 24; side > 0; side -= 4)
+              for (let dx = -20; dx <= 20; dx += 2)
+                for (let dy = -20; dy <= 20; dy += 2) {
+                  const [left, top] = [at.x + dx - side / 2, at.y + dy - side / 2];
+                  let all = true;
+                  for (let x = 0; all && x <= side; x += 4)
+                    for (let y = 0; all && y <= side; y += 4) all = pickAt(left + x, top + y) === key;
+                  if (all) return side;
+                }
+            return 0;
+          };
+          const pods = ['pod:roarceus-github-io', 'pod:meeting-notes-react'];
+          const counter = ['postcard', 'resume', 'github', 'linkedin'].map((name) =>
+            window.__scene3d?.screen?.(`booth:${name}`),
+          );
+          return {
+            pods: pods.map(square),
+            booth: square('service:sohan'),
+            counter: counter.map((at) => at && /^(booth|service):/.test(pickAt(at.x, at.y) ?? '')),
+          };
+        });
+        expect(seen).toEqual({ pods: [pod, pod], booth: 24, counter: [true, true, true, true] });
+        await expect(page.locator('[data-label="node:personal"]')).toBeInViewport({ ratio: 1 });
+        const stall = await spotOf(page, 'service:sohan', 2);
+        await page.mouse.click(stall.x, stall.y);
+        await expect(card(page)).toBeVisible();
+        await booth(page, 'here');
+      });
+
+    test('leaves the view of another island on an upright phone', async ({ page }) => {
+      await load(page, PHONE);
+      await booth(page, 'there');
+      await select(page, 'northeastern');
+      expect((await camera(page)).distance).toBeCloseTo(62, 0);
+    });
+
+    test('leaves the view of personal on a phone held sideways', async ({ page }) => {
+      await load(page, { width: 844, height: 390 });
+      await booth(page, 'there');
+      await select(page, 'personal');
+      expect((await camera(page)).distance).toBeCloseTo(62, 0);
     });
 
     test('opens from the typed command, and from a link to it', async ({ page }) => {

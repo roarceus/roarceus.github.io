@@ -45,18 +45,15 @@ interface LoopDeps {
   caf?: (id: number) => void;
   /**
    * Every animation frame while the loop runs, drawn or not: what the computer can do, where the capped draws
-   * don't say. `wasHidden` as in `draw`. `resting` while idle motion waits after a slow frame: these frames
+   * don't say. `wasHidden` is whether the tab was hidden since the last one (`doc.hidden` is already false by then). `resting` while idle motion waits after a slow frame: these frames
    * draw nothing, so they're quick, and say nothing about the computer.
    */
   onTick?: ((now: number, wasHidden: boolean, resting: boolean) => void) | undefined;
 }
 
 export function startLoop(
-  /**
-   * Gets the frame's time, and whether the tab was hidden since the last frame (`doc.hidden` is already
-   * false by then), and whether only idle motion asked for it; returns what still moves.
-   */
-  draw: (now: number, wasHidden: boolean, idle: boolean) => Motion,
+  /** Gets the frame's time, and whether only idle motion asked for it; returns what still moves. */
+  draw: (now: number, idle: boolean) => Motion,
   {
     doc = document,
     win = typeof window === 'undefined' ? undefined : window,
@@ -79,8 +76,6 @@ export function startLoop(
   /** The longest wait for a frame since the last draw: about what that draw took. */
   let longest = 0;
   let wasHidden = false;
-  /** Hidden since the last draw; a tick or more may have passed since. */
-  let owed = false;
   let left = false;
   let late: ReturnType<typeof setTimeout> | undefined;
 
@@ -92,7 +87,6 @@ export function startLoop(
       frame = undefined;
       const hid = wasHidden;
       wasHidden = false;
-      owed ||= hid;
       const resting = !dirty && longest > SLOW.ms;
       if (ticked !== undefined && !hid) longest = Math.max(longest, Math.min(SLOW.most, now - ticked));
       ticked = now;
@@ -100,12 +94,10 @@ export function startLoop(
       const rested = longest <= SLOW.ms || now - drawnAt >= SLOW.times * longest;
       if (dirty || (rested && now >= due - EARLY_MS)) {
         const idle = !dirty;
-        const hidden = owed;
         dirty = false;
-        owed = false;
         drawnAt = now;
         longest = 0;
-        const motion = draw(now, hidden, idle);
+        const motion = draw(now, idle);
         ambient = motion === 'ambient' || motion === 'beating';
         const wait = IDLE_MS[motion === 'beating' ? motion : 'ambient'];
         // From when this one was due, not from now, so the jitter doesn't add up; from now after a pause or motion.
