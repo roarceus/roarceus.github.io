@@ -45,8 +45,9 @@ interface LoopDeps {
   caf?: (id: number) => void;
   /**
    * Every animation frame while the loop runs, drawn or not: what the computer can do, where the capped draws
-   * don't say. `wasHidden` is whether the tab was hidden since the last one (`doc.hidden` is already false by then). `resting` while idle motion waits after a slow frame: these frames
-   * draw nothing, so they're quick, and say nothing about the computer.
+   * don't say. `wasHidden` is whether the tab was hidden since the last one (`doc.hidden` is already false by then).
+   * `resting` while idle motion waits after a slow frame: these frames draw nothing, so they're quick, and say
+   * nothing about the computer.
    */
   onTick?: ((now: number, wasHidden: boolean, resting: boolean) => void) | undefined;
 }

@@ -90,20 +90,21 @@ export function startTurn(deps: TurnDeps): LightTurn {
   slot.append(shade, said, skip);
 
   let node: string | undefined;
-  let next: ReturnType<typeof setTimeout> | undefined;
-  const say = (island: string | undefined) => {
-    if (island === node) return;
-    node = island;
-    clearTimeout(next);
-    said.removeAttribute('data-on');
+  let saidAt = 0;
+  /** Called on every frame, which also times the words: a busy browser may run no timer before the next island (#368). */
+  const say = (island: string | undefined, now = 0) => {
+    if (island !== node) {
+      node = island;
+      saidAt = now;
+      said.removeAttribute('data-on');
+      return;
+    }
     const about = island === undefined ? undefined : words[island];
-    if (!about) return;
-    next = setTimeout(() => {
-      name.textContent = about.name;
-      // On a phone the years go to the next line together.
-      line.textContent = about.line.replace(/(\d) to (?=\d)/, '$1\u00a0to\u00a0');
-      said.toggleAttribute('data-on', true);
-    }, WORDS_MS);
+    if (!about || now - saidAt < WORDS_MS || said.hasAttribute('data-on')) return;
+    name.textContent = about.name;
+    // On a phone the years go to the next line together.
+    line.textContent = about.line.replace(/(\d) to (?=\d)/, '$1\u00a0to\u00a0');
+    said.toggleAttribute('data-on', true);
   };
 
   /** The buttons come back, and the focus with them. */
@@ -119,7 +120,6 @@ export function startTurn(deps: TurnDeps): LightTurn {
   };
   const dispose = () => {
     over();
-    clearTimeout(next);
     if (page.dataset.turn === undefined) return;
     delete page.dataset.turn;
     shade.remove();
@@ -198,7 +198,7 @@ export function startTurn(deps: TurnDeps): LightTurn {
         return () => undefined;
       }
       if (stopped === undefined) {
-        say(pose.node);
+        say(pose.node, now);
         if (time > plan.seconds / 2 && pose.share < 1 - soft(BUTTONS)) over();
       }
       deps.beam(Math.PI / 2 - pose.angle, share);

@@ -210,14 +210,14 @@ describe('the turn of the light (#362)', () => {
     expect(camera.zoom).toBe(1);
   });
 
-  // CI's slowest runner took up to 7 s for a frame, and an island has 2.5 s (#368).
+  // CI's slowest runner took up to 7 s for a frame, and an island has 2.5 s (#368). A browser that busy may run no timer
+  // between two frames, so none runs here.
   it.each([0.6, 1.5, 3, 7])('names every island in order, and ends, where a frame takes %s s', (frame) => {
     const { turn, done } = begin(true);
     const said: string[] = [];
     let now = 1000;
     for (let frames = 0; frames < 60; frames++) {
       now += frame * 1000;
-      vi.advanceTimersByTime(frame * 1000);
       const name = words()?.querySelector('b')?.textContent;
       if (name && name !== said.at(-1)) said.push(name);
       turn.frame(now)();
