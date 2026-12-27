@@ -1385,7 +1385,7 @@ prompt is empty, and a list of matches while you type, both inside the terminal'
 | Inside a pod                          | The next two things in the room, Break something, Leave                    |
 | Something is broken                   | Self-heal, Look at the (or a) broken pod, Break something                  |
 | A broken pod, with others broken      | Self-heal, Fix it, Look at another broken pod                              |
-| The only broken pod                   | Self-heal, Break something, Projects                                       |
+| The only broken pod                   | Self-heal, Fix it, Break something                                         |
 
 A step that can't work is left out (`Run 3 copies` on a cordoned island), and none repeats the last command.
 
@@ -1425,6 +1425,8 @@ A step that can't work is left out (`Run 3 copies` on a cordoned island), and no
 - **Several broken pods** (asked for on 2026-12-27): the button always led to the first broken pod in the list, so from another broken one it
   went to askTRACE, and then vanished. It goes round them now, and `Fix it` heals the one that's open. In the harbor's order, since which
   broke first doesn't matter to a visitor.
+- **Esc** (asked for on 2026-12-27): it went home but left the last pod's result and buttons in the terminal. It brings back `cluster-info` now,
+  which runs nothing and stays out of the history.
 - **Later, in its own issue (#367):** a plunger in the harbor that breaks something, and `Break something` beside `Leave` on phones. Pictures first.
 - `Step inside a pod` and `Break something` aren't always in the terminal now: after one project, for example, `Next` is about that
   project. Both come back after `help` or About, and stepping inside is in each project's details too.

@@ -95,7 +95,8 @@ export function leavePod(): Promise<void> {
 
 /**
  * Esc (inventory §4): inside a pod it leaves, as `exit`; else it clears the skill filter, unless the visitor is at the
- * booth (#344), where no lit pod shows; else it shows the about panel and the home view. Only `exit` runs and prints.
+ * booth (#344), where no lit pod shows; else it shows the about panel, the home view, and what the terminal started with (#361).
+ * Only `exit` runs.
  */
 export function escapeScene(): void {
   if ($insidePod.get() !== undefined) {
@@ -108,6 +109,8 @@ export function escapeScene(): void {
   }
   closePanel();
   askHome();
+  if (start && $terminal.get().entries.at(-1)?.input !== start.input)
+    append({ id: newEntryId(), source: 'page', ...start });
 }
 
 function pushHistory(input: string): void {
@@ -139,11 +142,15 @@ async function resultFor(
   return commandFor(parsed.command) ? { result, command: parsed.command, unlocked } : { result, unlocked };
 }
 
+/** The server-rendered first result, which Esc brings back. */
+let start: Pick<Entry, 'input' | 'result'> | undefined;
+
 /**
  * Shows the server-rendered first result (`kubectl cluster-info`) as the first entry, so the
  * hydrated island matches the HTML. Only before anything has run, so a cleared terminal stays clear.
  */
 export function seedTerminal(input: string, result: CommandResult): void {
+  start = { input, result };
   const { entries, history } = $terminal.get();
   if (entries.length > 0 || history.length > 0) return;
   append({ id: newEntryId(), input, source: 'page', result });

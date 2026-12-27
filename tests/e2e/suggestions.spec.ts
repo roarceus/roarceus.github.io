@@ -279,6 +279,27 @@ test.describe('suggestions in the terminal @dashboard', () => {
     });
   }
 
+  test('Esc brings back what the terminal started with', async ({ page }) => {
+    await open(page, 1280, 800);
+    const steps = next(page).getByRole('link');
+    const start = ['Projects', 'Step inside a pod', 'Break something'];
+    for (const line of ['kubectl describe pod asktrace', 'kubectl describe node northeastern']) {
+      await prompt(page).fill(line);
+      await prompt(page).press('Enter');
+      await expect(output(page)).toContainText(line);
+      await expect(steps).not.toHaveText(start);
+      await prompt(page).press('Escape');
+      // Older results stay in the page, unseen.
+      await expect(output(page)).toContainText('kubectl cluster-info', { useInnerText: true });
+      await expect(output(page)).not.toContainText(line, { useInnerText: true });
+      await expect(steps).toHaveText(start);
+      await expect(prompt(page)).toBeFocused();
+    }
+    // Only what was typed comes back with Up.
+    await prompt(page).press('ArrowUp');
+    await expect(prompt(page)).toHaveValue('kubectl describe node northeastern');
+  });
+
   test('Next goes on from the last result, by keyboard', async ({ page }) => {
     await open(page, 1280, 800);
     const step = (name: string) => next(page).getByRole('link', { name, exact: true });
@@ -289,11 +310,11 @@ test.describe('suggestions in the terminal @dashboard', () => {
     await expect(prompt(page)).toBeFocused();
     await expectNoSeriousA11yViolations(page);
     await step('Break something').press('Enter');
-    // The broken pod is open already, so what is left is to break more or heal it.
-    await expect(next(page).getByRole('link')).toHaveText(['Self-heal', 'Break something', 'Projects']);
-    await step('Projects').press('Enter');
+    // The broken pod is open already, so what is left is to heal it or break more.
+    await expect(next(page).getByRole('link')).toHaveText(['Self-heal', 'Fix it', 'Break something']);
+    await prompt(page).press('Escape');
     await step('Look at the broken pod').press('Enter');
-    await expect(next(page).getByRole('link')).toHaveText(['Self-heal', 'Break something', 'Projects']);
+    await expect(next(page).getByRole('link')).toHaveText(['Self-heal', 'Fix it', 'Break something']);
     await step('Self-heal').press('Enter');
     await expect(output(page)).toContainText('deleted');
   });

@@ -1101,8 +1101,10 @@ test.describe('one-screen desktop @dashboard', () => {
     // As in the concept, going home folds the details, which hold the about view again.
     await expect(details).toBeHidden();
     await expect(page).not.toHaveURL(/run=/);
-    // Nothing ran: the terminal still shows the last command.
-    await expect(page.getByText('$ kubectl get pods -l skill=kafka').filter({ visible: true })).toBeVisible();
+    // The terminal goes home too (#361).
+    const shown = (text: string) => page.getByText(text).filter({ visible: true });
+    await expect(shown('$ kubectl cluster-info')).toBeVisible();
+    await expect(shown('$ kubectl get pods -l skill=kafka')).toHaveCount(0);
     await unfold(page, 'details');
     await expect(details.getByText('cluster-info', { exact: true })).toBeVisible();
   });
