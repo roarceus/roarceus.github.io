@@ -1,5 +1,10 @@
+import { BADGE_TYPES } from '@/lib/game/badges';
+
 import { candidates } from './complete';
-import { enterable } from './pod-objects';
+import { resourceOf } from './get';
+import { enterable, podObject } from './pod-objects';
+import { registry } from './registry';
+import { EGG_VERBS } from './run';
 
 import type { CommandContext } from './types';
 
@@ -168,4 +173,42 @@ export function suggest(input: string, ctx: CommandContext): Suggestion[] {
   const whole = commands(typed, words, ctx.pod !== undefined);
   // The first word is a command, never a name.
   return whole.length > 0 || !words.includes(' ') ? whole : names(typed, ctx);
+}
+
+/** The word that matches nothing, what stands before it, and what could be in its place. */
+export interface Instead {
+  missed: string;
+  after: string | undefined;
+  found: Suggestion[];
+}
+
+/** A word that runs though the list has no such letters: a short name, a flag, or two in one. */
+function runs(word: string, before: string, found: Suggestion[]): boolean {
+  if (/^-|,/.test(word) || /\s(-o|--output)\s+$/.test(before)) return true;
+  const [type = '', name = ''] = word.split('/');
+  if (!resourceOf(type) && !podObject(type) && !BADGE_TYPES.has(type)) return false;
+  // `deployment/asktrace` is `deploy/asktrace`.
+  const typed = found.filter(({ text }) => text.includes('/'));
+  return typed.length === 0 || typed.some(({ text }) => text.includes(`/${name}`));
+}
+
+/** For a line `suggest` has nothing for: what its first wrong word could be. None when the line is right as it is. */
+export function instead(input: string, ctx: CommandContext): Instead | undefined {
+  const line = input.trim();
+  const [, before = '', last = ''] = LAST.exec(line) ?? [];
+  const word = last.toLowerCase();
+  // After a pipe, or first inside a pod, it can be any program.
+  if (word === '' || line.includes('|') || (ctx.pod && !PROGRAM.test(line))) return undefined;
+  const earlier = before && instead(before, ctx);
+  if (earlier) return earlier;
+  const starts = before.replace(PROGRAM, '') === '';
+  const found = before ? suggest(before, ctx) : commands('', '', false);
+  if (
+    found.length === 0 ||
+    suggest(line, ctx).length > 0 ||
+    COMMANDS.some(([command]) => command === line.replace(PROGRAM, '').toLowerCase()) ||
+    (starts ? registry.has(word) || EGG_VERBS.has(word) : runs(word, before, found))
+  )
+    return undefined;
+  return { missed: last, after: starts ? undefined : before.trim(), found };
 }

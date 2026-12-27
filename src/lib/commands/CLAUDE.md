@@ -10,5 +10,6 @@
 - **Interior:** `InteriorView`s are built in the lazy chunk, not the island; 768 wide is the phone layout.
 - **Suggestions (#361):** `complete.ts`, `suggest.ts`, and `next-steps.ts` are only in the terminal's lazy chunk: importing one from
   `run.ts`, the registry, or a component that starts with the page puts it back into startup. None may import a value from `src/config`
-  either, since that's one chunk on every page (it added 247 bytes to `/plain/`): the buttons come in as an argument. A new command needs a row with a plain
+  either, since that's one chunk on every page (it added 247 bytes to `/plain/`): the buttons come in as an argument. `instead` answers a word that matches nothing, and has to stay out of a line that runs: a new short
+  name goes in its test. A new command needs a row with a plain
   name in `suggest.ts`, which a test checks. A word is suggested from any letters in it, but Tab goes on only from its first ones.

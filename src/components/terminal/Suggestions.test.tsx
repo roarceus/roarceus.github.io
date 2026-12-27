@@ -207,7 +207,7 @@ describe('the list while you type (#361)', () => {
     const input = setup();
     typed(input, 'k describe pod ');
     expect(options()).toHaveLength(10);
-    expect(screen.getByText('10 of 12, keep typing to narrow it down')).toBeTruthy();
+    expect(screen.getByText('1 to 10 of 12')).toBeTruthy();
     const status = () => screen.getAllByRole('status').map((region) => region.textContent);
     expect(status()).toContain('12 suggestions');
     press(input, ...Array.from({ length: 11 }, () => 'ArrowDown'));
@@ -222,6 +222,57 @@ describe('the list while you type (#361)', () => {
     expect(status()).toContain('1 suggestion');
     expect(screen.queryByText(/of 12/)).toBeNull();
     await actAsync(() => undefined);
+  });
+
+  it('shows the rest page by page with More and Back, and keeps the focus in the prompt', () => {
+    $snapshot.set({ status: 'ready', data: MANY });
+    const input = setup();
+    typed(input, 'k describe pod ');
+    const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
+    expect(button('Back').disabled).toBe(true);
+    // The box takes no focus either, so a press beside a button leaves the list open.
+    expect(fireEvent.mouseDown(button('More'))).toBe(false);
+    expect(fireEvent.mouseDown(screen.getByText('1 to 10 of 12'))).toBe(false);
+    fireEvent.click(button('More'));
+    expect(options()).toEqual(['a-project-with-a-long-name-11', 'a-project-with-a-long-name-12']);
+    expect(screen.getByText('11 to 12 of 12')).toBeTruthy();
+    expect(picked()).toBeUndefined();
+    expect(button('More').disabled).toBe(true);
+    // The arrows go on from what shows.
+    press(input, 'ArrowDown');
+    expect(picked()).toBe('a-project-with-a-long-name-11');
+    // A pick goes along, so Enter never runs half a line.
+    fireEvent.click(button('Back'));
+    expect(options()).toHaveLength(10);
+    expect(picked()).toBe('a-project-with-a-long-name-1');
+    press(input, 'ArrowUp');
+    expect(picked()).toBeUndefined();
+    fireEvent.click(button('More'));
+    press(input, 'ArrowUp');
+    expect(picked()).toBe('a-project-with-a-long-name-10');
+    // Typing starts over.
+    typed(input, 'k describe pod a');
+    expect(screen.getByText('1 to 10 of 12')).toBeTruthy();
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('says so when nothing matches, and shows what the line could have instead', async () => {
+    const input = setup();
+    typed(input, 'k scale zzz');
+    expect(screen.getByText('Nothing matches "zzz". After k scale you can use:')).toBeTruthy();
+    expect(options()).toEqual(['deploy/asktrace', 'deploy/deployment-gating-bot']);
+    expect(screen.getAllByRole('status').map((region) => region.textContent)).toContain(
+      'Nothing matches "zzz". 2 suggestions',
+    );
+    press(input, 'ArrowDown', 'Enter');
+    expect(input.value).toBe('k scale deploy/asktrace ');
+    typed(input, 'zzz');
+    expect(screen.getByText('Nothing matches "zzz". You can use:')).toBeTruthy();
+    // It only suggests: the line runs as typed.
+    await actAsync(() => {
+      press(input, 'Enter');
+    });
+    expect(ran()).toEqual(['zzz']);
   });
 
   it('keeps what is picked while the cluster changes, so Enter never runs half a line', async () => {

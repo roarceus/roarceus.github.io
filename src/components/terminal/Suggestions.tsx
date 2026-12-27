@@ -7,7 +7,7 @@ import { useKeepFocus } from '@/components/ui/useKeepFocus';
 import type { CommandChip } from '@/config/chips';
 import { completions } from '@/lib/commands/complete';
 import { nextSteps } from '@/lib/commands/next-steps';
-import { suggest } from '@/lib/commands/suggest';
+import { instead, suggest, type Instead } from '@/lib/commands/suggest';
 import { $liveSnapshot } from '@/lib/state/game';
 import { runContext } from '@/lib/state/run';
 import { $insidePod } from '@/lib/state/scene';
@@ -21,9 +21,16 @@ import { $line, $listProps, setLine } from './line';
  * a list of what the line can go on with. The focus stays in the prompt, which hands its keys to `onKey`.
  */
 
-const $found = computed([$line, $terminalOpen, $liveSnapshot, $insidePod], ({ text, quiet }, open) =>
-  quiet || !open ? [] : suggest(text, runContext()),
+const $listed = computed(
+  [$line, $terminalOpen, $liveSnapshot, $insidePod],
+  ({ text, quiet }, open): Partial<Instead> & Pick<Instead, 'found'> => {
+    if (quiet || !open) return { found: [] };
+    const found = suggest(text, runContext());
+    // No dead ends: a word that matches nothing gets what could be in its place.
+    return found.length > 0 ? { found } : (instead(text, runContext()) ?? { found });
+  },
 );
+const $found = computed($listed, ({ found }) => found);
 
 /** The line with the picked one filled in; none until an arrow is pressed. */
 const $pickedLine = atom<string | undefined>(undefined);
@@ -33,11 +40,15 @@ const $picked = computed([$found, $pickedLine], (found, picked) => {
   return at < 0 ? undefined : at;
 });
 
+/** The first one that shows while none is picked, which `More` and `Back` move. */
+const $from = atom(0);
+
 /** The line Tab waited on: a second press there moves on, so the keyboard is never stuck in the prompt. */
 let waited: string | undefined;
 
 $line.listen(({ text, quiet }) => {
   $pickedLine.set(undefined);
+  $from.set(0);
   if (quiet || text !== waited) waited = undefined;
 });
 
@@ -93,10 +104,11 @@ export function onKey({ key, ctrlKey, metaKey, altKey, shiftKey }: KeyboardEvent
   }
   if (count === 0) return false;
   if (key === 'ArrowDown' || key === 'ArrowUp') {
-    // The line itself is one stop on the way round.
-    const stops = count + 1;
-    const next = ((picked ?? count) + (key === 'ArrowDown' ? 1 : stops - 1)) % stops;
+    // From the first one that shows. The line itself is one stop on the way round.
+    const from = $from.get();
+    const next = key === 'ArrowDown' ? (picked ?? from - 1) + 1 : (picked ?? (from || count)) - 1;
     $pickedLine.set($found.get()[next]?.line);
+    $from.set(0);
     return true;
   }
   if (key === 'Escape') {
@@ -106,18 +118,29 @@ export function onKey({ key, ctrlKey, metaKey, altKey, shiftKey }: KeyboardEvent
   return false;
 }
 
-/** In rem: a row, on touch screens too (WCAG 2.5.8 and our 44px), the count's line, and what a name needs. */
-const ROW = 1.75;
+/** Shows another page. A pick goes along to its first row, so Enter still never runs half a line. */
+function show(start: number): void {
+  $from.set(start);
+  if ($picked.get() !== undefined) $pickedLine.set($found.get()[start]?.line);
+}
+
+/**
+ * In rem: a row and the line of `More` and `Back`, on touch screens too (WCAG 2.5.8 and our 44px), the line that says
+ * nothing matches, and what a name needs.
+ */
+const ROW = 1.7;
+const PAGING = 1.5;
 const TOUCH_ROW = 2.75;
-const COUNT_LINE = 1.25;
+const MISSED = 1.5;
 const LETTER = 0.49;
 const PADDING = 1.25;
 const MOST_COLUMNS = 3;
 /** The box before it is measured: 160px, as wide as it gets at 1280. */
-const BOX = { width: 33, height: 10, row: ROW };
+const BOX = { width: 33, height: 10, touch: false };
 
 function List({ id }: { id: string }) {
-  const found = useStore($found);
+  const { found, missed, after } = useStore($listed);
+  const from = useStore($from);
   const picked = useStore($picked);
   const boxRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState(BOX);
@@ -127,8 +150,8 @@ function List({ id }: { id: string }) {
     if (!el) return undefined;
     const measure = () => {
       const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-      const row = window.matchMedia('(pointer: coarse)').matches ? TOUCH_ROW : ROW;
-      if (el.clientHeight > 0) setBox({ width: el.clientWidth / rem, height: el.clientHeight / rem, row });
+      const touch = window.matchMedia('(pointer: coarse)').matches;
+      if (el.clientHeight > 0) setBox({ width: el.clientWidth / rem, height: el.clientHeight / rem, touch });
     };
     measure();
     if (typeof ResizeObserver === 'undefined') return undefined;
@@ -139,16 +162,21 @@ function List({ id }: { id: string }) {
     };
   }, []);
 
-  const { row } = box;
+  const row = box.touch ? TOUCH_ROW : ROW;
+  const paging = box.touch ? TOUCH_ROW : PAGING;
+  const height = box.height - (missed === undefined ? 0 : MISSED);
   // A little less than a whole row still counts: sizes in rem are rounded to pixels.
-  const rows = Math.max(1, Math.floor((box.height - COUNT_LINE) / row + 0.02));
+  const fitting = (rest: number) => Math.max(1, Math.floor(rest / row + 0.02));
   const commands = found.some(({ name }) => name !== undefined);
   const longest = Math.max(...found.map(({ text }) => text.length));
   const columns = commands
     ? 1
     : Math.min(MOST_COLUMNS, Math.max(1, Math.floor(box.width / (longest * LETTER + PADDING))));
+  // The line for the rest takes its room only when there is a rest.
+  const all = found.length <= fitting(height) * columns;
+  const rows = fitting(all ? height : height - paging);
   const size = rows * columns;
-  const start = Math.floor((picked ?? 0) / size) * size;
+  const start = Math.floor(Math.min(picked ?? from, found.length - 1) / size) * size;
   const shown = found.slice(start, start + size);
   const total = String(found.length);
   const last = String(start + shown.length);
@@ -165,7 +193,20 @@ function List({ id }: { id: string }) {
   }, [id, picked]);
 
   return (
-    <div ref={boxRef} className="absolute inset-0 flex flex-col font-mono text-[0.8125rem] print:hidden">
+    // A press anywhere on it leaves the focus in the prompt, or the list would close.
+    // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions
+    <div
+      ref={boxRef}
+      onMouseDown={(event) => {
+        event.preventDefault();
+      }}
+      className="absolute inset-0 flex flex-col font-mono text-[0.8125rem] print:hidden"
+    >
+      {missed !== undefined && (
+        <p className="truncate px-2 leading-6 text-text-muted">
+          {`Nothing matches "${missed}". ${after === undefined ? 'You' : `After ${after} you`} can use:`}
+        </p>
+      )}
       <div
         id={id}
         role="listbox"
@@ -190,9 +231,6 @@ function List({ id }: { id: string }) {
               aria-posinset={index + 1}
               aria-setsize={found.length}
               data-cursor="hook"
-              onMouseDown={(event) => {
-                event.preventDefault();
-              }}
               onClick={() => {
                 pick(index);
               }}
@@ -206,12 +244,37 @@ function List({ id }: { id: string }) {
           );
         })}
       </div>
-      {found.length > size && (
-        <p className="mt-auto px-2 text-xs leading-5 text-text-muted">
-          {start === 0
-            ? `${last} of ${total}, keep typing to narrow it down`
-            : `${String(start + 1)} to ${last} of ${total}`}
-        </p>
+      {!all && (
+        <div
+          className="mt-auto flex gap-1 pl-2 font-sans text-xs text-text-muted"
+          style={{ height: `${String(paging)}rem` }}
+        >
+          <p data-count className="mr-auto self-center font-mono">
+            {`${String(start + 1)} to ${last} of ${total}`}
+          </p>
+          {(
+            [
+              ['Back', '‹ Back', 'astern', start - size],
+              ['More', 'More ›', 'ahead', start + size],
+            ] as const
+          ).map(([label, text, cursor, to]) => (
+            <button
+              key={label}
+              type="button"
+              aria-label={label}
+              // The prompt keeps the focus, where the arrows do the same.
+              tabIndex={-1}
+              data-cursor={cursor}
+              disabled={to < 0 || to >= found.length}
+              onClick={() => {
+                show(to);
+              }}
+              className="rounded-md px-2 font-medium text-text transition-colors duration-ui hover:text-accent disabled:text-text-muted disabled:opacity-50 pointer-coarse:px-4"
+            >
+              {text}
+            </button>
+          ))}
+        </div>
       )}
     </div>
   );
@@ -253,12 +316,14 @@ function Next({ base, chips, root }: Props) {
 
 export function Suggestions(props: Props) {
   const id = useId();
-  const count = useStore($found).length;
+  const { found, missed } = useStore($listed);
+  const count = found.length;
   return (
     <>
       <Next {...props} />
       {count > 0 && <List id={id} />}
       <p role="status" className="sr-only">
+        {missed !== undefined && `Nothing matches "${missed}". `}
         {count > 0 ? `${String(count)} ${count === 1 ? 'suggestion' : 'suggestions'}` : ''}
       </p>
     </>

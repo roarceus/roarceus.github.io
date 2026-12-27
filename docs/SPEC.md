@@ -498,8 +498,12 @@ Commands we shipped before ADR 0007 that the concept lacks (`version`, `port-for
   anywhere in a command, its plain name, or a pod's name, so `skills` finds `kubectl top skills`.
   Nothing is picked until an arrow is pressed, so Enter runs exactly what was typed. Picking (Enter, Tab, a click, or a tap) fills the
   word in and never runs the line. Esc closes the list, and so does leaving the prompt. A line out of the history opens none until it's edited.
-  When not all fit, the last line counts them (`10 of 18, keep typing to narrow it down`), and the arrows go on to the rest. The box
-  keeps its size: five rows, or three on touch screens. Screen readers hear how many there are and which one is picked.
+  When not all fit, the last line says which ones show (`1 to 5 of 16`), with `Back` and `More` for the other pages. The arrows go on
+  to them too. A press on those buttons leaves the focus in the prompt, and what is picked goes along to the new page.
+  When a word matches nothing, the list says so and shows what could be in its place: `Nothing matches "z". After k get you can use:`.
+  It stays out of a line that runs, such as one with a short name (`k get svc`).
+  The box keeps its size: five rows, or four under that message. On touch screens it's three, or two when there are more pages or a message. Screen readers
+  hear how many there are and which one is picked.
 - Ten buttons run a command visibly, with it as their tooltip (section 4 says where each is): the seven sections (About,
   Experience, Projects, Skills, Certifications, Achievements, Updates), and Step inside a pod, Break something, and
   Self-heal.

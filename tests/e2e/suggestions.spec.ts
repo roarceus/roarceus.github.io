@@ -11,6 +11,9 @@ const options = (page: Page) => list(page).getByRole('option');
 const output = (page: Page) => page.getByRole('log', { name: 'Terminal output' });
 const picked = (page: Page) => page.getByRole('option', { selected: true });
 const next = (page: Page) => page.locator('[data-next]');
+/** Which rows show, and the buttons to the others. */
+const count = (page: Page) => page.locator('[data-count]');
+const paging = (page: Page) => page.getByRole('button', { name: /^(More|Back)$/ });
 const SCALED = /deployment.apps\/oct-data-api scaled/;
 
 const SIZES = [
@@ -80,7 +83,7 @@ test.describe('suggestions in the terminal @dashboard', () => {
       await expect(prompt(page)).toHaveValue('k scale ');
       // My featured projects first, and as many as fit.
       await expect(options(page).first()).toHaveText('deploy/asktrace');
-      await expect(page.getByText(/^\d+ of \d+, keep typing to narrow it down$/)).toBeVisible();
+      await expect(count(page)).toHaveText(/^1 to \d+ of \d+$/);
       expect(await fits(page)).toBe(true);
       expect(await places(page)).toEqual(before);
       await expectNoHorizontalOverflow(page);
@@ -131,12 +134,18 @@ test.describe('suggestions in the terminal @dashboard', () => {
         await prompt(tablet).tap();
         await prompt(tablet).pressSequentially('k scale ');
         await expect(options(tablet).first()).toHaveText('deploy/asktrace');
-        // Three rows, for a finger.
-        for (const row of await options(tablet).all())
+        // For a finger, and so are the buttons to the rest.
+        for (const row of [...(await options(tablet).all()), ...(await paging(tablet).all())])
           expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(43.99);
         expect(await fits(tablet)).toBe(true);
         expect(await places(tablet)).toEqual(before);
         await expectNoSeriousA11yViolations(tablet, { targetSize: true });
+        const first = await options(tablet).allTextContents();
+        await paging(tablet).filter({ hasText: 'More' }).tap();
+        await expect(options(tablet).first()).not.toHaveText(first[0] ?? '');
+        await expect(prompt(tablet)).toBeFocused();
+        await paging(tablet).filter({ hasText: 'Back' }).tap();
+        await expect(options(tablet)).toHaveText(first);
         await prompt(tablet).pressSequentially('oct-da');
         await options(tablet).filter({ hasText: 'deploy/oct-data-api' }).tap();
         await options(tablet).filter({ hasText: '--replicas=2' }).tap();
@@ -162,6 +171,33 @@ test.describe('suggestions in the terminal @dashboard', () => {
     await expect(page.getByText(new RegExp(`^\\d+ to ${String(total)} of ${String(total)}$`))).toBeVisible();
     expect(await fits(page)).toBe(true);
   });
+
+  for (const [width, height] of SIZES)
+    test(`every match can be reached with the mouse, and a typo is no dead end, at ${String(width)}`, async ({
+      page,
+    }) => {
+      await open(page, width, height);
+      const before = await places(page);
+      await prompt(page).click();
+      await prompt(page).fill('k get z');
+      await expect(page.getByText('Nothing matches "z". After k get you can use:')).toBeVisible();
+      await expectNoSeriousA11yViolations(page, { targetSize: true });
+      const total = Number(await options(page).first().getAttribute('aria-setsize'));
+      const seen = new Set<string>();
+      for (;;) {
+        expect(await fits(page)).toBe(true);
+        expect(await places(page)).toEqual(before);
+        for (const text of await options(page).allTextContents()) seen.add(text);
+        const shown = await count(page).textContent();
+        if (shown?.endsWith(` to ${String(total)} of ${String(total)}`)) break;
+        await paging(page).filter({ hasText: 'More' }).click();
+        await expect(count(page)).not.toHaveText(shown ?? '');
+      }
+      expect(seen.size).toBe(total);
+      await expect(prompt(page)).toBeFocused();
+      await options(page).last().click();
+      await expect(prompt(page)).toHaveValue(/^k get .+ $/);
+    });
 
   test('Esc closes the list and only that, and Tab still leaves the prompt', async ({ page }) => {
     await open(page, 1280, 800);

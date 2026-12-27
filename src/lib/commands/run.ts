@@ -25,7 +25,16 @@ const SUGGESTIONS = [
 ];
 
 /** Verbs that may be an easter egg (design §7): the game chunk decides. */
-const EGG_VERBS = new Set(['sudo', 'rm', 'vim', 'vi', 'nano', 'k9s', 'whoami', 'auth']);
+export const EGG_VERBS: ReadonlySet<string> = new Set([
+  'sudo',
+  'rm',
+  'vim',
+  'vi',
+  'nano',
+  'k9s',
+  'whoami',
+  'auth',
+]);
 
 const verbOf = (cmd: ParsedCommand): string =>
   (cmd.program === 'kubectl' ? (cmd.flags.help === undefined ? cmd.verb : 'help') : cmd.program) ?? 'help';

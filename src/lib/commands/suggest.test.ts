@@ -6,7 +6,7 @@ import { withGame } from '@/lib/game/overlay';
 
 import { completions } from './complete';
 import { ctx, SNAPSHOT } from './fixtures';
-import { suggest } from './suggest';
+import { instead, suggest } from './suggest';
 
 import type { CommandContext } from './types';
 
@@ -187,5 +187,71 @@ describe('suggest', () => {
       expect(suggest('k scale zzz', ctx())).toEqual([]);
       expect(suggest('nope x', ctx())).toEqual([]);
     });
+  });
+});
+
+describe('instead', () => {
+  const shown = (input: string, c: CommandContext = ctx()) => {
+    const found = instead(input, c);
+    return found && { ...found, found: found.found.map(({ line }) => line) };
+  };
+
+  it('offers what the line could go on with where a word matches nothing', () => {
+    expect(shown('k get z')).toEqual({ missed: 'z', after: 'k get', found: lines('k get ') });
+    expect(shown('k scale zzz')).toEqual({ missed: 'zzz', after: 'k scale', found: lines('k scale ') });
+    expect(shown('k scale deploy/z')).toMatchObject({ missed: 'deploy/z', after: 'k scale' });
+    expect(shown('k describe pod zzz ')).toMatchObject({ missed: 'zzz', after: 'k describe pod' });
+    expect(shown('k scale deploy/asktrace z')?.found).toHaveLength(4);
+  });
+
+  it('goes back to the first word that matches nothing', () => {
+    expect(shown('k get z more words')).toMatchObject({ missed: 'z', after: 'k get' });
+    const all = shown('nope x');
+    expect(all).toMatchObject({ missed: 'nope', after: undefined });
+    expect(all?.found[0]).toBe('kubectl cluster-info');
+    expect(shown('k nope')).toMatchObject({ missed: 'nope', after: undefined, found: lines('k ') });
+  });
+
+  it('keeps out of a line that runs, short names and all', () => {
+    for (const line of [
+      '',
+      '   ',
+      'k top skills',
+      'k top skills ',
+      'help',
+      'about',
+      'version',
+      'sudo rm -rf /',
+      'k9s',
+      'k get no',
+      'k get svc',
+      'k get cm',
+      'k get deploy',
+      'k get ns',
+      'k get exp',
+      'k get badge',
+      'k describe po asktrace',
+      'k get pod/asktrace',
+      'k get pods -o json',
+      'k get pods -o wide',
+      'k get pods -n projects',
+      'k get pods --all-namespaces',
+      'k get nodes mastercontrol',
+      'k get secret asktrace-story | base64 -d',
+      'k scale deployment/asktrace --replicas=2',
+      'k scale deploy/asktrace --replicas=3 ',
+      'k delete pod asktrace deployment-gating-bot',
+      'k logs updates',
+      'k logs -f updates',
+      'k exec -it asktrace -- sh',
+      'k apply -f contact.yaml',
+      'k config use-context plain',
+      'k port-forward svc/github',
+    ])
+      expect(shown(line), line).toBeUndefined();
+    // Inside a pod, a word can be the shell's own.
+    expect(shown('ls', ctx({ pod: 'asktrace' }))).toBeUndefined();
+    expect(shown('cat zzz', ctx({ pod: 'asktrace' }))).toBeUndefined();
+    expect(shown('k scale zzz', ctx({ snapshot: undefined }))).toBeUndefined();
   });
 });

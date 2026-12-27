@@ -1362,7 +1362,8 @@ prompt is empty, and a list of matches while you type, both inside the terminal'
 | Empty           | The result, and `Next` with up to three buttons that fit it, in the place of `Or try` |
 | A command       | Up to five matches, one per row, with a plain name beside each                        |
 | A name in it    | Matches in columns, featured projects first: for `k scale`, only what can scale       |
-| Too many to fit | As many as fit, and `9 of 12, keep typing to narrow it down` on the last line         |
+| Too many to fit | As many as fit, and `1 to 5 of 16` with `Back` and `More` on the last line            |
+| A wrong word    | `Nothing matches "z". After k get you can use:`, and what could be in its place       |
 
 - **One word at a time:** picking a word fills it in and suggests the next. It never runs a half-finished command.
 - **Matching:** anywhere in a name or in the plain name. `oct` finds `deploy/oct-data-api`, and `skills` finds `kubectl top skills`.
@@ -1370,7 +1371,7 @@ prompt is empty, and a list of matches while you type, both inside the terminal'
   history while the prompt is empty, and a line brought back from it opens no list until it's edited. Tab completes as it does now,
   but the second Tab's popup goes: the list shows the same matches, and the popup would cover it.
 - **The box** keeps its size and doesn't scroll, and the harbor doesn't move. The list covers the output and the `Next` row, 160px in all:
-  five rows of 28px and a line for the count. On touch screens a row is 44px, so three fit.
+  five rows of 27px and a line of 24px for `Back` and `More`. On touch screens each is 44px, so two rows fit beside it.
 - **Names** go in two columns, or three on wide screens. Projects keep their `order`, which puts the three featured ones first.
 
 | After                                 | `Next`                                                                     |
@@ -1408,6 +1409,9 @@ A step that can't work is left out (`Run 3 copies` on a cordoned island), and no
 - **`Next` keeps all three buttons** down to 900px, where the word `Next` is only for screen readers and a long project name is cut short.
 - **Names** fit in three columns only when they are short, since the box stays 560px wide.
 - **A command that needs a name** (`k scale`) lists the names before the space is typed.
+- **More and Back** (asked for on 2026-12-26, after trying the preview): the last line said `keep typing to narrow it down`, which only helps
+  someone who knows what is there. A mouse or a finger couldn't get past the first page, and a wrong word closed the list. The
+  buttons are 44px tall on touch screens, so a page there has two rows. A scrolling list was turned down: nothing scrolls inside a card.
 - **The review** found 11 things, all fixed with a test each. The worst: a pod that changed while something was picked dropped the pick,
   so Enter ran half a line.
 - `Step inside a pod` and `Break something` aren't always in the terminal now: after one project, for example, `Next` is about that
