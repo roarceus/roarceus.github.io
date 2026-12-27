@@ -126,18 +126,49 @@ describe('nextSteps', () => {
     expect(await labels(input)).toEqual(expected);
   });
 
-  it('inside a pod, offers what is in it, less what was just read', async () => {
-    const pod = 'asktrace';
-    expect(await steps('get pods', { pod })).toEqual([
-      { label: 'ConfigMap', command: 'get configmap asktrace-config -o yaml' },
-      { label: 'Read the secret', command: 'decode asktrace' },
-      { label: 'Leave', command: 'exit' },
-    ]);
-    // As the terminal keeps it: `decode` echoes the real kubectl line.
-    const result = await exec('decode asktrace', { pod });
-    const next = nextSteps({ input: result.echo ?? '', result }, ctx({ pod }), BUTTONS);
-    expect(next.map(({ label }) => label)).toEqual(['ConfigMap', 'Leave', 'Projects']);
-    expect((await labels('get cm asktrace-config', { pod }))[0]).toBe('Read the secret');
+  describe('inside a pod', () => {
+    const inside = (open?: Parameters<typeof nextSteps>[3], more: Partial<CommandContext> = {}) =>
+      nextSteps(undefined, ctx({ pod: 'asktrace', ...more }), BUTTONS, open);
+
+    it.each([
+      [undefined, 'ConfigMap', 'Read the secret'],
+      ['container', 'ConfigMap', 'Read the secret'],
+      ['configmap', 'Read the secret', 'Service'],
+      ['secret', 'Read the secret', 'Service'],
+      ['decoded', 'Service', 'Events'],
+      ['service', 'Events', 'Container'],
+      ['events', 'Container', 'ConfigMap'],
+    ] as const)('goes on from %s to %s and %s', (open, ...next) => {
+      expect(inside(open).map(({ label }) => label)).toEqual([...next, 'Break something', 'Leave']);
+    });
+
+    it('goes round the whole room by its first button', async () => {
+      let open: Parameters<typeof nextSteps>[3];
+      const seen: unknown[] = [];
+      for (let i = 0; i < 5; i++) {
+        const { view } = await exec(inside(open)[0]?.command ?? '', { pod: 'asktrace' });
+        open = view?.part;
+        seen.push(open);
+      }
+      expect(seen).toEqual(['configmap', 'decoded', 'service', 'events', 'container']);
+      expect(inside(open)[0]?.label).toBe('ConfigMap');
+    });
+
+    it('goes by what is open, whatever ran last', async () => {
+      const result = await exec('help', { pod: 'asktrace' });
+      const next = nextSteps({ input: 'help', result }, ctx({ pod: 'asktrace' }), BUTTONS, 'service');
+      expect(next[0]?.label).toBe('Events');
+    });
+
+    it('offers no breaking with nothing left to break', () => {
+      const pod = { phase: 'CrashLoopBackOff', size: 1 } as const;
+      const all = live({ pods: { asktrace: pod, 'deployment-gating-bot': pod } });
+      expect(inside(undefined, all).map(({ label }) => label)).toEqual([
+        'ConfigMap',
+        'Read the secret',
+        'Leave',
+      ]);
+    });
   });
 
   it('while something is broken, heals first', async () => {

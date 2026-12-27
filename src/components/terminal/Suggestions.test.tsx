@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { commandChips } from '@/config/chips';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import { closeExplore } from '@/lib/state/controls';
 import { play, resetGame } from '@/lib/state/game';
+import { runCommand } from '@/lib/state/run';
 import { $insidePod } from '@/lib/state/scene';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 import { $terminal, $terminalOpen } from '@/lib/state/terminal';
@@ -383,6 +384,20 @@ describe('Next (#361)', () => {
     expect(next().getByRole('link', { name: 'Look at askTRACE' }).title).toBe(
       'kubectl describe pod asktrace',
     );
+  });
+
+  it('goes round the room inside a pod, by the details that are open', async () => {
+    setup();
+    for (const [line, ...expected] of [
+      ['exec -it asktrace -- sh', 'ConfigMap', 'Read the secret'],
+      ['describe svc', 'Events', 'Container'],
+      ['get pods', 'ConfigMap', 'Read the secret'],
+    ] as const) {
+      void runCommand(line, 'link');
+      await waitFor(() => {
+        expect(labels()).toEqual([...expected, 'Break something', 'Leave']);
+      });
+    }
   });
 
   it('does not go by a line cancelled with Ctrl+C', () => {

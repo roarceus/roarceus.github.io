@@ -7,9 +7,9 @@ import { splitTypeName } from './format';
 import { enterable } from './pod-objects';
 import { selectorRun } from './top';
 
-import type { CommandContext, CommandResult } from './types';
+import type { CommandContext, CommandResult, InteriorView } from './types';
 
-/** The terminal's `Next` (#361): up to three commands that go on from the last result. */
+/** The terminal's `Next` (#361): up to three commands that go on from the last result, and four inside a pod. */
 
 export type NextStep = Pick<CommandChip, 'label' | 'command'>;
 
@@ -51,6 +51,26 @@ function withTopSkill({ projects, skills }: ClusterSnapshot): NextStep[] {
   return top ? [{ label: `Projects with ${top.name}`, command: wordsOf(selectorRun(top.name)) }] : [];
 }
 
+type Part = InteriorView['part'];
+
+/** Inside a pod: the next two things in the room after the one that is `open`, round and round, and the ways out. */
+function inRoom(pod: string, open: Part | undefined, breaking: NextStep[]): NextStep[] {
+  const room: (NextStep & { part: Part })[] = [
+    { part: 'configmap', label: 'ConfigMap', command: `get configmap ${pod}-config -o yaml` },
+    { part: 'decoded', label: 'Read the secret', command: `decode ${pod}` },
+    { part: 'service', label: 'Service', command: `describe svc ${pod}` },
+    { part: 'events', label: 'Events', command: `get events --for pod/${pod}` },
+    { part: 'container', label: 'Container', command: `describe pod ${pod}` },
+  ];
+  // The secret before it's read comes just before reading it. With nothing open it starts over, as `findIndex` is -1.
+  const at = open === 'secret' ? 0 : room.findIndex(({ part }) => part === open);
+  return [
+    ...[...room, ...room].slice(at + 1, at + 3).map(({ label, command }) => ({ label, command })),
+    ...breaking,
+    { label: 'Leave', command: 'exit' },
+  ];
+}
+
 const SECTIONS = ['Certifications', 'Achievements', 'Updates'];
 const others = (chips: Chips, section: string) =>
   chips(...SECTIONS.filter((label) => label !== section), 'Projects');
@@ -90,12 +110,14 @@ function after(input: string, result: CommandResult, snapshot: ClusterSnapshot, 
 
 /**
  * Up to three steps after `last`, the newest command with its result, or for the start without one. The `buttons` come
- * from the page: imported here, they would join the config chunk that every page loads.
+ * from the page: imported here, they would join the config chunk that every page loads. `open` is what the details show
+ * inside a pod.
  */
 export function nextSteps(
   last: { input: string; result: CommandResult } | undefined,
   ctx: CommandContext,
   buttons: readonly CommandChip[],
+  open?: Part,
 ): NextStep[] {
   const chips: Chips = (...labels) =>
     labels.flatMap((label) =>
@@ -104,18 +126,9 @@ export function nextSteps(
   const { snapshot, pod } = ctx;
   const [broken] = snapshot ? failingPods(snapshot) : [];
   const canBreak = !snapshot || breakablePods(snapshot).length > 0;
+  if (pod !== undefined) return inRoom(pod, open, canBreak ? chips('Break something') : []);
   let steps: NextStep[] = [];
-  if (pod !== undefined) {
-    // Less what the panel shows. By the view: `decode` echoes another line than it was asked with.
-    const read = last?.result.view?.part;
-    steps = [
-      ...(read === 'configmap'
-        ? []
-        : [{ label: 'ConfigMap', command: `get configmap ${pod}-config -o yaml` }]),
-      ...(read === 'decoded' ? [] : [{ label: 'Read the secret', command: `decode ${pod}` }]),
-      { label: 'Leave', command: 'exit' },
-    ];
-  } else if (broken !== undefined) {
+  if (broken !== undefined) {
     steps = [
       ...chips('Self-heal'),
       { label: 'Look at the broken pod', command: `describe pod ${broken}` },

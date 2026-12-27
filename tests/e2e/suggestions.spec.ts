@@ -155,6 +155,32 @@ test.describe('suggestions in the terminal @dashboard', () => {
     });
   }
 
+  for (const [width, height] of SIZES) {
+    test(`Next goes round the room inside a pod at ${String(width)}`, async ({ page }) => {
+      await open(page, width, height);
+      await next(page).getByRole('link', { name: 'Step inside a pod' }).click();
+      const steps = next(page).getByRole('link');
+      const names = ['ConfigMap', 'Read the secret', 'Service', 'Events', 'Container'];
+      for (const [i] of names.entries()) {
+        await expect(steps).toHaveText([
+          names[i] ?? '',
+          names[(i + 1) % names.length] ?? '',
+          'Break something',
+          'Leave',
+        ]);
+        // Whole, and in one row.
+        for (const step of await steps.all())
+          expect(await step.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+        const [box, last] = await Promise.all([next(page).boundingBox(), steps.last().boundingBox()]);
+        expect((last?.x ?? 0) + (last?.width ?? 0)).toBeLessThanOrEqual((box?.x ?? 0) + (box?.width ?? 0));
+        await steps.first().click();
+      }
+      await expect(steps.first()).toHaveText('ConfigMap');
+      await steps.last().click();
+      await expect(steps).toHaveText(['Projects', 'Step inside a pod', 'Break something']);
+    });
+  }
+
   test('every match can be reached with the arrows', async ({ page }) => {
     await open(page, 1280, 800);
     await prompt(page).fill('k describe pod ');

@@ -1382,7 +1382,7 @@ prompt is empty, and a list of matches while you type, both inside the terminal'
 | Experience or one island              | One of its projects, Projects, Skills                                      |
 | Skills or one skill                   | Projects with the top skill (or the first match), Projects, Certifications |
 | Certifications, Achievements, Updates | The other two, and Projects                                                |
-| Inside a pod                          | ConfigMap, Read the secret, Leave                                          |
+| Inside a pod                          | The next two things in the room, Break something, Leave                    |
 | Something is broken                   | Self-heal, the broken pod, Break something                                 |
 
 A step that can't work is left out (`Run 3 copies` on a cordoned island), and none repeats the last command.
@@ -1417,6 +1417,10 @@ A step that can't work is left out (`Run 3 copies` on a cordoned island), and no
 - **Two bugs found on the preview,** fixed here. Space after a click on the output drew a ring around it. And the huts hung over
   the edge of their islands (#365): they were sunk 0.7 into the ground. They now stand on the grass, clear of the path and the outline,
   a little further from the pier where the path is. The pier lamps' cache never got a hit, so it went, which paid for the change.
+- **Inside a pod** (asked for on 2026-12-26): `Projects` had filled the empty place in `Next`, and picking a project then showed its card
+  over another pod's room. The mismatch was older: v0.8.2 has it too (#366). Now `Next` goes round the room two things at a time, with
+  `Break something` and `Leave` after them, and opening something else in the harbor steps outside to it.
+- **Later, in its own issue:** a plunger in the harbor that breaks something, and `Break something` beside `Leave` on phones. Pictures first.
 - `Step inside a pod` and `Break something` aren't always in the terminal now: after one project, for example, `Next` is about that
   project. Both come back after `help` or About, and stepping inside is in each project's details too.
 

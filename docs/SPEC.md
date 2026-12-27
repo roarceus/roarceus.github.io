@@ -492,7 +492,9 @@ Commands we shipped before ADR 0007 that the concept lacks (`version`, `port-for
 - History (Up/Down); Tab completion stays as an extra.
 - **While the prompt is empty (#361)** the open terminal shows `Next` under the output: up to three commands that go on from the
   last result, such as `Step inside it`, `Run 3 copies`, and `Delete it` after one project. `Projects`, `Step inside a pod`, and
-  `Break something` are there at the start and after any other result. While a pod fails, `Self-heal` comes first.
+  `Break something` are there at the start and after any other result. While a pod fails, `Self-heal` comes first. Inside a pod there
+  are four: the next two things in the room after the one that's open (ConfigMap, Read the secret, Service, Events, Container, and
+  round again), `Break something`, and `Leave`.
 - **While you type (#361)** a list takes the place of the output and `Next`. It suggests one word at a time: whole commands
   first, one per row with a plain name each, then the names a command takes, in columns, my featured projects first. Letters match
   anywhere in a command, its plain name, or a pod's name, so `skills` finds `kubectl top skills`.
@@ -538,7 +540,8 @@ state is an overlay on the content ([ADR 0011](adr/0011-game-state-overlay.md)),
   health pill shows; `rollout restart deploy/<slug>` fixes it, one pod at a time when it has replicas.
 - **From inside a pod (#362):** `chaos start` crashes that pod, prints `command terminated with exit code 137`, and puts the visitor
   outside to see it. If it can't break (it's failing already, or its node is cordoned), another one breaks, and the visitor steps out to that. Self-heal
-  steps out too; `delete pod` and the others keep the visitor inside. A crashing pod's events end with a `BackOff` warning.
+  steps out too; `delete pod` and the others keep the visitor inside. Opening something else that stands in the harbor (another project,
+  an island, a certificate, a skill's projects) steps outside to it (#366); a list, help, or a mistake doesn't. A crashing pod's events end with a `BackOff` warning.
 - **The camera (#362):** on a desk, a command that acts on a pod shows its whole island with the crane, between the open
   terminal and the details. A click on a pod goes closer, and opening or closing the terminal moves nothing.
 - **Scale:** `scale deploy/<slug> --replicas=1..4` adds or removes replica pods on the same node,

@@ -9,6 +9,7 @@ import { completions } from '@/lib/commands/complete';
 import { nextSteps } from '@/lib/commands/next-steps';
 import { instead, suggest, type Instead } from '@/lib/commands/suggest';
 import { $liveSnapshot } from '@/lib/state/game';
+import { $panel } from '@/lib/state/panel';
 import { runContext } from '@/lib/state/run';
 import { $insidePod } from '@/lib/state/scene';
 import { $terminal, $terminalOpen } from '@/lib/state/terminal';
@@ -292,6 +293,8 @@ function Next({ base, chips, root }: Props) {
   useStore($liveSnapshot);
   useStore($insidePod);
   const { entries } = useStore($terminal, { keys: ['entries'] });
+  const shown = useStore($panel)?.target;
+  const open = shown?.kind === 'interior' ? shown.view.part : undefined;
   // A sequence's own lines, the contact form's, and a line cancelled with Ctrl+C aren't commands.
   const last = entries.findLast(
     ({ source, input }) => source !== 'game' && source !== 'form' && input !== '' && !input.endsWith('^C'),
@@ -300,12 +303,12 @@ function Next({ base, chips, root }: Props) {
     <div data-next {...keepFocus} className="@container font-sans text-[0.8125rem] text-text-muted">
       <div className="flex items-center gap-2">
         <span className="@max-[28rem]:sr-only">Next</span>
-        {nextSteps(last, runContext(), chips).map((step) => (
+        {nextSteps(last, runContext(), chips, open).map((step) => (
           <ChipLink
             key={step.command}
             chip={step}
             base={base}
-            // All three show at every width: a long name in one is cut short, and it's whole in the tooltip.
+            // All of them show at every width: a long name in one is cut short, and it's whole in the tooltip.
             className={`min-w-0 truncate rounded-md border border-border-strong px-2 leading-7 font-medium text-text transition-colors duration-ui hover:border-accent-soft hover:text-accent @min-[28rem]:px-2.5 pointer-coarse:leading-[2.625rem] ${focusRing}`}
           />
         ))}
