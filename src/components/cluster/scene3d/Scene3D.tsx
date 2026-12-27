@@ -1081,7 +1081,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         glideTo(
           acts && spot
             ? actView(angle, at, spot.position, cardShare().x)
-            : arrangement === 'upright' && key === `node:${BOOTH_NODE}` && spot?.pier
+            : // `upright` is for tablets too, which keep the view the other islands have.
+              arrangement === 'upright' && size().width < 600 && key === `node:${BOOTH_NODE}` && spot?.pier
               ? boothSideView(at, spot.pier.angle)
               : focusView(angle.position, angle.target, at, kind, arrangement, cardShare().y),
         );

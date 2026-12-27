@@ -20,7 +20,8 @@
   never by how far the booth is: turned around at home it must stay. A thing added to the scene picks before its first frame, so `show`
   places it at once. What only takes clicks hides its material, not itself (`shows` in `pick.ts`). Its materials light themselves a little: under the awning my face would be too dark. The card reserves
   room for the helm's buttons (above it on phones, under it on the desk); check `booth.spec.ts` at 1024x700 and 844x390 after adding a plank.
-- **The booth on upright phones (#354):** `boothSideView` looks along the pier. After moving the booth, the pier, or the ship's dock, run
+- **The booth on upright phones (#354):** `boothSideView` looks along the pier, on screens under 600px wide (`upright` is for
+  tablets too, and they keep their view). After moving the booth, the pier, or the ship's dock, run
   `booth.spec.ts`: the ship must not cover the counter, nor the booth or its bubble a pod.
 - **Lazy chunks after a deploy (#346):** the deploy removes the old ones. `reloadInto` (`lib/state/reload.ts`) reloads the page once
   to step inside a pod; the bay, the landmarks, and the helm do without their chunk.

@@ -70,7 +70,7 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start (`audits/performance.md`, #265, accepted).
-- Tight budgets, so anything more needs a decision first (CI can measure about 14 bytes more than here): 3D scene 192,969 of 193,000 (CI measures 8 more),
+- Tight budgets, so anything more needs a decision first (CI can measure about 14 bytes more than here): 3D scene 192,975 of 193,000 (CI measures 8 more),
   room 2,448 of 2,462, sound 6,713 of 7,500, helm 11,838 of 12,000, startup 112,603 of 112,800, island 42,286 of 42,472, suggestions 6,149 of 6,490, animals 11,372
   of 11,965, booth card 5,943 of 5,959; at home up to 84,300 triangles of 85,000 and 130 calls of 140 with the whale up; from above, 97,635 of 98,000 and 165 of 175.
 - A page from before a release does without the helm until a refresh. Accepted on 2026-12-23: a self-updating page isn't worth it.

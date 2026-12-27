@@ -236,12 +236,16 @@ test.describe('my booth @dashboard', () => {
       expect((await camera(page)).distance).toBeCloseTo(62, 0);
     });
 
-    test('leaves the view of personal on a phone held sideways', async ({ page }) => {
-      await load(page, { width: 844, height: 390 });
-      await booth(page, 'there');
-      await select(page, 'personal');
-      expect((await camera(page)).distance).toBeCloseTo(62, 0);
-    });
+    for (const [name, viewport] of [
+      ['a phone held sideways', { width: 844, height: 390 }],
+      ['an upright tablet', { width: 768, height: 1024 }],
+    ] as const)
+      test(`leaves the view of personal on ${name}`, async ({ page }) => {
+        await load(page, viewport);
+        await booth(page, 'there');
+        await select(page, 'personal');
+        expect((await camera(page)).distance).toBeCloseTo(62, 0);
+      });
 
     test('opens from the typed command, and from a link to it', async ({ page }) => {
       await load(page, DESK);

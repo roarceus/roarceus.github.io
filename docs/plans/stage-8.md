@@ -1451,6 +1451,8 @@ One PR on `feat/stage-8-booth-phone-view`, which also fixes the turn of the ligh
   ship covered the counter; from lower down, the `Say hi!` bubble covered a pod.
 - **Tap sizes:** the largest square on a pod goes from 34px to 29px at 390x844 and from 21px to 18px at 320x568, which was under 24px before.
   The window lists the same pods as links there.
+- **Tablets keep their view,** as #354 says: `upright` is for them too, so the new view is for screens under 600px wide. The preview
+  showed that it had gone to tablets.
 - **Not in it:** a pod on `personal` still gets today's view. The notice board is behind the ship.
 - **No budget was raised.** The view cost about 100 bytes more than there was room for. It came back from code that was there twice: the
   camera's placing by angle, a point's spot on the screen, and the test hook's list of names. The loop no longer tells a draw
