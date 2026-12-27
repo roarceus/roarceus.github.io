@@ -1408,7 +1408,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const open = (module: RoomModule, slug: string, cut: boolean) => {
         cancelStep = undefined;
         roomAtView = true;
-        room = module.buildRoom(slug, pods.get(slug)?.phase ?? 'Running', palette, shadows);
+        room = module.buildRoom(slug, palette, shadows);
         room.pick(pickedPart($panel.get()?.target));
         objects.inside(true);
         shadowsDue = true;

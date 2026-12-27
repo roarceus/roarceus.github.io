@@ -75,14 +75,16 @@ const pagerButton = `relative inline-flex min-h-8 items-center justify-center wh
 // `Show details` and `Hide`, over the scene and on the card.
 const foldButton = `${button('secondary', 'concept')} bg-(--card) phone:hidden print:hidden`;
 
-/** A pod's phase color, as the concept's `.st-<phase>`. */
-const PHASE_TONE: Record<PodPhase, string> = {
+/** A pod's phase color, as the concept's `.st-<phase>`, and an event type's. */
+const PHASE_TONE: Record<PodPhase | 'Normal' | 'Warning', string> = {
+  Normal: 'text-status-running',
   Running: 'text-status-running',
   Pending: 'text-status-pending',
   Completed: 'text-status-completed',
   ContainerCreating: 'text-status-pending',
   Terminating: 'text-status-failed',
   CrashLoopBackOff: 'text-status-failed',
+  Warning: 'text-status-failed',
 };
 
 // A skill chip (the concept's `.chip`): drawn 11px, inside a 44px hit area that drops to 24px on the desk.
@@ -203,7 +205,7 @@ function interiorBlock(block: InteriorBlock, index: number, base: string) {
       return (
         <div key={index} className="font-mono text-panel">
           <span className="text-text-muted">{block.when}</span>{' '}
-          <span className="text-status-running">{block.type}</span> {block.reason}
+          <span className={PHASE_TONE[block.type]}>{block.type}</span> {block.reason}
           <p className={prose}>{block.message}</p>
         </div>
       );

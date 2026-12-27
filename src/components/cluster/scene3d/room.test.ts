@@ -1,7 +1,10 @@
 import { Box3, BufferGeometry, Color, Material, PerspectiveCamera, Raycaster, Vector3 } from 'three';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { SNAPSHOT } from '@/lib/commands/fixtures';
 import type { PodPhase } from '@/lib/content/cluster';
+import { $game, resetGame } from '@/lib/state/game';
+import { $snapshot } from '@/lib/state/snapshot-loader';
 
 import { createPicker } from './pick';
 import { buildRoom, type Room, type RoomPalette } from './room';
@@ -12,6 +15,7 @@ const palette: RoomPalette = {
   running: '#000010',
   completed: '#000011',
   pending: '#000012',
+  failed: '#000025',
   cfg: '#000013',
   sec: '#000014',
   packet: '#000015',
@@ -51,7 +55,7 @@ const byKey = (keys: Map<Object3D, string>) => new Map([...keys].map(([object, k
 
 describe('buildRoom', () => {
   it('picks the Service by the middle of its ring, where nothing is drawn (#266)', () => {
-    const room = buildRoom('asktrace', 'Running', palette, false);
+    const room = buildRoom('asktrace', palette, false);
     const ring = byKey(room.keys).get('room:service');
     if (!ring) throw new Error('no ring');
     ring.updateWorldMatrix(true, true);
@@ -65,7 +69,7 @@ describe('buildRoom', () => {
   });
 
   it('makes the container and four resources pickable, keyed room:<part>, at their spots', () => {
-    const room = buildRoom('asktrace', 'Running', palette, false);
+    const room = buildRoom('asktrace', palette, false);
     const roots = byKey(room.keys);
     expect([...roots.keys()]).toEqual([
       'room:container',
@@ -79,18 +83,40 @@ describe('buildRoom', () => {
     for (const root of roots.values()) expect(root.parent).toBe(room.group);
   });
 
-  it("colors the app box by the pod's phase, and a game phase as pending", () => {
-    const boxOf = (phase: PodPhase) =>
-      byKey(buildRoom('x', phase, palette, false).keys).get('room:container');
-    const hue = (color: string) => new Color(color).multiplyScalar(0.8).getHexString();
-    expect(colorOf(boxOf('Running'))).toBe(`#${hue(palette.running)}`);
-    expect(colorOf(boxOf('Completed'))).toBe(`#${hue(palette.completed)}`);
-    for (const phase of ['Pending', 'Terminating', 'CrashLoopBackOff'] as const)
-      expect(colorOf(boxOf(phase)), phase).toBe(`#${hue(palette.pending)}`);
+  describe('the app box', () => {
+    const paint = (phase: PodPhase) => {
+      $game.set({ ...$game.get(), pods: { asktrace: { phase, size: 1 } } });
+    };
+    const hue = (color: string) => `#${new Color(color).multiplyScalar(0.8).getHexString()}`;
+    beforeEach(() => {
+      $snapshot.set({ status: 'ready', data: SNAPSHOT });
+    });
+    afterEach(resetGame);
+
+    it('has the color the pod has outside, and changes with it (#362)', () => {
+      const room = buildRoom('asktrace', palette, false);
+      const box = byKey(room.keys).get('room:container');
+      expect(colorOf(box)).toBe(hue(palette.completed));
+      for (const [phase, color] of [
+        ['CrashLoopBackOff', palette.failed],
+        ['Terminating', palette.failed],
+        ['ContainerCreating', palette.pending],
+        ['Running', palette.running],
+      ] as const) {
+        paint(phase);
+        expect(colorOf(box), phase).toBe(hue(color));
+        expect(colorOf(byKey(buildRoom('asktrace', palette, false).keys).get('room:container')), phase).toBe(
+          hue(color),
+        );
+      }
+      room.dispose();
+      paint('CrashLoopBackOff');
+      expect(colorOf(box)).toBe(hue(palette.running));
+    });
   });
 
   it('draws a board, a safe, a life ring, and a barrel with its logbook', () => {
-    const roots = byKey(buildRoom('asktrace', 'Running', palette, false).keys);
+    const roots = byKey(buildRoom('asktrace', palette, false).keys);
     const { trunk, roomBoard, roomChalk, roomSafe, roomSafeDoor, lock, shipLight, roomBand } = palette;
     expect(paintsOf(roots.get('room:configmap'))).toEqual(new Set([trunk, roomBoard, roomChalk]));
     expect(paintsOf(roots.get('room:secret'))).toEqual(new Set([roomSafe, roomSafeDoor, lock]));
@@ -101,7 +127,7 @@ describe('buildRoom', () => {
   });
 
   it("takes a click in the Service ring's middle, which a finger or the pointer aims at", () => {
-    const room = buildRoom('asktrace', 'Running', palette, false);
+    const room = buildRoom('asktrace', palette, false);
     room.group.updateMatrixWorld(true);
     const service = byKey(room.keys).get('room:service');
     // Straight through the hole, from where the camera stands.
@@ -113,14 +139,14 @@ describe('buildRoom', () => {
   });
 
   it('casts shadows only when the scene has them', () => {
-    const lit = byKey(buildRoom('a', 'Running', palette, true).keys).get('room:container') as Mesh;
-    const flat = byKey(buildRoom('a', 'Running', palette, false).keys).get('room:container') as Mesh;
+    const lit = byKey(buildRoom('a', palette, true).keys).get('room:container') as Mesh;
+    const flat = byKey(buildRoom('a', palette, false).keys).get('room:container') as Mesh;
     expect(lit.castShadow).toBe(true);
     expect(flat.castShadow).toBe(false);
   });
 
   it('turns the life ring slowly, moves a dot along each link, and leaves the safe where it stands', () => {
-    const room = buildRoom('asktrace', 'Running', palette, false);
+    const room = buildRoom('asktrace', palette, false);
     const roots = byKey(room.keys);
     const dots = room.dots.map((dot) => dot.position.clone());
     const safe = roots.get('room:secret')?.rotation.y;
@@ -135,7 +161,7 @@ describe('buildRoom', () => {
   });
 
   it('holds still with reduced motion: no turn and no dots', () => {
-    const room = buildRoom('asktrace', 'Running', palette, false);
+    const room = buildRoom('asktrace', palette, false);
     const roots = byKey(room.keys);
     expect(room.step(0.5, true)).toBe(false);
     expect(roots.get('room:service')?.rotation.z).toBe(0);
@@ -146,7 +172,7 @@ describe('buildRoom', () => {
   const shellOf = (room: Room) => room.group.getObjectByName('shell') as Mesh | undefined;
 
   it('stands in a container: a plank floor, folded walls, and an orange door frame (#311)', () => {
-    const shell = shellOf(buildRoom('asktrace', 'Running', palette, false));
+    const shell = shellOf(buildRoom('asktrace', palette, false));
     expect(paintsOf(shell)).toEqual(
       new Set([
         palette.roomPlank,
@@ -166,7 +192,7 @@ describe('buildRoom', () => {
   });
 
   it('has walls that only show from inside, so a turned camera looks through them', () => {
-    const shell = shellOf(buildRoom('asktrace', 'Running', palette, false));
+    const shell = shellOf(buildRoom('asktrace', palette, false));
     if (!shell) throw new Error('no shell');
     const hits = (x: number, way: number) =>
       new Raycaster(new Vector3(x, 5, 3), new Vector3(way, 0, 0)).intersectObject(shell).length;
@@ -178,7 +204,7 @@ describe('buildRoom', () => {
   });
 
   it('has cargo along both walls, clear of the objects and not to pick (#311)', () => {
-    const { group, keys } = buildRoom('asktrace', 'Running', palette, true);
+    const { group, keys } = buildRoom('asktrace', palette, true);
     const cargo = group.getObjectByName('cargo') as Mesh;
     expect([cargo.castShadow, keys.has(cargo)]).toEqual([true, false]);
     const position = cargo.geometry.getAttribute('position');
@@ -194,7 +220,7 @@ describe('buildRoom', () => {
   });
 
   it('grows the object whose details show by 15%, and puts the last one back (the concept)', () => {
-    const room = buildRoom('asktrace', 'Running', palette, false);
+    const room = buildRoom('asktrace', palette, false);
     const roots = byKey(room.keys);
     const size = (key: string) => roots.get(key)?.scale.x;
     room.pick('secret');
@@ -211,7 +237,7 @@ describe('buildRoom', () => {
   it.each(['container', 'configmap', 'secret', 'events'] as const)(
     'grows the %s up from the floor, not through it',
     (part) => {
-      const room = buildRoom('asktrace', 'Running', palette, false);
+      const room = buildRoom('asktrace', palette, false);
       const mesh = byKey(room.keys).get(`room:${part}`) as Mesh;
       const bottom = () => new Box3().setFromObject(mesh).min.y;
       const before = bottom();
@@ -229,7 +255,7 @@ describe('buildRoom', () => {
   );
 
   it('grows the ring from its middle: it hangs in the doorway', () => {
-    const room = buildRoom('asktrace', 'Running', palette, false);
+    const room = buildRoom('asktrace', palette, false);
     const ring = byKey(room.keys).get('room:service');
     const height = ring?.position.y;
     room.pick('service');
@@ -238,7 +264,7 @@ describe('buildRoom', () => {
   });
 
   it('grows it at once with reduced motion', () => {
-    const room = buildRoom('asktrace', 'Running', palette, false);
+    const room = buildRoom('asktrace', palette, false);
     room.pick('container');
     expect(room.step(0.01, true)).toBe(false);
     expect(byKey(room.keys).get('room:container')?.scale.x).toBe(1.15);
@@ -248,7 +274,7 @@ describe('buildRoom', () => {
   });
 
   it('frees every geometry and material on dispose', () => {
-    const room = buildRoom('asktrace', 'Running', palette, true);
+    const room = buildRoom('asktrace', palette, true);
     const resources = new Set<BufferGeometry | Material>();
     room.group.traverse((o) => {
       if ('geometry' in o && o.geometry instanceof BufferGeometry) resources.add(o.geometry);

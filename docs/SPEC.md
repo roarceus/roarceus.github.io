@@ -442,7 +442,7 @@ view in the panel, and a real command.
 - **Inside a pod** (`kubectl exec -it <pod> -- sh`): the container (name, purpose), a ConfigMap (the tech
   stack), a Secret (the project write-up, base64 until decoded), a Service (links as ports), and Events
   (dates and related updates). It's drawn as the inside of a container (#311): teal walls you see through from outside, a
-  plank floor, cargo along the walls, and an open door onto the dark. The app box in the middle has the pod's status color, joined by dotted
+  plank floor, cargo along the walls, and an open door onto the dark. The app box in the middle has the color the pod has outside, red while it crashes and green once healed (#362), joined by dotted
   links to a chalkboard (ConfigMap), a safe (Secret), a life ring in the doorway (Service), and a barrel with a logbook
   (Events). The one whose details show grows 15% up from the floor, on both maps. The ring turns slowly and dots flow along the links, never with reduced or paused motion. The flat map draws
   the same room from the front. Labels leave out the pod's name on phones and wherever the flat map is drawn small.
@@ -522,6 +522,9 @@ state is an overlay on the content ([ADR 0011](adr/0011-game-state-overlay.md)),
   button (`delete po --field-selector=status.phase=Failed`) heals every crashed pod in the order it crashed.
 - **Chaos:** the `Break something` button (`chaos start`) puts a random pod in `CrashLoopBackOff`, until none is left; a red
   health pill shows; `rollout restart deploy/<slug>` fixes it, one pod at a time when it has replicas.
+- **From inside a pod (#362):** `chaos start` crashes that pod, prints `command terminated with exit code 137`, and puts the visitor
+  outside to see it. If it can't break (it's failing already, or its node is cordoned), another one breaks, and the visitor steps out to that. Self-heal
+  steps out too; `delete pod` and the others keep the visitor inside. A crashing pod's events end with a `BackOff` warning.
 - **The camera (#362):** on a desk, a command that acts on a pod shows its whole island with the crane, between the open
   terminal and the details. A click on a pod goes closer, and opening or closing the terminal moves nothing.
 - **Scale:** `scale deploy/<slug> --replicas=1..4` adds or removes replica pods on the same node,

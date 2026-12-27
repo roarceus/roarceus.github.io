@@ -791,8 +791,11 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
   .room[data-phase='completed'] .container .shape {
     fill: var(--status-completed);
   }
-  /* The game's phases show as pending, as in 3D: the room is the pod's content, not its health. */
-  .room:not([data-phase='running'], [data-phase='completed']) .container .shape {
+  /* The color the pod has outside, as in 3D (#362). */
+  .room:is([data-phase='terminating'], [data-phase='crashloopbackoff']) .container .shape {
+    fill: var(--status-failed);
+  }
+  .room:is([data-phase='pending'], [data-phase='containercreating']) .container .shape {
     fill: var(--status-pending-soft);
     stroke: var(--status-pending);
     stroke-dasharray: 0.2 0.12;

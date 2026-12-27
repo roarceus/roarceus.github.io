@@ -10,10 +10,10 @@ import { ctx, SNAPSHOT } from '../fixtures';
 import { as, exec } from '../test-utils';
 import { chaos } from './chaos';
 
-function run(input: string, snapshot: ClusterSnapshot = SNAPSHOT) {
+function run(input: string, snapshot: ClusterSnapshot = SNAPSHOT, pod?: string) {
   const parsed = parse(input);
   if (!parsed.ok) throw new Error(parsed.error);
-  return chaos(parsed.command, ctx({ snapshot }));
+  return chaos(parsed.command, ctx({ snapshot, pod }));
 }
 
 // Seed 1's first number is 0.63, so it picks the second of the fixture's two candidates.
@@ -78,6 +78,46 @@ describe('chaos', () => {
         ],
       },
     ]);
+  });
+
+  describe('inside a pod (#362)', () => {
+    const GONE = 'command terminated with exit code 137';
+    const crashed = withGame(SNAPSHOT, {
+      ...emptyGame(),
+      pods: { asktrace: { phase: 'CrashLoopBackOff', size: 1 } },
+    });
+
+    it('crashes that pod whatever the dice say, and ends the session', () => {
+      for (const seed of [1, 2, 3, 4, 5]) {
+        seedRandom(seed);
+        const result = as(run('kubectl chaos start', SNAPSHOT, 'asktrace'), 'lines');
+        expect(result.lines.map(({ text }) => text)).toEqual([
+          'chaos: asktrace is in CrashLoopBackOff',
+          GONE,
+          'hint: kubectl rollout restart deploy/asktrace',
+        ]);
+        expect(result.game).toEqual(chaosSteps('asktrace'));
+        expect(result.leave).toBe(true);
+      }
+    });
+
+    it('breaks another when that one is failing already, and steps out to it', () => {
+      const result = as(run('kubectl chaos start', crashed, 'asktrace'), 'lines');
+      expect(result.lines[0]?.text).toBe('chaos: deployment-gating-bot is in CrashLoopBackOff');
+      expect(result.lines.map(({ text }) => text)).not.toContain(GONE);
+      expect(result.leave).toBe(true);
+    });
+
+    it('breaks another when that one is on a cordoned node', () => {
+      const cordoned: ClusterSnapshot = {
+        ...SNAPSHOT,
+        nodes: SNAPSHOT.nodes.map((node) =>
+          node.name === 'northeastern' ? { ...node, cordoned: true } : node,
+        ),
+      };
+      const result = as(run('kubectl chaos start', cordoned, 'asktrace'), 'lines');
+      expect(result.lines[0]?.text).toBe('chaos: deployment-gating-bot is in CrashLoopBackOff');
+    });
   });
 
   it('never breaks a replica waiting for room (#280)', () => {

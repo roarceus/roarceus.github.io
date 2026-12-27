@@ -147,12 +147,20 @@ function serviceView(project: Project, run: string): InteriorView {
   ]);
 }
 
+/** What a crashing pod's events end with (#362), as kubectl prints it, without the pod's id. */
+const BACK_OFF = 'Back-off restarting failed container main';
+
 function eventsView(project: Project, ctx: DataContext): InteriorView {
   const { slug, start, end, node, phase } = project;
-  const event = (when: string, reason: string, message: string): InteriorBlock => ({
+  const event = (
+    when: string,
+    reason: string,
+    message: string,
+    type: 'Normal' | 'Warning' = 'Normal',
+  ): InteriorBlock => ({
     kind: 'event',
     when,
-    type: 'Normal',
+    type,
     reason,
     message,
   });
@@ -166,6 +174,7 @@ function eventsView(project: Project, ctx: DataContext): InteriorView {
       .map((update) => event(update.date.slice(0, 7), 'Update', update.title)),
     ...(phase === 'Running' ? [event('now', 'Started', 'still running')] : []),
     ...(phase === 'Completed' ? [event(month(end), 'Completed', 'project finished')] : []),
+    ...(phase === 'CrashLoopBackOff' ? [event('now', 'BackOff', BACK_OFF, 'Warning')] : []),
   ]);
 }
 
@@ -357,6 +366,9 @@ function events(target: string, cmd: ParsedCommand, ctx: DataContext): CommandRe
       .map((update) => row(update.date, 'Normal', 'Updated', update.title)),
     ...(phase === 'Running' ? [row(start, 'Normal', 'Started', 'Started container main')] : []),
     ...(phase === 'Completed' ? [row(end, 'Normal', 'Completed', 'Container main completed')] : []),
+    ...(phase === 'CrashLoopBackOff'
+      ? [{ ...row(undefined, 'Warning', 'BackOff', BACK_OFF), seen: '0s' }]
+      : []),
   ];
   const table: CommandResult = stay(
     {

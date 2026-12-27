@@ -140,6 +140,35 @@ describe('scale down (#257)', () => {
   });
 });
 
+describe('what a game button does inside a pod (#362)', () => {
+  it('Break something crashes that pod and steps out; Self-heal steps out to the crane', async () => {
+    $insidePod.set('asktrace');
+    await runCommand('kubectl chaos start', 'chip');
+    expect($insidePod.get()).toBeUndefined();
+    expect(phase()).toBe('CrashLoopBackOff');
+    expect($panel.get()?.target).toEqual({ kind: 'pod', name: 'asktrace' });
+
+    $insidePod.set('asktrace');
+    await runCommand('kubectl delete po --field-selector=status.phase=Failed', 'chip');
+    expect($insidePod.get()).toBeUndefined();
+    expect(phase()).toBe('Terminating');
+  });
+
+  it('stays inside when nothing broke or healed', async () => {
+    $insidePod.set('asktrace');
+    await runCommand('kubectl delete po --field-selector=status.phase=Failed', 'chip');
+    expect($insidePod.get()).toBe('asktrace');
+    for (const pod of ['asktrace', 'deployment-gating-bot']) {
+      await runCommand('kubectl chaos start', 'chip');
+      expect($game.get().pods[pod]?.phase).toBe('CrashLoopBackOff');
+    }
+    $insidePod.set('asktrace');
+    await runCommand('kubectl chaos start', 'chip');
+    expect($insidePod.get()).toBe('asktrace');
+    $insidePod.set(undefined);
+  });
+});
+
 describe('inside a pod during a game sequence (#259, Review Focus 1)', () => {
   it('keeps the pod for a typo mid-heal, and the sequence finishes', async () => {
     $insidePod.set(undefined);

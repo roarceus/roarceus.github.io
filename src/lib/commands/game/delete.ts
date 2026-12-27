@@ -98,7 +98,8 @@ function selfHeal(snapshot: ClusterSnapshot): CommandResult {
       ],
     };
   }
-  return pods.length === 1 ? one(snapshot, first) : several(snapshot, pods);
+  // Out of the pod the visitor is in, to see the crane (#362).
+  return { ...(pods.length === 1 ? one(snapshot, first) : several(snapshot, pods)), leave: true };
 }
 
 /**

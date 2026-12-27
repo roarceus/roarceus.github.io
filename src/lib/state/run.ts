@@ -179,9 +179,9 @@ function badgeLines(command: ParsedCommand | undefined, result: CommandResult, e
 }
 
 /**
- * The pod the terminal is in after `result` (#259): none once it leaves (`exit`, Esc, and the
- * breadcrumb mark `leave`), the pod it enters, else where it was. An error, a typo, an egg, or a game
- * command inside a pod keeps the visitor there.
+ * The pod the terminal is in after `result` (#259): none once it leaves (`exit`, Esc, the
+ * breadcrumb, `chaos start`, and Self-heal mark `leave`), the pod it enters, else where it was. An error, a typo, an
+ * egg, or another game command inside a pod keeps the visitor there.
  */
 export function nextPod(current: string | undefined, result: CommandResult): string | undefined {
   if (result.leave) return undefined;

@@ -1281,7 +1281,8 @@ like someone else's site. So were boxes over the islands, which cluttered the ha
   It was once per browser at first. Changed on 2026-12-26: whoever sees the arrival again gets the card again too.
   The arrival itself still plays once per session, as now.
 - **Added on 2026-12-26, after I tried it:** the header's buttons keep off my name on narrow phones; `Break something` and `Self-heal`
-  show the whole island from further out (I picked A of two); and `LICENSE` is the MIT text alone, so GitHub names it.
+  show the whole island from further out (I picked A of two), and from inside a pod they step out: the first crashes that very
+  pod, as in a real cluster; the main container inside has the pod's color; a crashing pod's events say `BackOff`; and `LICENSE` is the MIT text alone, so GitHub names it.
 - **It doesn't take the focus.** A polite live region says it's there, and it comes next in the tab order after the header.
 
 **The turn:** the camera stands behind the lighthouse and goes around it clockwise with the light. It starts and ends at the home view.

@@ -370,6 +370,32 @@ describe('get events --for', () => {
     expect(JSON.stringify(panel.view)).toContain('"when":"<unknown>","type":"Normal","reason":"Completed"');
   });
 
+  it('ends with BackOff while the pod crashes, in the table and in the panel (#362)', async () => {
+    const snapshot: ClusterSnapshot = {
+      ...RICH,
+      projects: RICH.projects.map((project) =>
+        project.slug === 'asktrace' ? { ...project, phase: 'CrashLoopBackOff' } : project,
+      ),
+    };
+    const message = 'Back-off restarting failed container main';
+    const table = as(await exec('get events --for pod/asktrace', { snapshot }), 'table');
+    expect(table.rows.at(-1)).toEqual({
+      seen: '0s',
+      type: 'Warning',
+      reason: 'BackOff',
+      object: 'pod/asktrace',
+      message,
+    });
+    const { view } = await inside('get events', 'asktrace', snapshot);
+    expect(view?.blocks.at(-1)).toEqual({
+      kind: 'event',
+      when: 'now',
+      type: 'Warning',
+      reason: 'BackOff',
+      message,
+    });
+  });
+
   it('shows a pod with no node as FailedScheduling, and a running one as Started', async () => {
     const table = as(await exec('get events --for pod/roarceus-github-io'), 'table');
     expect(table.rows.map((row) => [row.type, row.reason, row.message])).toEqual([

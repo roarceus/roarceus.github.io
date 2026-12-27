@@ -134,9 +134,11 @@ describe('delete pods --field-selector=status.phase=Failed (#256)', () => {
     expect(result.lines[1]?.text).toBe('self-heal: all 5 pods healthy, nothing to heal');
   });
 
-  it('heals one failing pod exactly as delete pod does', () => {
+  it('heals one failing pod exactly as delete pod does, and steps out of a pod to show it (#362)', () => {
     const snapshot = live({ asktrace: 'CrashLoopBackOff' });
-    expect(run(SELF_HEAL, snapshot)).toEqual(run('kubectl delete pod asktrace', snapshot));
+    const same = as(run('kubectl delete pod asktrace', snapshot), 'lines');
+    expect(same.leave).toBeUndefined();
+    expect(run(SELF_HEAL, snapshot)).toEqual({ ...same, leave: true });
   });
 
   it('takes the selector after a space, and pod or po', () => {
@@ -158,6 +160,7 @@ describe('delete pods --field-selector=status.phase=Failed (#256)', () => {
       { text: 'pod "asktrace" deleted', tone: 'warn' },
     ]);
     expect(result.game).toEqual(healSteps(snapshot, ['deployment-gating-bot', 'asktrace']));
+    expect(result.leave).toBe(true);
   });
 
   it('deletes a pod that crashed twice once, in the order of its last crash (Review Focus 3)', () => {
@@ -172,7 +175,10 @@ describe('delete pods --field-selector=status.phase=Failed (#256)', () => {
 
   it('heals a failing replica and leaves its healthy original alone', () => {
     const snapshot = live({ 'asktrace-r2': 'CrashLoopBackOff' }, { asktrace: 2 });
-    expect(run(SELF_HEAL, snapshot)).toEqual(run('kubectl delete pod asktrace-r2', snapshot));
+    expect(run(SELF_HEAL, snapshot)).toEqual({
+      ...run('kubectl delete pod asktrace-r2', snapshot),
+      leave: true,
+    });
   });
 
   it('never matches a pod mid-delete or mid-restart (Review Focus 3)', () => {

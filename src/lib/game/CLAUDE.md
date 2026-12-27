@@ -36,3 +36,5 @@
   `actAsync` doesn't wait for a run: a component test that needs one done uses `act(() => runCommand())`.
 - `play` never rejects, but a step that throws (a store listener included) is logged with `console.error`, so
   the e2e runtime-error check reports it instead of the game stopping halfway in silence (#304).
+- `chaos start` and Self-heal set `leave`, so they take the visitor out of a pod (#362); `chaos start` picks the pod they are in
+  first. The room's color follows `$liveSnapshot` in `room.ts` (3D) and `data-phase` in `map-sync.ts` (flat).

@@ -1961,6 +1961,55 @@ test.describe('inside a pod @dashboard', () => {
     await expectNoSeriousA11yViolations(page);
   });
 
+  test('Break something crashes this pod and ends the session, and the room shows its health (#362)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('./');
+    await expectHydrated(page);
+    // From outside, this seed breaks another pod.
+    await seed(page);
+    await type(page, 'kubectl exec -it asktrace -- sh');
+    const room = page.locator('[data-cluster-map] [data-room]:visible');
+    const box = room.locator('.container .shape').first();
+    const fill = () => box.evaluate((el) => getComputedStyle(el).fill);
+    await expect(room).toHaveAttribute('data-phase', 'completed');
+    const healthy = await fill();
+
+    await type(page, 'kubectl chaos start');
+    await expect(
+      log(page).getByText('chaos: asktrace is in CrashLoopBackOff', { exact: true }),
+    ).toBeVisible();
+    await expect(log(page).getByText('command terminated with exit code 137', { exact: true })).toBeVisible();
+    await expect(room).toHaveCount(0);
+    await expect(details(page).getByText('CrashLoopBackOff', { exact: true })).toBeVisible();
+
+    // Back inside, it is red, and its events say why.
+    await type(page, 'kubectl exec -it asktrace -- sh');
+    await expect(room).toHaveAttribute('data-phase', 'crashloopbackoff');
+    const failing = await fill();
+    expect(failing).not.toBe(healthy);
+    await type(page, 'kubectl get events');
+    await expect(details(page).getByText('Back-off restarting failed container main')).toBeVisible();
+    await fadesDone(page);
+    await expectNoSeriousA11yViolations(page);
+
+    // It can't crash twice: another does, outside.
+    await type(page, 'kubectl chaos start');
+    await expect(log(page).getByText(/^chaos: (?!asktrace )\S+ is in CrashLoopBackOff$/)).toBeVisible();
+    await expect(room).toHaveCount(0);
+
+    // Self-heal steps out as well, and what it healed is green inside.
+    await type(page, 'kubectl exec -it asktrace -- sh');
+    await expect(room).toHaveCount(1);
+    await type(page, 'kubectl delete po --field-selector=status.phase=Failed');
+    await expect(room).toHaveCount(0);
+    await expect(log(page).getByText(/^asktrace .*Running$/)).toBeVisible(FRAMED);
+    await type(page, 'kubectl exec -it asktrace -- sh');
+    await expect(room).toHaveAttribute('data-phase', 'running');
+    expect([healthy, failing]).not.toContain(await fill());
+  });
+
   test("leaves the pod for the top bar's Contact button, as the crumbs do (#259)", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('./');
