@@ -11,6 +11,7 @@ import { startSceneKeys } from '@/components/cluster/scene-keys';
 import { startScene3d, startScene3dWithHook } from '@/components/cluster/scene3d/load';
 import { startHealthPill } from '@/components/layout/health-pill';
 import { Icon } from '@/components/ui/Icon';
+import { letGo } from '@/components/ui/let-go';
 import { button, focusRing, plateButton } from '@/components/ui/recipes';
 import { useDesk, useHydrated } from '@/components/ui/useDesk';
 import { useKeepFocus } from '@/components/ui/useKeepFocus';
@@ -324,6 +325,8 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
                   // pages from anywhere but a control.
                   // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex
                   tabIndex={0}
+                  // Space right after a click drew a ring around it. It pages from the page itself just as well.
+                  onClick={letGo}
                   onKeyDown={(event) => {
                     if (event.key !== ' ') pager.onKeyDown(event);
                   }}
@@ -351,7 +354,10 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
                   <button
                     type="button"
                     data-cursor="ahead"
-                    onClick={pager.advance}
+                    onClick={(event) => {
+                      letGo(event);
+                      pager.advance();
+                    }}
                     className={`terminal-output hidden self-start font-mono text-sm leading-5 whitespace-pre text-accent-soft desk:block ${focusRing}`}
                   >
                     {`-- more (${String(pager.page + 1)}/${String(pager.pages)}) -- Space for next page`}

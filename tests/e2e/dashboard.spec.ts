@@ -1239,6 +1239,33 @@ test.describe('one-screen desktop @dashboard', () => {
     });
   }
 
+  test('Space after a click on the output pages it with no ring, which the keyboard still gets', async ({
+    page,
+  }) => {
+    const input = await open(page, { width: 1280, height: 800 });
+    await input.fill('kubectl get experience -o yaml');
+    await input.press('Enter');
+    const more = page.getByRole('button', { name: / -- Space for next page$/ });
+    const log = page.getByRole('log', { name: 'Terminal output' });
+    const ringed = () =>
+      page.evaluate(() => document.querySelector('[data-frame]')?.querySelector(':focus-visible') !== null);
+    await expect(more).toContainText('(1/');
+    await log.click({ position: { x: 300, y: 10 } });
+    await expect(more).toContainText('(2/');
+    await page.keyboard.press('Space');
+    await expect(more).toContainText('(3/');
+    expect(await ringed(), 'after a click on the output').toBe(false);
+    await more.click();
+    const shown = await more.textContent();
+    await page.keyboard.press('Space');
+    await expect(more).not.toHaveText(shown ?? '');
+    expect(await ringed(), 'after a click on the paging line').toBe(false);
+    // The keyboard still sees where it is.
+    await log.focus();
+    await page.keyboard.press('PageDown');
+    expect(await ringed(), 'by keyboard').toBe(true);
+  });
+
   test('never cuts a line off: long lines and wide tables wrap', async ({ page }) => {
     const input = await open(page, { width: 1024, height: 700 });
     const log = page.getByRole('log', { name: 'Terminal output' });
