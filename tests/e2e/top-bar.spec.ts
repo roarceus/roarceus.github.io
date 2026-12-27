@@ -95,6 +95,24 @@ test('fits on one row at 360px @dashboard', async ({ page }) => {
   expect(nav?.y ?? 0).toBeLessThan((home?.y ?? 0) + (home?.height ?? 0));
 });
 
+// The same for the harbor's header, where a wide row of buttons once covered the end of my name (#362).
+for (const size of [360, 375]) {
+  test(`keeps the buttons off my name at ${String(size)}px @dashboard`, async ({ page }) => {
+    await page.setViewportSize({ width: size, height: 740 });
+    await page.goto('./');
+    await page.evaluate(() => document.fonts.ready);
+    const name = await page.getByRole('heading', { level: 1 }).boundingBox();
+    const nav = page.getByRole('banner').getByRole('navigation', { name: 'Site' });
+    const plate = await nav.boundingBox();
+    expect(plate?.y ?? 0).toBeLessThan((name?.y ?? 0) + (name?.height ?? 0));
+    expect((plate?.x ?? 0) - (name?.x ?? 0) - (name?.width ?? 0)).toBeGreaterThanOrEqual(8);
+    // Still wide enough for a thumb.
+    for (const link of await nav.getByRole('link').all()) {
+      expect((await link.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(44);
+    }
+  });
+}
+
 /** The one-screen layout's width (ADR 0008): every project at least 900px wide is a desk here. */
 const isDesk = (page: Page): boolean => width(page) >= 900;
 
