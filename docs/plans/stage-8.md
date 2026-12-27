@@ -1353,7 +1353,7 @@ it needs more, stop and ask.
 Decided on 2026-12-26, to build after Task 12d and before 12a. The issue has the scope and the criteria. #359 moved the
 sections behind `Explore`, which left the terminal with two suggestions and nothing while you type. Picked: next steps while the
 prompt is empty, and a list of matches while you type, both inside the terminal's box. One PR,
-`feat(terminal): suggest commands and next steps`, on `feat/stage-8-terminal-suggestions`.
+`feat(terminal): suggest commands and next steps`, on `feat/stage-8-terminal-suggestions`. Merged on 2026-12-27 as PR #364.
 
 **Design:**
 
@@ -1437,6 +1437,13 @@ A step that can't work is left out (`Run 3 copies` on a cordoned island), and no
 
 Decided on 2026-12-25, after Task 11: on upright phones the view of `personal` moves so that the booth is in it. The issue
 has the scope and the criteria. The new view gets shown to me before it's built. It goes before Task 13, so that the audits cover the new view.
+One PR on `feat/stage-8-booth-phone-view`, which also fixes the turn of the light skipping an island (#368).
+
+- [ ] **Step 1: #368,** failing test first: a frame of the turn counts for at most a second, hidden or not.
+- [ ] **Step 2: pictures** of the new view beside today's at 390x844, 375x812, and 320x568, and my OK.
+- [ ] **Step 3: failing unit tests, then the view,** for `personal` on upright phones only.
+- [ ] **Step 4: e2e** in `booth.spec.ts`: the booth's spot on screen at the phone sizes, and a tap on it that opens it.
+- [ ] **Step 5: budgets, SPEC section 7, and the pictures in the PR.**
 
 ### Task 13: Checks on the finished site (#315)
 
