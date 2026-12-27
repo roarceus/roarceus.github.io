@@ -7,7 +7,7 @@ import { splitTypeName } from './format';
 import { enterable } from './pod-objects';
 import { selectorRun } from './top';
 
-import type { CommandContext, CommandResult, InteriorView } from './types';
+import type { CommandContext, CommandResult, InteriorView, PanelTarget } from './types';
 
 /** The terminal's `Next` (#361): up to three commands that go on from the last result, and four inside a pod. */
 
@@ -71,6 +71,24 @@ function inRoom(pod: string, open: Part | undefined, breaking: NextStep[]): Next
   ];
 }
 
+/** While pods fail: heal them all, and then the one that is `open` or the way to one. They come in the harbor's order. */
+function whileBroken(failing: string[], open: string | undefined, snapshot: ClusterSnapshot, chips: Chips) {
+  const heal = chips('Self-heal');
+  const at = failing.findIndex((slug) => slug === open);
+  if (at >= 0 && failing.length === 1) return [...heal, ...chips('Break something', 'Projects')];
+  const command = `describe pod ${failing[(at + 1) % failing.length] ?? ''}`;
+  if (at < 0) {
+    const label = failing.length === 1 ? 'Look at the broken pod' : 'Look at a broken pod';
+    return [...heal, { label, command }, ...chips('Break something')];
+  }
+  const project = snapshot.projects.find(({ slug }) => slug === open);
+  return [
+    ...heal,
+    { label: 'Fix it', command: `rollout restart deploy/${project?.cloneOf ?? open ?? ''}` },
+    { label: 'Look at another broken pod', command },
+  ];
+}
+
 const SECTIONS = ['Certifications', 'Achievements', 'Updates'];
 const others = (chips: Chips, section: string) =>
   chips(...SECTIONS.filter((label) => label !== section), 'Projects');
@@ -110,32 +128,31 @@ function after(input: string, result: CommandResult, snapshot: ClusterSnapshot, 
 
 /**
  * Up to three steps after `last`, the newest command with its result, or for the start without one. The `buttons` come
- * from the page: imported here, they would join the config chunk that every page loads. `open` is what the details show
- * inside a pod.
+ * from the page: imported here, they would join the config chunk that every page loads. `shown` is what the details
+ * show.
  */
 export function nextSteps(
   last: { input: string; result: CommandResult } | undefined,
   ctx: CommandContext,
   buttons: readonly CommandChip[],
-  open?: Part,
+  shown?: PanelTarget,
 ): NextStep[] {
   const chips: Chips = (...labels) =>
     labels.flatMap((label) =>
       buttons.filter((chip) => chip.label === label).map(({ command }) => ({ label, command })),
     );
   const { snapshot, pod } = ctx;
-  const [broken] = snapshot ? failingPods(snapshot) : [];
+  const failing = snapshot ? failingPods(snapshot) : [];
   const canBreak = !snapshot || breakablePods(snapshot).length > 0;
-  if (pod !== undefined) return inRoom(pod, open, canBreak ? chips('Break something') : []);
+  const part = shown?.kind === 'interior' ? shown.view.part : undefined;
+  if (pod !== undefined) return inRoom(pod, part, canBreak ? chips('Break something') : []);
   let steps: NextStep[] = [];
-  if (broken !== undefined) {
-    steps = [
-      ...chips('Self-heal'),
-      { label: 'Look at the broken pod', command: `describe pod ${broken}` },
-      ...chips('Break something'),
-    ];
+  if (snapshot && failing.length > 0) {
+    steps = whileBroken(failing, shown?.kind === 'pod' ? shown.name : undefined, snapshot, chips);
   } else if (last && snapshot) steps = after(last.input, last.result, snapshot, chips);
+  // Never what just ran, but breaking goes on: each run breaks another.
   const ran = last && wordsOf(last.input);
+  const more = failing.length > 0 && ran === 'chaos start';
   const found: NextStep[] = [];
   // The start's fill what is left.
   for (const step of [
@@ -149,7 +166,7 @@ export function nextSteps(
     const works =
       (canBreak || step.command !== 'chaos start') &&
       (!step.command.startsWith('exec ') || !snapshot || enterable(ctx).length > 0);
-    if (!again && works && step.command !== ran) found.push(step);
+    if (!again && works && (more || step.command !== ran)) found.push(step);
   }
   return found.slice(0, MOST);
 }

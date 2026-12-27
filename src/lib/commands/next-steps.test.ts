@@ -7,7 +7,7 @@ import { ctx, SNAPSHOT } from './fixtures';
 import { nextSteps } from './next-steps';
 import { exec } from './test-utils';
 
-import type { CommandContext } from './types';
+import type { CommandContext, InteriorView, PanelTarget } from './types';
 
 const BUTTONS = commandChips();
 const steps = async (input: string, overrides: Partial<CommandContext> = {}) =>
@@ -127,8 +127,11 @@ describe('nextSteps', () => {
   });
 
   describe('inside a pod', () => {
-    const inside = (open?: Parameters<typeof nextSteps>[3], more: Partial<CommandContext> = {}) =>
-      nextSteps(undefined, ctx({ pod: 'asktrace', ...more }), BUTTONS, open);
+    type Part = InteriorView['part'];
+    const room = (part: Part | undefined): PanelTarget | undefined =>
+      part && { kind: 'interior', view: { part, pod: 'asktrace', run: '', title: '', blocks: [] } };
+    const inside = (open?: Part, more: Partial<CommandContext> = {}) =>
+      nextSteps(undefined, ctx({ pod: 'asktrace', ...more }), BUTTONS, room(open));
 
     it.each([
       [undefined, 'ConfigMap', 'Read the secret'],
@@ -143,7 +146,7 @@ describe('nextSteps', () => {
     });
 
     it('goes round the whole room by its first button', async () => {
-      let open: Parameters<typeof nextSteps>[3];
+      let open: Part | undefined;
       const seen: unknown[] = [];
       for (let i = 0; i < 5; i++) {
         const { view } = await exec(inside(open)[0]?.command ?? '', { pod: 'asktrace' });
@@ -156,7 +159,7 @@ describe('nextSteps', () => {
 
     it('goes by what is open, whatever ran last', async () => {
       const result = await exec('help', { pod: 'asktrace' });
-      const next = nextSteps({ input: 'help', result }, ctx({ pod: 'asktrace' }), BUTTONS, 'service');
+      const next = nextSteps({ input: 'help', result }, ctx({ pod: 'asktrace' }), BUTTONS, room('service'));
       expect(next[0]?.label).toBe('Events');
     });
 
@@ -171,19 +174,63 @@ describe('nextSteps', () => {
     });
   });
 
-  it('while something is broken, heals first', async () => {
-    const broken = live({ pods: { asktrace: { phase: 'CrashLoopBackOff', size: 1 } } });
-    expect(await steps('get nodes', broken)).toEqual([
-      { label: 'Self-heal', command: 'delete po --field-selector=status.phase=Failed' },
-      { label: 'Look at the broken pod', command: 'describe pod asktrace' },
-      { label: 'Break something', command: 'chaos start' },
-    ]);
-  });
+  describe('while something is broken', () => {
+    const CRASHED = { phase: 'CrashLoopBackOff', size: 1 } as const;
+    const broken = (...slugs: string[]) =>
+      ctx(
+        live({ pods: Object.fromEntries(slugs.map((slug) => [slug, CRASHED])), replicas: { asktrace: 2 } }),
+      );
+    const at = (name: string) => ({ kind: 'pod', name }) as const;
+    const HEAL = { label: 'Self-heal', command: 'delete po --field-selector=status.phase=Failed' };
+    const BREAK = { label: 'Break something', command: 'chaos start' };
+    const BOT = 'deployment-gating-bot';
 
-  it('offers no breaking with nothing left to break', async () => {
-    const pod = { phase: 'CrashLoopBackOff', size: 1 } as const;
-    const all = live({ pods: { asktrace: pod, 'deployment-gating-bot': pod } });
-    expect(await labels('help', all)).toEqual(['Self-heal', 'Look at the broken pod', 'Projects']);
+    it('leads to the broken pod from anywhere else', () => {
+      for (const shown of [undefined, { kind: 'projects' }, at(BOT)] as const)
+        expect(nextSteps(undefined, broken('asktrace'), BUTTONS, shown)).toEqual([
+          HEAL,
+          { label: 'Look at the broken pod', command: 'describe pod asktrace' },
+          BREAK,
+        ]);
+    });
+
+    it('leads to a broken pod when there are more', () => {
+      expect(nextSteps(undefined, broken('asktrace', BOT), BUTTONS)).toEqual([
+        HEAL,
+        { label: 'Look at a broken pod', command: 'describe pod asktrace' },
+        BREAK,
+      ]);
+    });
+
+    it('fixes the one that is open, and goes round the others', () => {
+      const all = broken('asktrace', 'asktrace-r2', BOT);
+      // A copy is fixed with its project.
+      for (const [open, fixed, next] of [
+        ['asktrace', 'asktrace', 'asktrace-r2'],
+        ['asktrace-r2', 'asktrace', BOT],
+        [BOT, BOT, 'asktrace'],
+      ] as const)
+        expect(nextSteps(undefined, all, BUTTONS, at(open))).toEqual([
+          HEAL,
+          { label: 'Fix it', command: `rollout restart deploy/${fixed}` },
+          { label: 'Look at another broken pod', command: `describe pod ${next}` },
+        ]);
+    });
+
+    it('breaks another from the only broken one, right after breaking it too', async () => {
+      const result = await exec('chaos start');
+      for (const last of [undefined, { input: 'kubectl chaos start', result }])
+        expect(nextSteps(last, broken('asktrace'), BUTTONS, at('asktrace'))).toEqual([
+          HEAL,
+          BREAK,
+          { label: 'Projects', command: 'get pods -n projects' },
+        ]);
+    });
+
+    it('offers no breaking with nothing left to break', () => {
+      const names = nextSteps(undefined, broken('asktrace', 'asktrace-r2', BOT), BUTTONS);
+      expect(names.map(({ label }) => label)).toEqual(['Self-heal', 'Look at a broken pod', 'Projects']);
+    });
   });
 
   it('never offers what just ran, however it was typed', async () => {

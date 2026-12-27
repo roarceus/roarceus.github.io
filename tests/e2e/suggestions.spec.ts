@@ -245,6 +245,40 @@ test.describe('suggestions in the terminal @dashboard', () => {
     await expect(list(page)).toBeHidden();
   });
 
+  for (const [width, height] of SIZES) {
+    test(`Next goes round the broken pods, and fixes the one that is open, at ${String(width)}`, async ({
+      page,
+    }) => {
+      await open(page, width, height);
+      const phase = { phase: 'CrashLoopBackOff', size: 1 };
+      await page.evaluate((pod) => {
+        window.__game?.set({ pods: { asktrace: pod, huskyhub: pod, safehaven: pod } } as never);
+      }, phase);
+      const steps = next(page).getByRole('link');
+      await expect(steps).toHaveText(['Self-heal', 'Look at a broken pod', 'Break something']);
+      // From one of them it never leads back to the same one.
+      await prompt(page).fill('k describe pod huskyhub');
+      await prompt(page).press('Enter');
+      const title = page.getByRole('region', { name: 'Details' }).getByRole('heading', { level: 2 });
+      await expect(title).toHaveText(/huskyhub/i);
+      const seen = [await title.textContent()];
+      for (let i = 0; i < 3; i++) {
+        await expect(steps).toHaveText(['Self-heal', 'Fix it', 'Look at another broken pod']);
+        for (const step of await steps.all())
+          expect(await step.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+        await steps.last().click();
+        await expect(title).not.toHaveText(seen.at(-1) ?? '');
+        seen.push(await title.textContent());
+      }
+      expect(new Set(seen).size).toBe(3);
+      expect(seen[3]).toBe(seen[0]);
+      await steps.filter({ hasText: 'Fix it' }).click();
+      await expect(output(page)).toContainText('deployment.apps/huskyhub restarted');
+      // Fixed, it's no longer one of them.
+      await expect(steps).toHaveText(['Self-heal', 'Look at a broken pod', 'Break something']);
+    });
+  }
+
   test('Next goes on from the last result, by keyboard', async ({ page }) => {
     await open(page, 1280, 800);
     const step = (name: string) => next(page).getByRole('link', { name, exact: true });
@@ -255,7 +289,11 @@ test.describe('suggestions in the terminal @dashboard', () => {
     await expect(prompt(page)).toBeFocused();
     await expectNoSeriousA11yViolations(page);
     await step('Break something').press('Enter');
-    await expect(step('Look at the broken pod')).toBeVisible();
+    // The broken pod is open already, so what is left is to break more or heal it.
+    await expect(next(page).getByRole('link')).toHaveText(['Self-heal', 'Break something', 'Projects']);
+    await step('Projects').press('Enter');
+    await step('Look at the broken pod').press('Enter');
+    await expect(next(page).getByRole('link')).toHaveText(['Self-heal', 'Break something', 'Projects']);
     await step('Self-heal').press('Enter');
     await expect(output(page)).toContainText('deleted');
   });

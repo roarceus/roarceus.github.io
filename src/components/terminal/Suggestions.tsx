@@ -294,7 +294,6 @@ function Next({ base, chips, root }: Props) {
   useStore($insidePod);
   const { entries } = useStore($terminal, { keys: ['entries'] });
   const shown = useStore($panel)?.target;
-  const open = shown?.kind === 'interior' ? shown.view.part : undefined;
   // A sequence's own lines, the contact form's, and a line cancelled with Ctrl+C aren't commands.
   const last = entries.findLast(
     ({ source, input }) => source !== 'game' && source !== 'form' && input !== '' && !input.endsWith('^C'),
@@ -303,7 +302,7 @@ function Next({ base, chips, root }: Props) {
     <div data-next {...keepFocus} className="@container font-sans text-[0.8125rem] text-text-muted">
       <div className="flex items-center gap-2">
         <span className="@max-[28rem]:sr-only">Next</span>
-        {nextSteps(last, runContext(), chips, open).map((step) => (
+        {nextSteps(last, runContext(), chips, shown).map((step) => (
           <ChipLink
             key={step.command}
             chip={step}

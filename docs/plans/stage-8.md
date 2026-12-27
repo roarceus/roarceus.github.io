@@ -1383,7 +1383,9 @@ prompt is empty, and a list of matches while you type, both inside the terminal'
 | Skills or one skill                   | Projects with the top skill (or the first match), Projects, Certifications |
 | Certifications, Achievements, Updates | The other two, and Projects                                                |
 | Inside a pod                          | The next two things in the room, Break something, Leave                    |
-| Something is broken                   | Self-heal, the broken pod, Break something                                 |
+| Something is broken                   | Self-heal, Look at the (or a) broken pod, Break something                  |
+| A broken pod, with others broken      | Self-heal, Fix it, Look at another broken pod                              |
+| The only broken pod                   | Self-heal, Break something, Projects                                       |
 
 A step that can't work is left out (`Run 3 copies` on a cordoned island), and none repeats the last command.
 
@@ -1420,7 +1422,10 @@ A step that can't work is left out (`Run 3 copies` on a cordoned island), and no
 - **Inside a pod** (asked for on 2026-12-26): `Projects` had filled the empty place in `Next`, and picking a project then showed its card
   over another pod's room. The mismatch was older: v0.8.2 has it too (#366). Now `Next` goes round the room two things at a time, with
   `Break something` and `Leave` after them, and opening something else in the harbor steps outside to it.
-- **Later, in its own issue:** a plunger in the harbor that breaks something, and `Break something` beside `Leave` on phones. Pictures first.
+- **Several broken pods** (asked for on 2026-12-27): the button always led to the first broken pod in the list, so from another broken one it
+  went to askTRACE, and then vanished. It goes round them now, and `Fix it` heals the one that's open. In the harbor's order, since which
+  broke first doesn't matter to a visitor.
+- **Later, in its own issue (#367):** a plunger in the harbor that breaks something, and `Break something` beside `Leave` on phones. Pictures first.
 - `Step inside a pod` and `Break something` aren't always in the terminal now: after one project, for example, `Next` is about that
   project. Both come back after `help` or About, and stepping inside is in each project's details too.
 

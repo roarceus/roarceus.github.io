@@ -492,7 +492,8 @@ Commands we shipped before ADR 0007 that the concept lacks (`version`, `port-for
 - History (Up/Down); Tab completion stays as an extra.
 - **While the prompt is empty (#361)** the open terminal shows `Next` under the output: up to three commands that go on from the
   last result, such as `Step inside it`, `Run 3 copies`, and `Delete it` after one project. `Projects`, `Step inside a pod`, and
-  `Break something` are there at the start and after any other result. While a pod fails, `Self-heal` comes first. Inside a pod there
+  `Break something` are there at the start and after any other result. While a pod fails, `Self-heal` comes first,
+  then the way to a broken pod. On a broken pod with others broken, `Fix it` heals that one and `Look at another broken pod` goes round the rest. Inside a pod there
   are four: the next two things in the room after the one that's open (ConfigMap, Read the secret, Service, Events, Container, and
   round again), `Break something`, and `Leave`.
 - **While you type (#361)** a list takes the place of the output and `Next`. It suggests one word at a time: whole commands
