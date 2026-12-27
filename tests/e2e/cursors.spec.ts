@@ -104,12 +104,14 @@ test.describe('cursors @dashboard', () => {
     await page.getByRole('button', { name: 'Show terminal' }).click();
     const hide = page.getByRole('button', { name: 'Hide terminal' });
     expect(nameOf(await hide.evaluate((el) => getComputedStyle(el).cursor))).toBe('shut');
+    // While a pod fails, `Next` has that pod in its place (#361).
+    await expect(await chip(page, 'Step inside a pod')).toHaveAttribute('data-cursor', 'doors');
     await command.fill('kubectl chaos start');
     await command.press('Enter');
     await expect(await chip(page, 'Self-heal')).toBeVisible();
     const acts = new Map((await cursors(page)).map(({ says, cursor }) => [says, cursor]));
     expect(Object.fromEntries(acts)).toMatchObject({
-      'Step inside a pod': 'doors',
+      'Look at the broken pod': 'hook',
       'Break something': 'storm',
       'Self-heal': 'ring',
     });

@@ -224,6 +224,51 @@ describe('the list while you type (#361)', () => {
     await actAsync(() => undefined);
   });
 
+  it('keeps what is picked while the cluster changes, so Enter never runs half a line', async () => {
+    const input = setup();
+    typed(input, 'k delete pod ');
+    press(input, 'ArrowDown', 'ArrowDown');
+    expect(picked()).toBe('deployment-gating-bot');
+    await actAsync(() => {
+      void play([{ kind: 'replicas', slug: 'asktrace', count: 2 }]);
+    });
+    expect(picked()).toBe('deployment-gating-bot');
+    press(input, 'Enter');
+    expect(input.value).toBe('k delete pod deployment-gating-bot ');
+    expect(ran()).toEqual([]);
+  });
+
+  it('comes back with the focus, so the arrows stay with it, but not after Esc', () => {
+    const input = setup();
+    typed(input, 'k scale ');
+    fireEvent.blur(input);
+    fireEvent.focus(input);
+    expect(list()).toBeTruthy();
+    press(input, 'Escape');
+    fireEvent.blur(input);
+    fireEvent.focus(input);
+    expect(list()).toBeNull();
+  });
+
+  it('is no list while the terminal is folded', async () => {
+    const input = setup();
+    typed(input, 'k scale ');
+    await actAsync(() => {
+      $terminalOpen.set(false);
+    });
+    expect(input.getAttribute('aria-expanded')).toBe('false');
+    expect(input.hasAttribute('aria-controls')).toBe(false);
+  });
+
+  it('leaves the keys to an input method while it composes', () => {
+    const input = setup();
+    typed(input, 'k scale ');
+    for (const key of ['ArrowDown', 'Enter'])
+      expect(fireEvent.keyDown(input, { key, isComposing: true })).toBe(true);
+    expect(picked()).toBeUndefined();
+    expect(input.value).toBe('k scale ');
+  });
+
   it('follows the game: a copy that comes up is in the list', async () => {
     const input = setup();
     typed(input, 'k delete pod ask');
@@ -241,6 +286,18 @@ describe('Tab with the list (#361)', () => {
     typed(input, 'k get p');
     expect(press(input, 'Tab')).toBe(false);
     expect(input.value).toBe('k get p');
+    expect(press(input, 'Tab')).toBe(true);
+  });
+
+  it('waits again on a line that was changed and typed again', () => {
+    const input = setup();
+    typed(input, 'k get p');
+    press(input, 'Tab');
+    typed(input, 'k get po');
+    typed(input, 'k get p');
+    press(input, 'Escape');
+    expect(press(input, 'Tab')).toBe(false);
+    expect(list()).toBeTruthy();
     expect(press(input, 'Tab')).toBe(true);
   });
 
@@ -275,6 +332,13 @@ describe('Next (#361)', () => {
     expect(next().getByRole('link', { name: 'Look at askTRACE' }).title).toBe(
       'kubectl describe pod asktrace',
     );
+  });
+
+  it('does not go by a line cancelled with Ctrl+C', () => {
+    const input = setup();
+    typed(input, 'k top skills');
+    fireEvent.keyDown(input, { key: 'c', ctrlKey: true });
+    expect(labels()).toEqual(['Projects', 'Step inside a pod', 'Break something']);
   });
 
   it("goes by the last command, not by a sequence's own lines", async () => {

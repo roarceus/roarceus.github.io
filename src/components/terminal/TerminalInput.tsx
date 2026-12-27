@@ -43,6 +43,8 @@ export function TerminalInput() {
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     const { key, ctrlKey, shiftKey } = event;
+    // The keys are an input method's while it composes.
+    if (event.nativeEvent.isComposing) return;
     if ($suggestions.get()?.onKey(event)) {
       event.preventDefault();
       return;
@@ -93,10 +95,13 @@ export function TerminalInput() {
         onClick={() => {
           $terminalOpen.set(true);
         }}
-        onFocus={() => void loadSuggestions()}
+        onFocus={() => {
+          void loadSuggestions();
+          if ($line.get().quiet === 'away') $line.set({ text, quiet: false });
+        }}
         onBlur={() => {
           // The output comes back to be read.
-          $line.set({ text, quiet: true });
+          if (!$line.get().quiet) $line.set({ text, quiet: 'away' });
         }}
         onKeyDown={onKeyDown}
         role="combobox"

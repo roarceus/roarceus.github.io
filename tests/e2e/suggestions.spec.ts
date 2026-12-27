@@ -171,6 +171,10 @@ test.describe('suggestions in the terminal @dashboard', () => {
     await expect(list(page)).toBeHidden();
     await expect(output(page)).toBeVisible();
     await expect(prompt(page)).toHaveValue('k get p');
+    // Back from somewhere else, the list is as it was, open or closed.
+    await output(page).focus();
+    await prompt(page).focus();
+    await expect(list(page)).toBeHidden();
     // The first says what there is, the second moves on.
     await prompt(page).press('Tab');
     await expect(list(page)).toBeVisible();

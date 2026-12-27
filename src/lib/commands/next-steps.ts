@@ -79,7 +79,7 @@ function after(input: string, result: CommandResult, snapshot: ClusterSnapshot, 
       ({ tech }) => skill === undefined || tech.some((each) => each.toLowerCase() === skill),
     );
     return [
-      ...lookAt(first),
+      ...(result.kind === 'table' && result.rows.length > 0 ? lookAt(first) : []),
       ...(skill === undefined
         ? chips('Step inside a pod', 'Break something')
         : chips('Projects', 'Certifications')),
@@ -106,9 +106,13 @@ export function nextSteps(
   const canBreak = !snapshot || breakablePods(snapshot).length > 0;
   let steps: NextStep[] = [];
   if (pod !== undefined) {
+    // Less what the panel shows. By the view: `decode` echoes another line than it was asked with.
+    const read = last?.result.view?.part;
     steps = [
-      { label: 'ConfigMap', command: `get configmap ${pod}-config -o yaml` },
-      { label: 'Read the secret', command: `decode ${pod}` },
+      ...(read === 'configmap'
+        ? []
+        : [{ label: 'ConfigMap', command: `get configmap ${pod}-config -o yaml` }]),
+      ...(read === 'decoded' ? [] : [{ label: 'Read the secret', command: `decode ${pod}` }]),
       { label: 'Leave', command: 'exit' },
     ];
   } else if (broken !== undefined) {

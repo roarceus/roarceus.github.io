@@ -112,7 +112,10 @@ test.describe('the buttons over the harbor @dashboard', () => {
       await expectNoSeriousA11yViolations(page, { targetSize: true });
       await explore(page);
       await expect(output(page)).toBeHidden();
+      // What was typed is still there, and so is its list.
       await prompt(page).click();
+      await expect(page.getByRole('listbox', { name: 'Suggestions' })).toBeVisible();
+      await prompt(page).fill('');
       await expect(output(page)).toBeVisible();
       await expect(button(page, 'Explore')).toHaveAttribute('aria-expanded', 'false');
     });

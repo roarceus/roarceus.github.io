@@ -1,4 +1,5 @@
 import { candidates } from './complete';
+import { enterable } from './pod-objects';
 
 import type { CommandContext } from './types';
 
@@ -15,8 +16,11 @@ export interface Suggestion {
   line: string;
 }
 
+/** `needs`: it says nothing without a name after it. `inside` and `outside` a pod only. */
+type When = 'needs' | 'inside' | 'outside';
+
 /** Without `kubectl`, in the order they show with nothing typed. The sections have their buttons' names. */
-const COMMANDS: readonly (readonly [command: string, name: string, inside?: true])[] = [
+const COMMANDS: readonly (readonly [command: string, name: string, ...when: When[]])[] = [
   ['cluster-info', 'About'],
   ['get nodes', 'Experience'],
   ['get pods', 'Projects'],
@@ -25,20 +29,20 @@ const COMMANDS: readonly (readonly [command: string, name: string, inside?: true
   ['get achievements', 'Achievements'],
   ['logs updates', 'Updates'],
   ['apply -f contact.yaml', 'Write to me'],
-  ['exec -it', 'Step inside a pod'],
-  ['exit', 'Leave the pod', true],
-  ['decode', 'Read the secret', true],
-  ['describe pod', 'Look at one project'],
-  ['describe node', 'Look at one island'],
-  ['describe svc sohan', 'Visit my booth'],
-  ['scale', 'Change how many copies run'],
-  ['delete pod', 'Delete a pod and watch it come back'],
+  ['exec -it', 'Step inside a pod', 'needs'],
+  ['exit', 'Leave the pod', 'inside'],
+  ['decode', 'Read the secret', 'inside', 'needs'],
+  ['describe pod', 'Look at one project', 'needs'],
+  ['describe node', 'Look at one island', 'needs'],
+  ['describe svc sohan', 'Visit my booth', 'outside'],
+  ['scale', 'Change how many copies run', 'needs'],
+  ['delete pod', 'Delete a pod and watch it come back', 'needs'],
   ['chaos start', 'Break something'],
   ['delete po --field-selector=status.phase=Failed', 'Self-heal'],
-  ['rollout restart', 'Restart a project'],
+  ['rollout restart', 'Restart a project', 'needs'],
   ['get badges', 'Your badges'],
   ['delete badges --all', 'Clear your badges'],
-  ['get pods -l', 'Projects with a skill'],
+  ['get pods -l', 'Projects with a skill', 'needs'],
   ['get projects', 'Projects'],
   ['get experience', 'Experience'],
   ['get deployments', 'How many copies run'],
@@ -49,16 +53,16 @@ const COMMANDS: readonly (readonly [command: string, name: string, inside?: true
   ['get services', 'Where to see each project'],
   ['get componentstatuses', 'Health of the control plane'],
   ['get all', 'Everything at once'],
-  ['describe certificate', 'Look at one certification'],
-  ['describe achievement', 'Look at one achievement'],
-  ['describe deployment', "Look at one project's copies"],
-  ['describe namespace', 'Look at one namespace'],
-  ['describe configmap', 'What a project is built with'],
-  ['describe secret', 'The story behind a project'],
-  ['describe service', 'Where to see a project'],
+  ['describe certificate', 'Look at one certification', 'needs'],
+  ['describe achievement', 'Look at one achievement', 'needs'],
+  ['describe deployment', "Look at one project's copies", 'needs'],
+  ['describe namespace', 'Look at one namespace', 'needs'],
+  ['describe configmap', 'What a project is built with', 'needs'],
+  ['describe secret', 'The story behind a project', 'needs'],
+  ['describe service', 'Where to see a project', 'needs'],
   ['config use-context plain', 'Switch to the plain page'],
   ['config current-context', 'Which view this is'],
-  ['port-forward', 'Open my GitHub or LinkedIn'],
+  ['port-forward', 'Open my GitHub or LinkedIn', 'needs'],
   ['about', 'About'],
   ['version', "This site's version"],
   ['help', 'The main commands'],
@@ -94,7 +98,7 @@ function best<T>(items: readonly T[], rankOf: (item: T) => number | undefined): 
 function commands(typed: string, words: string, inside: boolean): Suggestion[] {
   const program = /^(?:k|kubectl)\s/i.exec(typed)?.[0].trim();
   return best(
-    COMMANDS.filter(([, , onlyInside]) => inside || !onlyInside),
+    COMMANDS.filter(([, , ...when]) => !when.includes(inside ? 'outside' : 'inside')),
     ([command, name]) => {
       const own = rank(command, words);
       if (own !== undefined) return own;
@@ -107,19 +111,44 @@ function commands(typed: string, words: string, inside: boolean): Suggestion[] {
   });
 }
 
+/** The line up to its last word, and that word, which an open quote keeps in one piece. */
+const LAST = /^(.*\s)?((?:"[^"]*"?|'[^']*'?|[^\s"'])*)$/;
+/** A label selector takes the rest of the line: a skill can be two words. */
+const SELECTOR = /^(.*\s(?:-l|--selector)\s+)(["']?[^"']*)$/;
+
+const unquoted = (word: string) => word.replace(/["']/g, '');
+
+/** What the command says no to, which Tab still completes. */
+function accepts(verb: string, name: string, ctx: CommandContext): boolean {
+  if (name.startsWith('-') || !ctx.snapshot) return true;
+  if (verb === 'exec') return enterable(ctx).includes(name);
+  const project = ctx.snapshot.projects.find(({ slug }) => slug === name);
+  if (verb !== 'delete' || !project) return true;
+  return ctx.snapshot.nodes.some((node) => node.name === project.node && !node.cordoned);
+}
+
 function names(typed: string, ctx: CommandContext): Suggestion[] {
-  const parts = typed.split(/\s+/);
-  const letters = (parts.at(-1) ?? '').toLowerCase();
-  const head = parts.slice(0, -1).join(' ');
+  const [, head = '', word = ''] = SELECTOR.exec(typed) ?? LAST.exec(typed) ?? [];
+  const before = unquoted(head).trim().split(/\s+/);
+  const letters = unquoted(word).toLowerCase();
+  // A selector takes no names beside it.
+  if (/\s(-l|--selector)\s+\S/.test(head)) return [];
+  const verb = (/^(?:k|kubectl)$/i.test(before[0] ?? '') ? before[1] : before[0])?.toLowerCase() ?? '';
+  // The pod's own secret is the only one it reads there.
+  const all =
+    verb === 'decode'
+      ? before.at(-1) === 'decode' && ctx.pod
+        ? [ctx.pod]
+        : []
+      : candidates([...before, letters], ctx);
   const flagsLast = (name: string) => (name.startsWith('-') ? 1 : 0);
   return best(
-    [...new Set(candidates(parts, ctx))],
-    (name) =>
-      // `deploy/` is the kind, not the name.
-      rank(name.replace(/^\w+\//, ''), letters) ?? rank(name, letters),
+    [...new Set(all)].filter((name) => accepts(verb, name, ctx)),
+    // `deploy/` is the kind, not the name.
+    (name) => rank(name.replace(/^\w+\//, ''), letters) ?? rank(name, letters),
   )
     .sort((a, b) => flagsLast(a) - flagsLast(b))
-    .map((text) => ({ text, line: `${head} ${/\s/.test(text) ? `"${text}"` : text}` }));
+    .map((text) => ({ text, line: `${head}${/\s/.test(text) ? `"${text}"` : text}` }));
 }
 
 /** What the line can go on with, best first; none when it's empty or can't. */
@@ -127,13 +156,16 @@ export function suggest(input: string, ctx: CommandContext): Suggestion[] {
   const typed = input.trimStart();
   if (typed === '') return [];
   const words = typed.replace(PROGRAM, '').replace(/\s+/g, ' ').toLowerCase();
-  const inside = ctx.pod !== undefined;
-  // A whole command and a space: what it takes comes next.
-  const whole = COMMANDS.some(([command]) => `${command} ` === words);
-  const found = whole ? [] : commands(typed, words, inside);
-  // The line is already there, and Enter runs it.
-  if (COMMANDS.some(([command]) => command === words)) return [];
+  const same = COMMANDS.find(([command]) => command === words.trimEnd());
+  if (same) {
+    if (words.endsWith(' ')) return names(typed, ctx);
+    // The line is already there: Enter runs it, or it still needs a name.
+    return same.includes('needs') ? names(`${typed} `, ctx) : [];
+  }
+  // From the third word on it's a name, if there is one like it: `describe svc s` isn't only my booth.
+  const found = words.split(' ').length > 2 ? names(typed, ctx) : [];
   if (found.length > 0) return found;
+  const whole = commands(typed, words, ctx.pod !== undefined);
   // The first word is a command, never a name.
-  return words.includes(' ') ? names(typed, ctx) : [];
+  return whole.length > 0 || !words.includes(' ') ? whole : names(typed, ctx);
 }

@@ -112,6 +112,10 @@ describe('nextSteps', () => {
     });
   });
 
+  it('looks at no project when the answer has none', async () => {
+    expect(await labels('get pods -l kafka')).toEqual(['Projects', 'Certifications', 'Step inside a pod']);
+  });
+
   it.each([
     ['get certificates', ['Achievements', 'Updates', 'Projects']],
     ['describe certificate cka', ['Achievements', 'Updates', 'Projects']],
@@ -129,7 +133,11 @@ describe('nextSteps', () => {
       { label: 'Read the secret', command: 'decode asktrace' },
       { label: 'Leave', command: 'exit' },
     ]);
-    expect(await labels('decode asktrace', { pod })).toEqual(['ConfigMap', 'Leave', 'Projects']);
+    // As the terminal keeps it: `decode` echoes the real kubectl line.
+    const result = await exec('decode asktrace', { pod });
+    const next = nextSteps({ input: result.echo ?? '', result }, ctx({ pod }), BUTTONS);
+    expect(next.map(({ label }) => label)).toEqual(['ConfigMap', 'Leave', 'Projects']);
+    expect((await labels('get cm asktrace-config', { pod }))[0]).toBe('Read the secret');
   });
 
   it('while something is broken, heals first', async () => {

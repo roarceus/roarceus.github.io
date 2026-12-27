@@ -11,7 +11,7 @@ import { suggest } from '@/lib/commands/suggest';
 import { $liveSnapshot } from '@/lib/state/game';
 import { runContext } from '@/lib/state/run';
 import { $insidePod } from '@/lib/state/scene';
-import { $terminal } from '@/lib/state/terminal';
+import { $terminal, $terminalOpen } from '@/lib/state/terminal';
 
 import { ChipLink } from './ChipLink';
 import { $line, $listProps, setLine } from './line';
@@ -21,14 +21,24 @@ import { $line, $listProps, setLine } from './line';
  * a list of what the line can go on with. The focus stays in the prompt, which hands its keys to `onKey`.
  */
 
-const $found = computed([$line, $liveSnapshot, $insidePod], ({ text, quiet }) =>
-  quiet ? [] : suggest(text, runContext()),
+const $found = computed([$line, $terminalOpen, $liveSnapshot, $insidePod], ({ text, quiet }, open) =>
+  quiet || !open ? [] : suggest(text, runContext()),
 );
 
-/** Which one the arrows picked; none until one is pressed. */
-const $picked = atom<number | undefined>(undefined);
-$found.listen(() => {
-  $picked.set(undefined);
+/** The line with the picked one filled in; none until an arrow is pressed. */
+const $pickedLine = atom<string | undefined>(undefined);
+/** Where it is now: the cluster can change the list around it, and only typing drops it. */
+const $picked = computed([$found, $pickedLine], (found, picked) => {
+  const at = found.findIndex(({ line }) => line === picked);
+  return at < 0 ? undefined : at;
+});
+
+/** The line Tab waited on: a second press there moves on, so the keyboard is never stuck in the prompt. */
+let waited: string | undefined;
+
+$line.listen(({ text, quiet }) => {
+  $pickedLine.set(undefined);
+  if (quiet || text !== waited) waited = undefined;
 });
 
 function commonPrefix(lines: string[]): string {
@@ -39,9 +49,6 @@ function commonPrefix(lines: string[]): string {
   }
   return first.slice(0, end);
 }
-
-/** The line Tab waited on: a second press there moves on, so the keyboard is never stuck in the prompt. */
-let waited: string | undefined;
 
 /** Tab goes on with what is typed, as a shell does. Returns whether it did. */
 export function completeLine(): boolean {
@@ -89,7 +96,7 @@ export function onKey({ key, ctrlKey, metaKey, altKey, shiftKey }: KeyboardEvent
     // The line itself is one stop on the way round.
     const stops = count + 1;
     const next = ((picked ?? count) + (key === 'ArrowDown' ? 1 : stops - 1)) % stops;
-    $picked.set(next === count ? undefined : next);
+    $pickedLine.set($found.get()[next]?.line);
     return true;
   }
   if (key === 'Escape') {
@@ -222,9 +229,9 @@ function Next({ base, chips, root }: Props) {
   useStore($liveSnapshot);
   useStore($insidePod);
   const { entries } = useStore($terminal, { keys: ['entries'] });
-  // A sequence's own lines and the contact form's aren't commands.
+  // A sequence's own lines, the contact form's, and a line cancelled with Ctrl+C aren't commands.
   const last = entries.findLast(
-    ({ source, input }) => source !== 'game' && source !== 'form' && input !== '',
+    ({ source, input }) => source !== 'game' && source !== 'form' && input !== '' && !input.endsWith('^C'),
   );
   return (
     <div data-next {...keepFocus} className="@container font-sans text-[0.8125rem] text-text-muted">
