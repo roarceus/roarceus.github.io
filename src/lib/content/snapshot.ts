@@ -20,6 +20,7 @@ import type {
   certificationSchema,
   educationSchema,
   experienceSchema,
+  introSchema,
   profileSchema,
   projectSchema,
   skillCategorySchema,
@@ -35,7 +36,7 @@ import type { z } from 'astro/zod';
  * so equal content always gives the same hash; ages are computed in the browser.
  */
 
-export const SNAPSHOT_VERSION = 5;
+export const SNAPSHOT_VERSION = 6;
 const UPDATES = 10;
 
 export interface SnapshotInput {
@@ -43,6 +44,7 @@ export interface SnapshotInput {
   profile: z.output<typeof profileSchema>;
   booth: z.output<typeof boothSchema>;
   bottle: z.output<typeof bottleSchema>;
+  intro: z.output<typeof introSchema>;
   experience: Entry<z.output<typeof experienceSchema>>[];
   education: Entry<z.output<typeof educationSchema>>[];
   projects: Entry<z.output<typeof projectSchema>>[];
@@ -112,6 +114,8 @@ export interface ClusterSnapshot {
   booth: Booth;
   /** The message in the bottle (#341). */
   bottle: { title: string; text: string[]; signed: string };
+  /** The arrival card, and every island's name and line for the turn of the light (#362). */
+  intro: { title: string; text: string; islands: Record<string, { name: string; line: string }> };
   /** Roles on the map (cordoned eras included), newest first. */
   experience: SnapshotRole[];
   /** Degrees on the map (cordoned eras included), newest first. */
@@ -149,6 +153,16 @@ export interface ClusterSnapshot {
   }[];
 }
 
+/** The build fails for an island with no words, and for words about one that isn't on the map. */
+function introOf(intro: SnapshotInput['intro'], onMap: ReadonlySet<string>): SnapshotInput['intro'] {
+  const told = new Set(Object.keys(intro.islands));
+  const missing = [...onMap].filter((name) => !told.has(name));
+  const extra = [...told].filter((name) => !onMap.has(name));
+  if (missing.length > 0) throw new Error(`intro.yaml has nothing about the islands: ${missing.join(', ')}`);
+  if (extra.length > 0) throw new Error(`intro.yaml has islands that aren't on the map: ${extra.join(', ')}`);
+  return intro;
+}
+
 export function buildSnapshot(input: SnapshotInput): ClusterSnapshot {
   const nodes = clusterNodes(input.experience, input.education, input.projects);
   const onMap = new Set(nodes.map((node) => node.name));
@@ -166,6 +180,7 @@ export function buildSnapshot(input: SnapshotInput): ClusterSnapshot {
     unscheduled: unscheduledPods(input.projects),
     booth: boothOf(input),
     bottle: input.bottle,
+    intro: introOf(input.intro, onMap),
     experience: sortByRecency(input.experience)
       .filter(({ data }) => onMap.has(data.node))
       .map(({ id, data }) => ({

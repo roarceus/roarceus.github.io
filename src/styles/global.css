@@ -102,6 +102,11 @@
   font-size: 0.8125rem;
   pointer-events: auto;
 
+  /* The helm's fill rounds itself at the end of its group: a browser can skip the cut for a moment (#362). */
+  & > [data-slot='helm']:last-child > :last-child {
+    border-radius: 0 0.625rem 0.625rem 0;
+  }
+
   @media (width >= 80rem) {
     font-size: 0.875rem;
   }
@@ -480,6 +485,20 @@
 }
 :root[data-connection='lost'] [data-scene3d] canvas {
   pointer-events: none;
+}
+/*
+ * While the lighthouse's light goes around (#362) only the header, the picture, its words, and `Skip` are there; the
+ * names wait until the camera is home. Hidden, so nothing that can't be seen can be reached.
+ */
+:root[data-turn] [data-scene-slot] [data-scene3d] > :not(canvas),
+:root[data-turn='on'] :is([data-dock], [data-dock] *, [data-scene-overlay], [data-show-details]) {
+  visibility: hidden !important;
+}
+:root[data-turn='on'] [data-scene-slot] canvas {
+  pointer-events: none;
+}
+:root[data-turn='over'] [data-dock] {
+  animation: page-back calc(var(--duration-slow) * 2) var(--ease-standard);
 }
 /*
  * Then it fades in: all that stands beside the harbor, up from the canvas, and the message about who found the ship.

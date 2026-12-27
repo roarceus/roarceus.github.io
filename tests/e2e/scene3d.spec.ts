@@ -2469,9 +2469,36 @@ test.describe('3D scene loader @dashboard', () => {
     }
   });
 
+  test('rounds the end of the buttons without the clip, which a browser can skip (#362)', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await drawn(page);
+    const helm = page.getByRole('button', { name: 'Take the helm', exact: true });
+    const corners = (px: string) => expect(helm).toHaveCSS('border-radius', px);
+    await corners('0px 10px 10px 0px');
+    // Self-heal and Break something stand after it now.
+    await run(page, 'kubectl chaos start');
+    await expect(page.locator('[data-heal]')).toBeVisible();
+    await corners('0px');
+  });
+
   test.describe('the pod room (#191)', () => {
     test.describe.configure({ timeout: LONG_MS });
     const roomOf = (page: Page) => page.evaluate(() => window.__scene3d?.room?.());
+
+    test('steps out to the whole island when the pod it shows crashes (#362)', async ({ page }) => {
+      await drawn(page);
+      await run(page, 'kubectl exec -it asktrace -- sh');
+      await inRoom(page, 'asktrace');
+      await run(page, 'kubectl chaos start');
+      await expect.poll(() => roomOf(page)).toBeUndefined();
+      await expect.poll(async () => (await sceneState(page))?.smoking).toEqual(['pod:asktrace']);
+      await arrived(page);
+      expect((await sceneState(page))?.selected).toBe('pod:asktrace');
+      expect((await cameraOf(page)).distance).toBeGreaterThanOrEqual(55);
+    });
+
     const labels = (page: Page) => page.locator('[data-scene-labels] [data-label]:not([data-hidden])');
     /**
      * How far from its target the room's view stands: 0, 6.6, 11.56, back by the free height, then by half a unit at a

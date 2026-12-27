@@ -61,6 +61,8 @@ export interface Sea {
   tide: Tide;
   /** How bad the weather is past the last buoys (#341), from 0 to 1: the waves get higher and faster. */
   storm: { value: number };
+  /** How much of the low sun's glare the water has: the turn of the light (#362) looks where it would tile the sea. */
+  glare: { value: number };
   /** Moves the waves on by this many seconds. */
   flow: (seconds: number) => void;
 }
@@ -130,6 +132,7 @@ export function buildSea(
   );
   const tide: Tide = { value: 0 };
   const storm = { value: 0 };
+  const glare = { value: 1 };
   const drift = { value: new Vector3() };
   const bulge = { value: new Vector4(0, 0, 0, 1) };
   const water = own(
@@ -137,15 +140,15 @@ export function buildSea(
   );
   water.onBeforeCompile = (shader) => {
     light(shader);
-    Object.assign(shader.uniforms, { tide, storm, drift, bulge });
+    Object.assign(shader.uniforms, { tide, storm, glare, drift, bulge });
     // The low sun's glare on so much water would drown it.
-    shader.fragmentShader = shader.fragmentShader.replace(
+    shader.fragmentShader = `uniform float glare;\n${shader.fragmentShader.replace(
       '#include <lights_fragment_end>',
       `#include <lights_fragment_end>
 reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(.3, .15, .075));
 // Looking down at it there's none, or its flat faces would shine like a checkerboard (#343).
-reflectedLight.directSpecular *= 1. - smoothstep(.1, .28, dot(normalize(vViewPosition), viewMatrix[1].xyz));`,
-    );
+reflectedLight.directSpecular *= glare * (1. - smoothstep(.1, .28, dot(normalize(vViewPosition), viewMatrix[1].xyz)));`,
+    )}`;
     shader.vertexShader = `uniform float tide; uniform float storm; uniform vec3 drift; uniform vec4 bulge;\n${shader.vertexShader.replace('#include <begin_vertex>', WAVES)}`;
   };
   const sea = new Mesh(grid, water);
@@ -163,6 +166,7 @@ reflectedLight.directSpecular *= 1. - smoothstep(.1, .28, dot(normalize(vViewPos
     cell: (2 * radius) / SEA.cells,
     tide,
     storm,
+    glare,
     flow: (seconds) => {
       tide.value += seconds * TIDE * (1 + storm.value * 0.8);
     },

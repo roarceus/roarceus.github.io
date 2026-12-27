@@ -292,6 +292,8 @@
   --scene-ground-past-field: #5f7362;
   --scene-ground-past-straw: #998e71;
   /* My booth on personal (#344): the cards (scene3d/BoothCard.tsx), then what's drawn (scene3d/booth.ts). */
+  /* An answer on the arrival card, under the pointer (#362). */
+  --scene-card-hover: #ffe3cd;
   --scene-booth-paper: #f6eedd;
   --scene-booth-ink: #22303c;
   --scene-booth-faded: #5d6873;

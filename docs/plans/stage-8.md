@@ -78,7 +78,9 @@ frontend-design and ui-ux-pro-max for Tasks 2, 3, 10, and 12.
 | 11   | #313  | `feat(cluster): draw the flat map as the harbor`                        | 8     |
 | 12   | #314  | `feat(plain): put the harbor picture on the plain view and share cards` | 9, 10 |
 | 12b  | #359  | `feat(ui): make the harbor's header and controls compact`               | 12    |
-| 12a  | #354  | `feat(cluster): show the booth in the phone's view of personal`         | 12b   |
+| 12d  | #362  | `feat(boot): greet visitors with a card and a turn of the light`        | 12b   |
+| 12c  | #361  | `feat(terminal): suggest commands and next steps`                       | 12d   |
+| 12a  | #354  | `feat(cluster): show the booth in the phone's view of personal`         | 12c   |
 | 13   | #315  | `fix(a11y): ...` and others, one PR per audit's findings                | 12a   |
 | 14   | #316  | `docs(docs): sign off stage 8`, then the 0.9.0 release                  | 13    |
 
@@ -1256,9 +1258,99 @@ terminal grows for a table, whose words broke at 48vw, and a live island has one
 **The harbor holds still (2026-12-26):** the scene framed itself over the open terminal, so opening it slid the harbor up 95px at
 1280x720. The terminal covers only the left half now, so only the row of buttons counts, and the terminal lies over the water.
 
+### Task 12d: An arrival card and a turn of the lighthouse (#362)
+
+Decided on 2026-12-26 from playable mocks. The site never says what it is, so a first visit gets a card that does, and one turn of
+the light past all six islands for whoever wants it. Words on the container's doors or in the sea were turned down: they looked bad, or
+like someone else's site. So were boxes over the islands, which cluttered the harbor and missed the two behind the camera. One PR,
+`feat(boot): greet visitors with a card and a turn of the light`, on `feat/stage-8-arrival-card`. The issue has the scope and the criteria.
+
+**The card** (the look is the mock's, in the booth's paper colors): `PORT OF SOHAN PATIL` and `ARRIVAL CARD`, "Welcome to my portfolio.",
+"It runs like a Kubernetes cluster. Islands are places I worked or studied, and containers are projects.", the ship's four details, and three answers.
+
+| Answer                 | Stamp            | Then                                                          |
+| ---------------------- | ---------------- | ------------------------------------------------------------- |
+| `Hiring`               | `WELCOME ABOARD` | Experience opens, with `Resume` and `Contact` in the header   |
+| `Looking around`       | `ALL ASHORE`     | The turn starts. On the 2D map only the card goes             |
+| `Here for the kubectl` | `ACCESS GRANTED` | The terminal opens. On phones, which have none, the pods list |
+
+- **Place:** bottom left on a desk, above the prompt; on phones above the row of buttons. Its `Close` stands over its top right corner.
+- **Small screens:** under 360px the gray hints go, so each answer is one line. On a short screen (844x390) the text and the answers stand
+  side by side. Neither was in the mock, so I see a picture of both first.
+- **Once per session,** as the arrival: answered or closed, it's remembered in `sessionStorage` (in a try/catch; without storage it shows on each page).
+  It was once per browser at first. Changed on 2026-12-26: whoever sees the arrival again gets the card again too.
+  The arrival itself still plays once per session, as now.
+- **Added on 2026-12-26, after I tried it:** the header's buttons keep off my name on narrow phones; `Break something` and `Self-heal`
+  show the whole island from further out (I picked A of two), and from inside a pod they step out: the first crashes that very
+  pod, as in a real cluster; the main container inside has the pod's color; a crashing pod's events say `BackOff`; and `LICENSE` is the MIT text alone, so GitHub names it.
+- **It doesn't take the focus.** A polite live region says it's there, and it comes next in the tab order after the header.
+
+**The turn:** the camera stands behind the lighthouse and goes around it clockwise with the light. It starts and ends at the home view.
+
+| Value                      | Picked ("quick")                                                          |
+| -------------------------- | ------------------------------------------------------------------------- |
+| Rest at an island          | 1.35 s, drifting 0.07 rad                                                 |
+| A move                     | 0.62 s, and 0.33 s more per radian                                        |
+| The way home               | 1.5 s; after `Skip`, 1.1 s                                                |
+| Behind the lamp, on a desk | 34 back, 15 aside, 25 up                                                  |
+| Behind the lamp, on phones | 44 back, 9 aside, 31 up                                                   |
+| The two far islands        | zoom 2.15 (Mumbai, from the other side) and 2 (Sparks), a little brighter |
+| Light                      | exposure from 1.3 down to 0.88 for near islands                           |
+
+- **Order** by angle from the home view: Mumbai, Northeastern, my own projects, Capgemini, MasterControl, Sparks. It's worked out from the
+  layout, so a new island joins by itself.
+- **Words** at the bottom over a soft fade: the name in white, one line in the beam's yellow. A live region says them.
+- **Meanwhile** the labels and the bottom buttons are hidden and `inert`, and `Skip` has the focus. The header stays.
+- **Reduced motion:** a cut to each island, 2.5 s each, with no drift.
+- **To see it again:** a `Show me around` button in the About view. It wasn't in the mock, so I approve it with this plan, or it goes.
+
+**How:**
+
+- `src/content/intro.yaml`: the welcome, the line, and one line per island, with a schema. The build fails when an island on the map has no line.
+- `src/lib/scene/turn.ts`: the path as pure math (the stops, and where the camera is at a time). No three.js.
+- `src/lib/state/intro.ts`: whether the card shows, what was picked, and remembering it.
+- `components/cluster/ArrivalCard.tsx` and `scene3d/turn.ts` with its caption: two chunks, loaded only when they're needed.
+- `Scene3D.tsx`: one hook for the turn, which has the camera as the flight does. The beam follows it.
+
+**Steps:**
+
+- [x] **Step 1: failing unit tests, then the path:** every island once, clockwise, home at both ends, no jump between two frames, about 15 s,
+      and an island added to the layout gets its stop.
+- [x] **Step 2: failing tests, then the content and the state:** a missing line fails the build; no card after an answer, on a `?run=` link, or without
+      storage twice in a visit.
+- [x] **Step 3: failing component tests, then the card,** with its answers, keys, stamp, and small screens.
+- [x] **Step 4: the turn in the scene,** with `Skip`, the caption, and reduced motion. A press on `Skip` must not reach the button under it, which
+      happened in the mock.
+- [x] **Step 5: the sea at MasterControl.** From behind the lamp its faces look like tiles in the light. Find out why first. A change to how the
+      sea is drawn gets shown to me before and after.
+- [x] **Step 6: e2e** (`intro.spec.ts`): each answer at 390 and 1280, `Skip`, Esc, a scroll, reduced motion, the 2D map, a `?run=` link, a second visit,
+      and axe on the card and the turn, at 320, 390, 844x390, 768, 1280, and 2560. The shared fixture marks the card as seen for every other test.
+- [x] **Step 7:** SPEC §9, the content guide, the privacy text, budgets, frame rate, `pnpm check`, side by side with the mock, the review, the PR.
+
+**What could bite:**
+
+1. The card shows while something else opens: a contact link, a card, the helm. It closes for all of them. Test: Step 6.
+2. The window is resized, or crosses 900px, during the turn: the path uses the new size and home is refitted. Test: Step 4.
+3. The 3D scene goes (lost context) or is paused during the turn: it ends, and the buttons come back. Test: Step 4.
+4. A command, a pod breaking, or a selection during the turn: the turn ends first. Test: Step 4.
+5. Lighthouse and the share pictures load a first visit: the card may change LCP and the pictures. Check both in Step 7.
+
+**Budgets:** the scene has 1 byte left, and startup and `/` have 7. Asked for: the scene up to 193,000 (from 192,500), startup and `/` up to
+112,800 (from 112,500), and up to 6,000 for the two new chunks together, which load after the arrival. The mock is 5,289 bytes in all. If
+it needs more, stop and ask.
+
+**Built, and what came out differently:**
+
+- **The tiles in the sea** are the low sun's glare on the water's flat faces, not the lighthouse's light: without the glare they're gone,
+  and without it the home view looks the same. The turn takes the glare away while the camera is out and gives it back on the way home,
+  so nothing changes in the harbor as it was approved. Dragging the camera there by hand still shows them, as before.
+- **Startup** first grew by 2.7 KB, since the lazy chunks each use bits of the state and the bundler cut it into seven files. The state is
+  one chunk now, and the config another (`astro.config.mjs`), so it ends at 112,773.
+- **`Show me around`** closes the details and starts the turn. It isn't there on the 2D map.
+
 ### Task 12c: Suggestions in the terminal (#361)
 
-Decided on 2026-12-26, to build right after Task 12b and before 12a. The issue has the scope and the criteria. #359 moved the
+Decided on 2026-12-26, to build after Task 12d and before 12a. The issue has the scope and the criteria. #359 moved the
 sections behind `Explore`, which left the terminal with two suggestions and nothing while you type. Picked: next steps while the
 prompt is empty, and a list of matches while you type, both inside the terminal's box. One PR,
 `feat(terminal): suggest commands and next steps`, on `feat/stage-8-terminal-suggestions`.
@@ -1279,7 +1371,7 @@ prompt is empty, and a list of matches while you type, both inside the terminal'
 - **The box** keeps its size and doesn't scroll, and the harbor doesn't move.
 
 **How:** `completions` in `lib/commands/run.ts` already knows the names each command takes. New: matching inside a name, the order,
-and the next steps, all pure and in `lib/commands/`. Startup has 12 bytes left, so the list is its own chunk, loaded when the prompt
+and the next steps, all pure and in `lib/commands/`. Startup has almost nothing left, so the list is its own chunk, loaded when the prompt
 is first used. If it still needs a bigger budget, stop and ask.
 
 - [ ] **Step 1: failing unit tests, then the code,** for the matches (a prefix first, then inside a name, featured first), the plain

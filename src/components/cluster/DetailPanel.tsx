@@ -14,8 +14,9 @@ import type { PodPhase } from '@/lib/content/cluster';
 import { explored } from '@/lib/game/badges';
 import { echoOf } from '@/lib/parser/parse';
 import { $liveSnapshot } from '@/lib/state/game';
-import { $panel, $panelOpen, hideDetails } from '@/lib/state/panel';
+import { $panel, $panelOpen, closePanel, hideDetails } from '@/lib/state/panel';
 import { $progress } from '@/lib/state/progress';
+import { $insidePod, $intro, $sceneMode } from '@/lib/state/scene';
 import { $terminal, $terminalOpen } from '@/lib/state/terminal';
 import { url } from '@/lib/utils/url';
 
@@ -74,14 +75,16 @@ const pagerButton = `relative inline-flex min-h-8 items-center justify-center wh
 // `Show details` and `Hide`, over the scene and on the card.
 const foldButton = `${button('secondary', 'concept')} bg-(--card) phone:hidden print:hidden`;
 
-/** A pod's phase color, as the concept's `.st-<phase>`. */
-const PHASE_TONE: Record<PodPhase, string> = {
+/** A pod's phase color, as the concept's `.st-<phase>`, and an event type's. */
+const PHASE_TONE: Record<PodPhase | 'Normal' | 'Warning', string> = {
+  Normal: 'text-status-running',
   Running: 'text-status-running',
   Pending: 'text-status-pending',
   Completed: 'text-status-completed',
   ContainerCreating: 'text-status-pending',
   Terminating: 'text-status-failed',
   CrashLoopBackOff: 'text-status-failed',
+  Warning: 'text-status-failed',
 };
 
 // A skill chip (the concept's `.chip`): drawn 11px, inside a 44px hit area that drops to 24px on the desk.
@@ -202,7 +205,7 @@ function interiorBlock(block: InteriorBlock, index: number, base: string) {
       return (
         <div key={index} className="font-mono text-panel">
           <span className="text-text-muted">{block.when}</span>{' '}
-          <span className="text-status-running">{block.type}</span> {block.reason}
+          <span className={PHASE_TONE[block.type]}>{block.type}</span> {block.reason}
           <p className={prose}>{block.message}</p>
         </div>
       );
@@ -396,6 +399,25 @@ function ExploredLine({ percent, base }: { percent: number | undefined; base: st
   );
 }
 
+/** Plays the turn of the lighthouse again (#362). The 2D map has none, and inside a pod there's nothing to see of it. */
+function ShowAround() {
+  const inside = useStore($insidePod);
+  if (useStore($sceneMode).mode !== '3d' || inside) return null;
+  return (
+    <button
+      type="button"
+      data-cursor="spyglass"
+      onClick={() => {
+        closePanel();
+        $intro.set('turn');
+      }}
+      className={`${button('secondary', 'concept')} self-start`}
+    >
+      Show me around
+    </button>
+  );
+}
+
 /** The object views (inventory §3), one block per child so the pager can break between them. */
 function viewBlocks(view: PanelView, base: string, percent?: number) {
   const list = listBlocks(view, base);
@@ -422,6 +444,7 @@ function viewBlocks(view: PanelView, base: string, percent?: number) {
           Nodes are places I worked and studied. Pods are projects. Click one, or step inside a pod to see its
           config, secrets, and endpoints.
         </p>,
+        <ShowAround key="around" />,
         <ExploredLine key="explored" percent={percent} base={base} />,
         // `/` has no footer (#305): the privacy page stays one tap away here.
         <p key="privacy" className="font-mono text-panel">

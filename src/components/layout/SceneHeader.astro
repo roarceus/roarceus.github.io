@@ -25,11 +25,12 @@ const crumbLinks = [
   class="relative z-sticky grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 pt-2.5 pb-2.5 print:hidden phone:landscape:py-2 desk:pointer-events-none desk:absolute desk:inset-x-0 desk:top-0 desk:grid-cols-[minmax(0,1fr)_auto_auto] desk:px-6 desk:pt-3.5 desk:pb-0 desk:*:pointer-events-auto"
 >
   <!-- Takes focus when the phone's details window closes and what opened it can't (useWindowFocus), and
-       when a focused crumb goes (crumbs.ts). -->
+       when a focused crumb goes (crumbs.ts). Scripts only put it here so Tab goes on from the top, and it isn't a
+       control, so it draws no ring: after a click and Esc it did (#362). -->
   <h1
     id="cluster-heading"
     tabindex="-1"
-    class="w-fit text-[1.3125rem] leading-[1.1] font-semibold tracking-[-0.02em] whitespace-nowrap text-text desk:text-[1.625rem] desk:min-[1800px]:text-[2rem] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-soft"
+    class="w-fit text-[1.3125rem] leading-[1.1] font-semibold tracking-[-0.02em] whitespace-nowrap text-text desk:text-[1.625rem] desk:min-[1800px]:text-[2rem] outline-none"
   >
     {profile.name}
   </h1>

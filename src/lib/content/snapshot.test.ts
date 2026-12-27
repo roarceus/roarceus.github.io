@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { buildSnapshot, snapshotHash, SNAPSHOT_VERSION, type SnapshotInput } from './snapshot';
 
+const ISLANDS: SnapshotInput['intro']['islands'] = {
+  mastercontrol: { name: 'MasterControl', line: 'My co-op' },
+  personal: { name: 'My own projects', line: 'This site included' },
+  mumbai: { name: 'University of Mumbai', line: 'My degree' },
+  'sparks-foundation': { name: 'The Sparks Foundation', line: 'My internship' },
+};
+
 const input = (): SnapshotInput => ({
   build: { version: '0.4.0', commit: 'abc1234' },
   profile: {
@@ -20,6 +27,7 @@ const input = (): SnapshotInput => ({
     skills: [],
   },
   bottle: { title: 'Found!', text: ['Thanks for coming.'], signed: 'Me' },
+  intro: { title: 'Hi!', text: 'A harbor.', islands: ISLANDS },
   experience: [
     {
       id: 'mastercontrol',
@@ -162,7 +170,7 @@ describe('buildSnapshot', () => {
 
   it('carries the version, build, and profile basics', () => {
     expect(snapshot.version).toBe(SNAPSHOT_VERSION);
-    expect(SNAPSHOT_VERSION).toBe(5);
+    expect(SNAPSHOT_VERSION).toBe(6);
     expect(snapshot.build).toEqual({ version: '0.4.0', commit: 'abc1234' });
     expect(snapshot.profile).toEqual({
       name: 'Sohan Patil',
@@ -306,6 +314,26 @@ it('has the message in the bottle', () => {
     title: 'Found!',
     text: ['Thanks for coming.'],
     signed: 'Me',
+  });
+});
+
+describe('the words of the arrival (#362)', () => {
+  it('has them', () => {
+    expect(buildSnapshot(input()).intro).toEqual(input().intro);
+  });
+
+  it('fails the build for an island with no line', () => {
+    const { mastercontrol: _, ...islands } = ISLANDS;
+    expect(() => buildSnapshot({ ...input(), intro: { ...input().intro, islands } })).toThrow(
+      'intro.yaml has nothing about the islands: mastercontrol',
+    );
+  });
+
+  it("fails it for a line about an island that isn't there", () => {
+    const islands = { ...ISLANDS, atlantis: { name: 'Atlantis', line: 'Sunk' } };
+    expect(() => buildSnapshot({ ...input(), intro: { ...input().intro, islands } })).toThrow(
+      "intro.yaml has islands that aren't on the map: atlantis",
+    );
   });
 });
 

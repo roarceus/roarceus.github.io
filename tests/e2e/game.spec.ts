@@ -595,6 +595,51 @@ test.describe('chaos start in 3D @dashboard', () => {
   }
 });
 
+/** The island a game command acts on, whole, and clear of the terminal and the details (#362). */
+test.describe('the camera for a game command @dashboard', () => {
+  test.describe.configure({ timeout: LONG_MS });
+  test.skip(() => !test.info().project.name.endsWith('-1280'), 'sets its own size');
+
+  test('keeps the broken pod clear of the cards, and a click on a pod still goes close', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('./');
+    const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
+    test.skip(!webgl2, 'this browser has no WebGL2 here');
+    await expect(page.getByRole('region', { name: 'Cluster map' })).toHaveAttribute(
+      'data-scene3d',
+      'ready',
+      FRAMED,
+    );
+    await expectHydrated(page);
+    await seed(page);
+    const away = () => page.evaluate(() => window.__scene3d?.camera?.().distance ?? 0);
+
+    // From the row of buttons with the terminal still folded, which this opens.
+    await type(page, 'kubectl chaos start');
+    await expect(page.locator(`[data-label="pod:${SEEDED}"]`)).toContainText('CrashLoopBackOff', FRAMED);
+    await still(page);
+    const far = await away();
+    expect(far).toBeGreaterThanOrEqual(55);
+    const pod = await spotOf(page, `pod:${SEEDED}`);
+    const terminal = await log(page).boundingBox();
+    const details = await page.getByRole('region', { name: 'Details' }).boundingBox();
+    expect(pod.x).toBeGreaterThan((terminal?.x ?? 0) + (terminal?.width ?? 0));
+    expect(pod.x).toBeLessThan(details?.x ?? 0);
+
+    // It holds still when the terminal folds.
+    await page.getByRole('button', { name: 'Hide terminal', exact: true }).press('Enter');
+    await still(page);
+    expect((await spotOf(page, `pod:${SEEDED}`)).x).toBeCloseTo(pod.x, 0);
+
+    await type(page, `kubectl describe pod ${SEEDED}`);
+    await expect.poll(away, FRAMED).toBeLessThan(far - 5);
+
+    // Self-heal goes back out, to see the crane at work.
+    await type(page, 'kubectl delete po --field-selector=status.phase=Failed');
+    await expect.poll(away, FRAMED).toBeGreaterThanOrEqual(55);
+  });
+});
+
 /** The hint's command and what it prints first and last (design §4). */
 const RESTART = `kubectl rollout restart deploy/${SEEDED}`;
 const RESTARTED = `deployment.apps/${SEEDED} restarted`;
@@ -1319,11 +1364,16 @@ test.describe('cranes in 3D @dashboard (#308)', () => {
       timeout: LOAD_MS,
     });
     await expectHydrated(page);
-    // Typed too, so the terminal is open and the camera stands where the delete will find it.
+    // Typed too, so the terminal is open, as it is after the delete.
     await type(page, 'kubectl describe pod asktrace');
     await setGame(page, { replicas: { asktrace: 4, huskyhub: 4 } });
     await still(page);
     return places(page);
+  }
+  /** Back to the view `stacked` measured from: a delete shows the whole island from further out (#362). */
+  async function closeUp(page: Page) {
+    await type(page, 'kubectl describe pod asktrace');
+    await still(page);
   }
   /** Where every pod on northeastern is on screen. */
   const places = (page: Page) =>
@@ -1366,6 +1416,7 @@ test.describe('cranes in 3D @dashboard (#308)', () => {
     // The crane and the terminal tell the same story.
     expect(await lifts(page)).toEqual(['out:asktrace Terminating', 'in:asktrace ContainerCreating']);
     // Nothing floats, and nothing is left beside its place.
+    await closeUp(page);
     expect(await places(page)).toEqual(before);
   });
 
@@ -1403,6 +1454,7 @@ test.describe('cranes in 3D @dashboard (#308)', () => {
     await type(page, 'kubectl delete pod asktrace');
     await expect(log(page).getByText(/^asktrace .*Running$/)).toBeVisible();
     await still(page);
+    await closeUp(page);
     expect(await places(page)).toEqual(before);
   });
 });
@@ -1907,6 +1959,55 @@ test.describe('inside a pod @dashboard', () => {
     await expect(crumbs(page)).toContainText('pod/asktrace');
     await fadesDone(page);
     await expectNoSeriousA11yViolations(page);
+  });
+
+  test('Break something crashes this pod and ends the session, and the room shows its health (#362)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('./');
+    await expectHydrated(page);
+    // From outside, this seed breaks another pod.
+    await seed(page);
+    await type(page, 'kubectl exec -it asktrace -- sh');
+    const room = page.locator('[data-cluster-map] [data-room]:visible');
+    const box = room.locator('.container .shape').first();
+    const fill = () => box.evaluate((el) => getComputedStyle(el).fill);
+    await expect(room).toHaveAttribute('data-phase', 'completed');
+    const healthy = await fill();
+
+    await type(page, 'kubectl chaos start');
+    await expect(
+      log(page).getByText('chaos: asktrace is in CrashLoopBackOff', { exact: true }),
+    ).toBeVisible();
+    await expect(log(page).getByText('command terminated with exit code 137', { exact: true })).toBeVisible();
+    await expect(room).toHaveCount(0);
+    await expect(details(page).getByText('CrashLoopBackOff', { exact: true })).toBeVisible();
+
+    // Back inside, it is red, and its events say why.
+    await type(page, 'kubectl exec -it asktrace -- sh');
+    await expect(room).toHaveAttribute('data-phase', 'crashloopbackoff');
+    const failing = await fill();
+    expect(failing).not.toBe(healthy);
+    await type(page, 'kubectl get events');
+    await expect(details(page).getByText('Back-off restarting failed container main')).toBeVisible();
+    await fadesDone(page);
+    await expectNoSeriousA11yViolations(page);
+
+    // It can't crash twice: another does, outside.
+    await type(page, 'kubectl chaos start');
+    await expect(log(page).getByText(/^chaos: (?!asktrace )\S+ is in CrashLoopBackOff$/)).toBeVisible();
+    await expect(room).toHaveCount(0);
+
+    // Self-heal steps out as well, and what it healed is green inside.
+    await type(page, 'kubectl exec -it asktrace -- sh');
+    await expect(room).toHaveCount(1);
+    await type(page, 'kubectl delete po --field-selector=status.phase=Failed');
+    await expect(room).toHaveCount(0);
+    await expect(log(page).getByText(/^asktrace .*Running$/)).toBeVisible(FRAMED);
+    await type(page, 'kubectl exec -it asktrace -- sh');
+    await expect(room).toHaveAttribute('data-phase', 'running');
+    expect([healthy, failing]).not.toContain(await fill());
   });
 
   test("leaves the pod for the top bar's Contact button, as the crumbs do (#259)", async ({ page }) => {

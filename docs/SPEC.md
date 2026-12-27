@@ -442,7 +442,7 @@ view in the panel, and a real command.
 - **Inside a pod** (`kubectl exec -it <pod> -- sh`): the container (name, purpose), a ConfigMap (the tech
   stack), a Secret (the project write-up, base64 until decoded), a Service (links as ports), and Events
   (dates and related updates). It's drawn as the inside of a container (#311): teal walls you see through from outside, a
-  plank floor, cargo along the walls, and an open door onto the dark. The app box in the middle has the pod's status color, joined by dotted
+  plank floor, cargo along the walls, and an open door onto the dark. The app box in the middle has the color the pod has outside, red while it crashes and green once healed (#362), joined by dotted
   links to a chalkboard (ConfigMap), a safe (Secret), a life ring in the doorway (Service), and a barrel with a logbook
   (Events). The one whose details show grows 15% up from the floor, on both maps. The ring turns slowly and dots flow along the links, never with reduced or paused motion. The flat map draws
   the same room from the front. Labels leave out the pod's name on phones and wherever the flat map is drawn small.
@@ -522,6 +522,11 @@ state is an overlay on the content ([ADR 0011](adr/0011-game-state-overlay.md)),
   button (`delete po --field-selector=status.phase=Failed`) heals every crashed pod in the order it crashed.
 - **Chaos:** the `Break something` button (`chaos start`) puts a random pod in `CrashLoopBackOff`, until none is left; a red
   health pill shows; `rollout restart deploy/<slug>` fixes it, one pod at a time when it has replicas.
+- **From inside a pod (#362):** `chaos start` crashes that pod, prints `command terminated with exit code 137`, and puts the visitor
+  outside to see it. If it can't break (it's failing already, or its node is cordoned), another one breaks, and the visitor steps out to that. Self-heal
+  steps out too; `delete pod` and the others keep the visitor inside. A crashing pod's events end with a `BackOff` warning.
+- **The camera (#362):** on a desk, a command that acts on a pod shows its whole island with the crane, between the open
+  terminal and the details. A click on a pod goes closer, and opening or closing the terminal moves nothing.
 - **Scale:** `scale deploy/<slug> --replicas=1..4` adds or removes replica pods on the same node,
   the newest removed first.
   A node holds 12 pods; a replica that doesn't fit waits as `Pending`, and the oldest is placed when room frees.
@@ -560,6 +565,17 @@ away.
 - **Never** with reduced motion, with `?run=`, without WebGL2, or on a repeat visit in the same session. Those wait for
   3D for up to 6 seconds, as before.
 
+**The arrival card (#362):** once per session, after the arrival or where there is none, a paper card says what the site is and asks
+for the purpose of visit. `Hiring` lists the islands I worked and studied on, `Looking around` starts the turn of the light, and
+`Here for the kubectl` opens the terminal (on phones, which have none, it lists the pods). It goes with an answer, `Close`, Esc, a
+press beside it, or anything else that opens, and never shows on a `?run=` link. It doesn't take the focus. The words are in
+`src/content/intro.yaml`.
+
+**The turn of the light (#362):** the camera goes around behind the lighthouse with its beam, past every island in turn, and says
+what each one is, in about 15 seconds. The buttons at the bottom wait until it's over. `Skip`, a key, a press, or a scroll ends it.
+With reduced motion it's a cut to each island, 2.5 seconds each. `Show me around` in the about view plays it again. The 2D map has
+none. The stops come from the layout, so a new island joins by itself, but it needs its line in `intro.yaml` or the build fails.
+
 ---
 
 ## 10. Repo, quality, and CI/CD
@@ -572,7 +588,8 @@ away.
   so it must not require PRs or status checks, and must not be auto-deleted.
 - **Conventional Commits** everywhere. PRs are squash-merged, so the **PR title** must be a valid conventional commit (enforced in CI).
 - Docs: `README.md` (short, about 120 lines at most: what a visitor needs, with links to the rest; the sections are in `CLAUDE.md`), `docs/architecture.md` (Mermaid diagrams), `CONTRIBUTING.md`, `CHANGELOG.md` (generated), `docs/adr/` (one ADR per major decision, starting with the stack choice), `docs/content-guide.md` (how to add an update/project).
-- License: MIT for code; content (text, images, resume) all rights reserved. State this in the README.
+- License: MIT for code; content (text, images, resume) all rights reserved. State this in the README, not in `LICENSE`: GitHub calls the license
+  "Other" unless the file is the MIT text alone.
 
 ### Commit and PR format
 - **commitlint** (`@commitlint/config-conventional` base) with `type-enum` and `scope-enum` matching

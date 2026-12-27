@@ -19,6 +19,7 @@ import {
 import type { PodPhase } from '@/lib/content/cluster';
 import type { Vec3 } from '@/lib/scene/layout';
 import { linkAt, ROOM, roomParts, type Part } from '@/lib/scene/room';
+import { $liveSnapshot } from '@/lib/state/game';
 
 import { merged, type Part as Piece } from './geometry';
 
@@ -41,6 +42,7 @@ export type RoomPalette = Pick<
   | 'running'
   | 'completed'
   | 'pending'
+  | 'failed'
   | 'cfg'
   | 'sec'
   | 'packet'
@@ -224,7 +226,7 @@ const barrel = (c: RoomPalette) =>
     { geometry: box(1.1, 0.12, 0.8), color: c.shipLight, at: [0, 0.9, 0.02], turn: [0, 0.25, 0] },
   ]);
 
-export function buildRoom(slug: string, phase: PodPhase, palette: RoomPalette, shadows: boolean): Room {
+export function buildRoom(slug: string, palette: RoomPalette, shadows: boolean): Room {
   const owned = new Set<{ dispose: () => void }>();
   const own = <T extends { dispose: () => void }>(resource: T): T => {
     owned.add(resource);
@@ -242,12 +244,24 @@ export function buildRoom(slug: string, phase: PodPhase, palette: RoomPalette, s
   load.receiveShadow = true;
   group.add(room, load);
 
-  // A game phase (ADR 0011) shows as pending inside: the room is the pod's content, not its health.
-  const app =
-    phase === 'Running' ? palette.running : phase === 'Completed' ? palette.completed : palette.pending;
-  const hue = own(new MeshStandardMaterial({ vertexColors: true, color: app, roughness: 0.5 }));
-  hue.emissive.copy(hue.color).multiplyScalar(APP.glow);
-  hue.color.multiplyScalar(APP.lit);
+  // The color the pod has outside (`containers.ts`), and it follows the game as that does (#362).
+  const colors: Record<PodPhase, string> = {
+    Running: palette.running,
+    Pending: palette.pending,
+    ContainerCreating: palette.pending,
+    Completed: palette.completed,
+    Terminating: palette.failed,
+    CrashLoopBackOff: palette.failed,
+  };
+  const hue = own(new MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }));
+  own({
+    dispose: $liveSnapshot.subscribe((live) => {
+      const pod = live?.projects.find((project) => project.slug === slug);
+      hue.color.set(colors[pod?.phase ?? 'Running']);
+      hue.emissive.copy(hue.color).multiplyScalar(APP.glow);
+      hue.color.multiplyScalar(APP.lit);
+    }),
+  });
 
   /** Each resource's shape, how it's turned to the camera, and its dot's color. */
   const things = {

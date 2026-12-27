@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { useLayoutEffect, type RefObject } from 'react';
 
 /**
  * The focus goes back to what opened the card, or to the scene's heading where that's gone. After a mouse, or where
@@ -24,28 +24,21 @@ export function useCardFocus(
   opener: () => HTMLElement | undefined,
 ): void {
   // The focus moves here by script, so the browser can't tell a mouse from a keyboard, and drew its ring for both.
-  /** Whether a mouse or a touch opened it. */
-  const pointerRef = useRef(false);
   useLayoutEffect(() => {
     const card = ref.current;
     if (!card) return;
-    const by = (pointer: boolean) => card.toggleAttribute('data-pointer', pointer);
-    pointerRef.current = !document.activeElement?.matches(':focus-visible');
-    by(pointerRef.current);
+    const by = (mouse: boolean) => card.toggleAttribute('data-pointer', mouse);
+    /** Whether a mouse or a touch opened it. */
+    const pointer = !document.activeElement?.matches(':focus-visible');
+    by(pointer);
     const listeners = new AbortController();
     const options = { capture: true, signal: listeners.signal };
     document.addEventListener('pointerdown', () => by(true), options);
     document.addEventListener('keydown', () => by(false), options);
     return () => {
       listeners.abort();
-    };
-  }, [ref]);
-
-  useLayoutEffect(() => {
-    const card = ref.current;
-    return () => {
       // Someone who typed a command, or opened another card, is there already.
-      if (card?.contains(document.activeElement)) giveBack(opener(), pointerRef.current);
+      if (card.contains(document.activeElement)) giveBack(opener(), pointer);
     };
   }, [ref, opener]);
 }

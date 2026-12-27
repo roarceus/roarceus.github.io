@@ -53,6 +53,19 @@ describe('buildSea', () => {
     expect(shader.uniforms.tide?.value).toBeCloseTo(2.2);
   });
 
+  it("lets the turn of the light take the low sun's glare off the water (#362)", () => {
+    const { water, glare } = sea();
+    const shader = {
+      uniforms: {} as Record<string, unknown>,
+      vertexShader: '',
+      fragmentShader: '#include <lights_fragment_end>',
+    };
+    (water.material as MeshStandardMaterial).onBeforeCompile(shader as never, undefined as never);
+    expect(glare.value).toBe(1);
+    expect(shader.uniforms.glare).toBe(glare);
+    expect(shader.fragmentShader).toMatch(/uniform float glare;[^]*directSpecular \*= glare/);
+  });
+
   it('has its sky behind everything, hills further than the sky too', () => {
     const { sky, water } = parts();
     expect((sky.material as MeshStandardMaterial).depthWrite).toBe(false);

@@ -98,6 +98,15 @@ const measured = {
     dashboard,
     lazyGraph(scene, /\/BottleNote\./, reader(dashboard)).filter((url) => !atStartup.includes(url)),
   ),
+  // The arrival card, which a first visit loads after the arrival, and the turn of the light, which it leads to (#362).
+  introBytes: sum(dashboard, [
+    ...new Set(
+      [
+        ...lazyGraph(atStartup, /\/ArrivalCard\./, reader(dashboard)),
+        ...lazyGraph(scene, /\/turn\./, reader(dashboard)),
+      ].filter((url) => ![...atStartup, ...scene].includes(url)),
+    ),
+  ]),
   // The game commands (Stage 6), which the first game verb loads.
   gameBytes: sum(dashboard, lazyGraph(atStartup, /\/game\./, reader(dashboard))),
   pages: Object.fromEntries(['index.html', 'plain/index.html'].map((page) => [page, startup(prod, page)])),
@@ -124,6 +133,7 @@ const rows = [
   ['Signal chunk (lazy)', measured.signalBytes, budgets.signalBytes],
   ['Bottle chunk (lazy)', measured.bottleBytes, budgets.bottleBytes],
   ['Sound chunk (lazy)', measured.soundBytes, budgets.soundBytes],
+  ['Arrival card and turn chunks (lazy)', measured.introBytes, budgets.introBytes],
   ['Game chunk (lazy)', measured.gameBytes, budgets.gameBytes],
   ...Object.entries(measured.pages).map(([page, bytes]) => [
     `Production ${page}`,

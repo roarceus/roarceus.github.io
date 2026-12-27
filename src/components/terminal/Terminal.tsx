@@ -21,6 +21,7 @@ import type { CommandContext, CommandResult } from '@/lib/commands/types';
 import { echoOf } from '@/lib/parser/parse';
 import { $breakable, $controlsHidden, $exploreOpen } from '@/lib/state/controls';
 import { resetGame } from '@/lib/state/game';
+import { startIntro } from '@/lib/state/intro';
 import { takeResume } from '@/lib/state/reload';
 import { runCommand, seedTerminal, setRunContext } from '@/lib/state/run';
 import { $steering } from '@/lib/state/scene';
@@ -200,6 +201,8 @@ export function Terminal({ snapshotHref, build, base, initial, chips }: Props) {
     if (!stage) return undefined;
     return isEnabled('fixtures') ? startScene3dWithHook(stage) : startScene3d(stage);
   }, []);
+  // After the scene, which says whether there's an arrival to wait for.
+  useEffect(() => startIntro(() => import('@/components/cluster/ArrivalCard')), []);
 
   // The concept's page size (inventory §8): the output box less one line for `-- more --`, never under
   // three lines. CSS draws the same (desk:h-25 in the desk:h-31 box) for the server render; this keeps
