@@ -1504,7 +1504,8 @@ The first pictures had it at the lighthouse's front: turned down, since nothing 
 still belongs in the home view.
 
 The second had it on a rock beside the lighthouse: turned down, since it looked bigger than the ship. The idea now is one small
-raft that drifts at random between the islands. Added to it, for a yes: it comes to the island in view.
+raft that drifts at random. It's super slow, turns only in curves, rocks from side to side, and never follows the visitor
+(that felt weird) or speeds up. It stays in the water the home view shows. The design waits for a yes.
 
 Found on the way: the booth's own light (`near` in `booth.ts`) never shows, because three.js reuses another material's
 program. We keep the booth as it looks today: with the light my face is too fair. Don't "fix" it.
