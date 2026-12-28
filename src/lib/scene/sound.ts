@@ -22,6 +22,8 @@ export const SHOTS = {
   dolphins: 2600,
   bottle: 1600,
   badge: 1000,
+  /** A pod breaks (#367). */
+  crash: 2600,
   /** The calf in the dark, the ride's tune, and the lighthouse's notes (#341). */
   call: 2600,
   ride: 15_000,
@@ -71,6 +73,8 @@ export interface Harbor {
   booth: boolean;
   note: boolean;
   badges: number;
+  /** How many pods fail. */
+  failing: number;
   /** Motion is off. */
   still: boolean;
 }
@@ -219,6 +223,7 @@ export function createEars(): Ears {
 
       if (is.note && !before.note) play('bottle');
       if (is.badges > before.badges) play('badge');
+      if (is.failing > before.failing) play('crash');
 
       // The rescues (#341).
       if (

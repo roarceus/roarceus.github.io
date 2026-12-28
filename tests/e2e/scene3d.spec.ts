@@ -633,7 +633,8 @@ test.describe('3D scene loader @dashboard', () => {
     const box = await page.locator('[data-scene3d] canvas').boundingBox();
     if (!box) throw new Error('no canvas');
     const keys = await page
-      .locator('[data-cluster-map="wide"] [data-object]')
+      // The plunger (#367) may still be loading, and drifts.
+      .locator('[data-cluster-map="wide"] [data-object]:not([data-object="plunger"])')
       .evaluateAll((els) => els.map((el) => el.getAttribute('data-object') ?? ''));
     const points = await Promise.all(keys.map((key) => screenOf(page, key)));
     const spots = [{ x: box.x + 12, y: box.y + box.height / 2, room: -1 }];
@@ -811,8 +812,11 @@ test.describe('3D scene loader @dashboard', () => {
     const buttons = toolbar.getByRole('button');
     // The last two come with the booth (#344) and the bay's bottle (#341). The map has neither.
     const extra = ['service:sohan', 'bottle'];
+    const afterPods = ['plunger', ...extra];
     await expect(toolbar.locator('[data-object="service:sohan"]')).toHaveCount(1, FRAMED);
     await expect(buttons.last()).toHaveAttribute('data-object', 'bottle', FRAMED);
+    // After the booth comes the plunger (#367), which the map has too.
+    await expect(toolbar.locator('[data-object="plunger"]')).toHaveCount(1, FRAMED);
     // Hidden from sight until it has focus, one Tab stop, and one button per object on the map.
     expect((await toolbar.boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
     const keysOf = (els: Element[]) => els.map((el) => el.getAttribute('data-object'));
@@ -835,8 +839,8 @@ test.describe('3D scene loader @dashboard', () => {
     await Promise.all(Array.from({ length: count - 1 }, () => page.keyboard.down('ArrowRight')));
     await page.keyboard.up('ArrowRight');
     await expect(buttons.last()).toBeFocused();
-    for (const _key of extra) await page.keyboard.press('ArrowLeft');
-    const lastPod = buttons.nth(count - 1 - extra.length);
+    for (const _key of afterPods) await page.keyboard.press('ArrowLeft');
+    const lastPod = buttons.nth(count - 1 - afterPods.length);
     await expect(lastPod).toBeFocused();
     const last = await lastPod.getAttribute('data-object');
     const slug = last?.startsWith('pod:') ? last.slice('pod:'.length) : undefined;
@@ -1213,9 +1217,9 @@ test.describe('3D scene loader @dashboard', () => {
     // Nothing but idle motion now, and it draws.
     const { drawn: before, calls, triangles } = await frames();
     await expect.poll(async () => (await frames()).drawn, { timeout: 10_000 }).toBeGreaterThan(before + 5);
-    // The scene's budget (ADR 0014), raised for the animals (#340).
+    // The scene's budget (ADR 0014), raised for the animals (#340) and the plunger (#367).
     expect(calls).toBeLessThanOrEqual(140);
-    expect(triangles).toBeLessThanOrEqual(85_000);
+    expect(triangles).toBeLessThanOrEqual(85_700);
     await pause.press('Enter');
     await expect.poll(resting, { timeout: 10_000 }).toBe(true);
     await page.getByRole('button', { name: 'Resume motion' }).press('Enter');

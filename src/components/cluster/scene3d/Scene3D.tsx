@@ -32,6 +32,7 @@ import {
   schedulerSpin,
   type Route,
 } from '@/lib/scene/packets';
+import { PLUNGER, PLUNGER_ROW } from '@/lib/scene/plunger-object';
 import { ROOM_VIEW } from '@/lib/scene/room';
 import { nodeOf, portOf } from '@/lib/scene/sail';
 import type { Harbor } from '@/lib/scene/sound';
@@ -97,6 +98,7 @@ import type * as Notes from './BottleNote';
 import type { Flight } from './flight';
 import type { Helm } from './helm';
 import type { Landmarks } from './landmarks';
+import type { Plunger } from './plunger';
 import type * as Interior from './room';
 import type { Room } from './room';
 import type { LostSignal } from './signal';
@@ -242,7 +244,12 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
     if (dock !== undefined) invalidateRef.current?.();
   }, [dock]);
   const helmRef = useRef<
-    Pick<Helm, 'dock' | 'boost' | 'look'> & { toggle: () => void; read: () => void; close: () => void }
+    Pick<Helm, 'dock' | 'boost' | 'look'> & {
+      toggle: () => void;
+      read: () => void;
+      close: () => void;
+      push: () => void;
+    }
   >(undefined);
   /** How the harbor is now, for its sound (#350). */
   const harborRef = useRef<() => Harbor>(undefined);
@@ -500,6 +507,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             height: rect.height,
           }));
         const { selected, focused, lifting } = link.state();
+        // The names of what you picked come first: up close there may be no other place for them.
+        const raft = roomSpots || selected ? undefined : plunger?.covers();
+        if (raft) reserved.push(raft);
         const { lamp } = objects;
         // A name you picked may cover it: up close the lighthouse fills the picture.
         if (lamp.w > 0 && selected === undefined) {
@@ -631,8 +641,62 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           // Offline, or after a deploy: the command still prints my links.
         }
       };
+      /** What breaks something (#367), once it floats out there. */
+      let plunger: Plunger | undefined;
+      /** It drifted far enough for the names to make room. */
+      let drifted = false;
+      const loadPlunger = async () => {
+        try {
+          // Without the bay the ship at the helm would sail through it.
+          const [{ raisePlunger }, around] = await Promise.all([import('./plunger'), loadBay()]);
+          if (!around) return;
+          const raised = await raisePlunger({
+            layout,
+            objects,
+            renderer,
+            camera,
+            canvas,
+            arrangement,
+            size,
+            home,
+            insets: () => insets,
+            clock,
+            draw: () => {
+              loop.invalidate();
+            },
+          });
+          if (!live) {
+            raised.dispose();
+            return;
+          }
+          plunger = raised;
+          around.plan.raft = raised.solids;
+          objects.ship.mind(raised.solids);
+          raised.show();
+          clock.add({ duration: BAY_MS, apply: raised.fade });
+          clusterKeys = new Map([...clusterKeys, [raised.part, PLUNGER]]);
+          if (!room) {
+            pickKeys = clusterKeys;
+            setObjects(rows());
+          }
+          loop.invalidate();
+        } catch {
+          // Offline, or after a deploy: the button still does it.
+        }
+      };
+      /** The visitor took the camera since the plunger was pressed. */
+      let took = false;
+      const pushPlunger = () => {
+        const last = $lastRun.get();
+        took = false;
+        plunger?.push(
+          (command) => runCommand(command, 'link'),
+          () => took || $lastRun.get() !== last,
+        );
+      };
       const rows = () => [
         ...sceneObjects(shown),
+        ...(plunger ? [PLUNGER_ROW] : []),
         ...(booth ? [booth.row] : []),
         ...(bay ? [BOTTLE_ROW] : []),
       ];
@@ -686,6 +750,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           bay?.step(0, shipAt(), controls.target.toArray());
           landmarks?.step(0);
           booth?.step(0);
+          drifted = plunger?.step(0, shipAt()) ?? false;
           return false;
         }
         const dt = idleFrame === undefined ? 0 : Math.min(IDLE_STEP, (now - idleFrame) / 1000);
@@ -694,6 +759,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         lively = bay?.step(dt, shipAt(), controls.target.toArray()) ?? false;
         landmarks?.step(dt);
         booth?.step(dt);
+        drifted = plunger?.step(dt, shipAt()) ?? false;
         return true;
       };
       // Paused until the shaders are compiled, so the first frame (which hides the map) never holds up the page.
@@ -754,13 +820,13 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         renderer.render(objects.scene, camera);
         back?.();
         frames++;
-        // Nothing the labels follow moves with the sea.
-        if (!idle && !flight && !turn) placeLabels();
+        // Nothing the labels follow moves with the sea, but the plunger's raft drifts under them.
+        if ((!idle || drifted) && !flight && !turn) placeLabels();
         if (!ready) {
           ready = true;
           drawn = { ...renderer.info.memory };
           onReady();
-          void loadLandmarks().then(loadBooth);
+          void loadLandmarks().then(loadBooth).then(loadPlunger);
         }
         if (!turning) roomFrame = undefined;
         motion =
@@ -835,6 +901,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       controls.addEventListener('change', moved);
       const dragStart = () => {
         dragging = true;
+        took = true;
         const to = heading;
         if (to) {
           const home = atHome;
@@ -1163,6 +1230,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const takeHelm = () => {
         if (helm || boarding || inside !== undefined || signal?.locked()) return;
         boarding = true;
+        took = true;
         // The bay too: it's where the ship can go.
         Promise.all([
           import('./helm'),
@@ -1518,6 +1586,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const mark = (key: string | undefined) => {
         link.focus(key);
         booth?.focus(key);
+        plunger?.focus(key);
         bay?.bottle.scale.setScalar(key === BOTTLE ? 1.3 : 1);
         loop.invalidate();
       };
@@ -1551,6 +1620,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             // A second click on a pod steps inside it (the concept's double click), as its Step inside does.
             const double = isDouble(key, when, at, count);
             const pod = double?.startsWith('pod:') ? double.slice('pod:'.length) : undefined;
+            if (key === PLUNGER) {
+              pushPlunger();
+              return;
+            }
             const command =
               pod !== undefined && canEnter(pod)
                 ? `kubectl exec -it ${pod} -- sh`
@@ -1736,6 +1809,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           else takeHelm();
         },
         read,
+        push: pushPlunger,
         close: note.close,
         dock: () => helm?.dock(),
         boost: (on) => helm?.boost(on),
@@ -1754,6 +1828,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         booth: atBooth,
         note: reading,
         badges: progress().badges.length,
+        failing: link.state().smoking.length,
         still: $reducedMotion.get(),
       });
       setObjects(rows());
@@ -1778,6 +1853,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         shows.signal = () => signal?.test;
         shows.landmarks = () => landmarks !== undefined && !clock.active();
         shows.booth = () => (booth && !clock.active() ? (atBooth ? 'here' : 'there') : undefined);
+        shows.plunger = () =>
+          plunger && !clock.active()
+            ? { ...plunger.at(), stretch: plunger.stretch(), covers: plunger.covers() }
+            : undefined;
         shows.heading = objects.ship.heading;
         shows.mooring = () => {
           const [pier, box] = [pierPoint(), canvas.getBoundingClientRect()];
@@ -1866,6 +1945,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         landmarks = undefined;
         booth?.dispose();
         booth = undefined;
+        plunger?.dispose();
+        plunger = undefined;
         setGroups([]);
         objects.dispose();
         for (const name of Object.keys(shows) as (keyof typeof shows)[]) delete hook?.[name];
@@ -2012,8 +2093,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             objects={objects}
             phases={Object.fromEntries(Object.entries(game.pods).map(([slug, pod]) => [slug, pod.phase]))}
             onFocus={(key) => focusRef.current?.(key)}
-            onRun={(command) => {
+            onRun={(command, key) => {
               if (command === BOTTLE) helmRef.current?.read();
+              else if (key === PLUNGER) helmRef.current?.push();
               else void runCommand(command, 'link');
             }}
           />

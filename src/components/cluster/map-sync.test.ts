@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import type { InteriorView } from '@/lib/commands/types';
@@ -492,6 +492,40 @@ describe('startMapSync game state (#238)', () => {
     $game.set(emptyGame());
     expect(box?.dataset.phase).toBe('completed');
     stop();
+  });
+
+  it('puts the plunger down for a moment as it is pressed, and says when nothing is left (#367)', () => {
+    vi.useFakeTimers();
+    const root = map();
+    const link = document.createElement('a');
+    link.dataset.object = 'plunger';
+    root.append(link);
+    const stop = startMapSync(root);
+    const pod = { phase: 'CrashLoopBackOff' as const, size: 1 };
+    // Something broken elsewhere is none of its business.
+    $game.set(game({ pods: { asktrace: pod } }));
+    expect(link.dataset.down).toBeUndefined();
+    link.click();
+    expect(link.dataset.down).toBe('told');
+    vi.advanceTimersByTime(3000);
+    // Pressed again meanwhile, it stays down for that one.
+    link.click();
+    vi.advanceTimersByTime(3000);
+    expect(link.dataset.down).toBe('told');
+    vi.advanceTimersByTime(500);
+    expect(link.dataset.down).toBe('warns');
+    $game.set(game({ pods: Object.fromEntries(SNAPSHOT.projects.map(({ slug }) => [slug, pod])) }));
+    link.click();
+    expect(link.dataset.down).toBe('none');
+    vi.advanceTimersByTime(3500);
+    expect(link.dataset.down).toBe('warns');
+    // Another tab isn't this map.
+    link.dispatchEvent(new MouseEvent('click', { ctrlKey: true }));
+    expect(link.dataset.down).toBe('warns');
+    stop();
+    link.click();
+    expect(link.dataset.down).toBe('warns');
+    vi.useRealTimers();
   });
 
   it('waits for the snapshot, and stops following the game when stopped', () => {

@@ -56,7 +56,7 @@ const cellPaint = Object.fromEntries(
        Inside a pod on a phone sideways, Leave is a short word, off the room's objects (#266). -->
   <div
     data-scene-overlay
-    class="pointer-events-none absolute top-3 left-3.5 z-sticky flex flex-col items-start gap-2 font-mono text-panel desk:hidden"
+    class="pointer-events-none absolute top-3 left-3.5 z-sticky flex flex-col items-start gap-2 font-mono text-panel phone:portrait:flex-row phone:portrait:flex-wrap desk:hidden"
   >
     <button
       type="button"
@@ -84,6 +84,15 @@ const cellPaint = Object.fromEntries(
           pod/<span data-crumb-pod></span>
         </span>
       </span>
+    </button>
+    <!-- In here there's no plunger (#367). -->
+    <button
+      type="button"
+      data-run="chaos start"
+      data-cursor="storm"
+      class:list={[button('secondary'), 'pointer-events-auto bg-surface-1 font-mono [[hidden]+&]:hidden']}
+    >
+      Break something
     </button>
   </div>
 

@@ -274,6 +274,50 @@ export function harborSounds(kit: Kit): {
           steel(t + drop, 0.2, 0.9, out);
         },
       },
+      // A pod breaks far off (#367): low and rolling, and it comes back once from across the bay.
+      crash: {
+        trim: -10,
+        way: 'cue',
+        play: (t, to) => {
+          for (const [at, level, dark] of [
+            [0, 1, 650],
+            [0.34, 0.45, 380],
+          ] as const) {
+            const out = filter('lowpass', dark, 0.7, gain(level, to));
+            /** Up fast, then down by itself. */
+            const swell = (top: number, up: number, down: number) => {
+              const node = shape(
+                t + at,
+                [
+                  [0, 0],
+                  [up, top],
+                ],
+                out,
+              );
+              node.gain.setTargetAtTime(0, t + at + up, down / 4);
+              return node;
+            };
+            line(osc('triangle', 80, t + at, 2.2, swell(0.9, 0.006, 1.5)).frequency, t + at, [
+              [0, 80],
+              [0.2, 57],
+              [0.5, 34],
+            ]);
+            // Laptops and phones play nothing that low: this is what's heard there.
+            line(osc('triangle', 210, t + at, 1.4, swell(0.55, 0.006, 0.9)).frequency, t + at, [
+              [0, 210],
+              [0.25, 130],
+              [0.7, 95],
+            ]);
+            const roll = filter('lowpass', 900, 0.7, swell(1, 0.04, 2.2));
+            line(roll.frequency, t + at, [
+              [0, 900],
+              [0.8, 420],
+              [2.2, 160],
+            ]);
+            noise('brown', t + at, 2.24, roll);
+          }
+        },
+      },
       whale: { trim: -6, way: 'world', play: calf },
       call: { trim: -6, way: 'cue', play: calf },
       seals: {

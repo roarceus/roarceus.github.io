@@ -94,6 +94,13 @@ const measured = {
     dashboard,
     lazyGraph(scene, /\/BoothCard\./, reader(dashboard)).filter((url) => !atStartup.includes(url)),
   ),
+  // The plunger on its raft (#367), beyond the bay, which it waits for.
+  plungerBytes: sum(
+    dashboard,
+    lazyGraph(scene, /\/plunger\./, reader(dashboard)).filter(
+      (url) => ![...atStartup, ...scene, ...bay].includes(url),
+    ),
+  ),
   // Losing the connection (#341), beyond the bay and the helm it loads with, and the bottle's message, which reading it loads.
   signalBytes: sum(
     dashboard,
@@ -143,6 +150,7 @@ const rows = [
   ['Landmarks chunk (lazy)', measured.landmarkBytes, budgets.landmarkBytes],
   ['Booth chunk (lazy)', measured.boothBytes, budgets.boothBytes],
   ['Booth card chunk (lazy)', measured.boothCardBytes, budgets.boothCardBytes],
+  ['Plunger chunk (lazy)', measured.plungerBytes, budgets.plungerBytes],
   ['Signal chunk (lazy)', measured.signalBytes, budgets.signalBytes],
   ['Bottle chunk (lazy)', measured.bottleBytes, budgets.bottleBytes],
   ['Sound chunk (lazy)', measured.soundBytes, budgets.soundBytes],

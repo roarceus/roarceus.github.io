@@ -263,7 +263,7 @@ export function createPicker(
     const drawn = thing?.startsWith('service:')
       ? (hits.find(({ key }) => key.startsWith('booth:'))?.key ?? thing)
       : thing;
-    const flag = /^(pod|booth|service):/.test(drawn ?? '')
+    const flag = /^(pod:|booth:|service:|plunger$)/.test(drawn ?? '')
       ? undefined
       : nearest(x, y, box.width, box.height, ground, true);
     const found = flag ?? drawn ?? nearest(x, y, box.width, box.height, ground) ?? front;

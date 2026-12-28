@@ -58,6 +58,28 @@ describe('chaos', () => {
     },
   );
 
+  it('waits for whoever watches, and says so only once it broke (#367)', () => {
+    seedRandom(1);
+    const { lines } = as(run('kubectl chaos start'), 'lines');
+    for (const flag of ['--watch', '--watch=true']) {
+      seedRandom(1);
+      const result = as(run(`kubectl chaos start ${flag}`), 'lines');
+      expect(result.lines).toEqual([]);
+      expect(result.echo).toBe('kubectl chaos start');
+      expect(result.game).toEqual(chaosSteps('deployment-gating-bot', lines));
+    }
+  });
+
+  it('breaks it where it is with --watch=false: nothing is selected, so the camera stays (#367)', () => {
+    seedRandom(1);
+    const result = as(run('kubectl chaos start --watch=false'), 'lines');
+    expect(result.lines[0]?.text).toBe('chaos: deployment-gating-bot is in CrashLoopBackOff');
+    expect(result.echo).toBe('kubectl chaos start');
+    expect(result.game).toEqual([
+      { kind: 'phase', slug: 'deployment-gating-bot', phase: 'CrashLoopBackOff' },
+    ]);
+  });
+
   it("names a clone's original in the hint", () => {
     const live = withGame(SNAPSHOT, {
       ...emptyGame(),
@@ -144,5 +166,6 @@ describe('chaos', () => {
       kind: 'error',
       message: 'chaos: every pod is already failing',
     });
+    expect(run('kubectl chaos start --watch=true', live).echo).toBe('kubectl chaos start');
   });
 });

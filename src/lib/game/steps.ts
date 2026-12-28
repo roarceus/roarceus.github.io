@@ -102,13 +102,19 @@ export const healSteps = (snapshot: ClusterSnapshot, slugs: readonly string[]): 
   },
 ];
 
+/** The camera's glide (`GLIDE_MS` in `scene3d/motion.ts`, which only the scene loads), and a moment to see the pod well. */
+export const LOOK_MS = 1350;
+
 /**
  * `chaos start` (inventory §6): the camera glides to the pod and it goes CrashLoopBackOff (red, with
- * smoke). Nothing waits: the pill and `get pods` follow the game's state.
+ * smoke). Nothing waits: the pill and `get pods` follow the game's state. With `lines` the visitor watches it break
+ * (#367): it does so once the camera is there, and only then do they print.
  */
-export const chaosSteps = (slug: string): Step[] => [
+export const chaosSteps = (slug: string, lines?: Line[]): Step[] => [
   { kind: 'select', selection: { kind: 'pod', name: slug } },
+  ...(lines ? [{ kind: 'wait', ms: LOOK_MS } as const] : []),
   { kind: 'phase', slug, phase: 'CrashLoopBackOff' },
+  ...(lines ? [{ kind: 'print', lines, join: true } as const] : []),
 ];
 
 /**

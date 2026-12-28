@@ -108,6 +108,18 @@ test.describe('sound @dashboard', () => {
     await expect.poll(async () => (await sound(page))?.audio).toBe('running');
   });
 
+  test('booms far off as the plunger breaks a pod (#367)', async ({ page }) => {
+    await load(page);
+    await button(page).click();
+    await expect.poll(() => playing(page)).toContain('sea');
+    expect(await playing(page)).not.toContain('crash');
+    const plunger = page.locator('[role="toolbar"][aria-label="Scene objects"] [data-object="plunger"]');
+    await expect(plunger).toBeAttached({ timeout: 60_000 });
+    await plunger.focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => playing(page), { intervals: [100] }).toContain('crash');
+  });
+
   test('sounds the engine only while someone steers', async ({ page }) => {
     await load(page);
     await button(page).click();

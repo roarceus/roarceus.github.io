@@ -1464,7 +1464,7 @@ One PR on `feat/stage-8-booth-phone-view`, which also fixes the turn of the ligh
 ### Task 12e: Clouds in the dusk sky, and a breeze (#371)
 
 Decided on 2026-12-27, for 0.9.0 and before Task 13, so that the audits cover it. The issue has the scope and the criteria.
-One PR on `feat/stage-8-dusk-clouds`.
+One PR on `feat/stage-8-dusk-clouds`, merged on 2026-12-27 as PR #372.
 
 - [x] **Step 1: pictures** of two or three cloud styles beside today's at 390x844, 768x1024, and 1280x800, the breeze in
       motion, and what each costs. Then my pick, and my OK for any limit that goes up.
@@ -1498,7 +1498,54 @@ big heaps with thin bands above them, and the breeze with its curls. Small puffs
 ### Task 12f: The plunger (#367)
 
 Decided on 2026-12-27, for 0.9.0, after 12e and before Task 13. The issue has the idea and the criteria. It never replaces a
-button that's there. Pictures first. Its steps get written when it starts.
+button that's there. Pictures first. Started on 2026-12-27 on `feat/stage-8-plunger`. Approved on 2026-12-28, from films of a mock.
+
+The first pictures had it at the lighthouse's front: turned down, since nothing may stand in front of the control plane. It
+still belongs in the home view.
+
+The second had it on a rock beside the lighthouse: turned down, since it looked bigger than the ship. The idea now is one small
+raft that drifts at random. It's super slow, turns only in curves, rocks from side to side, and never follows the visitor
+(that felt weird) or speeds up.
+
+**The route.** Every visit starts left of the lighthouse. On a desk the raft then passes behind the lighthouse once, without
+stopping, drifts on the right side, and goes last through the water between `capgemini` and `personal`, for whoever stays.
+On an upright screen it goes from the left to the front, since the other two are out of view there. Its bubble never shows
+through the lighthouse.
+
+**The ship.** Steered into the raft, it slides along its side, and the raft rocks harder for a few seconds. On a trip of its own it
+plans its way around the raft, which waits. Parked in the way, the raft goes around it, or waits near where it is and tries again.
+
+**Limits, agreed first:** the 3D scene 193,500 bytes (194,100 since step 6, for how a pod breaks), 85,700 triangles at home, and 6,000 bytes for the plunger's own file.
+Draw calls stay at 140.
+
+- [x] **Step 1: the route** (`lib/scene/drift.ts`), failing tests first, with the real home view at six sizes: the order holds in
+      every visit, one pass behind the tower, never on land or over the ship, no sudden turns or speed, still at `step(0)`.
+- [x] **Step 2: the ship and the raft:** the sailor's trips and the helm's water know the raft; `stir` after a touch.
+- [x] **Step 3: the raft in 3D** (`scene3d/plunger.ts`, a lazy chunk after the booth's): handle, bubble, picking, keyboard list,
+      labels off the raft and its bubble, no shadow.
+- [x] **Step 4: the flat map's plunger**, in one place left of the lighthouse, and `Break something` beside `Leave` on phones.
+- [x] **Step 5: e2e** in Chromium and WebKit (press, heal, keyboard, flat map, phone), axe, limits, SPEC, and the folder's notes.
+- [x] **Step 6: the press and the crash**, after I tried it on the preview: the camera left before `Told you!` could be read, and the pod
+      was red in one frame. Films of a mock, then: 1.2 seconds for the words, the camera goes, and the pod breaks in front of
+      you (shakes, flashes, reddens, smoke grows) with a far-off boom, picked by ear from four. The other film had the boom
+      first and the camera going to look: turned down, since most visitors have the sound off.
+- [x] **Step 7: it only breaks**, after I tried that too: while a pod failed, a press healed it, which made no sense for a plunger. It
+      comes up again by itself, the next press breaks another pod, and with none left it says `Nothing left!`.
+      The boom couldn't be heard: it was nearly all under 100 Hz, which laptops and phones don't play, and above 250 Hz no louder
+      than the sea and the music. It has more of what they do play now, and is about 12 dB over both.
+
+Found on the way: the booth's own light (`near` in `booth.ts`) never shows, because three.js reuses another material's
+program. We keep the booth as it looks today: with the light my face is too fair. Don't "fix" it.
+
+- The whale could come up right under the raft: it surfaces as near as 31 units from the lighthouse. The animals now keep 8 units off
+  the raft. They were first given the bay, and the raft is added to its plan later, so they never heard of it.
+- The raft took three draws, which made 141 with a pod failing on a desk. The handle moves in the raft's own shader now, so it takes two.
+- Held sideways a phone drew more than the limits before this task: 147 to 149 calls and 85,742 triangles with the whale up. With the
+  raft it's up to 151 and 86,188. The limits were only ever tested on a desk and an upright phone. Task 13 looks at it.
+- The preview check needed a retry once: GitHub Pages answered 503 as it swapped the deploy, and the test counted the browser's log of it
+  as an error of the page. Now only the page it ends up with has to be clean.
+- On an upright phone the raft is out of the picture for about 2.5 to 3 minutes on its way to the front: the lighthouse's island fills
+  the narrow screen.
 
 ### Task 13: Checks on the finished site (#315)
 
@@ -1508,7 +1555,8 @@ One PR per audit that finds something, as in Stage 7. Reports go in `docs/audits
       prompt, room, contact, plain view; contrast from screenshots in every state at 375 and 1280; 200% and 400% zoom;
       reduced motion. Screen readers passed in Stage 7 and aren't repeated.
 - [ ] **Step 2: performance:** Lighthouse mobile at 90 or more, frame rate, draw calls, and memory on this machine's GPU
-      and with software graphics, battery use idle against v0.8.2, and the fallback on a slowed GPU.
+      and with software graphics, battery use idle against v0.8.2, and the fallback on a slowed GPU. A phone held sideways
+      draws more than the scene's limits (Task 12f's notes).
 - [ ] **Step 3: browsers:** Chrome, Firefox, and WebKit at phone, tablet, and desk sizes, and a real phone if I can.
       What isn't tested is written down.
 - [ ] **Step 4: fix** what they find, each with a test. Cosmetic leftovers are listed, not fixed.

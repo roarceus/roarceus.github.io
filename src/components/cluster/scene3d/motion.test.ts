@@ -1,9 +1,10 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
+import { LOOK_MS } from '@/lib/game/steps';
 import { createClock } from '@/lib/scene/motion';
 
-import { glideCamera } from './motion';
+import { GLIDE_MS, glideCamera } from './motion';
 
 const view = (position: [number, number, number], target: [number, number, number]) => ({
   position: new Vector3(...position),
@@ -11,6 +12,10 @@ const view = (position: [number, number, number], target: [number, number, numbe
 });
 
 describe('glideCamera', () => {
+  it('is there a moment before a pod breaks that the visitor watches (#367)', () => {
+    expect(LOOK_MS).toBeGreaterThan(GLIDE_MS + 300);
+  });
+
   it('moves the camera and its target over about 900 ms, ending exactly on the new view', () => {
     const clock = createClock({ reduced: () => false });
     const seen: { position: number[]; target: number[] }[] = [];

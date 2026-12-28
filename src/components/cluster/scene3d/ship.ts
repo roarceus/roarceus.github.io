@@ -268,7 +268,7 @@ function trail(
   };
 }
 
-export interface Ship extends Pick<Sailor, 'go' | 'at' | 'heading' | 'put'> {
+export interface Ship extends Pick<Sailor, 'go' | 'at' | 'heading' | 'put' | 'mind'> {
   /** The ship, at its place on the water, and the foam behind it. */
   group: Group;
   /** What rocks on the water inside it: the arrival's container stands on it (#312). */
@@ -401,6 +401,7 @@ export function buildShip(
     at: sailor.at,
     heading: sailor.heading,
     put: sailor.put,
+    mind: sailor.mind,
     go: (port, atOnce = false) => {
       sailor.go(port, atOnce);
       if (!atOnce) return;

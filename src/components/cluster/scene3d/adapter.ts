@@ -350,6 +350,8 @@ export function connectScene(
     pods = state.pods;
     const node = nodeOf(selected);
     waiting = state.waiting ?? [];
+    // Before they're painted: one that just broke turns red from the color it still has (#367).
+    objects.smoke.show(failing().map(([, { body }]) => body));
     // A selected clone that got its node lights it up.
     if (nodeOf(selected) !== node) repaint(selected);
     for (const [key, target] of all) {
@@ -365,7 +367,6 @@ export function connectScene(
       target.base.body = body;
       paint(key);
     }
-    objects.smoke.show(failing().map(([, { body }]) => body));
     // The cranes work in `step`, which the frame loop runs once woken.
     invalidate();
   };

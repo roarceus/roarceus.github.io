@@ -53,6 +53,8 @@ export interface FlatHarbor {
   /** `key` is the scene object's; `half`: a certificate in progress flies at half the pole. */
   flags: { key: string; at: Point; half: boolean }[];
   ship: Point;
+  /** The raft with the plunger (#367), which doesn't drift here. */
+  plunger: Point;
   /** For projects with no node (none today). */
   raft: FlatBarge | undefined;
 }
@@ -334,6 +336,7 @@ export function flatHarbor(snapshot: ClusterSnapshot, arrangement: Arrangement):
       ...awards,
     ],
     ship: plan.ship,
+    plunger: point(lighthouse.x - 11, lighthouse.y),
     raft,
   };
 }

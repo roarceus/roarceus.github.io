@@ -1,4 +1,7 @@
+import type { Rect } from '@/lib/scene/declutter';
+
 import type { BayPlan } from './bay';
+import type { Plunger } from './plunger';
 import type { LostSignal } from './signal';
 import type { ComponentType } from 'react';
 
@@ -104,6 +107,8 @@ declare global {
       landmarks?: () => boolean;
       /** My booth once all of it shows (#344): `here` while the visitor is at its counter. */
       booth?: () => 'here' | 'there' | undefined;
+      /** The plunger's raft (#367), once it shows: where it is, on which stretch of its way, and what it covers. */
+      plunger?: () => (ReturnType<Plunger['at']> & { stretch: string; covers: Rect | undefined }) | undefined;
       /** The sound (#350): the audio's own state once it's on, and what's heard now. */
       sound?: () => { audio: AudioContextState | undefined; playing: string[] };
       /** Whether the visitor steers it (#329). */

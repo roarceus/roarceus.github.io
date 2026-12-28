@@ -14,13 +14,16 @@ const expectVersion = process.env.SMOKE_EXPECT_VERSION?.replace(/^v/, '');
 
 test.describe.configure({ mode: 'serial' });
 
-test('serves the expected build', async ({ page }) => {
+test('serves the expected build', async ({ page, runtimeErrors }) => {
   // Fresh query string each try so the Pages CDN cache can't hand us an old copy. The build stamp is in
   // the footer, which `/` doesn't have since its header floats over the scene (#305), so read it from the
   // plain view of the same deploy. A missing stamp fails the try in 5 s, not at the test's 12 minutes.
   await expect
     .poll(
       async () => {
+        // GitHub Pages can answer 503 for a moment as it swaps the deploy, which the browser logs as an error: only the
+        // page we end up with has to be clean.
+        runtimeErrors.length = 0;
         const response = await page.goto(`./plain/?smoke=${Date.now().toString()}`);
         if (!response?.ok()) return `HTTP ${String(response?.status())}`;
         return (await page.getByTestId('build-version').textContent({ timeout: 5_000 })) ?? '';

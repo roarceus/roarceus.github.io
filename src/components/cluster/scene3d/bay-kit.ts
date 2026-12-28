@@ -21,7 +21,7 @@ import type { Vec3 } from '@/lib/scene/layout';
 import { merged, shining, type Part } from './geometry';
 
 import type { Sweep } from './sweep';
-import type { Material, Texture } from 'three';
+import type { Material, Texture, WebGLProgramParametersWithUniforms } from 'three';
 
 /** What everything in the bay (stage-8 #339) and the landmarks (#343) are made with: colors, materials, and how it fades in. */
 
@@ -142,7 +142,7 @@ export function createKit<Paint>({ paint, glow, onLand }: KitDeps<Paint>) {
   /** Lets a material fade in dot by dot, so that nothing has to be see-through, and no shader is made twice. */
   const fades = <T extends Material>(
     material: T,
-    before?: (shader: Parameters<Sweep['onLand']>[0]) => void,
+    before?: (shader: WebGLProgramParametersWithUniforms) => void,
   ): T => {
     material.onBeforeCompile = (shader) => {
       before?.(shader);

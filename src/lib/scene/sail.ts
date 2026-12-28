@@ -2,7 +2,9 @@ import type { Selection } from '@/lib/commands/types';
 
 import { toward, type SceneLayout, type Vec3 } from './layout';
 import { easeInOutCubic } from './motion';
-import { REACH, SUNSET } from './places';
+import { HULL, REACH, SUNSET } from './places';
+
+import type { Circle } from './hull';
 
 /**
  * How the visitor's ship gets around the harbor (stage-8 #310): the concept's path over open water, plus room for
@@ -182,6 +184,8 @@ export interface Sailor {
    * `pilot` takes it there.
    */
   put: (pose: Pose, pilot: Pilot) => void;
+  /** Its trips go around these too, where they are as one starts: the plunger's raft (#367). */
+  mind: (afloat: () => readonly Circle[]) => void;
 }
 
 /**
@@ -197,6 +201,7 @@ const SLIDE = 6;
 /** The ship's place and heading. Told where to go, it always ends there: nothing else holds its position. */
 export function createSailor(layout: SceneLayout): Sailor {
   const rounds = keepOut(layout);
+  let afloat: () => readonly Circle[] = () => [];
   let at = layout.ship;
   /** At its berth the bow points at the sunset, as home looks, so the arrival's camera hardly turns (#343). */
   const berthed = Math.atan2(Math.cos(SUNSET), Math.sin(SUNSET));
@@ -238,6 +243,9 @@ export function createSailor(layout: SceneLayout): Sailor {
       pilot = by;
       steered = true;
     },
+    mind: (floats) => {
+      afloat = floats;
+    },
     go: (next, atOnce = false) => {
       if (next !== port) {
         port = next;
@@ -252,7 +260,13 @@ export function createSailor(layout: SceneLayout): Sailor {
           { at, heading },
           (island ? [turned, turned + Math.PI] : [turned]).map((way) => ({ at: to, heading: way })),
         );
-        const path = by ? [at, to] : sailPath(at, to, rounds);
+        const path = by
+          ? [at, to]
+          : sailPath(at, to, [
+              // Whichever way it's turned, the bow stays off them.
+              ...afloat().map(({ x, z, r }): Round => ({ at: [x, 0, z], radius: r + HULL.bow + 0.6 })),
+              ...rounds,
+            ]);
         trip = {
           path,
           length: sailLength(path),

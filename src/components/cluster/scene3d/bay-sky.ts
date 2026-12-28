@@ -127,7 +127,7 @@ export function buildSky({ paint, own, fades, halo, light }: Kit, bay: Bay, sea:
   // The harbor's sea ends where the camera at home stops seeing it. This one has the same waves, in bigger steps.
   const water = sea.water.material as MeshStandardMaterial;
   const waves = fades(water.clone(), (shader) => {
-    water.onBeforeCompile(shader as never, undefined as never);
+    water.onBeforeCompile(shader, undefined as never);
   });
   const wide = new Group();
   const inner = sea.radius - WIDE.over;

@@ -95,8 +95,8 @@ async function gone(page: Page) {
   await expect.poll(() => page.evaluate(() => window.__scene3d?.booth?.()), FRAMED).not.toBe('here');
 }
 
-/** Two files are called `booth`: the one that draws it uses three.js, and the page starts with the other. */
-const draws = (code: string) => code.includes('three.core');
+/** Two files can be called `booth`: the one that draws it has my bubble's words, and the page starts with the other. */
+const draws = (code: string) => code.includes('Say hi!');
 
 test.describe('my booth @dashboard', () => {
   // Room for that, and for a visit after it.

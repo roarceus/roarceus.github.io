@@ -1,0 +1,103 @@
+---
+// The plunger that breaks something on the 2D map (#367): its raft from above, in one place beside the lighthouse.
+// map-sync puts it down for a moment as it's pressed: `data-down="told"`, or `"none"` with no pod left to break.
+import { TARGET, type Point } from '@/lib/scene/flat';
+
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props {
+  at: Point;
+  link: HTMLAttributes<'a'>;
+}
+const {
+  at,
+  link: { 'aria-label': label, ...link },
+} = Astro.props;
+// Its name goes on with the words that show, so both change together. It ends in a space: Firefox adds none.
+const says = label?.replace("Don't press", '');
+const PLANKS = [-1.8, -0.9, 0, 0.9];
+---
+
+<a {...link} class="plunger">
+  <g transform={`translate(${String(at.x)} ${String(at.y)})`}>
+    <rect
+      class="hit"
+      x={-TARGET.small / 2}
+      y={-TARGET.small / 2}
+      width={TARGET.small}
+      height={TARGET.small}
+      rx="0.4"
+    ></rect>
+    <g role="img" aria-label={says}>
+      <path class="barrels" d="M-2.1,-1.15H2.1M-2.1,1.15H2.1"></path>
+      {PLANKS.map((x) => (
+        <rect class="plank" x={x} y="-1.7" width="0.82" height="3.4" rx="0.12" />
+      ))}
+      <rect class="crate shape" x="-1.15" y="-0.95" width="2.3" height="1.9" rx="0.15"></rect>
+      <path class="handle" d="M-1.35,0H1.35"></path>
+    </g>
+    <g transform="translate(-2.4 0)">
+      <g class="say">
+        <path d="M4,0L-5,-5V5Z"></path>
+        <rect x="-88" y="-11" width="84" height="22" rx="8"></rect>
+        <text class="warns" x="-46" dy="4" text-anchor="middle">
+          Don't press
+        </text>
+        <text class="told" x="-46" dy="4" text-anchor="middle">
+          Told you!
+        </text>
+        <text class="none" x="-46" dy="4" text-anchor="middle">
+          Nothing left!
+        </text>
+      </g>
+    </g>
+  </g>
+</a>
+
+<style>
+  .barrels {
+    stroke: var(--scene-booth-iron);
+    stroke-width: 0.7;
+    stroke-linecap: round;
+  }
+  .plank {
+    fill: var(--scene-booth-deck);
+    stroke: var(--scene-booth-wood-dark);
+    stroke-width: 0.12;
+  }
+  .crate {
+    fill: var(--scene-booth-counter);
+    stroke: var(--scene-booth-wood-dark);
+    stroke-width: 0.2;
+  }
+  .handle {
+    stroke: var(--scene-plunger-handle);
+    stroke-width: 0.75;
+    stroke-linecap: round;
+  }
+  /* Down, less of it shows from above. */
+  .plunger:is([data-down='told'], [data-down='none']) .handle {
+    stroke-width: 0.45;
+  }
+  /* In pixels, so its words can be read at any size of the map. */
+  .say {
+    transform: scale(var(--u));
+    fill: var(--scene-booth-paper);
+  }
+  .say text {
+    fill: var(--scene-booth-ink);
+    font: 600 12px var(--font-sans);
+    stroke: none;
+  }
+  /* On paper or without scripts there's nothing to press. */
+  @media print, (scripting: none) {
+    .plunger {
+      display: none;
+    }
+  }
+  .plunger:not([data-down='told']) .told,
+  .plunger:not([data-down='none']) .none,
+  .plunger:is([data-down='told'], [data-down='none']) .warns {
+    display: none;
+  }
+</style>

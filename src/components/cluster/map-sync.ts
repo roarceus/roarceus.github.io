@@ -8,6 +8,7 @@ import {
   type ClonePlace,
   type ClonePlaces,
 } from '@/lib/scene/clones';
+import { $breakable } from '@/lib/state/controls';
 import { $game, $liveSnapshot } from '@/lib/state/game';
 import { $panel, pickedPart } from '@/lib/state/panel';
 import { $insidePod, $sceneFilter } from '@/lib/state/scene';
@@ -243,6 +244,31 @@ const labelSizer = (root: Element) => () => {
   root.toggleAttribute('data-tight', scale < (root.hasAttribute('data-inside') ? 30 : 4.6));
 };
 
+/** How long the plunger stays down, in ms: as long as in 3D. */
+const DOWN_MS = 3400;
+
+/** The plunger (#367) goes down as it's pressed, and up again by itself; its link breaks the pod. Returns its stop. */
+function pressable(link: HTMLElement | null): () => void {
+  if (!link) return () => undefined;
+  let timer = 0;
+  /** What its bubble says, and its name with it (FlatPlunger.astro). */
+  const say = (words: string) => {
+    link.dataset.down = words;
+  };
+  const press = (event: MouseEvent) => {
+    // That opens another tab.
+    if (event.ctrlKey || event.metaKey) return;
+    say($breakable.get() ? 'told' : 'none');
+    clearTimeout(timer);
+    timer = window.setTimeout(say, DOWN_MS, 'warns');
+  };
+  link.addEventListener('click', press);
+  return () => {
+    clearTimeout(timer);
+    link.removeEventListener('click', press);
+  };
+}
+
 export function startMapSync(root: Element): () => void {
   const selected = () => {
     const selection = $selection.get();
@@ -262,6 +288,7 @@ export function startMapSync(root: Element): () => void {
       filter(root, $sceneFilter.get()?.skill);
     }
   });
+  const stopPlunger = pressable(root.querySelector('[data-object="plunger"]'));
   const size = labelSizer(root);
   let last: string | undefined;
   const stopRoom = $insidePod.subscribe((slug) => {
@@ -281,6 +308,7 @@ export function startMapSync(root: Element): () => void {
     stopSelection();
     stopFilter();
     stopGame();
+    stopPlunger();
     stopRoom();
     stopPicked();
     observer?.disconnect();

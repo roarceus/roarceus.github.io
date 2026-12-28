@@ -383,6 +383,17 @@ view in the panel, and a real command.
   turned phone ends the visit too. On an upright phone the view of `personal` is along its pier, so the booth is in it (#354).
   A half-written postcard is kept until the page closes. It loads after the landmarks, its
   cards with the first visit, and it fades out from far away. Everything on it can be reached without it. Not on the flat map.
+- **The plunger (#367):** a small raft with a box, a red handle, and the bubble `Don't press`. A click, a tap, or the object list runs
+  `chaos start`, as the `Break something` button does. Its words come first: the camera stays for 1.2 seconds, then
+  goes to a pod that's still well, which breaks about half a second after it gets there, as the terminal says so. Whoever moves on or
+  drags meanwhile keeps the camera, and the pod breaks where it is. The bubble says `Told you!` meanwhile, and about three and a half
+  seconds after the press the handle is up again. It only ever breaks: the next press breaks another pod, and with none left the
+  bubble says `Nothing left!` and the terminal that every pod is failing already. Healing is `Self-heal`'s. It drifts very slowly, turns only in curves, rocks with the water, and never follows the visitor. It starts
+  left of the lighthouse, passes behind it once a round, and comes to the water between `capgemini` and `personal` only for those who
+  stay; on an upright screen it goes from the left to the front. It never drifts in front of the control plane before that, and its bubble fades out behind the
+  tower. The ship's trips go around it, and by hand the ship slides along it. It waits while it's pointed at or focused, and holds
+  still with reduced or paused motion. It loads after the booth. On the flat map it stays left of the control plane. Inside a pod
+  phones have `Break something` beside `Leave`, or below it held sideways.
 - **Names (#343):** certificates always show theirs. A part of the control plane shows its name only while it is
   pointed at, focused, or selected, or its island is selected.
 - **Kubelets** = the hut on the grass beside each island's pier, clear of the path (#365). Its light blinks when the kubelet reports to the apiserver; a
@@ -430,7 +441,7 @@ view in the panel, and a real command.
   form. It opens by a click or tap on the bottle from anywhere, by `Read` or E beside it at the helm, and from the
   keyboard's list of objects. Esc closes it. The plain view leaves it out, since it says nothing about my work.
 - **Sound (#350):** off until a visitor turns it on with the speaker beside `Pause motion`, which this browser remembers. Then
-  there's the sea and the wind, which swells with a breeze, quiet music, the ship's horn and engine, the cranes, the animals, the storm and both rescues, the bottle, and a note for a
+  there's the sea and the wind, which swells with a breeze, quiet music, the ship's horn and engine, the cranes, the animals, the storm and both rescues, the bottle, a far-off boom as a pod breaks, and a note for a
   new badge. All of it is made in code, in a chunk that only turning it on loads. Inside a container it's muffled, but a badge stays clear, and at my
   booth the music comes from a radio. Nothing is told by sound alone, `Pause motion` doesn't mute it, and a hidden tab is silent. A visitor
   who left it on hears it after their first click or key, since browsers play nothing before that. Not on the flat map.
@@ -544,7 +555,8 @@ state is an overlay on the content ([ADR 0011](adr/0011-game-state-overlay.md)),
   sets the new one down, in step with the terminal's lines; a pod that stood on top waits on the ground meanwhile.
   Several pods come back one after another. The `Self-heal`
   button (`delete po --field-selector=status.phase=Failed`) heals every crashed pod in the order it crashed.
-- **Chaos:** the `Break something` button (`chaos start`) puts a random pod in `CrashLoopBackOff`, until none is left; a red
+- **Chaos:** the `Break something` button (`chaos start`) puts a random pod in `CrashLoopBackOff`, until none is left. In 3D the
+  container shakes, flashes, and turns red over about a second while its smoke grows; with reduced or paused motion it's just red. A red
   health pill shows; `rollout restart deploy/<slug>` fixes it, one pod at a time when it has replicas.
 - **From inside a pod (#362):** `chaos start` crashes that pod, prints `command terminated with exit code 137`, and puts the visitor
   outside to see it. If it can't break (it's failing already, or its node is cordoned), another one breaks, and the visitor steps out to that. Self-heal
@@ -915,6 +927,8 @@ came earlier, in Stage 8 (#350).
 
 ## Changelog
 
+- **2026-12-28** (Stage 8 Task 12f, #367): a plunger on a raft drifts around the harbor and breaks something, and a pod
+  breaks in front of the visitor, with a far-off boom, instead of turning red at once. Added both to sections 7 and 8.
 - **2026-12-27** (Stage 8 Task 12e, #371): the dusk sky has clouds, and a breeze crosses the harbor now and then. Added them to
   sections 5 and 7.
 - **2026-12-25** (Stage 8 Task 12, #314, #355): the plain view has a picture of the harbor, an `About` link, and smooth scrolling;

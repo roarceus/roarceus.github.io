@@ -10,7 +10,7 @@ interface Props {
   phases?: Readonly<Record<string, PodPhase>>;
   /** The object whose button has focus, or undefined once focus leaves the list. */
   onFocus: (key: string | undefined) => void;
-  onRun: (command: string) => void;
+  onRun: (command: string, key: string) => void;
 }
 
 /**
@@ -76,7 +76,7 @@ export function ObjectList({ objects, phases = {}, onFocus, onRun }: Props) {
             move(event, index);
           }}
           onClick={() => {
-            onRun(object.command);
+            onRun(object.command, object.key);
           }}
         >
           {object.name}

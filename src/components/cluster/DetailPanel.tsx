@@ -616,6 +616,8 @@ export function DetailPanel({ initial, base }: Props) {
     // `cluster-info` shows the about view itself, not its lines.
     !(last.result.kind === 'lines' && last.result.about);
   const result = hydrated && !desk && shown ? last : undefined;
+  // Room for `Self-heal` under it from the start, though the pod breaks a moment later (#367).
+  const breaks = result?.result.game?.some((step) => 'phase' in step && step.phase === 'CrashLoopBackOff');
   // A badge's unlock line prints once, so when its output isn't on screen (phones, or a folded terminal),
   // the line goes above the view that run opened (design §6.1: a new visitor sees it once). Not in the key:
   // unfolding the terminal takes the line away, and the reader keeps their page.
@@ -689,7 +691,7 @@ export function DetailPanel({ initial, base }: Props) {
         pager.onFocus(event);
       }}
       onBlur={forgetFocus}
-      className={`relative z-sheet flex min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-(--card) desk:col-start-1 desk:row-start-1 phone:col-start-1 phone:row-start-1 ${focusRing} focus-visible:-outline-offset-2 print:max-h-none print:overflow-visible desk:mt-23 desk:mr-6 desk:max-h-[calc(100%-9.25rem)] desk:w-(--details) desk:self-start desk:justify-self-end phone:m-2 phone:border-border-strong phone:portrait:in-[main:has([data-heal])]:mb-13.5 phone:landscape:h-auto phone:landscape:self-stretch phone:landscape:min-[30rem]:w-1/2 phone:landscape:min-[30rem]:justify-self-end ${height}`}
+      className={`relative z-sheet flex min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-(--card) desk:col-start-1 desk:row-start-1 phone:col-start-1 phone:row-start-1 ${focusRing} focus-visible:-outline-offset-2 print:max-h-none print:overflow-visible desk:mt-23 desk:mr-6 desk:max-h-[calc(100%-9.25rem)] desk:w-(--details) desk:self-start desk:justify-self-end phone:m-2 phone:border-border-strong phone:portrait:in-[main:has([data-heal])]:mb-13.5 ${breaks ? 'phone:portrait:mb-13.5' : ''} phone:landscape:h-auto phone:landscape:self-stretch phone:landscape:min-[30rem]:w-1/2 phone:landscape:min-[30rem]:justify-self-end ${height}`}
     >
       {!desk && (
         <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 font-mono text-panel text-text-muted print:hidden desk:hidden">

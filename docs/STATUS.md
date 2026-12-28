@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-27_
+_Last updated: 2026-12-28_
 
 ## Current stage
 
@@ -13,9 +13,8 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 
 ## Next steps
 
-1. Tasks 1 to 12d are merged; the last was 12a, the booth in the phone's view of `personal` (PR #369). Next, all for 0.9.0 and
-   in this order: Task 12e, clouds and a breeze (#371, built, its PR is in review); Task 12f, the plunger that breaks something
-   (#367, pictures first); Task 13, the audits (#315); Task 14, docs and the release (#316).
+1. Tasks 1 to 12e are merged; the last was 12e, clouds and a breeze (PR #372). In review: Task 12f, the plunger that breaks
+   something (#367). Then, all for 0.9.0 and in this order: Task 13, the audits (#315); Task 14, docs and the release (#316).
    After 1.0.0: night and a clear sunny day (#370). To discuss later: a longer tour, and extras.
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
@@ -69,9 +68,9 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start (`audits/performance.md`, #265, accepted).
-- Tight budgets, so anything more needs a decision first (CI can measure about 14 bytes more than here): 3D scene 192,970 of 193,000 (CI measures 8 more),
-  room 2,448 of 2,462, sound 6,789 of 7,500, clouds and breeze 3,642 of 3,850, bay 9,766 of 9,877, helm 11,838 of 12,000, startup 112,603 of 112,800, island 42,286 of 42,472, suggestions 6,149 of 6,490, animals 11,372
-  of 11,965, booth card 5,943 of 5,959; at home up to about 84,900 triangles of 85,000 and 136 calls of 140 with the whale up and a breeze; from above, 97,635 of 98,000 and 165 of 175. The plunger (#367) needs a raise.
+- Tight budgets, so anything more needs a decision first (CI can measure about 14 bytes more than here): 3D scene 193,942 of 194,100, plunger 5,581 of 6,000,
+  room 2,448 of 2,462, sound 6,983 of 7,500, clouds and breeze 3,642 of 3,850, bay 9,766 of 9,877, helm 11,838 of 12,000, startup 112,750 of 112,800, island 42,433 of 42,472, suggestions 6,149 of 6,490, animals 11,372
+  of 11,965, booth card 5,943 of 5,959; at home up to about 84,300 triangles of 85,700 and 139 calls of 140 with the whale up and a breeze, 140 with a pod failing (a phone held sideways goes over: 151 and 86,188, and 149 and 85,742 before the plunger); from above, 97,635 of 98,000 and 165 of 175.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.
 - Not tested: the harbor's sound in Safari on a computer (I heard it on my phone and computer), Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`),

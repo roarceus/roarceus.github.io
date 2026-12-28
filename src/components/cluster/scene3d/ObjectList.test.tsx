@@ -139,7 +139,7 @@ describe('ObjectList', () => {
   it("runs the object's command on activation (Enter or a click)", () => {
     const { item, onRun } = setup();
     fireEvent.click(item(2));
-    expect(onRun).toHaveBeenCalledExactlyOnceWith('kubectl describe pod asktrace');
+    expect(onRun).toHaveBeenCalledExactlyOnceWith('kubectl describe pod asktrace', 'pod:asktrace');
   });
 
   it('clears the highlight when focus leaves the list, not when it moves inside', () => {
