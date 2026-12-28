@@ -81,7 +81,9 @@ frontend-design and ui-ux-pro-max for Tasks 2, 3, 10, and 12.
 | 12d  | #362  | `feat(boot): greet visitors with a card and a turn of the light`        | 12b   |
 | 12c  | #361  | `feat(terminal): suggest commands and next steps`                       | 12d   |
 | 12a  | #354  | `feat(cluster): show the booth in the phone's view of personal`         | 12c   |
-| 13   | #315  | `fix(a11y): ...` and others, one PR per audit's findings                | 12a   |
+| 12e  | #371  | `feat(cluster): add clouds and a breeze to the harbor`                  | 12a   |
+| 12f  | #367  | `feat(cluster): break something from a plunger in the harbor`           | 12e   |
+| 13   | #315  | `fix(a11y): ...` and others, one PR per audit's findings                | 12f   |
 | 14   | #316  | `docs(docs): sign off stage 8`, then the 0.9.0 release                  | 13    |
 
 ---
@@ -1437,7 +1439,8 @@ A step that can't work is left out (`Run 3 copies` on a cordoned island), and no
 
 Decided on 2026-12-25, after Task 11: on upright phones the view of `personal` moves so that the booth is in it. The issue
 has the scope and the criteria. The new view gets shown to me before it's built. It goes before Task 13, so that the audits cover the new view.
-One PR on `feat/stage-8-booth-phone-view`, which also fixes the turn of the light skipping an island (#368).
+One PR on `feat/stage-8-booth-phone-view`, which also fixes the turn of the light skipping an island (#368). Merged on
+2026-12-27 as PR #369.
 
 - [x] **Step 1: #368,** failing test first: a frame of the turn counts for at most 0.75 s, hidden or not, and the frames time the words.
 - [x] **Step 2: pictures** of the new view beside today's at 390x844, 375x812, and 320x568, and my OK.
@@ -1457,6 +1460,24 @@ One PR on `feat/stage-8-booth-phone-view`, which also fixes the turn of the ligh
 - **No budget was raised.** The view cost about 100 bytes more than there was room for. It came back from code that was there twice: the
   camera's placing by angle, a point's spot on the screen, and the test hook's list of names. The loop no longer tells a draw
   that the tab was hidden, since only the turn of the light asked (#368).
+
+### Task 12e: Clouds in the dusk sky, and a breeze (#371)
+
+Decided on 2026-12-27, for 0.9.0 and before Task 13, so that the audits cover it. The issue has the scope and the criteria.
+One PR on `feat/stage-8-dusk-clouds`.
+
+- [ ] **Step 1: pictures** of two or three cloud styles beside today's at 390x844, 768x1024, and 1280x800, the breeze in
+      motion, and what each costs. Then my pick, and my OK for any limit that goes up.
+- [ ] **Step 2: failing unit tests, then the rules** in `lib/scene`: the clouds' places and drift, when a breeze comes and
+      where it goes, and the wind's swell in `sound.ts`.
+- [ ] **Step 3: the drawing,** its colors in `tokens.css`, dark with the sunset when the connection is lost.
+- [ ] **Step 4: e2e** for reduced motion and a paused harbor, and the triangle and draw call counts.
+- [ ] **Step 5: budgets, SPEC sections 5 and 7, and the pictures in the PR.**
+
+### Task 12f: The plunger (#367)
+
+Decided on 2026-12-27, for 0.9.0, after 12e and before Task 13. The issue has the idea and the criteria. It never replaces a
+button that's there. Pictures first. Its steps get written when it starts.
 
 ### Task 13: Checks on the finished site (#315)
 
@@ -1486,3 +1507,14 @@ One PR per audit that finds something, as in Stage 7. Reports go in `docs/audits
 - **A mixed look on `main` until Task 12.** A production problem means rolling back to `v0.8.2` first.
 - **Weak graphics.** A scene that never rests may send more machines to the flat map. Task 5 measures it early, and
   Task 13 again.
+
+## Known and accepted, moved here from STATUS (2026-12-27)
+
+- A page from before a release does without the helm until a refresh. Accepted on 2026-12-23: a self-updating page isn't worth it.
+- Badges (#228): two open tabs keep the last tab's write (each reads storage once); a streamed `logs -f` shows the unlock
+  line before its lines finish.
+- Concept gap (#244): `delete pod`'s final lines print without the `$ kubectl delete pod` line above them.
+- `Take the helm` once showed square corners. Fixed in PR #363, though I only saw it when forcing it: reopen it if it comes back.
+- Once, a `?run=describe node` link on a preview didn't open the view (typing worked); not investigated.
+- WebKit's lost WebGL context (2026-12-25): once in `home.spec.ts`, and once in `top-bar` and `transitions` at the same time,
+  after 10 minutes. No crash or driver reset in Windows' log. A game had 12 GB of memory then.
