@@ -2674,6 +2674,22 @@ test.describe('3D scene loader @dashboard', () => {
       await roomDistance(page).near(wide);
     });
 
+    test('steps all the way back for a card that opens with the room (#376)', async ({ page }) => {
+      await drawn(page, { width: 1024, height: 1366 });
+      // The second time the room's code is there, so the step comes before the card was ever measured.
+      await enterRoom(page);
+      await run(page, 'exit');
+      await expect.poll(() => roomOf(page)).toBeUndefined();
+      await page.getByRole('button', { name: 'Hide', exact: true }).click();
+      await expect(page.getByRole('region', { name: 'Details' })).toBeHidden();
+      await arrived(page);
+      await enterRoom(page);
+      const { distance, limits } = await cameraOf(page);
+      expect(distance).toBeCloseTo(await wideRoom(page), 1);
+      // It was held at a limit worked out for the room without the card.
+      expect(limits.maxDistance).toBeGreaterThan(distance + 2);
+    });
+
     test('steps inside on a double click on a pod, not on a control plane component', async ({ page }) => {
       await drawn(page);
       const pod = await spotOf(page, 'pod:huskyhub', 2);
