@@ -1,6 +1,5 @@
 import {
   BoxGeometry,
-  CanvasTexture,
   Group,
   Mesh,
   MeshBasicMaterial,
@@ -8,7 +7,6 @@ import {
   PlaneGeometry,
   Sprite,
   SpriteMaterial,
-  SRGBColorSpace,
   Vector3,
   type Material,
   type Object3D,
@@ -22,7 +20,7 @@ import { objectCommand, type SceneObject } from '@/lib/scene/objects';
 import { $booth } from '@/lib/state/booth';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 
-import { createKit, readPaint } from './bay-kit';
+import { createKit, painted, readPaint, speech } from './bay-kit';
 import {
   BOOTH_COLORS,
   deck,
@@ -83,26 +81,6 @@ export interface Booth {
 }
 
 type Harbor = Pick<SceneObjects, 'nodes' | 'outlines' | 'glow' | 'onLand'>;
-
-/** A picture of `text` that `draw` paints. */
-function painted(
-  width: number,
-  height: number,
-  draw: (pen: CanvasRenderingContext2D) => void,
-): CanvasTexture {
-  const canvas = document.createElement('canvas');
-  [canvas.width, canvas.height] = [width, height];
-  const pen = canvas.getContext('2d');
-  if (pen) {
-    pen.textAlign = 'center';
-    pen.textBaseline = 'middle';
-    draw(pen);
-  }
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 4;
-  return texture;
-}
 
 export function buildBooth({
   layout,
@@ -175,20 +153,7 @@ export function buildBooth({
   target.position.set(0, 2.2, 0.6);
   group.add(target);
 
-  const bubble = kit.own(
-    painted(320, 150, (pen) => {
-      pen.fillStyle = paint['booth-paper'];
-      pen.beginPath();
-      pen.roundRect(4, 4, 312, 104, 34);
-      pen.moveTo(130, 104);
-      pen.lineTo(160, 146);
-      pen.lineTo(190, 104);
-      pen.fill();
-      pen.fillStyle = paint['booth-ink'];
-      pen.font = 'bold 56px Inter, system-ui, sans-serif';
-      pen.fillText('Say hi!', 160, 59);
-    }),
-  );
+  const bubble = kit.own(speech('Say hi!', 320, paint));
   const hi = new Sprite(
     kit.fades(new SpriteMaterial({ map: bubble, sizeAttenuation: false, depthTest: false, fog: false })),
   );

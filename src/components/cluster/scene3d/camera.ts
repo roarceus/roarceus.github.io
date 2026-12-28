@@ -117,6 +117,24 @@ export function shiftView(
   camera.setViewOffset(width, height, width / 2 - cx, height / 2 - cy, width, height);
 }
 
+/** The camera as it is at home, for what must show there wherever the real one is: the plunger's raft (#367). */
+export function homeLens(
+  lighthouse: Vec3,
+  newest: Vec3,
+  box: Box,
+  insets: Insets,
+  arrangement: Arrangement,
+): PerspectiveCamera {
+  const { position, target } = homeView(lighthouse, newest, box, insets, arrangement);
+  const lens = new PerspectiveCamera();
+  setLens(lens, box.width / box.height, arrangement);
+  shiftView(lens, freeArea(box, insets), box);
+  lens.position.copy(position);
+  lens.lookAt(target);
+  lens.updateMatrixWorld();
+  return lens;
+}
+
 /** How far out the camera goes from an angle: all the way from above, and short of the shore from low down. */
 export const farthest = (polar: number): number =>
   Math.min(OUT.most, OUT.across / Math.max(0.1, Math.sin(polar)));

@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Vector3 } from 'three';
+import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { bayOf, seeded } from '@/lib/scene/bay';
@@ -9,7 +9,7 @@ import type { Arrangement, Vec3 } from '@/lib/scene/layout';
 import { createSailor } from '@/lib/scene/sail';
 import { boxes, LAYOUTS, off, offOutline, pairs, ports } from '@/lib/scene/test-harbor';
 
-import { homeView, setLens } from './camera';
+import { homeLens } from './camera';
 
 /** The plunger's raft (#367), with the home view as the scene has it. */
 
@@ -26,24 +26,23 @@ const SIZES: [string, number, number, Arrangement][] = [
   ['the smallest phone', 320, 568, 'upright'],
 ];
 
-const lensAt = (width: number, height: number, arrangement: Arrangement) => {
-  const insets = { top: 0, left: 0, right: 0, bottom: 0 };
-  const { position, target } = homeView(middle, newest, { width, height }, insets, arrangement);
-  const lens = new PerspectiveCamera();
-  setLens(lens, width / height, arrangement);
-  lens.position.copy(position);
-  lens.lookAt(target);
-  lens.updateMatrixWorld();
-  return lens;
-};
 const point = new Vector3();
 const launch = (size: (typeof SIZES)[number], seed: number) => {
   const [, width, height, arrangement] = size;
-  const lens = lensAt(width, height, arrangement);
-  const eye = eyeOf(lens.position, { width, height }, (x, z) => {
+  const lens = homeLens(
+    middle,
+    newest,
+    { width, height },
+    { top: 0, left: 0, right: 0, bottom: 0 },
+    arrangement,
+  );
+  const seen = (x: number, z: number) => {
     point.set(x, 1, z).project(lens);
-    return [point.x, point.y];
-  });
+    return [point.x, point.y] as const;
+  };
+  // As wide as the plunger's bubble.
+  const wide = Math.max(0.098, (192 * Math.tan((lens.fov * Math.PI) / 360)) / height);
+  const eye = eyeOf(lens.position, { width, height }, seen, wide / 2);
   const drift = createDrift(layout, arrangement, () => eye, seeded(seed * 7919));
   return { drift, eye };
 };
@@ -72,6 +71,7 @@ describe.each(SIZES)('the raft from home on %s', (...size) => {
     let [passes, hidden, behind, early, shown, count] = [0, 0, false, 0, 0, 0];
     let [land, hull] = [Infinity, Infinity];
     expect(eye.shows(drift.at().x, drift.at().z)).toBe(true);
+    expect(eye.behindTower(middle, drift.at().x, drift.at().z)).toBe(false);
     watch(drift, 25, berthed, () => {
       const { x, z } = drift.at();
       if (order.at(-1) !== drift.stretch()) order.push(drift.stretch());
@@ -80,7 +80,7 @@ describe.each(SIZES)('the raft from home on %s', (...size) => {
       if (order.length > (wide ? 3 : 2)) return;
       count++;
       if (eye.shows(x, z)) shown++;
-      const now = eye.behindTower(middle, x, z, 0);
+      const now = eye.behindTower(middle, x, z);
       if (now && !behind) passes++;
       behind = now;
       if (now) hidden += STEP;
@@ -93,9 +93,10 @@ describe.each(SIZES)('the raft from home on %s', (...size) => {
     expect(hull).toBeGreaterThan(0.5);
     // Upright, the front is where it goes next anyway.
     if (wide) expect(early).toBe(0);
-    expect(passes).toBe(wide ? 1 : 0);
-    expect(hidden).toBeLessThan(90);
-    expect(shown / count).toBeGreaterThan(wide ? 0.7 : 0.5);
+    // Upright, its bubble only brushes the tower's side.
+    if (wide) expect(passes).toBe(1);
+    expect(hidden).toBeLessThan(wide ? 125 : 90);
+    expect(shown / count).toBeGreaterThan(wide ? 0.7 : 0.45);
   });
 });
 

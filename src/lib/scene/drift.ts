@@ -19,12 +19,14 @@ const AHEAD = { steps: 10, each: 1.3, keep: 3, tight: 1.8 };
 /** The raft as a circle, and the least water it keeps from the ship. */
 export const RAFT = 2.1;
 const KEEP = 0.8;
-/** Closer than this the ship touches it, and it rocks for about this many seconds. */
-const TOUCH = { near: 0.4, lasts: 2.5 };
+/** Closer than this the ship touches it, and its rocking calms down over a few times this many seconds. */
+const TOUCH = { near: 0.4, lasts: 1.5 };
 /** The water around the berth, the docks, and the lighthouse, and how much further from the rest than the ship. */
 const CLEAR = { berth: 8.2, dock: 11, lighthouse: 16.2, rest: 2 };
 /** No further from the lighthouse than this. */
 const MOST = 46;
+/** The lighthouse's tower, from its middle to each side. */
+const TOWER = 3.4;
 /** Half of the chart: a spot for every unit, with the lighthouse near its middle. */
 const HALF = 54;
 const SIZE = HALF * 2 + 1;
@@ -52,6 +54,8 @@ export function eyeOf(
   { x: ex, z: ez }: { x: number; z: number },
   { width, height }: { width: number; height: number },
   project: (x: number, z: number) => readonly [x: number, y: number],
+  /** How far its bubble reaches to each side, for each unit it is away: it keeps its size from afar. */
+  bubble = 0,
 ) {
   /** How far something is along the way to a spot, and beside that way; less than 0 is on its right. */
   const from = ([mx, , mz]: Vec3, x: number, z: number) => {
@@ -70,10 +74,10 @@ export function eyeOf(
   return {
     shape: width / height,
     shows,
-    /** The lighthouse's tower is before it, or before a bubble that reaches `half` further to each side. */
-    behindTower: (tower: Vec3, x: number, z: number, half: number) => {
+    /** The lighthouse's tower is before it or its bubble. */
+    behindTower: (tower: Vec3, x: number, z: number) => {
       const { away, ahead, beside } = from(tower, x, z);
-      return ahead < away && Math.abs(beside) < 3.4 + half;
+      return ahead < away && Math.abs(beside) < TOWER + bubble * away;
     },
     inFront: (tower: Vec3, x: number, z: number) => {
       const { away, ahead, beside } = from(tower, x, z);
@@ -93,7 +97,7 @@ export function eyeOf(
       return (
         shows(x, z) &&
         tower.away < nearest * 1.5 + 12 &&
-        tower.beside > (tower.ahead > tower.away ? 17 : 8.5) &&
+        tower.beside > (tower.ahead > tower.away ? 17 : Math.max(8.5, TOWER + 0.5 + bubble * tower.away)) &&
         lands.every(({ away, ahead, beside }) => ahead < 0 || ahead > away || Math.abs(beside) > 17)
       );
     },
@@ -103,15 +107,20 @@ export function eyeOf(
 /** How far each spot of the chart is from the nearest one that isn't `on`. */
 function depths(on: readonly boolean[]): Float32Array {
   const far = Float32Array.from(on, (is) => (is ? FAR : 0));
-  // Down and up again.
+  const count = far.length;
+  // Down and up again, each time from the four spots before it.
   for (const way of [1, -1])
-    for (let n = 0; n < SIZE * SIZE; n++) {
-      const i = way > 0 ? n : SIZE * SIZE - 1 - n;
-      let least = far[i] ?? 0;
-      if (!least) continue;
-      for (const [step, long] of AROUND)
-        if (step * way < 0) least = Math.min(least, (far[i + step] ?? FAR) + long);
-      far[i] = least;
+    for (let n = 0; n < count; n++) {
+      const i = way > 0 ? n : count - 1 - n;
+      const least = far[i] ?? 0;
+      if (least > 0)
+        far[i] = Math.min(
+          least,
+          (far[i - way] ?? FAR) + 1,
+          (far[i - SIZE * way] ?? FAR) + 1,
+          (far[i - (SIZE + 1) * way] ?? FAR) + 1.41,
+          (far[i - (SIZE - 1) * way] ?? FAR) + 1.41,
+        );
     }
   return far;
 }
@@ -155,7 +164,7 @@ export function createDrift(
     name: 'left',
     stay: 300,
     in: (u, v, x, z) =>
-      eye().onTheLeft(layout, x, z) && (upright ? u < 6 && v < 4 : u < -18 && v < 16 && v > -28),
+      view.onTheLeft(layout, x, z) && (upright ? u < 6 && v < 4 : u < -18 && v < 16 && v > -28),
     not: (u, v) => (upright ? u > 6 && v < 18 : u > 14 || v < -22),
   };
   const stretches: Stretch[] = [
@@ -174,7 +183,7 @@ export function createDrift(
       name: 'front',
       stay: upright ? 300 : 150,
       in: (u, v, x, z) =>
-        upright ? v > 20 && Math.abs(u) < 16 && eye().shows(x, z) : v > 16 && Math.abs(u) < 22,
+        upright ? v > 20 && Math.abs(u) < 16 && view.shows(x, z) : v > 16 && Math.abs(u) < 22,
       not: (u, v) => (upright ? u > 6 && v < 18 : (v < -14 && u < 22) || u < -24),
     },
   ];
@@ -186,6 +195,8 @@ export function createDrift(
     ...Object.values(layout.docks).map((at) => ({ at, radius: CLEAR.dock })),
     { at: layout.controlPlane.position, radius: CLEAR.lighthouse },
   ];
+  /** The home view as it was when it last chose its water. */
+  let view = eye();
   /** How far a spot is from the nearest thing it keeps off. */
   const clearAt = (x: number, z: number) =>
     Math.min(...rounds.map(({ at, radius }) => Math.hypot(x - at[0], z - at[2]) - radius));
@@ -218,9 +229,8 @@ export function createDrift(
   let own: Float32Array = chart;
   let pool: number[] = [];
   let deepest = 0;
-  let shape = 0;
   const learn = () => {
-    ({ shape } = eye());
+    view = eye();
     const { in: within } = here();
     own = chartOf(spots.map(({ x, z, u, v }, i) => open[i] === true && within(u, v, x, z)));
     deepest = own.reduce((most, far) => Math.max(most, far), 0);
@@ -294,7 +304,7 @@ export function createDrift(
   /** Where to next, twice a second. */
   const plan = () => {
     const now = cell(at.x, at.z);
-    if (Math.abs(eye().shape / shape - 1) > 0.1) {
+    if (Math.abs(eye().shape / view.shape - 1) > 0.1) {
       learn();
       wait = 0;
     }
@@ -335,7 +345,7 @@ export function createDrift(
       const moved =
         Math.hypot(now.at[0] - ship.at[0], now.at[2] - ship.at[2]) + Math.abs(now.heading - ship.heading);
       ship = now;
-      stirred *= Math.exp((-dt * 2) / TOUCH.lasts);
+      stirred *= Math.exp(-dt / TOUCH.lasts);
       if (moved > 0.001 && offShip(at.x, at.z) < TOUCH.near) stirred = 1;
       // A ship on a trip planned its way around where the raft is.
       pace += ((now.trip ? 0 : 1) - pace) * Math.min(1, dt * (now.trip ? 6 : 1));
