@@ -89,6 +89,35 @@ test.describe('the plunger in the harbor (#367) @dashboard', () => {
       await expect(row(page)).toHaveText('Break something');
     });
 
+  test('never takes the names from an island you picked, though it lies right there', async ({ page }) => {
+    // It starts beside the lighthouse's tank then, one of the random places it can.
+    await page.addInitScript(() => {
+      Math.random = () => 0.94;
+    });
+    const stage = await load(page, { width: 375, height: 812 });
+    await page
+      .locator('[role="toolbar"][aria-label="Scene objects"] [data-object="node:control-plane"]')
+      .evaluate((button: HTMLElement) => {
+        button.click();
+      });
+    const etcd = stage.locator('[data-label="component:etcd-control-plane"]');
+    await expect(etcd).toBeVisible();
+    await still(page);
+    await expect(etcd).toBeVisible();
+    // It is where the name goes, or this shows nothing.
+    const [name, canvas, now] = [
+      await etcd.boundingBox(),
+      await stage.locator('canvas').boundingBox(),
+      await raft(page),
+    ];
+    if (!name || !canvas || !now?.covers) throw new Error('nothing there');
+    const { left, top, width, height } = now.covers;
+    expect(name.x).toBeLessThan(canvas.x + left + width);
+    expect(name.x + name.width).toBeGreaterThan(canvas.x + left);
+    expect(name.y).toBeLessThan(canvas.y + top + height);
+    expect(name.y + name.height).toBeGreaterThan(canvas.y + top);
+  });
+
   test('is pressed from the keyboard, and is named for what it does', async ({ page }) => {
     await load(page, DESK);
     await expect(row(page)).toHaveAccessibleName("Break something, the plunger that says Don't press");

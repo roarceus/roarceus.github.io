@@ -112,7 +112,7 @@
 - **Plunger (#367):** `lib/scene/drift.ts` alone says where its raft goes, `scene3d/plunger.ts` draws it, and both stay in its own lazy
   chunk: the scene's has no room. After moving an island, a pier, or the home camera run `drift.test.ts`, which sails visits at every home
   view. Its place goes to the helm and the animals through the bay's `plan.raft`, and to the ship's trips through `mind`, so give
-  whoever must keep off it `plan`, not the bay itself. Names move off it through `covers()`, only once it `drifted` far enough. It patches its
+  whoever must keep off it `plan`, not the bay itself. Names move off it through `covers()`, only once it `drifted` far enough, and not while something is selected: its names come first then. It patches its
   material's shader, so it has a `customProgramCacheKey`: three.js's own key is the text of `onBeforeCompile`, the same for all of `fades`,
   and it would get another part's program. The booth's light (`near`) never shows for that reason, and has to stay so: I prefer the
   booth without it. `plunger-object.ts` spells its commands out, since importing the chips there puts them on the plain page.

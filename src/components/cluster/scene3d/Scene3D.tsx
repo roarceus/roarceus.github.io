@@ -503,9 +503,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             width: rect.width,
             height: rect.height,
           }));
-        const raft = roomSpots ? undefined : plunger?.covers();
-        if (raft) reserved.push(raft);
         const { selected, focused, lifting } = link.state();
+        // The names of what you picked come first: up close there may be no other place for them.
+        const raft = roomSpots || selected ? undefined : plunger?.covers();
+        if (raft) reserved.push(raft);
         const { lamp } = objects;
         // A name you picked may cover it: up close the lighthouse fills the picture.
         if (lamp.w > 0 && selected === undefined) {
