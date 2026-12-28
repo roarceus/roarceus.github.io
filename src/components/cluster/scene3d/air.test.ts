@@ -37,7 +37,8 @@ function setup() {
   camera.position.set(0, 25, 60);
   const flag = new Mesh();
   const markers = new Map([['certificate:cka', flag]]);
-  const air = buildAir({ bay: bayOf(layout), sea, cluster, camera, markers, paint });
+  const turn = { on: false };
+  const air = buildAir({ bay: bayOf(layout), sea, cluster, camera, markers, paint, turning: () => turn.on });
   air.show();
   const [clouds = new Group()] = air.parts;
   const [streaks] = meshes(air.parts);
@@ -47,7 +48,7 @@ function setup() {
     for (let time = 0; time < seconds; time += 0.1) air.step(0.1, LOOK);
   };
   const place = () => clouds.children.map(({ position }) => position.toArray());
-  return { sea, cluster, camera, flag, air, clouds, streaks, go, place };
+  return { turn, sea, cluster, camera, flag, air, clouds, streaks, go, place };
 }
 const triangles = ({ geometry }: Drawn) =>
   (geometry.getIndex()?.count ?? geometry.getAttribute('position').count) / 3;
@@ -142,13 +143,36 @@ describe('the breeze as drawn (#371)', () => {
     expect(flag.rotation.toArray().slice(0, 3)).toEqual([0, 0, 0]);
   });
 
-  it.each(['in a storm', 'inside a container', 'from high up'])('starts none %s', (where) => {
-    const { air, sea, cluster, camera, go } = setup();
-    if (where === 'in a storm') sea.storm.value = 0.3;
-    else if (where === 'inside a container') cluster.visible = false;
-    else camera.position.y = 200;
-    go(WAITS.most * 2);
-    expect(air.plan.share()).toBeUndefined();
+  it.each(['in a storm', 'inside a container', 'from high up', 'in the turn of the light'])(
+    'starts none %s',
+    (where) => {
+      const { air, turn, sea, cluster, camera } = setup();
+      if (where === 'in a storm') sea.storm.value = 0.3;
+      else if (where === 'inside a container') cluster.visible = false;
+      else if (where === 'in the turn of the light') turn.on = true;
+      else camera.position.y = 200;
+      let blew = false;
+      for (let time = 0; time < WAITS.most * 2; time += 0.1) blew ||= air.step(0.1, LOOK);
+      expect(blew).toBe(false);
+    },
+  );
+
+  it('fades for a camera that has gone around it, where its curls would be rings', () => {
+    const { air, camera, streaks } = setup();
+    air.plan.blow();
+    air.step(0.1, LOOK);
+    const seen = (x: number, z: number) => {
+      camera.position.set(x, 25, z);
+      streaks.onBeforeRender(
+        ...([undefined, undefined, camera] as unknown as Parameters<Mesh['onBeforeRender']>),
+      );
+      return streaks.material.uniforms.facing?.value as number;
+    };
+    expect(seen(0, 60)).toBe(1);
+    // As far as the camera goes around in five seconds of a visitor's own looking about.
+    expect(seen(15, 58)).toBe(1);
+    expect(seen(60, 0)).toBe(0);
+    expect(seen(45, 20)).toBeLessThan(0.5);
   });
 
   it('never catches a click', () => {

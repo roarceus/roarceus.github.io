@@ -89,6 +89,8 @@ interface AirDeps {
   /** The gold flags, which wave harder in a breeze. */
   markers: ReadonlyMap<string, Pick<Mesh, 'rotation'>>;
   paint: AirPaint;
+  /** The turn of the light has the camera (`turn.ts`). */
+  turning: () => boolean;
 }
 
 export interface Air {
@@ -173,7 +175,7 @@ function streakShape(): BufferGeometry {
 /** The colors go to the screen as they are, like the sky's. */
 const raw = (color: string) => ({ value: new Color(color).convertLinearToSRGB() });
 
-export function buildAir({ bay, sea, cluster, camera, markers, paint }: AirDeps): Air {
+export function buildAir({ bay, sea, cluster, camera, markers, paint, turning }: AirDeps): Air {
   const { storm } = sea;
   const look = {
     shade: raw(paint['cloud-shade']),
@@ -239,11 +241,12 @@ void main() {
   };
 
   const head = { value: 0 };
+  const facing = { value: 1 };
   const wisp = new ShaderMaterial({
     transparent: true,
     depthWrite: false,
     side: DoubleSide,
-    uniforms: { head, tint: raw(paint.breeze) },
+    uniforms: { head, facing, tint: raw(paint.breeze) },
     vertexShader: `attribute vec3 way; attribute vec4 spot;
 uniform float head;
 varying float faint; varying float across;
@@ -258,10 +261,10 @@ void main() {
   at.xy += normalize(vec2(-to.y, to.x) + 1e-5) * across * (.06 + .15 * faint) * (-at.z / 60.);
   gl_Position = projectionMatrix * at;
 }`,
-    fragmentShader: `uniform vec3 tint;
+    fragmentShader: `uniform vec3 tint; uniform float facing;
 varying float faint; varying float across;
 void main() {
-  gl_FragColor = vec4(tint, ${FAINT.toFixed(2)} * faint * (1. - across * across * .5));
+  gl_FragColor = vec4(tint, ${FAINT.toFixed(2)} * facing * faint * (1. - across * across * .5));
 }`,
   });
   const streaks = new Mesh(streakShape(), wisp);
@@ -269,6 +272,14 @@ void main() {
   streaks.frustumCulled = false;
   streaks.renderOrder = 5;
   streaks.raycast = () => undefined;
+  // It stays where it started. From the side a curl would be a ring, so it fades for a camera that goes around it: at
+  // the helm, or by a drag. Asked right before it's drawn, since the turn of the light has the camera only then.
+  streaks.onBeforeRender = (_renderer, _scene, { position: from }) => {
+    const [dx, dz] = [streaks.position.x - from.x, streaks.position.z - from.z];
+    const { y } = streaks.rotation;
+    facing.value = smoothstep(0.6, 0.9, -(dx * Math.sin(y) + dz * Math.cos(y)) / (Math.hypot(dx, dz) || 1));
+    wisp.uniformsNeedUpdate = true;
+  };
 
   const breeze = createBreeze();
   let blowing = false;
@@ -304,7 +315,7 @@ void main() {
       shown = dt === 0 ? 1 : Math.min(1, shown + dt / COMES);
       drift();
       if (dt === 0) breeze.rest();
-      else breeze.step(dt, storm.value === 0 && cluster.visible && clouds.visible);
+      else breeze.step(dt, storm.value === 0 && cluster.visible && clouds.visible && !turning());
       const share = breeze.share();
       if (share === undefined) {
         if (blowing)
@@ -339,7 +350,15 @@ export async function raiseAir({
   canvas: Element;
   renderer: Pick<WebGLRenderer, 'compileAsync'>;
 }): Promise<Air> {
-  const air = buildAir({ bay, sea, cluster, camera, markers, paint: readPaint(canvas, AIR_COLORS) });
+  const air = buildAir({
+    bay,
+    sea,
+    cluster,
+    camera,
+    markers,
+    paint: readPaint(canvas, AIR_COLORS),
+    turning: () => document.documentElement.dataset.turn !== undefined,
+  });
   await Promise.all(air.parts.map((part) => renderer.compileAsync(part, camera, scene)));
   return air;
 }
