@@ -1,6 +1,6 @@
 import { CanvasTexture, SRGBColorSpace } from 'three';
 
-/** What the booth (#344) and the plunger (#367) paint: a bubble says the same words over either. */
+/** What the booth (#344) and the plunger (#367) paint: pictures, and the speech bubbles over them. */
 
 /** A picture that `draw` paints. */
 export function painted(
