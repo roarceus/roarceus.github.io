@@ -1498,14 +1498,33 @@ big heaps with thin bands above them, and the breeze with its curls. Small puffs
 ### Task 12f: The plunger (#367)
 
 Decided on 2026-12-27, for 0.9.0, after 12e and before Task 13. The issue has the idea and the criteria. It never replaces a
-button that's there. Pictures first. Started on 2026-12-27 on `feat/stage-8-plunger`; its steps get written once a picture is picked.
+button that's there. Pictures first. Started on 2026-12-27 on `feat/stage-8-plunger`. Approved on 2026-12-28, from films of a mock.
 
 The first pictures had it at the lighthouse's front: turned down, since nothing may stand in front of the control plane. It
 still belongs in the home view.
 
 The second had it on a rock beside the lighthouse: turned down, since it looked bigger than the ship. The idea now is one small
 raft that drifts at random. It's super slow, turns only in curves, rocks from side to side, and never follows the visitor
-(that felt weird) or speeds up. It stays in the water the home view shows. The design waits for a yes.
+(that felt weird) or speeds up.
+
+**The route.** Every visit starts left of the lighthouse. On a desk the raft then passes behind the lighthouse once, without
+stopping, drifts on the right side, and goes last through the water between `capgemini` and `personal`, for whoever stays.
+On an upright screen it goes from the left to the front, since the other two are out of view there. Its bubble never shows
+through the lighthouse.
+
+**The ship.** Steered into the raft, it slides along its side, and the raft rocks harder for a few seconds. On a trip of its own it
+plans its way around the raft, which waits. Parked in the way, the raft goes around it, or waits near where it is and tries again.
+
+**Limits, agreed first:** the 3D scene 193,500 bytes, 85,700 triangles at home, and 6,000 bytes for the plunger's own file.
+Draw calls stay at 140.
+
+- [ ] **Step 1: the route** (`lib/scene/drift.ts`), failing tests first, with the real home view at six sizes: the order holds in
+      every visit, one pass behind the tower, never on land or over the ship, no sudden turns or speed, still at `step(0)`.
+- [ ] **Step 2: the ship and the raft:** the sailor's trips and the helm's water know the raft; `stir` after a touch.
+- [ ] **Step 3: the raft in 3D** (`scene3d/plunger.ts`, a lazy chunk after the booth's): handle, bubble, picking, keyboard list,
+      labels off the raft and its bubble, no shadow.
+- [ ] **Step 4: the flat map's plunger**, in one place left of the lighthouse, and `Break something` beside `Leave` on phones.
+- [ ] **Step 5: e2e** in Chromium and WebKit (press, heal, keyboard, flat map, phone), axe, limits, SPEC, and the folder's notes.
 
 Found on the way: the booth's own light (`near` in `booth.ts`) never shows, because three.js reuses another material's
 program. We keep the booth as it looks today: with the light my face is too fair. Don't "fix" it.
