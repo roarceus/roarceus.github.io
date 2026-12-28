@@ -32,13 +32,16 @@ export interface AnimalDeps {
 
 /** The longest step, in seconds: after a longer frame they go on from where they were. */
 const LONGEST = 0.1;
+/** How far the plunger's raft gets while one of them is up. */
+const DRIFTS = 8;
 /** How far the fishing boat gets while the whale is up, and half its own length. */
 const SAILS = 38;
 
 /** In parts, so frames come in between while the ship's ways are worked out. */
 export function* createAnimals(
   layout: SceneLayout,
-  bay: Bay,
+  /** With the plunger's raft (#367) once it's there. */
+  bay: Bay & { raft?: () => readonly Circle[] },
   { random, water, blow, inView, sees }: AnimalDeps,
 ): Generator<undefined, Animals> {
   const room = roomIn(layout, bay, yield* waysIn(layout));
@@ -46,7 +49,10 @@ export function* createAnimals(
   const but =
     (others: () => readonly Circle[]): Room =>
     (x, z, ways) =>
-      others().reduce((least, c) => Math.min(least, Math.hypot(x - c.x, z - c.z) - c.r), room(x, z, ways));
+      [...others(), ...(bay.raft?.() ?? []).map((raft) => ({ ...raft, r: raft.r + DRIFTS }))].reduce(
+        (least, c) => Math.min(least, Math.hypot(x - c.x, z - c.z) - c.r),
+        room(x, z, ways),
+      );
   const boat = createFishing(bay);
   const whale = createWhale({
     // The boat goes on while the whale is up.

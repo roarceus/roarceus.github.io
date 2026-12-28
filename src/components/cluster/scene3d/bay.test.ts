@@ -168,6 +168,20 @@ describe('raiseBay', () => {
     expect(bay.plan.movers()).toEqual(plan.solids());
   });
 
+  it('tells the animals and the helm where the plunger is, though it comes after them (#367)', async () => {
+    raiseAnimals.mockResolvedValue(settlers);
+    const settled = vi.fn();
+    const bay = await raise(settled);
+    await vi.waitFor(() => {
+      expect(settled).toHaveBeenCalledOnce();
+    });
+    const raft = () => [{ x: 4, z: 5, r: 2 }];
+    bay.plan.raft = raft;
+    const [given] = raiseAnimals.mock.lastCall as [{ bay: { raft?: typeof raft } }];
+    expect(given.bay.raft?.()).toEqual(raft());
+    expect(bay.plan.movers()).toContainEqual(raft()[0]);
+  });
+
   it('is as still as before without them, and gives them back if it was gone first', async () => {
     raiseAnimals.mockRejectedValueOnce(new Error('offline'));
     const settled = vi.fn();

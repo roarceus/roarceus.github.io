@@ -7,14 +7,15 @@ import { createSailor, type Pose } from './sail';
 import { apart, finish, LAYOUTS, offOutline, ports, spot } from './test-harbor';
 import { SIZE } from './whale';
 
+import type { Circle } from './hull';
 import type { SceneLayout, Vec3 } from './layout';
 
 const FRAME = 1000 / 30;
 /** As in helm.test.ts: set HELM_SEEDS=30 after changing how something moves. */
 const SEEDS = Number(process.env.HELM_SEEDS ?? 2);
 
-const setup = (layout: SceneLayout, seed: number) => {
-  const bay = bayOf(layout);
+const setup = (layout: SceneLayout, seed: number, raft?: () => Circle[]) => {
+  const bay = { ...bayOf(layout), ...(raft && { raft }) };
   const random = seeded(seed * 6151 + 11);
   const parts = createAnimals(layout, bay, {
     random,
@@ -176,6 +177,28 @@ describe.each(LAYOUTS)('the animals together, %s', (_, layout) => {
     expect([...wrong]).toEqual([]);
     expect(looks).toBeGreaterThan(1000);
     expect(up).toBeGreaterThan(1000);
+  }, 60_000);
+
+  it('never come up under the plunger, wherever it drifts (#367)', () => {
+    const [mx, , mz] = layout.controlPlane.position;
+    // Around the lighthouse, as wide as it ever goes.
+    const at = (time: number) => ({ x: mx + Math.cos(time / 90) * 44, z: mz + Math.sin(time / 90) * 44 });
+    let [least, up, time] = [Infinity, 0, 0];
+    for (let seed = 1; seed <= 6; seed++) {
+      const { animals } = setup(layout, seed, () => [{ ...at(time), r: 2.1 }]);
+      for (let i = 0; i < 9000; i++) {
+        time += 0.1;
+        const { x, z } = at(time);
+        animals.step(0.1, { at: layout.ship, heading: 0 });
+        if (i % 20 === 0) animals.whale.call();
+        for (const one of animals.whale.solids()) {
+          up++;
+          least = Math.min(least, Math.hypot(one.x - x, one.z - z) - one.r - 2.1);
+        }
+      }
+    }
+    expect(up).toBeGreaterThan(500);
+    expect(least).toBeGreaterThan(0);
   }, 60_000);
 
   it('go away at once with motion off, and the boat stays, as solid as before', () => {

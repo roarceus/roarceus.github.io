@@ -46,8 +46,9 @@ export type PlungerPaint = Record<(typeof PLUNGER_COLORS)[number], string>;
 
 /** Next to the ship it's small. */
 const SCALE = 0.8;
-/** How far the handle goes down, and how high the bubble is over the raft. */
+/** How far the handle goes down, over what height all is handle, and how high the bubble is over the raft. */
 const DOWN = 1.05;
+const HANDLE = 1.8;
 const OVER = 3.5;
 /** It turns its front to the visitor at home, a little this way and that. */
 const FRONT = 0.4;
@@ -115,11 +116,20 @@ export function buildPlunger({
     color: paint[name],
     at,
   });
+  const down = { value: 0 };
   // Its front looks away from the sunset, so a share of each color shines by itself, as at my booth.
   const solid = kit.fades(
     new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, flatShading: true }),
     (shader) => {
       objects.onLand(shader);
+      // The handle goes down in here, so the raft and it are one draw. The rod's foot stays in the box.
+      shader.uniforms.down = down;
+      shader.vertexShader =
+        'uniform float down;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>\nif (position.y > ${HANDLE.toFixed(1)}) transformed.y -= down;`,
+        );
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <emissivemap_fragment>',
         '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vec3(0.4, 0.34, 0.28);',
@@ -158,11 +168,6 @@ export function buildPlunger({
         at: [1.75, 0.12, 0.3],
         turn: [0, 0, 1.5],
       },
-    ],
-    solid,
-  );
-  const handle = kit.mesh(
-    [
       { geometry: pole(0.11, 0.11, 1.9), color: paint['booth-iron'], at: [0, 2, 0] },
       {
         geometry: pole(0.2, 0.2, 1.9, 8),
@@ -173,7 +178,6 @@ export function buildPlunger({
     ],
     solid,
   );
-  handle.name = 'handle';
   const say = (text: string) => kit.own(speech(text, 420, paint));
   const [warning, told] = [say("Don't press"), say('Told you!')];
   const bubble = new Sprite(
@@ -191,7 +195,7 @@ export function buildPlunger({
   bubble.userData.picks = true;
   bubble.center.set(0.5, 0);
   bubble.renderOrder = 5;
-  group.add(raft, handle, bubble);
+  group.add(raft, bubble);
 
   const point = new Vector3();
   const middle = layout.controlPlane.position;
@@ -260,7 +264,7 @@ export function buildPlunger({
     return eyeOf(camera.position, size(), () => [0, 0], reach).behindTower(middle, x, z);
   };
   const press = (share: number, failing: boolean) => {
-    handle.position.y = -DOWN * share;
+    down.value = DOWN * share;
     bubble.position.y = OVER - DOWN * share;
     bubble.material.map = failing ? told : warning;
     broken = failing;

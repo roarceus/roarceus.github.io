@@ -383,6 +383,14 @@ view in the panel, and a real command.
   turned phone ends the visit too. On an upright phone the view of `personal` is along its pier, so the booth is in it (#354).
   A half-written postcard is kept until the page closes. It loads after the landmarks, its
   cards with the first visit, and it fades out from far away. Everything on it can be reached without it. Not on the flat map.
+- **The plunger (#367):** a small raft with a box, a red handle, and the bubble `Don't press`. A click, a tap, or the object list runs
+  `chaos start`, as the `Break something` button does. While a pod fails the handle stays down, the bubble says `Told you!`, and a
+  click runs `Self-heal`. It drifts very slowly, turns only in curves, rocks with the water, and never follows the visitor. It starts
+  left of the lighthouse, passes behind it once a round, and comes to the water between `capgemini` and `personal` only for those who
+  stay; on an upright screen it goes from the left to the front. It never drifts in front of the control plane before that, and its bubble fades out behind the
+  tower. The ship's trips go around it, and by hand the ship slides along it. It waits while it's pointed at or focused, and holds
+  still with reduced or paused motion. It loads after the booth. On the flat map it stays left of the control plane. Inside a pod
+  phones have `Break something` beside `Leave`, or below it held sideways.
 - **Names (#343):** certificates always show theirs. A part of the control plane shows its name only while it is
   pointed at, focused, or selected, or its island is selected.
 - **Kubelets** = the hut on the grass beside each island's pier, clear of the path (#365). Its light blinks when the kubelet reports to the apiserver; a
@@ -915,6 +923,7 @@ came earlier, in Stage 8 (#350).
 
 ## Changelog
 
+- **2026-12-28** (Stage 8 Task 12f, #367): a plunger on a raft drifts around the harbor and breaks something. Added it to section 7.
 - **2026-12-27** (Stage 8 Task 12e, #371): the dusk sky has clouds, and a breeze crosses the harbor now and then. Added them to
   sections 5 and 7.
 - **2026-12-25** (Stage 8 Task 12, #314, #355): the plain view has a picture of the harbor, an `About` link, and smooth scrolling;

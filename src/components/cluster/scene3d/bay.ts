@@ -185,7 +185,8 @@ export async function raiseBay(deps: RaiseDeps): Promise<BayScene> {
       })
       .catch(() => undefined);
   void arrive(
-    import('./animals').then(({ raiseAnimals }) => raiseAnimals({ ...deps, bay })),
+    // The plan, not the bay: the plunger's raft (#367) is added to it later.
+    import('./animals').then(({ raiseAnimals }) => raiseAnimals({ ...deps, bay: built.plan })),
     built.settle,
   );
   void arrive(

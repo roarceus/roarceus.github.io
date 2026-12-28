@@ -1,7 +1,15 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs';
 
-import { Box3, Mesh, Sprite, Vector3, type PerspectiveCamera } from 'three';
+import {
+  Box3,
+  Mesh,
+  ShaderLib,
+  Sprite,
+  Vector3,
+  type MeshStandardMaterial,
+  type PerspectiveCamera,
+} from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { seeded } from '@/lib/scene/bay';
@@ -54,14 +62,21 @@ const setup = (width = 1280, height = 800, arrangement: Arrangement = 'wide') =>
   plunger.step(0, SHIP);
   objects.scene.updateMatrixWorld(true);
   const bubble = plunger.part.getObjectByName('dont-press');
-  const handle = plunger.part.getObjectByName('handle');
-  if (!(bubble instanceof Sprite) || !(handle instanceof Mesh)) throw new Error('no plunger');
+  const raft = plunger.part.children.find((part) => part instanceof Mesh);
+  if (!(bubble instanceof Sprite) || !raft) throw new Error('no plunger');
+  // The handle moves in the raft's shader, which only a graphics card runs: this is what it's given.
+  const shader = {
+    uniforms: {} as Record<string, { value: number }>,
+    vertexShader: ShaderLib.standard.vertexShader,
+    fragmentShader: ShaderLib.standard.fragmentShader,
+  };
+  (raft.material as MeshStandardMaterial).onBeforeCompile(shader as never, undefined as never);
   const pick = createPicker(camera, () => new Map([...pickable(objects), [plunger.part, PLUNGER]]));
   const page = (at: Vector3) => {
     const { x, y } = at.clone().project(camera);
     return { x: ((x + 1) / 2) * width, y: ((1 - y) / 2) * height };
   };
-  return { objects, plunger, camera, bubble, handle, pick, page, box };
+  return { objects, plunger, camera, bubble, shader, pick, page, box };
 };
 type Setup = ReturnType<typeof setup>;
 /** The bubble's width in pixels: it keeps its size from afar. */
@@ -114,18 +129,29 @@ describe('the plunger (#367)', () => {
   });
 
   it('goes down as it is pressed, and says so', () => {
-    const { plunger, handle, bubble } = setup();
-    const [up, before] = [handle.position.y, bubble.position.y];
+    const { plunger, shader, bubble } = setup();
+    const before = bubble.position.y;
+    const down = () => shader.uniforms.down?.value;
+    expect(shader.vertexShader).toContain('transformed.y -= down');
+    expect(down()).toBe(0);
     const map = bubble.material.map;
     plunger.press(1, true);
-    expect(up - handle.position.y).toBeGreaterThan(0.8);
-    expect(before - bubble.position.y).toBeCloseTo(up - handle.position.y);
+    expect(down()).toBeGreaterThan(0.8);
+    expect(before - bubble.position.y).toBeCloseTo(down() ?? 0);
     expect(bubble.material.map).not.toBe(map);
     expect(plunger.row().name).toBe('Self-heal');
     plunger.press(0, false);
-    expect(handle.position.y).toBe(up);
+    expect(down()).toBe(0);
     expect(bubble.material.map).toBe(map);
     expect(plunger.row().name).toBe('Break something');
+  });
+
+  it('takes two draws: with a pod failing the scene has no room for a third', () => {
+    let draws = 0;
+    setup().plunger.part.traverse((part) => {
+      if (part instanceof Mesh || part instanceof Sprite) draws++;
+    });
+    expect(draws).toBe(2);
   });
 
   it('floats and rocks, and is still with motion off', () => {

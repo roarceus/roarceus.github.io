@@ -1518,16 +1518,24 @@ plans its way around the raft, which waits. Parked in the way, the raft goes aro
 **Limits, agreed first:** the 3D scene 193,500 bytes, 85,700 triangles at home, and 6,000 bytes for the plunger's own file.
 Draw calls stay at 140.
 
-- [ ] **Step 1: the route** (`lib/scene/drift.ts`), failing tests first, with the real home view at six sizes: the order holds in
+- [x] **Step 1: the route** (`lib/scene/drift.ts`), failing tests first, with the real home view at six sizes: the order holds in
       every visit, one pass behind the tower, never on land or over the ship, no sudden turns or speed, still at `step(0)`.
-- [ ] **Step 2: the ship and the raft:** the sailor's trips and the helm's water know the raft; `stir` after a touch.
-- [ ] **Step 3: the raft in 3D** (`scene3d/plunger.ts`, a lazy chunk after the booth's): handle, bubble, picking, keyboard list,
+- [x] **Step 2: the ship and the raft:** the sailor's trips and the helm's water know the raft; `stir` after a touch.
+- [x] **Step 3: the raft in 3D** (`scene3d/plunger.ts`, a lazy chunk after the booth's): handle, bubble, picking, keyboard list,
       labels off the raft and its bubble, no shadow.
-- [ ] **Step 4: the flat map's plunger**, in one place left of the lighthouse, and `Break something` beside `Leave` on phones.
-- [ ] **Step 5: e2e** in Chromium and WebKit (press, heal, keyboard, flat map, phone), axe, limits, SPEC, and the folder's notes.
+- [x] **Step 4: the flat map's plunger**, in one place left of the lighthouse, and `Break something` beside `Leave` on phones.
+- [x] **Step 5: e2e** in Chromium and WebKit (press, heal, keyboard, flat map, phone), axe, limits, SPEC, and the folder's notes.
 
 Found on the way: the booth's own light (`near` in `booth.ts`) never shows, because three.js reuses another material's
 program. We keep the booth as it looks today: with the light my face is too fair. Don't "fix" it.
+
+- The whale could come up right under the raft: it surfaces as near as 31 units from the lighthouse. The animals now keep 8 units off
+  the raft. They were first given the bay, and the raft is added to its plan later, so they never heard of it.
+- The raft took three draws, which made 141 with a pod failing on a desk. The handle moves in the raft's own shader now, so it takes two.
+- Held sideways a phone drew more than the limits before this task: 147 to 149 calls and 85,742 triangles with the whale up. With the
+  raft it's up to 151 and 86,188. The limits were only ever tested on a desk and an upright phone. Task 13 looks at it.
+- On an upright phone the raft is out of the picture for about 2.5 to 3 minutes on its way to the front: the lighthouse's island fills
+  the narrow screen.
 
 ### Task 13: Checks on the finished site (#315)
 
@@ -1537,7 +1545,8 @@ One PR per audit that finds something, as in Stage 7. Reports go in `docs/audits
       prompt, room, contact, plain view; contrast from screenshots in every state at 375 and 1280; 200% and 400% zoom;
       reduced motion. Screen readers passed in Stage 7 and aren't repeated.
 - [ ] **Step 2: performance:** Lighthouse mobile at 90 or more, frame rate, draw calls, and memory on this machine's GPU
-      and with software graphics, battery use idle against v0.8.2, and the fallback on a slowed GPU.
+      and with software graphics, battery use idle against v0.8.2, and the fallback on a slowed GPU. A phone held sideways
+      draws more than the scene's limits (Task 12f's notes).
 - [ ] **Step 3: browsers:** Chrome, Firefox, and WebKit at phone, tablet, and desk sizes, and a real phone if I can.
       What isn't tested is written down.
 - [ ] **Step 4: fix** what they find, each with a test. Cosmetic leftovers are listed, not fixed.
