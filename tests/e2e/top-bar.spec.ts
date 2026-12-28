@@ -280,7 +280,9 @@ test.describe('header on /', () => {
       throw new Error(`not reached in ${String(most)} presses`);
     };
     await tabTo(plain, 10);
-    await tabTo(page.getByRole('button', { name: 'Explore', exact: true }), 40);
+    // Each link on the 2D map is a stop on the way; the 3D harbor is one.
+    const links = await page.locator('[data-cluster-map]:visible a[data-object]').count();
+    await tabTo(page.getByRole('button', { name: 'Explore', exact: true }), links + 10);
     // Opens with the focus on its first section, About.
     await page.keyboard.press('Enter');
     await expect(page.getByRole('link', { name: 'About', exact: true })).toBeFocused();
