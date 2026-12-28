@@ -79,6 +79,7 @@ only what applies everywhere goes below.
   screen reader, and the share cards in LinkedIn and Slack (check after 0.9.0).
 - WebKit lost its WebGL context in two local runs on 2026-12-25 (`home`, `top-bar`, `transitions`). Never in CI or in 200
   repeats. Windows had warned of too little memory that day, so that may be it, but it isn't proven.
+- In a container on a tall screen with reduced motion, the camera can stay 1 unit too close: the card's last size comes after the jump, and nothing refits it. `brings the room's view back in` (`scene3d.spec.ts`) fails on it in local WebKit, on main too (10 of 20, 2026-12-27).
 - Ubuntu's package mirror can be so slow that a browser install uses up a CI job (main's run for PR #327, two WebKit jobs): no fix yet.
   CI's `e2e (webkit)` job takes 15 to 17 minutes of its 20 (2026-12-26). Phones and tablets are two jobs since PR #363.
 - A visit that leaves `/` before the terminal island hydrates isn't counted as a page view (#231, accepted).
