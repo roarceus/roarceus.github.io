@@ -1500,6 +1500,12 @@ big heaps with thin bands above them, and the breeze with its curls. Small puffs
 Decided on 2026-12-27, for 0.9.0, after 12e and before Task 13. The issue has the idea and the criteria. It never replaces a
 button that's there. Pictures first. Started on 2026-12-27 on `feat/stage-8-plunger`; its steps get written once a picture is picked.
 
+The first pictures had it at the lighthouse's front: turned down, since nothing may stand in front of the control plane. It
+still belongs in the home view.
+
+Found on the way: the booth's own light (`near` in `booth.ts`) never shows, because three.js reuses another material's
+program. We keep the booth as it looks today: with the light my face is too fair. Don't "fix" it.
+
 ### Task 13: Checks on the finished site (#315)
 
 One PR per audit that finds something, as in Stage 7. Reports go in `docs/audits/`.
