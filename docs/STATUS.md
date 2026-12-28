@@ -13,8 +13,8 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 
 ## Next steps
 
-1. Tasks 1 to 12e are merged; the last was 12e, clouds and a breeze (PR #372). In review: Task 12f, the plunger that breaks
-   something (#367). Then, all for 0.9.0 and in this order: Task 13, the audits (#315); Task 14, docs and the release (#316).
+1. Tasks 1 to 12f are merged; the last was 12f, the plunger that breaks something (PR #374). In progress: Task 13, the audits
+   (#315), starting with accessibility. Then Task 14, docs and the 0.9.0 release (#316).
    After 1.0.0: night and a clear sunny day (#370). To discuss later: a longer tour, and extras.
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
@@ -57,6 +57,7 @@ only what applies everywhere goes below.
 - **PRs:** in Stage 8, one PR per task whatever its size: no part PRs to stay under 500 lines (2026-12-17).
 - **CodeQL** scans `docs/concepts/*.html` too, and reports XSS when an escape uses a lookup table or one argument
   takes both text and markup: escape with plain `replace` calls.
+- **Knip** needs several GB of free memory: `Array buffer allocation failed` is this computer, not the code. Run it again with less running.
 - **Static tests:** `site-address.test.ts` looks for the old address in every file git tracks, so `git add` first. Rerun
   `pnpm check` after ESLint's `--fix`: it can turn a regex test into `includes()`. `no-raw-html.test.ts` allowlists `set:html`
   and `new Function`. Inline scripts need hashes in `astro.config.mjs`. The contact form's output (source `form`) never swaps the form.
