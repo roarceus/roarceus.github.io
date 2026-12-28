@@ -1503,6 +1503,9 @@ button that's there. Pictures first. Started on 2026-12-27 on `feat/stage-8-plun
 The first pictures had it at the lighthouse's front: turned down, since nothing may stand in front of the control plane. It
 still belongs in the home view.
 
+The second had it on a rock beside the lighthouse: turned down, since it looked bigger than the ship. The idea now is one small
+raft that drifts at random between the islands. Added to it, for a yes: it comes to the island in view.
+
 Found on the way: the booth's own light (`near` in `booth.ts`) never shows, because three.js reuses another material's
 program. We keep the booth as it looks today: with the light my face is too fair. Don't "fix" it.
 
