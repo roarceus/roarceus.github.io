@@ -13,9 +13,8 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 
 ## Next steps
 
-1. Tasks 1 to 12d are merged; the last was 12a, the booth in the phone's view of `personal` (PR #369). Next, all for 0.9.0 and
-   in this order: Task 12e, clouds and a breeze (#371, built, its PR is in review); Task 12f, the plunger that breaks something
-   (#367, pictures first); Task 13, the audits (#315); Task 14, docs and the release (#316).
+1. Tasks 1 to 12e are merged; the last was 12e, clouds and a breeze (PR #372). In progress: Task 12f, the plunger that breaks
+   something (#367, pictures first). Then, all for 0.9.0 and in this order: Task 13, the audits (#315); Task 14, docs and the release (#316).
    After 1.0.0: night and a clear sunny day (#370). To discuss later: a longer tour, and extras.
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).

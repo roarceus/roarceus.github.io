@@ -1464,7 +1464,7 @@ One PR on `feat/stage-8-booth-phone-view`, which also fixes the turn of the ligh
 ### Task 12e: Clouds in the dusk sky, and a breeze (#371)
 
 Decided on 2026-12-27, for 0.9.0 and before Task 13, so that the audits cover it. The issue has the scope and the criteria.
-One PR on `feat/stage-8-dusk-clouds`.
+One PR on `feat/stage-8-dusk-clouds`, merged on 2026-12-27 as PR #372.
 
 - [x] **Step 1: pictures** of two or three cloud styles beside today's at 390x844, 768x1024, and 1280x800, the breeze in
       motion, and what each costs. Then my pick, and my OK for any limit that goes up.
@@ -1498,7 +1498,7 @@ big heaps with thin bands above them, and the breeze with its curls. Small puffs
 ### Task 12f: The plunger (#367)
 
 Decided on 2026-12-27, for 0.9.0, after 12e and before Task 13. The issue has the idea and the criteria. It never replaces a
-button that's there. Pictures first. Its steps get written when it starts.
+button that's there. Pictures first. Started on 2026-12-27 on `feat/stage-8-plunger`; its steps get written once a picture is picked.
 
 ### Task 13: Checks on the finished site (#315)
 
