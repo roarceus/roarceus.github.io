@@ -1,4 +1,4 @@
-import { PLATE_BUTTON } from '@/components/ui/recipes';
+import { focusRing, PLATE_BUTTON } from '@/components/ui/recipes';
 
 /**
  * The buttons on the harbor's header plate (#359), which is 40px tall (36px on phones) and doesn't cut anything off, so a
@@ -22,5 +22,6 @@ const KINDS = {
 } as const;
 
 export function headerButton(kind: keyof typeof KINDS): string {
-  return `${PLATE_BUTTON} ${TOP_BUTTON} ${KINDS[kind]}`;
+  // The ring lies outside: on the orange it couldn't be seen (#315).
+  return `${PLATE_BUTTON} ${focusRing} ${TOP_BUTTON} ${KINDS[kind]}`;
 }

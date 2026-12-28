@@ -501,6 +501,11 @@ test.describe('what the audit of the harbor found', () => {
       await expect(button).toHaveCSS('outline-style', 'solid');
       // The plate cuts off what sticks out, so the ring has to lie inside.
       await expect(button).toHaveCSS('outline-offset', '-2px');
+      // The header's plate cuts nothing off, and a light ring inside the orange `Contact` couldn't be seen.
+      const contact = page.locator('[data-scene-header]').getByRole('link', { name: 'Contact' });
+      await contact.focus();
+      await expect(contact).toHaveCSS('outline-style', 'solid');
+      await expect(contact).toHaveCSS('outline-offset', '2px');
     });
 
   test('the flat plunger has a ring that shows on the water (WCAG 2.4.7)', async ({ page }) => {
@@ -549,6 +554,11 @@ test.describe('what the audit of the harbor found', () => {
     expect(await shows('.hit')).toBe(1);
     // The dimming is the filter's message, so the pod itself keeps it.
     expect(await shows('.shape')).toBe(0.25);
+    // One that stands on another, or waits, has its ring on itself.
+    await pod.evaluate((link) => {
+      link.setAttribute('data-top', '');
+    });
+    expect(await shows('.shape')).toBe(1);
   });
 });
 
