@@ -1,14 +1,77 @@
 # Accessibility audit
 
-Stage 7, Task 5 Step 1 ([#264](https://github.com/roarceus/roarceus.github.io/issues/264)), 2026-12-15, on
-0.8.0 plus the fixes below. The bar is WCAG 2.2 level A and AA: every failure is fixed with a test, and
+Two audits, the newest first. The bar in both is WCAG 2.2 level A and AA: every failure gets a fix with a test, and
 cosmetic items are only listed.
+
+- [Stage 8](#stage-8-the-harbor), 2026-12-28: the finished harbor.
+- [Stage 7](#stage-7-the-site-before-the-harbor), 2026-12-15: the site before it, with the screen reader checklists.
+
+## Stage 8: the harbor
+
+Stage 8, Task 13 Step 1 ([#315](https://github.com/roarceus/roarceus.github.io/issues/315)), 2026-12-27 and 2026-12-28, on
+`main` after PR #374.
+
+**Result:** axe found nothing on any page or state. By hand and from screenshots I found five failures: four are fixed, and
+the fifth changes how the turn of the light looks, so it waits for my yes.
+
+### What was checked
+
+| Check                                | Where                                                                                                                                                                                                                                                                                                                                                            | How                                                                                                                                                                   |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Axe, WCAG A and AA, with target size | `/` in 3D in about 30 states: home, arrival card, turn of the light, Explore and its sections, hidden buttons, every kind of details, booth, bottle, contact and its error, container, object list, terminal, table, error, suggestions, helm, failing, scaled, paused. The 2D map in 11 states. Plain view, updates, a project, an update, privacy, thanks, 404 | 1280x800 and 375x812, then 640x400 (200% zoom), 320x256 and 320x200 (400%)                                                                                            |
+| Keyboard only                        | Arrival, card, buttons, 3D and 2D map, details, prompt and suggestions, container, booth, bottle, helm, plunger, contact, and every other page                                                                                                                                                                                                                   | Tab through every stop at 1280x800, 375x812, and 640x400, parts at 320x256: order, a visible ring, not covered, no trap. Shift+Tab back in a pod and in the container |
+| Contrast                             | The same states at 1280x800 and 375x812, and the turn's six stops at 320x568, 360x740, 768x1024, and 844x390 too                                                                                                                                                                                                                                                 | From screenshots: each letter's width of text against the pixels really behind it. The turn over many frames, still and moving                                        |
+| Zoom, reflow, text spacing           | The sizes above; the rule's spacing on every page                                                                                                                                                                                                                                                                                                                | Sideways scroll, cut or covered content                                                                                                                               |
+| Reduced motion                       | The system's setting and `Pause motion`, from the start and turned on midway                                                                                                                                                                                                                                                                                     | Pixels that change between frames: none, in 13 states                                                                                                                 |
+
+The audit ran in Chromium on Windows, on a real graphics card. The new tests ran in Chromium and WebKit locally; Firefox
+runs them on CI.
+
+### Failures
+
+| #   | Rule                                          | What was wrong                                                                                                                                                                    | Fix                                                                                                                          | Test           |
+| --- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| 1   | 2.4.7 Focus Visible (AA)                      | The buttons at the bottom drew their ring outside their edge, where the group cuts it off. `Explore` showed no ring at all, the others only the sides                             | The ring lies inside, as it was meant to                                                                                     | `a11y.spec.ts` |
+| 2   | 2.4.7, 1.4.11 Non-text Contrast (AA)          | On the 2D map the plunger's ring was dark on dark water                                                                                                                           | The light ring of the other controls                                                                                         | `a11y.spec.ts` |
+| 3   | 2.4.7, 1.4.3 Contrast (AA)                    | A pod that a skill filter dims also dimmed its own ring and name on focus, to 25%                                                                                                 | Only the pod dims                                                                                                            | `a11y.spec.ts` |
+| 4   | 1.4.10 Reflow, 2.4.11 Focus Not Obscured (AA) | At 400% zoom the arrival card took the two columns of a phone on its side: its top was cut off, and three of its four buttons couldn't be reached                                 | Two columns only from 480px wide. Below that it's one column, and the page scrolls to all of it                              | `a11y.spec.ts` |
+| 5   | 1.4.3 Contrast (AA)                           | In the turn of the light on narrow phones, the words can lie over the lighthouse or the raft's light bubble: 3.68:1 of 4.5 at 320x568, and 2.88:1 of 3 for a name over the bubble | **Open.** A taller shade under the words, on upright phones only, brings the worst to 5.46:1 and 4.68:1. It waits for my yes | With the fix   |
+
+Not a rule, but fixed along with it: with reduced motion, the camera could stop too close inside a container
+([#376](https://github.com/roarceus/roarceus.github.io/issues/376)).
+
+### Not failures, by the rules' exceptions
+
+- **A crashing pod on the 2D map rocks until it's healed** (2.2.2). Only a visitor's own action starts it, `Self-heal` ends it,
+  and it's still with reduced motion.
+- **A dimmed pod** itself stays at 25%. That's the filter's message, kept in Stage 7.
+- **`Back` with nowhere to go back to** is 3.28:1. Disabled controls are exempt.
+
+### Listed, not fixed
+
+- On phones the row of sections slides sideways, so the button in focus can be partly cut (`Certifications`, `Step inside`).
+- In the turn, the raft can cover part of a certificate's name at 320px wide and at 844x390.
+- The command line in the phone's window scrolls sideways in its own box, which takes focus.
+- The job line under my name is cut with an ellipsis at 320px, and at 375px with the widest text spacing. The plain view has it in full.
+- At 320x256 the warning about a weak connection passes over the helm's `Shift` key for a moment.
+
+### Not tested
+
+- A real phone or tablet, and iOS Safari. WebKit on Windows stands in for it.
+- Screen readers: NVDA passed in Chrome in Stage 7, and I didn't repeat it for the harbor. What came since (the booth, the bottle,
+  the card, the suggestions, the plunger) was only checked for its names and roles.
+- Real browser zoom (the sizes above stand in for it), Windows high contrast mode, and speech input.
+
+## Stage 7: the site before the harbor
+
+Stage 7, Task 5 Step 1 ([#264](https://github.com/roarceus/roarceus.github.io/issues/264)), 2026-12-15, on
+0.8.0 plus the fixes below.
 
 **Result:** eight failures found, all fixed. I ran the NVDA checklist in Chrome on the PR's preview
 (2026-12-15) and found no problems. NVDA with Firefox and VoiceOver were not run, by choice: the
 [checklists](#screen-reader-checklists) at the end are kept for reference.
 
-## What was checked
+### What was checked
 
 | Check                         | Where                                                                                                                                                                             | How                                                                                                              |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
@@ -22,7 +85,7 @@ cosmetic items are only listed.
 The audit ran in Chromium on Windows. The tests that came out of it also run in WebKit locally, and in
 Firefox on CI.
 
-## Failures, all fixed
+### Failures, all fixed
 
 | #   | Rule                        | What was wrong                                                                                                                              | Fix                                                                                                                        | Test                                |
 | --- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
@@ -38,7 +101,7 @@ Firefox on CI.
 The tests got stricter too: axe now fails on any WCAG A or AA rule, not only "serious" and "critical"
 results, ten command views run at four sizes, and `tokens.test.ts` covers the map's colors.
 
-## Not failures, by the rules' exceptions
+### Not failures, by the rules' exceptions
 
 - **Links in the desk terminal are 17px tall on 20px lines** (2.5.8). They sit in lines of output text that
   set their height, which is the rule's inline exception. Making them 24px would cost a line of the
@@ -50,7 +113,7 @@ results, ten command views run at four sizes, and `tokens.test.ts` covers the ma
 - **Space pages the terminal from anywhere** (2.1.4): the rule covers letters, digits, and symbols, and controls
   keep their own Space.
 
-## Listed, not fixed
+### Listed, not fixed
 
 - **Pods that don't match a skill filter** dim to 25% (2D) and 12% (3D). The dimming is the message, it
   lasts until Esc, and the panel lists the matches at full contrast. A strict reading of 1.4.11 could ask
@@ -63,15 +126,15 @@ results, ten command views run at four sizes, and `tokens.test.ts` covers the ma
 - A node with one pod is read as `1 pods`.
 - At 400% zoom the details window shows a few lines per page, so a pod takes about seven pages.
 
-## Not tested
+### Not tested
 
 - NVDA with Firefox, and VoiceOver on iOS: not run, by choice (2026-12-15).
 - Real browser zoom (the sizes above stand in for it), Windows high contrast mode, and speech input.
 - Firefox by hand: it didn't start locally then, so only CI's tests covered it. #266 covers it by hand.
 
-## Screen reader checklists
+### Screen reader checklists
 
-### NVDA on Windows (run in Chrome)
+#### NVDA on Windows (run in Chrome)
 
 Insert is the NVDA key. Start on https://sohanpatil.dev/ (or the PR preview) at full size.
 
@@ -90,7 +153,7 @@ Insert is the NVDA key. Start on https://sohanpatil.dev/ (or the PR preview) at 
 10. Open `/plain/` and read from the top: the headings are in order, links say where they go, and nothing
     decorative is read.
 
-### VoiceOver on iPhone (not run, by choice)
+#### VoiceOver on iPhone (not run, by choice)
 
 1. Open the site and swipe through: my name, the map's objects, and the row of buttons, in that order.
 2. Double tap a pod: the details window opens, and focus is in it. Close it: focus is back on the pod.

@@ -14,7 +14,7 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 ## Next steps
 
 1. Tasks 1 to 12f are merged; the last was 12f, the plunger that breaks something (PR #374). In progress: Task 13, the audits
-   (#315), starting with accessibility. Then Task 14, docs and the 0.9.0 release (#316).
+   (#315). Step 1, [accessibility](audits/accessibility.md), is in its PR; step 2 is performance, step 3 browsers. Then Task 14, docs and the 0.9.0 release (#316).
    After 1.0.0: night and a clear sunny day (#370). To discuss later: a longer tour, and extras.
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
@@ -79,12 +79,10 @@ only what applies everywhere goes below.
   screen reader, and the share cards in LinkedIn and Slack (check after 0.9.0).
 - WebKit lost its WebGL context in two local runs on 2026-12-25 (`home`, `top-bar`, `transitions`). Never in CI or in 200
   repeats. Windows had warned of too little memory that day, so that may be it, but it isn't proven.
-- In a container on a tall screen with reduced motion, the camera can stay 1 unit too close: the card's last size comes after the jump, and nothing refits it. `brings the room's view back in` (`scene3d.spec.ts`) fails on it in local WebKit, on main too (10 of 20, 2026-12-27).
 - Ubuntu's package mirror can be so slow that a browser install uses up a CI job (main's run for PR #327, two WebKit jobs): no fix yet.
   CI's `e2e (webkit)` job takes 15 to 17 minutes of its 20 (2026-12-26). Phones and tablets are two jobs since PR #363.
 - A visit that leaves `/` before the terminal island hydrates isn't counted as a page view (#231, accepted).
 - Dependabot has 6 open alerts, for Stage 9: cross-spawn (one critical, two high, dev only; Renovate's PR #138 may fix it), css-what (three medium).
-- On phones the ship's `you` label lies over its white bow, so parts of it have almost no contrast (seen 2026-12-22, older).
 - Pods under 24px on the 2D map at 320x568, 360x640, 844x390, and up to 1024x700 with the details open; the details list them too (WCAG 2.5.8 exception).
 - Software-WebGL phones keep the 2D map, and CI has no GPU: 3D speed on a real phone is unmeasured.
 - PR previews serve only the root `404.html`. Scorecard: 8 expected findings.
