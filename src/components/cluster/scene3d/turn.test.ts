@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { sceneLayout } from '@/lib/scene/layout';
 import { SNAPSHOT } from '@/lib/scene/test-harbor';
+import { planTurn } from '@/lib/scene/turn';
 import { $panelOpen, closePanel } from '@/lib/state/panel';
 import { $intro } from '@/lib/state/scene';
 
@@ -57,7 +58,7 @@ function start(still = false) {
     for (let t = 0; t < seconds; t += frame) {
       now += frame * 1000;
       vi.advanceTimersByTime(frame * 1000);
-      const back = turn.frame(now, false);
+      const back = turn.frame(now);
       camera.updateMatrixWorld();
       looks.push({
         at: camera.position.clone(),
@@ -204,27 +205,36 @@ describe('the turn of the light (#362)', () => {
   it('does not count the time the tab was hidden', () => {
     const { turn, camera, play } = begin();
     play(1);
-    turn.frame(60_000, true)();
+    turn.frame(60_000)();
     expect(page.dataset.turn).toBe('on');
     expect(camera.zoom).toBe(1);
   });
 
-  // The loop draws a frame that takes over half a second by itself, and says the tab was hidden (loop.ts).
-  it.each([0.6, 1.5])('goes on, and ends, where every frame takes %s s', (frame) => {
-    const { turn, done } = begin(true);
-    const said = new Set<string | null | undefined>();
-    let now = 1000;
-    for (let t = 0; t < 40; t += frame) {
-      now += frame * 1000;
-      vi.advanceTimersByTime(frame * 1000);
-      said.add(words()?.querySelector('b')?.textContent);
-      turn.frame(now, true)();
-    }
-    said.delete('');
-    said.delete(undefined);
-    expect(said.size).toBe(LAYOUT.nodes.length);
-    expect(done).toHaveBeenCalledOnce();
-  });
+  // CI's slowest runner took up to 7 s for a frame, and an island has 1.6 to 2.5 s (#368). A browser that busy may run no timer
+  // between two frames, so none runs here.
+  it.each([true, false].flatMap((still) => [0.6, 0.9, 1.5, 3, 7].map((frame) => ({ still, frame }))))(
+    'names every island in order, and ends, where a frame takes $frame s (reduced motion: $still)',
+    ({ still, frame }) => {
+      const { turn, done } = begin(still);
+      const said: string[] = [];
+      let now = 1000;
+      for (let frames = 0; frames < 60; frames++) {
+        now += frame * 1000;
+        turn.frame(now)();
+        const name = words()?.hasAttribute('data-on') ? words()?.querySelector('b')?.textContent : undefined;
+        if (name && name !== said.at(-1)) said.push(name);
+      }
+      const plan = planTurn(LAYOUT, 0, still);
+      const inOrder: string[] = [];
+      for (let t = 0; t < plan.seconds; t += 0.1) {
+        const name = WORDS[plan.at(t).node ?? '']?.name;
+        if (name && name !== inOrder.at(-1)) inOrder.push(name);
+      }
+      expect(inOrder).toHaveLength(LAYOUT.nodes.length);
+      expect(said).toEqual(inOrder);
+      expect(done).toHaveBeenCalledOnce();
+    },
+  );
 
   it('cuts from island to island where nothing may move', () => {
     const { play, done } = begin(true);

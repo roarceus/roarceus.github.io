@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-26_
+_Last updated: 2026-12-27_
 
 ## Current stage
 
@@ -13,10 +13,11 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 
 ## Next steps
 
-1. Tasks 1 to 12b are merged, 10a to 10f too, and 12d, the arrival card and the turn of the lighthouse (PR #363). In review:
-   suggestions in the terminal (Task 12c, #361). Next: the booth in the phone's view of `personal` (Task 12a, #354; show me the
-   view before building it), Task 13 (#315), and Task 14 (#316).
-   To discuss later: a night harbor (dusk and night only, no day), a longer tour, and extras.
+1. Tasks 1 to 12d are merged; the last was 12c, the suggestions in the terminal (PR #364). In review: the booth in the phone's
+   view of `personal` (Task 12a, #354), with the fix for the skipped island (#368) in the same PR.
+   Then Task 13 (#315) and Task 14 (#316).
+   To discuss later: the plunger that breaks something (#367, pictures first), a night harbor (dusk and night only, no day), a
+   longer tour, and extras.
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
    Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).
@@ -69,14 +70,15 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start (`audits/performance.md`, #265, accepted).
-- Tight budgets, so anything more needs a decision first (CI can measure about 14 bytes more than here): 3D scene 192,964 of 193,000,
-  room 2,447 of 2,462, sound 6,713 of 7,500, helm 11,841 of 12,000, startup 112,527 of 112,800, island 42,210 of 42,472, suggestions 5,898 of 6,490, animals 11,368
-  of 11,965, booth card 5,940 of 5,959; at home up to 84,300 triangles of 85,000 and 130 calls of 140 with the whale up; from above, 97,635 of 98,000 and 165 of 175.
+- Tight budgets, so anything more needs a decision first (CI can measure about 14 bytes more than here): 3D scene 192,975 of 193,000 (CI measures 8 more),
+  room 2,448 of 2,462, sound 6,713 of 7,500, helm 11,838 of 12,000, startup 112,603 of 112,800, island 42,286 of 42,472, suggestions 6,149 of 6,490, animals 11,372
+  of 11,965, booth card 5,943 of 5,959; at home up to 84,300 triangles of 85,000 and 130 calls of 140 with the whale up; from above, 97,635 of 98,000 and 165 of 175.
 - A page from before a release does without the helm until a refresh. Accepted on 2026-12-23: a self-updating page isn't worth it.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.
 - Not tested: the harbor's sound in Safari on a computer (I heard it on my phone and computer), Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`),
-  the 2D map on a phone without WebGL2, Task 12 on a real phone, and the share cards in LinkedIn and Slack (check after 0.9.0).
+  the 2D map on a phone without WebGL2, Task 12 on a real phone, the suggestions (PR #364) on a real phone or tablet and in a
+  screen reader, and the share cards in LinkedIn and Slack (check after 0.9.0).
 - WebKit lost its WebGL context in two local runs on 2026-12-25: once in `home.spec.ts`, and once in two tests at the same
   time (`top-bar`, `transitions`), after 10 minutes. Never in CI or in 200 repeats. No crash or driver reset in Windows' log,
   but it had warned of too little memory that day (a game had 12 GB), so that may be it, but it isn't proven.

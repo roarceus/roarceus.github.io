@@ -20,6 +20,9 @@
   never by how far the booth is: turned around at home it must stay. A thing added to the scene picks before its first frame, so `show`
   places it at once. What only takes clicks hides its material, not itself (`shows` in `pick.ts`). Its materials light themselves a little: under the awning my face would be too dark. The card reserves
   room for the helm's buttons (above it on phones, under it on the desk); check `booth.spec.ts` at 1024x700 and 844x390 after adding a plank.
+- **The booth on upright phones (#354):** `boothSideView` looks along the pier, on screens under 600px wide (`upright` is for
+  tablets too, and they keep their view). After moving the booth, the pier, or the ship's dock, run
+  `booth.spec.ts`: the ship must not cover the counter, nor the booth or its bubble a pod.
 - **Lazy chunks after a deploy (#346):** the deploy removes the old ones. `reloadInto` (`lib/state/reload.ts`) reloads the page once
   to step inside a pod; the bay, the landmarks, and the helm do without their chunk.
 - **From above (#343):** `overviewSlide` slides the picture as the camera goes out, since the lighthouse it turns around isn't
@@ -144,7 +147,7 @@
   that first. `astro.config.mjs` loads `hold.ts` with plain Node to hash the script, so it imports by relative path.
 - The adapter takes pod sizes from the layout (`podSizes`), never from the meshes (#242: pods vanished on a click).
 - Low fps (#235): the loop draws nothing while the tab is hidden, so in a draw `document.hidden` is always
-  false; use the draw's second argument (hidden since the last frame) instead.
+  false; `onTick` says whether it was hidden since the last frame.
 - **Room (#311):** `lib/scene/room.ts` serves both maps; `__scene3d.room()` says when 3D shows it; the 2D map
   sets `data-inside` and swaps its viewBox for the room's, drawn as the 3D camera sees it (`see`). Drawn small it gets
   `data-tight`, which hides the names. The room's view must stay within `cameraLimits` inside, or the glide ends in a jump.
@@ -172,7 +175,7 @@
 - **Frames (#304):** the loop (`scene3d/loop.ts`) draws a frame anyway when the browser hasn't called back
   in 500 ms (CI's WebKit can drop one, which froze the scene mid-motion), and stops for good on `pageswap`
   so the view transition gets a quick snapshot. Such a frame says `wasHidden`, so where every frame is that slow, what counts
-  no time for hidden frames never ends (the turn of the light, #361). The card sizes arrive after the refit frame, so a glide that
+  no time for hidden frames never ends, and what counts all of a slow frame's skips things: the turn of the light counts at most 0.75 s (#368). The card sizes arrive after the refit frame, so a glide that
   ran before them waits in `late` and is worked out again from where it began. A slow scene draws fewer
   pixels (`sharpness` in `fps.ts`). A double click uses the browser's click count where it gives one.
 - **Sound (#350):** a new thing that's heard is a rule in `lib/scene/sound.ts` (pure, tested), a value in `readHarbor`'s

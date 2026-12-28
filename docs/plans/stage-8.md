@@ -1353,7 +1353,7 @@ it needs more, stop and ask.
 Decided on 2026-12-26, to build after Task 12d and before 12a. The issue has the scope and the criteria. #359 moved the
 sections behind `Explore`, which left the terminal with two suggestions and nothing while you type. Picked: next steps while the
 prompt is empty, and a list of matches while you type, both inside the terminal's box. One PR,
-`feat(terminal): suggest commands and next steps`, on `feat/stage-8-terminal-suggestions`.
+`feat(terminal): suggest commands and next steps`, on `feat/stage-8-terminal-suggestions`. Merged on 2026-12-27 as PR #364.
 
 **Design:**
 
@@ -1437,6 +1437,26 @@ A step that can't work is left out (`Run 3 copies` on a cordoned island), and no
 
 Decided on 2026-12-25, after Task 11: on upright phones the view of `personal` moves so that the booth is in it. The issue
 has the scope and the criteria. The new view gets shown to me before it's built. It goes before Task 13, so that the audits cover the new view.
+One PR on `feat/stage-8-booth-phone-view`, which also fixes the turn of the light skipping an island (#368).
+
+- [x] **Step 1: #368,** failing test first: a frame of the turn counts for at most 0.75 s, hidden or not, and the frames time the words.
+- [x] **Step 2: pictures** of the new view beside today's at 390x844, 375x812, and 320x568, and my OK.
+- [x] **Step 3: failing unit tests, then the view,** for `personal` on upright phones only.
+- [x] **Step 4: e2e** in `booth.spec.ts`: the booth's spot on screen at the phone sizes, and a tap on it that opens it.
+- [x] **Step 5: budgets, SPEC section 7, and the pictures in the PR.**
+
+**Built, and what came out** (view approved on 2026-12-27, from pictures):
+
+- **The view** looks along the pier, from 70 away and a little higher (`boothSideView` in `camera.ts`). Moved sideways only, the
+  ship covered the counter; from lower down, the `Say hi!` bubble covered a pod.
+- **Tap sizes:** the largest square on a pod goes from 34px to 29px at 390x844 and from 21px to 18px at 320x568, which was under 24px before.
+  The window lists the same pods as links there.
+- **Tablets keep their view,** as #354 says: `upright` is for them too, so the new view is for screens under 600px wide. The preview
+  showed that it had gone to tablets.
+- **Not in it:** a pod on `personal` still gets today's view. The notice board is behind the ship.
+- **No budget was raised.** The view cost about 100 bytes more than there was room for. It came back from code that was there twice: the
+  camera's placing by angle, a point's spot on the screen, and the test hook's list of names. The loop no longer tells a draw
+  that the tab was hidden, since only the turn of the light asked (#368).
 
 ### Task 13: Checks on the finished site (#315)
 

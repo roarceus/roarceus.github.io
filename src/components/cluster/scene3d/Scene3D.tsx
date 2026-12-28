@@ -11,6 +11,7 @@ import {
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
+import { BOOTH_NODE } from '@/lib/commands/booth';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { cloneSlots, stacks, waitingOn, type ClonePlaces } from '@/lib/scene/clones';
 import { dockPlace } from '@/lib/scene/dock-place';
@@ -52,6 +53,7 @@ import { connectScene } from './adapter';
 import { buildScene, pickTier } from './build';
 import {
   actView,
+  boothSideView,
   cameraLimits,
   HELM_AWAY,
   farthest,
@@ -435,6 +437,12 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       };
       /** Test-only: where the pier is instead (#357). */
       let pierAt: { x: number; y: number } | undefined;
+      /** Where a point of the harbor shows, in pixels from the scene's top left; it changes the point itself. */
+      const onScreen = (at: Vector3) => {
+        const { width, height } = size();
+        at.project(camera);
+        return { x: ((at.x + 1) / 2) * width, y: ((1 - at.y) / 2) * height };
+      };
       /** Where the pier in reach is in the picture; a past island has only the spot the ship stops at. */
       const pierPoint = () => {
         if (pierAt) return pierAt;
@@ -444,11 +452,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             : (layout.nodes.find(({ name }) => name === moored)?.pier?.at ?? layout.docks[moored ?? '']);
         if (!at) return undefined;
         const { width, height } = size();
-        point.set(at[0], OVER_PIER, at[2]).project(camera);
+        const over = onScreen(point.set(at[0], OVER_PIER, at[2]));
         // Behind the camera it comes out upside down: it's below the picture then.
-        return point.z < 1
-          ? { x: ((point.x + 1) / 2) * width, y: ((1 - point.y) / 2) * height }
-          : { x: width / 2, y: height };
+        return point.z < 1 ? over : { x: width / 2, y: height };
       };
       /** Puts `Dock` over it, or as near as the header, the cards, and the buttons leave room. */
       const placeDock = () => {
@@ -478,10 +484,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         const handle = labelsRef.current;
         if (!handle) return;
         const box = canvas.getBoundingClientRect();
-        const onScreen = (at: Vector3) => {
-          at.project(camera);
-          return { x: ((at.x + 1) / 2) * box.width, y: ((1 - at.y) / 2) * box.height };
-        };
         const overlays = [
           ...(canvas.parentElement?.querySelectorAll(OVERLAYS) ?? []),
           ...chrome,
@@ -727,7 +729,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         endArrival();
         return true;
       };
-      const draw = (now: number, hidden: boolean, idle: boolean): Motion => {
+      const draw = (now: number, idle: boolean): Motion => {
         refit();
         steered = helm?.step(now) ?? false;
         if (signal?.step(now)) steered = true;
@@ -748,7 +750,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         renderer.shadowMap.needsUpdate = shadowsDue || casting || castersMoving;
         shadowsDue = false;
         castersMoving = casting;
-        const back = turn?.frame(now, hidden);
+        const back = turn?.frame(now);
         renderer.render(objects.scene, camera);
         back?.();
         frames++;
@@ -1054,13 +1056,13 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           visit(booth);
           return;
         }
-        const root = roots.get(`${value.kind}:${value.name}`);
+        const key = `${value.kind}:${value.name}`;
+        const root = roots.get(key);
         if (!root) return;
         atHome = false;
         aim(GLIDE_MS);
         fitted = insets;
         // To a pod's place, wherever a crane has it now.
-        const key = `${value.kind}:${value.name}`;
         const at = (value.kind === 'pod' ? podPlace(value.name) : undefined) ?? focusAt(root, key);
         // An island, and what stands on it, is seen from its front, which looks at the lighthouse (#343).
         const island =
@@ -1070,16 +1072,19 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
               ? nodeOf(shown.pods, value.name)
               : layout.markers.find(({ kind, id }) => kind === value.kind && id === value.name)?.node;
         const spot = layout.nodes.find(({ name }) => name === island);
-        const onLighthouse =
-          value.name === 'control-plane' ||
-          value.kind === 'component' ||
-          (value.kind === 'certificate' && island === undefined);
-        const angle = spot || onLighthouse ? islandAngle(lighthouse, spot?.position) : from;
         const kind = value.name === 'control-plane' ? value.name : value.kind;
+        const onLighthouse =
+          kind === 'control-plane' ||
+          kind === 'component' ||
+          (kind === 'certificate' && island === undefined);
+        const angle = spot || onLighthouse ? islandAngle(lighthouse, spot?.position) : from;
         glideTo(
           acts && spot
             ? actView(angle, at, spot.position, cardShare().x)
-            : focusView(angle.position, angle.target, at, kind, arrangement, cardShare().y),
+            : // `upright` is for tablets too, which keep the view the other islands have.
+              arrangement === 'upright' && size().width < 600 && key === `node:${BOOTH_NODE}` && spot?.pier
+              ? boothSideView(at, spot.pier.angle)
+              : focusView(angle.position, angle.target, at, kind, arrangement, cardShare().y),
         );
         due = () => {
           follow(value, from);
@@ -1753,9 +1758,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       });
       setObjects(rows());
       setScene({ layout: shown, phone });
+      /** Test-only: what the hook has while this scene is drawn. */
+      const shows: Omit<NonNullable<typeof hook>, 'start' | 'stop' | 'memory' | 'fits'> = {};
       if (hook) {
-        hook.state = link.state;
-        hook.moving = () =>
+        shows.state = link.state;
+        shows.moving = () =>
           clock.active() ||
           working ||
           sailing ||
@@ -1763,31 +1770,27 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           settling ||
           flight !== undefined ||
           turn !== undefined;
-        hook.gliding = () => heading !== undefined || settling || due !== undefined;
-        hook.packets = packets.count;
-        hook.ship = objects.ship.at;
-        hook.steering = () => helm !== undefined;
-        hook.bay = () => (clock.active() ? undefined : bay?.plan);
-        hook.signal = () => signal?.test;
-        hook.landmarks = () => landmarks !== undefined && !clock.active();
-        hook.booth = () => (booth && !clock.active() ? (atBooth ? 'here' : 'there') : undefined);
-        hook.heading = objects.ship.heading;
-        hook.mooring = () => {
+        shows.gliding = () => heading !== undefined || settling || due !== undefined;
+        shows.packets = packets.count;
+        shows.ship = objects.ship.at;
+        shows.steering = () => helm !== undefined;
+        shows.bay = () => (clock.active() ? undefined : bay?.plan);
+        shows.signal = () => signal?.test;
+        shows.landmarks = () => landmarks !== undefined && !clock.active();
+        shows.booth = () => (booth && !clock.active() ? (atBooth ? 'here' : 'there') : undefined);
+        shows.heading = objects.ship.heading;
+        shows.mooring = () => {
           const [pier, box] = [pierPoint(), canvas.getBoundingClientRect()];
           return pier && { x: box.left + pier.x, y: box.top + pier.y };
         };
-        hook.moorAt = (x, y) => {
+        shows.moorAt = (x, y) => {
           const box = canvas.getBoundingClientRect();
           pierAt = { x: x - box.left, y: y - box.top };
           placeDock();
         };
-        hook.frames = () => ({
-          drawn: frames,
-          calls: renderer.info.render.calls,
-          triangles: renderer.info.render.triangles,
-        });
-        hook.room = () => (room ? inside : undefined);
-        hook.screen = (key) => {
+        shows.frames = () => ({ ...renderer.info.render, drawn: frames });
+        shows.room = () => (room ? inside : undefined);
+        shows.screen = (key) => {
           // A node's yard: its crane and pier would put the middle of the whole island beside it.
           const root =
             objects.outlines.get(key.replace('node:', '')) ??
@@ -1795,29 +1798,24 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             [...pickKeys].find(([, k]) => k === key)?.[0];
           if (!root) return undefined;
           // What's drawn of it: not the light a lighthouse gives off.
-          const point = targetBox(root).getCenter(new Vector3()).project(camera);
+          const { x, y } = onScreen(targetBox(root).getCenter(new Vector3()));
           const box = canvas.getBoundingClientRect();
-          return {
-            x: box.left + ((point.x + 1) / 2) * box.width,
-            y: box.top + ((1 - point.y) / 2) * box.height,
-          };
+          return { x: box.left + x, y: box.top + y };
         };
         const pickAt = createPicker(camera, () => pickKeys, near, homes);
-        hook.pick = (x, y) => pickAt(x, y, canvas.getBoundingClientRect());
-        hook.camera = () => {
+        shows.pick = (x, y) => pickAt(x, y, canvas.getBoundingClientRect());
+        shows.camera = () => {
           const offset = camera.position.clone().sub(controls.target);
+          const { minDistance, maxDistance, maxPolarAngle } = controls;
           return {
             distance: offset.length(),
-            polar: Math.acos(offset.y / offset.length()),
+            polar: offset.angleTo(camera.up),
             position: camera.position.toArray(),
             target: controls.target.toArray(),
-            limits: {
-              minDistance: controls.minDistance,
-              maxDistance: controls.maxDistance,
-              maxPolarAngle: controls.maxPolarAngle,
-            },
+            limits: { minDistance, maxDistance, maxPolarAngle },
           };
         };
+        Object.assign(hook, shows);
       }
       stop = (freed) => {
         // A turned phone starts away from the booth.
@@ -1870,25 +1868,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         booth = undefined;
         setGroups([]);
         objects.dispose();
-        if (hook) {
-          delete hook.state;
-          delete hook.room;
-          delete hook.screen;
-          delete hook.camera;
-          delete hook.moving;
-          delete hook.gliding;
-          delete hook.packets;
-          delete hook.ship;
-          delete hook.steering;
-          delete hook.bay;
-          delete hook.signal;
-          delete hook.landmarks;
-          delete hook.booth;
-          delete hook.heading;
-          delete hook.mooring;
-          delete hook.moorAt;
-          delete hook.frames;
-        }
+        for (const name of Object.keys(shows) as (keyof typeof shows)[]) delete hook?.[name];
         if (freed) hook?.memory.push({ baseline, drawn, freed: { ...renderer.info.memory } });
       };
     };

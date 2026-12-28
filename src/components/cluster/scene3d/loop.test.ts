@@ -5,7 +5,7 @@ import { startLoop, type Motion } from './loop';
 
 /** A document whose `hidden` we flip, and a frame queue we flush by hand. */
 function setup(
-  draw: (now: number, wasHidden: boolean, idle: boolean) => Motion = vi.fn((): Motion => 'still'),
+  draw: (now: number, idle: boolean) => Motion = vi.fn((): Motion => 'still'),
   onTick?: (now: number, wasHidden: boolean, resting: boolean) => void,
 ) {
   let hidden = false;
@@ -143,12 +143,12 @@ describe('startLoop', () => {
     expect(draw).toHaveBeenCalledTimes(2);
   });
 
-  it('tells the first draw after the tab was hidden, and only that one', () => {
+  it('tells the first tick after the tab was hidden, and only that one', () => {
     const hid: boolean[] = [];
-    const { flush, setHidden } = setup((_, wasHidden) => {
-      hid.push(wasHidden);
-      return 'moving';
-    });
+    const { flush, setHidden } = setup(
+      () => 'moving',
+      (_, wasHidden) => hid.push(wasHidden),
+    );
     flush();
     setHidden(true);
     setHidden(false);
@@ -231,31 +231,8 @@ describe('startLoop while only the sea moves (#307)', () => {
     flush(5001);
     expect(draw.mock.calls.length).toBe(before + 2);
     expect(draw.mock.calls.slice(-2)).toEqual([
-      [5000, false, true],
-      [5001, false, false],
-    ]);
-  });
-
-  it('tells the tick and the next draw that the tab was hidden, even when they are apart', () => {
-    const seen: [string, number, boolean][] = [];
-    const { flush, setHidden } = setup(
-      (now, hid) => {
-        seen.push(['draw', now, hid]);
-        return 'ambient';
-      },
-      (now, hid) => seen.push(['tick', now, hid]),
-    );
-    flush(1000);
-    setHidden(true);
-    setHidden(false);
-    flush(1010);
-    flush(1040);
-    expect(seen).toEqual([
-      ['tick', 1000, false],
-      ['draw', 1000, false],
-      ['tick', 1010, true],
-      ['tick', 1040, false],
-      ['draw', 1040, true],
+      [5000, true],
+      [5001, false],
     ]);
   });
 
@@ -458,13 +435,12 @@ describe('startLoop when the browser drops a frame', () => {
     const calls: boolean[] = [];
     const frames: FrameRequestCallback[] = [];
     const doc = { hidden: false, addEventListener: vi.fn(), removeEventListener: vi.fn() };
-    startLoop(
-      (_now, paused) => {
-        calls.push(paused);
-        return calls.length < 3 ? 'moving' : 'still';
-      },
-      { doc, raf: (fn) => frames.push(fn), caf: vi.fn() },
-    );
+    startLoop(() => (calls.length < 3 ? 'moving' : 'still'), {
+      doc,
+      raf: (fn) => frames.push(fn),
+      caf: vi.fn(),
+      onTick: (_now, wasHidden) => calls.push(wasHidden),
+    });
     // The browser holds the first frame back (a covered window): drawn late, and the browser's is dropped.
     vi.advanceTimersByTime(500);
     expect(frames).toHaveLength(2);

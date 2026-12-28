@@ -25,10 +25,11 @@ const WORDS_MS = 160;
 const DARKER = { near: 0.42, back: 0.75 };
 
 /**
- * What a hidden tab counts for at most, in seconds. Not nothing: the loop also says hidden for each frame that takes over
- * half a second, and on a computer that slow the turn stayed at its first island.
+ * What one frame counts for at most, in seconds, so that neither a very slow computer nor a tab that was hidden skips an
+ * island (#368). Each needs two frames, one to get there and one to say it, and the shortest stay is 1.6 s. More than
+ * nothing, or the turn would never end there.
  */
-const HIDDEN_S = 1;
+const FRAME_S = 0.75;
 
 const KEYS_KEPT = ['Tab', 'Shift', 'Control', 'Alt', 'Meta'];
 
@@ -54,7 +55,7 @@ interface TurnDeps {
 
 export interface LightTurn {
   /** Puts the camera where it is at this time, for one frame; what it returns puts it back. */
-  frame: (now: number, wasHidden: boolean) => () => void;
+  frame: (now: number) => () => void;
   /** Ends it now, with no way back: the scene goes. */
   dispose: () => void;
 }
@@ -90,20 +91,21 @@ export function startTurn(deps: TurnDeps): LightTurn {
   slot.append(shade, said, skip);
 
   let node: string | undefined;
-  let next: ReturnType<typeof setTimeout> | undefined;
-  const say = (island: string | undefined) => {
-    if (island === node) return;
-    node = island;
-    clearTimeout(next);
-    said.removeAttribute('data-on');
+  let saidAt = 0;
+  /** Called on every frame, which also times the words: a busy browser may run no timer before the next island (#368). */
+  const say = (island: string | undefined, now = 0) => {
+    if (island !== node) {
+      node = island;
+      saidAt = now;
+      said.removeAttribute('data-on');
+      return;
+    }
     const about = island === undefined ? undefined : words[island];
-    if (!about) return;
-    next = setTimeout(() => {
-      name.textContent = about.name;
-      // On a phone the years go to the next line together.
-      line.textContent = about.line.replace(/(\d) to (?=\d)/, '$1\u00a0to\u00a0');
-      said.toggleAttribute('data-on', true);
-    }, WORDS_MS);
+    if (!about || now - saidAt < WORDS_MS || said.hasAttribute('data-on')) return;
+    name.textContent = about.name;
+    // On a phone the years go to the next line together.
+    line.textContent = about.line.replace(/(\d) to (?=\d)/, '$1\u00a0to\u00a0');
+    said.toggleAttribute('data-on', true);
   };
 
   /** The buttons come back, and the focus with them. */
@@ -119,7 +121,6 @@ export function startTurn(deps: TurnDeps): LightTurn {
   };
   const dispose = () => {
     over();
-    clearTimeout(next);
     if (page.dataset.turn === undefined) return;
     delete page.dataset.turn;
     shade.remove();
@@ -185,10 +186,9 @@ export function startTurn(deps: TurnDeps): LightTurn {
   const was = camera.clone();
   return {
     dispose,
-    frame: (now, wasHidden) => {
+    frame: (now) => {
       if (page.dataset.turn === undefined) return () => undefined;
-      const since = (now - (last ?? now)) / 1000;
-      time += wasHidden ? Math.min(since, HIDDEN_S) : since;
+      time += Math.min((now - (last ?? now)) / 1000, FRAME_S);
       last = now;
       const pose = plan.at(time);
       const gone = stopped === undefined ? 0 : still ? 1 : soft((now - stopped) / BACK_MS);
@@ -199,7 +199,7 @@ export function startTurn(deps: TurnDeps): LightTurn {
         return () => undefined;
       }
       if (stopped === undefined) {
-        say(pose.node);
+        say(pose.node, now);
         if (time > plan.seconds / 2 && pose.share < 1 - soft(BUTTONS)) over();
       }
       deps.beam(Math.PI / 2 - pose.angle, share);

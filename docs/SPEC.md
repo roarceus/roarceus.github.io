@@ -379,7 +379,8 @@ view in the panel, and a real command.
   the object list, and `kubectl describe svc sohan` take the camera there and the ship to `personal`. I hand out a postcard
   (the contact form, sent as `contact.yaml` is), a short resume made from the content, GitHub, LinkedIn, and a notice board. The
   details and the terminal fold meanwhile. `Leave the booth` stays at the island, and any other command, the helm, a pod, Esc, or a
-  turned phone ends the visit too. A half-written postcard is kept until the page closes. It loads after the landmarks, its
+  turned phone ends the visit too. On an upright phone the view of `personal` is along its pier, so the booth is in it (#354).
+  A half-written postcard is kept until the page closes. It loads after the landmarks, its
   cards with the first visit, and it fades out from far away. Everything on it can be reached without it. Not on the flat map.
 - **Names (#343):** certificates always show theirs. A part of the control plane shows its name only while it is
   pointed at, focused, or selected, or its island is selected.
