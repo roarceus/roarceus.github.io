@@ -90,12 +90,13 @@ export function startSound(ctx: AudioContext, read: () => Harbor | undefined): S
   const ears = createEars();
   const now = () => ctx.currentTime * 1000;
   let playing: (Playing & { id?: string | undefined })[] = [];
-  const levels: Levels = { speed: 0, boost: 0, storm: 0, hush: 0 };
+  const levels: Levels = { speed: 0, boost: 0, storm: 0, hush: 0, breeze: 0 };
   let place: Place = 'harbor';
 
   const follow = ({ sound, set }: Playing) => {
     if (sound === 'engine') set?.(levels.speed, levels.boost);
     if (sound === 'storm') set?.(levels.storm, 0);
+    if (sound === 'wind') set?.(levels.breeze, 0);
   };
   const settle = () => {
     const to = PLACES[place];

@@ -13,7 +13,7 @@ import {
   Texture,
   Vector3,
 } from 'three';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { bayOf, MOUTH } from '@/lib/scene/bay';
 import type { Vec3 } from '@/lib/scene/layout';
@@ -28,6 +28,8 @@ import type { BufferGeometry, Material, Object3D } from 'three';
 
 const raiseAnimals = vi.hoisted(() => vi.fn());
 vi.mock('./animals', () => ({ raiseAnimals }));
+const raiseAir = vi.hoisted(() => vi.fn());
+vi.mock('./air', () => ({ raiseAir }));
 
 const paint = Object.fromEntries(BAY_COLORS.map((name) => [name, '#808080'])) as BayPaint;
 const palette = Object.fromEntries(Object.keys(TOKENS).map((key) => [key, '#808080'])) as Palette;
@@ -122,7 +124,7 @@ describe('raiseBay', () => {
     if (!layout) throw new Error('missing');
     return raiseBay({
       layout,
-      objects: { sea, cluster, onLand, glow: new Texture(), scene: new Scene() },
+      objects: { sea, cluster, onLand, glow: new Texture(), scene: new Scene(), markers: new Map() },
       renderer: { compileAsync: (part: Object3D) => Promise.resolve(part) },
       camera: new PerspectiveCamera(),
       canvas: {} as Element,
@@ -130,6 +132,30 @@ describe('raiseBay', () => {
       settled,
     });
   };
+
+  beforeEach(() => {
+    raiseAnimals.mockRejectedValue(new Error('offline'));
+    raiseAir.mockRejectedValue(new Error('offline'));
+  });
+
+  it('gets its clouds in a frame of their own, moves them on, and frees them (#371)', async () => {
+    const blow = { gust: () => 0.5 };
+    const air = { plan: blow, show: vi.fn(), step: vi.fn(() => true), dispose: vi.fn() };
+    raiseAir.mockResolvedValue(air);
+    const settled = vi.fn();
+    const bay = await raise(settled);
+    expect(bay.step(0.1, HOME, MIDDLE)).toBe(false);
+    await vi.waitFor(() => {
+      expect(settled).toHaveBeenCalledOnce();
+    });
+    expect(air.show).toHaveBeenCalledOnce();
+    expect(bay.plan.air).toBe(blow);
+    // A breeze needs more frames than the sea does.
+    expect(bay.step(0.1, HOME, MIDDLE)).toBe(true);
+    expect(air.step).toHaveBeenCalledWith(0.1, MIDDLE);
+    bay.dispose();
+    expect(air.dispose).toHaveBeenCalledOnce();
+  });
 
   it('has a frame drawn once the animals are there: with motion off nothing else asks for one', async () => {
     raiseAnimals.mockResolvedValue(settlers);

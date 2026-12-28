@@ -469,7 +469,11 @@ export function harborSounds(kit: Kit): {
             sway(keep, t, 0.11, 130, band.frequency);
             sway(keep, t, 0.043, 90, band.frequency);
             sway(keep, t, 0.077, 0.09, level.gain);
-            return undefined;
+            // It swells as a breeze passes (#371): louder, and a little higher.
+            return (gust) => {
+              level.gain.setTargetAtTime(0.16 * (1 + 1.6 * gust), ctx.currentTime, 0.2);
+              band.frequency.setTargetAtTime(430 + 260 * gust, ctx.currentTime, 0.2);
+            };
           }),
       },
       // An old diesel, which follows the ship's speed and its boost.

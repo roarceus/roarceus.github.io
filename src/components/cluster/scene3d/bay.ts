@@ -9,12 +9,13 @@ import { buildLand } from './bay-land';
 import { buildSky } from './bay-sky';
 import { buildBuoys } from './buoys';
 
+import type { Air } from './air';
 import type { AnimalScene } from './animals';
 import type { SceneObjects } from './build';
 import type { Sea } from './sea';
 import type * as Signals from './signal';
 import type { Sweep } from './sweep';
-import type { Camera, Group, Object3D, Texture, WebGLRenderer } from 'three';
+import type { Group, Object3D, PerspectiveCamera, Texture, WebGLRenderer } from 'three';
 
 /**
  * The bay around the harbor (stage-8 #339), a lazy chunk that loads once the harbor shows, and fades in. Where things
@@ -31,15 +32,16 @@ interface BayDeps {
   glow: Texture;
   onLand: Sweep['onLand'];
   phone: boolean;
-  camera: Pick<Camera, 'position'>;
+  camera: Pick<PerspectiveCamera, 'position'>;
 }
 
 /** Where things are, for the ship and its camera. */
 export interface BayPlan extends Bay {
   /** What moves in the water, where it is now (#340). */
   movers: () => readonly Circle[];
-  /** Once their own chunk is there. */
+  /** Once their own chunks are there: the animals, and the clouds with the breeze (#371). */
   animals?: Animals;
+  air?: Air['plan'];
 }
 
 export interface BayScene {
@@ -53,11 +55,13 @@ export interface BayScene {
   /**
    * Moves it on by this many seconds, none under reduced motion, with the ship and what the camera looks at where they
    * are now. A ship left far out must not take the sea and the sky from a view of the harbor. True while an animal is
-   * up, or water flies.
+   * up, water flies, or a breeze blows.
    */
   step: (dt: number, ship: ShipAt, look: Vec3) => boolean;
   /** The whale, the seals, the dolphins, and the fishing boat come to live in it. */
   settle: (animals: AnimalScene) => void;
+  /** The clouds and the breeze come to it. */
+  breathe: (air: Air) => void;
   /** The sun, its light, and the stars, which bad weather hides, and the bottle with my message (#341). */
   sky: Group;
   bottle: Object3D;
@@ -89,15 +93,16 @@ export function* buildBay({
   const parts = [...ashore, sky.sky, sky.wide];
   let time = 0;
   let animals: AnimalScene | undefined;
+  let air: Air | undefined;
   const plan: BayPlan = { ...bay, movers: () => animals?.plan.solids() ?? [] };
   const step = (dt: number, ship: ShipAt, look: Vec3) => {
     time += dt;
     sky.follow(look[0], look[2]);
     for (const part of [land, finds, sky]) part.step(time);
     buoys.step(dt, ship, animals?.splash);
-    return (
-      animals?.step(dt, ship, camera.position.distanceTo({ x: look[0], y: look[1], z: look[2] })) ?? false
-    );
+    const blows = air?.step(dt, look) ?? false;
+    const [x, y, z] = look;
+    return (animals?.step(dt, ship, camera.position.distanceTo({ x, y, z })) ?? false) || blows;
   };
   return {
     plan,
@@ -120,8 +125,14 @@ export function* buildBay({
       plan.animals = settlers.plan;
       settlers.show();
     },
+    breathe: (fresh) => {
+      air = fresh;
+      plan.air = fresh.plan;
+      fresh.show();
+    },
     dispose: () => {
       animals?.dispose();
+      air?.dispose();
       for (const part of parts) part.removeFromParent();
       sky.reset();
       kit.dispose();
@@ -131,12 +142,12 @@ export function* buildBay({
 
 interface RaiseDeps {
   layout: SceneLayout;
-  objects: Pick<SceneObjects, 'sea' | 'cluster' | 'glow' | 'onLand' | 'scene'>;
+  objects: Pick<SceneObjects, 'sea' | 'cluster' | 'glow' | 'onLand' | 'scene' | 'markers'>;
   renderer: Pick<WebGLRenderer, 'compileAsync'>;
-  camera: Camera;
+  camera: PerspectiveCamera;
   canvas: Element;
   phone: boolean;
-  /** The animals are there: with motion off, only this draws them. */
+  /** The animals or the clouds are there: with motion off, only this draws them. */
   settled: () => void;
 }
 
@@ -156,18 +167,26 @@ export async function raiseBay(deps: RaiseDeps): Promise<BayScene> {
   const built = part.value;
   await Promise.all(built.parts.map((part) => renderer.compileAsync(part, camera, scene)));
   let live = true;
-  // Without them (offline, or after a deploy) the bay is as still as before.
-  import('./animals')
-    .then(({ raiseAnimals }) => raiseAnimals({ ...deps, bay }))
-    .then((animals) => {
-      if (!live) {
-        animals.dispose();
-        return;
-      }
-      built.settle(animals);
-      deps.settled();
-    })
-    .catch(() => undefined);
+  // Without them (offline, or after a deploy) the bay is as still as before, under an empty sky.
+  const arrive = <T extends { dispose: () => void }>(come: Promise<T>, settle: (part: T) => void) =>
+    come
+      .then((part) => {
+        if (!live) {
+          part.dispose();
+          return;
+        }
+        settle(part);
+        deps.settled();
+      })
+      .catch(() => undefined);
+  void arrive(
+    import('./animals').then(({ raiseAnimals }) => raiseAnimals({ ...deps, bay })),
+    built.settle,
+  );
+  void arrive(
+    import('./air').then(({ raiseAir }) => raiseAir({ ...deps, bay })),
+    built.breathe,
+  );
   return {
     ...built,
     dispose: () => {

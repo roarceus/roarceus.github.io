@@ -46,6 +46,21 @@ describe('harborSounds', () => {
       }, name).not.toThrow();
   });
 
+  it('has a wind that swells with a gust and comes back (#371)', () => {
+    const { context, out, loops } = harbor();
+    const before = context.gains.length;
+    const { set } = loops.wind.start(out);
+    /** Its own level, which was made at this. */
+    const level = context.gains.slice(before).find(({ gain }) => gain.value === 0.16);
+    const swell = (gust: number) => {
+      set?.(gust, 0);
+      return level?.gain.value ?? 0;
+    };
+    const calm = swell(0);
+    expect(swell(1)).toBeGreaterThan(calm);
+    expect(swell(0)).toBe(calm);
+  });
+
   it('fades out what is stopped while it still fades in, without a click', () => {
     const { context, kit, out, loops } = harbor();
     const started = [...Object.values(loops).map(({ start }) => start(out)), startMusic(kit, out)];
