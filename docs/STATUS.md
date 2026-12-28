@@ -69,8 +69,8 @@ only what applies everywhere goes below.
 
 - `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
   the 3D scene's start (`audits/performance.md`, #265, accepted).
-- Tight budgets, so anything more needs a decision first (CI can measure about 14 bytes more than here): 3D scene 192,971 of 193,000 (CI measures 8 more),
-  room 2,448 of 2,462, sound 6,789 of 7,500, clouds and breeze 3,626 of 3,850, bay 9,769 of 9,877, helm 11,838 of 12,000, startup 112,603 of 112,800, island 42,286 of 42,472, suggestions 6,149 of 6,490, animals 11,372
+- Tight budgets, so anything more needs a decision first (CI can measure about 14 bytes more than here): 3D scene 192,970 of 193,000 (CI measures 8 more),
+  room 2,448 of 2,462, sound 6,789 of 7,500, clouds and breeze 3,642 of 3,850, bay 9,766 of 9,877, helm 11,838 of 12,000, startup 112,603 of 112,800, island 42,286 of 42,472, suggestions 6,149 of 6,490, animals 11,372
   of 11,965, booth card 5,943 of 5,959; at home up to about 84,900 triangles of 85,000 and 136 calls of 140 with the whale up and a breeze; from above, 97,635 of 98,000 and 165 of 175. The plunger (#367) needs a raise.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.

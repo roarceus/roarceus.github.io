@@ -1490,6 +1490,7 @@ big heaps with thin bands above them, and the breeze with its curls. Small puffs
 
 - A breeze is laid across the view it starts in. Once the camera went around it, a curl was a ring over the lamp. So its streaks fade for a
   camera that goes around them, and none starts in the turn of the light.
+- The whale's ride home outlasts its storm, so a breeze could start before the connection was back. The signal holds it until then (`air.hold`).
 - The unit test that no breeze starts in a storm, in a container, or from high up looked only at the last moment, and passed
   without the rule. It looks at every step now.
 - `pnpm harbor` and `pnpm og` would draw the clouds into the plain view's picture and the share cards. They weren't run: those stay as they are.
