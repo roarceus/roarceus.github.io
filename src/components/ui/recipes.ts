@@ -77,9 +77,8 @@ export const PLATE_BUTTON = [
   'font-sans whitespace-nowrap transition-colors duration-ui ease-out',
   'before:absolute before:inset-x-(--line,0.8125rem) before:bottom-1.25 before:h-0.5 before:origin-left before:scale-x-0',
   'before:rounded-full before:bg-current before:transition-transform before:duration-ui hover:before:scale-x-100',
-  focusRing,
-  // Inside its edge: the plate cuts off what sticks out.
-  'focus-visible:-outline-offset-2',
+  // Inside its edge: the plate cuts off what sticks out. Not `focusRing`, whose own offset would win (#315).
+  'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-soft',
 ].join(' ');
 
 export const plateButton = (kind: keyof typeof PLATE_KINDS = 'plain') =>

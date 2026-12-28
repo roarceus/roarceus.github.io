@@ -131,6 +131,16 @@
 /* Phones and tablets held upright, where the nodes stand in two columns (ADR 0008). */
 @custom-variant upright (@media (width < 56.25rem) and (orientation: portrait));
 
+/* Phones on their side: too short for the arrival card in one column. Not a desk at 400% zoom, which is as short
+   but has no width for two (#315). */
+@custom-variant short {
+  @variant phone {
+    @media (height <= 480px) and (width >= 30rem) {
+      @slot;
+    }
+  }
+}
+
 @layer base {
   /* A page that fills the window (BaseLayout `fill`): main takes what the header leaves (all of it on desk,
      where the header floats over it), and the parts inside scroll in their own boxes. dvh follows mobile browser bars; vh is the fallback. */

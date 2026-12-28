@@ -76,18 +76,18 @@ function ArrivalCard({ data, picked, leaving, onPick, onClose }: Props) {
       data-group
       aria-label="Arrival card"
       inert={leaving}
-      className={`pointer-events-auto relative z-dock col-start-1 row-start-1 self-end rounded-md bg-(--scene-booth-paper) font-sans text-(--scene-booth-ink) shadow-2xl transition-[translate,rotate,opacity] duration-700 ease-out starting:translate-y-[130%] starting:rotate-3 starting:opacity-0 print:hidden desk:mb-7 desk:ml-6 desk:w-96 desk:justify-self-start phone:mx-3 phone:mb-4 phone:upright:max-w-96 [@media(max-height:480px)]:phone:mr-21 [@media(max-height:480px)]:phone:mb-1 ${leaving ? 'translate-y-[130%] rotate-3 opacity-0' : '-rotate-[1.2deg] phone:-rotate-[0.6deg]'}`}
+      className={`pointer-events-auto relative z-dock col-start-1 row-start-1 self-end rounded-md bg-(--scene-booth-paper) font-sans text-(--scene-booth-ink) shadow-2xl transition-[translate,rotate,opacity] duration-700 ease-out starting:translate-y-[130%] starting:rotate-3 starting:opacity-0 print:hidden desk:mb-7 desk:ml-6 desk:w-96 desk:justify-self-start phone:mx-3 phone:mt-14 phone:mb-4 phone:upright:max-w-96 short:mt-0 short:mr-21 short:mb-1 ${leaving ? 'translate-y-[130%] rotate-3 opacity-0' : '-rotate-[1.2deg] phone:-rotate-[0.6deg]'}`}
     >
       <button
         type="button"
         data-cursor="shut"
         onClick={onClose}
-        className="plate absolute -top-12.5 right-0.5 z-1 min-h-11 min-w-11 items-center justify-center px-3 text-sm font-semibold text-text transition-colors duration-ui hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-soft [@media(max-height:480px)]:phone:top-0 [@media(max-height:480px)]:phone:-right-18"
+        className="plate absolute -top-12.5 right-0.5 z-1 min-h-11 min-w-11 items-center justify-center px-3 text-sm font-semibold text-text transition-colors duration-ui hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-soft short:top-0 short:-right-18"
       >
         Close
       </button>
       <div
-        className={`relative px-4.5 pt-4 pb-4.5 before:pointer-events-none before:absolute before:inset-1.5 before:rounded-sm before:border-[1.5px] before:border-(--scene-booth-ink)/20 phone:px-3.5 phone:pt-3 phone:pb-3.5 [@media(max-height:480px)]:phone:grid [@media(max-height:480px)]:phone:grid-cols-2 [@media(max-height:480px)]:phone:gap-x-4`}
+        className={`relative px-4.5 pt-4 pb-4.5 before:pointer-events-none before:absolute before:inset-1.5 before:rounded-sm before:border-[1.5px] before:border-(--scene-booth-ink)/20 phone:px-3.5 phone:pt-3 phone:pb-3.5 short:grid short:grid-cols-2 short:gap-x-4`}
       >
         <div>
           <p className="flex flex-wrap items-baseline justify-between gap-x-3 border-b-[1.5px] border-(--scene-booth-ink) pb-1.75 font-mono text-[0.6875rem] font-bold tracking-[0.08em]">
@@ -108,7 +108,7 @@ function ArrivalCard({ data, picked, leaving, onPick, onClose }: Props) {
           </dl>
         </div>
         <div>
-          <h3 className="mt-2 mb-1.75 font-mono text-[0.6875rem] font-bold tracking-[0.06em] [@media(max-height:340px)]:phone:sr-only [@media(max-height:480px)]:phone:mt-0">
+          <h3 className="mt-2 mb-1.75 font-mono text-[0.6875rem] font-bold tracking-[0.06em] short:mt-0 [@media(max-height:340px)]:phone:sr-only">
             PURPOSE OF VISIT
           </h3>
           <div className="relative z-1 grid gap-1.5">
