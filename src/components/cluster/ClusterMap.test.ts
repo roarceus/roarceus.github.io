@@ -69,7 +69,7 @@ describe.each(['wide', 'upright'] as const)('ClusterMap (%s)', (arrangement) => 
       if (object === PLUNGER_ROW) {
         expect(link.hasAttribute('aria-label')).toBe(false);
         const start = link.querySelector('[role="img"]')?.getAttribute('aria-label') ?? '';
-        expect(`${start} ${link.querySelector('.warns')?.textContent.trim() ?? ''}`).toBe(object.label);
+        expect(`${start}${link.querySelector('.warns')?.textContent.trim() ?? ''}`).toBe(object.label);
         continue;
       }
       expect(link.getAttribute('aria-label')).toContain(

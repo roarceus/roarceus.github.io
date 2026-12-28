@@ -13,8 +13,8 @@ const {
   at,
   link: { 'aria-label': label, ...link },
 } = Astro.props;
-// Its name goes on with the words that show, so both change together.
-const says = label?.replace(" Don't press", '');
+// Its name goes on with the words that show, so both change together. It ends in a space: Firefox adds none.
+const says = label?.replace("Don't press", '');
 const PLANKS = [-1.8, -0.9, 0, 0.9];
 ---
 
