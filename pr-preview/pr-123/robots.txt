@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://roarceus.github.io/sitemap-index.xml
+Sitemap: https://sohanpatil.dev/sitemap-index.xml
