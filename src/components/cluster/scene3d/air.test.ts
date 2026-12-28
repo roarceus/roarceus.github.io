@@ -175,6 +175,19 @@ describe('the breeze as drawn (#371)', () => {
     expect(seen(45, 20)).toBeLessThan(0.5);
   });
 
+  it('starts none while the connection is lost, though the storm is over, and one after that', () => {
+    const { air } = setup();
+    const blows = () => {
+      let blew = false;
+      for (let time = 0; time < WAITS.most * 2; time += 0.1) blew ||= air.step(0.1, LOOK);
+      return blew;
+    };
+    air.plan.hold(true);
+    expect(blows()).toBe(false);
+    air.plan.hold(false);
+    expect(blows()).toBe(true);
+  });
+
   it('never catches a click', () => {
     const { streaks } = setup();
     const hits: never[] = [];

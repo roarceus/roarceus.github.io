@@ -95,7 +95,11 @@ interface AirDeps {
 
 export interface Air {
   /** The breeze, for the sound and for e2e, and where the clouds are, in radians from the sun. */
-  plan: Breeze & { clouds: () => number[] };
+  plan: Breeze & {
+    clouds: () => number[];
+    /** No breeze starts while it's held: the connection is lost (#341), which outlasts its storm. */
+    hold: (on: boolean) => void;
+  };
   parts: readonly Object3D[];
   show: () => void;
   /** Moves it on, after the flags have moved: by no seconds without motion. True while a breeze blows. */
@@ -283,6 +287,7 @@ void main() {
 
   const breeze = createBreeze();
   let blowing = false;
+  let held = false;
   /** Lays them across the view: whatever the camera looks at, from its left to its right. */
   const lay = ([x, y, z]: Vec3) => {
     const [dx, dz] = [x - camera.position.x, z - camera.position.z];
@@ -303,7 +308,7 @@ void main() {
   };
 
   return {
-    plan: { ...breeze, clouds: () => all.map(({ angle }) => angle) },
+    plan: { ...breeze, clouds: () => all.map(({ angle }) => angle), hold: (on) => (held = on) },
     parts: [clouds, streaks],
     show: () => {
       drift();
@@ -315,7 +320,7 @@ void main() {
       shown = dt === 0 ? 1 : Math.min(1, shown + dt / COMES);
       drift();
       if (dt === 0) breeze.rest();
-      else breeze.step(dt, storm.value === 0 && cluster.visible && clouds.visible && !turning());
+      else breeze.step(dt, !held && storm.value === 0 && cluster.visible && clouds.visible && !turning());
       const share = breeze.share();
       if (share === undefined) {
         if (blowing)

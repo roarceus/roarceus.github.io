@@ -67,7 +67,7 @@ const MESSAGES = {
 
 /** What it needs of the bay, which loads this file and so can't be imported here. */
 interface Around {
-  plan: Bay & { movers: () => readonly Circle[] };
+  plan: Bay & { movers: () => readonly Circle[]; air?: { hold: (on: boolean) => void } };
   sky: Pick<Group, 'children'>;
   life: () => AnimalScene | undefined;
 }
@@ -350,6 +350,7 @@ export function raiseSignal(scene: SignalScene): LostSignal {
       const state = (shown = { ...signal.state() });
       time += dt;
       const { phase, ending } = state;
+      bay.plan.air?.hold(phase !== 'clear');
       if (phase === 'lost' && before.phase !== 'lost') scene.lock(true);
       if (before.phase === 'losing' && phase === 'clear') say(MESSAGES.back);
       if (phase === 'lost' && state.time >= DARK.moved && ending) {
@@ -418,6 +419,7 @@ export function raiseSignal(scene: SignalScene): LostSignal {
       ship.hull.position.y += LIFTED * lifted;
     },
     dispose: () => {
+      bay.plan.air?.hold(false);
       clearTimeout(hush);
       events.abort();
       hide(false);

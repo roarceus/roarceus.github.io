@@ -50,14 +50,14 @@ function setup({ whale = true } = {}) {
   const sun = new Mesh(undefined, new MeshBasicMaterial({ transparent: true, opacity: 0.6 }));
   sun.position.y = 1;
   const glow = new Mesh(undefined, new MeshBasicMaterial({ transparent: true, opacity: 0.5 }));
-  const [carry, splash] = [vi.fn(), vi.fn()];
+  const [carry, splash, hold] = [vi.fn(), vi.fn(), vi.fn()];
   const camera = new PerspectiveCamera();
   const controls = { target: new Vector3() };
   const on = { lock: vi.fn(), wake: vi.fn() };
   const state = { reduced: false, homing: false, warning: CLEAR, said: [] as string[] };
   const signal = raiseSignal({
     bay: {
-      plan: { ...bay, movers: () => [] },
+      plan: { ...bay, movers: () => [], air: { hold } },
       sky: new Group().add(sun, glow),
       life: () => (whale ? ({ carry, splash } as never) : undefined),
     },
@@ -123,6 +123,7 @@ function setup({ whale = true } = {}) {
     expect(bay.room(x, z)).toBeGreaterThan(6);
   };
   return {
+    hold,
     cluster,
     signal,
     run,
@@ -336,5 +337,20 @@ describe('the ride', () => {
       expect(carry.mock.lastCall?.[0]).toMatchObject({ at });
     }
     expect(signal.locked()).toBe(true);
+  });
+
+  it('holds the breeze until the connection is back, and lets go of it at the end (#371)', () => {
+    const { signal, into, run, hold } = setup();
+    into('ride', 'ride');
+    // The storm is over long before the whale is home.
+    run(4);
+    expect(signal.test.state().phase).toBe('ride');
+    expect(hold).toHaveBeenLastCalledWith(true);
+    run(8);
+    expect(signal.test.state().phase).toBe('clear');
+    expect(hold).toHaveBeenLastCalledWith(false);
+    into('losing');
+    signal.dispose();
+    expect(hold).toHaveBeenLastCalledWith(false);
   });
 });
