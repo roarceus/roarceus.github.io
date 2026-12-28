@@ -32,8 +32,8 @@ type Sound = Loop | Shot | 'crane';
 
 /** Where the visitor is, which changes how all of it sounds. */
 export type Place = 'harbor' | 'room' | 'booth';
-/** From 0 to 1: the ship's speed, its boost, the storm, and how far the music has sunk. */
-export type Levels = Record<'speed' | 'boost' | 'storm' | 'hush', number>;
+/** From 0 to 1: the ship's speed, its boost, the storm, how far the music has sunk, and a breeze's gust (#371). */
+export type Levels = Record<'speed' | 'boost' | 'storm' | 'hush' | 'breeze', number>;
 
 export type Cue =
   /** `id` is a crane's lift. */
@@ -52,11 +52,17 @@ export interface Harbor {
   boost: boolean;
   /** What the cranes carry: `in:<slug>`, `out:<slug>`, or `barge:<slug>`. */
   lifts: readonly string[];
-  animals:
+  /** The bay, once it's there, and what comes to it later: the animals, and the breeze (#371), whose gust is from 0 to 1. */
+  bay:
     | {
-        whale: Pick<Animals['whale'], 'up' | 'spine'>;
-        seals: { all: readonly { state: string }[] };
-        dolphins: { all: readonly { seen: boolean }[] };
+        animals?:
+          | {
+              whale: Pick<Animals['whale'], 'up' | 'spine'>;
+              seals: { all: readonly { state: string }[] };
+              dolphins: { all: readonly { seen: boolean }[] };
+            }
+          | undefined;
+        air?: { gust: () => number } | undefined;
       }
     | undefined;
   signal: Readonly<SignalState> | undefined;
@@ -106,13 +112,16 @@ export function liftOf(id = '') {
 
 /** What of the harbor is compared from one look to the next: the harbor's own parts change in place. */
 function look(harbor: Harbor) {
-  const { animals, signal } = harbor;
+  const { bay, signal } = harbor;
+  const animals = bay?.animals;
   return {
     ...harbor,
     lifts: [...harbor.lifts],
     whale: animals?.whale.up() === true && (animals.whale.spine[0]?.x ?? 0) > BREATH,
     seals: animals?.seals.all.some(({ state }) => state === 'turn' || state === 'slide') ?? false,
     dolphins: animals?.dolphins.all.some(({ seen }) => seen) ?? false,
+    // Inside a container there's none to be seen.
+    breeze: harbor.room ? 0 : (bay?.air?.gust() ?? 0),
     phase: signal?.phase ?? 'clear',
     left: signal?.left ?? LEFT,
     time: signal?.time ?? 0,
@@ -132,7 +141,7 @@ export function createEars(): Ears {
   /** Until when each one-time sound plays, and each lift's crane. */
   const until = new Map<Shot, number>();
   const cranes = new Map<string, number>();
-  const levels: Levels = { speed: 0, boost: 0, storm: 0, hush: 0 };
+  const levels: Levels = { speed: 0, boost: 0, storm: 0, hush: 0, breeze: 0 };
   let place: Place = 'harbor';
   let speed = 0;
   let engineFrom = 0;
@@ -245,7 +254,7 @@ export function createEars(): Ears {
       if (seconds > 0)
         speed += (Math.min(1, moved / seconds / SHIP.top) - speed) * Math.min(1, seconds / SHIP.eases);
       const gone = losing ? 1 - is.left / LEFT : 0;
-      const next: Levels = { speed, boost: Number(is.boost), storm: gone, hush: gone };
+      const next: Levels = { speed, boost: Number(is.boost), storm: gone, hush: gone, breeze: is.breeze };
       for (const what of Object.keys(next) as (keyof Levels)[]) {
         const to = next[what];
         // Back at nothing it's nothing, not nearly.

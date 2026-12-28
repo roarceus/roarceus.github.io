@@ -18,6 +18,8 @@ export interface Measured {
   bayBytes: number;
   /** The animals (#340), which the bay loads once it stands, beyond the scene's and the bay's code. */
   animalBytes: number;
+  /** The clouds and the breeze (#371), which the bay loads too, beyond the scene's and the bay's code. */
+  airBytes: number;
   /** The islands' landmarks (#343), which load after the scene shows, beyond the scene's own code. */
   landmarkBytes: number;
   /** My booth on `personal` (#344), which loads after the landmarks, and its cards, which the first visit loads. */
@@ -145,6 +147,11 @@ export function checkBudgets(measured: Measured, budgets: Budgets): string[] {
   else if (measured.animalBytes > budgets.animalBytes)
     problems.push(
       `animals chunk is ${String(measured.animalBytes)} bytes gzipped, over the ${String(budgets.animalBytes)} budget`,
+    );
+  if (measured.airBytes === 0) problems.push('the clouds chunk was not found in the dashboard build');
+  else if (measured.airBytes > budgets.airBytes)
+    problems.push(
+      `clouds chunk is ${String(measured.airBytes)} bytes gzipped, over the ${String(budgets.airBytes)} budget`,
     );
   if (measured.landmarkBytes === 0) problems.push('the landmarks chunk was not found in the dashboard build');
   else if (measured.landmarkBytes > budgets.landmarkBytes)

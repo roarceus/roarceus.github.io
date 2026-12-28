@@ -367,6 +367,14 @@
   --scene-booth-sticky: #f6d58a;
   --scene-booth-sign: #123039;
   --scene-booth-sign-text: #ffd9b8;
+  /* The clouds, from their shaded side to the lit one, far from the sun, and in a storm; and the breeze (#371, scene3d/air.ts). */
+  --scene-cloud-shade: #5a4256;
+  --scene-cloud-pink: #c06a72;
+  --scene-cloud-gold: #ffad78;
+  --scene-cloud-far: #33404f;
+  --scene-cloud-storm: #1b2732;
+  --scene-breeze: #ffe9d2;
+
   /* The bay around the harbor (#339, scene3d/bay-kit.ts). */
   --scene-bay-sand: #a99274;
   --scene-bay-cliff: #74655c;

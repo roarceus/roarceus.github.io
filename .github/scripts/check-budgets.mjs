@@ -73,6 +73,13 @@ const measured = {
       (url) => ![...atStartup, ...scene, ...bay].includes(url),
     ),
   ),
+  // The clouds and the breeze (#371), which the bay loads too.
+  airBytes: sum(
+    dashboard,
+    lazyGraph([...scene, ...bay], /\/air\./, reader(dashboard)).filter(
+      (url) => ![...atStartup, ...scene, ...bay].includes(url),
+    ),
+  ),
   // What each island was, and the lines around the kinds (#343), which load after the scene shows.
   landmarkBytes: sum(
     dashboard,
@@ -132,6 +139,7 @@ const rows = [
   ['Arrival chunk (lazy)', measured.arrivalBytes, budgets.arrivalBytes],
   ['Bay chunk (lazy)', measured.bayBytes, budgets.bayBytes],
   ['Animals chunk (lazy)', measured.animalBytes, budgets.animalBytes],
+  ['Clouds and breeze chunk (lazy)', measured.airBytes, budgets.airBytes],
   ['Landmarks chunk (lazy)', measured.landmarkBytes, budgets.landmarkBytes],
   ['Booth chunk (lazy)', measured.boothBytes, budgets.boothBytes],
   ['Booth card chunk (lazy)', measured.boothCardBytes, budgets.boothCardBytes],

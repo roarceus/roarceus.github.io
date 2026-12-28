@@ -70,6 +70,12 @@ test.describe('the animals in the bay (#340) @dashboard', () => {
       await whaleUp(page);
       await surfaced(page);
       expect(await snout(page)).toBeGreaterThan(2);
+      // With a breeze on top (#371) it's the most the scene ever draws at home.
+      await expect.poll(() => page.evaluate(() => !!window.__scene3d?.bay?.()?.air)).toBe(true);
+      const drawn = () => page.evaluate(() => window.__scene3d?.frames?.().drawn ?? 0);
+      const from = await drawn();
+      await page.evaluate(() => window.__scene3d?.bay?.()?.air?.blow());
+      await expect.poll(drawn).toBeGreaterThan(from + 1);
       const { calls, triangles } = await page.evaluate(
         () => window.__scene3d?.frames?.() ?? { calls: 999, triangles: 0 },
       );

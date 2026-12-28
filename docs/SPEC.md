@@ -237,7 +237,8 @@ Mobile is a first-class target, not an afterthought. Build mobile-first and scal
 **The harbor is the design** ([ADR 0014](adr/0014-the-harbor-is-the-design.md)). Its concept,
 `docs/concepts/harbor-concept.html`, sets the colors, type, sizes, and proportions; the
 [harbor gap audit](plans/harbor-gap-audit.md) lists what differs from the site, and which Stage 8 task closes it.
-Dark only, always dusk: deep sea blue-greens with one warm accent.
+Dark only, always dusk: deep sea blue-greens with one warm accent. The dusk sky has low-poly clouds, lit pink and orange from the
+sun's side, in colors of their own (`--scene-cloud-*`, `--scene-breeze`), so another time of day can change them (#371).
 
 **The UI is the tool, the cluster is the game** ([ADR 0002](adr/0002-design-direction-tool-and-game.md)).
 The chrome (top bar, panel, terminal, plain view, forms, content pages) has no glow and no gradients,
@@ -413,8 +414,13 @@ view in the panel, and a real command.
   water, and climb out again. One to three dolphins swim along soon after a visitor sails, then every 30 to 60 seconds. A fishing boat works the west side. Rings,
   splashes, foam, and mist follow them. The ship never goes through any of them, by hand or on a trip. They're scenery, load
   after the bay, and hold still or stay away with reduced or paused motion. Not on the flat map.
+- **Clouds and a breeze (#371):** a few big clouds with thin bands above them drift slowly around the sky, to the right wherever one looks,
+  and fade before they'd reach the sun. Every 25 to 70 seconds a breeze crosses the view for five seconds: a few faint streaks, two with a
+  curl, and the gold flags wave harder. It never catches a click. With reduced or paused motion the clouds hold still and there's
+  no breeze. They load after the bay. Not on the flat map, in the plain view's picture, or on the share cards.
 - **Losing the connection (#341):** past the last buoys in the bay's opening a warning counts down ten seconds while the sun
-  sets and fog and flickering lights come in. Heading home stops it and brings the sun and the connection back. At zero the whole page goes black behind
+  sets and fog and flickering lights come in. Heading home stops it and brings the sun and the connection back. The clouds go dark
+  with it, and no breeze starts until it's over. At zero the whole page goes black behind
   kubectl's own error (`Unable to connect to the server: net/http: TLS handshake timeout`), and then either the lighthouse's
   beam finds the ship (four times in five) or a whale carries it on its back, into the bay's mouth. Nothing steers the ship until it's back.
   From the black until then only the harbor is on the page: the header, the cards, and the buttons fade in once the ship is back,
@@ -424,7 +430,7 @@ view in the panel, and a real command.
   form. It opens by a click or tap on the bottle from anywhere, by `Read` or E beside it at the helm, and from the
   keyboard's list of objects. Esc closes it. The plain view leaves it out, since it says nothing about my work.
 - **Sound (#350):** off until a visitor turns it on with the speaker beside `Pause motion`, which this browser remembers. Then
-  there's the sea and wind, quiet music, the ship's horn and engine, the cranes, the animals, the storm and both rescues, the bottle, and a note for a
+  there's the sea and the wind, which swells with a breeze, quiet music, the ship's horn and engine, the cranes, the animals, the storm and both rescues, the bottle, and a note for a
   new badge. All of it is made in code, in a chunk that only turning it on loads. Inside a container it's muffled, but a badge stays clear, and at my
   booth the music comes from a radio. Nothing is told by sound alone, `Pause motion` doesn't mute it, and a hidden tab is silent. A visitor
   who left it on hears it after their first click or key, since browsers play nothing before that. Not on the flat map.
@@ -909,6 +915,8 @@ came earlier, in Stage 8 (#350).
 
 ## Changelog
 
+- **2026-12-27** (Stage 8 Task 12e, #371): the dusk sky has clouds, and a breeze crosses the harbor now and then. Added them to
+  sections 5 and 7.
 - **2026-12-25** (Stage 8 Task 12, #314, #355): the plain view has a picture of the harbor, an `About` link, and smooth scrolling;
   the share cards show the harbor, and the mark is orange. Changed sections 3, 4, and 5.
 - **2026-12-25** (Stage 8 Task 10f, #350): visitors can turn on the harbor's sound, which came forward from Stage 11. Changed

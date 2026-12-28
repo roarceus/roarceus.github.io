@@ -9,10 +9,13 @@ import { createEars, liftOf, type Cue, type Harbor } from './sound';
 const LOOK = 50;
 const CLEAR: SignalState = { phase: 'clear', left: SECONDS, homeward: false, time: 0, ending: undefined };
 
-const animals = ({ whale = false, seals = false, dolphins = false } = {}): Harbor['animals'] => ({
-  whale: { up: () => whale, spine: [{ x: whale ? 3 : -9, y: 0, a: 0 }] },
-  seals: { all: [{ state: 'rest' }, { state: seals ? 'slide' : 'rest' }] },
-  dolphins: { all: [{ seen: dolphins }] },
+const bay = ({ whale = false, seals = false, dolphins = false, gust = 0 } = {}): Harbor['bay'] => ({
+  animals: {
+    whale: { up: () => whale, spine: [{ x: whale ? 3 : -9, y: 0, a: 0 }] },
+    seals: { all: [{ state: 'rest' }, { state: seals ? 'slide' : 'rest' }] },
+    dolphins: { all: [{ seen: dolphins }] },
+  },
+  air: { gust: () => gust },
 });
 
 const REST: Harbor = {
@@ -22,7 +25,7 @@ const REST: Harbor = {
   at: [0, 0, 0],
   boost: false,
   lifts: [],
-  animals: animals(),
+  bay: bay(),
   signal: undefined,
   room: false,
   booth: false,
@@ -70,6 +73,27 @@ function setup(first: Partial<Harbor> = {}) {
   return { go, signal, begun, levels, loops, place: () => place };
 }
 
+describe('the wind as a breeze passes (#371)', () => {
+  it('swells with the gust and dies down to nothing after it, with no other sound', () => {
+    const { go, levels, loops } = setup();
+    expect(go({ bay: bay({ gust: 0.6 }) })).toEqual([]);
+    expect(levels.breeze).toBe(0.6);
+    go({ bay: bay({ gust: 1 }) });
+    expect(levels.breeze).toBe(1);
+    go({ bay: bay({ gust: 0 }) });
+    expect(levels.breeze).toBe(0);
+    expect(loops).toContain('wind');
+  });
+
+  it('stays as it is with no breeze to be seen: inside a container, or before the clouds are there', () => {
+    const { go, levels } = setup();
+    go({ bay: undefined });
+    go({ bay: {} });
+    go({ bay: bay({ gust: 1 }), room: true });
+    expect(levels.breeze ?? 0).toBe(0);
+  });
+});
+
 describe('the harbor at rest', () => {
   it('has the sea, the wind, and the music, each started once', () => {
     const { begun, go } = setup();
@@ -83,7 +107,7 @@ describe('the harbor at rest', () => {
       badges: 4,
       note: true,
       lifts: ['in:asktrace'],
-      animals: animals({ whale: true, seals: true, dolphins: true }),
+      bay: bay({ whale: true, seals: true, dolphins: true }),
     });
     expect(begun).toEqual(['play sea', 'play wind', 'play music']);
   });
@@ -207,35 +231,35 @@ describe('a lift', () => {
 describe('the animals', () => {
   it('are heard when they come, once a visit', () => {
     const { go } = setup();
-    expect(go({ animals: animals({ whale: true }) }, 9000)).toEqual(['play whale']);
-    expect(go({ animals: animals({ seals: true }) }, 9000)).toEqual(['play seals']);
-    expect(go({ animals: animals() }, 9000)).toEqual([]);
+    expect(go({ bay: bay({ whale: true }) }, 9000)).toEqual(['play whale']);
+    expect(go({ bay: bay({ seals: true }) }, 9000)).toEqual(['play seals']);
+    expect(go({ bay: bay() }, 9000)).toEqual([]);
   });
 
   it('have dolphins that dive and leap as one visit', () => {
     const { go } = setup();
     const heard = Array.from({ length: 8 }, () => [
-      ...go({ animals: animals({ dolphins: true }) }, 900),
-      ...go({ animals: animals() }, 900),
+      ...go({ bay: bay({ dolphins: true }) }, 900),
+      ...go({ bay: bay() }, 900),
     ]).flat();
     expect(heard).toEqual(['play dolphins']);
     go({}, 20_000);
-    expect(go({ animals: animals({ dolphins: true }) })).toEqual(['play dolphins']);
+    expect(go({ bay: bay({ dolphins: true }) })).toEqual(['play dolphins']);
   });
 
   it('are silent once motion is off, in the middle of a sound too', () => {
     const { go, loops } = setup();
     go({}, 6000);
-    go({ animals: animals({ whale: true, seals: true, dolphins: true }) });
+    go({ bay: bay({ whale: true, seals: true, dolphins: true }) });
     expect([...loops]).toEqual(expect.arrayContaining(['whale', 'seals', 'dolphins']));
     go({ still: true });
     expect([...loops]).toEqual(['sea', 'wind', 'music']);
-    go({ animals: animals() }, 60_000);
-    expect(go({ animals: animals({ whale: true }) }, 1000)).toEqual([]);
+    go({ bay: bay() }, 60_000);
+    expect(go({ bay: bay({ whale: true }) }, 1000)).toEqual([]);
   });
 
   it('may not be there yet', () => {
-    expect(setup({ animals: undefined }).go({}, 1000)).toEqual([]);
+    expect(setup({ bay: {} }).go({}, 1000)).toEqual([]);
   });
 });
 
