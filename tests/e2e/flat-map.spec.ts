@@ -308,9 +308,13 @@ test.describe('the flat harbor without JavaScript @dashboard', () => {
       await page.goto('./');
       const map = page.locator(shown);
       await expect(map).toHaveCount(1);
-      const links = await map
-        .locator('a[data-object]')
-        .evaluateAll((all) => all.map((el) => [el.getAttribute('href'), el.getAttribute('aria-label')]));
+      const links = await map.locator('a[data-object]').evaluateAll((all) =>
+        all.map((el) => {
+          // The plunger's name starts at its raft, and goes on with the words on its bubble (#367).
+          const named = el.querySelector('[role="img"]') ?? el;
+          return [el.getAttribute('href'), named.getAttribute('aria-label')];
+        }),
+      );
       expect(links.length).toBeGreaterThan(28);
       for (const [href, name] of links)
         expect([Boolean(href), Boolean(name)], String(name)).toEqual([true, true]);

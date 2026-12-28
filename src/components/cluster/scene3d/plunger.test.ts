@@ -28,13 +28,13 @@ import { buildPlunger, homeLens, PLUNGER_COLORS, type PlungerPaint } from './plu
 
 /** The plunger on its raft (#367). Where it drifts is in `drift.test.ts`. */
 
-const failing = vi.hoisted(() => ({ set: (_: boolean): void => undefined }));
+const breakable = vi.hoisted(() => ({ set: (_: boolean): void => undefined }));
 vi.mock('@/lib/state/controls', () => {
-  const $failing = atom(false);
-  failing.set = (value) => {
-    $failing.set(value);
+  const $breakable = atom(true);
+  breakable.set = (value) => {
+    $breakable.set(value);
   };
-  return { $failing };
+  return { $breakable };
 });
 
 const css = readFileSync('src/styles/tokens.css', 'utf8');
@@ -64,8 +64,12 @@ const setup = (width = 1280, height = 800, arrangement: Arrangement = 'wide') =>
     clock.step(0);
     clock.step(1000);
   };
+  let frames = 0;
   const plunger = buildPlunger({
     clock,
+    draw: () => {
+      frames += 1;
+    },
     layout,
     objects,
     paint,
@@ -94,7 +98,7 @@ const setup = (width = 1280, height = 800, arrangement: Arrangement = 'wide') =>
     const { x, y } = at.clone().project(camera);
     return { x: ((x + 1) / 2) * width, y: ((1 - y) / 2) * height };
   };
-  return { objects, plunger, camera, bubble, shader, pick, page, box, settle };
+  return { objects, plunger, camera, bubble, shader, pick, page, box, settle, draws: () => frames };
 };
 type Setup = ReturnType<typeof setup>;
 /** The bubble's width in pixels: it keeps its size from afar. */
@@ -146,35 +150,16 @@ describe('the plunger (#367)', () => {
     expect(raft.y).toBeLessThan(taken.top + taken.height);
   });
 
-  it('goes down as it is pressed, and says so', () => {
-    const { plunger, shader, bubble, settle } = setup();
-    const before = bubble.position.y;
-    const down = () => shader.uniforms.down?.value;
-    expect(shader.vertexShader).toContain('transformed.y -= down');
-    expect(down()).toBe(0);
-    const map = bubble.material.map;
-    plunger.press(true);
-    // It says so at once.
-    expect(bubble.material.map).not.toBe(map);
-    settle();
-    expect(down()).toBeGreaterThan(0.8);
-    expect(before - bubble.position.y).toBeCloseTo(down() ?? 0);
-    plunger.press(false);
-    settle();
-    expect(down()).toBe(0);
-    expect(bubble.material.map).toBe(map);
-  });
-
   describe('a click on it', () => {
     beforeEach(() => {
       vi.useFakeTimers();
-      failing.set(false);
+      breakable.set(true);
     });
     afterEach(() => {
       vi.useRealTimers();
-      failing.set(false);
+      breakable.set(true);
     });
-    const push = ({ breaks = true, moved = false } = {}) => {
+    const push = ({ moved = false } = {}) => {
       const now = setup();
       const quiet = now.bubble.material.map;
       const ran: string[] = [];
@@ -182,28 +167,41 @@ describe('the plunger (#367)', () => {
         now.plunger.push(
           (command) => {
             ran.push(command);
-            if (breaks) failing.set(!command.startsWith('delete'));
             return Promise.resolve();
           },
           () => moved,
         );
       };
       click();
-      return { ...now, ran, click, says: () => now.bubble.material.map !== quiet };
+      return { ...now, ran, click, quiet, down: () => Number(now.shader.uniforms.down?.value) };
     };
 
-    it('has its words first, and breaks something only a moment later', async () => {
-      const { ran, says, click } = push();
-      expect(says()).toBe(true);
+    it('goes down and says so, breaks something a moment later, and comes up again', async () => {
+      const { ran, bubble, quiet, click, down, settle, shader, draws } = push();
+      expect(shader.vertexShader).toContain('transformed.y -= down');
+      const told = bubble.material.map;
+      expect(told).not.toBe(quiet);
+      settle();
+      expect(down()).toBeGreaterThan(0.8);
       await vi.advanceTimersByTimeAsync(1100);
       // A second click meanwhile is the same press.
       click();
       expect(ran).toEqual([]);
       await vi.advanceTimersByTimeAsync(200);
       expect(ran).toEqual(['chaos start --watch=true']);
-      await vi.advanceTimersByTimeAsync(5000);
-      expect(ran).toHaveLength(1);
-      expect(says()).toBe(true);
+      // The pod is broken by now, and it still says so.
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(bubble.material.map).toBe(told);
+      const drawn = draws();
+      await vi.advanceTimersByTimeAsync(1000);
+      settle();
+      expect(bubble.material.map).toBe(quiet);
+      expect(down()).toBe(0);
+      expect(draws()).toBe(drawn + 1);
+      // And the next press breaks the next one, though the first still fails.
+      click();
+      await vi.advanceTimersByTimeAsync(1300);
+      expect(ran).toEqual(['chaos start --watch=true', 'chaos start --watch=true']);
     });
 
     it('leaves the camera with a visitor who went on to something else', async () => {
@@ -212,26 +210,24 @@ describe('the plunger (#367)', () => {
       expect(ran).toEqual(['chaos start --watch=false']);
     });
 
-    it('heals at once while a pod fails', () => {
-      failing.set(true);
-      const { ran, plunger } = push();
-      expect(ran).toEqual(['delete po --field-selector=status.phase=Failed']);
-      expect(plunger.row().name).toBe('Break something');
-    });
-
-    it('comes up again when nothing broke, as offline', async () => {
-      const { ran, says, click } = push({ breaks: false });
-      await vi.advanceTimersByTimeAsync(1300);
-      expect(says()).toBe(false);
+    it('says when no pod is left to break, in the terminal too, and comes up again', async () => {
+      const { ran, bubble, quiet, click } = push();
+      const told = bubble.material.map;
+      await vi.advanceTimersByTimeAsync(3500);
+      breakable.set(false);
       click();
-      await vi.advanceTimersByTimeAsync(1300);
+      expect(bubble.material.map).not.toBe(quiet);
+      expect(bubble.material.map).not.toBe(told);
+      expect(ran).toEqual(['chaos start --watch=true', 'chaos start']);
+      await vi.advanceTimersByTimeAsync(3500);
       expect(ran).toHaveLength(2);
+      expect(bubble.material.map).toBe(quiet);
     });
 
     it('does nothing more once the harbor is gone', async () => {
       const { ran, plunger } = push();
       plunger.dispose();
-      await vi.advanceTimersByTimeAsync(3000);
+      await vi.advanceTimersByTimeAsync(5000);
       expect(ran).toEqual([]);
     });
   });

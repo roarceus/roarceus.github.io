@@ -22,7 +22,8 @@ export function chaos(
 ): CommandResult {
   const here = inside !== undefined && breakablePods(snapshot).includes(inside);
   const slug = here ? inside : pickChaosTarget(snapshot, gameRandom);
-  if (slug === undefined) return { kind: 'error', message: 'chaos: every pod is already failing' };
+  const echo = watch !== undefined && { echo: 'kubectl chaos start' };
+  if (slug === undefined) return { kind: 'error', message: 'chaos: every pod is already failing', ...echo };
   recordCrash(slug);
   const pod = snapshot.projects.find((project) => project.slug === slug);
   const fix = `kubectl rollout restart deploy/${pod?.cloneOf ?? slug}`;
@@ -38,6 +39,6 @@ export function chaos(
     lines: watches ? [] : lines,
     game: watch === 'false' ? chaosSteps(slug).slice(1) : chaosSteps(slug, watches ? lines : undefined),
     leave: true,
-    ...(watch !== undefined && { echo: 'kubectl chaos start' }),
+    ...echo,
   };
 }

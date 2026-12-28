@@ -1,8 +1,7 @@
 ---
 // The plunger that breaks something on the 2D map (#367): its raft from above, in one place beside the lighthouse.
-// map-sync puts it down (`data-down`) while a pod fails, where it heals.
+// map-sync puts it down for a moment as it's pressed: `data-down="told"`, or `"none"` with no pod left to break.
 import { TARGET, type Point } from '@/lib/scene/flat';
-import { plungerObject } from '@/lib/scene/plunger-object';
 
 import type { HTMLAttributes } from 'astro/types';
 
@@ -10,12 +9,16 @@ interface Props {
   at: Point;
   link: HTMLAttributes<'a'>;
 }
-const { at, link } = Astro.props;
-const { command, label } = plungerObject(true);
+const {
+  at,
+  link: { 'aria-label': label, ...link },
+} = Astro.props;
+// Its name goes on with the words that show, so both change together.
+const says = label?.replace(" Don't press", '');
 const PLANKS = [-1.8, -0.9, 0, 0.9];
 ---
 
-<a {...link} class="plunger" data-other={`${command}|${label}`}>
+<a {...link} class="plunger">
   <g transform={`translate(${String(at.x)} ${String(at.y)})`}>
     <rect
       class="hit"
@@ -25,12 +28,14 @@ const PLANKS = [-1.8, -0.9, 0, 0.9];
       height={TARGET.small}
       rx="0.4"
     ></rect>
-    <path class="barrels" d="M-2.1,-1.15H2.1M-2.1,1.15H2.1"></path>
-    {PLANKS.map((x) => (
-      <rect class="plank" x={x} y="-1.7" width="0.82" height="3.4" rx="0.12" />
-    ))}
-    <rect class="crate shape" x="-1.15" y="-0.95" width="2.3" height="1.9" rx="0.15"></rect>
-    <path class="handle" d="M-1.35,0H1.35"></path>
+    <g role="img" aria-label={says}>
+      <path class="barrels" d="M-2.1,-1.15H2.1M-2.1,1.15H2.1"></path>
+      {PLANKS.map((x) => (
+        <rect class="plank" x={x} y="-1.7" width="0.82" height="3.4" rx="0.12" />
+      ))}
+      <rect class="crate shape" x="-1.15" y="-0.95" width="2.3" height="1.9" rx="0.15"></rect>
+      <path class="handle" d="M-1.35,0H1.35"></path>
+    </g>
     <g transform="translate(-2.4 0)">
       <g class="say">
         <path d="M4,0L-5,-5V5Z"></path>
@@ -40,6 +45,9 @@ const PLANKS = [-1.8, -0.9, 0, 0.9];
         </text>
         <text class="told" x="-46" dy="4" text-anchor="middle">
           Told you!
+        </text>
+        <text class="none" x="-46" dy="4" text-anchor="middle">
+          Nothing left!
         </text>
       </g>
     </g>
@@ -68,7 +76,7 @@ const PLANKS = [-1.8, -0.9, 0, 0.9];
     stroke-linecap: round;
   }
   /* Down, less of it shows from above. */
-  .plunger[data-down] .handle {
+  .plunger:is([data-down='told'], [data-down='none']) .handle {
     stroke-width: 0.45;
   }
   /* In pixels, so its words can be read at any size of the map. */
@@ -87,8 +95,9 @@ const PLANKS = [-1.8, -0.9, 0, 0.9];
       display: none;
     }
   }
-  .plunger:not([data-down]) .told,
-  .plunger[data-down] .warns {
+  .plunger:not([data-down='told']) .told,
+  .plunger:not([data-down='none']) .none,
+  .plunger:is([data-down='told'], [data-down='none']) .warns {
     display: none;
   }
 </style>

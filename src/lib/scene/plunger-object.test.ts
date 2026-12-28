@@ -1,21 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 
 import { commandChips } from '@/config/chips';
 
-import { plungerObject } from './plunger-object';
+import { PLUNGER_ROW } from './plunger-object';
 
-describe('plungerObject (#367)', () => {
-  it('breaks something, and heals it while a pod fails, as the two buttons do', () => {
-    const button = (group: string) => {
-      const chip = commandChips().find((each) => each.group === group);
-      return { name: chip?.label, command: chip?.command };
-    };
-    expect(plungerObject(false)).toMatchObject(button('break'));
-    expect(plungerObject(true)).toMatchObject(button('heal'));
-  });
-
-  it("is named for what it does, and says what's on its bubble", () => {
-    expect(plungerObject(false).label).toBe("Break something, the plunger that says Don't press");
-    expect(plungerObject(true).label).toBe('Self-heal, the plunger that says Told you!');
-  });
+it('breaks something, as the button does, and is named for that and for its bubble (#367)', () => {
+  const chip = commandChips().find(({ group }) => group === 'break');
+  expect(PLUNGER_ROW).toMatchObject({ name: chip?.label, command: chip?.command });
+  expect(PLUNGER_ROW.label).toBe("Break something, the plunger that says Don't press");
 });

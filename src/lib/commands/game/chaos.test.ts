@@ -166,5 +166,6 @@ describe('chaos', () => {
       kind: 'error',
       message: 'chaos: every pod is already failing',
     });
+    expect(run('kubectl chaos start --watch=true', live).echo).toBe('kubectl chaos start');
   });
 });

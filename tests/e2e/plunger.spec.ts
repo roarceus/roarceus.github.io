@@ -14,8 +14,6 @@ import type { Page } from '@playwright/test';
 const DESK = { width: 1280, height: 800 };
 const PHONE = { width: 390, height: 844 };
 const BREAK = 'chaos start';
-const HEAL = 'delete po --field-selector=status.phase=Failed';
-const CRASHED = { pods: { asktrace: { phase: 'CrashLoopBackOff' as const, size: 1 } } };
 const size = ({ width, height }: { width: number; height: number }) => `${String(width)}x${String(height)}`;
 
 const raft = (page: Page) => page.evaluate(() => window.__scene3d?.plunger?.());
@@ -27,10 +25,10 @@ const failing = (page: Page) =>
       Object.values(window.__game?.state().pods ?? {}).filter(({ phase }) => phase === 'CrashLoopBackOff')
         .length,
   );
-/** Breaks one pod with no command, so the camera stays at home. */
-const crash = async (page: Page) => {
-  await page.evaluate((pods) => window.__game?.set(pods), CRASHED);
-  await expect.poll(() => failing(page)).toBe(1);
+/** Presses it from its row, which it has wherever the camera is. */
+const press = async (page: Page) => {
+  await row(page).focus();
+  await page.keyboard.press('Enter');
 };
 
 async function load(page: Page, viewport: { width: number; height: number }) {
@@ -55,7 +53,7 @@ test.describe('the plunger in the harbor (#367) @dashboard', () => {
   });
 
   for (const viewport of [DESK, PHONE])
-    test(`breaks a pod with a click, and heals it with another, at ${size(viewport)}`, async ({ page }) => {
+    test(`breaks a pod with a click, and another with the next, at ${size(viewport)}`, async ({ page }) => {
       const stage = await load(page, viewport);
       await still(page);
       const taken = (await raft(page))?.covers;
@@ -78,15 +76,14 @@ test.describe('the plunger in the harbor (#367) @dashboard', () => {
       const { x, y } = await spotOf(page, 'plunger', 2);
       await page.mouse.click(x, y);
       await expect.poll(() => failing(page)).toBe(1);
-      await expect(row(page)).toHaveText('Self-heal');
-      await page.reload();
-      await expect.poll(async () => (await raft(page))?.stretch, { timeout: 60_000 }).toBe('left');
-      await crash(page);
-      await still(page);
-      const again = await spotOf(page, 'plunger', 2);
-      await page.mouse.click(again.x, again.y);
-      await expect.poll(() => failing(page)).toBe(0);
+      // It never heals, and is up again after a moment.
       await expect(row(page)).toHaveText('Break something');
+      await expect
+        .poll(async () => {
+          await press(page);
+          return failing(page);
+        })
+        .toBe(2);
     });
 
   for (const viewport of [DESK, PHONE])
@@ -183,14 +180,28 @@ test.describe('the plunger in the harbor (#367) @dashboard', () => {
   test('is pressed from the keyboard, and is named for what it does', async ({ page }) => {
     await load(page, DESK);
     await expect(row(page)).toHaveAccessibleName("Break something, the plunger that says Don't press");
-    await row(page).focus();
-    await page.keyboard.press('Enter');
+    await press(page);
     await expect.poll(() => failing(page)).toBe(1);
-    await expect(row(page)).toHaveAccessibleName('Self-heal, the plunger that says Told you!');
+    await expect(row(page)).toHaveAccessibleName("Break something, the plunger that says Don't press");
     await expectNoSeriousA11yViolations(page);
-    await row(page).focus();
-    await page.keyboard.press('Enter');
-    await expect.poll(() => failing(page)).toBe(0);
+  });
+
+  test('says so when every pod is broken already', async ({ page }) => {
+    const stage = await load(page, DESK);
+    await page.evaluate(() => {
+      const slugs = [...document.querySelectorAll<HTMLElement>('[data-object^="pod:"]')].map(
+        ({ dataset }) => dataset.object?.slice(4) ?? '',
+      );
+      window.__game?.set({
+        pods: Object.fromEntries(slugs.map((slug) => [slug, { phase: 'CrashLoopBackOff', size: 1 }])),
+      });
+    });
+    const all = await failing(page);
+    expect(all).toBeGreaterThan(1);
+    await press(page);
+    await expect(page.locator('main')).toContainText('chaos: every pod is already failing');
+    expect(await failing(page)).toBe(all);
+    await expect(stage).toBeVisible();
   });
 
   test('drifts with motion on, and not with it paused or reduced', async ({ page }) => {
@@ -257,24 +268,25 @@ test.describe('the plunger on the flat map (#367) @dashboard', () => {
   });
 
   for (const viewport of [{ width: 320, height: 568 }, PHONE, { width: 844, height: 390 }, DESK])
-    test(`breaks a pod and heals it at ${size(viewport)}`, async ({ page }) => {
+    test(`breaks a pod, and comes up again, at ${size(viewport)}`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await page.goto('./');
       await expectHydrated(page);
       const plunger = page.locator('[data-cluster-map]:visible [data-object="plunger"]');
       await expect(plunger).toHaveAttribute('data-run', BREAK);
       await expect(plunger.getByText("Don't press")).toBeVisible();
+      await expect(plunger).toHaveAccessibleName("Break something, the plunger that says Don't press");
       const bubble = await plunger.locator('.say').boundingBox();
       expect(bubble?.x).toBeGreaterThanOrEqual(0);
       await plunger.click();
       await expect.poll(() => failing(page)).toBe(1);
-      await expect(plunger).toHaveAttribute('data-run', HEAL);
-      await expect(plunger).toHaveAccessibleName('Self-heal, the plunger that says Told you!');
       await expect(plunger.getByText('Told you!')).toBeVisible();
+      await expect(plunger).toHaveAccessibleName('Break something, the plunger that says Told you!');
       await expectNoSeriousA11yViolations(page);
+      await expect(plunger.getByText("Don't press")).toBeVisible();
       // A phone's details window may lie over it by now.
       await plunger.press('Enter');
-      await expect.poll(() => failing(page)).toBe(0);
+      await expect.poll(() => failing(page)).toBe(2);
       await expect(plunger).toHaveAttribute('data-run', BREAK);
       await expectNoHorizontalOverflow(page);
       await finishLoading(page);

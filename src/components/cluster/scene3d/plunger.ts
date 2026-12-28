@@ -5,6 +5,7 @@ import {
   SpriteMaterial,
   Vector3,
   type Object3D,
+  type Texture,
   PerspectiveCamera,
   type WebGLRenderer,
 } from 'three';
@@ -15,10 +16,8 @@ import type { ShipAt } from '@/lib/scene/hull';
 import { freeArea, type Box, type Insets } from '@/lib/scene/insets';
 import type { Arrangement, SceneLayout, Vec3 } from '@/lib/scene/layout';
 import type { Clock } from '@/lib/scene/motion';
-import type { SceneObject } from '@/lib/scene/objects';
-import { PLUNGER, plungerObject } from '@/lib/scene/plunger-object';
-import { $failing } from '@/lib/state/controls';
-import { sequenceDone } from '@/lib/state/game';
+import { PLUNGER, PLUNGER_ROW } from '@/lib/scene/plunger-object';
+import { $breakable } from '@/lib/state/controls';
 
 import { box, createKit, pole, readPaint } from './bay-kit';
 import { setLens, shiftView } from './camera';
@@ -31,7 +30,7 @@ import type { View } from './motion';
 /**
  * The plunger that breaks something (stage-8 #367): a box with a red handle on a small raft, which says "Don't press".
  * It drifts around the lighthouse (`lib/scene/drift.ts`), a lazy chunk that loads after the booth; without it the
- * button does the same. The scene says when something fails, and runs the command.
+ * button does the same. It only ever breaks: a press later it's up again, for the next one. The scene runs the command.
  */
 
 export const PLUNGER_COLORS = [
@@ -49,9 +48,11 @@ export type PlungerPaint = Record<(typeof PLUNGER_COLORS)[number], string>;
 
 /** Next to the ship it's small. */
 const SCALE = 0.8;
-/** Its handle goes down, or up, in this long, and its words get this long before the camera leaves, in ms. */
+/** Its handle goes down, or up, in this long, in ms. */
 const PRESS_MS = 260;
+/** Its words get this long before the camera leaves, and it stays down this long after, while the pod breaks. */
 const TOLD_MS = 1200;
+const STAYS_MS = 2200;
 /** How far the handle goes down, over what height all is handle, and how high the bubble is over the raft. */
 const DOWN = 1.05;
 const HANDLE = 1.8;
@@ -68,17 +69,14 @@ export interface Plunger extends Pick<Drift, 'at' | 'solids' | 'stretch'> {
   show: () => void;
   /** How much of it shows, from 0 to 1. */
   fade: (share: number) => void;
-  /** The handle goes down, and it says so, while a pod fails; up again once none does. */
-  press: (failing: boolean) => void;
   /**
-   * A click on it, or Enter on its row. It heals at once; before it breaks something, the camera waits for its words. `moved`
-   * says whether the visitor went on to something else by then, and keeps the camera. Another click meanwhile does nothing.
+   * A click on it, or Enter on its row: it goes down, says so, and comes up again by itself. The camera waits for its
+   * words; `moved` says whether the visitor went on to something else by then, and keeps it. With no pod left to break it
+   * says that. Another click while it's down does nothing.
    */
   push: (run: (command: string) => Promise<void>, moved: () => boolean) => void;
   /** Drifts and rocks on by this many seconds, none under reduced motion; true when the names should make room again. */
   step: (dt: number, ship: ShipAt) => boolean;
-  /** Its row in the scene's keyboard list, whose command a click runs too. */
-  row: () => SceneObject;
   /** What the keyboard list or the pointer is on: it waits there. */
   focus: (key: string | undefined) => void;
   /** What it and its bubble cover in the picture, in pixels; nothing while the bubble is hidden. */
@@ -97,6 +95,8 @@ interface PlungerDeps {
   home: () => View;
   insets: () => Insets;
   clock: Pick<Clock, 'add'>;
+  /** Asks for a frame: with motion off none comes by itself. */
+  draw: () => void;
   random?: () => number;
 }
 
@@ -121,6 +121,7 @@ export function buildPlunger({
   home,
   insets,
   clock,
+  draw,
   random,
 }: PlungerDeps & { paint: PlungerPaint }): Plunger {
   const kit = createKit({ paint, glow: objects.glow, onLand: objects.onLand });
@@ -192,7 +193,7 @@ export function buildPlunger({
     solid,
   );
   const say = (text: string) => kit.own(speech(text, 420, paint));
-  const [warning, told] = [say("Don't press"), say('Told you!')];
+  const [warning, told, none] = [say("Don't press"), say('Told you!'), say('Nothing left!')];
   const bubble = new Sprite(
     kit.fades(
       new SpriteMaterial({
@@ -279,20 +280,20 @@ export function buildPlunger({
     down.value = DOWN * share;
     bubble.position.y = OVER - DOWN * share;
   };
-  let pressed = false;
-  const press = (failing: boolean) => {
-    if (failing === pressed) return;
-    pressed = failing;
-    bubble.material.map = failing ? told : warning;
+  const press = (words: Texture) => {
+    bubble.material.map = words;
+    const goesUp = words === warning;
     clock.add({
       duration: PRESS_MS,
       apply: (share) => {
-        handle(failing ? share : 1 - share);
+        handle(goesUp ? 1 - share : share);
       },
     });
+    draw();
   };
-  const row = () => plungerObject($failing.get());
-  let telling: ReturnType<typeof setTimeout> | undefined;
+  let isDown = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let gone = false;
   handle(0);
   grow();
   pose();
@@ -308,23 +309,22 @@ export function buildPlunger({
     fade: (share) => {
       kit.shown.value = share;
     },
-    press,
     push: (run, moved) => {
-      if (telling !== undefined) return;
-      const { command } = row();
-      if ($failing.get()) {
-        void run(command);
-        return;
-      }
-      press(true);
-      telling = setTimeout(() => {
-        void run(`${command} --watch=${String(!moved())}`)
-          .then(sequenceDone)
-          .then(() => {
-            telling = undefined;
-            // Offline nothing broke.
-            press($failing.get());
-          });
+      if (isDown) return;
+      isDown = true;
+      const { command } = PLUNGER_ROW;
+      const breaks = $breakable.get();
+      press(breaks ? told : none);
+      // The terminal says it too, for who can't see the bubble.
+      if (!breaks) void run(command);
+      timer = setTimeout(() => {
+        void (breaks ? run(`${command} --watch=${String(!moved())}`) : Promise.resolve()).then(() => {
+          if (gone) return;
+          timer = setTimeout(() => {
+            isDown = false;
+            press(warning);
+          }, STAYS_MS);
+        });
       }, TOLD_MS);
     },
     step: (dt, ship) => {
@@ -345,14 +345,14 @@ export function buildPlunger({
       if (moved) placed = now;
       return moved === true;
     },
-    row,
     focus: (key) => {
       focused = key === PLUNGER;
       grow();
     },
     covers,
     dispose: () => {
-      clearTimeout(telling);
+      gone = true;
+      clearTimeout(timer);
       group.removeFromParent();
       kit.dispose();
     },

@@ -32,14 +32,13 @@ import {
   schedulerSpin,
   type Route,
 } from '@/lib/scene/packets';
-import { PLUNGER } from '@/lib/scene/plunger-object';
+import { PLUNGER, PLUNGER_ROW } from '@/lib/scene/plunger-object';
 import { ROOM_VIEW } from '@/lib/scene/room';
 import { nodeOf, portOf } from '@/lib/scene/sail';
 import type { Harbor } from '@/lib/scene/sound';
 import { $arrival, arrivalEvent, endArrival } from '@/lib/state/arrival';
 import { $booth, leaveBooth, visitBooth } from '@/lib/state/booth';
 import { BOTTLE, bottleNote } from '@/lib/state/bottle';
-import { $failing } from '@/lib/state/controls';
 import { $game, $gameRoute, $liveSnapshot } from '@/lib/state/game';
 import { onOther } from '@/lib/state/intro';
 import { $motionPaused, $reducedMotion } from '@/lib/state/motion';
@@ -662,6 +661,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             home,
             insets: () => insets,
             clock,
+            draw: () => {
+              loop.invalidate();
+            },
           });
           if (!live) {
             raised.dispose();
@@ -670,7 +672,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           plunger = raised;
           around.plan.raft = raised.solids;
           objects.ship.mind(raised.solids);
-          raised.press($failing.get());
           raised.show();
           clock.add({ duration: BAY_MS, apply: raised.fade });
           clusterKeys = new Map([...clusterKeys, [raised.part, PLUNGER]]);
@@ -683,12 +684,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           // Offline, or after a deploy: the button still does it.
         }
       };
-      /** The handle goes down with the first pod that fails, and up again once all are healed. */
-      const stopFailing = $failing.listen((failing) => {
-        plunger?.press(failing);
-        if (!room) setObjects(rows());
-        loop.invalidate();
-      });
       /** The visitor took the camera since the plunger was pressed. */
       let took = false;
       const pushPlunger = () => {
@@ -698,11 +693,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           (command) => runCommand(command, 'link'),
           () => took || $lastRun.get() !== last,
         );
-        loop.invalidate();
       };
       const rows = () => [
         ...sceneObjects(shown),
-        ...(plunger ? [plunger.row()] : []),
+        ...(plunger ? [PLUNGER_ROW] : []),
         ...(booth ? [booth.row] : []),
         ...(bay ? [BOTTLE_ROW] : []),
       ];
@@ -1923,7 +1917,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         stopIntro();
         turn?.dispose();
         stopBooth();
-        stopFailing();
         stopLists();
         stopHome();
         stopReduced();

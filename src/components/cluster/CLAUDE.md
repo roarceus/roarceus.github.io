@@ -115,8 +115,12 @@
   whoever must keep off it `plan`, not the bay itself. Names move off it through `covers()`, only once it `drifted` far enough, and not while something is selected: its names come first then. It patches its
   material's shader, so it has a `customProgramCacheKey`: three.js's own key is the text of `onBeforeCompile`, the same for all of `fades`,
   and it would get another part's program. The booth's light (`near`) never shows for that reason, and has to stay so: I prefer the
-  booth without it. A press goes through `push`, never `runCommand`: it waits for the words and runs `chaos start --watch`, whose steps
+  booth without it. It only ever breaks, and comes up by itself, whatever fails. A press goes through `push`, never `runCommand`: it waits for the words and runs `chaos start --watch`, whose steps
   break the pod once the camera is there (`LOOK_MS`, longer than `GLIDE_MS`) and print only then. `plunger-object.ts` spells its commands out, since importing the chips there puts them on the plain page.
+- **The flat plunger's name** comes from its content: the raft's `img` label, then the words on the bubble that show. Don't give the link an
+  `aria-label`: it wouldn't match while the bubble says something else.
+- **A new sound:** measure it through the whole chain of `sound.ts` with the sea, wind, and music on, above 250 Hz: small speakers play
+  little under that. The first boom matched its sample and still couldn't be heard.
 - **A pod that breaks (#367):** `smoke.show` in `containers.ts` starts it for a container that's new there, so the adapter calls it before it paints
   the pod red. A step of 0 (motion off) ends it, and what already failed as the scene is drawn never plays it.
 - **Losing the connection (#341):** `lib/scene/signal.ts` has the rules, `lib/scene/opening.ts` the water past the buoys, and `scene3d/signal.ts`

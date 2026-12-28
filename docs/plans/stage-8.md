@@ -1529,6 +1529,10 @@ Draw calls stay at 140.
       was red in one frame. Films of a mock, then: 1.2 seconds for the words, the camera goes, and the pod breaks in front of
       you (shakes, flashes, reddens, smoke grows) with a far-off boom, picked by ear from four. The other film had the boom
       first and the camera going to look: turned down, since most visitors have the sound off.
+- [x] **Step 7: it only breaks**, after I tried that too: while a pod failed, a press healed it, which made no sense for a plunger. It
+      comes up again by itself, the next press breaks another pod, and with none left it says `Nothing left!`.
+      The boom couldn't be heard: it was nearly all under 100 Hz, which laptops and phones don't play, and above 250 Hz no louder
+      than the sea and the music. It has more of what they do play now, and is about 12 dB over both.
 
 Found on the way: the booth's own light (`near` in `booth.ts`) never shows, because three.js reuses another material's
 program. We keep the booth as it looks today: with the light my face is too fair. Don't "fix" it.

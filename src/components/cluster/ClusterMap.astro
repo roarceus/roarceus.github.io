@@ -15,7 +15,7 @@ import { waitingText } from '@/lib/scene/clones';
 import { FLAT_POD, flatHarbor, TARGET, type Point } from '@/lib/scene/flat';
 import { sceneLayout, type Arrangement, type Vec3 } from '@/lib/scene/layout';
 import { sceneObjects } from '@/lib/scene/objects';
-import { PLUNGER, plungerObject } from '@/lib/scene/plunger-object';
+import { PLUNGER, PLUNGER_ROW } from '@/lib/scene/plunger-object';
 import { ROOM, ROOM_VIEW, roomParts } from '@/lib/scene/room';
 import { url } from '@/lib/utils/url';
 
@@ -32,9 +32,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 const viewBox = flat.view.map(String).join(' ');
 
 const projects = new Map(snapshot.projects.map((project) => [project.slug, project]));
-const objects = new Map(
-  [...sceneObjects(layout), plungerObject(false)].map((object) => [object.key, object]),
-);
+const objects = new Map([...sceneObjects(layout), PLUNGER_ROW].map((object) => [object.key, object]));
 /**
  * A link's attributes from the shared object list, so the 3D scene runs and reads the same. Its name holds the words
  * it shows (WCAG 2.5.3): a hint (a pod's tech, a live node's Ready) follows the object's name, as it does on screen.

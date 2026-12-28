@@ -386,8 +386,9 @@ view in the panel, and a real command.
 - **The plunger (#367):** a small raft with a box, a red handle, and the bubble `Don't press`. A click, a tap, or the object list runs
   `chaos start`, as the `Break something` button does. Its words come first: the camera stays for 1.2 seconds, then
   goes to a pod that's still well, which breaks about half a second after it gets there, as the terminal says so. Whoever moves on or
-  drags meanwhile keeps the camera, and the pod breaks where it is. While a pod fails the handle stays down, the bubble says `Told you!`, and a
-  click runs `Self-heal`. It drifts very slowly, turns only in curves, rocks with the water, and never follows the visitor. It starts
+  drags meanwhile keeps the camera, and the pod breaks where it is. The bubble says `Told you!` meanwhile, and about three and a half
+  seconds after the press the handle is up again. It only ever breaks: the next press breaks another pod, and with none left the
+  bubble says `Nothing left!` and the terminal that every pod is failing already. Healing is `Self-heal`'s. It drifts very slowly, turns only in curves, rocks with the water, and never follows the visitor. It starts
   left of the lighthouse, passes behind it once a round, and comes to the water between `capgemini` and `personal` only for those who
   stay; on an upright screen it goes from the left to the front. It never drifts in front of the control plane before that, and its bubble fades out behind the
   tower. The ship's trips go around it, and by hand the ship slides along it. It waits while it's pointed at or focused, and holds
