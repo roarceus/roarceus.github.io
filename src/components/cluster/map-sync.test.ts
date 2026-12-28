@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
 import type { InteriorView } from '@/lib/commands/types';
 import { emptyGame, type GameState } from '@/lib/game/overlay';
+import { plungerObject } from '@/lib/scene/plunger-object';
 import { $game } from '@/lib/state/game';
 import { $panel } from '@/lib/state/panel';
 import { $insidePod, $sceneFilter } from '@/lib/state/scene';
@@ -491,6 +492,30 @@ describe('startMapSync game state (#238)', () => {
     expect(box?.dataset.phase).toBe('crashloopbackoff');
     $game.set(emptyGame());
     expect(box?.dataset.phase).toBe('completed');
+    stop();
+  });
+
+  it('puts the plunger down while a pod fails, where it heals, and up again after (#367)', () => {
+    const root = map();
+    const link = document.createElement('a');
+    const { command, label } = plungerObject(false);
+    const heal = plungerObject(true);
+    link.dataset.object = 'plunger';
+    link.dataset.run = command;
+    link.setAttribute('aria-label', label);
+    link.dataset.other = `${heal.command}|${heal.label}`;
+    root.append(link);
+    const stop = startMapSync(root);
+    const now = () => [link.hasAttribute('data-down'), link.dataset.run, link.getAttribute('aria-label')];
+    expect(now()).toEqual([false, 'chaos start', expect.stringMatching(/^Break something, .*Don't press$/)]);
+    $game.set(game({ pods: { asktrace: { phase: 'CrashLoopBackOff', size: 1 } } }));
+    expect(now()).toEqual([
+      true,
+      'delete po --field-selector=status.phase=Failed',
+      expect.stringMatching(/^Self-heal, .*Told you!$/),
+    ]);
+    $game.set(emptyGame());
+    expect(now()).toEqual([false, command, label]);
     stop();
   });
 

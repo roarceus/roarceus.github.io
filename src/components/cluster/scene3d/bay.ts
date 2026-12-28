@@ -39,6 +39,8 @@ interface BayDeps {
 export interface BayPlan extends Bay {
   /** What moves in the water, where it is now (#340). */
   movers: () => readonly Circle[];
+  /** The plunger's raft among them, once it's there (#367). */
+  raft?: () => readonly Circle[];
   /** Once their own chunks are there: the animals, and the clouds with the breeze (#371). */
   animals?: Animals;
   air?: Air['plan'];
@@ -94,7 +96,10 @@ export function* buildBay({
   let time = 0;
   let animals: AnimalScene | undefined;
   let air: Air | undefined;
-  const plan: BayPlan = { ...bay, movers: () => animals?.plan.solids() ?? [] };
+  const plan: BayPlan = {
+    ...bay,
+    movers: () => [...(animals?.plan.solids() ?? []), ...(plan.raft?.() ?? [])],
+  };
   const step = (dt: number, ship: ShipAt, look: Vec3) => {
     time += dt;
     sky.follow(look[0], look[2]);

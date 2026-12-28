@@ -241,7 +241,8 @@ export function createDrift(
 
   let at = { x: midX, z: midZ };
   learn();
-  at = any();
+  const start = any();
+  at = { x: start.x, z: start.z };
   let goal = at;
   let last: Stretch['name'] = here().name;
   let ship: ShipAt = { at: layout.ship, heading: 0 };

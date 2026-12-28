@@ -255,6 +255,16 @@ describe('flatHarbor', () => {
     expect(met).toEqual([]);
   });
 
+  it.each(BOTH)('floats the plunger beside the lighthouse, off everything there (%s)', (arrangement) => {
+    const { plunger, lighthouse, islands, flags, ship } = harbor(arrangement);
+    const off = ({ x, y }: { x: number; y: number }) => Math.hypot(x - plunger.x, y - plunger.y);
+    expect(plunger.x).toBeLessThan(lighthouse.x);
+    expect(off(lighthouse)).toBeGreaterThan(9 + TARGET.small / 2 - 0.5);
+    for (const { at } of islands) expect(off(at)).toBeGreaterThan(12.6 + TARGET.small / 2);
+    for (const { at } of flags) expect(off(at)).toBeGreaterThan(TARGET.small);
+    expect(off(ship)).toBeGreaterThan(8);
+  });
+
   it('says so when there is no room for one more flag', () => {
     const certifications = Array.from({ length: 60 }, (_, i) => ({ id: `c${String(i)}`, status: 'issued' }));
     expect(() => harbor('wide', undefined, { certifications })).toThrow(/no room/);

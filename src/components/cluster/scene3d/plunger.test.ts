@@ -7,13 +7,14 @@ import { describe, expect, it } from 'vitest';
 import { seeded } from '@/lib/scene/bay';
 import type { ShipAt } from '@/lib/scene/hull';
 import type { Arrangement } from '@/lib/scene/layout';
+import { PLUNGER } from '@/lib/scene/plunger-object';
 import { LAYOUTS } from '@/lib/scene/test-harbor';
 
 import { buildScene } from './build';
-import { homeLens } from './camera';
+import { homeView } from './camera';
 import { TOKENS, type Palette } from './palette';
 import { createPicker, pickable, targetBox } from './pick';
-import { buildPlunger, PLUNGER, PLUNGER_COLORS, type PlungerPaint } from './plunger';
+import { buildPlunger, homeLens, PLUNGER_COLORS, type PlungerPaint } from './plunger';
 
 /** The plunger on its raft (#367). Where it drifts is in `drift.test.ts`. */
 
@@ -35,8 +36,9 @@ const SIZES: [number, number, Arrangement][] = [
 const setup = (width = 1280, height = 800, arrangement: Arrangement = 'wide') => {
   const objects = buildScene(layout, 'high', palette);
   const box = { width, height };
-  const home = () => homeLens(middle, newest, box, { top: 0, left: 0, right: 0, bottom: 0 }, arrangement);
-  const camera = home();
+  const insets = { top: 0, left: 0, right: 0, bottom: 0 };
+  const home = () => homeView(middle, newest, box, insets, arrangement);
+  const camera = homeLens(home(), box, insets, arrangement);
   const plunger = buildPlunger({
     layout,
     objects,
@@ -45,6 +47,7 @@ const setup = (width = 1280, height = 800, arrangement: Arrangement = 'wide') =>
     arrangement,
     size: () => box,
     home,
+    insets: () => insets,
     random: seeded(7),
   });
   plunger.show();
@@ -118,9 +121,11 @@ describe('the plunger (#367)', () => {
     expect(up - handle.position.y).toBeGreaterThan(0.8);
     expect(before - bubble.position.y).toBeCloseTo(up - handle.position.y);
     expect(bubble.material.map).not.toBe(map);
+    expect(plunger.row().name).toBe('Self-heal');
     plunger.press(0, false);
     expect(handle.position.y).toBe(up);
     expect(bubble.material.map).toBe(map);
+    expect(plunger.row().name).toBe('Break something');
   });
 
   it('floats and rocks, and is still with motion off', () => {
@@ -146,13 +151,13 @@ describe('the plunger (#367)', () => {
     const now = setup();
     const { plunger } = now;
     const { x: before } = now.bubble.scale;
-    plunger.focus(true);
+    plunger.focus(PLUNGER);
     expect(now.bubble.scale.x).toBeCloseTo(before * 1.25);
     steps(now, 3);
     const was = plunger.at();
     steps(now, 20);
     expect(Math.hypot(plunger.at().x - was.x, plunger.at().z - was.z)).toBeLessThan(0.05);
-    plunger.focus(false);
+    plunger.focus('ship');
     steps(now, 20);
     expect(Math.hypot(plunger.at().x - was.x, plunger.at().z - was.z)).toBeGreaterThan(1);
   });

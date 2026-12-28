@@ -8,6 +8,7 @@ import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { flatHarbor } from '@/lib/scene/flat';
 import { sceneLayout } from '@/lib/scene/layout';
 import { sceneObjects } from '@/lib/scene/objects';
+import { plungerObject } from '@/lib/scene/plunger-object';
 import { url } from '@/lib/utils/url';
 
 import ClusterMap from './ClusterMap.astro';
@@ -57,15 +58,18 @@ async function draw(arrangement: 'wide' | 'upright', data = snapshot) {
 describe.each(['wide', 'upright'] as const)('ClusterMap (%s)', (arrangement) => {
   it('makes every node, pod, part, and flag a real link with its command and name', async () => {
     const { all } = await draw(arrangement);
+    expect(all('[data-other]').map((link) => link.dataset.other)).toEqual([
+      `${plungerObject(true).command}|${plungerObject(true).label}`,
+    ]);
     const links = all('a[data-object]');
-    const objects = sceneObjects(sceneLayout(snapshot));
+    const objects = [...sceneObjects(sceneLayout(snapshot)), plungerObject(false)];
     expect(links.map((link) => link.dataset.object).sort()).toEqual(objects.map(({ key }) => key).sort());
     for (const link of links) {
       const object = objects.find(({ key }) => key === link.dataset.object);
       expect(link.getAttribute('href'), object?.key).toBe(plainHref(object?.command ?? '', url('')));
       expect(link.dataset.run).toBe(object?.command);
       expect(link.getAttribute('aria-label')).toContain(
-        object?.key.split(':')[1]?.replace(/-control-plane$/, ''),
+        object?.key.split(':')[1]?.replace(/-control-plane$/, '') ?? object?.name,
       );
     }
   });

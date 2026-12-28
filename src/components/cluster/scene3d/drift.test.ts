@@ -9,7 +9,8 @@ import type { Arrangement, Vec3 } from '@/lib/scene/layout';
 import { createSailor } from '@/lib/scene/sail';
 import { boxes, LAYOUTS, off, offOutline, pairs, ports } from '@/lib/scene/test-harbor';
 
-import { homeLens } from './camera';
+import { homeView } from './camera';
+import { homeLens } from './plunger';
 
 /** The plunger's raft (#367), with the home view as the scene has it. */
 
@@ -29,13 +30,11 @@ const SIZES: [string, number, number, Arrangement][] = [
 const point = new Vector3();
 const launch = (size: (typeof SIZES)[number], seed: number) => {
   const [, width, height, arrangement] = size;
-  const lens = homeLens(
-    middle,
-    newest,
+  const [box, insets] = [
     { width, height },
     { top: 0, left: 0, right: 0, bottom: 0 },
-    arrangement,
-  );
+  ];
+  const lens = homeLens(homeView(middle, newest, box, insets, arrangement), box, insets, arrangement);
   const seen = (x: number, z: number) => {
     point.set(x, 1, z).project(lens);
     return [point.x, point.y] as const;

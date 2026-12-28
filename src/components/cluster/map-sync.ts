@@ -8,6 +8,7 @@ import {
   type ClonePlace,
   type ClonePlaces,
 } from '@/lib/scene/clones';
+import { $failing } from '@/lib/state/controls';
 import { $game, $liveSnapshot } from '@/lib/state/game';
 import { $panel, pickedPart } from '@/lib/state/panel';
 import { $insidePod, $sceneFilter } from '@/lib/state/scene';
@@ -243,6 +244,18 @@ const labelSizer = (root: Element) => () => {
   root.toggleAttribute('data-tight', scale < (root.hasAttribute('data-inside') ? 30 : 4.6));
 };
 
+/** The plunger (#367) goes down while a pod fails, and heals then. */
+function press(root: Element, failing: boolean): void {
+  const link = root.querySelector<HTMLElement>('[data-other]');
+  if (!link || link.hasAttribute('data-down') === failing) return;
+  // Its other command and name, which it keeps in turn (FlatPlunger.astro).
+  const [run = '', label = ''] = link.dataset.other?.split('|') ?? [];
+  link.dataset.other = `${link.dataset.run ?? ''}|${link.getAttribute('aria-label') ?? ''}`;
+  link.dataset.run = run;
+  link.setAttribute('aria-label', label);
+  link.toggleAttribute('data-down', failing);
+}
+
 export function startMapSync(root: Element): () => void {
   const selected = () => {
     const selection = $selection.get();
@@ -261,6 +274,9 @@ export function startMapSync(root: Element): () => void {
       select(root, selected());
       filter(root, $sceneFilter.get()?.skill);
     }
+  });
+  const stopPlunger = $failing.subscribe((failing) => {
+    press(root, failing);
   });
   const size = labelSizer(root);
   let last: string | undefined;
@@ -281,6 +297,7 @@ export function startMapSync(root: Element): () => void {
     stopSelection();
     stopFilter();
     stopGame();
+    stopPlunger();
     stopRoom();
     stopPicked();
     observer?.disconnect();

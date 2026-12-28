@@ -81,7 +81,7 @@ test.describe('the animals in the bay (#340) @dashboard', () => {
       );
       expect(calls).toBeLessThanOrEqual(140);
       expect(triangles).toBeGreaterThan(0);
-      expect(triangles).toBeLessThanOrEqual(85_000);
+      expect(triangles).toBeLessThanOrEqual(85_700);
       await button(page, 'Pause motion').press('Enter');
       await expect.poll(() => snout(page)).toBe(-99);
     });

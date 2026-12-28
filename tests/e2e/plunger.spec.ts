@@ -1,0 +1,191 @@
+import {
+  expectHydrated,
+  expectNoHorizontalOverflow,
+  expectNoSeriousA11yViolations,
+  finishLoading,
+} from '../support/checks';
+import { test } from '../support/fixtures';
+import { arrivedBefore, inRoom, LOAD_MS, LONG_MS, patient as expect, spotOf, still } from '../support/scene';
+
+import type { Page } from '@playwright/test';
+
+// The plunger that breaks something (#367): in 3D on its raft, which loads after the booth, and on the flat map. Where it
+// drifts, and how it and the ship keep apart, is in `drift.test.ts`.
+const DESK = { width: 1280, height: 800 };
+const PHONE = { width: 390, height: 844 };
+const BREAK = 'chaos start';
+const HEAL = 'delete po --field-selector=status.phase=Failed';
+const CRASHED = { pods: { asktrace: { phase: 'CrashLoopBackOff' as const, size: 1 } } };
+const size = ({ width, height }: { width: number; height: number }) => `${String(width)}x${String(height)}`;
+
+const raft = (page: Page) => page.evaluate(() => window.__scene3d?.plunger?.());
+const row = (page: Page) =>
+  page.locator('[role="toolbar"][aria-label="Scene objects"] [data-object="plunger"]');
+const failing = (page: Page) =>
+  page.evaluate(
+    () =>
+      Object.values(window.__game?.state().pods ?? {}).filter(({ phase }) => phase === 'CrashLoopBackOff')
+        .length,
+  );
+/** Breaks one pod with no command, so the camera stays at home. */
+const crash = async (page: Page) => {
+  await page.evaluate((pods) => window.__game?.set(pods), CRASHED);
+  await expect.poll(() => failing(page)).toBe(1);
+};
+
+async function load(page: Page, viewport: { width: number; height: number }) {
+  await page.addInitScript(() => {
+    window.__software3d = true;
+  });
+  await arrivedBefore(page);
+  await page.setViewportSize(viewport);
+  await page.goto('./');
+  const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
+  test.skip(!webgl2, 'this browser has no WebGL2 here');
+  const stage = page.getByRole('region', { name: 'Cluster map' });
+  await expect(stage).toHaveAttribute('data-scene3d', 'ready', { timeout: LOAD_MS });
+  await expect.poll(async () => (await raft(page))?.stretch, { timeout: 60_000 }).toBe('left');
+  return stage;
+}
+
+test.describe('the plunger in the harbor (#367) @dashboard', () => {
+  test.describe.configure({ timeout: LONG_MS });
+  test.beforeEach(() => {
+    test.skip(!test.info().project.name.endsWith('-1280'), 'sets its own sizes in the 1280px projects');
+  });
+
+  for (const viewport of [DESK, PHONE])
+    test(`breaks a pod with a click, and heals it with another, at ${size(viewport)}`, async ({ page }) => {
+      const stage = await load(page, viewport);
+      await still(page);
+      const taken = (await raft(page))?.covers;
+      if (!taken) throw new Error('it is not in the picture');
+      expect(taken.width).toBeGreaterThanOrEqual(95);
+      // The names on the water keep off it and its bubble.
+      const canvas = await stage.locator('canvas').boundingBox();
+      if (!canvas) throw new Error('no canvas');
+      for (const name of await stage.locator('[data-label]:visible').all()) {
+        const box = await name.boundingBox();
+        if (!box) continue;
+        const [left, top] = [canvas.x + taken.left, canvas.y + taken.top];
+        const apart =
+          box.x + box.width <= left ||
+          left + taken.width <= box.x ||
+          box.y + box.height <= top ||
+          top + taken.height <= box.y;
+        expect(apart, (await name.textContent()) ?? '').toBe(true);
+      }
+      const { x, y } = await spotOf(page, 'plunger', 2);
+      await page.mouse.click(x, y);
+      await expect.poll(() => failing(page)).toBe(1);
+      await expect(row(page)).toHaveText('Self-heal');
+      await page.reload();
+      await expect.poll(async () => (await raft(page))?.stretch, { timeout: 60_000 }).toBe('left');
+      await crash(page);
+      await still(page);
+      const again = await spotOf(page, 'plunger', 2);
+      await page.mouse.click(again.x, again.y);
+      await expect.poll(() => failing(page)).toBe(0);
+      await expect(row(page)).toHaveText('Break something');
+    });
+
+  test('is pressed from the keyboard, and is named for what it does', async ({ page }) => {
+    await load(page, DESK);
+    await expect(row(page)).toHaveAccessibleName("Break something, the plunger that says Don't press");
+    await row(page).focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => failing(page)).toBe(1);
+    await expect(row(page)).toHaveAccessibleName('Self-heal, the plunger that says Told you!');
+    await expectNoSeriousA11yViolations(page);
+    await row(page).focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => failing(page)).toBe(0);
+  });
+
+  test('drifts with motion on, and not with it paused or reduced', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await load(page, DESK);
+    const at = async () => {
+      const now = await raft(page);
+      return now && { x: now.x, z: now.z };
+    };
+    const from = await at();
+    await expect.poll(at).not.toEqual(from);
+    const rests = async () => {
+      const was = await at();
+      await page.waitForTimeout(600);
+      expect(await at()).toEqual(was);
+    };
+    await page.getByRole('button', { name: 'Pause motion' }).press('Enter');
+    await expect(page.getByRole('button', { name: 'Resume motion' })).toBeVisible();
+    await still(page);
+    await rests();
+    await page.getByRole('button', { name: 'Resume motion' }).press('Enter');
+    const paused = await at();
+    await expect.poll(at).not.toEqual(paused);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await still(page);
+    await rests();
+  });
+
+  for (const viewport of [{ width: 320, height: 568 }, PHONE, { width: 844, height: 390 }])
+    test(`leaves a button beside Leave inside a pod at ${size(viewport)}`, async ({ page }) => {
+      const stage = await load(page, viewport);
+      const button = stage.getByRole('button', { name: 'Break something', exact: true });
+      await expect(button).toBeHidden();
+      await page.evaluate(() => {
+        const link = document.createElement('a');
+        link.dataset.run = 'exec -it asktrace -- sh';
+        document.body.append(link);
+        link.click();
+        link.remove();
+      });
+      await inRoom(page, 'asktrace');
+      const [box, leave] = [
+        await button.boundingBox(),
+        await stage.getByRole('button', { name: /^Leave/ }).boundingBox(),
+      ];
+      if (!box || !leave) throw new Error('no buttons');
+      expect(box.height).toBeGreaterThanOrEqual(43.9);
+      if (viewport.width < viewport.height) {
+        expect(box.x).toBeGreaterThan(leave.x + leave.width);
+        expect(box.y).toBeCloseTo(leave.y, 0);
+      } else expect(box.y).toBeGreaterThan(leave.y + leave.height);
+      expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+      await expectNoHorizontalOverflow(page);
+      await button.click();
+      await expect.poll(() => failing(page)).toBe(1);
+      await expect(button).toBeHidden();
+    });
+});
+
+test.describe('the plunger on the flat map (#367) @dashboard', () => {
+  test.use({ webgl: false });
+  test.beforeEach(() => {
+    test.skip(!test.info().project.name.endsWith('-1280'), 'sets its own sizes in the 1280px projects');
+  });
+
+  for (const viewport of [{ width: 320, height: 568 }, PHONE, { width: 844, height: 390 }, DESK])
+    test(`breaks a pod and heals it at ${size(viewport)}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto('./');
+      await expectHydrated(page);
+      const plunger = page.locator('[data-cluster-map]:visible [data-object="plunger"]');
+      await expect(plunger).toHaveAttribute('data-run', BREAK);
+      await expect(plunger.getByText("Don't press")).toBeVisible();
+      const bubble = await plunger.locator('.say').boundingBox();
+      expect(bubble?.x).toBeGreaterThanOrEqual(0);
+      await plunger.click();
+      await expect.poll(() => failing(page)).toBe(1);
+      await expect(plunger).toHaveAttribute('data-run', HEAL);
+      await expect(plunger).toHaveAccessibleName('Self-heal, the plunger that says Told you!');
+      await expect(plunger.getByText('Told you!')).toBeVisible();
+      await expectNoSeriousA11yViolations(page);
+      // A phone's details window may lie over it by now.
+      await plunger.press('Enter');
+      await expect.poll(() => failing(page)).toBe(0);
+      await expect(plunger).toHaveAttribute('data-run', BREAK);
+      await expectNoHorizontalOverflow(page);
+      await finishLoading(page);
+    });
+});

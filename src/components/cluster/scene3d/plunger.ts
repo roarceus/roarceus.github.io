@@ -5,20 +5,25 @@ import {
   SpriteMaterial,
   Vector3,
   type Object3D,
-  type PerspectiveCamera,
+  PerspectiveCamera,
   type WebGLRenderer,
 } from 'three';
 
 import type { Rect } from '@/lib/scene/declutter';
 import { createDrift, eyeOf, type Drift } from '@/lib/scene/drift';
 import type { ShipAt } from '@/lib/scene/hull';
-import type { Box } from '@/lib/scene/insets';
+import { freeArea, type Box, type Insets } from '@/lib/scene/insets';
 import type { Arrangement, SceneLayout, Vec3 } from '@/lib/scene/layout';
+import type { SceneObject } from '@/lib/scene/objects';
+import { PLUNGER, plungerObject } from '@/lib/scene/plunger-object';
 
-import { box, createKit, pole, readPaint, speech } from './bay-kit';
+import { box, createKit, pole, readPaint } from './bay-kit';
+import { setLens, shiftView } from './camera';
+import { speech } from './speech';
 
 import type { SceneObjects } from './build';
 import type { Part } from './geometry';
+import type { View } from './motion';
 
 /**
  * The plunger that breaks something (stage-8 #367): a box with a red handle on a small raft, which says "Don't press".
@@ -26,7 +31,6 @@ import type { Part } from './geometry';
  * button does the same. The scene runs the command and says when something fails.
  */
 
-export const PLUNGER = 'plunger';
 export const PLUNGER_COLORS = [
   'booth-wood',
   'booth-wood-dark',
@@ -61,8 +65,10 @@ export interface Plunger extends Pick<Drift, 'at' | 'solids' | 'stretch'> {
   press: (share: number, failing: boolean) => void;
   /** Drifts and rocks on by this many seconds, none under reduced motion; true when the names should make room again. */
   step: (dt: number, ship: ShipAt) => boolean;
-  /** The keyboard list or the pointer is on it: it waits. */
-  focus: (on: boolean) => void;
+  /** Its row in the scene's keyboard list, whose command a click runs too. */
+  row: () => SceneObject;
+  /** What the keyboard list or the pointer is on: it waits there. */
+  focus: (key: string | undefined) => void;
   /** What it and its bubble cover in the picture, in pixels; nothing while the bubble is hidden. */
   covers: () => Rect | undefined;
   dispose: () => void;
@@ -75,9 +81,21 @@ interface PlungerDeps {
   arrangement: Arrangement;
   /** The picture, in pixels. */
   size: () => Box;
-  /** The home view as it is now, to stay in the water it shows. */
-  home: () => PerspectiveCamera;
+  /** The home view and what the cards cover, as they are now: it stays in the water that shows. */
+  home: () => View;
+  insets: () => Insets;
   random?: () => number;
+}
+
+/** The camera as it is at home, wherever the real one is. */
+export function homeLens({ position, target }: View, box: Box, insets: Insets, arrangement: Arrangement) {
+  const lens = new PerspectiveCamera();
+  setLens(lens, box.width / box.height, arrangement);
+  shiftView(lens, freeArea(box, insets), box);
+  lens.position.copy(position);
+  lens.lookAt(target);
+  lens.updateMatrixWorld();
+  return lens;
 }
 
 export function buildPlunger({
@@ -88,6 +106,7 @@ export function buildPlunger({
   arrangement,
   size,
   home,
+  insets,
   random,
 }: PlungerDeps & { paint: PlungerPaint }): Plunger {
   const kit = createKit({ paint, glow: objects.glow, onLand: objects.onLand });
@@ -186,7 +205,7 @@ export function buildPlunger({
     layout,
     arrangement,
     () => {
-      const lens = home();
+      const lens = homeLens(home(), size(), insets(), arrangement);
       const seen = (x: number, z: number) => {
         point.set(x, 1, z).project(lens);
         return [point.x, point.y] as const;
@@ -197,6 +216,7 @@ export function buildPlunger({
   );
 
   let focused = false;
+  let broken = false;
   let time = 0;
   /** Where it was in the picture as the names last made room. */
   let placed: Rect | undefined;
@@ -243,6 +263,7 @@ export function buildPlunger({
     handle.position.y = -DOWN * share;
     bubble.position.y = OVER - DOWN * share;
     bubble.material.map = failing ? told : warning;
+    broken = failing;
   };
   press(0, false);
   grow();
@@ -278,8 +299,9 @@ export function buildPlunger({
       if (moved) placed = now;
       return moved === true;
     },
-    focus: (on) => {
-      focused = on;
+    row: () => plungerObject(broken),
+    focus: (key) => {
+      focused = key === PLUNGER;
       grow();
     },
     covers,

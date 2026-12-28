@@ -20,7 +20,7 @@ import { objectCommand, type SceneObject } from '@/lib/scene/objects';
 import { $booth } from '@/lib/state/booth';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 
-import { createKit, painted, readPaint, speech } from './bay-kit';
+import { createKit, readPaint } from './bay-kit';
 import {
   BOOTH_COLORS,
   deck,
@@ -35,6 +35,7 @@ import {
   type Item,
   type Painted,
 } from './booth-parts';
+import { painted, speech } from './speech';
 
 import type { SceneObjects } from './build';
 import type { View } from './motion';
