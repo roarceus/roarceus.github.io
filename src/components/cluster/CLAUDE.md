@@ -181,6 +181,11 @@
 - **Sound (#350):** a new thing that's heard is a rule in `lib/scene/sound.ts` (pure, tested), a value in `readHarbor`'s
   `Harbor`, and a sound in `sound-harbor.ts`. The sound asks for the harbor itself, so the scene never calls it. The rules
   import only types from the scene's lazy code: a value would split its chunk. Playwright's WebKit on Windows has no Web Audio, so its tests skip there.
+- **Clouds and the breeze (#371):** `lib/scene/clouds.ts` and `breeze.ts` have the rules, `scene3d/air.ts` the drawing. The clouds hang on
+  `sea.sky`, never in the bay's own `sky` group: `signal.ts` sets the opacity of everything in there, and a part without a material of
+  its own keeps the helm from starting, with no error. `HALF_WIDE` has to match `SHAPES` (a test checks it). They're gone above
+  a height of 120, since from above they'd lie over the sea and break that view's limits. `__scene3d.bay().air.blow()` starts a breeze.
+  Its streaks stay where they start, so they fade for a camera that goes around them: from the side a curl is a ring.
 - **The turn of the light (#362):** `scene3d/turn.ts` has the camera only while a frame is drawn, and gives it back before the next, so
   the scene never knows. Its path is `lib/scene/turn.ts` (pure, tested). `html[data-turn]` is `on` while the buttons are gone, then
   `over` while the camera comes home under them. The labels wait for both.

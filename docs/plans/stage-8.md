@@ -1466,13 +1466,33 @@ One PR on `feat/stage-8-booth-phone-view`, which also fixes the turn of the ligh
 Decided on 2026-12-27, for 0.9.0 and before Task 13, so that the audits cover it. The issue has the scope and the criteria.
 One PR on `feat/stage-8-dusk-clouds`.
 
-- [ ] **Step 1: pictures** of two or three cloud styles beside today's at 390x844, 768x1024, and 1280x800, the breeze in
+- [x] **Step 1: pictures** of two or three cloud styles beside today's at 390x844, 768x1024, and 1280x800, the breeze in
       motion, and what each costs. Then my pick, and my OK for any limit that goes up.
-- [ ] **Step 2: failing unit tests, then the rules** in `lib/scene`: the clouds' places and drift, when a breeze comes and
+- [x] **Step 2: failing unit tests, then the rules** in `lib/scene`: the clouds' places and drift, when a breeze comes and
       where it goes, and the wind's swell in `sound.ts`.
-- [ ] **Step 3: the drawing,** its colors in `tokens.css`, dark with the sunset when the connection is lost.
-- [ ] **Step 4: e2e** for reduced motion and a paused harbor, and the triangle and draw call counts.
-- [ ] **Step 5: budgets, SPEC sections 5 and 7, and the pictures in the PR.**
+- [x] **Step 3: the drawing,** its colors in `tokens.css`, dark with the sunset when the connection is lost.
+- [x] **Step 4: e2e** for reduced motion and a paused harbor, and the triangle and draw call counts.
+- [x] **Step 5: budgets, SPEC sections 5 and 7, and the pictures in the PR.**
+
+**Design** (picked on 2026-12-27, from [pictures and clips](https://claude.ai/artifact/Hv5hC1BdVxQcwXkmQWjStm)): style C, a few
+big heaps with thin bands above them, and the breeze with its curls. Small puffs and long bands alone were turned down.
+
+- **Clouds:** `lib/scene/clouds.ts` says where each one is. They go around the sky clockwise, which is to the right wherever you
+  look, and fade out before the sun and in again past it. From high up they fade, since there they would lie over the sea.
+- **Breeze:** `lib/scene/breeze.ts` says when one comes (25 to 70 seconds after the last), its gust, and its four streaks, two with a curl.
+  It crosses whatever the camera looks at, to the right, a little elsewhere each time.
+- **Wind:** the gust is one more level in `lib/scene/sound.ts`, which the wind loop follows.
+- **Lost connection:** the clouds darken by the sea's own `storm`, and no breeze starts while there's any.
+- **Drawing:** `scene3d/air.ts`, a lazy chunk of its own that the bay loads. No limit goes up: only the new chunk gets one.
+  The plunger (#367) will need a raise, which is decided with its pictures.
+
+**Built** (2026-12-27): as designed. Clouds add 277 triangles and 5 draw calls at home on a desk, a breeze up to 256 and 1. What came up:
+
+- A breeze is laid across the view it starts in. Once the camera went around it, a curl was a ring over the lamp. So its streaks fade for a
+  camera that goes around them, and none starts in the turn of the light.
+- The unit test that no breeze starts in a storm, in a container, or from high up looked only at the last moment, and passed
+  without the rule. It looks at every step now.
+- `pnpm harbor` and `pnpm og` would draw the clouds into the plain view's picture and the share cards. They weren't run: those stay as they are.
 
 ### Task 12f: The plunger (#367)
 
