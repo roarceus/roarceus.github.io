@@ -19,6 +19,7 @@ const REST: Harbor = {
   booth: false,
   note: false,
   badges: 0,
+  failing: 0,
   still: false,
 };
 

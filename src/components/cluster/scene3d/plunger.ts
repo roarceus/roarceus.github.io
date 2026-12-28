@@ -14,8 +14,11 @@ import { createDrift, eyeOf, type Drift } from '@/lib/scene/drift';
 import type { ShipAt } from '@/lib/scene/hull';
 import { freeArea, type Box, type Insets } from '@/lib/scene/insets';
 import type { Arrangement, SceneLayout, Vec3 } from '@/lib/scene/layout';
+import type { Clock } from '@/lib/scene/motion';
 import type { SceneObject } from '@/lib/scene/objects';
 import { PLUNGER, plungerObject } from '@/lib/scene/plunger-object';
+import { $failing } from '@/lib/state/controls';
+import { sequenceDone } from '@/lib/state/game';
 
 import { box, createKit, pole, readPaint } from './bay-kit';
 import { setLens, shiftView } from './camera';
@@ -28,7 +31,7 @@ import type { View } from './motion';
 /**
  * The plunger that breaks something (stage-8 #367): a box with a red handle on a small raft, which says "Don't press".
  * It drifts around the lighthouse (`lib/scene/drift.ts`), a lazy chunk that loads after the booth; without it the
- * button does the same. The scene runs the command and says when something fails.
+ * button does the same. The scene says when something fails, and runs the command.
  */
 
 export const PLUNGER_COLORS = [
@@ -46,6 +49,9 @@ export type PlungerPaint = Record<(typeof PLUNGER_COLORS)[number], string>;
 
 /** Next to the ship it's small. */
 const SCALE = 0.8;
+/** Its handle goes down, or up, in this long, and its words get this long before the camera leaves, in ms. */
+const PRESS_MS = 260;
+const TOLD_MS = 1200;
 /** How far the handle goes down, over what height all is handle, and how high the bubble is over the raft. */
 const DOWN = 1.05;
 const HANDLE = 1.8;
@@ -62,8 +68,13 @@ export interface Plunger extends Pick<Drift, 'at' | 'solids' | 'stretch'> {
   show: () => void;
   /** How much of it shows, from 0 to 1. */
   fade: (share: number) => void;
-  /** How far down the handle is, from 0 to 1, and whether something fails. */
-  press: (share: number, failing: boolean) => void;
+  /** The handle goes down, and it says so, while a pod fails; up again once none does. */
+  press: (failing: boolean) => void;
+  /**
+   * A click on it, or Enter on its row. It heals at once; before it breaks something, the camera waits for its words. `moved`
+   * says whether the visitor went on to something else by then, and keeps the camera. Another click meanwhile does nothing.
+   */
+  push: (run: (command: string) => Promise<void>, moved: () => boolean) => void;
   /** Drifts and rocks on by this many seconds, none under reduced motion; true when the names should make room again. */
   step: (dt: number, ship: ShipAt) => boolean;
   /** Its row in the scene's keyboard list, whose command a click runs too. */
@@ -85,6 +96,7 @@ interface PlungerDeps {
   /** The home view and what the cards cover, as they are now: it stays in the water that shows. */
   home: () => View;
   insets: () => Insets;
+  clock: Pick<Clock, 'add'>;
   random?: () => number;
 }
 
@@ -108,6 +120,7 @@ export function buildPlunger({
   size,
   home,
   insets,
+  clock,
   random,
 }: PlungerDeps & { paint: PlungerPaint }): Plunger {
   const kit = createKit({ paint, glow: objects.glow, onLand: objects.onLand });
@@ -220,7 +233,6 @@ export function buildPlunger({
   );
 
   let focused = false;
-  let broken = false;
   let time = 0;
   /** Where it was in the picture as the names last made room. */
   let placed: Rect | undefined;
@@ -263,13 +275,25 @@ export function buildPlunger({
     const reach = (bubble.scale.x * SCALE) / 2;
     return eyeOf(camera.position, size(), () => [0, 0], reach).behindTower(middle, x, z);
   };
-  const press = (share: number, failing: boolean) => {
+  const handle = (share: number) => {
     down.value = DOWN * share;
     bubble.position.y = OVER - DOWN * share;
-    bubble.material.map = failing ? told : warning;
-    broken = failing;
   };
-  press(0, false);
+  let pressed = false;
+  const press = (failing: boolean) => {
+    if (failing === pressed) return;
+    pressed = failing;
+    bubble.material.map = failing ? told : warning;
+    clock.add({
+      duration: PRESS_MS,
+      apply: (share) => {
+        handle(failing ? share : 1 - share);
+      },
+    });
+  };
+  const row = () => plungerObject($failing.get());
+  let telling: ReturnType<typeof setTimeout> | undefined;
+  handle(0);
   grow();
   pose();
   return {
@@ -285,6 +309,24 @@ export function buildPlunger({
       kit.shown.value = share;
     },
     press,
+    push: (run, moved) => {
+      if (telling !== undefined) return;
+      const { command } = row();
+      if ($failing.get()) {
+        void run(command);
+        return;
+      }
+      press(true);
+      telling = setTimeout(() => {
+        void run(`${command} --watch=${String(!moved())}`)
+          .then(sequenceDone)
+          .then(() => {
+            telling = undefined;
+            // Offline nothing broke.
+            press($failing.get());
+          });
+      }, TOLD_MS);
+    },
     step: (dt, ship) => {
       time += dt;
       drift.step(dt, focused ? { ...ship, trip: true } : ship);
@@ -303,13 +345,14 @@ export function buildPlunger({
       if (moved) placed = now;
       return moved === true;
     },
-    row: () => plungerObject(broken),
+    row,
     focus: (key) => {
       focused = key === PLUNGER;
       grow();
     },
     covers,
     dispose: () => {
+      clearTimeout(telling);
       group.removeFromParent();
       kit.dispose();
     },

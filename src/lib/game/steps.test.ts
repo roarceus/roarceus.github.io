@@ -7,7 +7,7 @@ import { LIFT_MS } from '@/lib/scene/lift';
 import { HOP_MS } from '@/lib/scene/packets';
 
 import { emptyGame, withGame } from './overlay';
-import { chaosSteps, deleteSteps, healSteps, restartSteps, scaleSteps } from './steps';
+import { chaosSteps, deleteSteps, healSteps, LOOK_MS, restartSteps, scaleSteps } from './steps';
 
 /** From ContainerCreating to Running: the crane sets it down, and what stood on it hops back (#308). */
 const DOWN_MS = LIFT_MS.in + 350;
@@ -140,6 +140,16 @@ describe('chaosSteps', () => {
     expect(chaosSteps('asktrace')).toEqual([
       { kind: 'select', selection: { kind: 'pod', name: 'asktrace' } },
       { kind: 'phase', slug: 'asktrace', phase: 'CrashLoopBackOff' },
+    ]);
+  });
+
+  it('waits for the camera and a moment more when it brings its lines, and prints them as it breaks (#367)', () => {
+    const lines = [{ text: 'chaos: asktrace is in CrashLoopBackOff' }];
+    expect(chaosSteps('asktrace', lines)).toEqual([
+      { kind: 'select', selection: { kind: 'pod', name: 'asktrace' } },
+      { kind: 'wait', ms: LOOK_MS },
+      { kind: 'phase', slug: 'asktrace', phase: 'CrashLoopBackOff' },
+      { kind: 'print', lines, join: true },
     ]);
   });
 });

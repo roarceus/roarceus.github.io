@@ -32,6 +32,7 @@ import {
   schedulerSpin,
   type Route,
 } from '@/lib/scene/packets';
+import { PLUNGER } from '@/lib/scene/plunger-object';
 import { ROOM_VIEW } from '@/lib/scene/room';
 import { nodeOf, portOf } from '@/lib/scene/sail';
 import type { Harbor } from '@/lib/scene/sound';
@@ -116,8 +117,6 @@ const AT_BOOTH = { minDistance: 4, maxDistance: 16 };
 const DAMPING = 0.08;
 /** The bay comes out of the dusk in this long. */
 const BAY_MS = 1600;
-/** The plunger's handle goes down, or up, in this long (#367). */
-const PRESS_MS = 260;
 /** The concept's: dusk is dark, so it's brightened a little. */
 const EXPOSURE = 1.3;
 /** Idle motion moves on by at most this many seconds a frame, after a pause too. */
@@ -246,7 +245,12 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
     if (dock !== undefined) invalidateRef.current?.();
   }, [dock]);
   const helmRef = useRef<
-    Pick<Helm, 'dock' | 'boost' | 'look'> & { toggle: () => void; read: () => void; close: () => void }
+    Pick<Helm, 'dock' | 'boost' | 'look'> & {
+      toggle: () => void;
+      read: () => void;
+      close: () => void;
+      push: () => void;
+    }
   >(undefined);
   /** How the harbor is now, for its sound (#350). */
   const harborRef = useRef<() => Harbor>(undefined);
@@ -657,6 +661,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             size,
             home,
             insets: () => insets,
+            clock,
           });
           if (!live) {
             raised.dispose();
@@ -665,10 +670,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           plunger = raised;
           around.plan.raft = raised.solids;
           objects.ship.mind(raised.solids);
-          raised.press($failing.get() ? 1 : 0, $failing.get());
+          raised.press($failing.get());
           raised.show();
           clock.add({ duration: BAY_MS, apply: raised.fade });
-          clusterKeys = new Map([...clusterKeys, [raised.part, raised.row().key]]);
+          clusterKeys = new Map([...clusterKeys, [raised.part, PLUNGER]]);
           if (!room) {
             pickKeys = clusterKeys;
             setObjects(rows());
@@ -680,15 +685,21 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       };
       /** The handle goes down with the first pod that fails, and up again once all are healed. */
       const stopFailing = $failing.listen((failing) => {
-        if (!plunger) return;
-        plunger.press(failing ? 0 : 1, failing);
-        clock.add({
-          duration: PRESS_MS,
-          apply: (share) => plunger?.press(failing ? share : 1 - share, failing),
-        });
+        plunger?.press(failing);
         if (!room) setObjects(rows());
         loop.invalidate();
       });
+      /** The visitor took the camera since the plunger was pressed. */
+      let took = false;
+      const pushPlunger = () => {
+        const last = $lastRun.get();
+        took = false;
+        plunger?.push(
+          (command) => runCommand(command, 'link'),
+          () => took || $lastRun.get() !== last,
+        );
+        loop.invalidate();
+      };
       const rows = () => [
         ...sceneObjects(shown),
         ...(plunger ? [plunger.row()] : []),
@@ -896,6 +907,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       controls.addEventListener('change', moved);
       const dragStart = () => {
         dragging = true;
+        took = true;
         const to = heading;
         if (to) {
           const home = atHome;
@@ -1224,6 +1236,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const takeHelm = () => {
         if (helm || boarding || inside !== undefined || signal?.locked()) return;
         boarding = true;
+        took = true;
         // The bay too: it's where the ship can go.
         Promise.all([
           import('./helm'),
@@ -1613,16 +1626,17 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             // A second click on a pod steps inside it (the concept's double click), as its Step inside does.
             const double = isDouble(key, when, at, count);
             const pod = double?.startsWith('pod:') ? double.slice('pod:'.length) : undefined;
-            const raft = plunger?.row();
+            if (key === PLUNGER) {
+              pushPlunger();
+              return;
+            }
             const command =
               pod !== undefined && canEnter(pod)
                 ? `kubectl exec -it ${pod} -- sh`
                 : key === undefined
                   ? undefined
-                  : key === raft?.key
-                    ? raft.command
-                    : (roomCommands.get(key) ??
-                      objectCommand(key.startsWith('booth:') ? 'service:sohan' : key));
+                  : (roomCommands.get(key) ??
+                    objectCommand(key.startsWith('booth:') ? 'service:sohan' : key));
             if (command !== undefined) void runCommand(command, 'link');
           },
           onHover: (key) => {
@@ -1801,6 +1815,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           else takeHelm();
         },
         read,
+        push: pushPlunger,
         close: note.close,
         dock: () => helm?.dock(),
         boost: (on) => helm?.boost(on),
@@ -1819,6 +1834,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         booth: atBooth,
         note: reading,
         badges: progress().badges.length,
+        failing: link.state().smoking.length,
         still: $reducedMotion.get(),
       });
       setObjects(rows());
@@ -2084,8 +2100,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             objects={objects}
             phases={Object.fromEntries(Object.entries(game.pods).map(([slug, pod]) => [slug, pod.phase]))}
             onFocus={(key) => focusRef.current?.(key)}
-            onRun={(command) => {
+            onRun={(command, key) => {
               if (command === BOTTLE) helmRef.current?.read();
+              else if (key === PLUNGER) helmRef.current?.push();
               else void runCommand(command, 'link');
             }}
           />

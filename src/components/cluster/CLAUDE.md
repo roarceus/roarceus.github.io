@@ -115,7 +115,10 @@
   whoever must keep off it `plan`, not the bay itself. Names move off it through `covers()`, only once it `drifted` far enough, and not while something is selected: its names come first then. It patches its
   material's shader, so it has a `customProgramCacheKey`: three.js's own key is the text of `onBeforeCompile`, the same for all of `fades`,
   and it would get another part's program. The booth's light (`near`) never shows for that reason, and has to stay so: I prefer the
-  booth without it. `plunger-object.ts` spells its commands out, since importing the chips there puts them on the plain page.
+  booth without it. A press goes through `push`, never `runCommand`: it waits for the words and runs `chaos start --watch`, whose steps
+  break the pod once the camera is there (`LOOK_MS`, longer than `GLIDE_MS`) and print only then. `plunger-object.ts` spells its commands out, since importing the chips there puts them on the plain page.
+- **A pod that breaks (#367):** `smoke.show` in `containers.ts` starts it for a container that's new there, so the adapter calls it before it paints
+  the pod red. A step of 0 (motion off) ends it, and what already failed as the scene is drawn never plays it.
 - **Losing the connection (#341):** `lib/scene/signal.ts` has the rules, `lib/scene/opening.ts` the water past the buoys, and `scene3d/signal.ts`
   draws it. The bay loads that file (`bay.signal()`): loaded beside the bay it cut what both use into one more file, 350
   bytes. The same goes for a nanostores atom outside startup's code, which pulls `atom` out of it and costs startup 180 bytes,

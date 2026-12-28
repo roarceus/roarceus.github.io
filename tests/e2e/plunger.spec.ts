@@ -89,6 +89,68 @@ test.describe('the plunger in the harbor (#367) @dashboard', () => {
       await expect(row(page)).toHaveText('Break something');
     });
 
+  for (const viewport of [DESK, PHONE])
+    test(`has its words first, then breaks the pod in front of you, at ${size(viewport)}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await load(page, viewport);
+      await still(page);
+      // What a visitor sees, frame by frame: which step it's at, and where the phone's window starts.
+      await page.evaluate(() => {
+        const seen: { step: string; at: number; top: number | undefined }[] = [];
+        Object.assign(window, { __seen: seen });
+        const look = () => {
+          const text = document.querySelector('main')?.textContent ?? '';
+          const broken = Object.values(window.__game?.state().pods ?? {}).some(
+            ({ phase }) => phase === 'CrashLoopBackOff',
+          );
+          const card = document.querySelector('[data-details]:not([hidden])');
+          const step = [
+            card ? 'open' : 'home',
+            broken ? 'broken' : 'well',
+            text.includes('is in CrashLoopBackOff') ? 'told' : '',
+          ].join(' ');
+          const top = card?.getBoundingClientRect().top;
+          const last = seen.at(-1);
+          if (last?.step !== step || last.top !== top) seen.push({ step, at: performance.now(), top });
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      const { x, y } = await spotOf(page, 'plunger', 2);
+      const pressed = await page.evaluate(() => performance.now());
+      await page.mouse.click(x, y);
+      await expect.poll(() => failing(page)).toBe(1);
+      await still(page);
+      const seen = await page.evaluate(
+        () => (window as unknown as { __seen: { step: string; at: number; top?: number }[] }).__seen,
+      );
+      const first = (step: string) => seen.find((each) => each.step.startsWith(step))?.at ?? Infinity;
+      expect(first('open well') - pressed).toBeGreaterThan(1100);
+      expect(first('open broken') - first('open well')).toBeGreaterThan(900);
+      // It never says so before it broke.
+      expect(seen.filter(({ step }) => step.includes('well told'))).toEqual([]);
+      expect(seen.at(-1)?.step).toBe('open broken told');
+      // It has slid in by then, and stays where it is as Self-heal comes under it.
+      const well = seen.findLast(({ step }) => step.startsWith('open well'));
+      if (viewport === PHONE) expect(seen.at(-1)?.top).toBeCloseTo(well?.top ?? 0, 0);
+    });
+
+  test('leaves the camera with you if you go on to something else meanwhile', async ({ page }) => {
+    await load(page, DESK);
+    await still(page);
+    const { x, y } = await spotOf(page, 'plunger', 2);
+    await page.mouse.click(x, y);
+    await page
+      .locator('[role="toolbar"][aria-label="Scene objects"] [data-object="node:northeastern"]')
+      .evaluate((button: HTMLElement) => {
+        button.click();
+      });
+    await expect.poll(() => failing(page)).toBe(1);
+    expect(await page.evaluate(() => window.__scene3d?.state?.().selected)).toBe('node:northeastern');
+  });
+
   test('never takes the names from an island you picked, though it lies right there', async ({ page }) => {
     // It starts beside the lighthouse's tank then, one of the random places it can.
     await page.addInitScript(() => {

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { bargePath, cranePath, PARKED, type CraneKey } from './crane';
 import { LIFT_MS } from './lift';
 import { ENDINGS, SECONDS, type SignalState } from './signal';
-import { createEars, liftOf, type Cue, type Harbor } from './sound';
+import { createEars, liftOf, SHOTS, type Cue, type Harbor } from './sound';
 
 /** Between two looks at the harbor. */
 const LOOK = 50;
@@ -31,6 +31,7 @@ const REST: Harbor = {
   booth: false,
   note: false,
   badges: 0,
+  failing: 0,
   still: false,
 };
 
@@ -72,6 +73,22 @@ function setup(first: Partial<Harbor> = {}) {
   const begun = take(ears.hear(now, harbor));
   return { go, signal, begun, levels, loops, place: () => place };
 }
+
+describe('the boom as a pod breaks (#367)', () => {
+  it('comes with each one that breaks, motion or not, and never as one heals', () => {
+    for (const still of [false, true]) {
+      const { go } = setup({ still });
+      expect(go({ failing: 1 })).toEqual(['play crash']);
+      expect(go({}, SHOTS.crash)).toEqual([]);
+      expect(go({ failing: 2 })).toEqual(['play crash']);
+      expect(go({ failing: 0 }, SHOTS.crash)).toEqual([]);
+    }
+  });
+
+  it('does not come for what was broken before the sound was on', () => {
+    expect(setup({ failing: 2 }).begun).not.toContain('play crash');
+  });
+});
 
 describe('the wind as a breeze passes (#371)', () => {
   it('swells with the gust and dies down to nothing after it, with no other sound', () => {

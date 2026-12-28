@@ -1515,7 +1515,7 @@ through the lighthouse.
 **The ship.** Steered into the raft, it slides along its side, and the raft rocks harder for a few seconds. On a trip of its own it
 plans its way around the raft, which waits. Parked in the way, the raft goes around it, or waits near where it is and tries again.
 
-**Limits, agreed first:** the 3D scene 193,500 bytes, 85,700 triangles at home, and 6,000 bytes for the plunger's own file.
+**Limits, agreed first:** the 3D scene 193,500 bytes (194,100 since step 6, for how a pod breaks), 85,700 triangles at home, and 6,000 bytes for the plunger's own file.
 Draw calls stay at 140.
 
 - [x] **Step 1: the route** (`lib/scene/drift.ts`), failing tests first, with the real home view at six sizes: the order holds in
@@ -1525,6 +1525,10 @@ Draw calls stay at 140.
       labels off the raft and its bubble, no shadow.
 - [x] **Step 4: the flat map's plunger**, in one place left of the lighthouse, and `Break something` beside `Leave` on phones.
 - [x] **Step 5: e2e** in Chromium and WebKit (press, heal, keyboard, flat map, phone), axe, limits, SPEC, and the folder's notes.
+- [x] **Step 6: the press and the crash**, after I tried it on the preview: the camera left before `Told you!` could be read, and the pod
+      was red in one frame. Films of a mock, then: 1.2 seconds for the words, the camera goes, and the pod breaks in front of
+      you (shakes, flashes, reddens, smoke grows) with a far-off boom, picked by ear from four. The other film had the boom
+      first and the camera going to look: turned down, since most visitors have the sound off.
 
 Found on the way: the booth's own light (`near` in `booth.ts`) never shows, because three.js reuses another material's
 program. We keep the booth as it looks today: with the light my face is too fair. Don't "fix" it.
@@ -1534,6 +1538,8 @@ program. We keep the booth as it looks today: with the light my face is too fair
 - The raft took three draws, which made 141 with a pod failing on a desk. The handle moves in the raft's own shader now, so it takes two.
 - Held sideways a phone drew more than the limits before this task: 147 to 149 calls and 85,742 triangles with the whale up. With the
   raft it's up to 151 and 86,188. The limits were only ever tested on a desk and an upright phone. Task 13 looks at it.
+- The preview check needed a retry once: GitHub Pages answered 503 as it swapped the deploy, and the test counted the browser's log of it
+  as an error of the page. Now only the page it ends up with has to be clean.
 - On an upright phone the raft is out of the picture for about 2.5 to 3 minutes on its way to the front: the lighthouse's island fills
   the narrow screen.
 

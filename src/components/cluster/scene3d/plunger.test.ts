@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs';
 
+import { atom } from 'nanostores';
 import {
   Box3,
   Mesh,
@@ -10,11 +11,12 @@ import {
   type MeshStandardMaterial,
   type PerspectiveCamera,
 } from 'three';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { seeded } from '@/lib/scene/bay';
 import type { ShipAt } from '@/lib/scene/hull';
 import type { Arrangement } from '@/lib/scene/layout';
+import { createClock } from '@/lib/scene/motion';
 import { PLUNGER } from '@/lib/scene/plunger-object';
 import { LAYOUTS } from '@/lib/scene/test-harbor';
 
@@ -25,6 +27,15 @@ import { createPicker, pickable, targetBox } from './pick';
 import { buildPlunger, homeLens, PLUNGER_COLORS, type PlungerPaint } from './plunger';
 
 /** The plunger on its raft (#367). Where it drifts is in `drift.test.ts`. */
+
+const failing = vi.hoisted(() => ({ set: (_: boolean): void => undefined }));
+vi.mock('@/lib/state/controls', () => {
+  const $failing = atom(false);
+  failing.set = (value) => {
+    $failing.set(value);
+  };
+  return { $failing };
+});
 
 const css = readFileSync('src/styles/tokens.css', 'utf8');
 const paint = Object.fromEntries(
@@ -47,7 +58,14 @@ const setup = (width = 1280, height = 800, arrangement: Arrangement = 'wide') =>
   const insets = { top: 0, left: 0, right: 0, bottom: 0 };
   const home = () => homeView(middle, newest, box, insets, arrangement);
   const camera = homeLens(home(), box, insets, arrangement);
+  const clock = createClock({ reduced: () => false });
+  /** Lets the handle get where it goes. */
+  const settle = () => {
+    clock.step(0);
+    clock.step(1000);
+  };
   const plunger = buildPlunger({
+    clock,
     layout,
     objects,
     paint,
@@ -76,7 +94,7 @@ const setup = (width = 1280, height = 800, arrangement: Arrangement = 'wide') =>
     const { x, y } = at.clone().project(camera);
     return { x: ((x + 1) / 2) * width, y: ((1 - y) / 2) * height };
   };
-  return { objects, plunger, camera, bubble, shader, pick, page, box };
+  return { objects, plunger, camera, bubble, shader, pick, page, box, settle };
 };
 type Setup = ReturnType<typeof setup>;
 /** The bubble's width in pixels: it keeps its size from afar. */
@@ -129,21 +147,93 @@ describe('the plunger (#367)', () => {
   });
 
   it('goes down as it is pressed, and says so', () => {
-    const { plunger, shader, bubble } = setup();
+    const { plunger, shader, bubble, settle } = setup();
     const before = bubble.position.y;
     const down = () => shader.uniforms.down?.value;
     expect(shader.vertexShader).toContain('transformed.y -= down');
     expect(down()).toBe(0);
     const map = bubble.material.map;
-    plunger.press(1, true);
+    plunger.press(true);
+    // It says so at once.
+    expect(bubble.material.map).not.toBe(map);
+    settle();
     expect(down()).toBeGreaterThan(0.8);
     expect(before - bubble.position.y).toBeCloseTo(down() ?? 0);
-    expect(bubble.material.map).not.toBe(map);
-    expect(plunger.row().name).toBe('Self-heal');
-    plunger.press(0, false);
+    plunger.press(false);
+    settle();
     expect(down()).toBe(0);
     expect(bubble.material.map).toBe(map);
-    expect(plunger.row().name).toBe('Break something');
+  });
+
+  describe('a click on it', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      failing.set(false);
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      failing.set(false);
+    });
+    const push = ({ breaks = true, moved = false } = {}) => {
+      const now = setup();
+      const quiet = now.bubble.material.map;
+      const ran: string[] = [];
+      const click = () => {
+        now.plunger.push(
+          (command) => {
+            ran.push(command);
+            if (breaks) failing.set(!command.startsWith('delete'));
+            return Promise.resolve();
+          },
+          () => moved,
+        );
+      };
+      click();
+      return { ...now, ran, click, says: () => now.bubble.material.map !== quiet };
+    };
+
+    it('has its words first, and breaks something only a moment later', async () => {
+      const { ran, says, click } = push();
+      expect(says()).toBe(true);
+      await vi.advanceTimersByTimeAsync(1100);
+      // A second click meanwhile is the same press.
+      click();
+      expect(ran).toEqual([]);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(ran).toEqual(['chaos start --watch=true']);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(ran).toHaveLength(1);
+      expect(says()).toBe(true);
+    });
+
+    it('leaves the camera with a visitor who went on to something else', async () => {
+      const { ran } = push({ moved: true });
+      await vi.advanceTimersByTimeAsync(1300);
+      expect(ran).toEqual(['chaos start --watch=false']);
+    });
+
+    it('heals at once while a pod fails', () => {
+      failing.set(true);
+      const { ran, plunger } = push();
+      expect(ran).toEqual(['delete po --field-selector=status.phase=Failed']);
+      expect(plunger.row().name).toBe('Break something');
+    });
+
+    it('comes up again when nothing broke, as offline', async () => {
+      const { ran, says, click } = push({ breaks: false });
+      await vi.advanceTimersByTimeAsync(1300);
+      expect(says()).toBe(false);
+      click();
+      await vi.advanceTimersByTimeAsync(1300);
+      expect(ran).toHaveLength(2);
+    });
+
+    it('does nothing more once the harbor is gone', async () => {
+      const { ran, plunger } = push();
+      plunger.dispose();
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(ran).toEqual([]);
+    });
   });
 
   it('takes two draws: with a pod failing the scene has no room for a third', () => {

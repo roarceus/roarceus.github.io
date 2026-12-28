@@ -20,11 +20,12 @@ import {
 } from 'three';
 
 import type { PodPhase } from '@/lib/content/cluster';
+import { easeInOutCubic, easeOutCubic } from '@/lib/scene/motion';
 
 import { fading, merged, type Part, shining } from './geometry';
 
 import type { Palette } from './palette';
-import type { Object3D, Texture, BufferGeometry } from 'three';
+import type { BufferGeometry, Texture } from 'three';
 
 /**
  * Pods as the concept's containers (stage-8 #308): one shape in grays that takes each pod's status color, the
@@ -77,9 +78,9 @@ interface Containers {
 
 export interface Smoke {
   group: Group;
-  /** The containers that smoke now. */
-  show: (from: readonly Object3D[]) => void;
-  /** Moves the smoke on, and with its containers. */
+  /** The containers that smoke now. Called before a new one is painted red, so it can turn into that (#367). */
+  show: (from: readonly Mesh[]) => void;
+  /** Moves the smoke on, and with its containers; by 0 with motion off, which ends what breaks. */
   step: (seconds: number) => void;
 }
 
@@ -135,7 +136,21 @@ export function containerKit(
   return { shape: own(containerShape()), edges, material, shaft, smoke: smokeFrom(palette, glow, own) };
 }
 
-/** All the smoke in one draw, each puff with its own fade, and a red glow on each container. */
+/** How a pod breaks (#367), in seconds: it flashes, turns red after that, and its smoke grows meanwhile. */
+const BREAK = { flash: 0.12, red: 0.9, smoke: 1.5 };
+
+interface Break {
+  age: number;
+  /** What it was painted before, its paint while it breaks, and the one it has after. */
+  from: MeshStandardMaterial;
+  mix: MeshStandardMaterial;
+  to: MeshStandardMaterial;
+}
+
+/**
+ * All the smoke in one draw, each puff with its own fade, and a red glow on each container. One that breaks while it's
+ * drawn shakes, flashes, and turns red as its smoke grows; with no time passing (motion off) it's just broken.
+ */
 function smokeFrom(
   palette: Palette,
   glow: Texture,
@@ -162,7 +177,9 @@ function smokeFrom(
   group.add(puffs);
   const red = own(new SpriteMaterial(shining(glow, palette.smokeGlow, 0.85)));
   const halos: Sprite[] = [];
-  let sources: readonly Object3D[] = [];
+  let sources: readonly Mesh[] | undefined;
+  const breaks = new Map<Mesh, Break>();
+  const flash = new Color(palette.lamp);
   let time = 0;
   const matrix = new Matrix4();
   const at = new Vector3();
@@ -170,9 +187,53 @@ function smokeFrom(
   const turn = new Quaternion();
   const up = new Vector3(0, 1, 0);
 
-  const step = (seconds: number) => {
-    time += seconds * RISE;
-    sources.forEach(({ position, scale }, i) => {
+  const start = (mesh: Mesh) => {
+    const from = mesh.material as MeshStandardMaterial;
+    const mix = own(from.clone());
+    // A copy leaves this out, and with it the lighthouse's light (#332).
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- the same function, so no new program is made
+    mix.onBeforeCompile = from.onBeforeCompile;
+    breaks.set(mesh, { age: 0, from, mix, to: from });
+  };
+  const end = (mesh: Mesh, { mix, to }: Break) => {
+    // Pods only ever turn around.
+    mesh.rotation.x = mesh.rotation.z = 0;
+    if (mesh.material === mix) mesh.material = to;
+    mix.dispose();
+    breaks.delete(mesh);
+  };
+  /** Paints and shakes one that breaks; how much of its smoke is there, from 0 to 1. */
+  const breaking = (mesh: Mesh) => {
+    const now = breaks.get(mesh);
+    if (!now) return 1;
+    const { age, from, mix } = now;
+    // Whatever the scene painted it meanwhile is what it turns into.
+    if (mesh.material !== mix) now.to = mesh.material as MeshStandardMaterial;
+    if (age >= BREAK.smoke) {
+      end(mesh, now);
+      return 1;
+    }
+    mesh.material = mix;
+    const hot = Math.min(1, age / BREAK.flash);
+    const red = easeInOutCubic(Math.min(1, Math.max(0, age - BREAK.flash) / BREAK.red));
+    for (const [part, share] of [
+      ['color', 0.75],
+      ['emissive', 0.45],
+    ] as const)
+      mix[part]
+        .copy(from[part])
+        .lerp(flash, hot * share)
+        .lerp(now.to[part], red);
+    const shake = Math.exp(-age * 5) * hot;
+    mesh.rotation.x = Math.sin(age * 46) * 0.1 * shake;
+    mesh.rotation.z = Math.sin(age * 38 + 1) * 0.13 * shake;
+    return easeOutCubic(age / BREAK.smoke);
+  };
+
+  const place = () => {
+    sources?.forEach((source, i) => {
+      const { position, scale } = source;
+      const grown = breaking(source);
       const unit = scale.x * SHARE;
       const bottom = position.y - scale.x / 2;
       for (let n = 0; n < PUFFS; n++) {
@@ -184,13 +245,13 @@ function smokeFrom(
           position.z + Math.cos(t * 4 + puff) * 0.4 * unit,
         );
         turn.setFromAxisAngle(up, t * 3);
-        puffs.setMatrixAt(puff, matrix.compose(at, turn, size.setScalar((1.4 + t * 3.6) * unit)));
+        puffs.setMatrixAt(puff, matrix.compose(at, turn, size.setScalar((1.4 + t * 3.6) * unit * grown)));
         fade.setX(puff, 0.9 * Math.min(1, t * 6) * (1 - t));
       }
       halos[i]?.position.set(position.x, bottom + 1.6 * unit, position.z);
-      halos[i]?.scale.setScalar(7 * unit);
+      halos[i]?.scale.setScalar(7 * unit * grown);
     });
-    if (sources.length === 0) return;
+    if (!sources?.length) return;
     puffs.instanceMatrix.needsUpdate = true;
     fade.needsUpdate = true;
   };
@@ -198,6 +259,9 @@ function smokeFrom(
   return {
     group,
     show: (from) => {
+      // What failed before the scene was there has long been red.
+      if (sources) for (const mesh of from) if (!sources.includes(mesh)) start(mesh);
+      for (const [mesh, now] of breaks) if (!from.includes(mesh)) end(mesh, now);
       sources = from.slice(0, SMOKING);
       puffs.count = sources.length * PUFFS;
       while (halos.length < sources.length) {
@@ -206,10 +270,14 @@ function smokeFrom(
         group.add(halo);
       }
       halos.forEach((halo, i) => {
-        halo.visible = i < sources.length;
+        halo.visible = i < from.length;
       });
-      step(0);
+      place();
     },
-    step,
+    step: (seconds) => {
+      time += seconds * RISE;
+      for (const now of breaks.values()) now.age += seconds || Infinity;
+      place();
+    },
   };
 }
