@@ -13,6 +13,9 @@
 - **Never press one of the harbor's buttons by name alone (#359):** most aren't on the page until something calls for them.
   `await chip(page, 'Break something')` shows the button first, wherever it is at this size, and `explore(page)` opens the sections.
   In the terminal, `Next` depends on the last result (#361), so `chip` runs `help` first when the button isn't in it.
+- What loads after the harbor (bay, landmarks, booth, plunger) comes one by one, and `__scene3d.bay()` is undefined while one fades in: a
+  test that reads the bay, or counts frames, calls `allHere(page)` first. The harbor also adds its buttons to the row at the bottom, which
+  moves `Explore`: hover only once `Take the helm` shows (#383).
 - `[data-fold]` is on the details card too: the terminal's box is `[data-group][data-fold]`.
 - The desk's cards start folded (#304): `unfold(page, 'details', 'terminal')`, which opens the about view. A typed command opens the terminal
   and any view's details; a chip or a click opens the details only. `getByRole` skips what's folded, so read a

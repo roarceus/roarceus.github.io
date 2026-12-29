@@ -7,6 +7,7 @@ import {
   MIN_TARGET,
 } from '../support/checks';
 import { expect, test } from '../support/fixtures';
+import { LOAD_MS } from '../support/scene';
 
 import type { Locator, Page } from '@playwright/test';
 
@@ -432,6 +433,9 @@ test.describe('the buttons over the harbor @dashboard', () => {
   }) => {
     test.skip(isMobile, 'no mouse');
     await open(page, 1280, 800);
+    // The harbor adds its buttons to the row once it shows, and `Explore` moves out from under the pointer (#383).
+    if (await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null))
+      await expect(button(page, 'Take the helm')).toBeVisible({ timeout: LOAD_MS });
     const resume = page.getByRole('banner').getByRole('link', { name: 'Resume', exact: true });
     const line = (target: typeof resume) =>
       target.evaluate((el) => {

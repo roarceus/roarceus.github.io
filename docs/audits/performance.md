@@ -102,7 +102,8 @@ A hidden tab draws nothing (checked in plain Chrome, since Playwright keeps its 
 - **The harbor held the page up while it loaded (#383).** It's now built, compiled, and first drawn in small steps, and phones ask for WebGL only
   after the first paint. It shows a little sooner than before: 1.97 s against 2.12 on a desk, 2.12 against 2.29 on a phone, and 2.5
   against 3.5 on a desk with software graphics. WebKit takes as long as before, 2.16 s against 2.11: it fits a whole frame into each pause, so
-  there the steps are longer. Old and new
+  there the steps are longer. What comes last pays for it: without a GPU the plunger is there about 1 s later than before (4.2 s against
+  3.4 in WebKit, 6 against 4.4 in Chromium, 5 loads each), and the bay about when it was. Old and new
   pictures match in every pixel at 412x823, 844x390, and 1280x800.
 - **The first gull stalled a frame** for 50 to 60 ms about 8 s in, while its shader was made. It's made with the rest now, and so are the packets'.
 

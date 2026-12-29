@@ -8,6 +8,7 @@ import {
 } from '../support/checks';
 import { expect, test } from '../support/fixtures';
 import {
+  allHere,
   arrivedBefore,
   FRAMED,
   inRoom,
@@ -3181,17 +3182,8 @@ test.describe('3D scene loader @dashboard', () => {
 
     test('is there and lies still with reduced motion', async ({ page }) => {
       await drawn(page);
-      await inTheBay(page);
-      // What loads last draws a frame or two each, up to a second apart: the booth, and the animals.
-      await expect
-        .poll(
-          () =>
-            page.evaluate(
-              () => window.__scene3d?.booth?.() === 'there' && !!window.__scene3d.bay?.()?.animals,
-            ),
-          { timeout: 60_000 },
-        )
-        .toBe(true);
+      // What loads last draws a frame or two each, up to a second apart.
+      await allHere(page);
       await still(page);
       const frames = () => page.evaluate(() => window.__scene3d?.frames?.().drawn ?? 0);
       // What just loaded shows at once, and the frames that draw it and the tags come right after (#343).

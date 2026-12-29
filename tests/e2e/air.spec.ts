@@ -1,5 +1,5 @@
 import { test } from '../support/fixtures';
-import { arrivedBefore, LOAD_MS, LONG_MS, patient as expect } from '../support/scene';
+import { allHere, arrivedBefore, LOAD_MS, LONG_MS, patient as expect } from '../support/scene';
 
 import type { Page } from '@playwright/test';
 
@@ -24,7 +24,8 @@ async function load(page: Page) {
   test.skip(!webgl2, 'this browser has no WebGL2 here');
   const stage = page.getByRole('region', { name: 'Cluster map' });
   await expect(stage).toHaveAttribute('data-scene3d', 'ready', { timeout: LOAD_MS });
-  await expect.poll(async () => (await air(page)).clouds.length).toBeGreaterThan(10);
+  await allHere(page);
+  expect((await air(page)).clouds.length).toBeGreaterThan(10);
 }
 /** Turns the camera, so that frames are drawn with motion off too. */
 async function turn(page: Page) {
