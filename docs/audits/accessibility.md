@@ -48,6 +48,7 @@ Not a rule, but fixed along with it: with reduced motion, the camera could stop 
 
 ### Listed, not fixed
 
+- At 320x200, Tab in Firefox can leave a button of the arrival card half in view: it doesn't scroll to what's already partly there.
 - On phones the row of sections slides sideways, so the button in focus can be partly cut (`Certifications`, `Step inside`).
 - In the turn, the raft can cover part of a certificate's name at 320px wide and at 844x390.
 - The command line in the phone's window scrolls sideways in its own box, which takes focus.

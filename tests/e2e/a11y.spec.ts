@@ -584,6 +584,9 @@ test.describe('the arrival card at 400% zoom (#315)', () => {
       for (const name of ['Close', /^Hiring/, /^Looking around/, /^Here for the kubectl/]) {
         const button = card.getByRole('button', { name });
         await button.focus();
+        // Firefox doesn't scroll on to a button that's partly in view, which the rule allows. All of it has to be in reach.
+        await expect(button).toBeInViewport();
+        await button.scrollIntoViewIfNeeded();
         // The card lies tilted, and WebKit scrolls to where a button would be without that: 3px off at the edge.
         await expect(button).toBeInViewport({ ratio: 0.9 });
         // Nothing lies over it.
