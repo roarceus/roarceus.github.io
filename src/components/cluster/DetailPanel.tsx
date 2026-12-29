@@ -1,10 +1,11 @@
 import { useStore } from '@nanostores/react';
 import { atom } from 'nanostores';
-import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 
 import { ResultView } from '@/components/terminal/ResultView';
 import { FromContext, RunLink } from '@/components/terminal/RunLink';
 import { TONE } from '@/components/terminal/tones';
+import { letGo } from '@/components/ui/let-go';
 import { button, focusRing } from '@/components/ui/recipes';
 import { useDesk, useHydrated } from '@/components/ui/useDesk';
 import { usePager } from '@/components/ui/usePager';
@@ -671,8 +672,8 @@ export function DetailPanel({ initial, base }: Props) {
   const key = result ? `run-${String(result.id)}` : contact ? 'contact' : selected.run;
   // Closed in the server's HTML, and until hydration.
   const windowOpen = hydrated && open;
-  /** The closed details have something in them other than the about view, which `Explore` has. */
-  const back = hydrated && target !== undefined && target.kind !== 'home';
+  /** The closed details have something to go back to: not the about view, which `Explore` has, or the form (`Contact`). */
+  const back = hydrated && target !== undefined && target.kind !== 'home' && !contact;
   // The desk's card hides or shows around the focused control: focus goes to the other button of the pair.
   // Browsers drop the focus of what hid or left before this runs, and React sends no blur while it commits,
   // so `focusedRef` still holds it.
@@ -724,6 +725,13 @@ export function DetailPanel({ initial, base }: Props) {
   const forgetFocus = () => {
     focusedRef.current = null;
   };
+  /** `Hide` and `Show details`. Only the keyboard's focus goes on to the other one: a click's drew a ring at the next key (#385). */
+  const fold = (event: MouseEvent<HTMLElement>) => {
+    letGo(event);
+    // Safari gives a click's focus to the card, which `letGo` doesn't know of.
+    if (event.detail > 0) forgetFocus();
+    $panelOpen.set(!windowOpen);
+  };
   const details = (
     // Paging keys on the focusable panel, the way the arrow keys scroll a scroll box.
     // eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions
@@ -761,7 +769,7 @@ export function DetailPanel({ initial, base }: Props) {
             data-cursor="shut"
             aria-expanded={windowOpen}
             aria-controls={panelId}
-            onClick={hideDetails}
+            onClick={fold}
             className={foldButton}
           >
             Hide
@@ -848,9 +856,7 @@ export function DetailPanel({ initial, base }: Props) {
           hidden={windowOpen}
           aria-expanded={windowOpen}
           aria-controls={panelId}
-          onClick={() => {
-            $panelOpen.set(true);
-          }}
+          onClick={fold}
           onFocus={(event) => {
             focusedRef.current = event.target;
           }}

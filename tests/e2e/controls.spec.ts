@@ -114,6 +114,40 @@ test.describe('the buttons over the harbor @dashboard', () => {
         await expect(page.locator(':focus-visible')).toHaveCount(1);
       });
 
+    test('come back with no ring after a click on Hide, and not for the contact form (#385)', async ({
+      page,
+    }) => {
+      await open(page, 1280, 800);
+      const details = page.getByRole('region', { name: 'Details' });
+      const hide = details.getByRole('button', { name: 'Hide', exact: true });
+      const show = button(page, 'Show details');
+      const ring = page.locator(':focus-visible:not(h1)');
+      await explore(page);
+      await bar(page).getByRole('link', { name: 'Skills', exact: true }).click();
+      for (const [clicked, next] of [
+        [hide, show],
+        [show, hide],
+        [hide, show],
+      ] as const) {
+        await clicked.click();
+        await expect(next).toBeVisible();
+        await page.keyboard.press('ArrowUp');
+        await expect(ring).toHaveCount(0);
+      }
+      const contact = page.getByRole('banner').getByRole('link', { name: 'Contact', exact: true });
+      const message = details.locator('textarea').first();
+      await contact.click();
+      await message.fill('Hello there');
+      await hide.click();
+      await expect(details).toBeHidden();
+      await expect(show).toHaveCount(0);
+      await page.keyboard.press('ArrowUp');
+      await expect(ring).toHaveCount(0);
+      // What isn't sent yet is still there.
+      await contact.click();
+      await expect(message).toHaveValue('Hello there');
+    });
+
     for (const [width, height] of [
       [900, 700],
       [1024, 700],
