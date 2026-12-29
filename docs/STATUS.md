@@ -14,7 +14,7 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 ## Next steps
 
 1. Tasks 1 to 12f are merged; the last was 12f, the plunger that breaks something (PR #374). In progress: Task 13, the audits
-   (#315). Step 1, [accessibility](audits/accessibility.md), is in its PR; step 2 is performance, step 3 browsers. Then Task 14, docs and the 0.9.0 release (#316).
+   (#315). Step 1, [accessibility](audits/accessibility.md), is merged (PR #377); next is step 2, performance, then step 3, browsers. Then Task 14, docs and the 0.9.0 release (#316).
    After 1.0.0: night and a clear sunny day (#370). To discuss later: a longer tour, and extras.
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).

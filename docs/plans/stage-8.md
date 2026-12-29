@@ -1569,7 +1569,7 @@ One PR per audit that finds something, as in Stage 7. Reports go in `docs/audits
   - [x] **1f, fix and report:** a failing test first for each AA failure. A fix that changes how something looks waits for my yes, with
         pictures. Then `docs/audits/accessibility.md`, with Stage 7's results kept below the new ones.
 
-  **Found** (2026-12-28): five AA failures, in the [report](../audits/accessibility.md). All are fixed. The fifth fix, a taller shade under the
+  **Found** (merged on 2026-12-28 as PR #377): five AA failures, in the [report](../audits/accessibility.md). All are fixed. The fifth fix, a taller shade under the
   words of the turn on narrow phones, changed the look: approved from pictures on 2026-12-28. The camera that stopped too close in a container (#376) is fixed in the same PR:
   the step inside set the camera's limit before it measured the card that had just opened.
 
