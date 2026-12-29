@@ -120,7 +120,19 @@ function setup({
     });
     return power;
   };
-  return { canvas, camera, controls, sailor, run, light, helm: started, ...on };
+  /** Leaves the helm, and draws on for this many ms. How far the ship went on each frame. */
+  const leaveFor = (ms: number, follow = true) => {
+    const coast = started.stop();
+    helm = undefined;
+    return Array.from({ length: Math.ceil(ms / FRAME) }, () => {
+      now += FRAME;
+      const [x, , z] = sailor.at();
+      coast(now, follow);
+      sailor.step(FRAME, reduced);
+      return Math.hypot(sailor.at()[0] - x, sailor.at()[2] - z);
+    });
+  };
+  return { canvas, camera, controls, sailor, run, light, leaveFor, helm: started, ...on };
 }
 
 const key = (type: 'keydown' | 'keyup', name: string, target: Element = document.body, init = {}) => {
@@ -534,6 +546,68 @@ describe('the camera', () => {
     expect(camera.position.toArray()).toEqual([0, 60, 120]);
     at.stop();
     expect(controls.enableDamping).toBe(true);
+  });
+
+  it.each([false, true])(
+    'coasts to rest once the helm is left, as after a key (boosted: %s) (#387)',
+    (boosted) => {
+      const sail = () => {
+        const at = setup();
+        if (boosted) key('keydown', 'Shift', document.body, { code: 'ShiftLeft' });
+        key('keydown', 'w');
+        at.run(800);
+        return at;
+      };
+      const usual = sail();
+      const from = usual.sailor.at();
+      key('keyup', 'w');
+      if (boosted) key('keyup', 'Shift', document.body, { code: 'ShiftLeft' });
+      usual.run(5000);
+      const far = went(from, usual.sailor.at());
+      usual.helm.stop();
+
+      const { sailor, camera, controls, leaveFor } = sail();
+      const start = sailor.at();
+      const view = camera.position.clone().sub(controls.target);
+      const steps = leaveFor(5000);
+      expect(steps[0]).toBeGreaterThan(0.05);
+      // Slower on every frame, and never in one go.
+      for (const [i, step] of steps.slice(1).entries())
+        expect(step).toBeLessThanOrEqual((steps[i] ?? 0) + 1e-9);
+      expect(steps.at(-1)).toBe(0);
+      const coasted = went(start, sailor.at());
+      expect(coasted.x).toBeCloseTo(far.x, 1);
+      expect(coasted.z).toBeCloseTo(far.z, 1);
+      // The camera went along.
+      expect(camera.position.clone().sub(controls.target).distanceTo(view)).toBeLessThan(1e-6);
+    },
+  );
+
+  it('coasts without the camera when that has somewhere to be (#387)', () => {
+    const { sailor, camera, run, leaveFor } = setup();
+    key('keydown', 'w');
+    run(800);
+    const [start, seen] = [sailor.at(), camera.position.clone()];
+    leaveFor(1000, false);
+    expect(sailor.at()).not.toEqual(start);
+    expect(camera.position).toEqual(seen);
+  });
+
+  it('leaves the ship to whoever has it next, and goes on from its speed when taken again (#387)', () => {
+    const first = setup();
+    key('keydown', 'w');
+    first.run(800);
+    first.leaveFor(100);
+    const again = setup({ again: first });
+    const start = again.sailor.at();
+    again.run(100);
+    expect(again.sailor.at()).not.toEqual(start);
+    // Put somewhere else, it stays there.
+    const coast = again.helm.stop();
+    const elsewhere: Pose = { at: [40, 0, 40], heading: 0 };
+    again.sailor.put(elsewhere, () => undefined);
+    expect(coast(1e4, true)).toBe(false);
+    expect(again.sailor.at()).toBe(elsewhere.at);
   });
 
   it('gives the drags back after the helm is left', () => {

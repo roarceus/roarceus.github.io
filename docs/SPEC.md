@@ -419,7 +419,7 @@ view in the panel, and a real command.
 - **The bay (#339):** the harbor lies in a wide bay with a shore all around: beaches, cliffs, pines, a village, and hills, with
   the setting sun in its one opening, which the ship can sail out of. Lit buoys line the ways out and move aside for the ship. A shipwreck, a sea cave, a
   camp, and a bottle are there to find; they're scenery, and hold nothing that isn't elsewhere, except the bottle's few words. The ship never goes
-  through land, nor does the camera at its helm, and selecting anything sails the ship there from anywhere. With nothing selected (Esc, say) it stays where it is, and a trip it's on goes on (#386). The bay loads after the harbor shows and
+  through land, nor does the camera at its helm, and selecting anything sails the ship there from anywhere. With nothing selected (Esc, say) it stays where it is, and a trip it's on goes on (#386). Leaving the helm lets it coast to rest, as letting go of a key does (#387). The bay loads after the harbor shows and
   fades in; without it (offline, say) the ship stays in the harbor. With reduced or paused motion it's all there, and still. Not on the flat map.
 - **The animals (#340):** a humpback whale comes up at random in view, blows twice, and dives with its tail up, only where all
   of it has open water. Seals lie on rocks and on two beaches: near the ship they slide in head first, look at it from the

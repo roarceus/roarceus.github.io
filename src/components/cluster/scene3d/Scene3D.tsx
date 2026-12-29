@@ -98,7 +98,7 @@ import type { Booth } from './booth';
 import type * as Cards from './BoothCard';
 import type * as Notes from './BottleNote';
 import type { Flight } from './flight';
-import type { Helm } from './helm';
+import type { Coast, Helm } from './helm';
 import type { Landmarks } from './landmarks';
 import type { Plunger } from './plunger';
 import type * as Interior from './room';
@@ -545,6 +545,8 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       let sailing = false;
       /** The ship's steering, while the visitor has the helm (#329). */
       let helm: Helm | undefined;
+      /** Left while it moved, the ship coasts to rest (#387). */
+      let coast: Coast | undefined;
       /** It moves the ship or the camera. */
       let steered = false;
       /** The visitor left the ship where it is: it stays there until something is selected. */
@@ -802,7 +804,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       };
       const draw = (now: number, idle: boolean): Motion => {
         refit();
-        steered = helm?.step(now) ?? false;
+        steered = (helm ? helm.step(now) : coast?.(now, !atHome)) ?? false;
         if (signal?.step(now)) steered = true;
         // Before the packets: a reply follows it.
         sailing = sail(now);
@@ -1201,6 +1203,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const steer = (atOnce = false) => {
         const now = atOnce || $reducedMotion.get();
         adrift = false;
+        coast = undefined;
         objects.ship.go(portOf(shown, $selection.get(), $insidePod.get()), now);
         // Until the next frame says whether it moves.
         sailing ||= !now;
@@ -1216,7 +1219,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const leaveHelm = () => {
         signal?.skip();
         boarding = false;
-        helm?.stop();
+        if (helm) coast = helm.stop();
         helm = undefined;
         picking.showCursor();
         steered = false;

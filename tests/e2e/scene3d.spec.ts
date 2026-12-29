@@ -16,6 +16,7 @@ import {
   landed,
   LOAD_MS,
   LONG_MS,
+  patient,
   screenOf,
   spotOf,
   still,
@@ -196,7 +197,9 @@ test.describe('3D scene loader @dashboard', () => {
   }) => {
     const stage = await slowScene(page, 'no-preference');
     // The sea moves: motion to measure. (No command here: its own announcement would replace the notice's.)
-    await expect(stage).toHaveAttribute('data-renderer', 'svg');
+    // Frames over half a second late count as a covered window's, so nothing is judged while a busy runner still draws the
+    // last parts of the harbor for the first time: with 6 s of those it took 7.4 s.
+    await patient(stage).toHaveAttribute('data-renderer', 'svg');
     await expect(stage.locator('[data-cluster-map="wide"]')).toBeVisible();
     const notice = stage.locator('[data-scene-notice]');
     await expect(notice).toContainText('The 3D view was running too slowly.');
@@ -2093,6 +2096,52 @@ test.describe('3D scene loader @dashboard', () => {
         return Math.hypot(x - dock.x, z - dock.z);
       };
       await holdKey(page, 'w', () => expect.poll(off, { timeout: 15_000 }).toBeGreaterThan(5));
+    });
+
+    test('coasts to rest after Esc, and the camera goes along (#387)', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await drawn(page);
+      await takeHelm(page);
+      await still(page);
+      // In the page: every frame from Esc on, with the key still down as a visitor has it.
+      const steps = await page.evaluate(
+        () =>
+          new Promise<{ ship: number; view: number }[]>((resolve) => {
+            const key = (type: 'keydown' | 'keyup', name: string, code: string) =>
+              document.body.dispatchEvent(
+                new KeyboardEvent(type, { key: name, code, bubbles: true, cancelable: true }),
+              );
+            const read = () => ({
+              ship: window.__scene3d?.ship?.() ?? [NaN, 0, NaN],
+              view: window.__scene3d?.camera?.().position ?? [NaN, 0, NaN],
+            });
+            const first = read();
+            const seen: { ship: number; view: number }[] = [];
+            let [before, left] = [first, false];
+            const far = (a: readonly number[], b: readonly number[]) =>
+              Math.hypot((a[0] ?? NaN) - (b[0] ?? NaN), (a[2] ?? NaN) - (b[2] ?? NaN));
+            const look = () => {
+              const now = read();
+              if (left) seen.push({ ship: far(now.ship, before.ship), view: far(now.view, before.view) });
+              else if (far(now.ship, first.ship) > 8) {
+                key('keydown', 'Escape', 'Escape');
+                left = true;
+              }
+              before = now;
+              if (left && !window.__scene3d?.moving?.()) {
+                key('keyup', 'w', 'KeyW');
+                resolve(seen);
+              } else requestAnimationFrame(look);
+            };
+            key('keydown', 'w', 'KeyW');
+            look();
+          }),
+      );
+      await expect(button(page, 'Take the helm')).toBeVisible();
+      const all = (of: 'ship' | 'view') => steps.reduce((sum, step) => sum + step[of], 0);
+      expect(all('ship')).toBeGreaterThan(1);
+      expect(all('view')).toBeCloseTo(all('ship'), 1);
+      expect((await sceneState(page))?.selected).toBeUndefined();
     });
 
     test('leaves the ship where it is when Esc comes twice before it has docked (#386)', async ({ page }) => {

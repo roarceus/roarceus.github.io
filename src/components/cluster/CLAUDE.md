@@ -89,6 +89,8 @@
 - **The ship stays (#386):** only a selection moves it. After any change call `steerOn`, never `steer`: with nothing selected, or the contact
   form, the ship stays, or ends its trip. `adrift` is only for a ship left by hand, whose camera stays too. The lighthouse's dock is the berth.
   Only a new scene and a lost connection send the ship home by themselves. `map-sync.ts` has the same rule.
+- **Leaving the helm (#387):** `stop()` gives back what lets the ship coast to rest. `coast` in Scene3D runs it until `steer` or the helm takes the
+  ship, and the camera goes along only while it isn't home. Never drop the speed in `leaveHelm`: both stopped dead.
 - **Helm (#329):** `lib/scene/helm.ts` has the water, the steering, and the way to a dock from any spot; `scene3d/helm.ts`
   has the keys, the held pointer, and the camera. Both load only when someone takes the helm: import nothing but types
   from them in the scene. The ship is put somewhere only through the sailor's `put`, which also gives it the pilot
