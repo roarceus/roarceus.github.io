@@ -1575,7 +1575,23 @@ One PR per audit that finds something, as in Stage 7. Reports go in `docs/audits
 
 - [ ] **Step 2: performance:** Lighthouse mobile at 90 or more, frame rate, draw calls, and memory on this machine's GPU
       and with software graphics, battery use idle against v0.8.2, and the fallback on a slowed GPU. A phone held sideways
-      draws more than the scene's limits (Task 12f's notes).
+      draws more than the scene's limits (Task 12f's notes). Measure all of it first (2a to 2e), then fix.
+  - [ ] **2a, Lighthouse:** the production build, mobile profile, every page in `lighthouserc`, five runs each and ten of `/`, with
+        the GPU and with software graphics, every run counted. The bar is a median of 90. `/` with a GPU is an accepted limit (#265):
+        compare it with 0.8.2 on the same day, so a drop shows.
+  - [ ] **2b, draw calls and triangles:** the most the scene draws at 320x568, 375x812, 844x390, 768x1024, 1280x800, and 1920x1080, at
+        home with the whale up, a breeze, and a pod failing, then from above, at the helm, and in the room. For 844x390, a list of what is drawn there and
+        isn't on a desk.
+  - [ ] **2c, frame rate and memory:** frame times during the arrival, a glide, sailing, the helm, and at rest, on the NVIDIA GPU,
+        the AMD one, and software graphics. Memory at the start, after ten minutes at rest, and after twenty rounds of room, helm, and
+        flat map: it must level off.
+  - [ ] **2d, battery at rest:** this build against 0.8.2, both visible and untouched for ten minutes: frames drawn, processor and GPU
+        time, GPU watts, and what Windows says the battery loses with the charger out. Also with motion paused and the tab hidden, where nothing may draw.
+  - [ ] **2e, the fallback on a slowed GPU:** a shader that keeps the real GPU busy, set to about 40, 20, 10, and 2 frames a second,
+        with the real limits (25 for 3 s) at 60 and 165 Hz. Under 25 the flat map takes over with its notice, and `Try 3D again` works; at 40 the
+        3D scene stays. Check first: on a fast screen, quick empty ticks between slow draws may hide how slow the scene is.
+  - [ ] **2f, fix and report:** an issue and a failing test first for each broken budget. A fix that changes how something looks waits for my yes,
+        with pictures and numbers. Then `docs/audits/performance.md`, with Stage 7's results kept below the new ones.
 - [ ] **Step 3: browsers:** Chrome, Firefox, and WebKit at phone, tablet, and desk sizes, and a real phone if I can.
       What isn't tested is written down.
 - [ ] **Step 4: fix** what they find, each with a test. Cosmetic leftovers are listed, not fixed.
