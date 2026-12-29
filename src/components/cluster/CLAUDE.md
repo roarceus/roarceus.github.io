@@ -40,6 +40,7 @@
   Neither is enough alone: a slow GPU leaves the browser quick, and software graphics answer the fence at once. Never go back
   to counting ticks: the flat map then never came, not even at 2 frames a second.
 - **Loading in parts (#383):** what builds the harbor is a generator, and `inParts` (`parts.ts`) gives the page a turn about every 5 ms.
+  WebKit fits a whole frame into each turn, so there it's every 30: time both browsers after a change to it.
   Anything new that takes longer than that gets a `yield`. What only shows up later (a gull, a packet) needs a hidden twin in the
   scene from the start (`primer`), or its shaders are made in the middle of a frame: 60 ms for the first gull. On phones 3D waits for
   the first paint, since a WebGL context asked for earlier blocks the page until then.

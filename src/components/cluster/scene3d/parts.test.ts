@@ -11,8 +11,8 @@ import { buildLandmarks } from './landmarks';
 import { TOKENS, type Palette } from './palette';
 import { compileInParts, inParts } from './parts';
 
-/** Work of so many ms a part, on a clock that only the work moves. */
-function work(costs: number[]) {
+/** Work of so many ms a part, on a clock that only the work moves, and each pause by the next of `waits`. */
+function work(costs: number[], waits: number[] = []) {
   let now = 0;
   vi.spyOn(performance, 'now').mockImplementation(() => now);
   const log: string[] = [];
@@ -31,6 +31,7 @@ function work(costs: number[]) {
       port2 = {
         postMessage: () => {
           log.push('pause');
+          now += waits.shift() ?? 0;
           queueMicrotask(this.port1.onmessage);
         },
       };
@@ -49,6 +50,29 @@ describe('inParts', () => {
     const { parts, log } = work([2, 2, 2, 9, 1]);
     await expect(inParts(parts())).resolves.toBe('built');
     expect(log).toEqual(['pause', '2 ms', '2 ms', '2 ms', 'pause', '9 ms', 'pause', '1 ms']);
+  });
+
+  /** As on a new page, which has seen no pause yet. */
+  const fresh = async () => {
+    vi.resetModules();
+    return (await import('./parts')).inParts;
+  };
+
+  it('works for longer where every pause is long, since WebKit fits a whole frame into each', async () => {
+    const { parts, log } = work([9, 9, 9, 9, 9], [25, 25]);
+    await (
+      await fresh()
+    )(parts());
+    expect(log).toEqual(['pause', '9 ms', '9 ms', '9 ms', '9 ms', 'pause', '9 ms']);
+  });
+
+  it('keeps to small steps once any pause on the page was short', async () => {
+    const { parts, log } = work([6, 6], [1, 40, 40, 40, 40, 40]);
+    const build = await fresh();
+    await build(parts());
+    log.length = 0;
+    await build(parts());
+    expect(log).toEqual(['pause', '6 ms', 'pause', '6 ms', 'pause']);
   });
 
   it('fails with the part that failed', async () => {
