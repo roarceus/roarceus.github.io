@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { countsFrame, sharpness, watchFps } from './fps';
+import { fences } from '../../../../tests/support/fences';
+import { countsFrame, frameCosts, sharpness, watchFps } from './fps';
 
 /** Feeds `count` frames `every` ms apart from `from`, each counting or not; returns the last time. */
 function feed(watch: ReturnType<typeof watchFps>, from: number, every: number, count: number, counts = true) {
@@ -203,18 +204,98 @@ describe('watchFps', () => {
   });
 });
 
+describe('frameCosts', () => {
+  /** The costs of the frames that count, from draws and ticks at the given times. `done` is when the GPU has each. */
+  function costsOf(ticks: number[], draws: number[], done: number[], hidden: number[] = []) {
+    let now = 0;
+    const costs = frameCosts(fences((frame) => (done[frame] ?? Infinity) <= now));
+    const found: number[] = [];
+    let last = 0;
+    for (now of ticks) {
+      costs.tick(now, hidden.includes(now), (at, moved) => {
+        if (moved) found.push(at - last);
+        last = at;
+      });
+      if (draws.includes(now)) costs.drawn(now, true);
+    }
+    return found;
+  }
+
+  it('is the time between two frames where the page waits for each', () => {
+    expect(costsOf([0, 16, 32, 232, 248], [0, 16, 32, 232], [16, 32, 232, 248])).toEqual([16, 16, 200]);
+  });
+
+  it('is what the GPU took where the page goes on without it, not how late the frame was', () => {
+    // Drawn every 10 ms, finished every 40: each is later than the one before, and none took longer.
+    const ticks = Array.from({ length: 21 }, (_, i) => i * 10);
+    expect(costsOf(ticks, [0, 10, 20, 30], [40, 80, 120, 160])).toEqual([30, 40, 40]);
+  });
+
+  it('is the longest wait before the next draw where the fence is over at once, as in software graphics', () => {
+    // Drawn, answered a tick later, and the page held up only after that.
+    const ticks = [0, 7, 14, 160, 167, 600, 607, 614, 760, 767, 1200, 1207];
+    expect(costsOf(ticks, [0, 600, 1200], [7, 607, 1207])).toEqual([433, 433]);
+    expect(costsOf([0, 7, 14, 160, 167, 174], [0, 167], [7, 174])).toEqual([146]);
+  });
+
+  it('skips the frames that waited while the tab was hidden', () => {
+    expect(
+      costsOf([0, 16, 60_000, 60_016, 60_032], [0, 16, 60_000, 60_016], [16, 60_000, 60_016], [60_000]),
+    ).toEqual([16]);
+  });
+
+  it('counts a frame as late as a hidden one while the GPU still works: that is no covered window', () => {
+    expect(costsOf([0, 600, 1200, 1800], [0, 600, 1200], [1190, 1790], [600, 1200])).toEqual([600, 600]);
+  });
+
+  it('never counts a frame that nothing moved in, however late the next one is', () => {
+    const costs = frameCosts(fences(() => true));
+    const each = vi.fn();
+    costs.drawn(0, false);
+    costs.tick(5000, false, each);
+    costs.drawn(5000, true);
+    costs.tick(5016, false, each);
+    expect(each).toHaveBeenCalledExactlyOnceWith(5000, false);
+  });
+
+  it('gives up on a graphics driver that never answers', () => {
+    const asked = fences(() => false);
+    const costs = frameCosts(asked);
+    for (let i = 0; i < 200; i++) {
+      costs.drawn(i * 16, true);
+      costs.tick(i * 16 + 16, false, (_, moved) => {
+        expect(moved).toBe(false);
+      });
+    }
+    expect(asked.kept()).toBeLessThan(40);
+  });
+
+  it('finds the 18 frames a second of a GPU I slowed here, on a 143 Hz screen', () => {
+    // The gaps between the browser's frames, and in which of them the scene drew and the GPU was done.
+    const gaps = [
+      7, 7, 7, 7, 7, 28, 7, 7, 42, 7, 49, 56, 7, 42, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7,
+    ];
+    const ticks = gaps.reduce<number[]>((all, gap) => [...all, (all.at(-1) ?? 0) + gap], [0]);
+    const at = (frames: number[]) => frames.map((frame) => ticks[frame] ?? NaN);
+    const found = costsOf(ticks, at([4, 6, 9, 10, 11]), at([9, 11, 12, 14, 23]));
+    const mean = found.reduce((sum, cost) => sum + cost, 0) / found.length;
+    expect(found).toHaveLength(4);
+    expect(1000 / mean).toBeGreaterThan(15);
+    expect(1000 / mean).toBeLessThan(22);
+  });
+});
+
 describe('countsFrame', () => {
-  const moving = { moved: true, arrived: true, reduced: false, hidden: false };
+  const moving = { moved: true, arrived: true, reduced: false };
 
   it('counts a frame that follows motion after the arrival', () => {
     expect(countsFrame(moving)).toBe(true);
   });
 
-  it('never counts render on demand, the arrival, reduced motion, or a hidden tab', () => {
+  it('never counts render on demand, the arrival, or reduced motion', () => {
     expect(countsFrame({ ...moving, moved: false })).toBe(false);
     expect(countsFrame({ ...moving, arrived: false })).toBe(false);
     expect(countsFrame({ ...moving, reduced: true })).toBe(false);
-    expect(countsFrame({ ...moving, hidden: true })).toBe(false);
   });
 });
 

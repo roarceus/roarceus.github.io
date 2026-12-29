@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { sharpness, watchFps } from './fps';
+import { fences } from '../../../../tests/support/fences';
+import { frameCosts, sharpness, watchFps } from './fps';
 import { startLoop, type Motion } from './loop';
 
 /** A document whose `hidden` we flip, and a frame queue we flush by hand. */
 function setup(
   draw: (now: number, idle: boolean) => Motion = vi.fn((): Motion => 'still'),
-  onTick?: (now: number, wasHidden: boolean, resting: boolean) => void,
+  onTick?: (now: number, wasHidden: boolean) => void,
 ) {
   let hidden = false;
   const listeners = new Set<() => void>();
@@ -254,17 +255,20 @@ describe('startLoop while only the sea moves (#307)', () => {
       const onLow = vi.fn();
       const fps = watchFps(onLow);
       const sharp = sharpness();
-      let moved = false;
       let draws = 0;
+      // Each draw is over by the time the next frame comes, as where the page itself draws it.
+      const costs = frameCosts(fences(() => true));
       const { flush } = setup(
-        () => {
+        (now) => {
           draws++;
-          moved = true;
+          costs.drawn(now, true);
           return 'ambient';
         },
-        (now, hid, resting) => {
-          sharp.frame(now, moved && !hid && !resting);
-          fps.frame(now, moved && !hid && !resting);
+        (now, hid) => {
+          costs.tick(now, hid, (at, moved) => {
+            sharp.frame(at, moved);
+            fps.frame(at, moved);
+          });
         },
       );
       let now = 1000;
@@ -292,6 +296,64 @@ describe('startLoop while only the sea moves (#307)', () => {
     it('holds nothing back while frames come in time', () => {
       expect(slow(40, 10).draws).toBeGreaterThan(170);
       expect(slow(40, 10).onLow).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('on a slow GPU, which draws apart from the page and lets frames queue up (#382)', () => {
+    /** Idle motion for `seconds` on a screen of `rate` Hz whose GPU takes `ms` a frame. */
+    function slowed(ms: number, rate: number, seconds: number, motion: Motion = 'beating') {
+      const onLow = vi.fn();
+      const fps = watchFps(onLow);
+      const sharp = sharpness();
+      let now = 1000;
+      let before = now;
+      /** When the GPU is done with each frame it was given. */
+      const done: number[] = [];
+      const costs = frameCosts(
+        fences((frame) => {
+          return (done[frame] ?? Infinity) < now;
+        }),
+      );
+      const { flush } = setup(
+        (at) => {
+          done.push(Math.max(at, done.at(-1) ?? 0) + ms);
+          costs.drawn(at, true);
+          return motion;
+        },
+        (at, hid) => {
+          // The loop calls a frame hidden that came over half a second late: a covered window looks the same.
+          const late = at - before > 500;
+          before = at;
+          costs.tick(at, hid || late, (when, moved) => {
+            sharp.frame(when, moved);
+            fps.frame(when, moved);
+          });
+        },
+      );
+      while (now < 1000 + seconds * 1000 && !onLow.mock.calls.length) {
+        // The browser gives the page no frame while four wait.
+        const full = done.at(-4) ?? 0;
+        do now += 1000 / rate;
+        while (now < full);
+        flush(now);
+      }
+      return { onLow, sharp, seconds: (now - 1000) / 1000 };
+    }
+
+    it.each([60, 144])('falls back at 20, 10, and 2 frames a second on a %i Hz screen', (rate) => {
+      for (const ms of [50, 100, 500])
+        for (const motion of ['ambient', 'beating', 'moving'] as const) {
+          const { onLow, sharp, seconds } = slowed(ms, rate, 20, motion);
+          expect(onLow, `${String(ms)} ms, ${motion}`).toHaveBeenCalledOnce();
+          expect(seconds).toBeLessThan(15);
+          if (ms > 50) expect(sharp.scale()).toBe(0.5);
+        }
+    });
+
+    it.each([30, 60, 144])('stays in 3D on a %i Hz screen whose GPU keeps up, or nearly', (rate) => {
+      for (const ms of [2, 10, 26])
+        for (const motion of ['ambient', 'beating', 'moving'] as const)
+          expect(slowed(ms, rate, 30, motion).onLow, `${String(ms)} ms, ${motion}`).not.toHaveBeenCalled();
     });
   });
 

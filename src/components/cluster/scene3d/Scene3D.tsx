@@ -68,7 +68,7 @@ import {
   shiftView,
 } from './camera';
 import { DockPrompt } from './DockPrompt';
-import { countsFrame, sharpness, watchFps } from './fps';
+import { countsFrame, frameCosts, sharpness, watchFps } from './fps';
 import { HelmButtons, HelmCorner } from './HelmButtons';
 import { Labels, type LabelsHandle } from './Labels';
 import { startLoop, type Motion } from './loop';
@@ -771,8 +771,9 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         roomFrame = now;
         return room.step(dt, $reducedMotion.get());
       };
-      // The low-fps check (design doc §10) counts only motion after the arrival, never reduced motion. It reads the
-      // browser's frames, not ours: idle motion draws 30 or 60 a second on the fastest computer (#307).
+      // The low-fps check (design doc §10) counts only motion after the arrival, never reduced motion. It reads what
+      // a frame took, not how many there are: idle motion draws 30 or 60 a second on the fastest computer (#307).
+      const costs = frameCosts(renderer.getContext() as WebGL2RenderingContext);
       // The test build leaves it off unless a test sets its limits: CI draws in software.
       const limits = hook ? window.__fpsWatch : {};
       const fps = limits && watchFps(onSlow, limits);
@@ -837,19 +838,21 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
               : drifting || turning
                 ? 'ambient'
                 : 'still';
+        costs.drawn(now, motion !== 'still');
         return motion;
       };
       const loop = startLoop(draw, {
-        onTick: (now, hidden, resting) => {
-          const moved = motion !== 'still' && !resting;
-          if (sharp.frame(now, moved && !hidden) !== undefined) {
-            renderer.setPixelRatio(pixelRatio());
-            loop.invalidate();
-          }
-          fps?.frame(
-            now,
-            countsFrame({ moved, arrived: flight === undefined, reduced: $reducedMotion.get(), hidden }),
-          );
+        onTick: (now, hidden) => {
+          costs.tick(now, hidden, (at, moved) => {
+            if (sharp.frame(at, moved) !== undefined) {
+              renderer.setPixelRatio(pixelRatio());
+              loop.invalidate();
+            }
+            fps?.frame(
+              at,
+              countsFrame({ moved, arrived: flight === undefined, reduced: $reducedMotion.get() }),
+            );
+          });
         },
       });
       loop.pause();

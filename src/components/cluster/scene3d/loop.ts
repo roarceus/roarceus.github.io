@@ -46,10 +46,8 @@ interface LoopDeps {
   /**
    * Every animation frame while the loop runs, drawn or not: what the computer can do, where the capped draws
    * don't say. `wasHidden` is whether the tab was hidden since the last one (`doc.hidden` is already false by then).
-   * `resting` while idle motion waits after a slow frame: these frames draw nothing, so they're quick, and say
-   * nothing about the computer.
    */
-  onTick?: ((now: number, wasHidden: boolean, resting: boolean) => void) | undefined;
+  onTick?: ((now: number, wasHidden: boolean) => void) | undefined;
 }
 
 export function startLoop(
@@ -88,10 +86,9 @@ export function startLoop(
       frame = undefined;
       const hid = wasHidden;
       wasHidden = false;
-      const resting = !dirty && longest > SLOW.ms;
       if (ticked !== undefined && !hid) longest = Math.max(longest, Math.min(SLOW.most, now - ticked));
       ticked = now;
-      onTick?.(now, hid, resting);
+      onTick?.(now, hid);
       const rested = longest <= SLOW.ms || now - drawnAt >= SLOW.times * longest;
       if (dirty || (rested && now >= due - EARLY_MS)) {
         const idle = !dirty;
