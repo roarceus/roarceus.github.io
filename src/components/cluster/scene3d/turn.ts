@@ -70,7 +70,7 @@ export function startTurn(deps: TurnDeps): LightTurn {
 
   const shade = document.createElement('div');
   shade.className =
-    'pointer-events-none absolute inset-x-0 bottom-0 h-67.5 bg-linear-to-b from-transparent to-bg/85 to-75% transition-opacity duration-700 starting:opacity-0 in-data-[turn=over]:opacity-0';
+    'pointer-events-none absolute inset-x-0 bottom-0 h-67.5 upright:max-sm:h-85 bg-linear-to-b from-transparent to-bg/85 to-75% transition-opacity duration-700 starting:opacity-0 in-data-[turn=over]:opacity-0';
   const said = document.createElement('p');
   said.setAttribute('role', 'status');
   said.dataset.turnWords = '';

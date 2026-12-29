@@ -1553,7 +1553,7 @@ program. We keep the booth as it looks today: with the light my face is too fair
 
 One PR per audit that finds something, as in Stage 7. Reports go in `docs/audits/`.
 
-- [ ] **Step 1: accessibility:** axe on every page and state; a keyboard-only pass of arrival, buttons, map, cards,
+- [x] **Step 1: accessibility:** axe on every page and state; a keyboard-only pass of arrival, buttons, map, cards,
       prompt, room, contact, plain view; contrast from screenshots in every state at 375 and 1280; 200% and 400% zoom;
       reduced motion. Screen readers passed in Stage 7 and aren't repeated.
   - [x] **1a, axe:** a table of every page and state against the tests that check it, then runs for the states with no check
@@ -1566,11 +1566,11 @@ One PR per audit that finds something, as in Stage 7. Reports go in `docs/audits
   - [x] **1d, zoom:** 200% (640x400) and 400% (320x200 and 320x256), with the rule's text spacing: nothing cut, covered, or sideways.
   - [x] **1e, reduced motion:** the system's setting and `Pause motion`, from the start and turned on midway: nothing moves by
         itself, and every state still arrives.
-  - [ ] **1f, fix and report:** a failing test first for each AA failure. A fix that changes how something looks waits for my yes, with
+  - [x] **1f, fix and report:** a failing test first for each AA failure. A fix that changes how something looks waits for my yes, with
         pictures. Then `docs/audits/accessibility.md`, with Stage 7's results kept below the new ones.
 
-  **Found** (2026-12-28): five AA failures, in the [report](../audits/accessibility.md). Four are fixed. The fifth, a taller shade under the
-  words of the turn on narrow phones, waits for my yes. The camera that stopped too close in a container (#376) is fixed in the same PR:
+  **Found** (2026-12-28): five AA failures, in the [report](../audits/accessibility.md). All are fixed. The fifth fix, a taller shade under the
+  words of the turn on narrow phones, changed the look: approved from pictures on 2026-12-28. The camera that stopped too close in a container (#376) is fixed in the same PR:
   the step inside set the camera's limit before it measured the card that had just opened.
 
 - [ ] **Step 2: performance:** Lighthouse mobile at 90 or more, frame rate, draw calls, and memory on this machine's GPU
