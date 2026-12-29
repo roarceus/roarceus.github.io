@@ -13,14 +13,19 @@ const setup = () => {
   const camera = new PerspectiveCamera();
   /** What each frame showed. */
   const frames: unknown[][] = [];
+  /** Whether it drew the shadows too. */
+  const shadows: boolean[] = [];
   const renderer = {
     setScissor: vi.fn(),
     setScissorTest: vi.fn(),
+    shadowMap: { needsUpdate: false },
     render: vi.fn(() => {
+      shadows.push(renderer.shadowMap.needsUpdate);
+      renderer.shadowMap.needsUpdate = false;
       frames.push([sea, light, cluster, island, barge].filter(({ visible }) => visible));
     }),
   };
-  return { scene, cluster, sea, island, barge, light, camera, renderer, frames };
+  return { scene, cluster, sea, island, barge, light, camera, renderer, frames, shadows };
 };
 const count = (parts: Generator<undefined, unknown>) => {
   let made = 0;
@@ -30,7 +35,7 @@ const count = (parts: Generator<undefined, unknown>) => {
 
 describe('getting the first frame ready (#383)', () => {
   it('draws a part at a time in one pixel, always with the lights, and leaves all as it was', () => {
-    const { scene, cluster, sea, island, barge, light, camera, renderer, frames } = setup();
+    const { scene, cluster, sea, island, barge, light, camera, renderer, frames, shadows } = setup();
     const parts = drawParts(renderer, partsOf(scene, cluster), camera, scene, () => true);
     parts.next();
     // Between two parts the page may do anything, so it finds the scene whole.
@@ -41,6 +46,8 @@ describe('getting the first frame ready (#383)', () => {
       [sea, light, cluster],
       [light, cluster, island],
     ]);
+    // Without a shadow map three.js uploads an empty one of its own, and never frees it.
+    expect(shadows).toEqual([true, true]);
     expect(renderer.setScissor).toHaveBeenCalledWith(0, 0, 1, 1);
     expect(renderer.setScissorTest.mock.calls).toEqual([[true], [false], [true], [false]]);
     expect(barge.visible).toBe(false);

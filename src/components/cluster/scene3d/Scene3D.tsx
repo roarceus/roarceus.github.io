@@ -1980,7 +1980,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         const tier = pickTier(renderer.capabilities, sceneScreen().phone);
         const objects = await inParts(buildScene(layout, tier, palette));
         // Nothing of it was drawn, so the GPU has nothing to free.
-        if (mine === starts) start(data, layout, tier, palette, objects);
+        if (mine !== starts) return;
+        // A scene that's shown now stays until the next one is built, or the harbor would blink.
+        stop?.(false);
+        stop = undefined;
+        start(data, layout, tier, palette, objects);
       } catch {
         if (mine === starts) onError();
       }
@@ -2001,15 +2005,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
     // three.js rebuilds its own state first (its listener was added before ours); we rebuild the scene.
     const restored = () => {
       contextLost = false;
-      stop?.(false);
-      stop = undefined;
       if (snapshot) void tryStart(snapshot);
     };
     // Another arrangement, or other graphics: a new scene, with the same selection from the stores.
     const stopScreen = watchScreen(() => {
       if (!snapshot || contextLost) return;
-      stop?.(false);
-      stop = undefined;
       void tryStart(snapshot);
     });
     canvas.addEventListener('webglcontextlost', lost);

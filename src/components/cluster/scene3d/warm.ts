@@ -9,7 +9,9 @@ export const partsOf = (scene: Scene, cluster: Object3D) =>
  * the GPU everything there is, held the page up for 60 to 80 ms. It stops once the scene isn't `live` any more.
  */
 export function* drawParts(
-  renderer: Pick<WebGLRenderer, 'render' | 'setScissor' | 'setScissorTest'>,
+  renderer: Pick<WebGLRenderer, 'render' | 'setScissor' | 'setScissorTest'> & {
+    shadowMap: Pick<WebGLRenderer['shadowMap'], 'needsUpdate'>;
+  },
   all: readonly Object3D[],
   camera: Camera,
   scene: Scene,
@@ -23,6 +25,8 @@ export function* drawParts(
     const others = parts.filter((other) => other !== part && other.visible);
     for (const other of others) other.visible = false;
     renderer.setScissorTest(true);
+    // Without a shadow map three.js uploads an empty one of its own, and never frees it.
+    renderer.shadowMap.needsUpdate = true;
     try {
       renderer.render(scene, camera);
     } finally {
