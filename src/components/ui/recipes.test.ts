@@ -54,9 +54,20 @@ describe('ui recipes', () => {
     expect(classes(target)).toEqual(expect.arrayContaining(['min-h-11', 'min-w-11']));
   });
 
+  it("draws the focus ring inside a plate's button, since the plate cuts off what sticks out (#315)", () => {
+    for (const drawn of [plateButton(), plateButton('main'), plateButton('heal')].map(classes)) {
+      const inside = classes(focusRing).map((c) =>
+        c.replace('visible:outline-offset', 'visible:-outline-offset'),
+      );
+      expect(drawn).toEqual(expect.arrayContaining(inside));
+      // Both set the same property, and this one would win.
+      expect(drawn).not.toContain('focus-visible:outline-offset-2');
+    }
+  });
+
   it("draws a line under a plate's button on hover, and never fills it (#359)", () => {
     for (const drawn of [plateButton(), plateButton('main'), plateButton('heal')].map(classes)) {
-      expect(drawn).toEqual(expect.arrayContaining(['hover:before:scale-x-100', ...classes(focusRing)]));
+      expect(drawn).toContain('hover:before:scale-x-100');
       expect(drawn.filter((c) => c.startsWith('hover:bg-'))).toEqual([]);
     }
     expect(classes(plateButton())).toContain('hover:text-accent');

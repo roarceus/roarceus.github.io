@@ -804,7 +804,8 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
     stroke: var(--status-pending);
     stroke-dasharray: 0.2 0.12;
   }
-  .cluster-map [data-dimmed] {
+  /* Not its name or its ring, which show on hover and focus and have to be seen (#315). */
+  .cluster-map [data-dimmed] > :not(:global(.tip), .hit) {
     opacity: 0.25;
   }
   .cluster-map :global(.tip) {
@@ -823,7 +824,13 @@ const fills = (run: string, label: string) => `data-run:${run}|aria-label:${labe
     stroke: var(--scene-bg);
     stroke-width: 0.45;
   }
+  /* The plunger's raft lies on the dark water. */
+  .cluster-map :global(.plunger:focus-visible > g > .hit) {
+    stroke: var(--accent-soft);
+  }
   .cluster-map .pod:is([data-top], [data-phase='pending']):focus-visible .shape {
+    /* Its ring is on the pod itself, so a filter can't dim it now (#315). */
+    opacity: 1;
     stroke: var(--text);
     stroke-width: 0.6;
   }

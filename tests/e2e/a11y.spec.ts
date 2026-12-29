@@ -472,3 +472,133 @@ test.describe('accessibility of the game on home', () => {
     });
   }
 });
+
+// Stage 8's audit (#315): what it found on the finished harbor. All on the 2D map, which draws at any size without WebGL.
+test.describe('what the audit of the harbor found', () => {
+  test.use({ webgl: false });
+  test.beforeEach(() => {
+    test.skip(
+      !test.info().project.name.endsWith('-1280'),
+      'sets its own viewports; runs in the 1280px project',
+    );
+  });
+
+  for (const [width, height] of [
+    [1280, 800],
+    [375, 812],
+  ] as const)
+    test(`the buttons at the bottom show the whole ring at ${String(width)} (WCAG 2.4.7)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('./');
+      await load(page, '', false);
+      const button = page.locator('[data-explore]');
+      await button.focus();
+      // A key first: a ring shows for the keyboard only.
+      await page.keyboard.press('Shift+Tab');
+      await button.focus();
+      await expect(button).toHaveCSS('outline-style', 'solid');
+      // The plate cuts off what sticks out, so the ring has to lie inside.
+      await expect(button).toHaveCSS('outline-offset', '-2px');
+      // The header's plate cuts nothing off, and a light ring inside the orange `Contact` couldn't be seen.
+      const contact = page.locator('[data-scene-header]').getByRole('link', { name: 'Contact' });
+      await contact.focus();
+      await expect(contact).toHaveCSS('outline-style', 'solid');
+      await expect(contact).toHaveCSS('outline-offset', '2px');
+    });
+
+  test('the flat plunger has a ring that shows on the water (WCAG 2.4.7)', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('./');
+    await load(page, '', false);
+    const plunger = page.locator('a.plunger:visible');
+    await page.keyboard.press('Shift');
+    await plunger.focus();
+    const [ring, light] = await plunger.evaluate((link) => {
+      const probe = document.createElement('i');
+      probe.style.color = 'var(--accent-soft)';
+      document.body.append(probe);
+      const colors = [
+        getComputedStyle(link.querySelector('.hit') ?? link).stroke,
+        getComputedStyle(probe).color,
+      ];
+      probe.remove();
+      return colors;
+    });
+    expect(ring).toBe(light);
+  });
+
+  test('a pod that a skill filter dims shows its name and its ring in full (WCAG 1.4.3, 2.4.7)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`./?run=${encodeURIComponent('kubectl get pods -l skill=python')}`);
+    await load(page, '', false);
+    const pod = page.locator('a[data-dimmed][data-object="pod:huskyhub"]:visible');
+    await page.keyboard.press('Shift');
+    await pod.focus();
+    /** What is left of an element's own color, with all that it's in. */
+    const shows = (selector: string) =>
+      pod
+        .locator(selector)
+        .first()
+        .evaluate((element) => {
+          let opacity = 1;
+          for (let up: Element | null = element; up; up = up.parentElement)
+            opacity *= Number(getComputedStyle(up).opacity);
+          return opacity;
+        });
+    await expect(pod.locator('.tip')).toBeVisible();
+    expect(await shows('.tip')).toBe(1);
+    expect(await shows('.hit')).toBe(1);
+    // The dimming is the filter's message, so the pod itself keeps it.
+    expect(await shows('.shape')).toBe(0.25);
+    // One that stands on another, or waits, has its ring on itself.
+    await pod.evaluate((link) => {
+      link.setAttribute('data-top', '');
+    });
+    expect(await shows('.shape')).toBe(1);
+  });
+});
+
+test.describe('the arrival card at 400% zoom (#315)', () => {
+  test.use({ webgl: false, card: true });
+  test.beforeEach(() => {
+    test.skip(
+      !test.info().project.name.endsWith('-1280'),
+      'sets its own viewports; runs in the 1280px project',
+    );
+  });
+
+  for (const height of [200, 256])
+    test(`every button can be seen and pressed at 320x${String(height)} (WCAG 1.4.10, 2.4.11)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 320, height });
+      await page.goto('./');
+      await load(page, '', false);
+      const card = page.getByRole('region', { name: 'Arrival card' });
+      await expect(card).toBeVisible();
+      await expect(card).toHaveCSS('translate', /^(none|0px)$/);
+      for (const name of ['Close', /^Hiring/, /^Looking around/, /^Here for the kubectl/]) {
+        const button = card.getByRole('button', { name });
+        await button.focus();
+        // Firefox doesn't scroll on to a button that's partly in view, which the rule allows. All of it has to be in reach.
+        await expect(button).toBeInViewport();
+        await button.scrollIntoViewIfNeeded();
+        // The card lies tilted, and WebKit scrolls to where a button would be without that: 3px off at the edge.
+        await expect(button).toBeInViewport({ ratio: 0.9 });
+        // Nothing lies over it.
+        expect(
+          await button.evaluate((el) => {
+            const { x, y, width, height: tall } = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(x + width / 2, y + tall / 2));
+          }),
+          String(name),
+        ).toBe(true);
+      }
+      await expectNoHorizontalOverflow(page);
+      await expectNoSeriousA11yViolations(page, { targetSize: true });
+    });
+});

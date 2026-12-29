@@ -22,3 +22,5 @@
   `terminal/line.ts`, apart from the loader, so they don't import each other. The list lies over the output and `Next`, which are
   `invisible` under it, so `getByRole` finds no output while the prompt has something to suggest. `Next` renders on its own, so it
   has its own `useKeepFocus`. Without the chunk (offline) the prompt still runs commands, and Tab moves on.
+- **Focus ring in a `plate` (#315):** the group cuts off what sticks out, so the ring lies inside. Never join `focusRing` with
+  `-outline-offset-2`: both set the same property, and the stylesheet's order picks the winner, not the class list's.

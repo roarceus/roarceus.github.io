@@ -1546,14 +1546,33 @@ program. We keep the booth as it looks today: with the light my face is too fair
   as an error of the page. Now only the page it ends up with has to be clean.
 - On an upright phone the raft is out of the picture for about 2.5 to 3 minutes on its way to the front: the lighthouse's island fills
   the narrow screen.
+- A certificate's name can be hidden behind the raft at 320 wide and at 844x390. Task 13 looks at it.
+- Not tested: a real phone or tablet, iOS Safari, and a screen reader.
 
 ### Task 13: Checks on the finished site (#315)
 
 One PR per audit that finds something, as in Stage 7. Reports go in `docs/audits/`.
 
-- [ ] **Step 1: accessibility:** axe on every page and state; a keyboard-only pass of arrival, buttons, map, cards,
+- [x] **Step 1: accessibility:** axe on every page and state; a keyboard-only pass of arrival, buttons, map, cards,
       prompt, room, contact, plain view; contrast from screenshots in every state at 375 and 1280; 200% and 400% zoom;
       reduced motion. Screen readers passed in Stage 7 and aren't repeated.
+  - [x] **1a, axe:** a table of every page and state against the tests that check it, then runs for the states with no check
+        (the turn of the light, names over the scene, 400% zoom). What axe can't decide goes to 1c.
+  - [x] **1b, keyboard:** Tab and Shift+Tab from the address bar through every stop at 1280x800, 375x812, and 640x400: arrival,
+        card, turn, buttons, map (3D and flat), details, prompt and suggestions, room, booth, bottle, helm, plunger, contact,
+        plain view. Each stop: order, a visible ring, not covered, no trap, and where the focus goes after.
+  - [x] **1c, contrast:** screenshots at 375 and 1280 of every state, measuring text (4.5:1, or 3:1 when large) and rings and
+        icons (3:1) against the pixels really behind them, several frames each, since the scene moves.
+  - [x] **1d, zoom:** 200% (640x400) and 400% (320x200 and 320x256), with the rule's text spacing: nothing cut, covered, or sideways.
+  - [x] **1e, reduced motion:** the system's setting and `Pause motion`, from the start and turned on midway: nothing moves by
+        itself, and every state still arrives.
+  - [x] **1f, fix and report:** a failing test first for each AA failure. A fix that changes how something looks waits for my yes, with
+        pictures. Then `docs/audits/accessibility.md`, with Stage 7's results kept below the new ones.
+
+  **Found** (2026-12-28): five AA failures, in the [report](../audits/accessibility.md). All are fixed. The fifth fix, a taller shade under the
+  words of the turn on narrow phones, changed the look: approved from pictures on 2026-12-28. The camera that stopped too close in a container (#376) is fixed in the same PR:
+  the step inside set the camera's limit before it measured the card that had just opened.
+
 - [ ] **Step 2: performance:** Lighthouse mobile at 90 or more, frame rate, draw calls, and memory on this machine's GPU
       and with software graphics, battery use idle against v0.8.2, and the fallback on a slowed GPU. A phone held sideways
       draws more than the scene's limits (Task 12f's notes).

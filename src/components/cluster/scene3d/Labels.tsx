@@ -59,7 +59,7 @@ const POINTER = 10;
  * The scene's label layer (stage-4 design doc §9): HTML over the canvas, rendered once per scene.
  * Each drawn frame calls `update`, which projects the anchors, runs the declutter pass, and writes
  * positions and visibility straight to the spans, so a frame never re-renders React. Decorative like
- * the canvas: the object list and the panel carry the same names. Every label but the ship's sits on
+ * the canvas: the object list and the panel carry the same names. Every label sits on
  * the scene's background at 85%, so even the muted note keeps AA contrast over a lit platform.
  */
 export const Labels = memo(function Labels({ items, ref, onLayout }: Props) {

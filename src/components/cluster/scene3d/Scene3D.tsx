@@ -1494,10 +1494,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         roomSpots = spots;
         setObjects(list);
         setRoomLabels(items);
-        Object.assign(controls, cameraLimits(roomReach()));
         stopGlide();
         atHome = false;
         aim(ROOM_VIEW.ms);
+        // Once the cards are measured, or the view they need is past the limit, which holds the camera closer (#376).
+        Object.assign(controls, cameraLimits(roomReach()));
         const views = roomView();
         camera.position.copy(cut ? views.to.position : views.from.position);
         controls.target.copy(views.from.target);

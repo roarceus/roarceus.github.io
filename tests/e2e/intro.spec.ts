@@ -1,3 +1,4 @@
+import { contrastRatio } from '../../src/lib/utils/contrast';
 import {
   expectHydrated,
   expectNoHorizontalOverflow,
@@ -306,6 +307,59 @@ test.describe('the turn of the light @dashboard', () => {
     await home(page);
     await expect(words).toHaveCount(0);
   });
+
+  for (const [width, height] of [
+    [320, 568],
+    [375, 812],
+  ] as const)
+    test(`its words can be read over the brightest thing in the harbor at ${String(width)} (WCAG 1.4.3, #315)`, async ({
+      page,
+      browserName,
+    }) => {
+      oncePerBrowser();
+      // Playwright's own style for a screenshot breaks the page's CSP there. The shade is the same CSS everywhere.
+      test.skip(browserName === 'webkit', 'takes a screenshot');
+      await page.setViewportSize({ width, height });
+      await harbor(page);
+      await answer(page, 'Looking around').click();
+      await turning(page);
+      const words = page.locator('[data-turn-words][data-on]');
+      await expect(words).toBeVisible(FRAMED);
+      await expect(words).toHaveCSS('opacity', '1');
+      // The raft's paper bubble can drift anywhere under them: here it's all of the picture, without the words.
+      await page.evaluate(() => {
+        const slot = document.querySelector<HTMLElement>('[data-scene-slot]');
+        const canvas = slot?.querySelector('canvas');
+        const said = document.querySelector<HTMLElement>('[data-turn-words]');
+        if (!slot || !canvas || !said) throw new Error('no turn');
+        slot.style.background = 'var(--scene-booth-paper)';
+        canvas.style.opacity = '0';
+        for (const part of said.children)
+          if (part instanceof HTMLElement) part.style.webkitTextFillColor = 'transparent';
+      });
+      for (const [part, least] of [
+        ['b', 3],
+        ['span', 4.5],
+      ] as const) {
+        const line = words.locator(part);
+        const shot = await line.screenshot();
+        const [behind, own] = await line.evaluate(async (element, png) => {
+          const bytes = Uint8Array.from(atob(png), (letter) => letter.charCodeAt(0));
+          const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+          const pen = new OffscreenCanvas(image.width, image.height).getContext('2d');
+          if (!pen) throw new Error('no canvas');
+          pen.drawImage(image, 0, 0);
+          const hex = ([r = 0, g = 0, b = 0]: Uint8ClampedArray) =>
+            `#${[r, g, b].map((n) => n.toString(16).padStart(2, '0')).join('')}`;
+          // The shade is lightest at the top.
+          const top = hex(pen.getImageData(Math.round(image.width / 2), 1, 1, 1).data);
+          pen.fillStyle = getComputedStyle(element).color;
+          pen.fillRect(0, 0, 1, 1);
+          return [top, hex(pen.getImageData(0, 0, 1, 1).data)];
+        }, shot.toString('base64'));
+        expect(contrastRatio(own, behind), part).toBeGreaterThanOrEqual(least);
+      }
+    });
 
   test('plays again from the details', async ({ page }) => {
     await harbor(page);
