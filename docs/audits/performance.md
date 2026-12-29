@@ -48,6 +48,8 @@ Lighthouse makes every task four times as long, so anything over 12.5 ms counts.
 - **Ours:** about 20 tasks of 15 to 25 ms, spread over 2.5 s. 0.8.2 has far fewer, since its scene had no bay, animals, landmarks, booth, or
   raft to build. The page answers between them. Fewer would mean drawing less, or a worker (`OffscreenCanvas`), a rewrite.
 
+I accepted 84.5 as a known limit on 2026-12-29.
+
 ## The harbor's limits
 
 The most drawn at once, as calls and triangles:

@@ -1573,7 +1573,7 @@ One PR per audit that finds something, as in Stage 7. Reports go in `docs/audits
   words of the turn on narrow phones, changed the look: approved from pictures on 2026-12-28. The camera that stopped too close in a container (#376) is fixed in the same PR:
   the step inside set the camera's limit before it measured the card that had just opened.
 
-- [ ] **Step 2: performance:** Lighthouse mobile at 90 or more, frame rate, draw calls, and memory on this machine's GPU
+- [x] **Step 2: performance:** Lighthouse mobile at 90 or more, frame rate, draw calls, and memory on this machine's GPU
       and with software graphics, battery use idle against v0.8.2, and the fallback on a slowed GPU. A phone held sideways
       draws more than the scene's limits (Task 12f's notes). Measure all of it first (2a to 2e), then fix.
   - [x] **2a, Lighthouse:** the production build, mobile profile, every page in `lighthouserc`, five runs each and ten of `/`, with
@@ -1594,7 +1594,7 @@ One PR per audit that finds something, as in Stage 7. Reports go in `docs/audits
   - [x] **2f, fix and report:** an issue and a failing test first for each broken budget. A fix that changes how something looks waits for my yes,
         with pictures and numbers. Then `docs/audits/performance.md`, with Stage 7's results kept below the new ones.
         **Found:** the flat map never took over on a slow GPU (#382), and the harbor held the page up while it loaded (#383). Both are fixed, in the
-        [report](../audits/performance.md). `/` with a GPU is at a median of 84.5 (66 before, 99 for 0.8.2 the same hour): most of the rest is the browser's own.
+        [report](../audits/performance.md). `/` with a GPU is at a median of 84.5 (66 before, 99 for 0.8.2 the same hour), which I accepted on 2026-12-29.
 - [ ] **Step 3: browsers:** Chrome, Firefox, and WebKit at phone, tablet, and desk sizes, and a real phone if I can.
       What isn't tested is written down.
 - [ ] **Step 4: fix** what they find, each with a test. Cosmetic leftovers are listed, not fixed.

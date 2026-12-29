@@ -69,7 +69,7 @@ only what applies everywhere goes below.
 ## Known issues
 
 - `/` with a GPU has a Lighthouse median of 84.5 on this laptop: making the WebGL context and the first paint hold it up, both
-  Chrome's own (`audits/performance.md`, #265, #383). CI has no GPU and measures the flat map.
+  Chrome's own, and about 20 short tasks of ours. Accepted on 2026-12-29 (`audits/performance.md`, #265, #383). CI has no GPU and measures the flat map.
 - Tight budgets, so anything more needs a decision first (CI can measure about 14 bytes more than here): 3D scene 194,739 of 195,000, plunger 5,615 of 6,000,
   room 2,448 of 2,462, sound 6,983 of 7,500, clouds and breeze 3,642 of 3,850, bay 9,722 of 9,877, helm 11,838 of 12,000, startup 113,537 of 113,600, island 43,218 of 43,300, suggestions 6,149 of 6,490, animals 11,372
   of 11,965, booth card 5,943 of 5,959; at home up to about 84,300 triangles of 85,700 and 139 calls of 140 with the whale up and a breeze, 140 with a pod failing (a phone held sideways has its own limit, 155 and 87,000: it draws 151 and 86,346); from above, 97,635 of 98,000 and 165 of 175.
