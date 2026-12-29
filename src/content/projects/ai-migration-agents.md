@@ -3,7 +3,7 @@ name: AI migration agent framework
 tagline: LangGraph and Claude Code agents that migrated about 55 Java services and got 100+ PRs merged.
 status: completed
 node: mastercontrol
-tech: [LangGraph, Claude Code, Java, Gradle, GitHub, Slack]
+tech: [TypeScript, LangGraph, Claude Code, Java, Gradle, GitHub, Slack]
 featured: false
 order: 5
 start: 2025-06
