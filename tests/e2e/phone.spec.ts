@@ -158,6 +158,31 @@ test.describe('phone details window @dashboard', () => {
     await expect(details(page)).toBeHidden();
   });
 
+  test('goes back from a skill to the page of the list it was on (#380)', async ({ page }) => {
+    await page.goto('./?run=kubectl+top+skills');
+    const heading = (name: string) => details(page).getByRole('heading', { name, exact: true });
+    const counter = details(page).getByText(/^\d+ \/ \d+$/);
+    await expect(heading('Skills')).toBeVisible();
+    await details(page).getByRole('button', { name: 'Next' }).click();
+    await expect(counter).toHaveText(/^2 \//);
+    // The first skill of this page: which one that is depends on the screen.
+    const pages = await boxOf(details(page).getByTestId('panel-pages'));
+    for (const link of await details(page).getByRole('link').all()) {
+      if ((await boxOf(link)).y < pages.y) continue;
+      await link.click();
+      break;
+    }
+    await expect(heading('Skills')).toBeHidden();
+
+    // Drawn 36px tall, but 44px to a finger: this is under the text.
+    const back = details(page).getByRole('link', { name: 'Back to Skills' });
+    await expectNoHorizontalOverflow(page);
+    const box = await boxOf(back);
+    await back.click({ position: { x: box.width / 2, y: MIN_TARGET - 1 }, force: true });
+    await expect(heading('Skills')).toBeVisible();
+    await expect(counter).toHaveText(/^2 \//);
+  });
+
   test('keeps a skill lit after closing, with a button that clears it', async ({ page }) => {
     await page.goto('./?run=kubectl+get+pods+-l+skill%3Dkafka');
     await expect(details(page).getByText('get pods -l skill=kafka', { exact: true })).toBeVisible();

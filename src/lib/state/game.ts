@@ -1,12 +1,12 @@
 import { atom, computed } from 'nanostores';
 
-import type { PanelTarget, Selection, Step } from '@/lib/commands/types';
+import type { Step } from '@/lib/commands/types';
 import { emptyGame, withGame, type GamePod, type GameState } from '@/lib/game/overlay';
 import type { Route } from '@/lib/scene/route';
 import { onDesk } from '@/lib/utils/screen';
 
 import { $reducedMotion } from './motion';
-import { $panel, $panelOpen } from './panel';
+import { $panel, $panelOpen, sameTarget } from './panel';
 import { $selection } from './selection';
 import { $snapshot } from './snapshot-loader';
 import {
@@ -71,9 +71,6 @@ function wait(ms: number): Promise<void> {
     pendingWaits.add(done);
   });
 }
-
-const same = (a: PanelTarget | undefined, b: Selection | undefined) =>
-  a?.kind === b?.kind && (a !== undefined && 'name' in a ? a.name : undefined) === b?.name;
 
 /** Adds `lines` under the output of entry `id`; false when it's gone (cleared) or isn't lines. */
 function join(id: number | undefined, lines: Step & { kind: 'print' }): boolean {
@@ -144,10 +141,10 @@ async function sequence(steps: readonly Step[], started: number, entry?: number)
       if (step.kind === 'wait') await wait(step.ms);
       else if (step.kind === 'select') {
         // Once the visitor opened something else, the sequence leaves the panel and camera alone.
-        if (!same($selection.get(), selected) || $panel.get() !== panel) continue;
+        if (!sameTarget($selection.get(), selected) || $panel.get() !== panel) continue;
         // Its panel too, as the concept's select (scale opens the node's at the end); the run already
         // opened a first step's, so that one keeps its entry.
-        if (entry !== undefined && step.selection && !same($panel.get()?.target, step.selection)) {
+        if (entry !== undefined && step.selection && !sameTarget($panel.get()?.target, step.selection)) {
           $panel.set({ target: step.selection, id: entry });
           // A window closed on a phone stays closed, over the map the visitor went back to.
           if (onDesk()) $panelOpen.set(true);

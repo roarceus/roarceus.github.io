@@ -1,9 +1,9 @@
 import { useStore } from '@nanostores/react';
 import { atom } from 'nanostores';
-import { useEffect, useId, useLayoutEffect, useRef } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import { ResultView } from '@/components/terminal/ResultView';
-import { RunLink } from '@/components/terminal/RunLink';
+import { FromContext, RunLink } from '@/components/terminal/RunLink';
 import { TONE } from '@/components/terminal/tones';
 import { button, focusRing } from '@/components/ui/recipes';
 import { useDesk, useHydrated } from '@/components/ui/useDesk';
@@ -14,7 +14,7 @@ import type { PodPhase } from '@/lib/content/cluster';
 import { explored } from '@/lib/game/badges';
 import { echoOf } from '@/lib/parser/parse';
 import { $liveSnapshot } from '@/lib/state/game';
-import { $panel, $panelOpen, closePanel, hideDetails } from '@/lib/state/panel';
+import { $panel, $panelOpen, closePanel, hideDetails, type Step } from '@/lib/state/panel';
 import { $progress } from '@/lib/state/progress';
 import { $insidePod, $intro, $sceneMode } from '@/lib/state/scene';
 import { $terminal, $terminalOpen } from '@/lib/state/terminal';
@@ -118,6 +118,43 @@ function Kv({ rows }: { rows: PanelKv[] }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+/** The lists whose rows open something else: what a row opens leads back here (#380). */
+const LIST_TITLES = {
+  experience: 'Experience and education',
+  projects: 'Projects',
+  skills: 'Skills',
+  certificates: 'Certifications',
+  achievements: 'Achievements',
+};
+
+/** The list this view is, or undefined when it's one thing: a skill lists its projects. */
+const listName = (view: PanelView): string | undefined =>
+  view.kind === 'skill' ? view.title : (LIST_TITLES as Partial<Record<string, string>>)[view.kind];
+
+/**
+ * The way back to the list this came from (#380), above the head, on the page the visitor left. 24px tall on the desk;
+ * on phones 36px, with a 44px hit area that reaches down over the eyebrow, since the box clips above it.
+ */
+function BackLink({ trail, base }: { trail: Step[]; base: string }) {
+  const step = trail.at(-1);
+  if (!step) return null;
+  return (
+    <FromContext value={() => ({ trail: trail.slice(0, -1), page: step.page })}>
+      <RunLink
+        run={step.run}
+        base={base}
+        source="link"
+        cursor="astern"
+        className={`link relative mb-1 flex min-h-6 w-fit items-center font-mono text-panel phone:mb-0 phone:min-h-9 phone:after:absolute phone:after:inset-x-0 phone:after:top-0 phone:after:-bottom-2 phone:after:content-[''] ${focusRing}`}
+      >
+        <span aria-hidden="true">‹&nbsp;</span>
+        <span className="sr-only">Back to </span>
+        {step.label}
+      </RunLink>
+    </FromContext>
   );
 }
 
@@ -243,7 +280,7 @@ function listRows(view: PanelView, base: string) {
   switch (view.kind) {
     case 'experience':
       return [
-        ...listHead(view.run, 'Experience and education'),
+        ...listHead(view.run, LIST_TITLES[view.kind]),
         ...view.entries.map((entry) => (
           <div key={`${entry.node}-${entry.start}-${entry.title}`} className="flex flex-col">
             <div className={rowClass}>
@@ -262,10 +299,10 @@ function listRows(view: PanelView, base: string) {
         )),
       ];
     case 'projects':
-      return [...listHead(view.run, 'Projects'), ...view.pods.map((pod) => podRow(pod, base))];
+      return [...listHead(view.run, LIST_TITLES[view.kind]), ...view.pods.map((pod) => podRow(pod, base))];
     case 'skills':
       return [
-        ...listHead(view.run, 'Skills'),
+        ...listHead(view.run, LIST_TITLES[view.kind]),
         <p key="hint" className="text-hint text-text-muted">
           Click a skill to light up every project that used it.
         </p>,
@@ -310,7 +347,7 @@ function listRows(view: PanelView, base: string) {
       ];
     case 'certificates':
       return [
-        ...listHead(view.run, 'Certifications'),
+        ...listHead(view.run, LIST_TITLES[view.kind]),
         ...view.items.map((cert) => (
           <div key={cert.id} className={rowClass}>
             <RunLink
@@ -331,7 +368,7 @@ function listRows(view: PanelView, base: string) {
       ];
     case 'achievements':
       return [
-        ...listHead(view.run, 'Achievements'),
+        ...listHead(view.run, LIST_TITLES[view.kind]),
         ...view.items.map((item) => (
           <div key={item.id} className={rowClass}>
             <RunLink
@@ -570,6 +607,15 @@ function viewBlocks(view: PanelView, base: string, percent?: number) {
   }
 }
 
+/** The view's blocks, with the way back in the first one, so the head stays clear of `Hide`. */
+const withBack = ([head, ...rest]: ReactNode[], trail: Step[], base: string) => [
+  <div key="top">
+    <BackLink trail={trail} base={base} />
+    {head}
+  </div>,
+  ...rest,
+];
+
 export function DetailPanel({ initial, base }: Props) {
   const panel = useStore($panel);
   const data = useStore($liveSnapshot);
@@ -648,7 +694,13 @@ export function DetailPanel({ initial, base }: Props) {
     if (!windowOpen) (showRef.current ?? document.getElementById('cluster-heading'))?.focus();
     else if (from === showRef.current) hideRef.current?.focus();
   }, [desk, windowOpen, back]);
-  const pager = usePager(boxRef, contentRef, windowOpen, key);
+  const pager = usePager(boxRef, contentRef, windowOpen, key, live ? panel?.page : undefined);
+  const trail = live ? (panel?.trail ?? []) : [];
+  const list = listName(selected);
+  const from =
+    list === undefined
+      ? undefined
+      : () => ({ trail: [...trail, { run: selected.run, label: list, page: pager.page }] });
   useWindowFocus(panelRef, { phone: hydrated && !desk, open: windowOpen, runId: lastRun?.id });
   const paging = pager.pages > 1 && (
     <>
@@ -768,7 +820,9 @@ export function DetailPanel({ initial, base }: Props) {
                     ))}
                   </div>
                 )}
-                {viewBlocks(selected, base, percent)}
+                <FromContext value={from}>
+                  {withBack(viewBlocks(selected, base, percent), trail, base)}
+                </FromContext>
               </>
             )}
           </div>

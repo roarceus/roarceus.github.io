@@ -201,7 +201,8 @@ Mobile is a first-class target, not an afterthought. Build mobile-first and scal
     its output (124px) above itself, with `Next` on its last line: up to three buttons that go on from the last result (section 7). While a
     pod fails, `Self-heal` and `Break something` stand beside the helm. One thing is open at a time. The color key shows
     only while something is selected, filtered, or failing, and `Show details` only when there's something to go back to.
-    The details and the output start folded.
+    The details and the output start folded. What a row of a list opened has a way back on top (`‹ Skills`), to the page
+    of the list it was on; what a command, a shared link, or the map opened has none (#380).
     A run with a view opens the details; a typed run, a game command, or one that only prints text opens the
     output. `Hide` keeps the selection. The cluster centers in what the open cards leave free. Nothing scrolls,
     neither the page nor any card: the details split long content into pages (Previous, `1 / 2`, Next), and the

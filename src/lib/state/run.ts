@@ -11,7 +11,7 @@ import { onDesk } from '@/lib/utils/screen';
 
 import { $booth, leaveBooth } from './booth';
 import { $liveSnapshot, GAME_VERBS, gameGeneration, play, sequenceDone } from './game';
-import { $panel, $panelOpen, closePanel } from './panel';
+import { $panel, $panelOpen, closePanel, sameTarget, type From } from './panel';
 import { progress, recordRun, resetProgress } from './progress';
 import { reloadInto } from './reload';
 import { $homeView, $insidePod, $sceneFilter } from './scene';
@@ -210,12 +210,15 @@ let queue = Promise.resolve();
 /**
  * Runs one line at a time, in order, so a line typed while `exec` loads its chunk runs inside the pod
  * (#106). Each run settles, so one failure can't stop the queue. `leave`: the run leaves the pod it is
- * in, whatever it prints (the breadcrumb's buttons, #259).
+ * in, whatever it prints (the breadcrumb's buttons, #259). `from`: the lists that lead back from what it opens (#380).
  */
-export const runCommand = (input: string, source: RunSource, { leave = false } = {}): Promise<void> =>
-  (queue = queue.then(() => run(input, source, leave)).catch(() => undefined));
+export const runCommand = (
+  input: string,
+  source: RunSource,
+  { leave = false, from }: { leave?: boolean; from?: From | undefined } = {},
+): Promise<void> => (queue = queue.then(() => run(input, source, leave, from)).catch(() => undefined));
 
-async function run(input: string, source: RunSource, leave: boolean): Promise<void> {
+async function run(input: string, source: RunSource, leave: boolean, from?: From): Promise<void> {
   const trimmed = input.trim();
   pushHistory(trimmed);
   const generation = gameGeneration();
@@ -248,7 +251,10 @@ async function run(input: string, source: RunSource, leave: boolean): Promise<vo
   if (effect || !onDesk()) $panelOpen.set(true);
   if (effect) {
     // The panel first: the scene reads it when the selection clears (`top skills` keeps the camera).
-    $panel.set(effect.panel && { target: effect.panel, id: entry.id });
+    // The same view again (`delete pod` on the pod that shows) keeps its way back.
+    const last = $panel.get();
+    const way = from ?? (sameTarget(last?.target, effect.panel) ? last : undefined);
+    $panel.set(effect.panel && { ...way, target: effect.panel, id: entry.id });
     $selection.set(effect.selection);
     if (effect.filter !== 'keep') $sceneFilter.set(effect.filter === 'clear' ? undefined : effect.filter);
     // The about view (`cluster-info`) also brings a dragged camera home.

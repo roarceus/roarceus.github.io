@@ -65,13 +65,14 @@ const isEditable = (target: EventTarget): boolean =>
  * clips its content (overflow hidden) and the pager moves `scrollTop` a page at a time, like `less`.
  * A part of the next page that shows below a page break is clipped, so each page shows whole blocks
  * or whole lines. `resetKey` changing (a new result or item) goes back to page 1; content that grows
- * (streamed lines) adds pages.
+ * (streamed lines) adds pages. `first` is the page a view opens on, when not its first.
  */
 export function usePager(
   box: RefObject<HTMLElement | null>,
   content: RefObject<HTMLElement | null>,
   active: boolean,
   resetKey: unknown,
+  first = 0,
 ) {
   const [page, setPage] = useState(0);
   const [pages, setPages] = useState(1);
@@ -131,10 +132,10 @@ export function usePager(
   // Before paint (#196): a new view must never show with the last view's count and scroll position.
   useLayoutEffect(() => {
     // Only a paged box is moved; below the one-screen layout the box scrolls and follows on its own.
-    current.current = 0;
+    current.current = first;
     followed.current = undefined;
     measure();
-  }, [measure, resetKey]);
+  }, [measure, resetKey, first]);
 
   // `resetKey` too: content keyed per view (the panel's fade, #208) is a new element, so watch that one.
   useEffect(() => {

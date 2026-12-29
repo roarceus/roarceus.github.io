@@ -1443,6 +1443,15 @@ test.describe('detail panel @dashboard', () => {
     // The first skill: later ones may sit on another page of the paged panel.
     await details.getByRole('link', { name: /^TypeScript/ }).click();
     await expect(details.getByText('get pods -l skill=typescript', { exact: true })).toBeVisible();
+    // And back to the list, from the keyboard: the link goes away, so focus stays in the details (#380).
+    const back = details.getByRole('link', { name: 'Back to Skills' });
+    await expect(back).toBeVisible();
+    await back.press('Enter');
+    await expect(details.getByRole('heading', { name: 'Skills', exact: true })).toBeVisible();
+    await expect(back).toHaveCount(0);
+    await expect(details).toBeFocused();
+    await details.getByRole('link', { name: /^TypeScript/ }).click();
+    await expect(back).toBeVisible();
     // No footer (gap audit §8.2).
     await expect(details.getByRole('button', { name: 'Copy link' })).toHaveCount(0);
     await expectNoSeriousA11yViolations(page);
