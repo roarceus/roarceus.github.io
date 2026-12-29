@@ -4,6 +4,11 @@ import { escapeScene, leavePod } from '@/lib/state/run';
 import { $sceneFilter } from '@/lib/state/scene';
 import { onDesk } from '@/lib/utils/screen';
 
+let letGo = false;
+
+/** Whether the last thing pressed was Esc, by someone with a mouse or a finger: no focus moves by itself then (#381). */
+export const escapedByPointer = (): boolean => letGo;
+
 /**
  * Esc on the dashboard (concept behavior inventory §4): clears the skill filter, else goes back to the
  * about view and the home camera. The open sections fold before that (#359). On phones it closes the details window first, which keeps the selection. A
@@ -11,6 +16,16 @@ import { onDesk } from '@/lib/utils/screen';
  * "Leave" button leaves the pod (#107). Returns a function that stops it.
  */
 export function startSceneKeys(): () => void {
+  let pointer = false;
+  // A click leaves the focus on its button, and the browser takes the next key for a sign of the keyboard: Esc drew
+  // a ring around the button. So Esc lets go of it, before anything else hears the key.
+  const onInput = (event: Event) => {
+    const escape = event instanceof KeyboardEvent && event.key === 'Escape';
+    if (!escape) pointer = event.type === 'pointerdown';
+    letGo = escape && pointer;
+    const active = document.activeElement as HTMLElement | null;
+    if (letGo && !active?.matches('input, textarea, select')) active?.blur();
+  };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.repeat) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
@@ -30,10 +45,13 @@ export function startSceneKeys(): () => void {
     // The button hides with the filter (or the pod), which would drop keyboard focus.
     document.getElementById('cluster-heading')?.focus();
   };
-  document.addEventListener('click', onClick);
-  document.addEventListener('keydown', onKeyDown);
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  document.addEventListener('pointerdown', onInput, { signal, capture: true });
+  document.addEventListener('keydown', onInput, { signal, capture: true });
+  document.addEventListener('click', onClick, { signal });
+  document.addEventListener('keydown', onKeyDown, { signal });
   return () => {
-    document.removeEventListener('keydown', onKeyDown);
-    document.removeEventListener('click', onClick);
+    listeners.abort();
   };
 }

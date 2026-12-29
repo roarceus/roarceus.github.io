@@ -20,6 +20,7 @@ import { $insidePod, $intro, $sceneMode } from '@/lib/state/scene';
 import { $terminal, $terminalOpen } from '@/lib/state/terminal';
 import { url } from '@/lib/utils/url';
 
+import { escapedByPointer } from './scene-keys';
 import { useWindowFocus } from './useWindowFocus';
 
 import type { ContactManifest as ContactManifestForm } from './ContactManifest';
@@ -682,10 +683,11 @@ export function DetailPanel({ initial, base }: Props) {
     // The ref can outlive its link (a new view took it): the visitor may be somewhere else by now.
     const active = document.activeElement;
     if (
-      active &&
-      active !== document.body &&
-      active !== showRef.current &&
-      !panelRef.current?.contains(active)
+      escapedByPointer() ||
+      (active &&
+        active !== document.body &&
+        active !== showRef.current &&
+        !panelRef.current?.contains(active))
     ) {
       focusedRef.current = null;
       return;
