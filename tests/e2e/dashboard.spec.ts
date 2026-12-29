@@ -1421,7 +1421,7 @@ test.describe('detail panel @dashboard', () => {
   });
 
   // P3b (#160): each list command opens its view (inventory §1 and §3); rows run their commands.
-  test('opens each list in the panel, and a row runs its command', async ({ page }) => {
+  test('opens each list in the panel, and a row runs its command', async ({ page, browserName }) => {
     const details = await open(page);
     for (const [line, eyebrow, title] of [
       ['kubectl get nodes', 'get nodes', 'Experience and education'],
@@ -1446,7 +1446,14 @@ test.describe('detail panel @dashboard', () => {
     // And back to the list, from the keyboard: the link goes away, so focus stays in the details (#380).
     const back = details.getByRole('link', { name: 'Back to Skills' });
     await expect(back).toBeVisible();
-    await back.press('Enter');
+    // With Tab, past `Hide`: Firefox doesn't take focus that a script moved after a click for the keyboard's.
+    await details.focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    // WebKit's Tab skips links.
+    if (browserName === 'webkit') await back.focus();
+    await expect(back).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(details.getByRole('heading', { name: 'Skills', exact: true })).toBeVisible();
     await expect(back).toHaveCount(0);
     await expect(details).toBeFocused();
