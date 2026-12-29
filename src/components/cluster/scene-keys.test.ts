@@ -136,3 +136,54 @@ describe('startSceneKeys', () => {
     expect($panel.get()).toBeDefined();
   });
 });
+
+describe('Esc after a click (#381)', () => {
+  const button = () => {
+    const it = document.createElement('button');
+    document.body.append(it);
+    it.focus();
+    return it;
+  };
+  const point = () => document.dispatchEvent(new Event('pointerdown'));
+
+  it('lets go of what a mouse or a finger pressed, each time', () => {
+    const it = button();
+    point();
+    press('button');
+    expect(document.activeElement).toBe(document.body);
+    it.focus();
+    press('button');
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('leaves the focus with the keyboard, after a click too', () => {
+    const it = button();
+    press('button');
+    expect(document.activeElement).toBe(it);
+    point();
+    press('button', { key: 'Tab' });
+    press('button');
+    expect(document.activeElement).toBe(it);
+  });
+
+  it('goes from the details to my name, which draws no ring', () => {
+    const it = button();
+    const card = document.createElement('section');
+    card.dataset.details = '';
+    const name = Object.assign(document.createElement('h1'), { id: 'cluster-heading', tabIndex: -1 });
+    document.body.append(card, name);
+    card.append(it);
+    it.focus();
+    point();
+    press('button');
+    expect(document.activeElement).toBe(name);
+  });
+
+  it('leaves it in a field', () => {
+    const input = document.querySelector<HTMLInputElement>('#cmd');
+    input?.focus();
+    point();
+    press('#cmd');
+    expect(document.activeElement).toBe(input);
+  });
+});

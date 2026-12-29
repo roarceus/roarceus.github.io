@@ -8,7 +8,7 @@ import {
 } from '../support/checks';
 import { expect, test } from '../support/fixtures';
 
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 // The harbor's three small groups of buttons (#359): the prompt at the left, Explore and the helm in the middle, and the
 // view's own at the right. The 2D map has no helm, pause, or sound, so what's about those is in `scene3d.spec.ts`.
@@ -36,6 +36,59 @@ const groups = (page: Page) =>
       .sort((a, b) => a.left - b.left),
   );
 
+/** Clicks each button and link that shows, then presses Esc, and says which ones left a focus ring on the page (#381). */
+async function ringsAfterEsc(page: Page): Promise<string[]> {
+  // A link to another page stays here, with the click's focus on it.
+  await page.evaluate(() => {
+    addEventListener('click', (event) => {
+      if (event.target instanceof Element && event.target.closest('a')) event.preventDefault();
+    });
+  });
+  const rings: string[] = [];
+  const press = async (target: Locator, name: string) => {
+    await target.click();
+    await page.keyboard.press('Escape');
+    // Closing something may move the focus a moment later. My name takes it with no ring (`top-bar.spec.ts`).
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 50))));
+    const ring = await page.evaluate(() => document.querySelector(':focus-visible:not(h1)')?.textContent);
+    if (ring !== undefined) rings.push(`${name}: ${ring}`);
+  };
+  for (const name of ['Plain view', 'Resume', 'Contact'])
+    await press(page.getByRole('banner').getByRole('link', { name }), name);
+  await press(button(page, 'Explore'), 'Explore');
+  for (const name of [
+    'About',
+    'Experience',
+    'Projects',
+    'Skills',
+    'Certifications',
+    'Achievements',
+    'Updates',
+  ]) {
+    await explore(page);
+    await press(bar(page).getByRole('link', { name, exact: true }), name);
+  }
+  // The details' own links, one of which its click took away (its focus went on to my name).
+  await explore(page);
+  await bar(page).getByRole('link', { name: 'Skills', exact: true }).click();
+  const details = page.getByRole('region', { name: 'Details' });
+  await details.getByRole('link', { name: /^TypeScript/ }).click();
+  await press(details.getByRole('link', { name: 'Back to Skills' }), 'Back to Skills');
+  // On the desk: the terminal's arrow both ways, and hiding the buttons and bringing them back.
+  if (await button(page, 'Hide buttons').isVisible()) {
+    for (const name of ['Show terminal', 'Hide terminal', 'Hide buttons', 'Show buttons'])
+      await press(button(page, name), name);
+  }
+  // What shows only while a pod fails. On phones it's in Explore.
+  for (const name of ['Break something', 'Self-heal']) {
+    await page.evaluate(() =>
+      window.__game?.set({ pods: { asktrace: { phase: 'CrashLoopBackOff', size: 1 } } }),
+    );
+    await press(await chip(page, name), name);
+  }
+  return rings;
+}
+
 test.describe('the buttons over the harbor @dashboard', () => {
   test.skip(
     () => !test.info().project.name.endsWith('-1280'),
@@ -44,6 +97,21 @@ test.describe('the buttons over the harbor @dashboard', () => {
 
   test.describe('on the 2D map', () => {
     test.use({ webgl: false });
+
+    for (const [width, height] of [
+      [375, 812],
+      [1280, 800],
+    ] as const)
+      test(`draw no ring for Esc after a click, only for the keyboard, at ${String(width)} (#381)`, async ({
+        page,
+      }) => {
+        await open(page, width, height);
+        expect(await ringsAfterEsc(page)).toEqual([]);
+        await button(page, 'Explore').click();
+        await page.keyboard.press('Shift+Tab');
+        await page.keyboard.press('Escape');
+        await expect(page.locator(':focus-visible')).toHaveCount(1);
+      });
 
     for (const [width, height] of [
       [900, 700],

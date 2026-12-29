@@ -1,9 +1,13 @@
+import { createContext, use, type MouseEvent, type ReactNode } from 'react';
+
 import { plainHref } from '@/lib/commands/fallback';
+import type { From } from '@/lib/state/panel';
 import { runCommand } from '@/lib/state/run';
 import type { RunSource } from '@/lib/state/terminal';
-import { cursorForRun } from '@/lib/utils/cursor';
+import { cursorForRun, type Cursor } from '@/lib/utils/cursor';
 
-import type { MouseEvent, ReactNode } from 'react';
+/** Where a link's view says it came from, read at the click: the details' lists set it (#380). */
+export const FromContext = createContext<(() => From) | undefined>(undefined);
 
 interface Props {
   /** The whole command line to run. */
@@ -17,6 +21,8 @@ interface Props {
   title?: string;
   /** What it shows is open. */
   current?: boolean;
+  /** The harbor's cursor over it, when it isn't the command's own. */
+  cursor?: Cursor;
   children: ReactNode;
 }
 
@@ -33,8 +39,10 @@ export function RunLink({
   leave = false,
   title,
   current = false,
+  cursor = cursorForRun(run),
   children,
 }: Props) {
+  const from = use(FromContext);
   const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -43,7 +51,7 @@ export function RunLink({
     const box = link.matches(':focus-visible')
       ? link.closest<HTMLElement>('[data-details], [role="log"]')
       : null;
-    void runCommand(run, source, { leave }).then(() => {
+    void runCommand(run, source, { leave, from: from?.() }).then(() => {
       // The result took the link's place: focus stays in its box instead of falling back to the page
       // (WCAG 2.4.3). The terminal only hides an older result, so a hidden link counts too. Focus the
       // result itself moved, as a form does, stays there.
@@ -58,7 +66,7 @@ export function RunLink({
       className={className}
       title={title}
       aria-current={current || undefined}
-      data-cursor={cursorForRun(run)}
+      data-cursor={cursor}
       onClick={onClick}
     >
       {children}

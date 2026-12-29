@@ -1,5 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 
+import { escapedByPointer } from './scene-keys';
+
 /**
  * Moves focus into the phone's details window when it opens or a command run from outside it changes it
  * (`runId`), and gives it back to the control that opened it when it closes. The heading over the map takes
@@ -15,7 +17,7 @@ export function useWindowFocus(
   useEffect(() => {
     const wasOpen = wasOpenRef.current;
     wasOpenRef.current = phone && open;
-    if (!phone) return;
+    if (!phone || escapedByPointer()) return;
     const from = document.activeElement;
     if (open) {
       if (panel.current?.contains(from)) return;

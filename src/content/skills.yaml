@@ -9,7 +9,6 @@
       level: 4
     - name: JavaScript
       level: 4
-    - name: Java
     - name: Go
       level: 3
     - name: Bash
@@ -33,15 +32,17 @@
     - name: AWS
       level: 4
     - name: GCP
-      level: 3
+      level: 4
     - name: Jenkins
-      level: 3
+      level: 4
     - name: GitHub Actions
       level: 4
-    - name: Artifactory
-    - name: Gradle
     - name: Kafka
       level: 3
+    - name: Artifactory
+      level: 2
+    - name: Gradle
+      level: 2
 - id: backend-data
   category: Back end and data
   order: 3
@@ -49,24 +50,31 @@
     - name: Node.js
       level: 4
     - name: Express.js
+      level: 4
     - name: PostgreSQL
       level: 3
     - name: Redis
+      level: 3
     - name: MySQL
+      level: 3
     - name: MongoDB
-    - name: PHP
+      level: 3
 - id: frontend
   category: Front end
   order: 4
   items:
     - name: React
       level: 3
-    - name: Next.js
     - name: HTML
+      level: 5
     - name: CSS
+      level: 5
     - name: Sass
+      level: 5
     - name: Tailwind CSS
+      level: 4
     - name: Bootstrap
+      level: 4
 - id: ai-tooling
   category: AI and tooling
   order: 5
@@ -76,5 +84,8 @@
     - name: Claude Code
       level: 4
     - name: RAG
+      level: 3
     - name: Git
+      level: 4
     - name: Cypress
+      level: 3

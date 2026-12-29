@@ -18,6 +18,10 @@
   `<label>`: `aria-hidden` doesn't take it out of the label's text, which `getByLabel` matches.
 - **Pager:** a view opened from the terminal is a store update, so passive effects run after paint;
   anything that sets what the first paint shows (`usePager`'s measure) is a layout effect (#196).
+- **The way back (#380):** `$panel.trail` holds the lists that lead back. `DetailPanel` gives it to its `RunLink`s through
+  `FromContext`, so any other run starts without one. A new list with rows that open something goes in `LIST_TITLES`.
+- **Esc after a click (#381):** `startSceneKeys` lets go of the clicked button (in the details, my name takes the focus, with no ring), or the browser draws its ring. What moves the
+  focus as something opens or closes asks `escapedByPointer()` first.
 - **Suggestions (#361):** the prompt keeps the focus, and hands each key to the chunk's `onKey` first. What both share is in
   `terminal/line.ts`, apart from the loader, so they don't import each other. The list lies over the output and `Next`, which are
   `invisible` under it, so `getByRole` finds no output while the prompt has something to suggest. `Next` renders on its own, so it
