@@ -1934,6 +1934,8 @@ test.describe('3D scene loader @dashboard', () => {
       expect(button(page, 'Dock at northeastern')).toBeVisible({ timeout: 15_000 });
     /** Sails ahead with a real key, from the berth to where northeastern's dock is in reach. */
     const steerToNortheastern = async (page: Page) => {
+      // It coasts 10 units after the key, and a slow frame adds up to 9: it sailed right through the dock's reach.
+      await steadyTime(page);
       await letGoAtNortheastern(page);
       await holdKey(page, 'w', () => inReach(page));
       await still(page);
@@ -2236,6 +2238,7 @@ test.describe('3D scene loader @dashboard', () => {
         await expect(button(page, 'Leave the helm')).toBeVisible(FRAMED);
         const cdp = await context.newCDPSession(page);
         const start = await at(page);
+        await steadyTime(page);
         const held = await letGoOnceSailing(page, 'northeastern');
         // Ahead of the ship, where northeastern's pier is.
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 187, y: 300 }] });

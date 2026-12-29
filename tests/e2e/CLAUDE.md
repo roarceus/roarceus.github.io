@@ -148,6 +148,8 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
   shore by the first read after it (#329). A `requestAnimationFrame` that blocks for 250 ms shows such a test failing.
 - At the helm, let go of a press in the page (`letGoOnceSailing`): on a slow runner one frame sails up to six units
   and the ship coasts six more. Never expect it to stop near one island, or an island to be in view: ask `anyIsland`.
+- To stop in a dock's reach, call `steadyTime` first (#381): letting go two frames of 300 ms late, the ship coasted out the
+  other side in 17 of 40 simulated trips, and in all of them at 400 ms. With it, none.
 - A press ended with `pointercancel` never counts as a click, so it can't show that letting go picks nothing: send
   `pointerup`.
 - What React shows beside the scene waits for frames too: at 2 s a frame a card came after more than 5 s. Specs that open
