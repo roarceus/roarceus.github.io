@@ -123,6 +123,8 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
   have landed by the second one. On phones the berth and mastercontrol's dock are only 4 apart: sail further.
 - The booth's card takes the focus as it opens: wait for that (`visit` does) before typing, or `fill`'s text goes to the card
   and Enter runs an empty line (#354).
+- The low frame rate check judges nothing while frames come over 500 ms late (`loop.ts` takes that for a covered window), as on CI while the
+  last parts of the harbor get their first frames: give the fallback `patient`, never 5 s. Blocking frames doesn't show it, holding them back does.
 - What lasts seconds (the countdown, the error, #341) is over before a slow page has answered a few questions: write it down
   in the page (`watch` in `signal.spec.ts`), and hold the scene's time while axe looks (`stopped`).
   `__scene3d.signal().put(5)` puts the ship 5 past the buoys, and `.next('ride')` picks the ending.
