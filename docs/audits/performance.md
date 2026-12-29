@@ -100,7 +100,8 @@ A hidden tab draws nothing (checked in plain Chrome, since Playwright keeps its 
   quick while the GPU falls behind. It now times each frame until the GPU is done with it. At 36 frames a second the harbor stays; at 18, 9, and 2 the
   map takes over within 3 s, and `Try 3D again` works.
 - **The harbor held the page up while it loaded (#383).** It's now built, compiled, and first drawn in small steps, and phones ask for WebGL only
-  after the first paint. It shows a little sooner than before: 1.97 s against 2.12 on a desk, and 2.12 against 2.29 on a phone. Old and new
+  after the first paint. It shows a little sooner than before: 1.97 s against 2.12 on a desk, 2.12 against 2.29 on a phone, and 2.5
+  against 3.5 on a desk with software graphics. Old and new
   pictures match in every pixel at 412x823, 844x390, and 1280x800.
 - **The first gull stalled a frame** for 50 to 60 ms about 8 s in, while its shader was made. It's made with the rest now, and so are the packets'.
 

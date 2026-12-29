@@ -1591,7 +1591,7 @@ One PR per audit that finds something, as in Stage 7. Reports go in `docs/audits
   - [x] **2e, the fallback on a slowed GPU:** a shader that keeps the real GPU busy, set to about 40, 20, 10, and 2 frames a second,
         with the real limits (25 for 3 s) at 60 and 165 Hz. Under 25 the flat map takes over with its notice, and `Try 3D again` works; at 40 the
         3D scene stays. Check first: on a fast screen, quick empty ticks between slow draws may hide how slow the scene is.
-  - [ ] **2f, fix and report:** an issue and a failing test first for each broken budget. A fix that changes how something looks waits for my yes,
+  - [x] **2f, fix and report:** an issue and a failing test first for each broken budget. A fix that changes how something looks waits for my yes,
         with pictures and numbers. Then `docs/audits/performance.md`, with Stage 7's results kept below the new ones.
         **Found:** the flat map never took over on a slow GPU (#382), and the harbor held the page up while it loaded (#383). Both are fixed, in the
         [report](../audits/performance.md). `/` with a GPU is at a median of 84.5 (66 before, 99 for 0.8.2 the same hour): most of the rest is the browser's own.
