@@ -18,13 +18,16 @@ export const escapedByPointer = (): boolean => letGo;
 export function startSceneKeys(): () => void {
   let pointer = false;
   // A click leaves the focus on its button, and the browser takes the next key for a sign of the keyboard: Esc drew
-  // a ring around the button. So Esc lets go of it, before anything else hears the key.
+  // a ring around the button. So Esc lets go of it, before anything else hears the key. From the details, which Esc
+  // closes, the focus goes to my name, which draws no ring, and Tab goes on from there (#362).
   const onInput = (event: Event) => {
     const escape = event instanceof KeyboardEvent && event.key === 'Escape';
     if (!escape) pointer = event.type === 'pointerdown';
     letGo = escape && pointer;
     const active = document.activeElement as HTMLElement | null;
-    if (letGo && !active?.matches('input, textarea, select')) active?.blur();
+    if (!letGo || !active || active.matches('input, textarea, select')) return;
+    if (active.closest('[data-details]')) document.getElementById('cluster-heading')?.focus();
+    else active.blur();
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.repeat) return;

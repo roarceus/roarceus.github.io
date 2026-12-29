@@ -166,6 +166,19 @@ describe('Esc after a click (#381)', () => {
     expect(document.activeElement).toBe(it);
   });
 
+  it('goes from the details to my name, which draws no ring', () => {
+    const it = button();
+    const card = document.createElement('section');
+    card.dataset.details = '';
+    const name = Object.assign(document.createElement('h1'), { id: 'cluster-heading', tabIndex: -1 });
+    document.body.append(card, name);
+    card.append(it);
+    it.focus();
+    point();
+    press('button');
+    expect(document.activeElement).toBe(name);
+  });
+
   it('leaves it in a field', () => {
     const input = document.querySelector<HTMLInputElement>('#cmd');
     input?.focus();

@@ -48,9 +48,9 @@ async function ringsAfterEsc(page: Page): Promise<string[]> {
   const press = async (target: Locator, name: string) => {
     await target.click();
     await page.keyboard.press('Escape');
-    // Closing something may move the focus a moment later.
+    // Closing something may move the focus a moment later. My name takes it with no ring (`top-bar.spec.ts`).
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 50))));
-    const ring = await page.evaluate(() => document.querySelector(':focus-visible')?.textContent);
+    const ring = await page.evaluate(() => document.querySelector(':focus-visible:not(h1)')?.textContent);
     if (ring !== undefined) rings.push(`${name}: ${ring}`);
   };
   for (const name of ['Plain view', 'Resume', 'Contact'])
