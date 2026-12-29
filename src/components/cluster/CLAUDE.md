@@ -33,9 +33,16 @@
 - **Idle motion (#307):** the sea, the huts' lights, and the heartbeats never rest. `draw` returns `ambient` while only
   they move, which the loop caps at 30 a second (`beating`: 60, while a heartbeat flies), and `__scene3d.moving()`
   stays false. Heartbeats (`gull.ts`) run on `idleClock`:
-  anything on `clock` draws every tick. The fps and sharpness checks read browser ticks (`onTick`), never draws.
-  After a slow frame idle motion waits four times as long (`SLOW`), so the page stays quick in software rendering; those
-  quick ticks in between (`resting`) count for neither check.
+  anything on `clock` draws every tick. After a slow frame idle motion waits four times as long (`SLOW`), so the page stays
+  quick in software rendering.
+- **What a frame costs (#382):** `frameCosts` in `fps.ts` times each drawn frame for the fps and sharpness checks: the longest wait
+  for the browser until the next draw, or the time until the GPU was done with it (a WebGL fence), whichever is longer.
+  Neither is enough alone: a slow GPU leaves the browser quick, and software graphics answer the fence at once. Never go back
+  to counting ticks: the flat map then never came, not even at 2 frames a second.
+- **Loading in parts (#383):** what builds the harbor is a generator, and `inParts` (`parts.ts`) gives the page a turn about every 5 ms.
+  Anything new that takes longer than that gets a `yield`. What only shows up later (a gull, a packet) needs a hidden twin in the
+  scene from the start (`primer`), or its shaders are made in the middle of a frame: 60 ms for the first gull. On phones 3D waits for
+  the first paint, since a WebGL context asked for earlier blocks the page until then.
 - **Shadows (#307)** are drawn again only when asked: a new thing that moves a caster must set `shadowsDue` or count in
   `casting`, or its shadow stays behind. Idle motion must never move one.
 - **Colors (#307):** ACES tone mapping changes every lit color, so compare with the concept on screen, not by hex. The

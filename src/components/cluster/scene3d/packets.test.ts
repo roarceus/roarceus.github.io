@@ -38,10 +38,35 @@ function setup() {
   };
   const meshes = () => scene.children.filter((child): child is Mesh => child instanceof Mesh);
   const material = (mesh: Mesh | undefined) => mesh?.material as MeshBasicMaterial;
-  return { clock, idle, packets, meshes, material, sail };
+  return { scene, clock, idle, packets, meshes, material, sail };
 }
 
 describe('createPackets', () => {
+  it('has all it will ever draw in the scene from the start, hidden, for its shaders to be made with the rest (#383)', () => {
+    const { scene, packets, meshes } = setup();
+    /** What three.js picks a program by, for these. */
+    const kind = (part: Object3D) => {
+      const { type, transparent, vertexColors, side } = (part as Object3D & { material: MeshBasicMaterial })
+        .material;
+      return [type, transparent, vertexColors, side, part.receiveShadow].join();
+    };
+    const ready = new Set<string>();
+    scene.traverse((part) => {
+      if (part instanceof Mesh || part instanceof Sprite) ready.add(kind(part));
+    });
+    expect(scene.children.every(({ visible }) => !visible)).toBe(true);
+    packets.beat(BEAT);
+    packets.beat({ ...BEAT, faint: true });
+    packets.send(plan({ pulses: [{ at: [0, 0, 0], after: 0, tone: 'gold' }] }));
+    expect(meshes()).toHaveLength(4);
+    for (const mesh of meshes())
+      mesh.traverse((part) => {
+        expect(ready).toContain(kind(part));
+      });
+    packets.dispose();
+    expect(scene.children).toEqual([]);
+  });
+
   it('flies a dot along its hops, then removes it', () => {
     const { clock, packets, meshes } = setup();
     packets.send(plan());

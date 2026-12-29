@@ -19,6 +19,7 @@ function fakeWindow({
   gl = true,
   throws = false,
   loaded = true,
+  painted = true,
   renderer = 'ANGLE (Apple, ANGLE Metal Renderer: Apple A17 Pro, Unspecified Version)',
 } = {}) {
   const loseContext = vi.fn();
@@ -37,6 +38,8 @@ function fakeWindow({
   });
   const events = new EventTarget();
   const idle = new Set<() => void>();
+  /** What waits for the first paint. */
+  const unseen = new Set<() => void>();
   const win = Object.assign(events, {
     matchMedia: (media: string) => ({ matches: desk && media === DESK_QUERY }),
     document: { createElement: () => ({ getContext }), readyState: loaded ? 'complete' : 'interactive' },
@@ -45,7 +48,17 @@ function fakeWindow({
       return go;
     },
     cancelIdleCallback: (go: () => void) => idle.delete(go),
-  }) as unknown as Window;
+    PerformanceObserver: class {
+      constructor(private readonly seen: () => void) {}
+      observe() {
+        if (painted) this.seen();
+        else unseen.add(this.seen);
+      }
+      disconnect() {
+        unseen.delete(this.seen);
+      }
+    },
+  }) as unknown as Window & typeof globalThis;
   /** The page goes quiet: what waited for it runs. */
   const rest = () => {
     for (const go of idle) go();
@@ -57,6 +70,9 @@ function fakeWindow({
     loseContext,
     idle,
     rest,
+    paint: () => {
+      for (const go of unseen) go();
+    },
     finishLoading: () => events.dispatchEvent(new Event('load')),
   };
 }
@@ -304,6 +320,40 @@ describe('startScene3d switching and fallback', () => {
     rest();
     expect(load).toHaveBeenCalledOnce();
     stop();
+  });
+
+  it('waits on phones for the first paint, which a new WebGL context would hold the page up for (#383)', () => {
+    const { root } = stage();
+    const { load } = controllable();
+    const { win, getContext, rest, paint } = fakeWindow({ desk: false, painted: false });
+    const stop = startScene3d(root, { load, win });
+    rest();
+    expect(getContext).not.toHaveBeenCalled();
+    paint();
+    expect(load).toHaveBeenCalledOnce();
+    // The other paint the browser reports starts nothing again.
+    paint();
+    expect(load).toHaveBeenCalledOnce();
+    stop();
+  });
+
+  it('loads on phones that never report a paint, once its time is up, and not after a stop', () => {
+    vi.useFakeTimers();
+    try {
+      const { load } = controllable();
+      const [seen, gone] = [0, 1].map(() => {
+        const { win, rest } = fakeWindow({ desk: false, painted: false });
+        const stop = startScene3d(stage().root, { load, win });
+        rest();
+        return stop;
+      });
+      gone?.();
+      vi.advanceTimersByTime(1000);
+      expect(load).toHaveBeenCalledOnce();
+      seen?.();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('keeps the map on a phone with software graphics, and says nothing', () => {

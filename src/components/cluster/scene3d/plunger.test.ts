@@ -18,7 +18,7 @@ import type { ShipAt } from '@/lib/scene/hull';
 import type { Arrangement } from '@/lib/scene/layout';
 import { createClock } from '@/lib/scene/motion';
 import { PLUNGER } from '@/lib/scene/plunger-object';
-import { LAYOUTS } from '@/lib/scene/test-harbor';
+import { finish, LAYOUTS } from '@/lib/scene/test-harbor';
 
 import { buildScene } from './build';
 import { homeView } from './camera';
@@ -53,7 +53,7 @@ const SIZES: [number, number, Arrangement][] = [
 ];
 
 const setup = (width = 1280, height = 800, arrangement: Arrangement = 'wide') => {
-  const objects = buildScene(layout, 'high', palette);
+  const objects = finish(buildScene(layout, 'high', palette));
   const box = { width, height };
   const insets = { top: 0, left: 0, right: 0, bottom: 0 };
   const home = () => homeView(middle, newest, box, insets, arrangement);
@@ -65,21 +65,23 @@ const setup = (width = 1280, height = 800, arrangement: Arrangement = 'wide') =>
     clock.step(1000);
   };
   let frames = 0;
-  const plunger = buildPlunger({
-    clock,
-    draw: () => {
-      frames += 1;
-    },
-    layout,
-    objects,
-    paint,
-    camera,
-    arrangement,
-    size: () => box,
-    home,
-    insets: () => insets,
-    random: seeded(7),
-  });
+  const plunger = finish(
+    buildPlunger({
+      clock,
+      draw: () => {
+        frames += 1;
+      },
+      layout,
+      objects,
+      paint,
+      camera,
+      arrangement,
+      size: () => box,
+      home,
+      insets: () => insets,
+      random: seeded(7),
+    }),
+  );
   plunger.show();
   plunger.step(0, SHIP);
   objects.scene.updateMatrixWorld(true);

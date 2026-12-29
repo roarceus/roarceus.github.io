@@ -35,6 +35,7 @@ import {
   type Item,
   type Painted,
 } from './booth-parts';
+import { inParts } from './parts';
 import { painted, speech } from './speech';
 
 import type { SceneObjects } from './build';
@@ -83,7 +84,7 @@ export interface Booth {
 
 type Harbor = Pick<SceneObjects, 'nodes' | 'outlines' | 'glow' | 'onLand'>;
 
-export function buildBooth({
+export function* buildBooth({
   layout,
   objects,
   paint,
@@ -95,7 +96,7 @@ export function buildBooth({
   paint: BoothPaint;
   shadows: boolean;
   phone: boolean;
-}): Booth | undefined {
+}): Generator<undefined, Booth | undefined> {
   const place = boothPlace(layout);
   const island = objects.nodes.get(BOOTH_NODE);
   if (!place || !island) return undefined;
@@ -133,6 +134,7 @@ export function buildBooth({
   add(group, deck(), solid);
   add(group, stand(), near);
   add(group, [...lights(), ...screen()], lit);
+  yield;
   // I move all the time, and shadows are drawn only when something of the harbor's does.
   const me = new Group();
   add(me, person(), near, false);
@@ -145,6 +147,7 @@ export function buildBooth({
   const keys = new Map<Object3D, string>([[group, BOOTH_KEY]]);
   for (const [name, parts] of Object.entries<() => Painted[]>(ITEMS))
     keys.set(add(group, parts(), near), `booth:${name}`);
+  yield;
   // The whole stall counts as me, except what's on the counter (`pick.ts`).
   const target = new Mesh(
     kit.own(new BoxGeometry(7.5, 5.6, 5.4)),
@@ -165,6 +168,7 @@ export function buildBooth({
   hi.position.set(0, 5.1, 0.6);
   hi.renderOrder = 5;
   group.add(hi);
+  yield;
   const sign = kit.own(
     painted(512, 112, (pen) => {
       pen.fillStyle = paint['booth-sign'];
@@ -281,7 +285,7 @@ export async function raiseBooth({
     canvas,
     BOOTH_COLORS.map((name) => `booth-${name}` as const),
   );
-  const booth = buildBooth({ ...rest, objects, paint });
+  const booth = await inParts(buildBooth({ ...rest, objects, paint }));
   if (!booth) return undefined;
   try {
     await renderer.compileAsync(booth.part, camera, objects.scene);

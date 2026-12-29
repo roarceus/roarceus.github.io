@@ -68,13 +68,13 @@ export interface Sea {
 }
 
 /** `reach` is how far the outermost island is from the middle. */
-export function buildSea(
+export function* buildSea(
   palette: SeaPalette,
   reach: number,
   /** Adds the lighthouse's light to the water's shader (#332). */
   light: Sweep['onWater'],
   own: <T extends { dispose: () => void }>(resource: T) => T,
-): Sea {
+): Generator<undefined, Sea> {
   const group = new Group();
 
   // About the concept's stops: 0 is straight up and 0.5 the horizon, where the bay's wide sea ends (#339).
@@ -118,9 +118,11 @@ export function buildSea(
   );
   // Drawn before everything, so the bay's furthest hills (#339) show in front of it wherever the ship is.
   sky.renderOrder = -10;
+  yield;
 
   const radius = Math.max(SEA.least, reach + SEA.past);
   const grid = own(new PlaneGeometry(2 * radius, 2 * radius, SEA.cells, SEA.cells).rotateX(-Math.PI / 2));
+  yield;
   // A round sea, so the sunset shows past its edge from above.
   const position = grid.getAttribute('position');
   const index = [...(grid.index?.array ?? [])];
@@ -130,6 +132,7 @@ export function buildSea(
       return Math.hypot(position.getX(corner), position.getZ(corner)) < radius - 2;
     }),
   );
+  yield;
   const tide: Tide = { value: 0 };
   const storm = { value: 0 };
   const glare = { value: 1 };

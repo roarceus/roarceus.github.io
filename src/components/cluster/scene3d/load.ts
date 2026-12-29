@@ -74,25 +74,38 @@ export function canUse3d(win: Window, { software = false } = {}): boolean {
 }
 
 /**
- * Runs `go` at once on a desk-size screen. On phones it waits until the page has loaded and gone quiet, so
- * 3D never competes with the first paint for a slow processor. Returns a cancel.
+ * Runs `go` at once on a desk-size screen. On phones it waits until the page has loaded, gone quiet, and painted, so
+ * 3D never competes with the first paint for a slow processor: a WebGL context asked for earlier held the page up
+ * until that paint, for up to 0.8 s (#383). Returns a cancel.
  */
-function whenSettled(win: Window, go: () => void): () => void {
+function whenSettled(win: Window & typeof globalThis, go: () => void): () => void {
   if (!sceneScreen(win).phone) {
     go();
     return () => undefined;
   }
   let idle: number | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const start = () => {
+    seen.disconnect();
+    clearTimeout(timer);
+    go();
+  };
+  const seen = new win.PerformanceObserver(start);
+  const quiet = () => {
+    // A tab in the background never paints.
+    timer = setTimeout(start, IDLE_LIMIT_MS);
+    seen.observe({ type: 'paint', buffered: true });
+  };
   const rest = () => {
-    if ('requestIdleCallback' in win) idle = win.requestIdleCallback(go, { timeout: IDLE_LIMIT_MS });
-    else timer = setTimeout(go, SETTLE_MS);
+    if ('requestIdleCallback' in win) idle = win.requestIdleCallback(quiet, { timeout: IDLE_LIMIT_MS });
+    else timer = setTimeout(quiet, SETTLE_MS);
   };
   if (win.document.readyState === 'complete') rest();
   else win.addEventListener('load', rest, { once: true });
   return () => {
     win.removeEventListener('load', rest);
     if (idle !== undefined) win.cancelIdleCallback(idle);
+    seen.disconnect();
     clearTimeout(timer);
   };
 }
@@ -183,7 +196,7 @@ export async function mountScene(
 
 interface StartOptions {
   load?: () => Promise<SceneModule>;
-  win?: Window;
+  win?: Window & typeof globalThis;
   /** 3D on phones with software graphics too. */
   software?: boolean;
 }

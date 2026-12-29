@@ -19,6 +19,7 @@ import type { Swimmer } from '@/lib/scene/swimmers';
 import { SIZE, SPINE } from '@/lib/scene/whale';
 
 import { ball, blend, box, createKit, pole, readPaint } from './bay-kit';
+import { compileInParts, inParts } from './parts';
 import { SEA_AT, type Sea } from './sea';
 import { buildSplashes } from './splash';
 
@@ -492,14 +493,7 @@ export async function raiseAnimals({
   canvas: Element;
 }): Promise<AnimalScene> {
   const paint = readPaint(canvas, ANIMAL_COLORS);
-  const parts = buildAnimals({ layout, bay, sea, cluster, camera, paint, glow, onLand });
-  let part = parts.next();
-  while (!part.done) {
-    // A frame may come in between.
-    await new Promise((resolve) => setTimeout(resolve));
-    part = parts.next();
-  }
-  const built = part.value;
-  await Promise.all(built.parts.map((each) => renderer.compileAsync(each, camera, scene)));
+  const built = await inParts(buildAnimals({ layout, bay, sea, cluster, camera, paint, glow, onLand }));
+  await compileInParts(renderer, built.parts, camera, scene);
   return built;
 }

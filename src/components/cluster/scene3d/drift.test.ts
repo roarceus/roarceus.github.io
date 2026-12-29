@@ -7,7 +7,7 @@ import { createHelm, createWaters } from '@/lib/scene/helm';
 import { offHull, type ShipAt } from '@/lib/scene/hull';
 import type { Arrangement, Vec3 } from '@/lib/scene/layout';
 import { createSailor } from '@/lib/scene/sail';
-import { boxes, LAYOUTS, off, offOutline, pairs, ports } from '@/lib/scene/test-harbor';
+import { boxes, finish, LAYOUTS, off, offOutline, pairs, ports } from '@/lib/scene/test-harbor';
 
 import { homeView } from './camera';
 import { homeLens } from './plunger';
@@ -42,7 +42,7 @@ const launch = (size: (typeof SIZES)[number], seed: number) => {
   // As wide as the plunger's bubble.
   const wide = Math.max(0.098, (192 * Math.tan((lens.fov * Math.PI) / 360)) / height);
   const eye = eyeOf(lens.position, { width, height }, seen, wide / 2);
-  const drift = createDrift(layout, arrangement, () => eye, seeded(seed * 7919));
+  const drift = finish(createDrift(layout, arrangement, () => eye, seeded(seed * 7919)));
   return { drift, eye };
 };
 const STEP = 0.1;

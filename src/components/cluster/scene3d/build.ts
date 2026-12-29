@@ -39,7 +39,7 @@ import type { MeshBasicMaterial, Texture, BufferGeometry } from 'three';
  * Geometries and materials are shared between objects of one kind, and every one of them is freed by `dispose`.
  */
 
-type Tier = 'high' | 'low';
+export type Tier = 'high' | 'low';
 
 /** High gets soft shadows; low, and so every phone, gets none (design doc §10). The frame-time probe comes in 4e. */
 export function pickTier(caps: { maxSamples: number; maxTextureSize: number }, phone = false): Tier {
@@ -105,7 +105,11 @@ const SUN_INSIDE = new Vector3(-6, 14, 10).normalize();
 /** The tallest thing the sun lights: the lighthouse, taller than the cranes. */
 const TALL = Math.max(CRANE.jib + 0.6, PART_FOOT + PARTS['kube-apiserver'].height);
 
-export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): SceneObjects {
+export function* buildScene(
+  layout: SceneLayout,
+  tier: Tier,
+  palette: Palette,
+): Generator<undefined, SceneObjects> {
   const owned = new Set<{ dispose: () => void }>();
   const sweep = createSweep(palette.beam);
   const own = <T extends { dispose: () => void }>(resource: T): T => {
@@ -125,7 +129,7 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
   };
 
   const outermost = Math.max(0, ...layout.nodes.map(({ position: [x, , z] }) => Math.hypot(x, z)));
-  const sea = buildSea(palette, outermost, sweep.onWater, own);
+  const sea = yield* buildSea(palette, outermost, sweep.onWater, own);
   // Never drawn, only compiled with the rest: a selected part of the lighthouse uses the same program, so that one is
   // ready before the first click on it.
   const primer = new Mesh(own(new CircleGeometry(1, 3)), own(new MeshStandardMaterial({ roughness: 1 })));
@@ -153,6 +157,7 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
   const cluster = new Group();
   scene.add(cluster);
 
+  yield;
   const kit = islandKit(palette, shadows, own);
   const moor = bargeKit(palette, sea.tide, own);
   const addBarge = (at: Vec3, angle: number) => {
@@ -164,7 +169,8 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
   const nodes = new Map<string, Group>();
   const barges = new Map<string, Barge>();
   const islands = new Map<string, Island>();
-  layout.nodes.forEach((node, i) => {
+  yield;
+  for (const [i, node] of layout.nodes.entries()) {
     const island = kit.island(node, i * 1.7);
     cluster.add(island.group);
     islands.set(node.name, island);
@@ -173,7 +179,8 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
       const { at, angle } = node.barge;
       barges.set(node.name, addBarge(at, angle));
     }
-  });
+    yield;
+  }
 
   if (layout.pods.some((pod) => pod.node === undefined)) {
     addBarge(layout.raft, 0).call(true, true);
@@ -183,10 +190,12 @@ export function buildScene(layout: SceneLayout, tier: Tier, palette: Palette): S
   const lighthouse = buildControlPlane(controlPlane, kit, palette, shadows, sweep, own);
   cluster.add(lighthouse.group, ...lighthouse.parts.values());
   const components = lighthouse.parts;
+  yield;
   const containers = containerKit(palette, kit.glow, own);
   cluster.add(containers.shaft, containers.smoke.group);
   const ship = buildShip(layout, kit, containers.shape, palette, shadows, own);
   cluster.add(ship.group, ship.wake, ship.smoke, buildLights(layout, kit.glow, palette, own));
+  yield;
   const pods = new Map<string, Mesh>();
   const addPod = (pod: SceneLayout['pods'][number]) => {
     const mesh = new Mesh(containers.shape, containers.material(pod.phase, pod.faded));

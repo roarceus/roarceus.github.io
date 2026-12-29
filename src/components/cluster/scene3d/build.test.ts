@@ -17,6 +17,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { PodPhase } from '@/lib/content/cluster';
 import type { SceneLayout } from '@/lib/scene/layout';
+import { finish } from '@/lib/scene/test-harbor';
 
 import { buildScene, pickTier, type SceneObjects } from './build';
 import { TOKENS } from './palette';
@@ -115,7 +116,7 @@ function all<T>(root: Object3D, test: (o: Object3D) => o is Object3D & T): T[] {
 
 describe('buildScene', () => {
   it('makes one object per node, component, pod, and marker, keyed by name', () => {
-    const objects = buildScene(layout, 'high', palette);
+    const objects = finish(buildScene(layout, 'high', palette));
     expect([...objects.nodes.keys()]).toEqual(['acme', 'oldco']);
     expect(objects.components.size).toBe(4);
     expect([...objects.pods.keys()]).toEqual(['api', 'site', 'thesis', 'next']);
@@ -125,7 +126,7 @@ describe('buildScene', () => {
   });
 
   it('colors pods by phase, and grayer on a past island', () => {
-    const { pods } = buildScene(layout, 'high', palette);
+    const { pods } = finish(buildScene(layout, 'high', palette));
     const api = standard(pod(pods, 'api'));
     const thesis = standard(pod(pods, 'thesis'));
     expect(api.color.getHex()).toBe(hex(palette.running));
@@ -137,7 +138,7 @@ describe('buildScene', () => {
   });
 
   it("gives the game's phases the status colors, shared per phase (#238)", () => {
-    const { podMaterial } = buildScene(layout, 'high', palette);
+    const { podMaterial } = finish(buildScene(layout, 'high', palette));
     const material = (phase: PodPhase, faded = false) => podMaterial(phase, faded);
     const color = (phase: PodPhase) => material(phase).color.getHex();
     expect(color('CrashLoopBackOff')).toBe(hex(palette.failed));
@@ -148,7 +149,7 @@ describe('buildScene', () => {
   });
 
   it('draws a clone (#249) on the shared pod looks, and takes it out again', () => {
-    const objects = buildScene(layout, 'high', palette);
+    const objects = finish(buildScene(layout, 'high', palette));
     const api = pod(objects.pods, 'api');
     const clone = objects.addPod({
       slug: 'api-r2',
@@ -170,7 +171,7 @@ describe('buildScene', () => {
   });
 
   it('stands the control plane on the water, its deck under its parts (#306)', () => {
-    const { controlPlane, components } = buildScene(layout, 'high', palette);
+    const { controlPlane, components } = finish(buildScene(layout, 'high', palette));
     const ground = controlPlane.children[0] as Mesh;
     expect(new Box3().setFromObject(ground).min.y).toBeLessThan(0);
     // The yard's top is the deck the parts stand on.
@@ -197,7 +198,7 @@ describe('buildScene', () => {
   };
 
   it('paints the lighthouse in cream and dark brick stripes, never the red of a failing pod (#309, #339)', () => {
-    const { components } = buildScene(layout, 'high', palette);
+    const { components } = finish(buildScene(layout, 'high', palette));
     const tower = paints(components.get('kube-apiserver-control-plane'));
     expect(tower.has(hex(palette.lighthouseCream))).toBe(true);
     expect(tower.has(hex(palette.lighthouseBrick))).toBe(true);
@@ -213,7 +214,7 @@ describe('buildScene', () => {
   };
 
   it("turns the lighthouse's beam and the controller manager's ring as idle motion, and stops them at rest", () => {
-    const objects = buildScene(layout, 'high', palette);
+    const objects = finish(buildScene(layout, 'high', palette));
     const before = turned(objects);
     objects.ambient(1);
     const after = turned(objects);
@@ -234,7 +235,7 @@ describe('buildScene', () => {
   });
 
   it('points the beam where the turn of the light wants it, and goes on from there (#362)', () => {
-    const objects = buildScene(layout, 'high', palette);
+    const objects = finish(buildScene(layout, 'high', palette));
     const beam = objects.scene.getObjectByName('beam');
     const off = (angle: number) => Math.abs(Math.sin((beam?.rotation.y ?? NaN) - angle));
     objects.pointBeam(2, 0.5);
@@ -251,7 +252,7 @@ describe('buildScene', () => {
     all(objects.scene.getObjectByName('beam') ?? objects.scene, (o): o is Mesh => o instanceof Mesh);
 
   it('starts the beam narrow at the lamp and widens it outward, both ways and a little down (#332)', () => {
-    const objects = buildScene(layout, 'high', palette);
+    const objects = finish(buildScene(layout, 'high', palette));
     objects.scene.updateMatrixWorld(true);
     const lamp = objects.scene.getObjectByName('beam')?.getWorldPosition(new Vector3()) ?? new Vector3();
     const ends = sides(objects).map((side) => {
@@ -288,7 +289,7 @@ describe('buildScene', () => {
   const seaOf = (objects: SceneObjects) => standard(objects.water.children[1] as Mesh);
 
   it('lights the sea, the islands, the containers, the flags, and the ship as the beam passes (#332)', () => {
-    const objects = buildScene(layout, 'high', palette);
+    const objects = finish(buildScene(layout, 'high', palette));
     const lit = all(
       objects.scene,
       (o): o is Mesh => o instanceof Mesh && (o.material as Material).type === 'MeshStandardMaterial',
@@ -300,7 +301,7 @@ describe('buildScene', () => {
   });
 
   it("keeps its light out of a pod's room, and gives it back after (#332)", () => {
-    const objects = buildScene(layout, 'high', palette);
+    const objects = finish(buildScene(layout, 'high', palette));
     const lamp = compiled(standard(objects.controlPlaneGround)).uniforms.sweepLamp?.value;
     expect(lamp?.w).toBe(1);
     objects.inside(true);
@@ -313,7 +314,7 @@ describe('buildScene', () => {
   });
 
   it('lights where the beam points, and only as much as the lighthouse stands (#332)', () => {
-    const objects = buildScene(layout, 'high', palette);
+    const objects = finish(buildScene(layout, 'high', palette));
     const { sweepLamp: from, sweepWay: way } = compiled(seaOf(objects)).uniforms;
     const beam = objects.scene.getObjectByName('beam');
     const pointing = () => {
@@ -345,7 +346,7 @@ describe('buildScene', () => {
   });
 
   it("spins the scheduler's arrow once around, and back where it pointed (#309)", () => {
-    const objects = buildScene(layout, 'high', palette);
+    const objects = finish(buildScene(layout, 'high', palette));
     const start = turned(objects).arrow ?? 0;
     objects.spinScheduler(0.5);
     expect(turned(objects).arrow).toBeCloseTo(start + Math.PI);
@@ -356,7 +357,7 @@ describe('buildScene', () => {
   });
 
   it('flies a flag at the top of its pole, or at 0.56 of it while in progress (#309)', () => {
-    const { markers } = buildScene(layout, 'high', palette);
+    const { markers } = finish(buildScene(layout, 'high', palette));
     /** The pennant's tip: its point furthest out from the pole, halfway up it. */
     const tip = (key: string) => {
       const position = markers.get(key)?.geometry.getAttribute('position');
@@ -372,7 +373,7 @@ describe('buildScene', () => {
   });
 
   it('gives its node when any part of an island is picked, its crane too (#307)', () => {
-    const objects = buildScene(layout, 'high', palette);
+    const objects = finish(buildScene(layout, 'high', palette));
     const keys = pickable(objects);
     objects.scene.updateMatrixWorld(true);
     const under = (x: number, z: number) => {
@@ -404,7 +405,7 @@ describe('buildScene', () => {
   });
 
   it("lights a node's hut when its kubelet reports, and lets it fade with the waves (#307)", () => {
-    const objects = buildScene(layout, 'high', palette);
+    const objects = finish(buildScene(layout, 'high', palette));
     const halo = all(objects.nodes.get('acme') as Object3D, (o): o is Sprite => o instanceof Sprite)[0];
     const rest = halo?.scale.x ?? 0;
     objects.beat('acme');
@@ -424,7 +425,7 @@ describe('buildScene', () => {
   });
 
   it('swaps the harbor for the dark inside a pod, and back (#307, #311)', () => {
-    const { scene, cluster, water, inside } = buildScene(layout, 'high', palette);
+    const { scene, cluster, water, inside } = finish(buildScene(layout, 'high', palette));
     expect(water.parent).toBe(scene);
     const seen = () => [cluster.visible, water.visible];
     expect(seen()).toEqual([true, true]);
@@ -440,7 +441,7 @@ describe('buildScene', () => {
   });
 
   it('lights a pod from over the left shoulder, and the harbor from the west again after (#311)', () => {
-    const { scene, inside } = buildScene(layout, 'high', palette);
+    const { scene, inside } = finish(buildScene(layout, 'high', palette));
     const sun = scene.children.find((child): child is DirectionalLight => child instanceof DirectionalLight);
     if (!sun) throw new Error('no sun');
     const from = () => sun.position.clone().sub(sun.target.position).normalize();
@@ -452,7 +453,7 @@ describe('buildScene', () => {
   });
 
   it('moors a barge at every live node and hides it, and shows the raft for a project with no node (#306)', () => {
-    const { barges, cluster } = buildScene(layout, 'high', palette);
+    const { barges, cluster } = finish(buildScene(layout, 'high', palette));
     const rafts = (group: typeof cluster) => group.children.filter((child) => child.position.z === -40);
     expect([...barges.keys()]).toEqual(['acme']);
     const barge = barges.get('acme');
@@ -462,17 +463,17 @@ describe('buildScene', () => {
       [true, [0, 0, -40]],
     ]);
     const placed = { ...layout, pods: layout.pods.filter((each) => each.node !== undefined) };
-    expect(rafts(buildScene(placed, 'high', palette).cluster)).toEqual([]);
+    expect(rafts(finish(buildScene(placed, 'high', palette)).cluster)).toEqual([]);
   });
 
   it('turns a clone with its barge (#306)', () => {
-    const { addPod } = buildScene(layout, 'high', palette);
+    const { addPod } = finish(buildScene(layout, 'high', palette));
     const waiting = { slug: 'w', node: undefined, size: 1, phase: 'Pending' as const, faded: false };
     expect(addPod({ ...waiting, position: [1, 2, 3], turn: 0.5 }).rotation.y).toBe(0.5);
   });
 
   it('casts shadows over every live island, wherever the layout puts them', () => {
-    const { scene } = buildScene(layout, 'high', palette);
+    const { scene } = finish(buildScene(layout, 'high', palette));
     const [sun] = all(scene, (o): o is DirectionalLight => o instanceof DirectionalLight);
     if (!sun) throw new Error('no sun');
     const { camera } = sun.shadow;
@@ -493,7 +494,7 @@ describe('buildScene', () => {
   });
 
   it('puts the ship at its berth and moves it with the idle motion, on the water with the rest (#310)', () => {
-    const { ship, cluster, ambient } = buildScene(layout, 'high', palette);
+    const { ship, cluster, ambient } = finish(buildScene(layout, 'high', palette));
     for (const object of [ship.group, ship.wake]) expect(object.parent).toBe(cluster);
     // The strings of lights: one group with the bulbs and their glow.
     const strings = cluster.children.filter(
@@ -507,7 +508,7 @@ describe('buildScene', () => {
   });
 
   it("picks the lighthouse island's ground as the control plane node, and its parts as themselves (#309)", () => {
-    const objects = buildScene(layout, 'high', palette);
+    const objects = finish(buildScene(layout, 'high', palette));
     const keys = pickable(objects);
     objects.scene.updateMatrixWorld(true);
     const under = (x: number, z: number) => {
@@ -528,7 +529,7 @@ describe('buildScene', () => {
   });
 
   it('shares geometries and materials between objects of the same kind', () => {
-    const { pods } = buildScene(layout, 'high', palette);
+    const { pods } = finish(buildScene(layout, 'high', palette));
     const [api, site, thesis] = ['api', 'site', 'thesis'].map((slug) => pod(pods, slug));
     expect(api?.geometry).toBe(thesis?.geometry);
     expect(api?.material).toBe(site?.material);
@@ -537,18 +538,18 @@ describe('buildScene', () => {
 
   it('casts soft shadows on the high tier and none on the low tier', () => {
     const casts = (tier: 'high' | 'low') =>
-      all(buildScene(layout, tier, palette).scene, (o): o is Object3D => o.castShadow).length;
+      all(finish(buildScene(layout, tier, palette)).scene, (o): o is Object3D => o.castShadow).length;
     expect(casts('high')).toBeGreaterThan(0);
     expect(casts('low')).toBe(0);
     const sun = all(
-      buildScene(layout, 'high', palette).scene,
+      finish(buildScene(layout, 'high', palette)).scene,
       (o): o is DirectionalLight => o instanceof DirectionalLight,
     );
     expect(sun).toHaveLength(1);
   });
 
   it('keeps the cluster in one group a pod room can hide, apart from the sea, the floor, and the lights', () => {
-    const objects = buildScene(layout, 'high', palette);
+    const objects = finish(buildScene(layout, 'high', palette));
     expect(objects.cluster.parent).toBe(objects.scene);
     for (const group of [objects.controlPlane, ...objects.nodes.values()])
       expect(group.parent).toBe(objects.cluster);
@@ -564,7 +565,7 @@ describe('buildScene', () => {
   });
 
   it('frees every geometry and material on dispose', () => {
-    const objects = buildScene(layout, 'high', palette);
+    const objects = finish(buildScene(layout, 'high', palette));
     const resources = new Set<BufferGeometry | Material | Texture>();
     objects.scene.traverse((o) => {
       if ('geometry' in o && o.geometry instanceof BufferGeometry) resources.add(o.geometry);

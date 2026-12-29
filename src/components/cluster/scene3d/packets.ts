@@ -1,5 +1,6 @@
 import {
   DoubleSide,
+  Group,
   Mesh,
   MeshBasicMaterial,
   RingGeometry,
@@ -104,11 +105,24 @@ export function createPackets(
     });
   };
 
-  const fly = ({ hops, after }: PacketPlan['flights'][number], group: Set<Effect>) => {
+  const dot = () => {
     const mesh = new Mesh(sphere, packet);
     const halo = new Sprite(shine);
     halo.scale.setScalar(REQUEST.glow);
     mesh.add(halo);
+    return mesh;
+  };
+  const circle = (color: string) =>
+    new Mesh(ring, new MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: DoubleSide }));
+  // Never drawn, only compiled with the rest: the first gull held a frame up for 60 ms (#383).
+  const primer = new Group();
+  const spare = circle(colors.gold);
+  primer.visible = false;
+  primer.add(dot(), spare, ...[false, true].map((faint) => gulls.gull(faint, 1, () => [0, 0, 0]).mesh));
+  scene.add(primer);
+
+  const fly = ({ hops, after }: PacketPlan['flights'][number], group: Set<Effect>) => {
+    const mesh = dot();
     mesh.position.set(...packetAt(hops, 0));
     const ms = hops.reduce((sum, hop) => sum + hop.ms, 0);
     play(mesh, { after, ms }, group, (elapsed) => {
@@ -117,13 +131,8 @@ export function createPackets(
   };
 
   const pulse = ({ at, after, tone }: PacketPlan['pulses'][number]) => {
-    const material = new MeshBasicMaterial({
-      color: colors[tone],
-      transparent: true,
-      depthWrite: false,
-      side: DoubleSide,
-    });
-    const mesh = new Mesh(ring, material);
+    const mesh = circle(colors[tone]);
+    const { material } = mesh;
     mesh.position.set(...at);
     play(
       mesh,
@@ -175,7 +184,8 @@ export function createPackets(
     }),
     dispose: () => {
       clear();
-      for (const resource of [sphere, ring, packet, shine, gulls]) resource.dispose();
+      primer.removeFromParent();
+      for (const resource of [sphere, ring, packet, shine, gulls, spare.material]) resource.dispose();
     },
   };
 }

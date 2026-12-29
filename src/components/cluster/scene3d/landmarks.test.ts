@@ -18,7 +18,7 @@ import { bargePath, craneAt, cranePath, HOOK } from '@/lib/scene/crane';
 import { sceneLayout } from '@/lib/scene/layout';
 import { LIFT_MS } from '@/lib/scene/lift';
 import { CRANE, LANDMARK, POD } from '@/lib/scene/places';
-import { SNAPSHOT } from '@/lib/scene/test-harbor';
+import { finish, SNAPSHOT } from '@/lib/scene/test-harbor';
 
 import { buildScene } from './build';
 import { focusView, islandAngle, setLens } from './camera';
@@ -51,9 +51,9 @@ const setup = (landmark?: Landmark, on = SNAPSHOT.nodes[0]?.name, count = 0) => 
     })),
   };
   const layout = sceneLayout(snapshot);
-  const objects = buildScene(layout, 'high', palette);
+  const objects = finish(buildScene(layout, 'high', palette));
   const nodes = SNAPSHOT.nodes.map((node) => (node.name === on && landmark ? { ...node, landmark } : node));
-  const landmarks = buildLandmarks(layout, nodes, objects, paint, true);
+  const landmarks = finish(buildLandmarks(layout, nodes, objects, paint, true));
   return { layout, objects, landmarks };
 };
 const meshes = (root: Object3D | undefined) => {
@@ -120,9 +120,9 @@ describe('the landmarks (#343)', () => {
     const red = new Color('#ff0000').getHex();
     const layout = sceneLayout(SNAPSHOT);
     const huts = { hut: '#ff0000', hutRoof: '#ff0000', hutDoor: '#ff0000' };
-    const objects = buildScene(layout, 'high', { ...palette, ...huts });
+    const objects = finish(buildScene(layout, 'high', { ...palette, ...huts }));
     const nodes = SNAPSHOT.nodes.map((node) => ({ ...node, landmark }));
-    buildLandmarks(layout, nodes, objects, paint, true).show();
+    finish(buildLandmarks(layout, nodes, objects, paint, true)).show();
     objects.scene.updateMatrixWorld(true);
     const ray = new Raycaster();
     const isHut = (mesh: Mesh, i: number) => {

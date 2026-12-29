@@ -51,7 +51,7 @@ import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 
 import { connectScene } from './adapter';
-import { buildScene, pickTier } from './build';
+import { buildScene, pickTier, type SceneObjects, type Tier } from './build';
 import {
   actView,
   boothSideView,
@@ -75,7 +75,8 @@ import { startLoop, type Motion } from './loop';
 import { GLIDE_MS, glideCamera, type View } from './motion';
 import { ObjectList } from './ObjectList';
 import { createPackets } from './packets';
-import { readPalette } from './palette';
+import { readPalette, type Palette } from './palette';
+import { compileInParts, inParts } from './parts';
 import { PauseButton } from './PauseButton';
 import {
   createPicker,
@@ -90,6 +91,7 @@ import {
 import { SCENE_BUTTON } from './scene-button';
 import { sceneScreen, watchScreen } from './screen';
 import { SoundButton } from './SoundButton';
+import { drawParts, partsOf } from './warm';
 
 import type { BayScene } from './bay';
 import type { Booth } from './booth';
@@ -352,13 +354,15 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
     const cardsObserver = new ResizeObserver(() => onCards?.());
     for (const card of cards) cardsObserver.observe(card);
 
-    const start = (data: ClusterSnapshot) => {
+    const start = (
+      data: ClusterSnapshot,
+      layout: SceneLayout,
+      tier: Tier,
+      palette: Palette,
+      objects: SceneObjects,
+    ) => {
       const { phone, arrangement } = sceneScreen();
-      const tier = pickTier(renderer.capabilities, phone);
       renderer.shadowMap.enabled = tier === 'high';
-      const palette = readPalette(canvas);
-      const layout = sceneLayout(data);
-      const objects = buildScene(layout, tier, palette);
       // The arrival (SPEC §9): the page is still in the container. A scene rebuilt after the doors opened (a turned
       // phone) shows the harbor.
       if ($arrival.get() === 'opening') endArrival();
@@ -1700,10 +1704,15 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       };
       // Off the main thread where the browser can. A failure shows up (or not) when the scene draws.
       let compiling = false;
+      let soon: ReturnType<typeof setTimeout> | undefined;
       const compile = () => {
         if (!live || compiling) return;
         compiling = true;
-        renderer.compileAsync(objects.scene, camera).then(begin, begin);
+        const { scene, cluster } = objects;
+        const parts = partsOf(scene, cluster);
+        compileInParts(renderer, parts, camera, scene, () => live)
+          .then(() => inParts(drawParts(renderer, parts, camera, scene, () => live)))
+          .then(begin, begin);
       };
       const stopArrival = $arrival.listen((phase) => {
         if (phase === 'done') {
@@ -1731,7 +1740,10 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           .catch(() => {
             endArrival();
           })
-          .finally(compile);
+          // After it, so the two don't hold the page up together (#383).
+          .finally(() => {
+            soon = setTimeout(compile);
+          });
       } else compile();
       // The game's clones (#249) on their node's free slots, as on the 2D map: a crane sets each one where
       // `cloneSlots` puts it (#308), with a pick target, a label, and a row in the object list. One waiting for
@@ -1939,6 +1951,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         controls.removeEventListener('start', dragStart);
         controls.removeEventListener('end', dragEnd);
         controls.dispose();
+        clearTimeout(soon);
         loop.dispose();
         link.stop();
         note.close();
@@ -1957,11 +1970,19 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         if (freed) hook?.memory.push({ baseline, drawn, freed: { ...renderer.info.memory } });
       };
     };
-    const tryStart = (data: ClusterSnapshot) => {
+    /** Goes up with each start, and whenever one that's still being built has to stop. */
+    let starts = 0;
+    const tryStart = async (data: ClusterSnapshot) => {
+      const mine = ++starts;
       try {
-        start(data);
+        const layout = sceneLayout(data);
+        const palette = readPalette(canvas);
+        const tier = pickTier(renderer.capabilities, sceneScreen().phone);
+        const objects = await inParts(buildScene(layout, tier, palette));
+        // Nothing of it was drawn, so the GPU has nothing to free.
+        if (mine === starts) start(data, layout, tier, palette, objects);
       } catch {
-        onError();
+        if (mine === starts) onError();
       }
     };
 
@@ -1970,6 +1991,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
     const lost = (event: Event) => {
       event.preventDefault();
       contextLost = true;
+      starts++;
       // The map has no booth.
       leaveBooth();
       stop?.(false);
@@ -1981,14 +2003,14 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       contextLost = false;
       stop?.(false);
       stop = undefined;
-      if (snapshot) tryStart(snapshot);
+      if (snapshot) void tryStart(snapshot);
     };
     // Another arrangement, or other graphics: a new scene, with the same selection from the stores.
     const stopScreen = watchScreen(() => {
       if (!snapshot || contextLost) return;
       stop?.(false);
       stop = undefined;
-      tryStart(snapshot);
+      void tryStart(snapshot);
     });
     canvas.addEventListener('webglcontextlost', lost);
     canvas.addEventListener('webglcontextrestored', restored);
@@ -1998,10 +2020,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
     const unsubscribe = $snapshot.subscribe((state) => {
       if (snapshot || state.status !== 'ready') return;
       snapshot = state.data;
-      if (!contextLost) tryStart(state.data);
+      if (!contextLost) void tryStart(state.data);
     });
 
     return () => {
+      starts++;
       unsubscribe();
       stopScreen();
       canvas.removeEventListener('webglcontextlost', lost);
