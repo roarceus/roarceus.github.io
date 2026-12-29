@@ -58,9 +58,11 @@ const snout = (page: Page) =>
 test.describe('the animals in the bay (#340) @dashboard', () => {
   test.describe.configure({ timeout: LONG_MS });
 
-  for (const [size, viewport] of [
-    ['desk', DESK],
-    ['phone', PHONE],
+  for (const [size, viewport, most] of [
+    ['desk', DESK, { calls: 140, triangles: 85_700 }],
+    ['phone', PHONE, { calls: 140, triangles: 85_700 }],
+    // More than twice as wide as it's high: ten more things are in view (#315).
+    ['phone held sideways', { width: 844, height: 390 }, { calls: 155, triangles: 87_000 }],
   ] as const)
     test(`the whale comes up within the scene's limits, and goes at once when motion pauses (${size})`, async ({
       page,
@@ -79,9 +81,9 @@ test.describe('the animals in the bay (#340) @dashboard', () => {
       const { calls, triangles } = await page.evaluate(
         () => window.__scene3d?.frames?.() ?? { calls: 999, triangles: 0 },
       );
-      expect(calls).toBeLessThanOrEqual(140);
+      expect(calls).toBeLessThanOrEqual(most.calls);
       expect(triangles).toBeGreaterThan(0);
-      expect(triangles).toBeLessThanOrEqual(85_700);
+      expect(triangles).toBeLessThanOrEqual(most.triangles);
       await button(page, 'Pause motion').press('Enter');
       await expect.poll(() => snout(page)).toBe(-99);
     });
