@@ -149,7 +149,9 @@ test.describe('the flat harbor @dashboard', () => {
     });
   }
 
-  test('moors the ship at what the commands select, and takes it home', async ({ page }) => {
+  test('moors the ship at what the commands select, and leaves it there with nothing selected (#386)', async ({
+    page,
+  }) => {
     await open(page, { width: 1280, height: 800 });
     const map = page.locator(shown);
     const home = await shipFrom(page, 'node:control-plane');
@@ -174,6 +176,10 @@ test.describe('the flat harbor @dashboard', () => {
 
     await type(page, 'kubectl cluster-info');
     await expect(map.locator('[aria-current]')).toHaveCount(0);
+    expect(await shipFrom(page, 'node:northeastern')).toEqual(right);
+    // The lighthouse has no dock of its own: the ship's place is beside it.
+    await type(page, 'kubectl describe node control-plane');
+    await expect(map.locator('[data-object="node:control-plane"]')).toHaveAttribute('aria-current', 'true');
     const back = await shipFrom(page, 'node:control-plane');
     expect(back.x).toBeCloseTo(home.x, 2);
     expect(back.y).toBeCloseTo(home.y, 2);

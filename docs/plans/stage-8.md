@@ -509,7 +509,7 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
 - The ship also keeps off barges and piers: on wide screens some trips to the past islands went through a barge's place, and on
   upright phones the ship clipped a pier. It slides straight off a pier before it turns, and up to one at the end, so
   the path has a corner there, but the bow turns about as fast as the concept's: at most 17 degrees a frame, against 15.
-- The ship goes where the selection is, or to the island of the pod you're inside, else to its berth.
+- The ship goes where the selection is, or to the island of the pod you're inside, else to its berth. Since #386 it stays where it is with nothing selected.
 - The strings of lights don't move, so `Pause motion` and reduced motion leave them on.
 
 **Files:** create `src/lib/scene/sail.ts` and its test, `scene3d/ship.ts`; modify `packets.ts` (both), `motion.ts`,
@@ -560,7 +560,7 @@ and snapshots, `ClusterMap.astro`, `map-sync.ts`, `scene3d/Scene3D.tsx`, `adapte
   From closer in it stays where it is.
 - The lighthouse has no `Dock`: it has no pier. Past islands have one, where the ship already stops.
 - Commands that select nothing (`get pods`) leave the helm alone. `cluster-info` and stepping inside a pod end steering.
-- After leaving the helm the ship stays put. Going home sends it to its berth only if that clears a selection.
+- After leaving the helm the ship stays put. Since #386 going home never moves it, nor does clearing a selection.
 - Turning a phone or crossing 900px rebuilds the scene: steering ends, and the ship is at its dock or berth.
 - Taking the helm closes the details, which on a phone would cover the buttons.
 

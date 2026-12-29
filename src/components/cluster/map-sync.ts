@@ -25,11 +25,11 @@ import { $selection } from '@/lib/state/selection';
 const objects = (root: Element) => [...root.querySelectorAll<SVGElement | HTMLElement>('[data-object]')];
 
 /**
- * Nothing selected (the about panel) clears every mark, and the ship goes home (#313). A link's `data-berth` is the
- * way from there to its island. Each trip changes `data-trip`, which starts the fade again.
+ * Nothing selected (the about panel) clears every mark, and the ship stays where it is (#386). A link's `data-berth` is
+ * the way from its home to that island (#313); what has none is at the lighthouse, so the ship goes home. Each trip changes `data-trip`, which starts the fade again.
  */
 function select(root: Element, key: string | undefined): void {
-  let port = '';
+  let port: string | undefined;
   for (const el of objects(root)) {
     const on = el.dataset.object === key;
     el.toggleAttribute('data-selected', on);
@@ -39,7 +39,7 @@ function select(root: Element, key: string | undefined): void {
     } else el.removeAttribute('aria-current');
   }
   const ship = root.querySelector<HTMLElement>('[data-ship]');
-  if (!ship || ship.style.translate === port) return;
+  if (!ship || port === undefined || ship.style.translate === port) return;
   ship.style.translate = port;
   ship.dataset.trip = ship.dataset.trip === '1' ? '2' : '1';
 }

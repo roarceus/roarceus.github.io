@@ -1206,6 +1206,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         sailing ||= !now;
         loop.invalidate();
       };
+      /** After a change. With nothing selected the ship stays where it is, or ends the trip it's on (#386). */
+      const steerOn = (atOnce = false) => {
+        const value = $selection.get();
+        if ($insidePod.get() !== undefined || (value && value.kind !== 'contact')) steer(atOnce);
+      };
       /** Its code is loading: whatever ends steering ends this too. */
       let boarding = false;
       const leaveHelm = () => {
@@ -1381,7 +1386,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         if ((helm || adrift) && (!value || value.kind === 'contact')) return;
         if (value) leaveHelm();
         follow(value);
-        steer();
+        steerOn();
       });
       // A list with nothing selected changes no selection, but it opens the details: at home, the home view is
       // worked out again with them.
@@ -1580,7 +1585,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         note.close();
         land();
         leaveHelm();
-        steer();
+        steerOn();
         if (slug === inside) return;
         if (slug !== undefined) {
           enter(slug, false);
@@ -1796,7 +1801,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         shown = next;
         anchors = labelSpots(next);
         // The selected one may be a clone that a crane just took to another island.
-        if (!adrift) steer(rebuilding);
+        if (!adrift) steerOn(rebuilding);
         setScene({ layout: next, phone });
         if (inside === undefined) setObjects(rows());
         loop.invalidate();
