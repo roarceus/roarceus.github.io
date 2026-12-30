@@ -1596,7 +1596,17 @@ One PR per audit that finds something, as in Stage 7. Reports go in `docs/audits
         **Found:** the flat map never took over on a slow GPU (#382), and the harbor held the page up while it loaded (#383). Both are fixed, in the
         [report](../audits/performance.md). `/` with a GPU is at a median of 84.5 (66 before, 99 for 0.8.2 the same hour), which I accepted on 2026-12-29.
 - [ ] **Step 3: browsers:** Chrome, Firefox, and WebKit at phone, tablet, and desk sizes, and a real phone if I can.
-      What isn't tested is written down.
+      What isn't tested is written down. CI has no GPU, and its Firefox has no 3D, so the checks here start there. Steps 3 and 4 share one PR.
+  - [ ] **3a, the WebKit fallback:** the speed check judged the harbor while its last parts still loaded. Decided on 2026-12-29: it waits for the
+        landmarks, booth, and plunger, or about 10 s after the first frame at most. The limit stays 25. Measure repeat and first visits before and after,
+        and whether loading alone lowers the sharpness for good.
+  - [ ] **3b, scripted pass, motion on:** Chrome, Edge, Firefox, and WebKit at 320x568, 375x812, 844x390, 768x1024, 1280x800, and 1920x1080, plus
+        2560x1440 for layout: arrival, turn of the light, map, details, containers, booth, bottle, lost connection, helm, plunger, sound, terminal,
+        suggestions, contact (mocked), flat map, plain view, other pages, printing, and turning the phone.
+  - [ ] **3c, e2e:** the 3D tests in Firefox with the GPU, which CI can't run.
+  - [ ] **3d, pictures:** the same moments side by side in Chrome, Firefox, and WebKit.
+  - [ ] **3e, my iPhone:** a short checklist in Safari on the PR's preview, if I can.
+  - [ ] **3f, report:** `docs/audits/cross-browser.md`, with Stage 7's results kept below the new ones.
 - [ ] **Step 4: fix** what they find, each with a test. Cosmetic leftovers are listed, not fixed.
 
 ### Task 14: Docs, sign-off, and 0.9.0 (#316)
