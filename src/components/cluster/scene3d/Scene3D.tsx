@@ -120,6 +120,8 @@ const DAMPING = 0.08;
 const BAY_MS = 1600;
 /** How long the arrival's doors wait for that at most, from the first frame on (#388). */
 const WHOLE_MS = 1000;
+/** How long the low-fps check waits for the harbor's last part at most, from the first frame on (#315). */
+const JUDGE_MS = 10_000;
 /** The concept's: dusk is dark, so it's brightened a little. */
 const EXPOSURE = 1.3;
 /** Idle motion moves on by at most this many seconds a frame, after a pause too. */
@@ -792,12 +794,14 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const fps = limits && watchFps(onSlow, limits);
       let motion: Motion = 'still';
       let doors: ReturnType<typeof setTimeout> | undefined;
+      /** The harbor's last part is there, or took too long. */
+      let whole = false;
       /** Something that casts a shadow moved, or still does. */
       let shadowsDue = true;
       let castersMoving = false;
       let frames = 0;
       // A slow scene (CI's software WebGL, an old laptop) draws fewer pixels: motion stays smooth.
-      const sharp = sharpness();
+      let sharp = sharpness();
       const pixelRatio = () =>
         Math.min(window.devicePixelRatio, phone ? MAX_PIXEL_RATIO.phone : MAX_PIXEL_RATIO.desk) *
         sharp.scale();
@@ -842,7 +846,16 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           drawn = { ...renderer.info.memory };
           onReady();
           const booths = loadLandmarks().then(loadBooth);
-          void booths.then(loadPlunger);
+          const judge = () => {
+            if (!live || whole) return;
+            whole = true;
+            // Loading made it draw fewer pixels: from here on only the harbor itself does.
+            sharp = sharpness();
+            renderer.setPixelRatio(pixelRatio());
+            loop.invalidate();
+          };
+          setTimeout(judge, JUDGE_MS);
+          void booths.then(loadPlunger).then(judge);
           // The doors open on a harbor that's whole, or after a while on what there is.
           const open = () => {
             if (live) arrivalEvent('Started', 'opening the doors');
@@ -871,7 +884,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
             }
             fps?.frame(
               at,
-              countsFrame({ moved, arrived: flight === undefined, reduced: $reducedMotion.get() }),
+              countsFrame({ moved, arrived: flight === undefined && whole, reduced: $reducedMotion.get() }),
             );
           });
         },
@@ -2063,7 +2076,12 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
 
   return (
     <>
-      <canvas ref={canvasRef} aria-hidden="true" data-harbor-cursor className="block h-full w-full" />
+      <canvas
+        ref={canvasRef}
+        aria-hidden="true"
+        data-harbor-cursor
+        className="block h-full w-full in-data-[renderer=svg]:invisible"
+      />
       {/* On upright phones the ground fades out under my name, instead of ending at a line. */}
       <div
         aria-hidden="true"
@@ -2160,7 +2178,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
                 focusRoomRef.current = event.detail === 0;
                 void runCommand(`kubectl exec -it ${stepInto} -- sh`, 'link');
               }}
-              className={`absolute z-dock ${SCENE_BUTTON} pointer-events-auto top-0 right-0`}
+              className={`absolute z-dock ${SCENE_BUTTON} pointer-events-auto top-0 right-0 phone:landscape:right-auto`}
             >
               Step inside {stepInto}
             </button>

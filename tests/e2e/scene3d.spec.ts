@@ -28,6 +28,8 @@ import type { Page } from '@playwright/test';
 // The lazy 3D scene (stage-4 Task 6, ADR 0006): its chunk loads only with WebGL2, at every window
 // size (ADR 0008). Everyone else keeps the 2D map and never downloads it.
 const SCENE_CHUNK = /\/Scene3D\.[^/]*\.js$/;
+/** The last part of the harbor to load. */
+const PLUNGER_CHUNK = /\/plunger\.[^/]*\.js$/;
 
 function sceneRequests(page: Page): string[] {
   const urls: string[] = [];
@@ -166,6 +168,9 @@ test.describe('3D scene loader @dashboard', () => {
     const stage = page.getByRole('region', { name: 'Cluster map' });
     await expect(stage).toHaveAttribute('data-scene3d', 'ready', { timeout: LOAD_MS });
     await context(page, 'loseContext');
+    // Chrome and Edge draw a canvas without its context white, and WebKit its last picture: the map lies over it (#315).
+    await expect(stage).toHaveAttribute('data-renderer', 'svg');
+    await expect(stage.locator('canvas')).toBeHidden();
     const retry = stage.getByRole('button', { name: 'Try 3D again' });
     await retry.focus();
     await page.keyboard.press('Enter');
@@ -214,12 +219,72 @@ test.describe('3D scene loader @dashboard', () => {
     await expect(stage.locator('canvas')).toHaveCount(1);
   });
 
+  test('judges the frame rate only once the last part of the harbor is there', async ({ page }) => {
+    let send: () => void = () => undefined;
+    const sent = new Promise<void>((resolve) => {
+      send = resolve;
+    });
+    await page.route(PLUNGER_CHUNK, async (route) => {
+      await sent;
+      await route.continue().catch(() => undefined);
+    });
+    const stage = await slowScene(page, 'no-preference');
+    // Loading is slow on a good computer too: WebKit went to the flat map for it (#315). Give it time to be wrong.
+    await page.waitForTimeout(2500);
+    await expect(stage).toHaveAttribute('data-renderer', 'webgl');
+    send();
+    await patient(stage).toHaveAttribute('data-renderer', 'svg');
+  });
+
+  test('draws sharp again once the harbor is there, after loading made it slow', async ({ page }) => {
+    // Every frame takes 80 ms until the test says otherwise, as on a busy computer.
+    await page.addInitScript(() => {
+      const frame = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (draw) =>
+        frame((now) => {
+          const until = performance.now() + ('quick' in window ? 0 : 80);
+          while (performance.now() < until);
+          draw(now);
+        });
+    });
+    let send: () => void = () => undefined;
+    const sent = new Promise<void>((resolve) => {
+      send = resolve;
+    });
+    await page.route(PLUNGER_CHUNK, async (route) => {
+      await sent;
+      await route.continue().catch(() => undefined);
+    });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await arrivedBefore(page);
+    const stage = await drawn(page);
+    const canvas = stage.locator('canvas');
+    const width = () => canvas.evaluate((el: HTMLCanvasElement) => el.width);
+    await patient.poll(width).toBeLessThan(1280);
+    // Where there's no GPU it's slow for real and drops again, so any time at full counts.
+    await canvas.evaluate((el: HTMLCanvasElement) => {
+      Object.assign(window, { quick: true });
+      new MutationObserver(() => {
+        if (el.width === 1280) document.body.dataset.sharp = 'again';
+      }).observe(el, { attributes: true, attributeFilter: ['width'] });
+    });
+    send();
+    await patient(page.locator('body')).toHaveAttribute('data-sharp', 'again');
+  });
+
+  test('judges the frame rate anyway when the last part never comes', async ({ page }) => {
+    await page.route(PLUNGER_CHUNK, () => undefined);
+    const stage = await slowScene(page, 'no-preference');
+    await patient(stage).toHaveAttribute('data-renderer', 'svg');
+  });
+
   test('never counts reduced motion as a low frame rate', async ({ page }) => {
     const stage = await slowScene(page, 'reduce');
     await run(page, 'kubectl describe pod asktrace');
     await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
     // Under reduced motion the describe cuts instead of gliding, so nothing moves and nothing is judged
     // (countsFrame's unit tests cover the rule itself). Give it time to be wrong.
+    await allHere(page);
     await page.waitForTimeout(1500);
     await expect(stage).toHaveAttribute('data-renderer', 'webgl');
     await expect(stage.locator('[data-scene-notice]')).toBeHidden();
@@ -363,6 +428,19 @@ test.describe('3D scene loader @dashboard', () => {
       }
     });
   }
+
+  test('keeps Step inside beside the details on a phone held sideways (#315)', async ({ page }) => {
+    await drawn(page, { width: 844, height: 390 });
+    await page
+      .locator('[role="toolbar"][aria-label="Scene objects"] [data-object="pod:asktrace"]')
+      .evaluate((row: HTMLElement) => {
+        row.click();
+      });
+    await expect(details(page)).toBeVisible();
+    await still(page);
+    await page.getByRole('button', { name: 'Step inside asktrace', exact: true }).click({ timeout: 5000 });
+    await inRoom(page, 'asktrace');
+  });
 
   test('tours the islands on a phone: closing the details keeps the ship and the view there', async ({
     page,
@@ -2567,11 +2645,13 @@ test.describe('3D scene loader @dashboard', () => {
           expect(one.left, one.name).toBeGreaterThanOrEqual(boxes.scene?.left ?? 0);
           expect(one.right, one.name).toBeLessThanOrEqual(boxes.scene?.right ?? 0);
           for (const other of [...boxes.buttons.slice(i + 1), ...boxes.others]) {
+            // Firefox puts two that touch 0.00002 px over each other.
+            const [right, bottom] = [other.right - 0.01, other.bottom - 0.01];
             const apart =
-              one.right <= other.left ||
-              other.right <= one.left ||
-              one.bottom <= other.top ||
-              other.bottom <= one.top;
+              one.right - 0.01 <= other.left ||
+              right <= one.left ||
+              one.bottom - 0.01 <= other.top ||
+              bottom <= one.top;
             expect(apart, `${one.name} and ${other.name}`).toBe(true);
           }
         }

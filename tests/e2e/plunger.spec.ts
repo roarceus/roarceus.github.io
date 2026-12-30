@@ -230,6 +230,18 @@ test.describe('the plunger in the harbor (#367) @dashboard', () => {
     await rests();
   });
 
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 844, height: 390 },
+  ])
+    test(`leaves room for both certificates' names at ${size(viewport)} (#315)`, async ({ page }) => {
+      const stage = await load(page, viewport);
+      await still(page);
+      const names = stage.locator('[data-label^="certificate:"]');
+      await expect(names).toHaveCount(2);
+      for (const name of await names.all()) await expect(name).toBeVisible();
+    });
+
   for (const viewport of [{ width: 320, height: 568 }, PHONE, { width: 844, height: 390 }])
     test(`leaves a button beside Leave inside a pod at ${size(viewport)}`, async ({ page }) => {
       const stage = await load(page, viewport);

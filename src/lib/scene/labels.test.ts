@@ -178,11 +178,12 @@ describe('labelSpots', () => {
     ]);
   });
 
-  it('gives components and certificates a spot outward from the control plane, certificates two', () => {
+  it('gives components and certificates a spot outward from the control plane, certificates two and one below', () => {
     expect(at('certificate:cka')).toEqual([
       [3, 1.9, 2],
       [8.8, 1.9, 2],
       [12.2, 1.9, 2],
+      [8.8, 1.9 - 3.2, 2],
     ]);
     expect(at('component:etcd')?.[1]).toEqual([-7.8, 3, 0]);
     expect(at('pod:asktrace')).toHaveLength(1);

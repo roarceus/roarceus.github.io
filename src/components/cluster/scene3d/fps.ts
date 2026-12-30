@@ -80,7 +80,8 @@ export function frameCosts(
 }
 
 /**
- * Whether a frame counts toward the frame rate: something moved in it, after the arrival, with motion on.
+ * Whether a frame counts toward the frame rate: something moved in it, after the arrival, with motion on, and the whole
+ * harbor was there. Its last parts load while it already shows, which is slow on a good computer too (#315).
  * `frameCosts` leaves out what a hidden tab held up.
  */
 export const countsFrame = ({
@@ -89,6 +90,7 @@ export const countsFrame = ({
   reduced,
 }: {
   moved: boolean;
+  /** The arrival is over, and the whole harbor is there. */
   arrived: boolean;
   reduced: boolean;
 }) => moved && arrived && !reduced;
