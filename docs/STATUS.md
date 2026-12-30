@@ -82,7 +82,7 @@ only what applies everywhere goes below.
 - Ubuntu's package mirror can be so slow that a browser install uses up a CI job (main's run for PR #327, two WebKit jobs): no fix yet.
   CI's `e2e (webkit)` job takes about 13 minutes of its 20, and the longest dashboard job 11 of its 15 (2026-12-30).
 - A visit that leaves `/` before the terminal island hydrates isn't counted as a page view (#231, accepted).
-- Dependabot has 6 open alerts, for Stage 9: cross-spawn (one critical, two high, dev only; Renovate's PR #138 may fix it), css-what (three medium).
+- Dependabot has 7 open alerts, for Stage 9: cross-spawn (one critical, two high, dev only; Renovate's PR #138 may fix it), css-what (three medium), minimatch (one medium, PR #397).
 - Pods under 24px on the 2D map at 320x568, 360x640, 844x390, and up to 1024x700 with the details open; the details list them too (WCAG 2.5.8 exception).
 - Software-WebGL phones keep the 2D map, and CI has no GPU: 3D speed on a real phone is unmeasured.
 - PR previews serve only the root `404.html`. Scorecard: 8 expected findings, and `License` makes nine
