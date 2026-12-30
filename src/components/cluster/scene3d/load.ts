@@ -275,7 +275,6 @@ export function startScene3d(
         const restored = fallback() === 'lost';
         set({ mode: '3d' });
         release();
-        arrivalEvent('Started', 'opening the doors');
         if (restored) announce(NOTICE.restored);
       },
       onLost: () => {

@@ -118,6 +118,8 @@ const AT_BOOTH = { minDistance: 4, maxDistance: 16 };
 const DAMPING = 0.08;
 /** The bay comes out of the dusk in this long. */
 const BAY_MS = 1600;
+/** How long the arrival's doors wait for that at most, from the first frame on (#388). */
+const WHOLE_MS = 1000;
 /** The concept's: dusk is dark, so it's brightened a little. */
 const EXPOSURE = 1.3;
 /** Idle motion moves on by at most this many seconds a frame, after a pause too. */
@@ -573,6 +575,11 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       /** An animal is up in it (#340). */
       let lively = false;
       let bayLoads: Promise<BayScene | undefined> | undefined;
+      /** Fades in what loads after the harbor. Behind the arrival's closed doors it's there whole at once (#388). */
+      const appear = (fade: (share: number) => void) => {
+        if ($arrival.get() === 'loading') fade(1);
+        else clock.add({ duration: BAY_MS, apply: fade });
+      };
       /** What each island was, and the lines around the kinds (#343). */
       let landmarks: Landmarks | undefined;
       const loadLandmarks = async () => {
@@ -596,7 +603,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           raised.show();
           setGroups(raised.groups.lines);
           shadowsDue = true;
-          clock.add({ duration: BAY_MS, apply: raised.fade });
+          appear(raised.fade);
           reach();
           loop.invalidate();
         } catch {
@@ -624,7 +631,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           }
           booth = raised;
           raised.show();
-          clock.add({ duration: BAY_MS, apply: raised.fade });
+          appear(raised.fade);
           clusterKeys = new Map([...clusterKeys, ...raised.keys]);
           if (!room) {
             pickKeys = clusterKeys;
@@ -679,7 +686,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           around.plan.raft = raised.solids;
           objects.ship.mind(raised.solids);
           raised.show();
-          clock.add({ duration: BAY_MS, apply: raised.fade });
+          appear(raised.fade);
           clusterKeys = new Map([...clusterKeys, [raised.part, PLUNGER]]);
           if (!room) {
             pickKeys = clusterKeys;
@@ -741,7 +748,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
               pickKeys = clusterKeys;
               setObjects(rows());
             }
-            clock.add({ duration: BAY_MS, apply: raised.fade });
+            appear(raised.fade);
             loop.invalidate();
             return raised;
           })
@@ -784,6 +791,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       const limits = hook ? window.__fpsWatch : {};
       const fps = limits && watchFps(onSlow, limits);
       let motion: Motion = 'still';
+      let doors: ReturnType<typeof setTimeout> | undefined;
       /** Something that casts a shadow moved, or still does. */
       let shadowsDue = true;
       let castersMoving = false;
@@ -833,7 +841,14 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           ready = true;
           drawn = { ...renderer.info.memory };
           onReady();
-          void loadLandmarks().then(loadBooth).then(loadPlunger);
+          const booths = loadLandmarks().then(loadBooth);
+          void booths.then(loadPlunger);
+          // The doors open on a harbor that's whole, or after a while on what there is.
+          const open = () => {
+            if (live) arrivalEvent('Started', 'opening the doors');
+          };
+          doors = setTimeout(open, WHOLE_MS);
+          void booths.then(open);
         }
         if (!turning) roomFrame = undefined;
         motion =
@@ -1960,6 +1975,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         controls.removeEventListener('end', dragEnd);
         controls.dispose();
         clearTimeout(soon);
+        clearTimeout(doors);
         loop.dispose();
         link.stop();
         note.close();

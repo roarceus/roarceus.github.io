@@ -165,6 +165,8 @@
   at rest. Smoke is one `InstancedMesh` and idle motion, so it runs after `link.step` and casts no shadow.
 - `__scene3d.state()` has `smoking` (failing pods) and `lifting` (`out:asktrace`). The scene's floating pod labels read
   the game's phase too (#244).
+- **The doors wait (#388):** the scene sends `Started` itself, once the bay, the landmarks, and the booth stand, or `WHOLE_MS` after its first frame.
+  What loads after the harbor goes through `appear`: whole at once behind the closed doors, else faded in. A fade seen through the doors is all dots.
 - **Arrival (#312):** the head script (`hold.ts`) alone starts and ends it, before any island: ask with
   `endArrival()`, never by taking `data-arrival` off. `lib/state/arrival.ts` prints the events and opens the locks in
   line, each timed from when the last one really opened. `lib/scene/cell.ts` has one list of faces for the page's drawing

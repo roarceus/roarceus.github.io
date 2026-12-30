@@ -591,10 +591,11 @@ away.
 
 - **Events for `pod/visitor`**, each printed when it really happened. Four of them open one of the four door locks,
   always one after another: `Scheduled` (the page is here), `Pulled` (the 3D code is, with the measured time), `Created`
-  (the harbor is built), and `Started` (its first frame is drawn). `Pulling` opens none; after 6 seconds it says
+  (the harbor is built), and `Started` (its first frame is drawn, and the bay and what stands on the islands are there, which it waits for
+  for up to a second, #388). `Pulling` opens none; after 6 seconds it says
   `still pulling image "harbor"`. Desk lists them all; phones show the latest one.
 - **Then** the doors open (0.6 s) and the camera flies out over the harbor to the home view (2.2 s). Nothing else is
-  added to the loading time. On desk the terminal gets `$ kubectl cluster-info`,
+  added to the loading time. What loads behind the closed doors is there whole; what comes later fades in. On desk the terminal gets `$ kubectl cluster-info`,
   `Kubernetes control plane is running`, and `Try Explore below, or double-click a pod to step inside it`.
 - **It ends at any point** with `Skip`, Esc, any command, or coming back to the tab. `Skip` from the keyboard moves focus
   to my name.

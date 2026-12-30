@@ -2,7 +2,7 @@
 import { createElement, useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { $arrival } from '@/lib/state/arrival';
+import { $arrival, arrivalEvent } from '@/lib/state/arrival';
 import { $sceneMode } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
@@ -698,17 +698,19 @@ describe('the arrival (#312)', () => {
     });
   });
 
-  it('opens the doors only after the first frame', async () => {
+  it('leaves the doors to the scene, which opens them once it is whole (#388)', async () => {
     start(() => Promise.resolve(loaded));
     await vi.waitFor(() => {
       expect(root.dataset.locks).toBe('2');
     });
     expect(events()).toHaveLength(2);
     props.onReady();
+    expect($arrival.get()).toBe('loading');
+    expect(events()).toHaveLength(2);
+    arrivalEvent('Started', 'opening the doors');
     await vi.waitFor(() => {
       expect($arrival.get()).toBe('opening');
     });
-    expect(events().at(-1)).toBe('Normal Started opening the doors');
   });
 
   const fails: [string, () => void | Promise<void>, string | undefined][] = [
