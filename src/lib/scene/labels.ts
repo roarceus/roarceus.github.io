@@ -109,7 +109,7 @@ export function lampBox(middle: { x: number; y: number }, beside: { x: number; y
  */
 const OUTWARD = 5.8;
 const FURTHER = 9.2;
-const LOWER = 3.2;
+const LOWER = 4.6;
 /** How far from the middle of the harbor a node's name moves when its neighbor's is in the way. */
 const ASIDE = 6;
 /** How far in front of a barge's middle its name may go, whichever way the barge lies. */

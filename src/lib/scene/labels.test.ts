@@ -183,7 +183,7 @@ describe('labelSpots', () => {
       [3, 1.9, 2],
       [8.8, 1.9, 2],
       [12.2, 1.9, 2],
-      [8.8, 1.9 - 3.2, 2],
+      [8.8, 1.9 - 4.6, 2],
     ]);
     expect(at('component:etcd')?.[1]).toEqual([-7.8, 3, 0]);
     expect(at('pod:asktrace')).toHaveLength(1);

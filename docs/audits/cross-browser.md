@@ -47,14 +47,14 @@ I went through this on my iPhone 15 Pro, on the preview of PR #395 (2026-12-29),
 
 ### Fixed in Stage 8
 
-| Issue | Where                          | What was wrong                                                                                                          | Fix                                                                          |
-| ----- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| #389  | Every browser, seen in WebKit  | The slow 3D check judged the harbor while its last parts still loaded                                                   | It waits for them, 10 s from the first frame at most                         |
-| #390  | Firefox and WebKit             | Loading made the scene draw fewer pixels, and it stayed blurred: Firefox at 75% in 5 of 8 visits, WebKit at half in all | It draws at full sharpness again once the harbor is whole                    |
-| #391  | Chrome, Edge, WebKit           | After a lost graphics context the flat map lay on white, or on the last 3D picture in WebKit                            | The canvas hides while the flat map shows                                    |
-| #392  | Every browser, 844x390         | The open details covered `Step inside`                                                                                  | Sideways the button is at the left                                           |
-| #393  | Firefox                        | An uncaught error when the sound's code fails to load                                                                   | It's caught; the message stays                                               |
-| #394  | Every browser, 320 and 844x390 | The names made room for the plunger's raft, and `CKA` had no place left: gone in 87% and 23% of the looks               | One more place, a line lower: 6% and under 1% (`CKAD` at 320: 20%, from 13%) |
+| Issue | Where                          | What was wrong                                                                                                          | Fix                                                                       |
+| ----- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| #389  | Every browser, seen in WebKit  | The slow 3D check judged the harbor while its last parts still loaded                                                   | It waits for them, 10 s from the first frame at most                      |
+| #390  | Firefox and WebKit             | Loading made the scene draw fewer pixels, and it stayed blurred: Firefox at 75% in 5 of 8 visits, WebKit at half in all | It draws at full sharpness again once the harbor is whole                 |
+| #391  | Chrome, Edge, WebKit           | After a lost graphics context the flat map lay on white, or on the last 3D picture in WebKit                            | The canvas hides while the flat map shows                                 |
+| #392  | Every browser, 844x390         | The open details covered `Step inside`                                                                                  | Sideways the button is at the left                                        |
+| #393  | Firefox                        | An uncaught error when the sound's code fails to load                                                                   | It's caught; the message stays                                            |
+| #394  | Every browser, 320 and 844x390 | The names made room for the plunger's raft, and `CKA` had no place left: gone in 87% and 23% of the looks               | One more place, lower down: none hidden in six minutes, or from 60 starts |
 
 ### WebKit here is at the limit of the slow 3D check
 
@@ -67,7 +67,6 @@ the harbor stays in 3D.
 ### Listed, not fixed, in Stage 8
 
 - A request's light can pass close to the camera at the helm, and is a large pale disc for a moment.
-- At 320 wide a certificate's name still goes for a while as the raft drifts by. The details list both.
 - Firefox shows no focus ring after Enter on a button that was just clicked, only from the first Tab on. That's the browser's own rule.
 - Firefox keeps the harbor's cursors if the system's contrast setting changes during a visit, until the next load.
 

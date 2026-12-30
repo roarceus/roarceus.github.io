@@ -230,11 +230,19 @@ test.describe('the plunger in the harbor (#367) @dashboard', () => {
     await rests();
   });
 
-  for (const viewport of [
-    { width: 320, height: 568 },
-    { width: 844, height: 390 },
-  ])
-    test(`leaves room for both certificates' names at ${size(viewport)} (#315)`, async ({ page }) => {
+  // Where the raft starts is random, and here it stays there. The first two are where `CKAD` had no room by a pixel (#394).
+  for (const [start, viewport] of [
+    [0.64, { width: 320, height: 568 }],
+    [0.86, { width: 320, height: 568 }],
+    [0.05, { width: 320, height: 568 }],
+    [0.5, { width: 844, height: 390 }],
+  ] as const)
+    test(`leaves room for both certificates' names at ${size(viewport)}, from ${String(start)}`, async ({
+      page,
+    }) => {
+      await page.addInitScript((value) => {
+        Math.random = () => value;
+      }, start);
       const stage = await load(page, viewport);
       await still(page);
       const names = stage.locator('[data-label^="certificate:"]');
