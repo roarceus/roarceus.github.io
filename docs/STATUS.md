@@ -21,7 +21,7 @@ After 1.0.0: night and a clear sunny day (#370), Missions (Stage 10, 1.1.0), and
 
 ## Open questions
 
-The look of the experience groups, A or B (#401). A chore of mine: global `~/.npmrc` uses `http://`.
+None. A chore of mine: global `~/.npmrc` uses `http://`.
 
 ## Where things live
 

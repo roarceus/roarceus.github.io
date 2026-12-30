@@ -41,7 +41,8 @@ Renovate owns its branches: I make the changes on ours, and it closes its PRs on
 
 ### Task 2: Experience and education (#401)
 
-- [ ] I pick the look from the pictures: A (a name and a line) or B (the same with an icon).
+- [x] The look, picked from pictures on 2026-12-30: a heading and a thin line per group, no icons. The full dates stand on the
+      right of the company line, so the title has the full width.
 - [ ] An `order` in `src/content/experience/*.yaml`, checked by the schema: MasterControl, Capgemini, teaching assistant,
       Sparks. The plain view, the snapshot, and `experienceRows` use it. The islands keep their own order, by date.
 - [ ] `listView` in `lib/commands/panel.ts` returns the two groups with a full range (`formatRange`).
