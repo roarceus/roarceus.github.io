@@ -52,14 +52,17 @@ describe('the e2e dashboard job', () => {
     expect(own.map((each) => each.map(({ projects }) => projects))).toEqual(sizes.map((size) => [[size]]));
   });
 
-  it.each(['chromium', 'webkit'])(
-    'runs the slow 3D tests in two parts of their own at 1280 in %s (#339, #341)',
-    (engine) => {
+  it.each([
+    ['chromium', 3],
+    ['webkit', 2],
+  ])(
+    'runs the slow 3D tests in parts of their own at 1280 in %s, %i of them (#339, #341, #315)',
+    (engine, count) => {
       const three = parts.filter(
         ({ files, projects }) =>
           projects.includes(`${engine}-1280`) && files.test('tests/e2e/scene3d.spec.ts'),
       );
-      expect(three).toHaveLength(2);
+      expect(three).toHaveLength(count);
       for (const { files } of three) expect(files.test('tests/e2e/game.spec.ts')).toBe(false);
     },
   );

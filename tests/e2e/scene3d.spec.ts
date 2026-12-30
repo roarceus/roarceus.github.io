@@ -28,6 +28,8 @@ import type { Page } from '@playwright/test';
 // The lazy 3D scene (stage-4 Task 6, ADR 0006): its chunk loads only with WebGL2, at every window
 // size (ADR 0008). Everyone else keeps the 2D map and never downloads it.
 const SCENE_CHUNK = /\/Scene3D\.[^/]*\.js$/;
+/** The last part of the harbor to load. */
+const PLUNGER_CHUNK = /\/plunger\.[^/]*\.js$/;
 
 function sceneRequests(page: Page): string[] {
   const urls: string[] = [];
@@ -166,6 +168,9 @@ test.describe('3D scene loader @dashboard', () => {
     const stage = page.getByRole('region', { name: 'Cluster map' });
     await expect(stage).toHaveAttribute('data-scene3d', 'ready', { timeout: LOAD_MS });
     await context(page, 'loseContext');
+    // Chrome and Edge draw a canvas without its context white, and WebKit its last picture: the map lies over it (#315).
+    await expect(stage).toHaveAttribute('data-renderer', 'svg');
+    await expect(stage.locator('canvas')).toBeHidden();
     const retry = stage.getByRole('button', { name: 'Try 3D again' });
     await retry.focus();
     await page.keyboard.press('Enter');
@@ -214,12 +219,99 @@ test.describe('3D scene loader @dashboard', () => {
     await expect(stage.locator('canvas')).toHaveCount(1);
   });
 
+  test('judges the frame rate only once the last part of the harbor is there', async ({ page }) => {
+    // The page notes when the harbor showed and when the flat map took over: a slow computer needs longer than the 10 s
+    // that the check waits at most just to get to the question, and may be judged by then.
+    await page.addInitScript(() => {
+      const times: { ready?: number; flat?: number } = {};
+      Object.assign(window, { times });
+      new MutationObserver(() => {
+        if (document.querySelector('[data-scene3d="ready"]')) times.ready ??= performance.now();
+        if (times.ready !== undefined && document.querySelector('[data-renderer="svg"]'))
+          times.flat ??= performance.now();
+      }).observe(document, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['data-scene3d', 'data-renderer'],
+      });
+    });
+    let send: () => void = () => undefined;
+    const sent = new Promise<void>((resolve) => {
+      send = resolve;
+    });
+    await page.route(PLUNGER_CHUNK, async (route) => {
+      await sent;
+      await route.continue().catch(() => undefined);
+    });
+    const stage = await slowScene(page, 'no-preference');
+    // Loading is slow on a good computer too: WebKit went to the flat map for it (#315). Give it time to be wrong.
+    await page.waitForTimeout(2500);
+    const asked = await page.evaluate(() => performance.now());
+    send();
+    await patient(stage).toHaveAttribute('data-renderer', 'svg');
+    const { ready = NaN, flat = NaN } = await page.evaluate(
+      () => (window as unknown as { times: { ready?: number; flat?: number } }).times,
+    );
+    // Not before the last part came, or before those 10 s were about over.
+    expect(flat).toBeGreaterThan(Math.min(asked, ready + 9000));
+  });
+
+  test('draws sharp again once the harbor is there, after loading made it slow', async ({ page }) => {
+    // Every frame takes 80 ms at least, as on a busy computer. The page notes each width itself: on CI the scene is sharp
+    // again, and drops again, between two questions of the test (#390).
+    await page.addInitScript(() => {
+      const frame = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (draw) =>
+        frame((now) => {
+          const until = performance.now() + 80;
+          while (performance.now() < until);
+          draw(now);
+        });
+      const widths: number[] = [];
+      Object.assign(window, { widths });
+      new MutationObserver(([change]) => {
+        const canvas = change?.target;
+        if (canvas instanceof HTMLCanvasElement && canvas.matches('[data-renderer] canvas'))
+          widths.push(canvas.width);
+      }).observe(document, { subtree: true, attributes: true, attributeFilter: ['width'] });
+    });
+    let send: () => void = () => undefined;
+    const sent = new Promise<void>((resolve) => {
+      send = resolve;
+    });
+    await page.route(PLUNGER_CHUNK, async (route) => {
+      await sent;
+      await route.continue().catch(() => undefined);
+    });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await arrivedBefore(page);
+    await drawn(page);
+    /** The widths since it first drew fewer pixels. */
+    const since = () =>
+      page.evaluate(() => {
+        const { widths } = window as unknown as { widths: number[] };
+        const full = widths.indexOf(1280);
+        const drop = widths.findIndex((width, n) => n > full && width < 1280);
+        return full < 0 || drop < 0 ? [] : widths.slice(drop);
+      });
+    await patient.poll(since).not.toEqual([]);
+    send();
+    await patient.poll(since).toContain(1280);
+  });
+
+  test('judges the frame rate anyway when the last part never comes', async ({ page }) => {
+    await page.route(PLUNGER_CHUNK, () => undefined);
+    const stage = await slowScene(page, 'no-preference');
+    await patient(stage).toHaveAttribute('data-renderer', 'svg');
+  });
+
   test('never counts reduced motion as a low frame rate', async ({ page }) => {
     const stage = await slowScene(page, 'reduce');
     await run(page, 'kubectl describe pod asktrace');
     await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
     // Under reduced motion the describe cuts instead of gliding, so nothing moves and nothing is judged
     // (countsFrame's unit tests cover the rule itself). Give it time to be wrong.
+    await allHere(page);
     await page.waitForTimeout(1500);
     await expect(stage).toHaveAttribute('data-renderer', 'webgl');
     await expect(stage.locator('[data-scene-notice]')).toBeHidden();
@@ -363,6 +455,19 @@ test.describe('3D scene loader @dashboard', () => {
       }
     });
   }
+
+  test('keeps Step inside beside the details on a phone held sideways (#315)', async ({ page }) => {
+    await drawn(page, { width: 844, height: 390 });
+    await page
+      .locator('[role="toolbar"][aria-label="Scene objects"] [data-object="pod:asktrace"]')
+      .evaluate((row: HTMLElement) => {
+        row.click();
+      });
+    await expect(details(page)).toBeVisible();
+    await still(page);
+    await page.getByRole('button', { name: 'Step inside asktrace', exact: true }).click({ timeout: 5000 });
+    await inRoom(page, 'asktrace');
+  });
 
   test('tours the islands on a phone: closing the details keeps the ship and the view there', async ({
     page,
@@ -1209,27 +1314,32 @@ test.describe('3D scene loader @dashboard', () => {
       if (!count) throw new Error('no frames hook');
       return count;
     };
-    /** True when nothing is drawn for half a second, 15 idle frames. */
+    /** True when nothing is drawn for longer than a slow scene waits between idle frames, 2 s at most (`loop.ts`). */
     const resting = async () => {
       const before = (await frames()).drawn;
-      await page.waitForTimeout(500);
+      await page.waitForTimeout(2500);
       return (await frames()).drawn === before;
     };
     const pause = page.getByRole('button', { name: 'Pause motion' });
     await expect(pause).toBeVisible({ timeout: 15_000 });
+    // What loads last draws its shadows too, and those frames cost more than the idle ones the budget is for.
+    await allHere(page);
     await still(page);
     // Nothing but idle motion now, and it draws.
-    const { drawn: before, calls, triangles } = await frames();
-    await expect.poll(async () => (await frames()).drawn, { timeout: 10_000 }).toBeGreaterThan(before + 5);
+    const { drawn: before } = await frames();
+    await expect.poll(async () => (await frames()).drawn, { timeout: 15_000 }).toBeGreaterThan(before + 5);
+    const { calls, triangles } = await frames();
     // The scene's budget (ADR 0014), raised for the animals (#340) and the plunger (#367).
     expect(calls).toBeLessThanOrEqual(140);
     expect(triangles).toBeLessThanOrEqual(85_700);
     await pause.press('Enter');
-    await expect.poll(resting, { timeout: 10_000 }).toBe(true);
+    await expect.poll(resting, { timeout: 15_000 }).toBe(true);
     await page.getByRole('button', { name: 'Resume motion' }).press('Enter');
-    await expect.poll(resting, { timeout: 10_000 }).toBe(false);
+    // Counted from here on: a slow scene draws about once a second, and short looks can miss every frame.
+    const { drawn: resumed } = await frames();
+    await expect.poll(async () => (await frames()).drawn, { timeout: 15_000 }).toBeGreaterThan(resumed + 2);
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect.poll(resting, { timeout: 10_000 }).toBe(true);
+    await expect.poll(resting, { timeout: 15_000 }).toBe(true);
   });
 
   test('offers no Pause motion button when the system already reduces motion', async ({ page }) => {
@@ -1961,7 +2071,7 @@ test.describe('3D scene loader @dashboard', () => {
       await letGoAtNortheastern(page);
       await holdKey(page, 'w', () => inReach(page));
       await still(page);
-      await expect(button(page, 'Dock at northeastern')).toBeVisible();
+      await patient(button(page, 'Dock at northeastern')).toBeVisible();
     };
     /**
      * Lets go of the next press once it has the ship sailing, or in reach of the dock at `until`, in the page and on that
@@ -2061,13 +2171,14 @@ test.describe('3D scene loader @dashboard', () => {
       await drawn(page);
       await still(page);
       const home = await cameraOf(page);
+      // Patient, as in `takeHelm`: the shaders hold up the page.
       await button(page, 'Take the helm').focus();
       await page.keyboard.press('Enter');
-      await expect(button(page, 'Leave the helm')).toBeFocused();
+      await patient(button(page, 'Leave the helm')).toBeFocused();
       await steerToNortheastern(page);
       const left = await at(page);
       await page.keyboard.press('Escape');
-      await expect(button(page, 'Take the helm')).toBeFocused();
+      await patient(button(page, 'Take the helm')).toBeFocused();
       // The ship stays where it was left, and so does the camera.
       await still(page);
       expect(await at(page)).toEqual(left);
@@ -2076,8 +2187,8 @@ test.describe('3D scene loader @dashboard', () => {
       expect(await fromHome(page, home)).toBeGreaterThan(5);
 
       await page.keyboard.press('Enter');
-      await expect(button(page, 'Dock at northeastern')).toBeVisible();
-      await expect(page.getByRole('status').filter({ hasText: 'northeastern is in reach' })).toHaveCount(1);
+      await patient(button(page, 'Dock at northeastern')).toBeVisible();
+      await patient(page.getByRole('status').filter({ hasText: 'northeastern is in reach' })).toHaveCount(1);
       await page.keyboard.press('e');
       await docked(page, 'northeastern');
       const dock = await at(page);
@@ -2137,7 +2248,7 @@ test.describe('3D scene loader @dashboard', () => {
             look();
           }),
       );
-      await expect(button(page, 'Take the helm')).toBeVisible();
+      await patient(button(page, 'Take the helm')).toBeVisible();
       const all = (of: 'ship' | 'view') => steps.reduce((sum, step) => sum + step[of], 0);
       expect(all('ship')).toBeGreaterThan(1);
       expect(all('view')).toBeCloseTo(all('ship'), 1);
@@ -2151,7 +2262,7 @@ test.describe('3D scene loader @dashboard', () => {
       const home = await cameraOf(page);
       await button(page, 'Take the helm').focus();
       await page.keyboard.press('Enter');
-      await expect(button(page, 'Leave the helm')).toBeFocused();
+      await patient(button(page, 'Leave the helm')).toBeFocused();
       await steerToNortheastern(page);
       // In one go, so that it can't have docked in between.
       await page.evaluate(() => {
@@ -2165,7 +2276,7 @@ test.describe('3D scene loader @dashboard', () => {
             }),
           );
       });
-      await expect(button(page, 'Take the helm')).toBeVisible();
+      await patient(button(page, 'Take the helm')).toBeVisible();
       await still(page);
       expect((await sceneState(page))?.selected).toBeUndefined();
       expect(await fromHome(page, home)).toBeLessThan(5);
@@ -2453,7 +2564,7 @@ test.describe('3D scene loader @dashboard', () => {
         await page.keyboard.down('a');
         await pastX(page, 2);
         await page.setViewportSize(to);
-        await expect(button(page, stays ? 'Leave the helm' : 'Take the helm')).toBeVisible();
+        await patient(button(page, stays ? 'Leave the helm' : 'Take the helm')).toBeVisible();
         await page.keyboard.up('a');
         await still(page);
         if (!stays) expect(await shipOf(page)).toEqual(BERTH);
@@ -2477,7 +2588,7 @@ test.describe('3D scene loader @dashboard', () => {
       await expect(page.getByRole('button', { name: /the helm$/ })).toHaveCount(0);
       expect(await steering(page)).toBe(false);
       await run(page, 'exit');
-      await expect(button(page, 'Take the helm')).toBeVisible();
+      await patient(button(page, 'Take the helm')).toBeVisible();
       await page.evaluate(() => {
         window.__scene3d?.stop();
       });
@@ -2567,11 +2678,13 @@ test.describe('3D scene loader @dashboard', () => {
           expect(one.left, one.name).toBeGreaterThanOrEqual(boxes.scene?.left ?? 0);
           expect(one.right, one.name).toBeLessThanOrEqual(boxes.scene?.right ?? 0);
           for (const other of [...boxes.buttons.slice(i + 1), ...boxes.others]) {
+            // Firefox puts two that touch 0.00002 px over each other.
+            const [right, bottom] = [other.right - 0.01, other.bottom - 0.01];
             const apart =
-              one.right <= other.left ||
-              other.right <= one.left ||
-              one.bottom <= other.top ||
-              other.bottom <= one.top;
+              one.right - 0.01 <= other.left ||
+              right <= one.left ||
+              one.bottom - 0.01 <= other.top ||
+              bottom <= one.top;
             expect(apart, `${one.name} and ${other.name}`).toBe(true);
           }
         }

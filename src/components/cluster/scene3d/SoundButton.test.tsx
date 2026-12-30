@@ -65,6 +65,18 @@ describe('SoundButton', () => {
     expect(localStorage.getItem(KEY)).toBe('on');
   });
 
+  it('leaves no error behind when the audio closes before it is on, as Firefox reports it (#315)', async () => {
+    const refused = Promise.reject(new Error('Closed before resume completed'));
+    const caught = vi.spyOn(refused, 'catch');
+    vi.spyOn(FakeAudioContext.prototype, 'resume').mockReturnValue(refused);
+    load = () => Promise.reject(new Error('offline'));
+    show();
+    fireEvent.click(button());
+    await loaded();
+    expect(pressed()).toBe('false');
+    expect(caught).toHaveBeenCalledOnce();
+  });
+
   it('stops on the next press, and is off on the next visit', async () => {
     show();
     fireEvent.click(button());

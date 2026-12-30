@@ -1,5 +1,7 @@
 import {
   Group,
+  Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   Sprite,
   SpriteMaterial,
@@ -210,7 +212,11 @@ export function* buildPlunger({
   bubble.userData.picks = true;
   bubble.center.set(0.5, 0);
   bubble.renderOrder = 5;
-  group.add(raft, bubble);
+  // Only for the pointer, and never drawn: what's between the box, the handle, and the bubble is the plunger too (#396).
+  const gap = new Mesh(kit.own(box(2.3, 2.1, 0.8)), kit.own(new MeshBasicMaterial({ visible: false })));
+  gap.position.y = 2.6;
+  gap.userData.decor = true;
+  group.add(raft, bubble, gap);
 
   const point = new Vector3();
   const middle = layout.controlPlane.position;

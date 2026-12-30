@@ -103,9 +103,13 @@ export function lampBox(middle: { x: number; y: number }, beside: { x: number; y
   return { left: middle.x - reach, top: middle.y - reach, width: 2 * reach, height: 2 * reach };
 }
 
-/** How far a crowded control plane label may move outward; a certificate's, then further. */
+/**
+ * How far a crowded control plane label may move outward; a certificate's, then further, then down a line: on the smallest
+ * phones the plunger's raft leaves no other room (#315).
+ */
 const OUTWARD = 5.8;
 const FURTHER = 9.2;
+const LOWER = 4.6;
 /** How far from the middle of the harbor a node's name moves when its neighbor's is in the way. */
 const ASIDE = 6;
 /** How far in front of a barge's middle its name may go, whichever way the barge lies. */
@@ -143,7 +147,7 @@ export function labelSpots(layout: Pick<SceneLayout, 'nodes' | 'labels'>): Map<s
       } else if (priority === 3) {
         const [x, y, z] = anchor;
         spots.push([x + (x < 0 ? -OUTWARD : OUTWARD), y, z]);
-        if (id.startsWith('certificate/')) spots.push([x + FURTHER, y, z]);
+        if (id.startsWith('certificate/')) spots.push([x + FURTHER, y, z], [x + OUTWARD, y - LOWER, z]);
       }
       return [labelKey(id), spots];
     }),

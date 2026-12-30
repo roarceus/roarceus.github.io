@@ -8,6 +8,7 @@ import {
   ShaderLib,
   Sprite,
   Vector3,
+  type Material,
   type MeshStandardMaterial,
   type PerspectiveCamera,
 } from 'three';
@@ -152,6 +153,25 @@ describe('the plunger (#367)', () => {
     expect(raft.y).toBeLessThan(taken.top + taken.height);
   });
 
+  it.each(SIZES)('is picked beside its stem too, between the box and the handle, at %i by %i', (...size) => {
+    const now = setup(...size);
+    const { plunger, pick, page, box } = now;
+    const area = { left: 0, top: 0, ...box };
+    // On both sides under the handle, as it rocks and turns.
+    for (let i = 0; i < 40; i++) {
+      steps(now, 1);
+      now.objects.scene.updateMatrixWorld(true);
+      for (const x of [-0.7, -0.4, 0.4, 0.7])
+        for (const y of [2.1, 2.5]) {
+          const at = page(plunger.part.localToWorld(new Vector3(x, y, 0)));
+          expect(pick(at.x, at.y, area), `${String(x)}, ${String(y)}`).toBe(PLUNGER);
+        }
+      // Not all around it: the water beside the box, under the bubble, is still water.
+      const off = page(plunger.part.localToWorld(new Vector3(2.8, 1.4, 0)));
+      expect(pick(off.x, off.y, area)).not.toBe(PLUNGER);
+    }
+  });
+
   describe('a click on it', () => {
     beforeEach(() => {
       vi.useFakeTimers();
@@ -237,7 +257,7 @@ describe('the plunger (#367)', () => {
   it('takes two draws: with a pod failing the scene has no room for a third', () => {
     let draws = 0;
     setup().plunger.part.traverse((part) => {
-      if (part instanceof Mesh || part instanceof Sprite) draws++;
+      if ((part instanceof Mesh || part instanceof Sprite) && (part.material as Material).visible) draws++;
     });
     expect(draws).toBe(2);
   });

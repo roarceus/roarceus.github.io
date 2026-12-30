@@ -54,7 +54,7 @@
   `drawn` waits for its end, others call `landed(page)` (`tests/support/scene.ts`). `arrival.spec.ts` keeps the 3D
   chunk waiting (`holdScene`) to look inside the container, and leaves the clock alone. The config reduces motion for every test
   (`contextOptions`), so a test that needs motion calls `emulateMedia({ reducedMotion: 'no-preference' })`.
-- The low-fps check is off in the `fixtures` build unless an init script sets `window.__fpsWatch`
+- The low-fps check starts once the plunger is there (#389), and is off in the `fixtures` build unless an init script sets `window.__fpsWatch`
   (`{ below, forMs }`); `{ below: 1000, forMs: 200 }` makes any motion after the arrival fall back.
 - Screenshots: 1280x800 and 1024x700, scripts under `test-results/` (an e2e run wipes it); `addStyleTag`
   needs `bypassCSP: true`; software WebGL needs `--use-angle=swiftshader`.
@@ -66,8 +66,8 @@
 - Playwright's Firefox failed here with `spawn UNKNOWN` only because the Claude app installed it: the app keeps its own
   copy of `%LOCALAPPDATA%`, which Windows' loader can't see. Copy `ms-playwright/firefox-*/firefox` to
   `node_modules/.cache/` and pass its `firefox.exe` as `executablePath`: it runs, with the GPU and WebGL2 (#266).
-- With WebGL2 (a local run with the GPU), Firefox fails three dashboard tests CI skips, none a site bug: see
-  `docs/audits/cross-browser.md`. WebKit logs a CSP error for each Playwright screenshot.
+- With WebGL2 (a local run with the GPU), Firefox fails some dashboard tests CI skips, none a site bug: see
+  `docs/audits/cross-browser.md` (axe crashes it on the bottle's note, #315). WebKit logs a CSP error for each Playwright screenshot.
 - Firefox's `getBoundingClientRect` counts an SVG shape's stroke, so a map name's box includes its outline (#306):
   to see what touches, measure `getBBox()` through `getScreenCTM()`.
 - WebKit settles `document.fonts.ready` only once the page has loaded: a test that holds a file back polls
@@ -125,6 +125,8 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
   and Enter runs an empty line (#354).
 - The low frame rate check judges nothing while frames come over 500 ms late (`loop.ts` takes that for a covered window), as on CI while the
   last parts of the harbor get their first frames: give the fallback `patient`, never 5 s. Blocking frames doesn't show it, holding them back does.
+- The canvas goes back to full sharpness once, when the plunger comes or 10 s after the first frame (#390). On CI one question to the page took 3 s, so a
+  test that began to watch after the drop missed it. To run a 3D test as slowly as CI here, use `--use-angle=swiftshader`.
 - What lasts seconds (the countdown, the error, #341) is over before a slow page has answered a few questions: write it down
   in the page (`watch` in `signal.spec.ts`), and hold the scene's time while axe looks (`stopped`).
   `__scene3d.signal().put(5)` puts the ship 5 past the buoys, and `.next('ride')` picks the ending.
@@ -151,6 +153,9 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
   and says nothing. Use a locator, which waits for it (`choose`, #329).
 - To measure how far the ship goes, read where it starts before the key goes down: with slow frames it had reached the
   shore by the first read after it (#329). A `requestAnimationFrame` that blocks for 250 ms shows such a test failing.
+- At rest a slow scene draws only every second or two (`SLOW` in `loop.ts`), so a look of half a second can miss every
+  frame, or call a moving harbor still. Count frames from a start to show it moves, and look for 2.5 s to show it doesn't.
+  Read its draw calls after `allHere` and a few idle frames: the last parts to load redraw the shadows (#315).
 - At the helm, let go of a press in the page (`letGoOnceSailing`): on a slow runner one frame sails up to six units
   and the ship coasts six more. Never expect it to stop near one island, or an island to be in view: ask `anyIsland`.
 - To stop in a dock's reach, call `steadyTime` first (#381): letting go two frames of 300 ms late, the ship coasted out the
@@ -162,7 +167,7 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
 - CI's first 3D page once took 8 s, when two WebKit tests opened it together; alone it takes 1.2 to 2.1 s. Shader
   compiling may be why, which is a guess. So the dashboard job draws the scene once before its first test
   (`WARM_UP`, `tests/support/warm-up.ts`, #307).
-- The Chromium dashboard specs run in five CI jobs, WebKit's in five, and Firefox's in two (#322, #329, #341, #361); `tests/static/ci-e2e.test.ts` checks that none is left out. `--shard` cuts by number of tests, not time:
+- The Chromium dashboard specs run in seven CI jobs, WebKit's in six, and Firefox's in two (#322, #329, #341, #361, #315); `tests/static/ci-e2e.test.ts` checks that none is left out. `--shard` cuts by number of tests, not time:
   after adding 3D tests, compare the jobs' times, and move files between parts before one nears its 15 minutes (#339).
 - CI's WebKit draws 3D in software: don't step fake time far at once (each fake frame is a real draw), and click
   "nothing" at a spot clear of every object right then (`emptySpot`), since the scene moves under a fixed spot.
