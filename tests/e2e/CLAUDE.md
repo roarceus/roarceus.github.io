@@ -153,6 +153,9 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
   and says nothing. Use a locator, which waits for it (`choose`, #329).
 - To measure how far the ship goes, read where it starts before the key goes down: with slow frames it had reached the
   shore by the first read after it (#329). A `requestAnimationFrame` that blocks for 250 ms shows such a test failing.
+- At rest a slow scene draws only every second or two (`SLOW` in `loop.ts`), so a look of half a second can miss every
+  frame, or call a moving harbor still. Count frames from a start to show it moves, and look for 2.5 s to show it doesn't.
+  Read its draw calls after `allHere` and a few idle frames: the last parts to load redraw the shadows (#315).
 - At the helm, let go of a press in the page (`letGoOnceSailing`): on a slow runner one frame sails up to six units
   and the ship coasts six more. Never expect it to stop near one island, or an island to be in view: ask `anyIsland`.
 - To stop in a dock's reach, call `steadyTime` first (#381): letting go two frames of 300 ms late, the ship coasted out the

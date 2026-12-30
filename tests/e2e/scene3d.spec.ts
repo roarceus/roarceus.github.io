@@ -1294,27 +1294,32 @@ test.describe('3D scene loader @dashboard', () => {
       if (!count) throw new Error('no frames hook');
       return count;
     };
-    /** True when nothing is drawn for half a second, 15 idle frames. */
+    /** True when nothing is drawn for longer than a slow scene waits between idle frames, 2 s at most (`loop.ts`). */
     const resting = async () => {
       const before = (await frames()).drawn;
-      await page.waitForTimeout(500);
+      await page.waitForTimeout(2500);
       return (await frames()).drawn === before;
     };
     const pause = page.getByRole('button', { name: 'Pause motion' });
     await expect(pause).toBeVisible({ timeout: 15_000 });
+    // What loads last draws its shadows too, and those frames cost more than the idle ones the budget is for.
+    await allHere(page);
     await still(page);
     // Nothing but idle motion now, and it draws.
-    const { drawn: before, calls, triangles } = await frames();
-    await expect.poll(async () => (await frames()).drawn, { timeout: 10_000 }).toBeGreaterThan(before + 5);
+    const { drawn: before } = await frames();
+    await expect.poll(async () => (await frames()).drawn, { timeout: 15_000 }).toBeGreaterThan(before + 5);
+    const { calls, triangles } = await frames();
     // The scene's budget (ADR 0014), raised for the animals (#340) and the plunger (#367).
     expect(calls).toBeLessThanOrEqual(140);
     expect(triangles).toBeLessThanOrEqual(85_700);
     await pause.press('Enter');
-    await expect.poll(resting, { timeout: 10_000 }).toBe(true);
+    await expect.poll(resting, { timeout: 15_000 }).toBe(true);
     await page.getByRole('button', { name: 'Resume motion' }).press('Enter');
-    await expect.poll(resting, { timeout: 10_000 }).toBe(false);
+    // Counted from here on: a slow scene draws about once a second, and short looks can miss every frame.
+    const { drawn: resumed } = await frames();
+    await expect.poll(async () => (await frames()).drawn, { timeout: 15_000 }).toBeGreaterThan(resumed + 2);
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect.poll(resting, { timeout: 10_000 }).toBe(true);
+    await expect.poll(resting, { timeout: 15_000 }).toBe(true);
   });
 
   test('offers no Pause motion button when the system already reduces motion', async ({ page }) => {

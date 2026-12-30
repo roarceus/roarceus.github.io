@@ -215,7 +215,8 @@ test.describe('the plunger in the harbor (#367) @dashboard', () => {
     await expect.poll(at).not.toEqual(from);
     const rests = async () => {
       const was = await at();
-      await page.waitForTimeout(600);
+      // Longer than a slow scene waits between idle frames (`loop.ts`).
+      await page.waitForTimeout(2500);
       expect(await at()).toEqual(was);
     };
     await page.getByRole('button', { name: 'Pause motion' }).press('Enter');
