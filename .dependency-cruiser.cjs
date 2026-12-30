@@ -1,5 +1,5 @@
 /**
- * Dependency direction (SPEC §3): pages → layouts/components → lib → types.
+ * Dependency direction (SPEC §3): pages → layouts/components → lib.
  * lib/ never imports UI code, React, or Astro, so all logic stays unit-testable.
  * @type {import('dependency-cruiser').IConfiguration}
  */
