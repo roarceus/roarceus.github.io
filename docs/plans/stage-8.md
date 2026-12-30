@@ -1595,7 +1595,7 @@ One PR per audit that finds something, as in Stage 7. Reports go in `docs/audits
         with pictures and numbers. Then `docs/audits/performance.md`, with Stage 7's results kept below the new ones.
         **Found:** the flat map never took over on a slow GPU (#382), and the harbor held the page up while it loaded (#383). Both are fixed, in the
         [report](../audits/performance.md). `/` with a GPU is at a median of 84.5 (66 before, 99 for 0.8.2 the same hour), which I accepted on 2026-12-29.
-- [ ] **Step 3: browsers:** Chrome, Firefox, and WebKit at phone, tablet, and desk sizes, and a real phone if I can.
+- [x] **Step 3: browsers:** Chrome, Firefox, and WebKit at phone, tablet, and desk sizes, and a real phone if I can.
       What isn't tested is written down. CI has no GPU, and its Firefox has no 3D, so the checks here start there. Steps 3 and 4 share one PR.
   - [x] **3a, the WebKit fallback:** the speed check judged the harbor while its last parts still loaded. Decided on 2026-12-29: it waits for the
         landmarks, booth, and plunger, or about 10 s after the first frame at most. The limit stays 25. Measure repeat and first visits before and after,
@@ -1610,14 +1610,55 @@ One PR per audit that finds something, as in Stage 7. Reports go in `docs/audits
         **Found:** six breaks (#389 to #394), in the [report](../audits/cross-browser.md). WebKit on Windows still goes to the flat map: the settled
         harbor runs at 22 to 25 frames a second there, which isn't the loading. Safari on my iPhone 15 Pro stays in 3D.
         I also found the plunger's gaps, where the mouse missed it (#396), fixed in the same PR.
-- [ ] **Step 4: fix** what they find, each with a test. Cosmetic leftovers are listed, not fixed.
+- [x] **Step 4: fix** what they find, each with a test. Cosmetic leftovers are listed, not fixed.
+      Steps 3 and 4 merged on 2026-12-30 as PR #395 (#315, #389 to #394, #396). Sizes after it: scene 194,980 of 195,000 and plunger 5,677 of
+      6,000. CI's dashboard tests run in more jobs since then: on main the longest dashboard job took 11 minutes of its 15, and `e2e (webkit)` 13 of 20.
 
 ### Task 14: Docs, sign-off, and 0.9.0 (#316)
 
-- [ ] **Step 1: docs:** README (short, new picture), `architecture.md`, SPEC read through against the site, the cluster
+- [x] **Step 1: docs:** README (short, new picture), `architecture.md`, SPEC read through against the site, the cluster
       and CI `CLAUDE.md` files without gotchas that no longer apply, runbooks, STATUS, this plan's retrospective.
-- [ ] **Step 2: sign-off summary** with screenshots at 320, 768, 1280, and 1920, and what is untested.
+- [x] **Step 2: sign-off summary** with screenshots at 320, 768, 1280, and 1920, and what is untested.
+- [x] **Added on 2026-12-30:** a new social image for the repo page, which still showed the dashboard from before the harbor. The code is all rights
+      reserved and I take no contributions ([ADR 0015](../adr/0015-all-rights-reserved.md)).
 - [ ] **Step 3: release:** I merge the release PR (our commits make it 0.9.0 by themselves), then check the live site.
+
+## Sign-off (2026-12-30)
+
+**What shipped:** the cluster is a harbor at dusk that fills the screen (Tasks 1 to 8). A pod opens as a container (9), and the arrival plays while the page
+loads (10). Around it are a bay with animals, a booth, a bottle, and a way to lose the connection (10a to 10e), and sound (10f). The flat map, the plain view,
+and the share cards have the same look (11, 12). The controls became three small groups, with suggestions in the terminal, an arrival card, clouds, and a
+plunger (12a to 12f). Three audits checked it all (13): [accessibility](../audits/accessibility.md), [performance](../audits/performance.md), and
+[browsers](../audits/cross-browser.md). Live with 0.9.0, once its release PR (#319) is merged.
+
+| 320x568                                                    | 768x1024                                                       |
+| ---------------------------------------------------------- | -------------------------------------------------------------- |
+| ![The harbor on a small phone](../assets/stage-8/320.webp) | ![The harbor on an upright tablet](../assets/stage-8/768.webp) |
+
+![The harbor at 1280x800](../assets/stage-8/1280.webp)
+
+![The harbor at 1920x1080](../assets/stage-8/1920.webp)
+
+The pictures are taken with reduced motion, so `Pause motion` isn't in them.
+
+**No feature is lost:** on 2026-12-30 I ran 67 commands on the live 0.8.2 and on this build, in the flat map's page at 1280x800. 60 print the same. The other
+seven are meant to differ: `top skills` and `get pods -o wide` show the skills I updated (PR #379), `describe node control-plane` and
+`describe svc sohan` are new, `version` names the commit, and the two chaos ones pick a random pod. Neither page logged an error. Seven pages at
+ten widths from 320 to 2560 don't scroll sideways, in Chromium.
+
+**Not tested:** Safari on a Mac or an iPad, iPhones other than my 15 Pro, the regular Firefox release, any real Android phone, 3D speed on a real phone,
+the harbor's sound in Safari on a computer, a screen reader on what came since Stage 7, and the share cards in LinkedIn and Slack.
+
+**Retrospective:**
+
+- **Went well:** a clickable concept before any code, and pictures before every change of look, so little was built twice. One PR per task kept `main` working
+  all along. The audits found what tests can't: the flat map never took over on a slow GPU (#382), and a slow load left the harbor blurred
+  for the whole visit (#390).
+- **Didn't go well:** the plan had 14 tasks, and 12 more came in as I had ideas. The 3D scene grew from 160 to 195 KB, past the 180 KB we meant to stop at, one
+  agreed raise at a time. CI's machines draw the harbor about once a second, so slow 3D tests cost many rounds of fixes, and the dashboard tests now
+  need 15 jobs. `/` fell from 99 to 84.5 in Lighthouse with a GPU, which I accepted.
+- **Next stage:** no new features. Real devices come first, since they are the biggest gap. The scene has 20 bytes left, so anything that adds to it has to take
+  something out. A later idea gets an issue right away, not a task in the running stage.
 
 ## Risks
 

@@ -99,6 +99,8 @@ These rules carry over from ADR 0007 or replace its exceptions:
 - The scene's parts are replaced one PR at a time on `main`. Each PR works by itself, but the look is mixed until the
   last one, so nothing is released between 0.8.2 and 0.9.0.
 - The 3D download grows. I expect 165 to 180 KB against 159.5 KB today. Past 180,000 bytes we stop and decide.
+  (2026-12-30: we did, several times. Stage 8 ends at 194,980 bytes with a limit of 195,000. The reason for each raise is in
+  `.github/budgets.json`.)
 - The scene never stands still by itself, so it uses more battery than today's. The cap on its frames, pausing
   in hidden tabs, and `Pause motion` limit that.
 - `docs/concepts/cluster-3d-concept.html` and its audit stay as a record.

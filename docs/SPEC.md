@@ -5,7 +5,7 @@ Theme: an interactive Kubernetes cluster. Visitors explore my career with `kubec
 commands or by clicking a live 3D cluster ([ADR 0005](adr/0005-3d-cluster-one-screen.md)). A plain, recruiter-friendly view is always one click away.
 The cluster view's look comes from the harbor concept, `docs/concepts/harbor-concept.html`
 ([ADR 0014](adr/0014-the-harbor-is-the-design.md)); where this spec and the concept differ in look or layout, the
-concept wins except for the ADR's rules. Stage 8 builds it one task at a time. Changes to this spec are logged at the end (Changelog).
+concept wins except for the ADR's rules. Changes to this spec are logged at the end (Changelog).
 
 This document is the source of truth. If something here conflicts with a quick instruction in chat,
 ask before deviating. Record any significant deviation as an ADR in `docs/adr/`.
@@ -122,7 +122,7 @@ Production-grade layout. New top-level folders or changes to this structure need
 ├── eslint, prettier, commitlint, lighthouserc, knip, dependency-cruiser configs
 ├── release-please-config.json  .release-please-manifest.json  renovate.json
 ├── .nvmrc  package.json  pnpm-lock.yaml  .gitignore  .env.example
-└── README.md  CHANGELOG.md  CONTRIBUTING.md  LICENSE  CLAUDE.md
+└── README.md  CHANGELOG.md  CONTRIBUTING.md  SECURITY.md  CLAUDE.md
 ```
 
 **Conventions**
@@ -237,13 +237,13 @@ Mobile is a first-class target, not an afterthought. Build mobile-first and scal
 
 **The harbor is the design** ([ADR 0014](adr/0014-the-harbor-is-the-design.md)). Its concept,
 `docs/concepts/harbor-concept.html`, sets the colors, type, sizes, and proportions; the
-[harbor gap audit](plans/harbor-gap-audit.md) lists what differs from the site, and which Stage 8 task closes it.
+[harbor gap audit](plans/harbor-gap-audit.md) lists what differed before Stage 8 built it.
 Dark only, always dusk: deep sea blue-greens with one warm accent. The dusk sky has low-poly clouds, lit pink and orange from the
 sun's side, in colors of their own (`--scene-cloud-*`, `--scene-breeze`), so another time of day can change them (#371).
 
 **The UI is the tool, the cluster is the game** ([ADR 0002](adr/0002-design-direction-tool-and-game.md)).
 The chrome (top bar, panel, terminal, plain view, forms, content pages) has no glow and no gradients,
-except the shade behind the floating header (ADR 0014, from Task 3) and the one behind a share card's text. Flair lives only in the scene (`src/components/cluster/`): motion, 3D, packets,
+except the shade behind the floating header (ADR 0014) and the one behind a share card's text. Flair lives only in the scene (`src/components/cluster/`): motion, 3D, packets,
 and game mechanics, using the `--scene-*` tokens, and a test keeps those out of everything else.
 
 **Palette** (the concept's `:root`; our token names; every text and control pair passes AA):
@@ -253,8 +253,8 @@ and game mechanics, using the `--scene-*` tokens, and a test keeps those out of 
 | `--bg` | `--bg` | `#07131B` | Page background, inputs |
 | `--surface-1` | none | `#0D1F28` | Panel, terminal, top bar |
 | `--surface-2` | `--lift` | `#13303C` | Hover, floating label |
-| `--chip` | none | `#12262F` | Command chip fill (from Task 3) |
-| `--card` | `--card` | `rgb(7 19 27 / 94%)` | Cards that float over the scene (from Task 2) |
+| `--chip` | none | `#12262F` | Command chip fill |
+| `--card` | `--card` | `rgb(7 19 27 / 94%)` | Cards that float over the scene |
 | `--border` | `--line` | `#2B4C59` | Hairlines between areas |
 | `--border-strong` | `--line-2` | `#5D8290` | Button and chip outlines |
 | `--border-input` | none | `#60808C` | Input edges |
@@ -327,6 +327,8 @@ Collections (adjust fields as needed, but keep this shape):
 - **achievements**: title, date, description, link.
 - **updates** (Markdown files): title, date, tags, summary, body. I will keep posting these.
 - **privacy**: one entry, the `/privacy/` page: title, description, intro, sections, contact line.
+- **booth**, **bottle**, **intro**: one entry each, my words at the booth, in the bottle, and on the arrival card with a line per
+  island (section 7 and 9). The fields are in the [content guide](content-guide.md).
 
 ### Content sourcing (Stage 1)
 1. Read the old portfolio repo `roarceus/portfolio` on GitHub and extract its content.
@@ -627,8 +629,8 @@ none. The stops come from the layout, so a new island joins by itself, but it ne
   so it must not require PRs or status checks, and must not be auto-deleted.
 - **Conventional Commits** everywhere. PRs are squash-merged, so the **PR title** must be a valid conventional commit (enforced in CI).
 - Docs: `README.md` (short, about 120 lines at most: what a visitor needs, with links to the rest; the sections are in `CLAUDE.md`), `docs/architecture.md` (Mermaid diagrams), `CONTRIBUTING.md`, `CHANGELOG.md` (generated), `docs/adr/` (one ADR per major decision, starting with the stack choice), `docs/content-guide.md` (how to add an update/project).
-- License: MIT for code; content (text, images, resume) all rights reserved. State this in the README, not in `LICENSE`: GitHub calls the license
-  "Other" unless the file is the MIT text alone.
+- Copyright: all rights reserved, for the code and the content ([ADR 0015](adr/0015-all-rights-reserved.md)). There is no `LICENSE` file, and the README says so.
+  `CONTRIBUTING.md` says that I don't take contributions.
 
 ### Commit and PR format
 - **commitlint** (`@commitlint/config-conventional` base) with `type-enum` and `scope-enum` matching
@@ -763,7 +765,7 @@ The project follows a full company-style lifecycle. Every phase below has an own
 
 ### Design
 - **ADRs** for architecture and tooling decisions (`docs/adr/`, with a template and status: proposed/accepted/superseded).
-- **UI design review:** for UI-heavy work (Stages 2, 4, 5, 6), post a design proposal first (layout description,
+- **UI design review:** for UI-heavy work (Stages 2, 4, 5, 6, 8), post a design proposal first (layout description,
   states, mobile/tablet/desktop behavior, and a quick static mockup or screenshots in the PR or issue) and get
   approval before full implementation.
 - **Feature flags:** unfinished or experimental features ship behind build-time flags in `src/config/features.ts`
@@ -824,7 +826,7 @@ The project follows a full company-style lifecycle. Every phase below has an own
 - Remove expired feature flags and dead code; knip and dependency-cruiser keep this honest.
 
 ### Document
-- `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md` (generated), `LICENSE`.
+- `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md` (generated).
 - `docs/`: `SPEC.md`, `STATUS.md`, `architecture.md`, `audits/`, `plans/`, `adr/`, `postmortems/`, `content-guide.md`, and **runbooks** in
   `docs/runbooks/`: local setup, GitHub setup, adding content (update, project, role), share cards, releasing, rolling back, hotfixing,
   rotating public keys, the custom domain, and updating visual baselines.
@@ -905,12 +907,12 @@ after the move to `sohanpatil.dev`; the audits' fixes and the sign-off ship as `
 The cluster becomes a harbor at dusk that fills the screen ([ADR 0014](adr/0014-the-harbor-is-the-design.md),
 [design](plans/stage-8-design.md), [plan](plans/stage-8.md)): islands are nodes, containers are pods, a lighthouse
 island is the control plane, and the details and the terminal fold away. No feature changes. Sections 4, 5, 7, and 9
-describe the site as it is now; each task updates its own part as it ships. Nothing is released until `0.9.0`.
+describe the site as it is. Nothing was released between `0.8.2` and `0.9.0`.
 
 ### Stage 9: 1.0.0 readiness → v1.0.0
 No new features. I use the site and collect feedback, try it on real devices, fix or accept the known issues, catch up
 on maintenance (Dependabot alerts, dependencies, config leftovers), decide on visual regression tests, and read
-everything one last time. Its plan and issues come after Stage 8.
+everything one last time.
 
 ### Later stages ([ADR 0002](adr/0002-design-direction-tool-and-game.md))
 Each ships behind a feature flag, off in production until approved. The old "3D cluster view" stage
@@ -929,6 +931,8 @@ came earlier, in Stage 8 (#350).
 
 ## Changelog
 
+- **2026-12-30** (Stage 8 Task 14, #316, [ADR 0015](adr/0015-all-rights-reserved.md)): the code is all rights reserved, no longer MIT, and I don't take
+  contributions. Changed sections 3 and 10. Section 6 lists the booth, bottle, and intro content.
 - **2026-12-28** (Stage 8 Task 12f, #367): a plunger on a raft drifts around the harbor and breaks something, and a pod
   breaks in front of the visitor, with a far-off boom, instead of turning red at once. Added both to sections 7 and 8.
 - **2026-12-27** (Stage 8 Task 12e, #371): the dusk sky has clouds, and a breeze crosses the harbor now and then. Added them to

@@ -203,7 +203,7 @@
   glides it.
 - A tab that runs no animation frames (hidden or in the background) never draws 3D, so the map shows
   when the 6 s hold ends; 3D takes over once the tab is shown. This was #189 (not a bug). A background
-  tab can flash the map for a moment when shown; a loading-state idea for 5c if wanted.
+  tab can flash the map for a moment when shown.
 - **Frames (#304):** the loop (`scene3d/loop.ts`) draws a frame anyway when the browser hasn't called back
   in 500 ms (CI's WebKit can drop one, which froze the scene mid-motion), and stops for good on `pageswap`
   so the view transition gets a quick snapshot. Such a frame says `wasHidden`, so where every frame is that slow, what counts
