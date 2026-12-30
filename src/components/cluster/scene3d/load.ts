@@ -24,8 +24,9 @@ import type { SceneModule } from './types';
 /** Where the browser has no idle callbacks (Safari), phones wait this long after the page has loaded. */
 const SETTLE_MS = 200;
 /**
- * The longest a phone waits for an idle moment, and any page for a paint. Chromium can stop giving them when the window changes while the page
- * loads (about 1 load in 100), and 3D then waited 6 s or more, until something else repainted (#309).
+ * The longest a phone waits for an idle moment, and any page for a paint. Chromium can stop giving idle moments when
+ * the window changes while the page loads (about 1 load in 100), and 3D then waited 6 s or more, until something else
+ * repainted (#309).
  */
 const IDLE_LIMIT_MS = 1000;
 
