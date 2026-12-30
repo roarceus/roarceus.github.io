@@ -74,7 +74,8 @@ export function SoundButton({ read, load = () => import('./sound') }: Props) {
       const context = new AudioContext();
       const mine: Audio = { context };
       audioRef.current = mine;
-      void context.resume();
+      // Firefox fails it when `fail` closes the audio first.
+      context.resume().catch(() => undefined);
       loadRef
         .current()
         .then(({ startSound }) => {
