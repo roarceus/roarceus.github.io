@@ -4,7 +4,8 @@
 //   docs/assets/screenshot-dashboard.png    the page as it opens, for the README
 // Two runs can differ by one step of a color in a few pixels (the GPU rounds), which nobody can see: then the old file
 // stays, so a run with nothing new leaves no diff. After a new harbor.webp, run `pnpm og`: the cards show it too.
-// `pnpm harbor --from dist` uses a fixtures build that's already there.
+// `pnpm harbor --from dist` uses a fixtures build that's already there. `pnpm harbor --readme` makes only the README's: the
+// plain view's picture and the share cards were approved without the clouds (#371), which a new harbor.webp would have.
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -104,6 +105,9 @@ async function compare(browser, shot, { file, type }) {
 }
 
 async function main() {
+  const pictures = process.argv.includes('--readme')
+    ? PICTURES.filter((picture) => !picture.sceneOnly)
+    : PICTURES;
   const from = process.argv.indexOf('--from');
   const dir = from === -1 ? OUT : resolve(process.argv[from + 1] ?? '');
   if (from === -1) buildFixtures();
@@ -113,7 +117,7 @@ async function main() {
   });
   try {
     await Promise.all(
-      PICTURES.map(async (picture) => {
+      pictures.map(async (picture) => {
         const { bytes, off } = await compare(browser, await shoot(browser, site.url, picture), picture);
         if (off > SAME) writeFileSync(join(ROOT, picture.file), bytes);
         console.log(

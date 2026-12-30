@@ -19,6 +19,8 @@ const STAGED = join(OUT, '_cards');
 /** Every card shows it, so its hash is in the manifest too. */
 const PICTURE = join(ROOT, 'src/assets/harbor.webp');
 const MAX_BYTES = 204_800;
+/** The repo's social image on GitHub: the home card in GitHub's size. I upload it by hand (docs/runbooks/share-image.md). */
+const SOCIAL = { file: join(ROOT, 'docs/assets/social-preview.jpg'), width: 1280, height: 640 };
 
 const sources = (kind) =>
   readdirSync(join(ROOT, 'src/content', kind))
@@ -55,6 +57,18 @@ async function main() {
       manifest[key] = ogSourceHash(readFileSync(join(ROOT, source), 'utf8'));
       console.log(`og: ${key} (${String(bytes)} bytes)`);
     }
+    const { file, width, height } = SOCIAL;
+    await page.setViewportSize({ width, height });
+    await page.goto(`${site.url}fixtures/og/home/`);
+    const card = page.getByTestId('og-card');
+    await card.evaluate((el, size) => Object.assign(el.style, size), {
+      width: `${String(width)}px`,
+      height: `${String(height)}px`,
+    });
+    await page.evaluate(() => globalThis.document.fonts.ready);
+    await page.getByTestId('og-picture').evaluate((image) => image.decode());
+    await card.screenshot({ path: file, type: 'jpeg', quality: 90, animations: 'disabled' });
+    console.log(`og: docs/assets/social-preview.jpg (${String(statSync(file).size)} bytes)`);
     writeFileSync(join(STAGED, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
     rmSync(PUBLIC_OG, { recursive: true, force: true });
     renameSync(STAGED, PUBLIC_OG);

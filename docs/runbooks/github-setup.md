@@ -20,8 +20,8 @@ The settings the repo can't hold, done once by hand. If I ever rebuild the repo,
 8. **Web3Forms** (contact form) and **GoatCounter** (analytics, site code `roarceus`,
    https://roarceus.goatcounter.com): their public keys are in `src/config/site.ts`. To stop counting my own
    visits in a browser, I open https://sohanpatil.dev/?count=off once in it (`?count=on` undoes it).
-9. **Repo page:** description, topics, website, and the 1280x640 social image (Settings, General, Social
-   preview).
+9. **Repo page:** description, topics, website, and the 1280x640 social image, `docs/assets/social-preview.jpg` (Settings, General,
+   Social preview; [when it changes](share-image.md)).
 10. **Google Search Console:** a Domain property for `sohanpatil.dev`, verified with a TXT record at
     Namecheap, with `https://sohanpatil.dev/sitemap-index.xml` submitted.
 11. **Uptime monitor:** UptimeRobot, an HTTPS monitor on https://sohanpatil.dev/ that emails me.

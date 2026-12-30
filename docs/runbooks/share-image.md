@@ -20,6 +20,9 @@ Do this after the scene's look changed. It needs a GPU.
 2. It keeps a file that nobody could tell from the new one, and says so. Look at the ones it wrote.
 3. If `harbor.webp` is new, run `pnpm og` too: the cards' test fails until you do.
 
+For the README's picture alone, run `pnpm harbor --readme`. The plain view's picture and the cards were approved without the clouds
+(#371), and a new `harbor.webp` would have them: show before and after first.
+
 ## Regenerating the cards
 
 Do this after adding or editing a project, an update, or the profile, or after changing the template.
@@ -30,7 +33,9 @@ Do this after adding or editing a project, an update, or the profile, or after c
    each card, writes `public/og/` and `public/og/manifest.json`, and deletes `dist-og`. Drafts get no card.
 3. Look at the changed cards before committing. `tests/static/og-cards.test.ts` fails, naming `pnpm og`,
    when a card is missing or stale.
-4. After the release, check a page with a link debugger (for example LinkedIn's Post Inspector).
+4. It also writes `docs/assets/social-preview.jpg`, the home card at 1280x640. If it changed, upload it by hand: the repo's
+   Settings, General, Social preview, Edit. GitHub has no API for it.
+5. After the release, check a page with a link debugger (for example LinkedIn's Post Inspector).
    Sites cache previews, so an old image can stick around for a few days.
 
 ## Metadata rules

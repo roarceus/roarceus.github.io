@@ -49,7 +49,8 @@ CI also runs the browser tests, Lighthouse, `pnpm audit`, the CSP check, the Jav
 | `pnpm test:smoke`                                    | Checks a live URL: `SMOKE_BASE_URL=https://sohanpatil.dev/ pnpm test:smoke`                                      |
 | `pnpm test:visual`                                   | Nothing yet ([why](updating-visual-baselines.md))                                                                |
 | `pnpm lhci`                                          | Lighthouse CI on `dist/` with the mobile budgets                                                                 |
-| `pnpm og`                                            | Share cards ([when to run it](share-image.md))                                                                   |
+| `pnpm og`                                            | Share cards and the repo's social image ([when to run it](share-image.md))                                       |
+| `pnpm harbor`                                        | The pictures of the harbor; needs a GPU ([when to run it](share-image.md))                                       |
 
 ## Feature flags
 
