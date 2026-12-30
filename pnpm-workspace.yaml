@@ -1,11 +1,15 @@
 # Single-package repo; this file only carries pnpm settings.
 
 overrides:
-  # GHSA-g3hv-75wg-m249 (minimatch ReDoS via globparts amplification, fixed in 11.0.1).
-  # Pulled in by eslint-plugin-jsx-a11y-x@0.2.0 (^10.2.5), which has no fixed release yet.
-  # It only calls the stable minimatch(name, pattern) API. Remove once the plugin updates.
-  'minimatch@>=7.0.0 <11.0.1': 11.0.10
+  # minimatch: GHSA-g3hv-75wg-m249 (fixed in 11.0.1) and a later alert (fixed in 11.0.25). Every copy from
+  # 7 up: the 10.x that eslint-plugin-jsx-a11y-x asks for (^10.2.5) and the 11.x that others lock. They
+  # only call the stable minimatch(name, pattern) API. Remove once nothing asks for less.
+  'minimatch@>=7.0.0 <11.0.25': 11.0.25
   # GHSA-42h4-gpjh-8xhf (domutils CPU use in removeSubsets, fixed in 4.1.0).
   # Pulled in by css-select@6.0.0 through astro > svgo@4.1.0, whose latest release still asks for ^3.2.2.
   # svgo optimizes the same with it, imported or required. Remove once svgo takes css-select 7.
   'domutils@<4.1.0': 4.1.2
+  # GHSA-2xp8-p559-r942 and GHSA-9j36-46c5-8qff (css-what stack overflows, fixed in 8.1.0). Pulled in by
+  # svgo@4.1.0 (^7.0.0) and its css-select@6.0.0. 8 is ESM only, which svgo's own import can load. Remove
+  # once svgo asks for css-what 8.
+  'css-what@<8.1.0': 8.1.0
