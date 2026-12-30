@@ -1605,10 +1605,10 @@ One PR per audit that finds something, as in Stage 7. Reports go in `docs/audits
         suggestions, contact (mocked), flat map, plain view, other pages, printing, and turning the phone.
   - [x] **3c, e2e:** the 3D tests in Firefox with the GPU, which CI can't run.
   - [x] **3d, pictures:** the same moments side by side in Chrome, Firefox, and WebKit.
-  - [ ] **3e, my iPhone:** a short checklist in Safari on the PR's preview, if I can.
+  - [x] **3e, my iPhone:** a short checklist in Safari on the PR's preview. All six steps were fine on my iPhone 15 Pro.
   - [x] **3f, report:** `docs/audits/cross-browser.md`, with Stage 7's results kept below the new ones.
         **Found:** six breaks (#389 to #394), in the [report](../audits/cross-browser.md). WebKit on Windows still goes to the flat map: the settled
-        harbor runs at 22 to 25 frames a second there, which isn't the loading. A real iPhone has to show how Safari does.
+        harbor runs at 22 to 25 frames a second there, which isn't the loading. Safari on my iPhone 15 Pro stays in 3D.
 - [ ] **Step 4: fix** what they find, each with a test. Cosmetic leftovers are listed, not fixed.
 
 ### Task 14: Docs, sign-off, and 0.9.0 (#316)

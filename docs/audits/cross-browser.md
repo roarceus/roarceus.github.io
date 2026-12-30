@@ -34,6 +34,17 @@ plunger, `Self-heal`, the helm, the lost connection and the way back, sound, fou
 the window, the flat map, the plain view, a project, updates, privacy, the 404 page, and printing. None had an uncaught error, a CSP
 error, or sideways scroll.
 
+### Safari on my iPhone, in Stage 8
+
+I went through this on my iPhone 15 Pro, on the preview of PR #395 (2026-12-29), and all of it was fine:
+
+1. The home view stays in 3D for 30 seconds and looks sharp.
+2. Dragging, pinching, and tapping an island and a container feel smooth.
+3. Sideways, `Step inside` is at the top left, clear of the details, and works.
+4. Sound turns on and off.
+5. The helm: taking it, sailing, and leaving.
+6. After a minute in another app the harbor is still there.
+
 ### Fixed in Stage 8
 
 | Issue | Where                          | What was wrong                                                                                                          | Fix                                                                          |
@@ -50,7 +61,8 @@ error, or sideways scroll.
 Playwright's WebKit on Windows still goes to the flat map with #389 fixed, about 10 s into a first visit and 6 s into the next. That is no longer the
 loading: the settled harbor runs at 22 to 25 frames a second there, and the limit is 25. Our own code takes 4 ms of each
 frame. The rest grows with the window (35 ms a frame at 1280x800, 15 at 640x480), so it is most likely how that build puts a
-canvas on the screen. It says little about Safari, which only a real device can show.
+canvas on the screen. It says little about Safari: on my iPhone 15 Pro
+the harbor stays in 3D.
 
 ### Listed, not fixed, in Stage 8
 
@@ -68,7 +80,7 @@ canvas on the screen. It says little about Safari, which only a real device can 
 
 ### Not tested in Stage 8
 
-- Safari on my iPhone with this build, Safari on macOS, and any iPad.
+- Safari on macOS, any iPad, and iPhones other than mine.
 - The regular Firefox release, Firefox on Android, and Chrome on a real Android phone.
 - Sound in WebKit, and 3D speed on any real phone.
 
