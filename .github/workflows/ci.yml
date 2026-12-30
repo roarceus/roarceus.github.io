@@ -215,19 +215,19 @@ jobs:
               args: --project=chromium-1280 --shard=1/2,
             }
           - {
-              part: chromium-1280-6,
+              part: chromium-1280-2,
               engine: chromium,
               files: 'tests/e2e/(?!scene3d|signal|animals|booth|sound|intro)',
               args: --project=chromium-1280 --shard=2/2,
             }
           - {
-              part: chromium-1280-2,
+              part: chromium-1280-3,
               engine: chromium,
               files: tests/e2e/scene3d,
               args: --project=chromium-1280 --shard=1/3,
             }
           - {
-              part: chromium-1280-3,
+              part: chromium-1280-4,
               engine: chromium,
               files: tests/e2e/scene3d,
               args: --project=chromium-1280 --shard=2/3,
@@ -239,7 +239,7 @@ jobs:
               args: --project=chromium-1280 --shard=3/3,
             }
           - {
-              part: chromium-1280-4,
+              part: chromium-1280-6,
               engine: chromium,
               files: 'tests/e2e/(signal|animals|booth|sound|intro)',
               args: --project=chromium-1280,
@@ -254,19 +254,19 @@ jobs:
               args: --project=webkit-1280 --shard=1/2,
             }
           - {
-              part: webkit-1280-4,
+              part: webkit-1280-2,
               engine: webkit,
               files: 'tests/e2e/(?!scene3d|signal|animals|booth|sound|intro)',
               args: --project=webkit-1280 --shard=2/2,
             }
           - {
-              part: webkit-1280-2,
+              part: webkit-1280-3,
               engine: webkit,
               files: 'tests/e2e/(scene3d|signal|animals|booth|sound|intro)',
               args: --project=webkit-1280 --shard=1/2,
             }
           - {
-              part: webkit-1280-3,
+              part: webkit-1280-4,
               engine: webkit,
               files: 'tests/e2e/(scene3d|signal|animals|booth|sound|intro)',
               args: --project=webkit-1280 --shard=2/2,
