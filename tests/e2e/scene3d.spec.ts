@@ -2051,7 +2051,7 @@ test.describe('3D scene loader @dashboard', () => {
       await letGoAtNortheastern(page);
       await holdKey(page, 'w', () => inReach(page));
       await still(page);
-      await expect(button(page, 'Dock at northeastern')).toBeVisible();
+      await patient(button(page, 'Dock at northeastern')).toBeVisible();
     };
     /**
      * Lets go of the next press once it has the ship sailing, or in reach of the dock at `until`, in the page and on that
@@ -2151,13 +2151,14 @@ test.describe('3D scene loader @dashboard', () => {
       await drawn(page);
       await still(page);
       const home = await cameraOf(page);
+      // Patient, as in `takeHelm`: the shaders hold up the page.
       await button(page, 'Take the helm').focus();
       await page.keyboard.press('Enter');
-      await expect(button(page, 'Leave the helm')).toBeFocused();
+      await patient(button(page, 'Leave the helm')).toBeFocused();
       await steerToNortheastern(page);
       const left = await at(page);
       await page.keyboard.press('Escape');
-      await expect(button(page, 'Take the helm')).toBeFocused();
+      await patient(button(page, 'Take the helm')).toBeFocused();
       // The ship stays where it was left, and so does the camera.
       await still(page);
       expect(await at(page)).toEqual(left);
@@ -2166,8 +2167,8 @@ test.describe('3D scene loader @dashboard', () => {
       expect(await fromHome(page, home)).toBeGreaterThan(5);
 
       await page.keyboard.press('Enter');
-      await expect(button(page, 'Dock at northeastern')).toBeVisible();
-      await expect(page.getByRole('status').filter({ hasText: 'northeastern is in reach' })).toHaveCount(1);
+      await patient(button(page, 'Dock at northeastern')).toBeVisible();
+      await patient(page.getByRole('status').filter({ hasText: 'northeastern is in reach' })).toHaveCount(1);
       await page.keyboard.press('e');
       await docked(page, 'northeastern');
       const dock = await at(page);
@@ -2227,7 +2228,7 @@ test.describe('3D scene loader @dashboard', () => {
             look();
           }),
       );
-      await expect(button(page, 'Take the helm')).toBeVisible();
+      await patient(button(page, 'Take the helm')).toBeVisible();
       const all = (of: 'ship' | 'view') => steps.reduce((sum, step) => sum + step[of], 0);
       expect(all('ship')).toBeGreaterThan(1);
       expect(all('view')).toBeCloseTo(all('ship'), 1);
@@ -2241,7 +2242,7 @@ test.describe('3D scene loader @dashboard', () => {
       const home = await cameraOf(page);
       await button(page, 'Take the helm').focus();
       await page.keyboard.press('Enter');
-      await expect(button(page, 'Leave the helm')).toBeFocused();
+      await patient(button(page, 'Leave the helm')).toBeFocused();
       await steerToNortheastern(page);
       // In one go, so that it can't have docked in between.
       await page.evaluate(() => {
@@ -2255,7 +2256,7 @@ test.describe('3D scene loader @dashboard', () => {
             }),
           );
       });
-      await expect(button(page, 'Take the helm')).toBeVisible();
+      await patient(button(page, 'Take the helm')).toBeVisible();
       await still(page);
       expect((await sceneState(page))?.selected).toBeUndefined();
       expect(await fromHome(page, home)).toBeLessThan(5);
@@ -2543,7 +2544,7 @@ test.describe('3D scene loader @dashboard', () => {
         await page.keyboard.down('a');
         await pastX(page, 2);
         await page.setViewportSize(to);
-        await expect(button(page, stays ? 'Leave the helm' : 'Take the helm')).toBeVisible();
+        await patient(button(page, stays ? 'Leave the helm' : 'Take the helm')).toBeVisible();
         await page.keyboard.up('a');
         await still(page);
         if (!stays) expect(await shipOf(page)).toEqual(BERTH);
@@ -2567,7 +2568,7 @@ test.describe('3D scene loader @dashboard', () => {
       await expect(page.getByRole('button', { name: /the helm$/ })).toHaveCount(0);
       expect(await steering(page)).toBe(false);
       await run(page, 'exit');
-      await expect(button(page, 'Take the helm')).toBeVisible();
+      await patient(button(page, 'Take the helm')).toBeVisible();
       await page.evaluate(() => {
         window.__scene3d?.stop();
       });
