@@ -4,25 +4,24 @@ _Last updated: 2026-12-30_
 
 ## Current stage
 
-**Stage 8 (UI refresh) is signed off: the site is the harbor.** The [sign-off and retrospective](plans/stage-8.md#sign-off-2026-12-30)
-are in its plan. Stages 0 to 7 are done. Live: 0.8.2 (#295) until I merge the 0.9.0 release PR (#319). Flags: `fixtures` only (off).
+**Stage 9 (1.0.0 readiness): the plan is approved, and Task 1 is next.** [Plan](plans/stage-9.md). Stages 0 to 8 are done
+([Stage 8 sign-off](plans/stage-8.md#sign-off-2026-12-30)). Live: 0.9.0 (#319, 2026-12-30). Flags: `fixtures` only (off).
 
 - The look to match: [`harbor-concept.html`](concepts/harbor-concept.html),
   [ADR 0014](adr/0014-the-harbor-is-the-design.md). Tasks: [`plans/stage-8.md`](plans/stage-8.md), one per session.
-- If production breaks after 0.9.0, roll back to `v0.8.2`.
+- If production breaks, roll back to `v0.8.2`.
 
 ## Next steps
 
-1. Release 0.9.0 (#316): I merge PR #319, then we check the live site and its smoke test, tick #316, and close it and the milestone.
-   I also upload the repo's new social image, `docs/assets/social-preview.jpg` ([how](runbooks/share-image.md)).
-   After 1.0.0: night and a clear sunny day (#370). To discuss later: a longer tour, and extras.
-2. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). Its plan and issues come first. It also takes Dependabot
-   triage (PR #397, minimatch, too), TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
-   Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).
+1. Task 1 (#399, #400): security alerts, routine updates, config leftovers, and the flake, on `chore/stage-9-security-and-updates`.
+2. Task 2 (#401): experience and education in my order, in groups, with full dates.
+3. Beside them, I use the site until about 2027-01-13 and write what I find in #403.
+
+After 1.0.0: night and a clear sunny day (#370), Missions (Stage 10, 1.1.0), and Incidents (Stage 11, 1.2.0). To discuss later: a longer tour, and extras.
 
 ## Open questions
 
-None. A chore of mine: global `~/.npmrc` uses `http://`.
+The look of the experience groups, A or B (#401). A chore of mine: global `~/.npmrc` uses `http://`.
 
 ## Where things live
 
@@ -76,7 +75,7 @@ only what applies everywhere goes below.
   (#233). The low-fps fallback was tried on a slowed GPU at 143 Hz (#382); at 60 Hz it's only simulated.
 - Not tested: the harbor's sound in Safari on a computer (I heard it on my phone and computer), Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`),
   the 2D map on a phone without WebGL2, Task 12 on a real phone, the suggestions (PR #364) on a real phone or tablet and in a
-  screen reader, and the share cards in LinkedIn and Slack (check after 0.9.0).
+  screen reader, and the share cards in LinkedIn and Slack (#403).
 - WebKit lost its WebGL context in two local runs on 2026-12-25 (`home`, `top-bar`, `transitions`). Never in CI or in 200
   repeats. Windows had warned of too little memory that day, so that may be it, but it isn't proven.
 - Ubuntu's package mirror can be so slow that a browser install uses up a CI job (main's run for PR #327, two WebKit jobs): no fix yet.

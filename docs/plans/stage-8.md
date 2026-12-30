@@ -1621,7 +1621,7 @@ One PR per audit that finds something, as in Stage 7. Reports go in `docs/audits
 - [x] **Step 2: sign-off summary** with screenshots at 320, 768, 1280, and 1920, and what is untested.
 - [x] **Added on 2026-12-30:** a new social image for the repo page, which still showed the dashboard from before the harbor. The code is all rights
       reserved and I take no contributions ([ADR 0015](../adr/0015-all-rights-reserved.md)).
-- [ ] **Step 3: release:** I merge the release PR (our commits make it 0.9.0 by themselves), then check the live site.
+- [x] **Step 3: release:** I merge the release PR (our commits make it 0.9.0 by themselves), then check the live site.
 
 ## Sign-off (2026-12-30)
 
@@ -1629,7 +1629,7 @@ One PR per audit that finds something, as in Stage 7. Reports go in `docs/audits
 loads (10). Around it are a bay with animals, a booth, a bottle, and a way to lose the connection (10a to 10e), and sound (10f). The flat map, the plain view,
 and the share cards have the same look (11, 12). The controls became three small groups, with suggestions in the terminal, an arrival card, clouds, and a
 plunger (12a to 12f). Three audits checked it all (13): [accessibility](../audits/accessibility.md), [performance](../audits/performance.md), and
-[browsers](../audits/cross-browser.md). Live with 0.9.0, once its release PR (#319) is merged.
+[browsers](../audits/cross-browser.md). Live with 0.9.0 (#319) since 2026-12-30.
 
 | 320x568                                                    | 768x1024                                                       |
 | ---------------------------------------------------------- | -------------------------------------------------------------- |
