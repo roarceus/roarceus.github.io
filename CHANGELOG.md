@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.9.0](https://github.com/roarceus/roarceus.github.io/compare/v0.8.2...v0.9.0) (2026-12-30)
+
+
+### Features
+
+* **boot:** greet visitors with a card and a turn of the light ([#363](https://github.com/roarceus/roarceus.github.io/issues/363)) ([ecda290](https://github.com/roarceus/roarceus.github.io/commit/ecda2904662969594c09eb135e582cbb9de8d6db))
+* **cluster:** add a booth where I hand things out ([#347](https://github.com/roarceus/roarceus.github.io/issues/347)) ([4d1c3c3](https://github.com/roarceus/roarceus.github.io/commit/4d1c3c318b710f8cf3090834384340c06ddd2597))
+* **cluster:** add a whale, seals, and dolphins to the bay ([#348](https://github.com/roarceus/roarceus.github.io/issues/348)) ([d56b35d](https://github.com/roarceus/roarceus.github.io/commit/d56b35dfa1e8684763620b4358784c49c06b543b))
+* **cluster:** add clouds and a breeze to the harbor ([#372](https://github.com/roarceus/roarceus.github.io/issues/372)) ([8f5e7c2](https://github.com/roarceus/roarceus.github.io/commit/8f5e7c2f67c0a6654c65c8520253bd1cd6d6994e))
+* **cluster:** add the harbor arrival and a cursor for every control ([#337](https://github.com/roarceus/roarceus.github.io/issues/337)) ([c7a625d](https://github.com/roarceus/roarceus.github.io/commit/c7a625d3bdeb1a963657a00301f10d3da1bb9fa0))
+* **cluster:** break something from a plunger in the harbor ([#374](https://github.com/roarceus/roarceus.github.io/issues/374)) ([26f99d9](https://github.com/roarceus/roarceus.github.io/commit/26f99d91cf9976f14e97571ded6f4d448e55d573))
+* **cluster:** build the lighthouse island and its gold flags ([#327](https://github.com/roarceus/roarceus.github.io/issues/327)) ([2594cc5](https://github.com/roarceus/roarceus.github.io/commit/2594cc59cc48b55c88b13bdb227eaa61fa13b0eb))
+* **cluster:** draw the 2D map as the flat harbor ([#353](https://github.com/roarceus/roarceus.github.io/issues/353)) ([cf86231](https://github.com/roarceus/roarceus.github.io/commit/cf8623168fb47ccdce6d1bfe4b2887c7dee6e59a))
+* **cluster:** let visitors take the helm of a more detailed ship ([#330](https://github.com/roarceus/roarceus.github.io/issues/330)) ([541325b](https://github.com/roarceus/roarceus.github.io/commit/541325b819302e935b9b3f10393cd811cbebc2e2))
+* **cluster:** let visitors turn on the harbor's sound ([#351](https://github.com/roarceus/roarceus.github.io/issues/351)) ([d7a3c3b](https://github.com/roarceus/roarceus.github.io/commit/d7a3c3be41ce079f579548528ca375d7e9a10d75))
+* **cluster:** lose the connection past the bay, and read the bottle ([#349](https://github.com/roarceus/roarceus.github.io/issues/349)) ([b911dd3](https://github.com/roarceus/roarceus.github.io/commit/b911dd30e6eab2e8391f2c3afea6faef99ec33e2))
+* **cluster:** place nodes as islands and stack pods two high ([#324](https://github.com/roarceus/roarceus.github.io/issues/324)) ([28f51e4](https://github.com/roarceus/roarceus.github.io/commit/28f51e4ef1ee59f125bf0822fc313a064587db44))
+* **cluster:** put the harbor in a bay with a shore all around ([#342](https://github.com/roarceus/roarceus.github.io/issues/342)) ([48fe331](https://github.com/roarceus/roarceus.github.io/commit/48fe3311b42df183c01d9ab1e5445f0f09c9b5ef))
+* **cluster:** send requests from a ship that sails to the selection ([#328](https://github.com/roarceus/roarceus.github.io/issues/328)) ([cbc9741](https://github.com/roarceus/roarceus.github.io/commit/cbc974156a42562f7e56a9157280917fddae1cbf))
+* **cluster:** set bigger islands around the lighthouse ([#345](https://github.com/roarceus/roarceus.github.io/issues/345)) ([98092ef](https://github.com/roarceus/roarceus.github.io/commit/98092efb9d619c75a896cd228ccc2ad360e80dd3))
+* **cluster:** show the booth in the phone's view of personal ([#369](https://github.com/roarceus/roarceus.github.io/issues/369)) ([2744488](https://github.com/roarceus/roarceus.github.io/commit/2744488873b4cb846db188c6b96396c6fc087d9b))
+* **cluster:** step inside a container ([#336](https://github.com/roarceus/roarceus.github.io/issues/336)) ([c780918](https://github.com/roarceus/roarceus.github.io/commit/c7809188c8bf8bad785271077d28d955b4f4cc22))
+* **cluster:** turn the nodes into islands at dusk ([#325](https://github.com/roarceus/roarceus.github.io/issues/325)) ([cdc3260](https://github.com/roarceus/roarceus.github.io/commit/cdc326054b1f7d93c10fe25a3a5e84623c6d5a7a))
+* **cluster:** turn the pods into containers moved by cranes ([#326](https://github.com/roarceus/roarceus.github.io/issues/326)) ([168f55b](https://github.com/roarceus/roarceus.github.io/commit/168f55b4b47174ba9527d9505f7f6f3a1879785a))
+* **cluster:** widen the lighthouse beam and add harbor cursors ([#334](https://github.com/roarceus/roarceus.github.io/issues/334)) ([602c250](https://github.com/roarceus/roarceus.github.io/commit/602c25076a137af2fd852c8016f9f508d0f872cf))
+* **design:** switch the palette to the harbor colors ([#318](https://github.com/roarceus/roarceus.github.io/issues/318)) ([e0c9678](https://github.com/roarceus/roarceus.github.io/commit/e0c967858a0f0fbb921cc45f5d3c7476c17a7ea2))
+* **plain:** put the harbor picture on the plain view and share cards ([#356](https://github.com/roarceus/roarceus.github.io/issues/356)) ([dafb453](https://github.com/roarceus/roarceus.github.io/commit/dafb4534111e8992d7c2c294fec536bc84b75e5d))
+* **terminal:** suggest commands and next steps ([#364](https://github.com/roarceus/roarceus.github.io/issues/364)) ([5953e46](https://github.com/roarceus/roarceus.github.io/commit/5953e468878f836551b0a95a0b9762504df8b76d))
+* **ui:** add a way back to lists, update skills, fix the Esc ring ([#379](https://github.com/roarceus/roarceus.github.io/issues/379)) ([bb92f7c](https://github.com/roarceus/roarceus.github.io/commit/bb92f7c4e2fe431877d96c9e3714856c4d12612f))
+* **ui:** fill the screen with the cluster and fold the cards ([#320](https://github.com/roarceus/roarceus.github.io/issues/320)) ([36b78b2](https://github.com/roarceus/roarceus.github.io/commit/36b78b2988515c5f5989d90dd858cb9086947863))
+* **ui:** float the header and buttons over the scene ([#321](https://github.com/roarceus/roarceus.github.io/issues/321)) ([5b16a84](https://github.com/roarceus/roarceus.github.io/commit/5b16a84da0b56dd52f303db81bed960ecb7b8cad))
+* **ui:** make the harbor's header and controls compact ([#360](https://github.com/roarceus/roarceus.github.io/issues/360)) ([aeb0e65](https://github.com/roarceus/roarceus.github.io/commit/aeb0e65d728d5c64047dae3f3d87bbb59e41a7f5))
+
+
+### Bug Fixes
+
+* **a11y:** fix what the audit of the harbor found ([#377](https://github.com/roarceus/roarceus.github.io/issues/377)) ([de219da](https://github.com/roarceus/roarceus.github.io/commit/de219da48d27df6f10def73d8c63517361b30fdd))
+* **ci:** stop every webkit e2e flake and job timeout ([#323](https://github.com/roarceus/roarceus.github.io/issues/323)) ([72d6740](https://github.com/roarceus/roarceus.github.io/commit/72d674062e46be8b2b8ac93073190f605be58394))
+* **cluster:** fix what the browser audit of the harbor found ([#395](https://github.com/roarceus/roarceus.github.io/issues/395)) ([d96fe99](https://github.com/roarceus/roarceus.github.io/commit/d96fe9957c5735551b82810015575891379e0a0f))
+* **cluster:** keep Dock off Boost at the helm ([#358](https://github.com/roarceus/roarceus.github.io/issues/358)) ([747bb69](https://github.com/roarceus/roarceus.github.io/commit/747bb69fb0dcd532074d4256cfb5922b3e3dc5ba))
+* **cluster:** load faster, handle slow gpus, and let the ship stay put ([#384](https://github.com/roarceus/roarceus.github.io/issues/384)) ([ed0f083](https://github.com/roarceus/roarceus.github.io/commit/ed0f083eb7d1eb75ee17e22bea10845a4e5a5c6e))
+
 ## [0.8.2](https://github.com/roarceus/roarceus.github.io/compare/v0.8.1...v0.8.2) (2026-12-16)
 
 
