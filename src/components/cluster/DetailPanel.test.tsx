@@ -521,6 +521,37 @@ describe('DetailPanel', () => {
       expect(document.activeElement).toBe(heading);
     });
 
+    it('has no Show details after the contact form, which has a button of its own (#385)', async () => {
+      const heading = document.body.appendChild(document.createElement('h1'));
+      Object.assign(heading, { id: 'cluster-heading', tabIndex: -1 });
+      setup();
+      await run('kubectl describe pod asktrace');
+      await run('kubectl apply -f contact.yaml');
+      hideButton().focus();
+      fireEvent.click(hideButton());
+      expect(card()?.hidden).toBe(true);
+      expect(screen.queryByRole('button', { name: 'Show details' })).toBeNull();
+      expect(document.activeElement).toBe(heading);
+    });
+
+    it('moves no focus for a mouse or a finger, or the next key would draw a ring (#385)', async () => {
+      setup();
+      await run('kubectl describe pod asktrace');
+      // Safari gives a click's focus to the card, not to the button.
+      for (const clicked of [hideButton(), card()]) {
+        act(() => clicked?.focus());
+        fireEvent.click(hideButton(), { detail: 1 });
+        expect(card()?.hidden).toBe(true);
+        expect(document.activeElement).not.toBe(showButton());
+        act(() => {
+          showButton().focus();
+        });
+        fireEvent.click(showButton(), { detail: 1 });
+        expect(card()?.hidden).toBe(false);
+        expect(document.activeElement).not.toBe(hideButton());
+      }
+    });
+
     it('starts folded, hidden and not only out of sight, with a button that says so', async () => {
       setup();
       expect(card()?.hidden).toBe(true);

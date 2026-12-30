@@ -1,5 +1,5 @@
 import { test } from '../support/fixtures';
-import { arrivedBefore, LOAD_MS, LONG_MS, patient as expect } from '../support/scene';
+import { allHere, arrivedBefore, LOAD_MS, LONG_MS, patient as expect } from '../support/scene';
 
 import type { Page } from '@playwright/test';
 
@@ -20,8 +20,7 @@ async function load(page: Page, viewport: { width: number; height: number }) {
   test.skip(!webgl2, 'this browser has no WebGL2 here');
   const stage = page.getByRole('region', { name: 'Cluster map' });
   await expect(stage).toHaveAttribute('data-scene3d', 'ready', { timeout: LOAD_MS });
-  // They come after the bay, in a chunk of their own.
-  await expect.poll(() => page.evaluate(() => !!window.__scene3d?.bay?.()?.animals)).toBe(true);
+  await allHere(page);
 }
 
 /** Sends the whale up. It looks at a few spots a call, so it may take some. */
@@ -58,9 +57,11 @@ const snout = (page: Page) =>
 test.describe('the animals in the bay (#340) @dashboard', () => {
   test.describe.configure({ timeout: LONG_MS });
 
-  for (const [size, viewport] of [
-    ['desk', DESK],
-    ['phone', PHONE],
+  for (const [size, viewport, most] of [
+    ['desk', DESK, { calls: 140, triangles: 85_700 }],
+    ['phone', PHONE, { calls: 140, triangles: 85_700 }],
+    // More than twice as wide as it's high: ten more things are in view (#315).
+    ['phone held sideways', { width: 844, height: 390 }, { calls: 155, triangles: 87_000 }],
   ] as const)
     test(`the whale comes up within the scene's limits, and goes at once when motion pauses (${size})`, async ({
       page,
@@ -71,7 +72,6 @@ test.describe('the animals in the bay (#340) @dashboard', () => {
       await surfaced(page);
       expect(await snout(page)).toBeGreaterThan(2);
       // With a breeze on top (#371) it's the most the scene ever draws at home.
-      await expect.poll(() => page.evaluate(() => !!window.__scene3d?.bay?.()?.air)).toBe(true);
       const drawn = () => page.evaluate(() => window.__scene3d?.frames?.().drawn ?? 0);
       const from = await drawn();
       await page.evaluate(() => window.__scene3d?.bay?.()?.air?.blow());
@@ -79,9 +79,9 @@ test.describe('the animals in the bay (#340) @dashboard', () => {
       const { calls, triangles } = await page.evaluate(
         () => window.__scene3d?.frames?.() ?? { calls: 999, triangles: 0 },
       );
-      expect(calls).toBeLessThanOrEqual(140);
+      expect(calls).toBeLessThanOrEqual(most.calls);
       expect(triangles).toBeGreaterThan(0);
-      expect(triangles).toBeLessThanOrEqual(85_700);
+      expect(triangles).toBeLessThanOrEqual(most.triangles);
       await button(page, 'Pause motion').press('Enter');
       await expect.poll(() => snout(page)).toBe(-99);
     });

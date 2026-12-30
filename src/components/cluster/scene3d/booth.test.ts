@@ -16,7 +16,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SNAPSHOT as DATA } from '@/lib/commands/fixtures';
 import { boothPlace } from '@/lib/scene/booth-place';
 import { sceneLayout } from '@/lib/scene/layout';
-import { SNAPSHOT } from '@/lib/scene/test-harbor';
+import { finish, SNAPSHOT } from '@/lib/scene/test-harbor';
 import { $booth } from '@/lib/state/booth';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 
@@ -38,8 +38,8 @@ const palette = Object.fromEntries(Object.keys(TOKENS).map((key) => [key, '#8080
 
 const setup = (phone = false) => {
   const layout = sceneLayout(SNAPSHOT);
-  const objects = buildScene(layout, 'high', palette);
-  const booth = buildBooth({ layout, objects, paint, shadows: true, phone });
+  const objects = finish(buildScene(layout, 'high', palette));
+  const booth = finish(buildBooth({ layout, objects, paint, shadows: true, phone }));
   if (!booth) throw new Error('no booth');
   booth.show();
   objects.scene.updateMatrixWorld(true);
@@ -219,9 +219,9 @@ describe('the booth (#344)', () => {
 
   it('is in its place from the moment it is there, before a frame is drawn', () => {
     const layout = sceneLayout(SNAPSHOT);
-    const objects = buildScene(layout, 'high', palette);
+    const objects = finish(buildScene(layout, 'high', palette));
     objects.scene.updateMatrixWorld(true);
-    const booth = buildBooth({ layout, objects, paint, shadows: true, phone: false });
+    const booth = finish(buildBooth({ layout, objects, paint, shadows: true, phone: false }));
     if (!booth) throw new Error('no booth');
     booth.show();
     const camera = new PerspectiveCamera();
@@ -285,7 +285,7 @@ describe('the booth (#344)', () => {
       ...SNAPSHOT,
       nodes: SNAPSHOT.nodes.filter(({ name }) => name !== 'personal'),
     });
-    const objects = buildScene(layout, 'high', palette);
-    expect(buildBooth({ layout, objects, paint, shadows: false, phone: false })).toBeUndefined();
+    const objects = finish(buildScene(layout, 'high', palette));
+    expect(finish(buildBooth({ layout, objects, paint, shadows: false, phone: false }))).toBeUndefined();
   });
 });

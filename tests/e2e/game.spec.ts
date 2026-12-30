@@ -8,7 +8,7 @@ import {
   unfold,
 } from '../support/checks';
 import { expect, test } from '../support/fixtures';
-import { arrivedBefore, FRAMED, LOAD_MS, LONG_MS, spotOf, still } from '../support/scene';
+import { allHere, arrivedBefore, FRAMED, LOAD_MS, LONG_MS, spotOf, still } from '../support/scene';
 
 import type { Page } from '@playwright/test';
 
@@ -567,6 +567,8 @@ test.describe('chaos start in 3D @dashboard', () => {
         'ready',
       );
       await expectHydrated(page);
+      // Each draws frames as it comes, and this counts them.
+      await allHere(page);
       await seed(page);
       await type(page, 'kubectl chaos start');
 

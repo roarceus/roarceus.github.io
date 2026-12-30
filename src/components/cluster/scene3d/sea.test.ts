@@ -1,6 +1,8 @@
 import { Color, Raycaster, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
+import { finish } from '@/lib/scene/test-harbor';
+
 import { TOKENS, type Palette } from './palette';
 import { buildSea } from './sea';
 
@@ -10,7 +12,7 @@ const palette = Object.fromEntries(
   Object.keys(TOKENS).map((key, i) => [key, `#${(0x100000 + i * 0x010305).toString(16)}`]),
 ) as Palette;
 const light = vi.fn();
-const sea = (reach = 100) => buildSea(palette, reach, light, (resource) => resource);
+const sea = (reach = 100) => finish(buildSea(palette, reach, light, (resource) => resource));
 const parts = (reach?: number) => {
   const { group } = sea(reach);
   return { sky: group.children[0] as Mesh, water: group.children[1] as Mesh };

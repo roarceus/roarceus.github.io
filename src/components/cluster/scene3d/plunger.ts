@@ -21,6 +21,7 @@ import { $breakable } from '@/lib/state/controls';
 
 import { box, createKit, pole, readPaint } from './bay-kit';
 import { setLens, shiftView } from './camera';
+import { inParts } from './parts';
 import { speech } from './speech';
 
 import type { SceneObjects } from './build';
@@ -111,7 +112,7 @@ export function homeLens({ position, target }: View, box: Box, insets: Insets, a
   return lens;
 }
 
-export function buildPlunger({
+export function* buildPlunger({
   layout,
   objects,
   paint,
@@ -123,7 +124,7 @@ export function buildPlunger({
   clock,
   draw,
   random,
-}: PlungerDeps & { paint: PlungerPaint }): Plunger {
+}: PlungerDeps & { paint: PlungerPaint }): Generator<undefined, Plunger> {
   const kit = createKit({ paint, glow: objects.glow, onLand: objects.onLand });
   const wood = (name: keyof PlungerPaint, size: Vec3, at: Vec3): Part => ({
     geometry: box(...size),
@@ -219,7 +220,8 @@ export function buildPlunger({
       BUBBLE.size,
       (BUBBLE.least * 2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, size().height),
     );
-  const drift = createDrift(
+  yield;
+  const drift = yield* createDrift(
     layout,
     arrangement,
     () => {
@@ -371,7 +373,7 @@ export async function raisePlunger({
 }): Promise<Plunger> {
   // The bubble is painted once, so not in a font that's still on its way.
   await document.fonts.load('bold 56px Inter').catch(() => undefined);
-  const plunger = buildPlunger({ ...rest, objects, paint: readPaint(canvas, PLUNGER_COLORS) });
+  const plunger = await inParts(buildPlunger({ ...rest, objects, paint: readPaint(canvas, PLUNGER_COLORS) }));
   try {
     await renderer.compileAsync(plunger.part, rest.camera, objects.scene);
   } catch (error) {

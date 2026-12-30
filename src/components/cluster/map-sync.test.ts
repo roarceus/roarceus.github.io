@@ -114,7 +114,7 @@ describe('startMapSync', () => {
     stop();
   });
 
-  it("sends the ship to the selection's dock, and home when it has none (#313)", () => {
+  it("sends the ship to the selection's dock, home when it has none (#313), and nowhere with nothing selected (#386)", () => {
     const root = map();
     const dock = (key: string, at: string) =>
       root.querySelector<HTMLElement>(`[data-object="${key}"]`)?.setAttribute('data-berth', at);
@@ -138,7 +138,12 @@ describe('startMapSync', () => {
     expect([at(), trip()]).toEqual(['10px -35px', first]);
     $selection.set({ kind: 'node', name: 'mastercontrol' });
     expect(at()).toBe('-10px -35px');
-    expect(trip()).not.toBe(first);
+    const second = trip();
+    expect(second).not.toBe(first);
+    $selection.set(undefined);
+    expect([at(), trip()]).toEqual(['-10px -35px', second]);
+    $selection.set({ kind: 'contact', name: 'sohan' });
+    expect([at(), trip()]).toEqual(['-10px -35px', second]);
     $selection.set({ kind: 'component', name: 'etcd-control-plane' });
     expect(at()).toBe('');
     stop();

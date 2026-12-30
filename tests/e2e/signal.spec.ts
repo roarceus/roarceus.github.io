@@ -401,6 +401,9 @@ test.describe('the message in the bottle @dashboard', () => {
         .locator('[data-details]')
         .getByRole('button', { name: /^(Hide|Close)$/ })
         .click();
+      // The form has its own button in the header (#385).
+      await expect(form).toBeHidden();
+      await expect(page.getByRole('button', { name: 'Show details' })).toHaveCount(0);
       await helm(page).click();
       await expect(helm(page)).toHaveText('Take the helm');
       await row(page).focus();

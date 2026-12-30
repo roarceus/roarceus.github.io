@@ -7,6 +7,7 @@ import { declutter } from '@/lib/scene/declutter';
 import { freeArea, type Box, type Insets } from '@/lib/scene/insets';
 import { labelItems, labelSpots } from '@/lib/scene/labels';
 import { sceneLayout, type Arrangement, type Vec3 } from '@/lib/scene/layout';
+import { finish } from '@/lib/scene/test-harbor';
 
 import { buildScene } from './build';
 import { focusView, homeView, islandAngle, setLens, shiftView } from './camera';
@@ -87,7 +88,7 @@ describe('pick targets (#309)', () => {
     (_, box, insets, arrangement, phone) => {
       const side = SIDE;
       const layout = sceneLayout(SNAPSHOT);
-      const objects = buildScene(layout, 'low', palette);
+      const objects = finish(buildScene(layout, 'low', palette));
       objects.scene.updateMatrixWorld(true);
       const lighthouse = layout.controlPlane.position;
       const home = homeView(lighthouse, layout.nodes[0]?.position ?? lighthouse, box, insets, arrangement);
@@ -208,7 +209,7 @@ describe('control plane labels (#309, #343)', () => {
   /** The page's labels at home, or with the control plane selected. */
   function page(box: Box, insets: Insets, arrangement: Arrangement, selected: boolean) {
     const layout = sceneLayout(SNAPSHOT);
-    const objects = buildScene(layout, 'low', palette);
+    const objects = finish(buildScene(layout, 'low', palette));
     objects.scene.updateMatrixWorld(true);
     const lighthouse = layout.controlPlane.position;
     const home = homeView(lighthouse, layout.nodes[0]?.position ?? lighthouse, box, insets, arrangement);

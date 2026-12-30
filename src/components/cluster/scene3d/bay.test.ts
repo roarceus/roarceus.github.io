@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { readFileSync } from 'node:fs';
 
 import {
@@ -17,7 +18,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { bayOf, MOUTH } from '@/lib/scene/bay';
 import type { Vec3 } from '@/lib/scene/layout';
-import { LAYOUTS } from '@/lib/scene/test-harbor';
+import { finish, LAYOUTS } from '@/lib/scene/test-harbor';
 
 import { buildBay, raiseBay } from './bay';
 import { BAY_COLORS, type BayPaint } from './bay-kit';
@@ -34,17 +35,9 @@ vi.mock('./air', () => ({ raiseAir }));
 const paint = Object.fromEntries(BAY_COLORS.map((name) => [name, '#808080'])) as BayPaint;
 const palette = Object.fromEntries(Object.keys(TOKENS).map((key) => [key, '#808080'])) as Palette;
 
-/** All its parts at once. */
-const finish = <T>(parts: Generator<undefined, T>): T => {
-  for (;;) {
-    const part = parts.next();
-    if (part.done) return part.value;
-  }
-};
-
 const setup = (layout = LAYOUTS[0]?.[1], phone = false) => {
   if (!layout) throw new Error('missing');
-  const sea = buildSea(palette, 100, vi.fn(), (resource) => resource);
+  const sea = finish(buildSea(palette, 100, vi.fn(), (resource) => resource));
   const cluster = new Group();
   const onLand = vi.fn();
   const bay = bayOf(layout);

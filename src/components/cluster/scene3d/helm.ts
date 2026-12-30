@@ -92,8 +92,12 @@ export interface Helm {
   look: (at?: Spot) => void;
   /** Whether the pointer steers, so letting go of it picks nothing. */
   holding: () => boolean;
-  stop: () => void;
+  /** Lets go of everything, and gives back what moves the ship on until it has coasted to rest (#387). */
+  stop: () => Coast;
 }
+
+/** Like `step`, for a helm that was left. The camera goes along with `follow`. */
+export type Coast = (now: number, follow: boolean) => boolean;
 
 /** What the ship may not touch, and its way in there, for as long as the scene stays. */
 const waters = new WeakMap<SceneLayout, { bay: Bay | undefined; water: ReturnType<typeof createWaters> }>();
@@ -101,8 +105,14 @@ const waters = new WeakMap<SceneLayout, { bay: Bay | undefined; water: ReturnTyp
 /** How the ship sails by itself from where it was steered, for whoever puts it somewhere else (#341). */
 export const pilotOf = (layout: SceneLayout) => waters.get(layout)?.water.pilot;
 
-/** How the camera gave way to land when the helm was left, and how far it was: taken again there, it goes on from that. */
-const givenWay = new WeakMap<PerspectiveCamera, { far: number; share: number; up: number }>();
+/**
+ * How the camera gave way to land when the helm was left, how far it was, and what still moves the ship: taken again
+ * there, it goes on from that.
+ */
+const givenWay = new WeakMap<
+  PerspectiveCamera,
+  { far: number; share: number; up: number; hand: ReturnType<typeof createHelm> }
+>();
 
 export function startHelm(scene: HelmScene): Helm {
   const { canvas, camera, controls, layout, ship, reduced, locked, wake, bay } = scene;
@@ -110,7 +120,8 @@ export function startHelm(scene: HelmScene): Helm {
   const { water } = known && known.bay === bay ? known : { water: createWaters(layout, scene.risen, bay) };
   waters.set(layout, { bay, water });
   const atHand = () => createHelm(water, { at: ship.at(), heading: ship.heading() });
-  let hand = atHand();
+  const last = givenWay.get(camera);
+  let hand = known?.water === water && last?.hand.pose().at === ship.at() ? last.hand : atHand();
   const keys = new Set<string>();
   /** Held since the helm was locked: each counts again once it's pressed anew. */
   const stale = new Set<string>();
@@ -132,7 +143,6 @@ export function startHelm(scene: HelmScene): Helm {
   const point = new Vector2();
   const middle = new Vector3();
   /** How the camera gives way to land, from where it would be. */
-  const last = givenWay.get(camera);
   // Zoomed since, it's where the visitor wants it.
   const same = last && Math.abs(camera.position.distanceTo(controls.target) - last.far) < FOLLOW.near;
   let given = { share: same ? last.share : 1, up: same ? last.up : 0, moves: false };
@@ -409,11 +419,27 @@ export function startHelm(scene: HelmScene): Helm {
     stop: () => {
       release();
       const { share, up } = given;
-      givenWay.set(camera, { far: camera.position.distanceTo(controls.target), share, up });
+      givenWay.set(camera, { far: camera.position.distanceTo(controls.target), share, up, hand });
       searchlight.stop();
       canvas.classList.remove('cursor-none!');
       events.abort();
       Object.assign(controls, { mouseButtons, touches, enableDamping: !reduced() });
+      return (now, follow) => {
+        const from = ship.at();
+        // On its way to a dock, or somebody else moved it.
+        if (docking !== undefined || locked() || from !== hand.pose().at) return false;
+        const moves = hand.step(now - (frame ?? now), undefined, false);
+        frame = moves ? now : undefined;
+        if (!moves) return false;
+        ship.put(hand.pose(), water.pilot);
+        if (follow) {
+          const [x, , z] = ship.at();
+          middle.set(x - from[0], 0, z - from[2]);
+          camera.position.add(middle);
+          controls.target.add(middle);
+        }
+        return true;
+      };
     },
   };
 }

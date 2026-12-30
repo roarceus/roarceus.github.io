@@ -151,13 +151,14 @@ export interface Drift {
   solids: () => Circle[];
 }
 
-export function createDrift(
+/** In parts, since it looks at all the water of the harbor a few times. */
+export function* createDrift(
   layout: SceneLayout,
   arrangement: Arrangement,
   /** The home view as it is now: another window has another one. */
   eye: () => Eye,
   random: () => number = Math.random,
-): Drift {
+): Generator<undefined, Drift> {
   const upright = arrangement === 'upright';
   const [midX, , midZ] = layout.controlPlane.position;
   const first: Stretch = {
@@ -211,6 +212,7 @@ export function createDrift(
       v: dx * Math.sin(FACING) + dz * Math.cos(FACING),
     };
   });
+  yield;
   const open = spots.map(
     ({ x, z, u, v }) =>
       Math.hypot(x - midX, z - midZ) < MOST &&
@@ -218,7 +220,9 @@ export function createDrift(
       (upright || v < 23 || Math.abs(u) > 34) &&
       clearAt(x, z) > 0,
   );
+  yield;
   const chart = chartOf(open);
+  yield;
   const on = (v: number) => Math.min(SIZE - 1, Math.max(0, Math.round(v + HALF)));
   const cell = (x: number, z: number) => on(z) * SIZE + on(x);
   const spotOf = (i: number) => spots[i] ?? { x: 0, z: 0, u: 0, v: 0 };
@@ -241,6 +245,7 @@ export function createDrift(
 
   let at = { x: midX, z: midZ };
   learn();
+  yield;
   const start = any();
   at = { x: start.x, z: start.z };
   let goal = at;

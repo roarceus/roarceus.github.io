@@ -14,21 +14,84 @@ const STALL = 100;
 /** Two, not one: two stalls in a row among fast frames aren't a slow scene. */
 const STREAK = 2;
 
+/** More frames than a browser lets wait for the GPU: past this the driver doesn't answer. */
+const UNANSWERED = 30;
+
 /**
- * Whether a frame counts toward the frame rate: it follows motion, after the arrival, with motion on, and
- * the tab wasn't hidden since the frame before it.
+ * What each drawn frame took (#382), whoever was slow: the page, or the GPU, which draws apart from it. The
+ * browser's own frames can't say: at rest the scene draws at most every second one, a slow GPU lets a few wait,
+ * and the page gets quick, empty frames in between. So a fence goes in after each draw, and says when the GPU got there.
+ */
+export function frameCosts(
+  gl: Pick<
+    WebGL2RenderingContext,
+    | 'fenceSync'
+    | 'getSyncParameter'
+    | 'deleteSync'
+    | 'SYNC_GPU_COMMANDS_COMPLETE'
+    | 'SYNC_STATUS'
+    | 'SIGNALED'
+  >,
+) {
+  /** `wait` is the longest between two of the browser's frames before the next draw, `done` when the GPU was. */
+  const sent: { sync: WebGLSync; at: number; moved: boolean; wait: number; done?: number }[] = [];
+  /** The browser's last frame, when the GPU was done with the frame before, and the sum of all costs. */
+  let last = 0;
+  let free = 0;
+  let total = 0;
+  return {
+    /** After drawing the frame of `now`; `moved` when something still moves after it. */
+    drawn(now: number, moved: boolean) {
+      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      if (sync) sent.push({ sync, at: now, moved, wait: 0 });
+    },
+    /**
+     * Each of the browser's frames, before drawing. Calls `each` for every drawn frame that's over now, on a clock
+     * on which it took as long as since the call before, and with whether it was motion, seen all the way.
+     */
+    tick(now: number, hidden: boolean, each: (at: number, moved: boolean) => void) {
+      const latest = sent.at(-1);
+      if (latest) latest.wait = Math.max(latest.wait, now - last);
+      for (const frame of sent) {
+        if (frame.done !== undefined) continue;
+        if (gl.getSyncParameter(frame.sync, gl.SYNC_STATUS) !== gl.SIGNALED) break;
+        // At some point since the browser's last frame: from then, or a fast GPU on a slow screen looks slow.
+        frame.done = Math.max(frame.at, last);
+      }
+      // A frame that's half a second late counts as hidden, since a covered window gets none (`loop.ts`). A GPU
+      // that still works on the last one isn't covered, it's slow.
+      const drop = (hidden && latest?.done !== undefined) || sent.length > UNANSWERED;
+      for (
+        let next = sent[0];
+        next && (drop || (next !== latest && next.done !== undefined));
+        next = sent[0]
+      ) {
+        sent.shift();
+        gl.deleteSync(next.sync);
+        const start = Math.max(next.at, free);
+        free = next.done ?? last;
+        // Software graphics say they're done at once, and hold up the browser's next frames instead.
+        total += Math.max(next.wait, free - start);
+        each(total, next.moved && !drop);
+      }
+      last = now;
+    },
+  };
+}
+
+/**
+ * Whether a frame counts toward the frame rate: something moved in it, after the arrival, with motion on.
+ * `frameCosts` leaves out what a hidden tab held up.
  */
 export const countsFrame = ({
   moved,
   arrived,
   reduced,
-  hidden,
 }: {
   moved: boolean;
   arrived: boolean;
   reduced: boolean;
-  hidden: boolean;
-}) => moved && arrived && !reduced && !hidden;
+}) => moved && arrived && !reduced;
 
 export function watchFps(onLow: () => void, { below = 25, forMs = 3000 } = {}) {
   const gaps: number[] = [];

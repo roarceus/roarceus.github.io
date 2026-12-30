@@ -14,7 +14,7 @@ import { bayOf } from '@/lib/scene/bay';
 import { LASTS, WAITS } from '@/lib/scene/breeze';
 import { CLOUDS, HALF_WIDE } from '@/lib/scene/clouds';
 import type { Vec3 } from '@/lib/scene/layout';
-import { LAYOUTS } from '@/lib/scene/test-harbor';
+import { finish, LAYOUTS } from '@/lib/scene/test-harbor';
 
 import { AIR_COLORS, buildAir, type AirPaint } from './air';
 import { TOKENS, type Palette } from './palette';
@@ -31,7 +31,7 @@ const meshes = (parts: readonly Object3D[]) => parts.filter((part): part is Draw
 function setup() {
   const layout = LAYOUTS[0]?.[1];
   if (!layout) throw new Error('missing');
-  const sea = buildSea(palette, 100, vi.fn(), (resource) => resource);
+  const sea = finish(buildSea(palette, 100, vi.fn(), (resource) => resource));
   const cluster = new Group();
   const camera = new PerspectiveCamera(42, 1.6);
   camera.position.set(0, 25, 60);

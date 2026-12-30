@@ -100,6 +100,24 @@ export const inTheBay = (page: Page) =>
     .toBe(true);
 
 /**
+ * Waits until everything that loads after the harbor is there: the bay with its animals and its air, the landmarks, the
+ * booth, and the plunger. They come one by one, and each draws a few frames. While one fades in, `__scene3d.bay()` is
+ * undefined, so a test that reads the bay, or counts frames, starts after this (#383).
+ */
+export const allHere = (page: Page) =>
+  expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const scene = window.__scene3d;
+          const bay = scene?.bay?.();
+          return !!(bay?.animals && bay.air && scene?.landmarks?.() && scene.booth?.() && scene.plunger?.());
+        }),
+      { timeout: 60_000 },
+    )
+    .toBe(true);
+
+/**
  * From here on the page's time moves at most a tenth of a second at once. Motion is timed in seconds, so where one frame
  * takes longer than a whole glide (900 ms), the camera jumps from its first frame to its last, and a test that acts
  * halfway never gets a halfway (#339).

@@ -33,9 +33,17 @@
 - **Idle motion (#307):** the sea, the huts' lights, and the heartbeats never rest. `draw` returns `ambient` while only
   they move, which the loop caps at 30 a second (`beating`: 60, while a heartbeat flies), and `__scene3d.moving()`
   stays false. Heartbeats (`gull.ts`) run on `idleClock`:
-  anything on `clock` draws every tick. The fps and sharpness checks read browser ticks (`onTick`), never draws.
-  After a slow frame idle motion waits four times as long (`SLOW`), so the page stays quick in software rendering; those
-  quick ticks in between (`resting`) count for neither check.
+  anything on `clock` draws every tick. After a slow frame idle motion waits four times as long (`SLOW`), so the page stays
+  quick in software rendering.
+- **What a frame costs (#382):** `frameCosts` in `fps.ts` times each drawn frame for the fps and sharpness checks: the longest wait
+  for the browser until the next draw, or the time until the GPU was done with it (a WebGL fence), whichever is longer.
+  Neither is enough alone: a slow GPU leaves the browser quick, and software graphics answer the fence at once. Never go back
+  to counting ticks: the flat map then never came, not even at 2 frames a second.
+- **Loading in parts (#383):** what builds the harbor is a generator, and `inParts` (`parts.ts`) gives the page a turn about every 5 ms.
+  WebKit fits a whole frame into each turn, so there it's every 30: time both browsers after a change to it.
+  Anything new that takes longer than that gets a `yield`. What only shows up later (a gull, a packet) needs a hidden twin in the
+  scene from the start (`primer`), or its shaders are made in the middle of a frame: 60 ms for the first gull. On phones 3D waits for
+  the first paint, since a WebGL context asked for earlier blocks the page until then.
 - **Shadows (#307)** are drawn again only when asked: a new thing that moves a caster must set `shadowsDue` or count in
   `casting`, or its shadow stays behind. Idle motion must never move one.
 - **Colors (#307):** ACES tone mapping changes every lit color, so compare with the concept on screen, not by hex. The
@@ -78,6 +86,11 @@
   earlier port, and fails if the hull touches one. The heading depends on where the ship came from, so test that too.
   Either side may face the island: it's picked as the last turn starts, from how the ship lies then, or it spins.
   A hop to `kubectl` is `home`: it ends at the ship's place now. Rocking is idle motion; sailing redraws shadows.
+- **The ship stays (#386):** only a selection moves it. After any change call `steerOn`, never `steer`: with nothing selected, or the contact
+  form, the ship stays, or ends its trip. `adrift` is only for a ship left by hand, whose camera stays too. The lighthouse's dock is the berth.
+  Only a new scene and a lost connection send the ship home by themselves. `map-sync.ts` has the same rule.
+- **Leaving the helm (#387):** `stop()` gives back what lets the ship coast to rest. `coast` in Scene3D runs it until `steer` or the helm takes the
+  ship, and the camera goes along only while it isn't home. Never drop the speed in `leaveHelm`: both stopped dead.
 - **Helm (#329):** `lib/scene/helm.ts` has the water, the steering, and the way to a dock from any spot; `scene3d/helm.ts`
   has the keys, the held pointer, and the camera. Both load only when someone takes the helm: import nothing but types
   from them in the scene. The ship is put somewhere only through the sailor's `put`, which also gives it the pilot
@@ -96,7 +109,7 @@
   `buoys.ts`), the water, and the camera read it, so nothing is drawn where the ship could sail through it. A new solid thing goes in its `solids`.
   It's a lazy chunk that `loadBay` in Scene3D asks for once, after the first frame; the helm waits for it, and gets only the
   harbor if it failed. Its shaders are made first (`compileAsync`), and it's built in parts with frames in between. Anything that goes around the bay is cut into
-  pieces, since three.js draws all of a mesh that's partly in view (at most 85,700 triangles and 140 calls at home, with the whale up). It fades in by leaving pixels out (`fades` in `bay-kit.ts`), so take
+  pieces, since three.js draws all of a mesh that's partly in view (at most 85,700 triangles and 140 calls at home, with the whale up; 87,000 and 155 on a phone held sideways, which sees more). It fades in by leaving pixels out (`fades` in `bay-kit.ts`), so take
   materials from the kit. `drift` in `sea.ts` moves the water with the view by whole cells; the sky and the sun follow smoothly, or the sun jumps. After a change to the shape run
   `HELM_SEEDS=30` on `lib/scene/helm.test.ts`. A trip home is planned in parts (`PART`): the search is a generator, and the ship waits.
 - **Animals (#340):** the rules are in `lib/scene/` (`animals.ts` steps `whale`, `seals`, `dolphins`, and `fishing`), and a lazy chunk
@@ -152,6 +165,8 @@
   at rest. Smoke is one `InstancedMesh` and idle motion, so it runs after `link.step` and casts no shadow.
 - `__scene3d.state()` has `smoking` (failing pods) and `lifting` (`out:asktrace`). The scene's floating pod labels read
   the game's phase too (#244).
+- **The doors wait (#388):** the scene sends `Started` itself, once the bay, the landmarks, and the booth stand, or `WHOLE_MS` after its first frame.
+  What loads after the harbor goes through `appear`: whole at once behind the closed doors, else faded in. A fade seen through the doors is all dots.
 - **Arrival (#312):** the head script (`hold.ts`) alone starts and ends it, before any island: ask with
   `endArrival()`, never by taking `data-arrival` off. `lib/state/arrival.ts` prints the events and opens the locks in
   line, each timed from when the last one really opened. `lib/scene/cell.ts` has one list of faces for the page's drawing

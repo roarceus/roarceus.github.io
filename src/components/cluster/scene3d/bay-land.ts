@@ -52,7 +52,7 @@ export function* buildLand(kit: Kit, bay: Bay, phone: boolean) {
   const random = seeded(11);
 
   /** A strip of land along the whole shore, open at the way out. */
-  const strip = (
+  const strip = function* (
     name: string,
     back: number,
     slope: typeof SLOPE,
@@ -60,7 +60,7 @@ export function* buildLand(kit: Kit, bay: Bay, phone: boolean) {
     wild: number,
     color: (row: number, height: number, angle: number) => string,
     material: Material,
-  ) => {
+  ): Generator<undefined, void> {
     const corner = (i: number, row: number): Vec3 => {
       const angle = (i / PIECES) * 2 * Math.PI;
       const { out, rise, share } = slope[row] ?? { out: 0, rise: 0, share: 0 };
@@ -101,10 +101,11 @@ export function* buildLand(kit: Kit, bay: Bay, phone: boolean) {
       const land = new Mesh(geometry, material);
       land.name = name;
       group.add(land);
+      yield;
     }
   };
   const vary = (angle: number, row: number) => (Math.sin(angle * 190 + row * 5) + 1) / 2;
-  strip(
+  yield* strip(
     'land',
     0,
     SLOPE,
@@ -118,7 +119,6 @@ export function* buildLand(kit: Kit, bay: Bay, phone: boolean) {
     },
     solid({ vertexColors: true, roughness: 0.95, side: DoubleSide }),
   );
-  yield;
   // Behind it two ranges in the dusk, one lighter than the other. No haze on them: their colors have it.
   const far = fades(new MeshBasicMaterial({ vertexColors: true, fog: false, side: DoubleSide }));
   for (const { back, least, more, low, wave, seed, paint: ends } of RANGES) {
@@ -130,7 +130,7 @@ export function* buildLand(kit: Kit, bay: Bay, phone: boolean) {
         (least + more * hills(angle * wave, seed)) * (1 - low * bay.front(angle)) * bay.land(angle) * ends
       );
     };
-    strip(
+    yield* strip(
       'hills',
       back,
       HILL,
@@ -139,7 +139,6 @@ export function* buildLand(kit: Kit, bay: Bay, phone: boolean) {
       (_, height) => blend(from, to, Math.min(1, Math.max(0, height / 34))),
       far,
     );
-    yield;
   }
 
   const woods: Matrix4[][] = Array.from({ length: TREES.woods }, () => []);

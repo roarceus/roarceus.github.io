@@ -16,6 +16,7 @@ import { cloudAt, CLOUDS, SKY_AT } from '@/lib/scene/clouds';
 import type { Vec3 } from '@/lib/scene/layout';
 
 import { readPaint } from './bay-kit';
+import { compileInParts } from './parts';
 
 import type { SceneObjects } from './build';
 import type { Object3D, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
@@ -364,6 +365,6 @@ export async function raiseAir({
     paint: readPaint(canvas, AIR_COLORS),
     turning: () => document.documentElement.dataset.turn !== undefined,
   });
-  await Promise.all(air.parts.map((part) => renderer.compileAsync(part, camera, scene)));
+  await compileInParts(renderer, air.parts, camera, scene);
   return air;
 }

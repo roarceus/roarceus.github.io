@@ -200,7 +200,7 @@ Mobile is a first-class target, not an afterthought. Build mobile-first and scal
     in its own place, never over the scene, with the command as a tooltip and the one on show marked. The prompt opens
     its output (124px) above itself, with `Next` on its last line: up to three buttons that go on from the last result (section 7). While a
     pod fails, `Self-heal` and `Break something` stand beside the helm. One thing is open at a time. The color key shows
-    only while something is selected, filtered, or failing, and `Show details` only when there's something to go back to.
+    only while something is selected, filtered, or failing, and `Show details` only when there's something to go back to (not the contact form).
     The details and the output start folded. What a row of a list opened has a way back on top (`‹ Skills`), to the page
     of the list it was on; what a command, a shared link, or the map opened has none (#380).
     A run with a view opens the details; a typed run, a game command, or one that only prints text opens the
@@ -419,7 +419,7 @@ view in the panel, and a real command.
 - **The bay (#339):** the harbor lies in a wide bay with a shore all around: beaches, cliffs, pines, a village, and hills, with
   the setting sun in its one opening, which the ship can sail out of. Lit buoys line the ways out and move aside for the ship. A shipwreck, a sea cave, a
   camp, and a bottle are there to find; they're scenery, and hold nothing that isn't elsewhere, except the bottle's few words. The ship never goes
-  through land, nor does the camera at its helm, and selecting anything sails the ship home from anywhere. The bay loads after the harbor shows and
+  through land, nor does the camera at its helm, and selecting anything sails the ship there from anywhere. With nothing selected (Esc, say) it stays where it is, and a trip it's on goes on (#386). Leaving the helm lets it coast to rest, as letting go of a key does (#387). The bay loads after the harbor shows and
   fades in; without it (offline, say) the ship stays in the harbor. With reduced or paused motion it's all there, and still. Not on the flat map.
 - **The animals (#340):** a humpback whale comes up at random in view, blows twice, and dives with its tail up, only where all
   of it has open water. Seals lie on rocks and on two beaches: near the ship they slide in head first, look at it from the
@@ -591,10 +591,11 @@ away.
 
 - **Events for `pod/visitor`**, each printed when it really happened. Four of them open one of the four door locks,
   always one after another: `Scheduled` (the page is here), `Pulled` (the 3D code is, with the measured time), `Created`
-  (the harbor is built), and `Started` (its first frame is drawn). `Pulling` opens none; after 6 seconds it says
+  (the harbor is built), and `Started` (its first frame is drawn, and the bay and what stands on the islands are there, which it waits for
+  for up to a second, #388). `Pulling` opens none; after 6 seconds it says
   `still pulling image "harbor"`. Desk lists them all; phones show the latest one.
 - **Then** the doors open (0.6 s) and the camera flies out over the harbor to the home view (2.2 s). Nothing else is
-  added to the loading time. On desk the terminal gets `$ kubectl cluster-info`,
+  added to the loading time. What loads behind the closed doors is there whole; what comes later fades in. On desk the terminal gets `$ kubectl cluster-info`,
   `Kubernetes control plane is running`, and `Try Explore below, or double-click a pod to step inside it`.
 - **It ends at any point** with `Skip`, Esc, any command, or coming back to the tab. `Skip` from the keyboard moves focus
   to my name.

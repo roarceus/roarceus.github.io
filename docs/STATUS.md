@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-28_
+_Last updated: 2026-12-29_
 
 ## Current stage
 
@@ -14,7 +14,8 @@ approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on prod
 ## Next steps
 
 1. Tasks 1 to 12f are merged; the last was 12f, the plunger that breaks something (PR #374). In progress: Task 13, the audits
-   (#315). Step 1, [accessibility](audits/accessibility.md), is merged (PR #377); next is step 2, performance, then step 3, browsers. Then Task 14, docs and the 0.9.0 release (#316).
+   (#315). Step 1, [accessibility](audits/accessibility.md), is merged (PR #377), and so are the way back to lists and my skill list (PR #379).
+   Step 2, [performance](audits/performance.md), is in review on `perf/stage-8-performance-audit`. Next is step 3, browsers, and Task 14, docs and the 0.9.0 release (#316).
    After 1.0.0: night and a clear sunny day (#370). To discuss later: a longer tour, and extras.
 2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
    triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
@@ -67,13 +68,13 @@ only what applies everywhere goes below.
 
 ## Known issues
 
-- `/` scores under 90 in some Lighthouse runs on a computer with a GPU: Chrome's own pipeline compile holds up
-  the 3D scene's start (`audits/performance.md`, #265, accepted).
-- Tight budgets, so anything more needs a decision first (CI can measure about 14 bytes more than here): 3D scene 193,942 of 194,100, plunger 5,581 of 6,000,
-  room 2,448 of 2,462, sound 6,983 of 7,500, clouds and breeze 3,642 of 3,850, bay 9,766 of 9,877, helm 11,838 of 12,000, startup 113,482 of 113,600, island 43,165 of 43,300, suggestions 6,149 of 6,490, animals 11,372
-  of 11,965, booth card 5,943 of 5,959; at home up to about 84,300 triangles of 85,700 and 139 calls of 140 with the whale up and a breeze, 140 with a pod failing (a phone held sideways goes over: 151 and 86,188, and 149 and 85,742 before the plunger); from above, 97,635 of 98,000 and 165 of 175.
+- `/` with a GPU has a Lighthouse median of 84.5 on this laptop: making the WebGL context and the first paint hold it up, both
+  Chrome's own, and about 20 short tasks of ours. Accepted on 2026-12-29 (`audits/performance.md`, #265, #383). CI has no GPU and measures the flat map.
+- Tight budgets, so anything more needs a decision first (CI can measure about 14 bytes more than here): 3D scene 194,739 of 195,000, plunger 5,615 of 6,000,
+  room 2,448 of 2,462, sound 6,983 of 7,500, clouds and breeze 3,642 of 3,850, bay 9,722 of 9,877, helm 11,838 of 12,000, startup 113,537 of 113,600, island 43,218 of 43,300, suggestions 6,149 of 6,490, animals 11,372
+  of 11,965, booth card 5,943 of 5,959; at home up to about 84,300 triangles of 85,700 and 139 calls of 140 with the whale up and a breeze, 140 with a pod failing (a phone held sideways has its own limit, 155 and 87,000: it draws 151 and 86,346); from above, 97,635 of 98,000 and 165 of 175.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
-  (#233). The low-fps fallback (2D map within 5 s of 1 fps motion, #235) is unit tested only, on no slow GPU.
+  (#233). The low-fps fallback was tried on a slowed GPU at 143 Hz (#382); at 60 Hz it's only simulated.
 - Not tested: the harbor's sound in Safari on a computer (I heard it on my phone and computer), Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`),
   the 2D map on a phone without WebGL2, Task 12 on a real phone, the suggestions (PR #364) on a real phone or tablet and in a
   screen reader, and the share cards in LinkedIn and Slack (check after 0.9.0).

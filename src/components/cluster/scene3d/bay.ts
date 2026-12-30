@@ -8,6 +8,7 @@ import { BAY_COLORS, createKit, readPaint, type BayPaint } from './bay-kit';
 import { buildLand } from './bay-land';
 import { buildSky } from './bay-sky';
 import { buildBuoys } from './buoys';
+import { compileInParts, inParts } from './parts';
 
 import type { Air } from './air';
 import type { AnimalScene } from './animals';
@@ -162,15 +163,8 @@ export async function raiseBay(deps: RaiseDeps): Promise<BayScene> {
   const { sea, cluster, glow, onLand, scene } = objects;
   const paint = readPaint(canvas, BAY_COLORS);
   const bay = bayOf(layout);
-  const parts = buildBay({ bay, sea, cluster, paint, glow, onLand, phone, camera });
-  let part = parts.next();
-  while (!part.done) {
-    // A frame may come in between.
-    await new Promise((resolve) => setTimeout(resolve));
-    part = parts.next();
-  }
-  const built = part.value;
-  await Promise.all(built.parts.map((part) => renderer.compileAsync(part, camera, scene)));
+  const built = await inParts(buildBay({ bay, sea, cluster, paint, glow, onLand, phone, camera }));
+  await compileInParts(renderer, built.parts, camera, scene);
   let live = true;
   // Without them (offline, or after a deploy) the bay is as still as before, under an empty sky.
   const arrive = <T extends { dispose: () => void }>(come: Promise<T>, settle: (part: T) => void) =>

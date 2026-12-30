@@ -17,6 +17,7 @@ import type { Page, Request } from '@playwright/test';
  * (`landed`) or run with reduced motion, which has no arrival.
  */
 const SCENE_CHUNK = /\/Scene3D\.[^/]*\.js$/;
+const LANDMARKS_CHUNK = /\/landmarks\.[^/]*\.js$/;
 const FLIGHT_CHUNK = /\/flight\.[^/]*\.js$/;
 const DATA = '**/cluster.*.json';
 const DESK = { width: 1280, height: 800 };
@@ -181,6 +182,56 @@ test.describe('the arrival @dashboard', () => {
     if (!pod) throw new Error('aws-iaas is not in the scene');
     await page.mouse.click(pod.x, pod.y);
     await expect.poll(() => page.evaluate(() => window.__scene3d?.state?.().selected)).toBe('pod:aws-iaas');
+  });
+
+  for (const viewport of [DESK, PHONE]) {
+    test(`opens the doors on a harbor that is whole, at ${String(viewport.width)} (#388)`, async ({
+      page,
+    }) => {
+      await needsWebgl(page);
+      await page.addInitScript(() => {
+        // A busy runner takes over the second that the doors wait at most.
+        const real = window.setTimeout.bind(window);
+        window.setTimeout = ((run: () => void, ms?: number) =>
+          real(run, ms === 1000 ? 60_000 : ms)) as typeof window.setTimeout;
+        new MutationObserver(() => {
+          if (document.documentElement.dataset.arrival !== 'opening' || 'whole' in window) return;
+          const scene = window.__scene3d;
+          // None of them says so before all of it shows.
+          const whole = [scene?.bay?.() !== undefined, scene?.landmarks?.(), scene?.booth?.() !== undefined];
+          Object.assign(window, { whole });
+        }).observe(document, { attributes: true, subtree: true, attributeFilter: ['data-arrival'] });
+      });
+      await visit(page, { viewport });
+      await landed(page);
+      expect(await page.evaluate(() => (window as Window & { whole?: unknown }).whole)).toEqual([
+        true,
+        true,
+        true,
+      ]);
+    });
+  }
+
+  test('opens the doors anyway when a part of the harbor is late, which comes in then (#388)', async ({
+    page,
+  }) => {
+    await needsWebgl(page);
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(LANDMARKS_CHUNK, async (route) => {
+      await released;
+      await route.continue().catch(() => undefined);
+    });
+    await visit(page);
+    await landed(page);
+    await expect(closing(page)).toBeAttached();
+    expect(await page.evaluate(() => window.__scene3d?.landmarks?.())).toBe(false);
+    release();
+    await expect
+      .poll(() => page.evaluate(() => window.__scene3d?.landmarks?.()), { timeout: 30_000 })
+      .toBe(true);
   });
 
   for (const viewport of [DESK, PHONE]) {

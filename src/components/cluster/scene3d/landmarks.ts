@@ -18,6 +18,7 @@ import { createKit, readPaint } from './bay-kit';
 import { grounds } from './grounds';
 import { buildGroups, type Groups } from './groups';
 import { LANDMARK_COLORS, type Paint, type Painted } from './landmark-kit';
+import { compileInParts, inParts } from './parts';
 
 import type { SceneObjects } from './build';
 import type { Object3D, WebGLRenderer } from 'three';
@@ -387,13 +388,14 @@ export interface Landmarks {
 
 type Harbor = Pick<SceneObjects, 'nodes' | 'components' | 'cluster' | 'glow' | 'onLand'>;
 
-export function buildLandmarks(
+/** In parts, an island each: see `inParts`. */
+export function* buildLandmarks(
   layout: SceneLayout,
   nodes: readonly Pick<ClusterNode, 'name' | 'role' | 'landmark'>[],
   objects: Harbor,
   paint: LandmarkPaint,
   shadows: boolean,
-): Landmarks {
+): Generator<undefined, Landmarks> {
   const kit = createKit({ paint, glow: objects.glow, onLand: objects.onLand });
   const solid = kit.solid({ vertexColors: true, roughness: 0.75 });
   const lit = kit.fades(new MeshBasicMaterial({ vertexColors: true }));
@@ -441,6 +443,7 @@ export function buildLandmarks(
     group.position.y = DECK * (1 - high);
     group.rotation.y = front;
     places.push([objects.nodes.get(name), group]);
+    yield;
   }
 
   const room = new Group();
@@ -451,6 +454,7 @@ export function buildLandmarks(
     railing.userData.decor = true;
   }
   places.push([objects.components.get('kube-apiserver-control-plane'), room]);
+  yield;
 
   const groups = buildGroups(
     layout,
@@ -501,9 +505,11 @@ export async function raiseLandmarks({
   canvas: Element;
   shadows: boolean;
 }): Promise<Landmarks> {
-  const built = buildLandmarks(layout, nodes, objects, readPaint(canvas, LANDMARK_COLORS), shadows);
+  const built = await inParts(
+    buildLandmarks(layout, nodes, objects, readPaint(canvas, LANDMARK_COLORS), shadows),
+  );
   try {
-    await Promise.all(built.parts.map((part) => renderer.compileAsync(part, camera, objects.scene)));
+    await compileInParts(renderer, built.parts, camera, objects.scene);
   } catch (error) {
     built.dispose();
     throw error;

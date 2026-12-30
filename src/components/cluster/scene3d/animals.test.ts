@@ -80,7 +80,7 @@ describe('the animals as drawn (#340)', () => {
 
   it('lie on their rocks, not in them or over them', () => {
     const { animals } = setup();
-    const sea = buildSea(palette, 100, vi.fn(), (resource) => resource);
+    const sea = finish(buildSea(palette, 100, vi.fn(), (resource) => resource));
     const cluster = new Group();
     const land = finish(
       buildBay({

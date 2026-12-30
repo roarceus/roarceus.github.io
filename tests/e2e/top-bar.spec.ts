@@ -310,7 +310,14 @@ test('Esc from the details draws no ring around my name, and Tab goes on from it
   await expect(name).not.toBeFocused();
   const next = page.locator(':focus');
   await expect(next).toHaveCount(1);
-  expect(await next.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none');
+  // The harbor's list, or the prompt while the harbor is still on its way (#383): that one's ring is on its box.
+  const ring = await next.evaluate((el) => {
+    const { outlineStyle, outlineWidth } = getComputedStyle(
+      el.closest('input') ? (el.closest('.plate') ?? el) : el,
+    );
+    return `${outlineStyle} ${outlineWidth}`;
+  });
+  expect(ring).toBe('solid 2px');
 });
 
 test('thickens the link underline on hover and keyboard focus', async ({ page }) => {

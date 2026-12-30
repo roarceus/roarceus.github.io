@@ -13,6 +13,9 @@
 - **Never press one of the harbor's buttons by name alone (#359):** most aren't on the page until something calls for them.
   `await chip(page, 'Break something')` shows the button first, wherever it is at this size, and `explore(page)` opens the sections.
   In the terminal, `Next` depends on the last result (#361), so `chip` runs `help` first when the button isn't in it.
+- What loads after the harbor (bay, landmarks, booth, plunger) comes one by one, and `__scene3d.bay()` is undefined while one fades in: a
+  test that reads the bay, or counts frames, calls `allHere(page)` first. The harbor also adds its buttons to the row at the bottom, which
+  moves `Explore`: hover only once `Take the helm` shows (#383).
 - `[data-fold]` is on the details card too: the terminal's box is `[data-group][data-fold]`.
 - The desk's cards start folded (#304): `unfold(page, 'details', 'terminal')`, which opens the about view. A typed command opens the terminal
   and any view's details; a chip or a click opens the details only. `getByRole` skips what's folded, so read a
@@ -120,6 +123,8 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
   have landed by the second one. On phones the berth and mastercontrol's dock are only 4 apart: sail further.
 - The booth's card takes the focus as it opens: wait for that (`visit` does) before typing, or `fill`'s text goes to the card
   and Enter runs an empty line (#354).
+- The low frame rate check judges nothing while frames come over 500 ms late (`loop.ts` takes that for a covered window), as on CI while the
+  last parts of the harbor get their first frames: give the fallback `patient`, never 5 s. Blocking frames doesn't show it, holding them back does.
 - What lasts seconds (the countdown, the error, #341) is over before a slow page has answered a few questions: write it down
   in the page (`watch` in `signal.spec.ts`), and hold the scene's time while axe looks (`stopped`).
   `__scene3d.signal().put(5)` puts the ship 5 past the buoys, and `.next('ride')` picks the ending.
@@ -162,5 +167,6 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
 - CI's WebKit draws 3D in software: don't step fake time far at once (each fake frame is a real draw), and click
   "nothing" at a spot clear of every object right then (`emptySpot`), since the scene moves under a fixed spot.
 - Locally, `Page crashed` in WebKit's 3D tests means Windows ran out of virtual memory (event 2004 in its System log): one
-  WebKit GPU process takes up to 3.6 GB over a run. Use two workers for WebKit, not three (#311).
+  WebKit GPU process takes up to 4.9 GB over a run. Use two workers for WebKit, not three (#311), and one while another program holds
+  many GB: claude-mem's `bun.exe` had 8, and five tests crashed or timed out that passed alone (#383).
 - Locally, WebKit's process rarely dies in no-JS tests (#176), and with 12 workers before a page opens (2 of 300, #292).
