@@ -237,15 +237,23 @@ test.describe('3D scene loader @dashboard', () => {
   });
 
   test('draws sharp again once the harbor is there, after loading made it slow', async ({ page }) => {
-    // Every frame takes 80 ms until the test says otherwise, as on a busy computer.
+    // Every frame takes 80 ms at least, as on a busy computer. The page notes each width itself: on CI the scene is sharp
+    // again, and drops again, between two questions of the test (#390).
     await page.addInitScript(() => {
       const frame = window.requestAnimationFrame.bind(window);
       window.requestAnimationFrame = (draw) =>
         frame((now) => {
-          const until = performance.now() + ('quick' in window ? 0 : 80);
+          const until = performance.now() + 80;
           while (performance.now() < until);
           draw(now);
         });
+      const widths: number[] = [];
+      Object.assign(window, { widths });
+      new MutationObserver(([change]) => {
+        const canvas = change?.target;
+        if (canvas instanceof HTMLCanvasElement && canvas.matches('[data-renderer] canvas'))
+          widths.push(canvas.width);
+      }).observe(document, { subtree: true, attributes: true, attributeFilter: ['width'] });
     });
     let send: () => void = () => undefined;
     const sent = new Promise<void>((resolve) => {
@@ -257,19 +265,18 @@ test.describe('3D scene loader @dashboard', () => {
     });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await arrivedBefore(page);
-    const stage = await drawn(page);
-    const canvas = stage.locator('canvas');
-    const width = () => canvas.evaluate((el: HTMLCanvasElement) => el.width);
-    await patient.poll(width).toBeLessThan(1280);
-    // Where there's no GPU it's slow for real and drops again, so any time at full counts.
-    await canvas.evaluate((el: HTMLCanvasElement) => {
-      Object.assign(window, { quick: true });
-      new MutationObserver(() => {
-        if (el.width === 1280) document.body.dataset.sharp = 'again';
-      }).observe(el, { attributes: true, attributeFilter: ['width'] });
-    });
+    await drawn(page);
+    /** The widths since it first drew fewer pixels. */
+    const since = () =>
+      page.evaluate(() => {
+        const { widths } = window as unknown as { widths: number[] };
+        const full = widths.indexOf(1280);
+        const drop = widths.findIndex((width, n) => n > full && width < 1280);
+        return full < 0 || drop < 0 ? [] : widths.slice(drop);
+      });
+    await patient.poll(since).not.toEqual([]);
     send();
-    await patient(page.locator('body')).toHaveAttribute('data-sharp', 'again');
+    await patient.poll(since).toContain(1280);
   });
 
   test('judges the frame rate anyway when the last part never comes', async ({ page }) => {

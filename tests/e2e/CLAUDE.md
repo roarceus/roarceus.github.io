@@ -125,6 +125,8 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
   and Enter runs an empty line (#354).
 - The low frame rate check judges nothing while frames come over 500 ms late (`loop.ts` takes that for a covered window), as on CI while the
   last parts of the harbor get their first frames: give the fallback `patient`, never 5 s. Blocking frames doesn't show it, holding them back does.
+- The canvas goes back to full sharpness once, when the plunger comes or 10 s after the first frame (#390). On CI one question to the page took 3 s, so a
+  test that began to watch after the drop missed it. To run a 3D test as slowly as CI here, use `--use-angle=swiftshader`.
 - What lasts seconds (the countdown, the error, #341) is over before a slow page has answered a few questions: write it down
   in the page (`watch` in `signal.spec.ts`), and hold the scene's time while axe looks (`stopped`).
   `__scene3d.signal().put(5)` puts the ship 5 past the buoys, and `.next('ride')` picks the ending.
