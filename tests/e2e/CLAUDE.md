@@ -54,7 +54,7 @@
   `drawn` waits for its end, others call `landed(page)` (`tests/support/scene.ts`). `arrival.spec.ts` keeps the 3D
   chunk waiting (`holdScene`) to look inside the container, and leaves the clock alone. The config reduces motion for every test
   (`contextOptions`), so a test that needs motion calls `emulateMedia({ reducedMotion: 'no-preference' })`.
-- The low-fps check is off in the `fixtures` build unless an init script sets `window.__fpsWatch`
+- The low-fps check starts once the plunger is there (#389), and is off in the `fixtures` build unless an init script sets `window.__fpsWatch`
   (`{ below, forMs }`); `{ below: 1000, forMs: 200 }` makes any motion after the arrival fall back.
 - Screenshots: 1280x800 and 1024x700, scripts under `test-results/` (an e2e run wipes it); `addStyleTag`
   needs `bypassCSP: true`; software WebGL needs `--use-angle=swiftshader`.
@@ -66,8 +66,8 @@
 - Playwright's Firefox failed here with `spawn UNKNOWN` only because the Claude app installed it: the app keeps its own
   copy of `%LOCALAPPDATA%`, which Windows' loader can't see. Copy `ms-playwright/firefox-*/firefox` to
   `node_modules/.cache/` and pass its `firefox.exe` as `executablePath`: it runs, with the GPU and WebGL2 (#266).
-- With WebGL2 (a local run with the GPU), Firefox fails three dashboard tests CI skips, none a site bug: see
-  `docs/audits/cross-browser.md`. WebKit logs a CSP error for each Playwright screenshot.
+- With WebGL2 (a local run with the GPU), Firefox fails some dashboard tests CI skips, none a site bug: see
+  `docs/audits/cross-browser.md` (axe crashes it on the bottle's note, #315). WebKit logs a CSP error for each Playwright screenshot.
 - Firefox's `getBoundingClientRect` counts an SVG shape's stroke, so a map name's box includes its outline (#306):
   to see what touches, measure `getBBox()` through `getScreenCTM()`.
 - WebKit settles `document.fonts.ready` only once the page has loaded: a test that holds a file back polls

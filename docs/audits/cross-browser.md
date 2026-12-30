@@ -1,5 +1,79 @@
 # Cross-browser audit
 
+Two audits, the newest first. The bar in both: every break of a flow or layout is fixed with a test, and cosmetic
+differences are only listed.
+
+- [Stage 8](#stage-8-the-harbor), 2026-12-29: the finished harbor.
+- [Stage 7](#stage-7-the-site-before-the-harbor), 2026-12-15: the site before it, with the checklist for my iPhone then.
+
+## Stage 8: the harbor
+
+Stage 8, Task 13 step 3 ([#315](https://github.com/roarceus/roarceus.github.io/issues/315)), 2026-12-29, on `main` after
+PR #384 plus the fixes below.
+
+**Result:** every flow works in Chrome, Edge, Firefox, and WebKit at seven sizes. Six things were broken, and all are fixed.
+Three of them only show with a real GPU or in Firefox's 3D, which CI doesn't have.
+
+### What was checked in Stage 8
+
+| Browser                              | How it ran                                                                            |
+| ------------------------------------ | ------------------------------------------------------------------------------------- |
+| Chrome 159 and Edge 159              | The installed browsers on Windows, 3D on the NVIDIA GPU                               |
+| Firefox 159                          | Playwright's build on Windows, 3D on the NVIDIA GPU (the regular one isn't installed) |
+| WebKit (Safari's engine, not Safari) | Playwright's build on Windows, 3D on                                                  |
+
+1. **A scripted pass** with real clicks and keys, motion on, at 320x568, 375x812, 844x390, 768x1024, 1280x800, 1920x1080, and
+   2560x1440, 25 steps each. 693 of the 700 steps passed. The other 7 are `Sound` in WebKit: Playwright's build on Windows has no Web Audio.
+   Contact messages were mocked. The small sizes had touch, but no browser posed as a phone (CI's e2e does that).
+2. **The 3D e2e tests in Firefox with the GPU**, which CI's Firefox skips: 303 at 1280x800. 291 passed, 4 were skipped, and 8 failed: two were
+   a break (#393), and the rest are below. CI runs all the others in every engine on each PR.
+3. **Pictures of the same moments** side by side in Chrome, Firefox, and WebKit, at 375x812, 844x390, and 1280x800.
+
+The steps: the arrival and its card, the turn of the light, home, a click on a container, stepping inside and out, the booth, the bottle, the
+plunger, `Self-heal`, the helm, the lost connection and the way back, sound, four sections, the terminal with Tab, contact (empty and sent), turning
+the window, the flat map, the plain view, a project, updates, privacy, the 404 page, and printing. None had an uncaught error, a CSP
+error, or sideways scroll.
+
+### Fixed in Stage 8
+
+| Issue | Where                          | What was wrong                                                                                                          | Fix                                                                          |
+| ----- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| #389  | Every browser, seen in WebKit  | The slow 3D check judged the harbor while its last parts still loaded                                                   | It waits for them, 10 s from the first frame at most                         |
+| #390  | Firefox and WebKit             | Loading made the scene draw fewer pixels, and it stayed blurred: Firefox at 75% in 5 of 8 visits, WebKit at half in all | It draws at full sharpness again once the harbor is whole                    |
+| #391  | Chrome, Edge, WebKit           | After a lost graphics context the flat map lay on white, or on the last 3D picture in WebKit                            | The canvas hides while the flat map shows                                    |
+| #392  | Every browser, 844x390         | The open details covered `Step inside`                                                                                  | Sideways the button is at the left                                           |
+| #393  | Firefox                        | An uncaught error when the sound's code fails to load                                                                   | It's caught; the message stays                                               |
+| #394  | Every browser, 320 and 844x390 | The names made room for the plunger's raft, and `CKA` had no place left: gone in 87% and 23% of the looks               | One more place, a line lower: 6% and under 1% (`CKAD` at 320: 20%, from 13%) |
+
+### WebKit here is at the limit of the slow 3D check
+
+Playwright's WebKit on Windows still goes to the flat map with #389 fixed, about 10 s into a first visit and 6 s into the next. That is no longer the
+loading: the settled harbor runs at 22 to 25 frames a second there, and the limit is 25. Our own code takes 4 ms of each
+frame. The rest grows with the window (35 ms a frame at 1280x800, 15 at 640x480), so it is most likely how that build puts a
+canvas on the screen. It says little about Safari, which only a real device can show.
+
+### Listed, not fixed, in Stage 8
+
+- A request's light can pass close to the camera at the helm, and is a large pale disc for a moment.
+- At 320 wide a certificate's name still goes for a while as the raft drifts by. The details list both.
+- Firefox shows no focus ring after Enter on a button that was just clicked, only from the first Tab on. That's the browser's own rule.
+- Firefox keeps the harbor's cursors if the system's contrast setting changes during a visit, until the next load.
+
+### Not site bugs, in Stage 8
+
+- axe crashes Playwright's Firefox on the bottle's note (its rules for ARIA attributes). Moving the mouse over it, selecting, scrolling, and reading
+  every style don't, and axe passes there in Chromium and WebKit.
+- Restarting the scene five times takes Firefox about 27 s, so its memory test runs out of its 30 s. With more time it passes.
+- Firefox rounds two buttons that touch 0.00002 px over each other: the test allows for it now.
+
+### Not tested in Stage 8
+
+- Safari on my iPhone with this build, Safari on macOS, and any iPad.
+- The regular Firefox release, Firefox on Android, and Chrome on a real Android phone.
+- Sound in WebKit, and 3D speed on any real phone.
+
+## Stage 7: the site before the harbor
+
 Stage 7, Task 5 Step 3 ([#266](https://github.com/roarceus/roarceus.github.io/issues/266)), 2026-12-15, on `main` after
 0.8.1 (with #294) plus the fixes below. The bar: every browser-only break of a flow or layout is fixed with a test in
 that browser, and cosmetic differences are only listed.
@@ -8,7 +82,7 @@ that browser, and cosmetic differences are only listed.
 I also ran the [checklist](#safari-on-my-iphone) in Safari on my iPhone (2026-12-15) and found one more problem, also
 fixed: sideways inside a pod, the Leave button covered the room's objects in every browser (`scene3d.spec.ts`).
 
-## What was checked
+### What was checked
 
 | Browser                                   | How it ran                                                                     |
 | ----------------------------------------- | ------------------------------------------------------------------------------ |
@@ -23,7 +97,7 @@ Sizes: 320x568 and 768x1024 with touch, 1280x800 and 2560x1440 with a mouse. Thr
    ones in Chrome, Edge, and Firefox with the GPU, which CI doesn't have. WebKit's dashboard tests run on CI.
 3. Screenshots of the same moments side by side: Chrome, Firefox, and WebKit.
 
-## Results
+### Results
 
 "Fixed" means it broke there, and passes now.
 
@@ -48,7 +122,7 @@ Sizes: 320x568 and 768x1024 with touch, 1280x800 and 2560x1440 with a mouse. Thr
 | Printing the plain view                                              | Page | Pass   | Pass  | Pass    | Fixed  |
 | Turning the phone, resizing the window, no sideways scroll           | All  | Pass   | Pass  | Pass    | Pass   |
 
-## Breaks, all fixed
+### Breaks, all fixed
 
 | #   | Where                       | What was wrong                                                                                                                                                       | Fix                                       | Test                              |
 | --- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | --------------------------------- |
@@ -57,25 +131,25 @@ Sizes: 320x568 and 768x1024 with touch, 1280x800 and 2560x1440 with a mouse. Thr
 | 3   | WebKit at 320               | After a failed send on the plain form, the field with the error sat under the sticky section links                                                                   | The form scrolls the field clear of them  | `contact.spec.ts`                 |
 | 4   | WebKit, printing            | The addresses after links didn't wrap: 848px of content on a 700px page                                                                                              | Links print inline                        | `plain.spec.ts`                   |
 
-## Listed, not fixed
+### Listed, not fixed
 
 - Page heights differ by at most 1px in Firefox (rounding).
 - Firefox scrolls the plain view's section links a little less far, so the current one can be cut at the edge.
 
-## Not site bugs
+### Not site bugs
 
 - Firefox fails three dashboard tests with the GPU, which CI skips (no WebGL2 there): a resize during the page load
   hangs Playwright (#221), a phone-only skip doesn't apply because Playwright can't emulate phones in Firefox, and a
   drag released above the window never ends (inside the window, the same drag and zoom work).
 - Playwright's WebKit screenshots add a style that our CSP blocks, which logs an error. Without screenshots there is none.
 
-## Not tested
+### Not tested
 
 - Safari on macOS, and on iPhones and iPads other than mine.
 - The regular Firefox release, Firefox on Android, and Chrome on a real Android phone.
 - Printing on paper (the print layout was checked at 320, 480, 600, 640, 700, and 740px wide).
 
-## Safari on my iPhone
+### Safari on my iPhone
 
 On the PR's preview, upright unless it says otherwise. Run on 2026-12-15: everything passed except the Leave button
 sideways (fixed, see the top; I didn't note the model or iOS version).

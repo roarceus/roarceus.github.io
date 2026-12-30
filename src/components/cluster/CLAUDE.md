@@ -39,6 +39,9 @@
   for the browser until the next draw, or the time until the GPU was done with it (a WebGL fence), whichever is longer.
   Neither is enough alone: a slow GPU leaves the browser quick, and software graphics answer the fence at once. Never go back
   to counting ticks: the flat map then never came, not even at 2 frames a second.
+- **Slow while it loads (#389, #390):** the fps check judges nothing until the last part (the plunger) is there, or `JUDGE_MS` after the first
+  frame. Loading also makes the scene draw fewer pixels, so `judge` starts `sharpness` anew then, once: a scene that's slow by itself drops again.
+- **The canvas hides under the flat map (#391):** Chrome and Edge draw a canvas that lost its context white, and WebKit its last picture.
 - **Loading in parts (#383):** what builds the harbor is a generator, and `inParts` (`parts.ts`) gives the page a turn about every 5 ms.
   WebKit fits a whole frame into each turn, so there it's every 30: time both browsers after a change to it.
   Anything new that takes longer than that gets a `yield`. What only shows up later (a gull, a packet) needs a hidden twin in the
