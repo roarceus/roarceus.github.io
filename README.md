@@ -4,17 +4,19 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/roarceus/roarceus.github.io/badge)](https://scorecard.dev/viewer/?uri=github.com/roarceus/roarceus.github.io)
 
 My portfolio, built as a Kubernetes cluster you can explore. I'm **Sohan Patil**, a software engineer in
-DevOps, cloud, and full stack. My jobs and schools are the nodes, and my projects are the pods.
+DevOps, cloud, and full stack. It's drawn as a harbor at dusk: my jobs and schools are the nodes, as islands, and
+my projects are the pods, as containers.
 
 **Live:** https://sohanpatil.dev/
 
-![The cluster as a harbor at dusk: a lighthouse island for the control plane, islands for the nodes with their project pods as containers, my ship, and three small groups of buttons below, with the prompt on the left](docs/assets/screenshot-dashboard.png)
+![The cluster as a harbor at dusk: a lighthouse island for the control plane, islands for the nodes with their project pods as containers, an orange ship, a raft with a red plunger that says Don't press, and three small groups of buttons below, with the prompt on the left](docs/assets/screenshot-dashboard.png)
 
 ## Features
 
-- **3D cluster:** click a node, pod, or certificate to see its details, or drag to look around. Browsers
-  that can't run it get a 2D map of the same cluster.
-- **Terminal:** `kubectl`-style commands with Tab completion, history, and errors that read like the real ones.
+- **3D harbor:** click an island, container, or flag to see its details, or drag to look around. Browsers
+  that can't run it get a flat map of the same harbor.
+- **Take the helm:** steer the ship around the bay, with sound if you turn it on, and find what's out there.
+- **Terminal:** `kubectl`-style commands with suggestions, history, and errors that read like the real ones.
 - **Inside a pod:** `kubectl exec` into a project to read its ConfigMap, Secret, Service, and Events.
 - **A small game:** delete, scale, and break pods, then watch the cluster heal. Four badges and a few easter eggs.
 - **Plain view:** the whole portfolio on [one simple page](https://sohanpatil.dev/plain/), with no typing needed.
@@ -83,10 +85,11 @@ PR deploys it. Runbooks: [releasing](docs/runbooks/releasing.md) and
 
 ## Contributing
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md), and [`SECURITY.md`](SECURITY.md) to report a vulnerability. The working
-rules for AI-assisted changes are in [`CLAUDE.md`](CLAUDE.md).
+This is my personal portfolio, so I don't take contributions ([`CONTRIBUTING.md`](CONTRIBUTING.md)). To report a
+vulnerability, see [`SECURITY.md`](SECURITY.md).
 
-## License
+## Copyright
 
-The code is [MIT](LICENSE). The content (text, images, and resume) is copyright Sohan Patil, all rights
-reserved.
+Copyright (c) 2026 Sohan Patil. All rights reserved. You're welcome to read the code, but please don't copy, change,
+or republish the site, its code, or its content (text, images, and resume). The libraries and fonts it uses keep
+their own licenses.

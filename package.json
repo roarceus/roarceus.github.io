@@ -3,7 +3,7 @@
   "version": "0.8.2",
   "private": true,
   "description": "Sohan Patil's Kubernetes-themed portfolio",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "type": "module",
   "packageManager": "pnpm@12.23.0",
   "engines": {
