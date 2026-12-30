@@ -23,7 +23,8 @@ Production only changes when a release PR merges (SPEC §10 Versioning).
 3. Merge it (squash).
 4. Watch Actions → **Release**: `release-please` → `deploy` → `smoke`. Smoke waits until the live page
    shows the new version and commit, then checks every asset.
-5. Open https://sohanpatil.dev/ and confirm the page's version line shows `vX.Y.Z`.
+5. Open https://sohanpatil.dev/plain/ and confirm its footer shows `vX.Y.Z`. On `/` the version is at the end of the about
+   view (`Explore`, `About`), and `kubectl version` prints it.
 
 If `smoke` fails, production is broken: follow [rolling-back.md](rolling-back.md).
 

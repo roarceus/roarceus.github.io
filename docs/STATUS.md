@@ -4,21 +4,20 @@ _Last updated: 2026-12-30_
 
 ## Current stage
 
-**Stage 8 (UI refresh): turning the site into the harbor.** The concept (PR #301) and the plan (PR #317) are
-approved and merged. Stages 0 to 7 are done. Live: 0.8.2 (#295), checked on production. Flags: `fixtures` only (off).
+**Stage 8 (UI refresh) is signed off: the site is the harbor.** The [sign-off and retrospective](plans/stage-8.md#sign-off-2026-12-30)
+are in its plan. Stages 0 to 7 are done. Live: 0.8.2 (#295) until I merge the 0.9.0 release PR (#319). Flags: `fixtures` only (off).
 
 - The look to match: [`harbor-concept.html`](concepts/harbor-concept.html),
   [ADR 0014](adr/0014-the-harbor-is-the-design.md). Tasks: [`plans/stage-8.md`](plans/stage-8.md), one per session.
-- **No release until Task 14:** leave the release-please PR open. If production breaks, roll back to `v0.8.2`.
+- If production breaks after 0.9.0, roll back to `v0.8.2`.
 
 ## Next steps
 
-1. Tasks 1 to 13 are merged. Task 13, the audits (#315), was [accessibility](audits/accessibility.md) (PR #377),
-   [performance](audits/performance.md) (PR #384), and [browsers](audits/cross-browser.md) with their fixes (PR #395). In progress: Task 14, docs and
-   the 0.9.0 release (#316).
+1. Release 0.9.0 (#316): I merge PR #319, then we check the live site and its smoke test, tick #316, and close it and the milestone.
+   I also upload the repo's new social image, `docs/assets/social-preview.jpg` ([how](runbooks/share-image.md)).
    After 1.0.0: night and a clear sunny day (#370). To discuss later: a longer tour, and extras.
-2. Stage 8 ships 0.9.0. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). It also takes Dependabot
-   triage, TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
+2. Stage 9, readiness with no new features, ships 1.0.0 (SPEC §11). Its plan and issues come first. It also takes Dependabot
+   triage (PR #397, minimatch, too), TypeScript 7 (#123), and the config leftovers in the [Stage 7 plan](plans/stage-7.md).
    Then Missions (Stage 10, 1.1.0) and Incidents (Stage 11, 1.2.0).
 
 ## Open questions
@@ -86,4 +85,5 @@ only what applies everywhere goes below.
 - Dependabot has 6 open alerts, for Stage 9: cross-spawn (one critical, two high, dev only; Renovate's PR #138 may fix it), css-what (three medium).
 - Pods under 24px on the 2D map at 320x568, 360x640, 844x390, and up to 1024x700 with the details open; the details list them too (WCAG 2.5.8 exception).
 - Software-WebGL phones keep the 2D map, and CI has no GPU: 3D speed on a real phone is unmeasured.
-- PR previews serve only the root `404.html`. Scorecard: 8 expected findings.
+- PR previews serve only the root `404.html`. Scorecard: 8 expected findings, and `License` makes nine
+  (ADR 0015).

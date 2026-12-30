@@ -1,17 +1,11 @@
 # CI, budgets, and deploy conventions
 
-- **Budget:** with the folding cards (#304): island 36407 (limit now 40048), startup 106272, scene 160068 (limit
-  now 161092; ask before 180000). Before that, with the accessibility fixes (#264): island 35813, startup 105690, scene 159545. At the sign-off (#231): island 33466, startup 103331, plain/index.html 3553 (re-baselined
-  to 3908 for the page view). Island 36120 (re-baselined in #228 for the badges); startup 110628 (measured 101195,
-  startup was re-baselined: calling `play` brought in the sequencer; game code still goes in the lazy
-  chunk, nothing in `run.ts` or `terminal.ts` beyond the loader and `play`); game chunk 4022 (measured 3656 with
-  the queue, re-baselined in #280; 3290 with Self-heal, #256; before that 2578 with the easter eggs, #229; island measured 33028 with their verb names;
-  GoatCounter, #230: island 33416 with its loader); 3D scene 160046 (measured
-  159374 with the low-fps rule, #235; 159337 with the waiting grid, #280; 159022 with the clones, raised in #249 to measured plus 1 KB; design decision 2 allows about 3 KB in
-  all, 1326 bytes of it used); 3D room 1180
-  (measured 1076). Three.js classes the room uses count in the scene chunk, so it avoids new ones.
-  One interior loader only (`registry.ts` `interior`): Vite adds preload bytes per call site. Scene-only
-  code stays out of `run.ts` and `terminal.ts`.
+- **Budgets:** the limits and the reason for every raise are in `budgets.json`, today's sizes in `docs/STATUS.md`. A raise needs my yes first.
+  CI can measure about 14 bytes more than this computer.
+- Startup has no room: game code goes in the lazy game chunk, and nothing goes in `run.ts` or `terminal.ts` beyond the loader and
+  `play`. Scene-only code stays out of both. One stray import of a scene file there costs kilobytes.
+- Three.js classes that the lazy chunks use count in the scene chunk, so avoid new ones there.
+- One interior loader only (`registry.ts` `interior`): Vite adds preload bytes per call site.
 - The `plain/index.html` budget counts JavaScript only, so markup never moves it.
 - Budgets locally: build with the flags into `--outDir dist-dashboard`, then
   `node .github/scripts/check-budgets.mjs dist dist-dashboard`.

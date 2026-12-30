@@ -38,18 +38,37 @@ chunks that load only when they're needed.
 
 ```mermaid
 flowchart LR
-  html["index.html<br/>2D map (SVG), panel, terminal"] --> island["islands at startup<br/>terminal, detail panel"]
+  html["index.html<br/>2D map (SVG), panel, terminal,<br/>the arrival's drawing"] --> island["islands at startup<br/>terminal, detail panel"]
   html -.->|preload| snapshot[("cluster.&lt;hash&gt;.json<br/>content snapshot")]
   island -->|WebGL2| scenechunk["Scene3D chunk<br/>three.js + scene code"]
-  scenechunk -->|step inside| room["room chunk<br/>the pod's room in 3D"]
-  scenechunk -->|take the helm| helm["helm chunk<br/>steering the ship"]
-  scenechunk -->|once it shows| bay["bay chunk<br/>the land around the harbor"]
+  island -->|first visit| card["ArrivalCard chunk"]
   island -->|open terminal| suggest["Suggestions chunk<br/>the list while you type, Next, Tab"]
   island -->|exec| interior["interior chunk<br/>commands inside a pod"]
   island -->|game command, egg| gamechunk["game chunk<br/>delete, chaos, rollout, scale, badges, eggs"]
   island -->|contact| contact["ContactManifest chunk<br/>the contact form"]
   html -.->|every page| goat["analytics chunk<br/>GoatCounter page view"]
   scenechunk -.->|no WebGL2, lost context, low fps| html
+```
+
+The 3D scene has lazy chunks of its own. What loads by itself comes after the harbor's first frame, and the harbor works
+without it.
+
+```mermaid
+flowchart LR
+  scene["Scene3D chunk"] -->|first visit| flight["flight<br/>the doors open"]
+  scene -->|by itself| bay["bay<br/>the land around the harbor"]
+  bay --> animals["animals"]
+  bay --> air["air<br/>clouds, breeze"]
+  scene -->|by itself| landmarks["landmarks<br/>what stands on the islands"]
+  landmarks --> booth["booth"]
+  booth --> plunger["plunger"]
+  scene -->|step inside| room["room<br/>the pod's room in 3D"]
+  scene -->|take the helm| helm["helm<br/>steering the ship"]
+  helm --> signal["signal<br/>losing the connection"]
+  scene -->|visit| boothcard["BoothCard"]
+  scene -->|read| bottle["BottleNote"]
+  scene -->|show me around| turn["turn<br/>the turn of the light"]
+  scene -->|sound on| sound["sound"]
 ```
 
 ## How a command runs
