@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ClusterNode, Pod } from '@/lib/content/cluster';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
-import { emptyGame, withGame, type GameState } from '@/lib/game/overlay';
+import { emptyGame, withGame } from '@/lib/game/overlay';
 import { scaleSteps } from '@/lib/game/steps';
 
 import { cloneSlots, NODE_PODS, placeUnder, waitingOn, type ClonePlaces } from './clones';
@@ -595,7 +595,7 @@ describe('room for clones (stage-6 #238, stage-8 #306)', () => {
       projects: base.nodes.flatMap((each) => each.pods.map((pod) => ({ ...pod, node: each.name }))),
     } as unknown as ClusterSnapshot;
     const layout = sceneLayout(live);
-    let game: GameState = emptyGame();
+    let game = emptyGame();
     let places: ClonePlaces = new Map();
     // Five pods of its own: scaling four of them to 4 fills the seven free places, then five wait (#280).
     for (const slug of ['northeastern-0', 'northeastern-1', 'northeastern-2', 'northeastern-3']) {

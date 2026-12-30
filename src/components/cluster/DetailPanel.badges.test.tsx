@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { actAsync } from '@/components/terminal/test-utils';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
-import { panelView, type PanelView } from '@/lib/commands/panel';
+import { panelView } from '@/lib/commands/panel';
 import { exploredKeys } from '@/lib/game/badges';
 import { $panel, $panelOpen } from '@/lib/state/panel';
 import { $progress } from '@/lib/state/progress';
@@ -18,7 +18,7 @@ import { DetailPanel } from './DetailPanel';
 const BASE = '/pr-preview/pr-9/';
 const view = panelView(SNAPSHOT, undefined);
 if (!view) throw new Error('no about view');
-const INITIAL: PanelView = view;
+const INITIAL = view;
 const KEYS = exploredKeys(SNAPSHOT);
 
 beforeEach(() => {

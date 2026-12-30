@@ -13,7 +13,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { bayOf } from '@/lib/scene/bay';
-import type { SceneLayout, Vec3 } from '@/lib/scene/layout';
+import type { SceneLayout } from '@/lib/scene/layout';
 import { createSailor } from '@/lib/scene/sail';
 import { ENDINGS } from '@/lib/scene/signal';
 import { LAYOUTS } from '@/lib/scene/test-harbor';
@@ -325,7 +325,7 @@ describe('the ride', () => {
   it('is one straight line to the lighthouse, with the whale under the ship', () => {
     const { into, run, sailor, carry, signal } = setup();
     into('ride');
-    const from: Vec3 = sailor.at();
+    const from = sailor.at();
     const heading = sailor.heading();
     for (let i = 0; i < 60; i++) {
       run(0.1);

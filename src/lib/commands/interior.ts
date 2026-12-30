@@ -370,7 +370,7 @@ function events(target: string, cmd: ParsedCommand, ctx: DataContext): CommandRe
       ? [{ ...row(undefined, 'Warning', 'BackOff', BACK_OFF), seen: '0s' }]
       : []),
   ];
-  const table: CommandResult = stay(
+  const table = stay(
     {
       kind: 'table',
       caption: cmd.raw,
