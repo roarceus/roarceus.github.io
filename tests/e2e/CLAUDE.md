@@ -140,6 +140,8 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
 - Every call to a page this slow waits for a frame of its own, each `steps` of a mouse move and each key press too: do
   it in one `evaluate`, one move, or one held key. Long motion tests have `LONG_MS` for the same
   reason (#335).
+- Asking for a WebGL context blocks the page until the graphics process answers, for seconds when another page keeps it busy (#400).
+  In a trace it's a gap with no requests right after hydration. A second page that draws a heavy shader in the same browser shows it.
 - To see which tests a slow runner would fail, add an init script to `fixtures.ts` that blocks the first
   `requestAnimationFrame` callback of each frame for 250 ms, and run the file: it failed at the lines CI had (#335).
 - Reproduce a CI-only flake on CI: a temporary workflow that repeats the test with `--retries=0 --repeat-each=N` (#234).

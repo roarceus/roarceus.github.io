@@ -7,7 +7,7 @@ The issues have the scope, the acceptance criteria, and the test approach.
 
 ## Rules for this stage
 
-- Budgets aren't raised to make an update fit. The 3D scene has 20 bytes left: anything more is my decision.
+- Budgets aren't raised to make an update fit. The 3D scene has about 1,300 bytes left since Task 1: anything more is my decision.
 - No approved look changes without pictures and my yes.
 - Related issues share a PR: four PRs in all (regrouped on 2026-12-30). Each keeps separate commits, so it's easy to review.
 - No waiting period: 1.0.0 ships when Tasks 1 to 4 are done. What I find while using the site goes into the next open PR.
@@ -26,15 +26,17 @@ I use the site and try real devices meanwhile (#403). It has no PR and doesn't h
 
 ### Task 1: Security and updates (#399, #400, part of #402)
 
-- [ ] **The flake first:** find what holds the page up for 5 s (#400) before any version changes, so the updates can't hide it.
-- [ ] cross-spawn: refresh the lock file as PR #138 does, with a license exception for the sharp packages by name.
-- [ ] css-what 8.1.0 and minimatch 11.0.25. Our override in `pnpm-workspace.yaml` is `minimatch@>=7.0.0 <11.0.1` and pins 11.0.10,
-      so a bump by Renovate alone doesn't move every copy. PR #397 changes only that pin.
-- [ ] Actions (PR #119), Node (PR #375), and the non-major updates (PR #122) without three.js and its types.
-      PR #122 failed only because three packages were less than a day old (`minimumReleaseAge`).
-- [ ] TypeScript 7 (PR #123), with the updated lint tools. If ESLint still can't load, it's left out and waits until after 1.0.0,
-      with the reason in #402. It never holds up the security fixes.
-- [ ] Config leftovers, listed in the [Stage 7 plan](stage-7.md).
+- [x] **The flake first** (#400): on desk sizes the terminal asked for a WebGL context while it hydrated, and the page stands still
+      until the browser answers. With a second page keeping software graphics busy, that took 3.6 to 7.3 s here, and the command
+      line came after it. Now it's painted first (0.4 to 2.1 s, from 8.2 to 8.7 s). What kept CI's graphics busy isn't known.
+- [x] cross-spawn 7.1.2, and the lock file refreshed as PR #138 does, with a license exception for sharp's 14 binary packages by name.
+      Sentry's exception is gone: Lighthouse CI 0.18 no longer brings it in.
+- [x] css-what 8.1.0 and minimatch 11.0.25, both by overrides in `pnpm-workspace.yaml`. The built site was the same, byte for byte.
+- [x] Actions (PR #119), Node (PR #375), and the non-major updates (PR #122) without three.js and its types. `@lucide/astro` is at
+      1.96.0, since 1.97.0 was less than a day old. The 3D scene chunk lost about 1,300 bytes, which gives Task 3 some room.
+- [x] TypeScript 7 (PR #123): tried and left out until after 1.0.0. ESLint still can't load its config (`ts-api-utils` 2.5.1), and
+      `astro check` refuses to run with it. `typescript-eslint` 8.79 supports only versions under 6.1.
+- [x] Config leftovers, listed in the [Stage 7 plan](stage-7.md).
 - [ ] The whole suite, budgets, and the preview.
 
 Renovate owns its branches: I make the changes on ours, and it closes its PRs once `main` has the versions.

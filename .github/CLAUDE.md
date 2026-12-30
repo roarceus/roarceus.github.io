@@ -9,8 +9,9 @@
 - The `plain/index.html` budget counts JavaScript only, so markup never moves it.
 - Budgets locally: build with the flags into `--outDir dist-dashboard`, then
   `node .github/scripts/check-budgets.mjs dist dist-dashboard`.
-- **Deps:** the minimatch override only matches `<11.0.1`, so Renovate's security PRs don't move copies
-  locked at 11.x. The domutils override (GHSA-42h4-gpjh-8xhf) goes once svgo takes css-select 7.
+- **Deps:** the overrides in `pnpm-workspace.yaml` each say when they can go (minimatch, domutils, css-what). An override matches a
+  range, so Renovate's bump of its version leaves copies locked outside that range: check `pnpm why` after one (#399).
+- The license check lets sharp's binaries through by name (`ci.yml`), so a new sharp platform package fails until it's added there.
 - `lychee.toml` skips Web3Forms'
   endpoint (405) and my LeetCode profile (403): both work, but the weekly check no longer watches them.
 - **Lighthouse (#286):** Lighthouse keeps the best of three runs for layout shift, so one lucky run hides a real one.

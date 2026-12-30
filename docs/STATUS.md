@@ -4,7 +4,7 @@ _Last updated: 2026-12-30_
 
 ## Current stage
 
-**Stage 9 (1.0.0 readiness): the plan is approved, and Task 1 is next.** [Plan](plans/stage-9.md). Stages 0 to 8 are done
+**Stage 9 (1.0.0 readiness): Task 1 is in review, and Task 2 is next.** [Plan](plans/stage-9.md). Stages 0 to 8 are done
 ([Stage 8 sign-off](plans/stage-8.md#sign-off-2026-12-30)). Live: 0.9.0 (#319, 2026-12-30). Flags: `fixtures` only (off).
 
 - The look to match: [`harbor-concept.html`](concepts/harbor-concept.html),
@@ -13,8 +13,8 @@ _Last updated: 2026-12-30_
 
 ## Next steps
 
-1. Task 1 (#399, #400, part of #402): security alerts, updates, TypeScript 7 if it works, config leftovers, and the flake, on
-   `chore/stage-9-security-and-updates`.
+1. Task 1 (#399, #400, part of #402): merge the PR from `chore/stage-9-security-and-updates`, then check that the seven
+   Dependabot alerts closed and that Renovate closed its PRs. TypeScript 7 waits until after 1.0.0 (#402 has the reason).
 2. Task 2 (#401, #404, #405): experience and education, fix or accept what is left, visual tests. Task 3 (#402): three.js.
 3. Task 4 (#406): final read and 1.0.0, as soon as the others are done. My notes from using the site go in #403 and hold nothing up.
 
@@ -69,9 +69,9 @@ only what applies everywhere goes below.
 
 - `/` with a GPU has a Lighthouse median of 84.5 on this laptop: making the WebGL context and the first paint hold it up, both
   Chrome's own, and about 20 short tasks of ours. Accepted on 2026-12-29 (`audits/performance.md`, #265, #383). CI has no GPU and measures the flat map.
-- Tight budgets, so anything more needs a decision first (CI can measure about 14 bytes more than here): 3D scene 194,980 of 195,000 (CI measures up to 14 more), plunger 5,677 of 6,000,
-  room 2,429 of 2,462, sound 6,983 of 7,500, clouds and breeze 3,641 of 3,850, bay 9,728 of 9,877, helm 11,930 of 12,000, startup 113,504 of 113,600, island 43,219 of 43,300, suggestions 6,149 of 6,490, animals 11,331
-  of 11,965, booth card 5,942 of 5,959; at home up to about 84,300 triangles of 85,700 and 139 calls of 140 with the whale up and a breeze, 140 with a pod failing (a phone held sideways has its own limit, 155 and 87,000: it draws 151 and 86,346); from above, 97,635 of 98,000 and 165 of 175.
+- Tight budgets, so anything more needs a decision first (CI can measure about 14 bytes more than here): 3D scene 193,681 of 195,000 (CI measures up to 14 more), plunger 5,663 of 6,000,
+  room 2,402 of 2,462, sound 7,017 of 7,500, clouds and breeze 3,637 of 3,850, bay 9,699 of 9,877, helm 11,793 of 12,000, startup 112,977 of 113,600, island 42,881 of 43,300, suggestions 6,117 of 6,490, animals 11,290
+  of 11,965, booth card 5,877 of 5,959; at home up to about 84,300 triangles of 85,700 and 139 calls of 140 with the whale up and a breeze, 140 with a pod failing (a phone held sideways has its own limit, 155 and 87,000: it draws 151 and 86,346); from above, 97,635 of 98,000 and 165 of 175.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
   (#233). The low-fps fallback was tried on a slowed GPU at 143 Hz (#382); at 60 Hz it's only simulated.
 - Not tested: the harbor's sound in Safari on a computer (I heard it on my phone and computer), Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`),
@@ -82,7 +82,8 @@ only what applies everywhere goes below.
 - Ubuntu's package mirror can be so slow that a browser install uses up a CI job (main's run for PR #327, two WebKit jobs): no fix yet.
   CI's `e2e (webkit)` job takes about 13 minutes of its 20, and the longest dashboard job 11 of its 15 (2026-12-30).
 - A visit that leaves `/` before the terminal island hydrates isn't counted as a page view (#231, accepted).
-- Dependabot has 7 open alerts, for Stage 9: cross-spawn (one critical, two high, dev only; Renovate's PR #138 may fix it), css-what (three medium), minimatch (one medium, PR #397).
+- When something else keeps the graphics busy, the browser can take seconds to give the page a WebGL context, and the page stands still meanwhile (#400).
+  The text and the command line now come first, but nothing answers until the browser does.
 - Pods under 24px on the 2D map at 320x568, 360x640, 844x390, and up to 1024x700 with the details open; the details list them too (WCAG 2.5.8 exception).
 - Software-WebGL phones keep the 2D map, and CI has no GPU: 3D speed on a real phone is unmeasured.
 - PR previews serve only the root `404.html`. Scorecard: 8 expected findings, and `License` makes nine
