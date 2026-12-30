@@ -220,6 +220,21 @@ test.describe('3D scene loader @dashboard', () => {
   });
 
   test('judges the frame rate only once the last part of the harbor is there', async ({ page }) => {
+    // The page notes when the harbor showed and when the flat map took over: a slow computer needs longer than the 10 s
+    // that the check waits at most just to get to the question, and may be judged by then.
+    await page.addInitScript(() => {
+      const times: { ready?: number; flat?: number } = {};
+      Object.assign(window, { times });
+      new MutationObserver(() => {
+        if (document.querySelector('[data-scene3d="ready"]')) times.ready ??= performance.now();
+        if (times.ready !== undefined && document.querySelector('[data-renderer="svg"]'))
+          times.flat ??= performance.now();
+      }).observe(document, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['data-scene3d', 'data-renderer'],
+      });
+    });
     let send: () => void = () => undefined;
     const sent = new Promise<void>((resolve) => {
       send = resolve;
@@ -231,9 +246,14 @@ test.describe('3D scene loader @dashboard', () => {
     const stage = await slowScene(page, 'no-preference');
     // Loading is slow on a good computer too: WebKit went to the flat map for it (#315). Give it time to be wrong.
     await page.waitForTimeout(2500);
-    await expect(stage).toHaveAttribute('data-renderer', 'webgl');
+    const asked = await page.evaluate(() => performance.now());
     send();
     await patient(stage).toHaveAttribute('data-renderer', 'svg');
+    const { ready = NaN, flat = NaN } = await page.evaluate(
+      () => (window as unknown as { times: { ready?: number; flat?: number } }).times,
+    );
+    // Not before the last part came, or before those 10 s were about over.
+    expect(flat).toBeGreaterThan(Math.min(asked, ready + 9000));
   });
 
   test('draws sharp again once the harbor is there, after loading made it slow', async ({ page }) => {
