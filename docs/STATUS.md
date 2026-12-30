@@ -13,9 +13,10 @@ _Last updated: 2026-12-30_
 
 ## Next steps
 
-1. Task 1 (#399, #400): security alerts, routine updates, config leftovers, and the flake, on `chore/stage-9-security-and-updates`.
-2. Task 2 (#401): experience and education in my order, in groups, with full dates.
-3. Beside them, I use the site until about 2027-01-13 and write what I find in #403.
+1. Task 1 (#399, #400, part of #402): security alerts, updates, TypeScript 7 if it works, config leftovers, and the flake, on
+   `chore/stage-9-security-and-updates`.
+2. Task 2 (#401, #404, #405): experience and education, fix or accept what is left, visual tests. Task 3 (#402): three.js.
+3. Task 4 (#406): final read and 1.0.0, as soon as the others are done. My notes from using the site go in #403 and hold nothing up.
 
 After 1.0.0: night and a clear sunny day (#370), Missions (Stage 10, 1.1.0), and Incidents (Stage 11, 1.2.0). To discuss later: a longer tour, and extras.
 
