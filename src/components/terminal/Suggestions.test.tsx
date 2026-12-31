@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { commandChips } from '@/config/chips';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
+import { game } from '@/lib/commands/registry';
 import { closeExplore } from '@/lib/state/controls';
 import { play, resetGame } from '@/lib/state/game';
 import { runCommand } from '@/lib/state/run';
@@ -43,6 +44,8 @@ beforeEach(async () => {
     removeEventListener: () => undefined,
   }));
   await loadSuggestions();
+  // `scale` waits for its chunk: on a busy computer that took over a second, and the run it held up landed in later tests.
+  await game();
 });
 
 afterEach(() => {
