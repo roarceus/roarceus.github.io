@@ -170,7 +170,7 @@ test.describe('past the last buoys @dashboard', () => {
       // React may be a frame behind the scene; by the time the error is typed it isn't.
       const typed = error.filter(({ alert }) => alert === ERROR);
       expect(typed.map(({ helm: name, off }) => [name, off])).toEqual(
-        typed.map(() => ['Take the helm', 'true']),
+        typed.map(() => ['Leave the helm', 'true']),
       );
       // No fog for whoever asked for less motion.
       expect(new Set(seen.map(({ storm }) => storm))).toEqual(new Set(['0']));
@@ -257,6 +257,65 @@ test.describe('past the last buoys @dashboard', () => {
     await page.keyboard.press('Escape');
     await expect(helm(page)).toHaveText('Take the helm');
   });
+
+  for (const [name, viewport] of sizes)
+    test(`fades the header and the buttons with the picture, and changes no words (${name}) (#410)`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await load(page, viewport);
+      await loseIt(page);
+      // From inside the page: the fade takes half a second.
+      const seen = await page.evaluate(async () => {
+        const parts = ['h1', 'header nav a', '[data-helm-button]', '[data-slot="view"] button'];
+        /** How much of it shows, with all that it's in. */
+        const shows = (selector: string) => {
+          let el = document.querySelector(selector);
+          if (!el) throw new Error(`no ${selector}`);
+          if (getComputedStyle(el).visibility !== 'visible') return 0;
+          let share = 1;
+          for (; el; el = el.parentElement) share *= Number(getComputedStyle(el).opacity);
+          return share;
+        };
+        const words = () => document.querySelector('[data-helm-button]')?.textContent ?? '';
+        const reached = () =>
+          [...document.querySelectorAll<HTMLElement>('header nav a, [data-helm-button]')].filter((el) => {
+            const box = el.getBoundingClientRect();
+            const at = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+            el.focus();
+            return el.contains(at) || document.activeElement === el;
+          }).length;
+        const all: { phase: string; time: number; shown: number[]; words: string; reached: number }[] = [];
+        for (;;) {
+          const at = window.__scene3d?.signal?.()?.state();
+          if (at?.phase === 'clear') return all;
+          if (at && at.phase !== 'losing')
+            all.push({
+              phase: at.phase,
+              time: at.time,
+              shown: parts.map(shows),
+              words: words(),
+              reached: document.documentElement.dataset.connection ? reached() : -1,
+            });
+          await new Promise((next) => requestAnimationFrame(next));
+        }
+      });
+      expect(new Set(seen.map(({ words }) => words))).toEqual(new Set(['Leave the helm']));
+      expect(new Set(seen.map(({ reached }) => reached))).toEqual(new Set([0]));
+      // Gone when the dark has closed, and on the way down before that.
+      const late = seen.filter(({ phase, time }) => phase !== 'lost' || time > 0.6);
+      expect(late.length).toBeGreaterThan(0);
+      expect(late.filter(({ shown }) => shown.some((share) => share > 0))).toEqual([]);
+      for (const { shown, time } of seen.filter(
+        ({ phase, time: at }) => phase === 'lost' && at > 0.3 && at < 0.5,
+      ))
+        expect(Math.max(...shown), `after ${String(time)} s`).toBeLessThan(0.9);
+      await expect(message(page)).toHaveText('The lighthouse found you. Reconnected to sohan-cluster');
+      await expect(helm(page)).toHaveText('Leave the helm');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await helm(page).focus();
+      await expect(helm(page)).toBeFocused();
+    });
 
   for (const [name, viewport] of sizes)
     test(`leaves only the harbor on the page until the ship is back (${name})`, async ({ page }) => {

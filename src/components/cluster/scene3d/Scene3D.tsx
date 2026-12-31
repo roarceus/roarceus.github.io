@@ -2117,7 +2117,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           className={`${CORNER} pointer-events-none *:pointer-events-auto in-data-[renderer=svg]:hidden ${panelOpen ? 'phone:hidden' : ''} ${counter || noteOpen ? 'phone:top-3 phone:bottom-auto' : ''} ${noteOpen ? 'phone:[@media(max-height:600px)]:hidden' : ''}`}
         >
           <HelmCorner
-            steering={steering && !locked}
+            steering={steering}
             dock={dock}
             boosting={boosting}
             onBoost={(on) => helmRef.current?.boost(on)}

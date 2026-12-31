@@ -13,7 +13,7 @@ const setup = (props: { available?: boolean; steering?: boolean; locked?: boolea
   const actions = { boosting: false, onHelm: vi.fn(), onBoost: vi.fn(), onLook: vi.fn() };
   const show = ({ available = true, steering = false, locked, dock }: typeof props) => (
     <>
-      <HelmCorner steering={steering && !(locked ?? false)} dock={dock} {...actions} />
+      <HelmCorner steering={steering} dock={dock} {...actions} />
       {available && <HelmButtons steering={steering} locked={locked ?? false} onHelm={actions.onHelm} />}
     </>
   );
@@ -63,21 +63,20 @@ describe('HelmButtons', () => {
     const hint = document.querySelector('[data-keys]');
     expect(hint?.getAttribute('aria-hidden')).toBe('true');
     expect(hint?.textContent).toBe('WASDsteerEdockHold the water to steer');
-    update({ steering: true, locked: true });
-    expect(document.querySelector('[data-keys]')).toBeNull();
   });
 
-  it('has no helm to take or leave while the connection is lost, and keeps its focus', () => {
+  it('keeps its words while the connection is lost, but does nothing (#410)', () => {
     const { onHelm, update } = setup({ steering: true });
     const button = screen.getByRole('button', { name: 'Leave the helm' });
     button.focus();
     update({ steering: true, locked: true });
-    expect(button.textContent).toBe('Take the helm');
+    expect(button.textContent).toBe('Leave the helm');
+    expect(document.querySelector('[data-keys]')).not.toBeNull();
     expect(button.getAttribute('aria-disabled')).toBe('true');
     expect(document.activeElement).toBe(button);
     fireEvent.click(button);
     expect(onHelm).not.toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: 'Boost' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Boost' })).toBeTruthy();
     update({ steering: true });
     expect(button.textContent).toBe('Leave the helm');
     fireEvent.click(button);
