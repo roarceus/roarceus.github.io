@@ -149,7 +149,8 @@
   so the cards take what they show from the scene's state. The helm asks `locked()` for every input itself, never only the
   button. `weather()` runs after everything else has placed itself in a frame. Whatever leaves midway goes through `skip`
   or `dispose`, which put back fog, lamps, sunset, names, the page, and lock: add what a new effect changes there and to `wellAgain` in `signal.test.ts`.
-  During an ending `data-connection='lost'` on the root hides all but the canvas and `[data-signal]` (`global.css`): what has to show then
+  For the first half second `data-connection` is `fading`: the page fades with the picture and is `inert` (#410). Then
+  `data-connection='lost'` on the root hides all but the canvas and `[data-signal]` (`global.css`): what has to show then
   goes in there. At the end it's `back` for a second, while the rest fades in: a new wrapper beside the canvas with no box of its own needs
   `contents`, or what's in it pops up. The sun is the first child of the bay's sky, and sets with `dusk`.
 - **Bottle (#341):** `bottleNote` (`lib/state/bottle.ts`) alone opens and closes it, and folds the other cards. `card-focus.ts` has

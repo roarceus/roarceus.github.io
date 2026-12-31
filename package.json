@@ -25,7 +25,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test tests/e2e",
-    "test:visual": "playwright test tests/visual --pass-with-no-tests",
+    "test:visual": "playwright test tests/visual",
     "test:smoke": "playwright test --config playwright.smoke.config.ts",
     "lhci": "lhci autorun --collect.staticDistDir=./dist",
     "harbor": "node .github/scripts/harbor-picture.mjs",

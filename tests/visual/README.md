@@ -1,3 +1,4 @@
 # Visual regression specs
 
-None yet: we decide after Stage 8 (`docs/runbooks/updating-visual-baselines.md`).
+How four pages look, compared in CI only. How to accept a new look:
+`docs/runbooks/updating-visual-baselines.md`.

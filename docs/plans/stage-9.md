@@ -47,35 +47,36 @@ Renovate owns its branches: I make the changes on ours, and it closes its PRs on
 
 **The page stands still after the arrival (#411),** first
 
-- [x] What holds it up: three.js asks if a shader is fine, and the answer waits for all that software graphics still have queued. In
-      CI's trace that comes right after the animals and the booth load. Here, on 4 cores with CI's build, the queue took up to
-      5.6 s and the check itself 1 to 12 ms. With a GPU no call took over 150 ms.
-- [ ] The page fixed for visitors without a GPU, and the test repeated under load.
+- [x] What holds it up: without a GPU a shader program is made when it's first drawn with, about 0.1 s each here and twice that on
+      CI, and the page waits at the end of that frame. The bay brought 11 or 12 new ones in one frame. With a GPU no call took
+      over 150 ms.
+- [x] The page fixed for visitors without a GPU: one frame at a time, and at most two new programs in each. The longest wait went
+      from about 2.4 s to 1.4 s on 4 cores, and the last parts come about 4 s later. The test passed 12 of 12 there.
 
 **The scene's own Step inside button (#409)**
 
 - [x] A phone can enter a container by touch alone, through the details (390x844, 844x390, 320x568).
-- [ ] The button is gone at every size, with what only it used.
+- [x] The button is gone at every size, with what only it used.
 
 **The buttons fade with the picture (#410)**
 
-- [ ] The header and the buttons go with the picture once the connection is lost, and none changes its words.
+- [x] The header and the buttons go with the picture once the connection is lost, and none changes its words.
 
 **Experience and education (#401)**
 
 - [x] The look, picked from pictures on 2026-12-30: a heading and a thin line per group, no icons. The full dates stand on the
       right of the company line, so the title has the full width.
-- [ ] An `order` in `src/content/experience/*.yaml`, checked by the schema: MasterControl, Capgemini, teaching assistant,
-      Sparks. The plain view, the snapshot, and `experienceRows` use it. The islands keep their own order, by date.
-- [ ] `listView` in `lib/commands/panel.ts` returns the two groups with a full range (`formatRange`).
-- [ ] `listRows` in `DetailPanel.tsx` draws a heading per group. On phones, a heading stays with its first row.
-- [ ] Unit, component, and e2e tests, and the island budget (81 bytes left in our notes).
+- [x] An `order` in `src/content/experience/*.yaml`, checked by the schema and unique: MasterControl, Capgemini, teaching
+      assistant, Sparks. The plain view, the snapshot, and `kubectl get experience` use it. The islands keep their order, by date.
+- [x] `listView` in `lib/commands/panel.ts` returns the two groups with a full range (`formatRange`).
+- [x] `listRows` in `DetailPanel.tsx` draws a heading per group, in one block with its first row, so no page ends with it.
+- [x] Unit, component, and e2e tests, and the budgets.
 
 **Fix or accept (#404)**
 
-- [ ] Pictures for the arrival card's `Close`, which covers part of an island's name.
-- [ ] A decision on each known issue in STATUS and each "Listed, not fixed" item in the [audits](../audits/).
-- [ ] The fixes, each with a failing test first.
+- [ ] The arrival card's `Close`, which covers part of an island's name: three pictures sent on 2026-12-30.
+- [x] A decision on each known issue in STATUS and each "Listed, not fixed" item in the [audits](../audits/): each has its reason there.
+- [x] `1 pods` and `1 projects` say `1 pod` and `1 project`.
 - [ ] Whatever I've written in #403 by then.
 
 **Visual regression tests (#405),** last, so the pictures are taken once, after the looks have changed

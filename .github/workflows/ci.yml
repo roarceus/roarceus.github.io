@@ -326,6 +326,69 @@ jobs:
             test-results/
           retention-days: 14
 
+  # How four pages look, on a phone and a desk (#405). A new look is accepted with this job's own pictures:
+  # docs/runbooks/updating-visual-baselines.md.
+  visual:
+    name: visual
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+
+      # Some runners on image ubuntu26/20261207.23 start with an empty ubuntu.sources, so apt finds no
+      # Ubuntu packages (actions/runner-images#15501, #236). Only then, this writes the image's usual
+      # source back. Inline, since release smoke checks out older tags. Remove from every workflow once
+      # upstream is fixed.
+      - name: Restore Ubuntu apt sources if empty
+        run: |
+          sources=/etc/apt/sources.list.d/ubuntu.sources
+          if [ -s "$sources" ]; then exit 0; fi
+          mirror=mirror+file:/etc/apt/apt-mirrors.txt
+          [ -s /etc/apt/apt-mirrors.txt ] || mirror=http://archive.ubuntu.com/ubuntu/
+          . /etc/os-release
+          echo "::warning::$sources was empty (actions/runner-images#15501); restoring it"
+          printf '%s\n' "Types: deb" "URIs: $mirror" \
+            "Suites: $VERSION_CODENAME $VERSION_CODENAME-updates $VERSION_CODENAME-backports" \
+            "Components: main restricted universe multiverse" \
+            "Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg" "" \
+            "Types: deb" "URIs: http://security.ubuntu.com/ubuntu/" "Suites: $VERSION_CODENAME-security" \
+            "Components: main restricted universe multiverse" \
+            "Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg" | sudo tee "$sources" > /dev/null
+      - name: Install chromium
+        run: bash .github/scripts/install-browser.sh chromium
+      - name: Compare the pages with their pictures
+        run: pnpm test:visual --project=chromium-1280 --project=chromium-pixel-7
+
+      - name: Draw the pictures as they are now
+        if: failure()
+        run: pnpm test:visual --project=chromium-1280 --project=chromium-pixel-7 --update-snapshots
+      - name: Upload the pictures as they are now
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visual-baselines
+          path: tests/visual/__screenshots__/
+          retention-days: 14
+      - name: Upload report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-visual
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
   lighthouse:
     name: lighthouse
     needs: build
