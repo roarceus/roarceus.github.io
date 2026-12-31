@@ -15,12 +15,12 @@ The issues have the scope, the acceptance criteria, and the test approach.
 
 ## Tasks
 
-| Task | Issues                   | What                                                                      | After   |
-| ---- | ------------------------ | ------------------------------------------------------------------------- | ------- |
-| 1    | #399, #400, part of #402 | Security alerts, routine updates, config leftovers, a flake, TypeScript 7 |         |
-| 2    | #401, #404, #405         | Experience and education, fix or accept what is left, visual tests        | 1       |
-| 3    | #402                     | three.js 0.188, alone so it's easy to undo                                | 1       |
-| 4    | #406                     | Final read, sign-off, and 1.0.0                                           | 1, 2, 3 |
+| Task | Issues                             | What                                                                           | After   |
+| ---- | ---------------------------------- | ------------------------------------------------------------------------------ | ------- |
+| 1    | #399, #400, part of #402           | Security alerts, routine updates, config leftovers, a flake, TypeScript 7      |         |
+| 2    | #401, #404, #405, #409, #410, #411 | Experience and education, three bugs, fix or accept what is left, visual tests | 1       |
+| 3    | #402                               | three.js 0.188, alone so it's easy to undo                                     | 1       |
+| 4    | #406                               | Final read, sign-off, and 1.0.0                                                | 1, 2, 3 |
 
 I use the site and try real devices meanwhile (#403). It has no PR and doesn't hold up 1.0.0.
 
@@ -39,11 +39,27 @@ I use the site and try real devices meanwhile (#403). It has no PR and doesn't h
 - [x] TypeScript 7 (PR #123): tried and left out until after 1.0.0. ESLint still can't load its config (`ts-api-utils` 2.5.1), and
       `astro check` refuses to run with it. `typescript-eslint` 8.79 supports only versions under 6.1.
 - [x] Config leftovers, listed in the [Stage 7 plan](stage-7.md).
-- [ ] The whole suite, budgets, and the preview.
+- [x] The whole suite, budgets, and the preview. Merged on 2026-12-30 as PR #407, and all seven Dependabot alerts are closed.
 
 Renovate owns its branches: I make the changes on ours, and it closes its PRs once `main` has the versions.
 
-### Task 2: Site changes and visual tests (#401, #404, #405)
+### Task 2: Site changes and visual tests (#401, #404, #405, #409, #410, #411)
+
+**The page stands still after the arrival (#411),** first
+
+- [x] What holds it up: three.js asks if a shader is fine, and the answer waits for all that software graphics still have queued. In
+      CI's trace that comes right after the animals and the booth load. Here, on 4 cores with CI's build, the queue took up to
+      5.6 s and the check itself 1 to 12 ms. With a GPU no call took over 150 ms.
+- [ ] The page fixed for visitors without a GPU, and the test repeated under load.
+
+**The scene's own Step inside button (#409)**
+
+- [x] A phone can enter a container by touch alone, through the details (390x844, 844x390, 320x568).
+- [ ] The button is gone at every size, with what only it used.
+
+**The buttons fade with the picture (#410)**
+
+- [ ] The header and the buttons go with the picture once the connection is lost, and none changes its words.
 
 **Experience and education (#401)**
 

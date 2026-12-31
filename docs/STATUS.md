@@ -4,7 +4,7 @@ _Last updated: 2026-12-30_
 
 ## Current stage
 
-**Stage 9 (1.0.0 readiness): Task 1 is in review, and Task 2 is next.** [Plan](plans/stage-9.md). Stages 0 to 8 are done
+**Stage 9 (1.0.0 readiness): Task 1 is done (PR #407), and Task 2 is in progress.** [Plan](plans/stage-9.md). Stages 0 to 8 are done
 ([Stage 8 sign-off](plans/stage-8.md#sign-off-2026-12-30)). Live: 0.9.0 (#319, 2026-12-30). Flags: `fixtures` only (off).
 
 - The look to match: [`harbor-concept.html`](concepts/harbor-concept.html),
@@ -13,10 +13,9 @@ _Last updated: 2026-12-30_
 
 ## Next steps
 
-1. Task 1 (#399, #400, part of #402): merge the PR from `chore/stage-9-security-and-updates`, then check that the seven
-   Dependabot alerts closed and that Renovate closed its PRs. TypeScript 7 waits until after 1.0.0 (#402 has the reason).
-2. Task 2 (#401, #404, #405): experience and education, fix or accept what is left, visual tests. Task 3 (#402): three.js.
-3. Task 4 (#406): final read and 1.0.0, as soon as the others are done. My notes from using the site go in #403 and hold nothing up.
+1. Task 2 (#401, #404, #405, #409, #410, #411) on `feat/stage-9-site-changes`: experience and education, three bugs, fix or
+   accept what is left, visual tests. Task 3 (#402) is next: three.js. TypeScript 7 waits until after 1.0.0 (#402 has the reason).
+2. Task 4 (#406): final read and 1.0.0, as soon as the others are done. My notes from using the site go in #403 and hold nothing up.
 
 After 1.0.0: night and a clear sunny day (#370), Missions (Stage 10, 1.1.0), and Incidents (Stage 11, 1.2.0). To discuss later: a longer tour, and extras.
 
