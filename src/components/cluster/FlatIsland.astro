@@ -4,6 +4,7 @@
 
 import FlatName from '@/components/cluster/FlatName.astro';
 import { FLAT_POD, hexagonAt, RINGS, spots, type FlatIsland } from '@/lib/scene/flat';
+import { counted } from '@/lib/utils/plural';
 
 import type { HTMLAttributes } from 'astro/types';
 
@@ -54,7 +55,7 @@ const [wide, high] = [(FLAT_POD.width + 0.4) * size, (FLAT_POD.height + 0.4) * s
   <FlatName
     at={tag}
     name={name}
-    line={cordoned ? 'cordoned' : `Ready, ${String(pods)} pods`}
+    line={cordoned ? 'cordoned' : `Ready, ${counted(pods, 'pod')}`}
     pods={!cordoned}
   />
 </a>

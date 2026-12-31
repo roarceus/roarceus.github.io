@@ -355,10 +355,10 @@ describe('startMapSync game state (#238)', () => {
   it('counts the pods on a node as the game changes them, shown and in its name (#313)', () => {
     const root = gameMap();
     const node = root.querySelector<HTMLElement>('[data-object="node:northeastern"]');
-    node?.setAttribute('aria-label', 'node northeastern, Ready, 1 pods');
+    node?.setAttribute('aria-label', 'node northeastern, Ready, 1 pod');
     const count = document.createElement('span');
     count.dataset.pods = '';
-    count.textContent = 'Ready, 1 pods';
+    count.textContent = 'Ready, 1 pod';
     node?.append(count);
     const stop = startMapSync(root);
     const says = () => [count.textContent, node?.getAttribute('aria-label')];
@@ -366,7 +366,7 @@ describe('startMapSync game state (#238)', () => {
     $game.set(game({ replicas: { asktrace: 4 }, waiting: ['asktrace-r4'] }));
     expect(says()).toEqual(['Ready, 3 pods', 'node northeastern, Ready, 3 pods']);
     $game.set(emptyGame());
-    expect(says()).toEqual(['Ready, 1 pods', 'node northeastern, Ready, 1 pods']);
+    expect(says()).toEqual(['Ready, 1 pod', 'node northeastern, Ready, 1 pod']);
     stop();
   });
 

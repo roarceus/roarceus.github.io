@@ -3,6 +3,7 @@ import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { BADGES, explored, type Progress } from '@/lib/game/badges';
 import { formatRange, formatYearMonth } from '@/lib/utils/dates';
 import { noResources } from '@/lib/utils/kubectl';
+import { counted } from '@/lib/utils/plural';
 
 import { countOrNone, newestFirst } from './format';
 import { COMPONENTS, CONTROL_PLANE, findComponent, KUBE_SYSTEM } from './kube-system';
@@ -158,7 +159,7 @@ function aboutView({ build, profile, nodes, projects }: ClusterSnapshot): PanelV
     kv: [
       { key: 'Status', value: profile.openToWork ? 'Open to work' : 'Not looking' },
       { key: 'Nodes', value: `${String(nodes.length - cordoned)} Ready, ${String(cordoned)} cordoned` },
-      { key: 'Pods', value: `${String(projects.length)} projects` },
+      { key: 'Pods', value: counted(projects.length, 'project') },
       { key: 'GitHub', links: [{ label: shortUrl(github), href: github }] },
       { key: 'LinkedIn', links: [{ label: shortUrl(linkedin), href: linkedin }] },
       { key: 'Version', value: `v${build.version}` },
@@ -427,7 +428,7 @@ function skillView(snapshot: ClusterSnapshot, name: string): PanelView {
     title: skill?.name ?? name,
     category: group?.category ?? '-',
     level: skill?.level === undefined ? 'not rated' : `${String(skill.level)}/5`,
-    usedIn: `${String(used.length)} projects`,
+    usedIn: counted(used.length, 'project'),
     pods: pods(used),
   };
 }

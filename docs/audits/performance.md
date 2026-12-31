@@ -210,12 +210,15 @@ feature in either has to free room first.
 
 ### Listed, not fixed
 
+I went through this list for 1.0.0 (#404) and accept what is left, each for its reason.
+
 - `/plain/` spends most of its blocking time on layout, since it's one long page: 87 at worst, with the processor at
   half speed. Its median passes in both sets.
 - GitHub Pages caches files for 10 minutes only, and we can't change that.
-- Two stylesheets block the first paint (13 KB together), which still comes in about a second.
-- Lighthouse counts 56 KB of the 3D scene as unused on load.
-- CI can't score the 3D scene without a GPU.
+- Two stylesheets block the first paint (13 KB together), which still comes in about a second. Without them the page
+  would show unstyled first.
+- Lighthouse counts 56 KB of the 3D scene as unused on load. It's the code for what comes after the first frame.
+- CI can't score the 3D scene without a GPU. I measure it at home when the scene changes.
 
 ### Not tested
 

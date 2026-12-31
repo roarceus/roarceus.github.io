@@ -404,7 +404,7 @@ describe('panelView lists (inventory §3)', () => {
       title: 'Go',
       category: 'Languages',
       level: '4/5',
-      usedIn: '1 projects',
+      usedIn: '1 project',
       pods: [{ slug: 'asktrace', phase: 'Completed' }],
     });
   });

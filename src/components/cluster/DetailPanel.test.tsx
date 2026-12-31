@@ -403,7 +403,7 @@ describe('DetailPanel', () => {
       expect(screen.getByText('get pods -l skill=kafka')).toBeTruthy();
       expect(screen.getByRole('heading', { name: 'kafka' })).toBeTruthy();
       const facts = document.querySelector('dl');
-      expect(facts?.textContent).toBe('Category-Levelnot ratedUsed in1 projects');
+      expect(facts?.textContent).toBe('Category-Levelnot ratedUsed in1 project');
       expect(screen.getByRole('link', { name: 'asktrace' })).toBeTruthy();
     });
 

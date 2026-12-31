@@ -88,12 +88,8 @@ describe.each(['wide', 'upright'] as const)('ClusterMap (%s)', (arrangement) => 
         link.getAttribute('aria-label'),
       ];
     };
-    expect(says('northeastern')).toEqual([
-      'northeastern',
-      'Ready, 1 pods',
-      'node northeastern, Ready, 1 pods',
-    ]);
-    expect(says('mumbai')).toEqual(['mumbai', 'cordoned', 'node mumbai, cordoned, 1 pods']);
+    expect(says('northeastern')).toEqual(['northeastern', 'Ready, 1 pod', 'node northeastern, Ready, 1 pod']);
+    expect(says('mumbai')).toEqual(['mumbai', 'cordoned', 'node mumbai, cordoned, 1 pod']);
     expect(says('control-plane')).toEqual(['control-plane', undefined, 'node control-plane, 4 pods']);
   });
 
