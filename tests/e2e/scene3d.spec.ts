@@ -2844,6 +2844,7 @@ test.describe('3D scene loader @dashboard', () => {
 
   test.describe('the pod room (#191)', () => {
     test.describe.configure({ timeout: LONG_MS });
+    /** Which pod we're inside. Wait for it with `patient`: a step out takes a few frames, over 5 s on a slow runner (#411). */
     const roomOf = (page: Page) => page.evaluate(() => window.__scene3d?.room?.());
 
     test('steps out to the whole island when the pod it shows crashes (#362)', async ({ page }) => {
@@ -2851,7 +2852,7 @@ test.describe('3D scene loader @dashboard', () => {
       await run(page, 'kubectl exec -it asktrace -- sh');
       await inRoom(page, 'asktrace');
       await run(page, 'kubectl chaos start');
-      await expect.poll(() => roomOf(page)).toBeUndefined();
+      await patient.poll(() => roomOf(page)).toBeUndefined();
       await expect.poll(async () => (await sceneState(page))?.smoking).toEqual(['pod:asktrace']);
       await arrived(page);
       expect((await sceneState(page))?.selected).toBe('pod:asktrace');
@@ -2933,7 +2934,7 @@ test.describe('3D scene loader @dashboard', () => {
         expect(await roomOf(page)).toBe('asktrace');
       }
       await page.keyboard.press('Escape');
-      await expect.poll(() => roomOf(page)).toBeUndefined();
+      await patient.poll(() => roomOf(page)).toBeUndefined();
       await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
       await arrived(page);
       expect((await cameraOf(page)).distance).toBeCloseTo(39 / (await freeShare(page)), 1);
@@ -3032,7 +3033,7 @@ test.describe('3D scene loader @dashboard', () => {
       // The second time the room's code is there, so the step comes before the card was ever measured.
       await enterRoom(page);
       await run(page, 'exit');
-      await expect.poll(() => roomOf(page)).toBeUndefined();
+      await patient.poll(() => roomOf(page)).toBeUndefined();
       await page.getByRole('button', { name: 'Hide', exact: true }).click();
       await expect(page.getByRole('region', { name: 'Details' })).toBeHidden();
       await arrived(page);
@@ -3050,7 +3051,7 @@ test.describe('3D scene loader @dashboard', () => {
       await expect(echo(page, 'kubectl exec -it huskyhub -- sh')).toHaveCount(1);
       await inRoom(page, 'huskyhub');
       await run(page, 'exit');
-      await expect.poll(() => roomOf(page)).toBeUndefined();
+      await patient.poll(() => roomOf(page)).toBeUndefined();
       // A control plane component is no project pod: it's described. (The first click moves the camera, so the
       // second can land beside it.) Its middle can be behind the CKAD flag, which picks over it (#309).
       await page.keyboard.press('Escape');
@@ -3085,7 +3086,7 @@ test.describe('3D scene loader @dashboard', () => {
         expect(await roomOf(page)).toBe('asktrace');
         expect((await cameraOf(page)).distance).toBeCloseTo(wide, 1);
         await crumb(page, 'sohan-cluster').click();
-        await expect.poll(() => roomOf(page)).toBeUndefined();
+        await patient.poll(() => roomOf(page)).toBeUndefined();
         await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(home, 1);
       });
     }
@@ -3098,7 +3099,7 @@ test.describe('3D scene loader @dashboard', () => {
       await run(page, 'kubectl get nodes');
       await expect(echo(page, 'kubectl get nodes')).toHaveCount(1);
       await page.getByRole('banner').getByRole('link', { name: 'Contact' }).click();
-      await expect.poll(() => roomOf(page)).toBeUndefined();
+      await patient.poll(() => roomOf(page)).toBeUndefined();
       await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(home, 1);
     });
 
@@ -3144,7 +3145,7 @@ test.describe('3D scene loader @dashboard', () => {
       await run(page, 'kubectl get configmap asktrace-config -o yaml');
       await expect(echo(page, 'kubectl get configmap asktrace-config -o yaml')).toHaveCount(1);
       await run(page, 'exit');
-      await expect.poll(() => roomOf(page)).toBeUndefined();
+      await patient.poll(() => roomOf(page)).toBeUndefined();
       const near = 39 / (await freeShare(page));
       await expect.poll(async () => (await cameraOf(page)).distance).toBeCloseTo(near, 1);
       expect(await movingFrames(page)).toBe(0);
@@ -3160,7 +3161,7 @@ test.describe('3D scene loader @dashboard', () => {
       const details = page.getByRole('region', { name: 'Details' });
       await details.getByRole('link', { name: 'asktrace', exact: true }).click();
       await expect(details.getByRole('heading', { name: 'askTRACE' })).toBeVisible();
-      await expect.poll(() => roomOf(page)).toBeUndefined();
+      await patient.poll(() => roomOf(page)).toBeUndefined();
       await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
       await expect(page.getByRole('navigation', { name: 'Where you are' })).not.toContainText('huskyhub');
     });
@@ -3175,7 +3176,7 @@ test.describe('3D scene loader @dashboard', () => {
         .getByRole('navigation', { name: 'Where you are' })
         .getByRole('button', { name: 'northeastern' })
         .click();
-      await expect.poll(() => roomOf(page)).toBeUndefined();
+      await patient.poll(() => roomOf(page)).toBeUndefined();
       await expect.poll(async () => (await sceneState(page))?.selected).toBe('node:northeastern');
       await run(page, 'kubectl exec -it safehaven -- sh');
       await inRoom(page, 'safehaven');
@@ -3185,7 +3186,7 @@ test.describe('3D scene loader @dashboard', () => {
       await expect(echo(page, 'kubectl gte pods')).toHaveCount(1);
       expect(await roomOf(page)).toBe('safehaven');
       await run(page, 'exit');
-      await expect.poll(() => roomOf(page)).toBeUndefined();
+      await patient.poll(() => roomOf(page)).toBeUndefined();
       // The cluster is back, and its objects take clicks again.
       const pod = await screenOf(page, 'pod:asktrace');
       await page.mouse.click(pod.x, pod.y);
@@ -3296,7 +3297,7 @@ test.describe('3D scene loader @dashboard', () => {
         await clear();
         await expect(page.getByRole('heading', { level: 1, name: 'Sohan Patil' })).toBeVisible();
         await leave.press('Enter');
-        await expect.poll(() => roomOf(page)).toBeUndefined();
+        await patient.poll(() => roomOf(page)).toBeUndefined();
       });
     }
 
@@ -3365,7 +3366,7 @@ test.describe('3D scene loader @dashboard', () => {
       await expectNoHorizontalOverflow(page);
       await details(page).getByRole('button', { name: 'Close' }).click();
       await page.getByRole('button', { name: 'Leave pod/asktrace' }).click();
-      await expect.poll(() => roomOf(page)).toBeUndefined();
+      await patient.poll(() => roomOf(page)).toBeUndefined();
       await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
     });
   });
