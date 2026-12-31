@@ -367,7 +367,8 @@ jobs:
       - name: Install chromium
         run: bash .github/scripts/install-browser.sh chromium
       - name: Compare the pages with their pictures
-        run: pnpm test:visual --project=chromium-1280 --project=chromium-pixel-7
+        # Temporary (#405): ten times each, before ci-ok needs this job.
+        run: pnpm test:visual --project=chromium-1280 --project=chromium-pixel-7 --repeat-each=10 --retries=0
 
       - name: Draw the pictures as they are now
         if: failure()
