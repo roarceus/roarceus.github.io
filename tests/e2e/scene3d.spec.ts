@@ -90,6 +90,60 @@ test.describe('3D scene loader @dashboard', () => {
     });
   }
 
+  test('draws only a few new shader programs a frame while the harbor loads (#411)', async ({ page }) => {
+    test.setTimeout(LONG_MS);
+    // Software graphics, as on CI, make a program when it's first drawn with: the bay's eleven in one frame took about 4 s.
+    await page.addInitScript(() => {
+      const fresh: number[] = [];
+      Object.assign(window, { fresh });
+      const drawn = new Set<WebGLProgram>();
+      let program: WebGLProgram | null = null;
+      let count = 0;
+      const gl = WebGL2RenderingContext.prototype;
+      const before = (name: keyof WebGL2RenderingContext, look: (first: WebGLProgram | null) => void) => {
+        const call = Reflect.get(gl, name) as (...args: unknown[]) => void;
+        Reflect.set(gl, name, function (this: WebGL2RenderingContext, ...args: unknown[]) {
+          look(args[0] as never);
+          call.apply(this, args);
+        });
+      };
+      before('useProgram', (next) => {
+        program = next;
+      });
+      const draws = () => {
+        if (!program || drawn.has(program)) return;
+        drawn.add(program);
+        count++;
+      };
+      for (const name of [
+        'drawElements',
+        'drawArrays',
+        'drawElementsInstanced',
+        'drawArraysInstanced',
+      ] as const)
+        before(name, draws);
+      const frame = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (draw) =>
+        frame((now) => {
+          count = 0;
+          draw(now);
+          if (count > 0) fresh.push(count);
+        });
+    });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await drawn(page);
+    const parallel = await page.evaluate(
+      () =>
+        !!document.createElement('canvas').getContext('webgl2')?.getExtension('KHR_parallel_shader_compile'),
+    );
+    test.skip(parallel, 'this browser makes shaders beside the page');
+    await allHere(page);
+    const fresh = await page.evaluate(() => (window as unknown as { fresh: number[] }).fresh);
+    expect(fresh.length).toBeGreaterThan(0);
+    // Two of what joins, and one that the harbor itself may need just then.
+    expect(Math.max(...fresh)).toBeLessThanOrEqual(3);
+  });
+
   test('loads the scene at 1024x700 with WebGL2 and swaps it in for the 2D map', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 700 });
     const requested = sceneRequests(page);
@@ -1808,6 +1862,8 @@ test.describe('3D scene loader @dashboard', () => {
     }) => {
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       await drawn(page);
+      // What still loads makes frames slower: on CI one question to the page took over 4 s then (#411).
+      await allHere(page);
       await still(page);
       expect(await shipOf(page)).toEqual(BERTH);
       await expect(you(page)).toBeVisible();

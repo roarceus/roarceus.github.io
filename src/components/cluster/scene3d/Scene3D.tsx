@@ -51,6 +51,7 @@ import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 
 import { connectScene } from './adapter';
+import { bringIn } from './bring-in';
 import { buildScene, pickTier, type SceneObjects, type Tier } from './build';
 import {
   actView,
@@ -69,6 +70,7 @@ import {
 } from './camera';
 import { DockPrompt } from './DockPrompt';
 import { countsFrame, frameCosts, sharpness, watchFps } from './fps';
+import { afterQueue } from './gpu-queue';
 import { HelmButtons, HelmCorner } from './HelmButtons';
 import { Labels, type LabelsHandle } from './Labels';
 import { startLoop, type Motion } from './loop';
@@ -328,6 +330,20 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
     renderer.shadowMap.autoUpdate = false;
     renderer.toneMapping = ACESFilmicToneMapping;
     renderer.toneMappingExposure = EXPOSURE;
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    /** Where the browser can't say when a shader is ready, whatever has new ones waits until the graphics made them (#411). */
+    const settle = gl.getExtension('KHR_parallel_shader_compile') ? undefined : () => afterQueue(gl);
+    /** What joined after the first frame and is still to be drawn, where that takes long. */
+    let coming: ReturnType<typeof bringIn> | undefined;
+    if (settle) {
+      const compileAsync = renderer.compileAsync.bind(renderer);
+      renderer.compileAsync = async (...args) => {
+        const part = await compileAsync(...args);
+        await settle();
+        coming?.hold(args[0]);
+        return part;
+      };
+    }
     const hook = window.__scene3d;
     const baseline = { ...renderer.info.memory };
     const camera = new PerspectiveCamera();
@@ -579,8 +595,16 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       let bayLoads: Promise<BayScene | undefined> | undefined;
       /** Fades in what loads after the harbor. Behind the arrival's closed doors it's there whole at once (#388). */
       const appear = (fade: (share: number) => void) => {
-        if ($arrival.get() === 'loading') fade(1);
-        else clock.add({ duration: BAY_MS, apply: fade });
+        const whole = $arrival.get() === 'loading';
+        if (whole) fade(1);
+        const start = () => {
+          if (!whole) clock.add({ duration: BAY_MS, apply: fade });
+          // What waited had no shadow yet.
+          shadowsDue = true;
+          loop.invalidate();
+        };
+        if (coming) coming.after(start);
+        else start();
       };
       /** What each island was, and the lines around the kinds (#343). */
       let landmarks: Landmarks | undefined;
@@ -788,7 +812,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       };
       // The low-fps check (design doc §10) counts only motion after the arrival, never reduced motion. It reads what
       // a frame took, not how many there are: idle motion draws 30 or 60 a second on the fastest computer (#307).
-      const costs = frameCosts(renderer.getContext() as WebGL2RenderingContext);
+      const costs = frameCosts(gl);
       // The test build leaves it off unless a test sets its limits: CI draws in software.
       const limits = hook ? window.__fpsWatch : {};
       const fps = limits && watchFps(onSlow, limits);
@@ -832,6 +856,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         signal?.weather();
         // The last frame of a move still changes where things are, so one more counts.
         const casting = working || turning || sailing;
+        if (coming?.next()) loop.invalidate();
         renderer.shadowMap.needsUpdate = shadowsDue || casting || castersMoving;
         shadowsDue = false;
         castersMoving = casting;
@@ -843,6 +868,14 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         if ((!idle || drifted) && !flight && !turn) placeLabels();
         if (!ready) {
           ready = true;
+          if (settle) {
+            coming = bringIn(
+              objects.scene,
+              (material) =>
+                (renderer.properties.get(material) as { currentProgram?: unknown }).currentProgram,
+            );
+            coming.know(objects.scene);
+          }
           drawn = { ...renderer.info.memory };
           onReady();
           const booths = loadLandmarks().then(loadBooth);
@@ -876,6 +909,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         return motion;
       };
       const loop = startLoop(draw, {
+        holds: (now) => costs.holds(now),
         onTick: (now, hidden) => {
           costs.tick(now, hidden, (at, moved) => {
             if (sharp.frame(at, moved) !== undefined) {
@@ -1747,7 +1781,12 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         const { scene, cluster } = objects;
         const parts = partsOf(scene, cluster);
         compileInParts(renderer, parts, camera, scene, () => live)
-          .then(() => inParts(drawParts(renderer, parts, camera, scene, () => live)))
+          .then(() =>
+            inParts(
+              drawParts(renderer, parts, camera, scene, () => live),
+              settle,
+            ),
+          )
           .then(begin, begin);
       };
       const stopArrival = $arrival.listen((phase) => {
@@ -1952,6 +1991,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         // A turned phone starts away from the booth.
         if (atBooth) leaveBooth();
         live = false;
+        coming = undefined;
         fit = undefined;
         focusRef.current = undefined;
         invalidateRef.current = undefined;

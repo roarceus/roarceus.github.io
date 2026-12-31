@@ -238,6 +238,34 @@ describe('frameCosts', () => {
     expect(costsOf([0, 7, 14, 160, 167, 174], [0, 167], [7, 174])).toEqual([146]);
   });
 
+  describe('holds (#411)', () => {
+    /** Draws at `draws`, done at `done`: whether the next frame has to wait at each of `ticks`. */
+    const heldAt = (ticks: number[], draws: number[], done: number[]) => {
+      let now = 0;
+      const costs = frameCosts(fences((frame) => (done[frame] ?? Infinity) <= now));
+      return ticks.filter((tick) => {
+        now = tick;
+        costs.tick(now, false, () => undefined);
+        const held = costs.holds(now);
+        if (draws.includes(now)) costs.drawn(now, true);
+        return held;
+      });
+    };
+
+    it('lets a quick GPU have a few frames waiting', () => {
+      expect(heldAt([0, 16, 32, 48, 64], [0, 16, 32, 48], [40, 56, 72, 88])).toEqual([]);
+    });
+
+    it('waits once a frame takes long, and sends one at a time from then on', () => {
+      const ticks = [0, 50, 150, 300, 310, 320, 700, 710];
+      expect(heldAt(ticks, [0, 310], [300, 700])).toEqual([150, 320]);
+    });
+
+    it('goes on by itself where the driver never answers', () => {
+      expect(heldAt([0, 200, 4900, 5100], [0], [])).toEqual([200, 4900]);
+    });
+  });
+
   it('skips the frames that waited while the tab was hidden', () => {
     expect(
       costsOf([0, 16, 60_000, 60_016, 60_032], [0, 16, 60_000, 60_016], [16, 60_000, 60_016], [60_000]),

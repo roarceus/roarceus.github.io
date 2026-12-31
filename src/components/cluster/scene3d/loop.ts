@@ -48,6 +48,8 @@ interface LoopDeps {
    * don't say. `wasHidden` is whether the tab was hidden since the last one (`doc.hidden` is already false by then).
    */
   onTick?: ((now: number, wasHidden: boolean) => void) | undefined;
+  /** Whether a frame has to wait, since the graphics are still busy with the last one (#411). Asked after `onTick`. */
+  holds?: ((now: number) => boolean) | undefined;
 }
 
 export function startLoop(
@@ -61,6 +63,7 @@ export function startLoop(
       cancelAnimationFrame(id);
     },
     onTick,
+    holds = () => false,
   }: LoopDeps = {},
 ): Loop {
   let frame: number | undefined;
@@ -90,7 +93,7 @@ export function startLoop(
       ticked = now;
       onTick?.(now, hid);
       const rested = longest <= SLOW.ms || now - drawnAt >= SLOW.times * longest;
-      if (dirty || (rested && now >= due - EARLY_MS)) {
+      if ((dirty || (rested && now >= due - EARLY_MS)) && !holds(now)) {
         const idle = !dirty;
         dirty = false;
         drawnAt = now;

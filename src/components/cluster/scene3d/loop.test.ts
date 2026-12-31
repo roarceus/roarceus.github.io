@@ -8,6 +8,7 @@ import { startLoop, type Motion } from './loop';
 function setup(
   draw: (now: number, idle: boolean) => Motion = vi.fn((): Motion => 'still'),
   onTick?: (now: number, wasHidden: boolean) => void,
+  holds?: (now: number) => boolean,
 ) {
   let hidden = false;
   const listeners = new Set<() => void>();
@@ -23,7 +24,7 @@ function setup(
   const caf = vi.fn((id: number) => {
     frames[id - 1] = () => undefined;
   });
-  const loop = startLoop(draw, { doc, raf, caf, onTick });
+  const loop = startLoop(draw, { doc, raf, caf, onTick, holds });
   return {
     loop,
     draw,
@@ -56,6 +57,22 @@ describe('startLoop', () => {
     flush();
     expect(draw).toHaveBeenCalledOnce();
     loop.invalidate();
+    flush();
+    expect(draw).toHaveBeenCalledTimes(2);
+  });
+
+  it('waits with a frame while the graphics are still busy with the last one, and draws it after (#411)', () => {
+    let busy = false;
+    const { draw, flush, loop } = setup(undefined, undefined, () => busy);
+    flush();
+    busy = true;
+    loop.invalidate();
+    flush();
+    flush();
+    expect(draw).toHaveBeenCalledOnce();
+    busy = false;
+    flush();
+    expect(draw).toHaveBeenCalledTimes(2);
     flush();
     expect(draw).toHaveBeenCalledTimes(2);
   });
