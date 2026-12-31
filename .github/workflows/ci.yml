@@ -242,7 +242,13 @@ jobs:
               part: chromium-1280-6,
               engine: chromium,
               files: 'tests/e2e/(signal|animals|booth|sound|intro)',
-              args: --project=chromium-1280,
+              args: --project=chromium-1280 --shard=1/2,
+            }
+          - {
+              part: chromium-1280-7,
+              engine: chromium,
+              files: 'tests/e2e/(signal|animals|booth|sound|intro)',
+              args: --project=chromium-1280 --shard=2/2,
             }
           - { part: chromium-rest, engine: chromium, args: --project=chromium-1920 --project=chromium-p* }
           - { part: firefox-1280, engine: firefox, args: --project=firefox-1280 }

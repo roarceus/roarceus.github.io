@@ -66,4 +66,12 @@ describe('the e2e dashboard job', () => {
       for (const { files } of three) expect(files.test('tests/e2e/game.spec.ts')).toBe(false);
     },
   );
+
+  it('runs what sails, talks, and arrives in Chromium in two parts: one took 14 of its 15 minutes (#411)', () => {
+    const sailing = parts.filter(
+      ({ files, projects }) => projects.includes('chromium-1280') && files.test('tests/e2e/signal.spec.ts'),
+    );
+    expect(sailing).toHaveLength(2);
+    for (const { files } of sailing) expect(files.test('tests/e2e/scene3d.spec.ts')).toBe(false);
+  });
 });
