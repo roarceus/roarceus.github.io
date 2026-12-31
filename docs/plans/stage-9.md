@@ -51,7 +51,7 @@ Renovate owns its branches: I make the changes on ours, and it closes its PRs on
       CI, and the page waits at the end of that frame. The bay brought 11 or 12 new ones in one frame. With a GPU no call took
       over 150 ms.
 - [x] The page fixed for visitors without a GPU: one frame at a time, and at most two new programs in each. The longest wait went
-      from about 2.4 s to 1.4 s on 4 cores, and the last parts come about 4 s later. The test passed 12 of 12 there.
+      from about 1.1 s to 0.47 s on 4 cores with two pages, and the last parts come a few seconds later. The test passed 12 of 12 there.
 
 **The scene's own Step inside button (#409)**
 
@@ -81,7 +81,8 @@ Renovate owns its branches: I make the changes on ours, and it closes its PRs on
 
 **Visual regression tests (#405),** last, so the pictures are taken once, after the looks have changed
 
-- [ ] The plain view, a project page, the 404 page, and the flat map, at a phone and a desk size.
+- [x] The plain view, a project page, the 404 page, and the flat map, at a phone and a desk size. 80 of 80 repeats matched on my
+      computer, and a changed border color failed 6 of 8 (the flat map doesn't use it).
 - [ ] Repeated runs without a flake before the check becomes required, and the runbook.
 
 ### Task 3: three.js (#402)

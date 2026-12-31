@@ -284,7 +284,7 @@ function listRows(view: PanelView, base: string) {
         ...listHead(view.run, LIST_TITLES[view.kind]),
         ...view.groups.flatMap(({ title, entries }) =>
           entries.map((entry, index) => (
-            <div key={title + entry.title}>
+            <div key={[title, entry.node, entry.title, entry.dates].join()}>
               {/* In its first row's block, so a page never ends with a heading alone. */}
               {index === 0 && (
                 <h3 className="mt-1 mb-1.5 border-b border-border pb-1 text-sm font-semibold text-text">

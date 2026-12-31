@@ -61,7 +61,7 @@ export function HelmButtons({ steering, locked = false, onHelm, ref }: Props) {
           letGo(event);
           if (!locked) onHelm();
         }}
-        className={`${plateButton('main')} aria-disabled:text-text-muted`}
+        className={plateButton('main')}
       >
         {steering ? 'Leave the helm' : 'Take the helm'}
       </button>

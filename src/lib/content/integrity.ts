@@ -21,8 +21,8 @@ export interface ContentSnapshot {
 
 /**
  * Checks that schemas can't express on a single entry: one profile, slug ids, projects on
- * declared nodes (or `personal`), roles with a place of their own in the order, no running or completed project without a node, featured projects
- * with a description, and updates and achievements that point at real nodes and projects. Returns
+ * declared nodes (or `personal`), roles with a place of their own in the order, no running or completed
+ * project without a node, featured projects with a description, and updates and achievements that point at real nodes and projects. Returns
  * human-readable problems.
  */
 export function checkIntegrity(content: ContentSnapshot): string[] {

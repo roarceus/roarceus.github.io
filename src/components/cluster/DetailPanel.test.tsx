@@ -358,6 +358,19 @@ describe('DetailPanel', () => {
       expect(lastInput()).toBe('kubectl describe node mastercontrol');
     });
 
+    it('keeps two roles with the same title apart', () => {
+      const [role] = SNAPSHOT.experience;
+      if (!role) throw new Error('fixture');
+      const again = { ...role, name: 'newer', org: 'Newer Co', node: 'northeastern' };
+      $snapshot.set({ status: 'ready', data: { ...SNAPSHOT, experience: [role, again] } });
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      setup();
+      show({ kind: 'experience' });
+      expect(screen.getByText('Newer Co')).toBeTruthy();
+      expect(error).not.toHaveBeenCalled();
+      error.mockRestore();
+    });
+
     it("marks a cordoned node's entries", () => {
       $snapshot.set({
         status: 'ready',
