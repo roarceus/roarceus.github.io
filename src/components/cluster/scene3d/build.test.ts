@@ -162,6 +162,8 @@ describe('buildScene', () => {
     });
     expect(objects.pods.get('api-r2')).toBe(clone);
     expect(clone.parent).toBe(objects.cluster);
+    // Before a frame is drawn: until then it would pick as if it stood in the middle of the scene (#400).
+    expect(new Vector3().setFromMatrixPosition(clone.matrixWorld).toArray()).toEqual([1, 2, 3]);
     expect(clone.geometry).toBe(api.geometry);
     expect(clone.material).toBe(api.material);
     expect([clone.position.toArray(), clone.scale.x, clone.children.length]).toEqual([[1, 2, 3], 0.9, 1]);

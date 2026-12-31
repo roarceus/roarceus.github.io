@@ -193,6 +193,14 @@ describe('raiseBay', () => {
 });
 
 describe('buildBay', () => {
+  it('has the bottle where it floats before the next frame is drawn, so nothing else loses a click (#400)', () => {
+    const { bay, built } = setup();
+    built.show();
+    const { x, z } = new Vector3().setFromMatrixPosition(built.bottle.matrixWorld);
+    const [atX, , atZ] = bay.finds.bottle.at;
+    expect(Math.hypot(x - atX, z - atZ)).toBeLessThan(1);
+  });
+
   it('is hidden until its shaders are ready, then fades in and hides for a room with the harbor', () => {
     const { cluster, sea, built, list } = setup();
     const before = list().length;

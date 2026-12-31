@@ -29,6 +29,8 @@ I use the site and try real devices meanwhile (#403). It has no PR and doesn't h
 - [x] **The flake first** (#400): on desk sizes the terminal asked for a WebGL context while it hydrated, and the page stands still
       until the browser answers. With a second page keeping software graphics busy, that took 3.6 to 7.3 s here, and the command
       line came after it. Now it's painted first (0.4 to 2.1 s, from 8.2 to 8.7 s). What kept CI's graphics busy isn't known.
+- [x] **A second flake** (#400), found in this PR's first run: the landmarks, the bottle, and a clone took the clicks of the
+      lighthouse island from the moment they joined the scene until the next frame. They are placed at once now, as the booth is.
 - [x] cross-spawn 7.1.2, and the lock file refreshed as PR #138 does, with a license exception for sharp's 14 binary packages by name.
       Sentry's exception is gone: Lighthouse CI 0.18 no longer brings it in.
 - [x] css-what 8.1.0 and minimatch 11.0.25, both by overrides in `pnpm-workspace.yaml`. The built site was the same, byte for byte.

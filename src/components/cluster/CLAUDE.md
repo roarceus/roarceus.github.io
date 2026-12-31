@@ -18,7 +18,7 @@
   is the one place that ends a visit: whatever moves the camera on changes the selection or opens a card, and `run.ts` ends it for any
   other command. Never end it from a new spot in the scene: call `leaveBooth()`. `booth.ts` fades by how far the camera is zoomed out (`FAR`),
   never by how far the booth is: turned around at home it must stay. A thing added to the scene picks before its first frame, so `show`
-  places it at once. What only takes clicks hides its material, not itself (`shows` in `pick.ts`). Its materials light themselves a little: under the awning my face would be too dark. The card reserves
+  places it at once (`updateWorldMatrix`), as `addPod` does: else it takes the clicks of the lighthouse island, in the scene's middle (#400). What only takes clicks hides its material, not itself (`shows` in `pick.ts`). Its materials light themselves a little: under the awning my face would be too dark. The card reserves
   room for the helm's buttons (above it on phones, under it on the desk); check `booth.spec.ts` at 1024x700 and 844x390 after adding a plank.
 - **The booth on upright phones (#354):** `boothSideView` looks along the pier, on screens under 600px wide (`upright` is for
   tablets too, and they keep their view). After moving the booth, the pier, or the ship's dock, run

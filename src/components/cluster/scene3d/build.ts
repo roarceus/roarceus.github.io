@@ -208,6 +208,8 @@ export function* buildScene(
     edge.visible = false;
     mesh.add(edge);
     cluster.add(mesh);
+    // Until a frame is drawn a clone would pick as if it stood in the middle of the scene.
+    mesh.updateWorldMatrix(true, true);
     pods.set(pod.slug, mesh);
     return mesh;
   };

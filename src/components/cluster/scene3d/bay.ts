@@ -115,6 +115,8 @@ export function* buildBay({
     parts,
     show: () => {
       cluster.add(...ashore);
+      // Until a frame is drawn the bottle would pick as if it floated in the middle of the scene.
+      for (const part of ashore) part.updateWorldMatrix(true, true);
       sea.group.add(sky.sky);
       sea.water.add(sky.wide);
     },
