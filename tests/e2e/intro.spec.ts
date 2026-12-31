@@ -193,8 +193,21 @@ test.describe('the arrival card @dashboard', () => {
           await box(page.locator('[data-dock]')),
         ];
         expect(paper.x).toBeGreaterThanOrEqual(0);
-        expect(Math.max(paper.x + paper.width, close.x + close.width)).toBeLessThanOrEqual(width);
-        expect(Math.min(paper.y, close.y)).toBeGreaterThanOrEqual(header.y + header.height - 1);
+        expect(paper.x + paper.width).toBeLessThanOrEqual(width);
+        expect(paper.y).toBeGreaterThanOrEqual(header.y + header.height - 1);
+        // On the paper (#404), beside the card's two lines, which never wrap.
+        expect(close.x).toBeGreaterThanOrEqual(paper.x);
+        expect(close.x + close.width).toBeLessThanOrEqual(paper.x + paper.width);
+        expect(close.y).toBeGreaterThanOrEqual(paper.y);
+        const lines = [
+          await box(card(page).getByText(/^PORT OF/)),
+          await box(card(page).getByText('ARRIVAL CARD', { exact: true })),
+        ] as const;
+        expect(lines[1].y).toBeGreaterThan(lines[0].y);
+        for (const line of lines) {
+          expect(line.x + line.width).toBeLessThanOrEqual(close.x);
+          expect(line.height).toBeLessThan(24);
+        }
         expect(paper.y + paper.height).toBeLessThanOrEqual(dock.y + 1);
         for (const button of await card(page).getByRole('button').all())
           expect((await box(button)).height).toBeGreaterThanOrEqual(MIN_TARGET);
@@ -245,6 +258,48 @@ test.describe('the turn of the light @dashboard', () => {
       }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
     });
   const said = (page: Page) => page.evaluate(() => (window as unknown as { said: string[] }).said);
+
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+  ] as const)
+    test(`the card and its Close cover no name in the harbor at ${String(width)}x${String(height)} (#404)`, async ({
+      page,
+    }) => {
+      oncePerBrowser();
+      await page.setViewportSize({ width, height });
+      await harbor(page);
+      await expect(card(page)).toHaveCSS('translate', /^(none|0px)$/);
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const over = [
+                ...document.querySelectorAll('[data-arrival-card], [data-arrival-card] button'),
+              ].map((part) => part.getBoundingClientRect());
+              const names = [...document.querySelectorAll('[data-label]')].filter((name) =>
+                name.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }),
+              );
+              return {
+                shown: names.length > 0,
+                covered: names
+                  .filter((name) => {
+                    const at = name.getBoundingClientRect();
+                    return over.some(
+                      (box) =>
+                        at.left < box.right &&
+                        at.right > box.left &&
+                        at.top < box.bottom &&
+                        at.bottom > box.top,
+                    );
+                  })
+                  .map((name) => name.textContent),
+              };
+            }),
+          FRAMED,
+        )
+        .toEqual({ shown: true, covered: [] });
+    });
 
   test('passes all six islands, says each, and ends where it started', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });

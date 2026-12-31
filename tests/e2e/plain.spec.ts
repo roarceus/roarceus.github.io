@@ -52,9 +52,10 @@ test.describe('plain view', () => {
     await expect(page.getByRole('heading', { level: 2, name: 'Projects', exact: true })).toBeInViewport();
   });
 
-  test('lists roles newest first with plain date ranges and metrics', async ({ page }) => {
+  test('lists roles in their order, with plain date ranges and metrics', async ({ page }) => {
     const roles = page.locator('#experience article');
-    await expect(roles.first()).toContainText('Northeastern University');
+    // Industry jobs first, whatever the dates (#401).
+    await expect(roles).toContainText(['MasterControl', 'Capgemini', 'Northeastern University', 'Sparks']);
     const mastercontrol = roles.filter({ hasText: 'MasterControl' });
     await expect(mastercontrol).toContainText('Jun 2025 - Dec 2025');
     await expect(mastercontrol).toContainText('60+ repos');

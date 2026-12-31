@@ -42,6 +42,7 @@ const input = (): SnapshotInput => ({
         highlights: [{ text: 'Shipped a bot.' }],
         tech: ['Kubernetes'],
         node: 'mastercontrol',
+        order: 2,
         cluster: true,
       },
     },
@@ -58,6 +59,7 @@ const input = (): SnapshotInput => ({
         highlights: [],
         tech: ['PHP'],
         node: 'sparks-foundation',
+        order: 1,
         cluster: false,
       },
     },
@@ -203,7 +205,7 @@ describe('buildSnapshot', () => {
       ['mumbai', true],
       ['sparks-foundation', true],
     ]);
-    expect(snapshot.experience.map((role) => role.name)).toEqual(['mastercontrol', 'sparks']);
+    expect(snapshot.experience.map((role) => role.name)).toEqual(['sparks', 'mastercontrol']);
     expect(snapshot.education).toEqual([
       {
         name: 'mumbai',
@@ -227,7 +229,7 @@ describe('buildSnapshot', () => {
   });
 
   it('maps roles and projects to the fields commands need', () => {
-    expect(snapshot.experience[0]).toEqual({
+    expect(snapshot.experience[1]).toEqual({
       name: 'mastercontrol',
       org: 'MasterControl',
       role: 'DevOps Engineer (Co-op)',

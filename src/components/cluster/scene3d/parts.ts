@@ -25,7 +25,11 @@ const turn = () =>
  * Builds something part by part, and lets the page breathe in between (#383): built at once, the scene and what comes to
  * it later held up clicks and typing for up to a tenth of a second each.
  */
-export async function inParts<T>(parts: Generator<undefined, T>): Promise<T> {
+export async function inParts<T>(
+  parts: Generator<undefined, T>,
+  /** Waited for after each part, for work that goes on elsewhere (#411). */
+  settle?: () => Promise<void>,
+): Promise<T> {
   // Whatever asks for it has just worked too.
   let since = -Infinity;
   for (;;) {
@@ -38,6 +42,7 @@ export async function inParts<T>(parts: Generator<undefined, T>): Promise<T> {
     }
     const part = parts.next();
     if (part.done) return part.value;
+    if (settle) await settle();
   }
 }
 

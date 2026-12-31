@@ -10,9 +10,9 @@ const OBJECTS: readonly SceneObject[] = [
   {
     key: 'node:mastercontrol',
     command: 'kubectl describe node mastercontrol',
-    label: 'node mastercontrol, 1 pods',
+    label: 'node mastercontrol, 1 pod',
     name: 'node/mastercontrol',
-    detail: '1 pods',
+    detail: '1 pod',
   },
   {
     key: 'component:etcd-control-plane',

@@ -116,7 +116,7 @@ Production-grade layout. New top-level folders or changes to this structure need
 │   ├── e2e/                    # Playwright specs
 │   ├── smoke/                  # checks against a live URL
 │   ├── static/                 # repo-wide checks (root paths, tokens, share cards)
-│   ├── visual/                 # empty until we decide in Stage 9
+│   ├── visual/                 # pictures of four pages, compared in CI
 │   └── fixtures/  support/
 ├── astro.config.mjs  tsconfig.json  playwright.config.ts  vitest.config.ts
 ├── eslint, prettier, commitlint, lighthouserc, knip, dependency-cruiser configs
@@ -697,8 +697,8 @@ none. The stops come from the layout, so a new island joins by itself, but it ne
   - **Responsive assertions on every key page and width:** no horizontal overflow
     (`document.documentElement.scrollWidth <= window.innerWidth`), header and top-bar controls visible and tappable,
     no overlapping or clipped interactive elements.
-  - **Visual regression:** none yet. We decide in Stage 9, since the UI refresh would replace every baseline
-    ([runbook](runbooks/updating-visual-baselines.md)).
+  - **Visual regression (#405):** pictures of the plain view, a project page, the 404 page, and the flat map, on a phone and a
+    desk, in Chromium on Linux ([runbook](runbooks/updating-visual-baselines.md)). None of the 3D harbor: graphics cards differ.
   - **Runtime errors fail tests:** every e2e test fails on any uncaught exception or `console.error`.
 - **Component tests**: Vitest + React Testing Library (happy-dom) for the islands: terminal input, history, autocomplete,
   output rendering, chips, map selection, detail panel, contact form validation and error states.

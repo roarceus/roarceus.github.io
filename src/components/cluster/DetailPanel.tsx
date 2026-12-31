@@ -282,22 +282,30 @@ function listRows(view: PanelView, base: string) {
     case 'experience':
       return [
         ...listHead(view.run, LIST_TITLES[view.kind]),
-        ...view.entries.map((entry) => (
-          <div key={`${entry.node}-${entry.start}-${entry.title}`} className="flex flex-col">
-            <div className={rowClass}>
+        ...view.groups.flatMap(({ title, entries }) =>
+          entries.map((entry, index) => (
+            <div key={[title, entry.node, entry.title, entry.dates].join()}>
+              {/* In its first row's block, so a page never ends with a heading alone. */}
+              {index === 0 && (
+                <h3 className="mt-1 mb-1.5 border-b border-border pb-1 text-sm font-semibold text-text">
+                  {title}
+                </h3>
+              )}
               <RunLink
                 run={`kubectl describe node ${entry.node}`}
                 base={base}
                 source="link"
-                className={rowLink}
+                className={`${rowLink} font-mono text-panel`}
               >
                 {entry.title}
               </RunLink>
-              <span className="shrink-0 text-text-muted">{entry.start}</span>
+              <p className={`${rowClass} text-text-muted`}>
+                <span>{entry.cordoned ? `${entry.org}, cordoned` : entry.org}</span>
+                <span className="shrink-0">{entry.dates}</span>
+              </p>
             </div>
-            <p className={listEyebrow}>{entry.cordoned ? `${entry.org}, cordoned` : entry.org}</p>
-          </div>
-        )),
+          )),
+        ),
       ];
     case 'projects':
       return [...listHead(view.run, LIST_TITLES[view.kind]), ...view.pods.map((pod) => podRow(pod, base))];

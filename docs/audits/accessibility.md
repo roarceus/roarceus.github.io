@@ -48,12 +48,19 @@ Not a rule, but fixed along with it: with reduced motion, the camera could stop 
 
 ### Listed, not fixed
 
-- At 320x200, Tab in Firefox can leave a button of the arrival card half in view: it doesn't scroll to what's already partly there.
-- On phones the row of sections slides sideways, so the button in focus can be partly cut (`Certifications`, `Step inside`).
-- In the turn, the raft can cover part of a certificate's name at 320px wide and at 844x390.
-- The command line in the phone's window scrolls sideways in its own box, which takes focus.
+I went through this list for 1.0.0 (#404) and accept what is left, each for its reason.
+
+- At 320x200, Tab in Firefox can leave a button of the arrival card half in view: it doesn't scroll to what's already partly there. The rule asks for
+  a part in view only, and a script that scrolls would fight the browser.
+- On phones the row of sections slides sideways, so the button in focus can be partly cut (`Certifications`, `Step inside`). It's never
+  hidden whole, and the cut shows that the row goes on.
+- In the turn, the raft can cover part of a certificate's name at 320px wide and at 844x390. The turn lasts
+  seconds, and the name is in full before and after it.
+- The command line in the phone's window scrolls sideways in its own box, which takes focus. A command is
+  one line, as in a real terminal.
 - The job line under my name is cut with an ellipsis at 320px, and at 375px with the widest text spacing. The plain view has it in full.
-- At 320x256 the warning about a weak connection passes over the helm's `Shift` key for a moment.
+- At 320x256 the warning about a weak connection passes over the helm's `Shift` key for a moment. That's a 1280x1024 window
+  at 400% zoom, and the warning goes by itself.
 
 ### Not tested
 
@@ -115,16 +122,20 @@ results, ten command views run at four sizes, and `tokens.test.ts` covers the ma
 
 ### Listed, not fixed
 
+I went through this list for 1.0.0 (#404) and accept what is left, each for its reason.
+
 - **Pods that don't match a skill filter** dim to 25% (2D) and 12% (3D). The dimming is the message, it
   lasts until Esc, and the panel lists the matches at full contrast. A strict reading of 1.4.11 could ask
   for 3:1 here too, which would make the filter hard to see. I kept the dimming (2026-12-16).
 - The pause lasts until the page reloads. A saved choice would need `localStorage`. If the scene falls back
-  to the 2D map while paused, the button goes with it; nothing on that map starts by itself.
+  to the 2D map while paused, the button goes with it; nothing on that map starts by itself. The system's own
+  reduced motion setting lasts.
 - With the widest text spacing at 1280, the role in the top bar is cut with an ellipsis; the panel shows
   it in full.
-- A hovered certificate's label on the 2D map crosses the control plane's shapes. It has a dark outline.
-- A node with one pod is read as `1 pods`.
-- At 400% zoom the details window shows a few lines per page, so a pod takes about seven pages.
+- A hovered certificate's label on the 2D map crosses the control plane's shapes. Its dark outline keeps it
+  readable.
+- At 400% zoom the details window shows a few lines per page, so a pod takes about seven pages. All of it can be
+  reached, and the plain view has it on one page that scrolls.
 
 ### Not tested
 

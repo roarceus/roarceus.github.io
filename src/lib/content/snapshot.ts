@@ -181,7 +181,7 @@ export function buildSnapshot(input: SnapshotInput): ClusterSnapshot {
     booth: boothOf(input),
     bottle: input.bottle,
     intro: introOf(input.intro, onMap),
-    experience: sortByRecency(input.experience)
+    experience: sortByOrder(input.experience)
       .filter(({ data }) => onMap.has(data.node))
       .map(({ id, data }) => ({
         name: id,

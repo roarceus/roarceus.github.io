@@ -66,9 +66,13 @@ the harbor stays in 3D.
 
 ### Listed, not fixed, in Stage 8
 
-- A request's light can pass close to the camera at the helm, and is a large pale disc for a moment.
+I went through this list for 1.0.0 (#404) and accept what is left, each for its reason.
+
+- A request's light can pass close to the camera at the helm, and is a large pale disc for a moment. Hiding it near the
+  camera would make lights blink out.
 - Firefox shows no focus ring after Enter on a button that was just clicked, only from the first Tab on. That's the browser's own rule.
-- Firefox keeps the harbor's cursors if the system's contrast setting changes during a visit, until the next load.
+- Firefox keeps the harbor's cursors if the system's contrast setting changes during a visit, until the next load. That's rare, and the
+  cursors work all the same.
 
 ### Not site bugs, in Stage 8
 
@@ -144,8 +148,11 @@ Sizes: 320x568 and 768x1024 with touch, 1280x800 and 2560x1440 with a mouse. Thr
 
 ### Listed, not fixed
 
-- Page heights differ by at most 1px in Firefox (rounding).
-- Firefox scrolls the plain view's section links a little less far, so the current one can be cut at the edge.
+I went through this list for 1.0.0 (#404) and accept what is left, each for its reason.
+
+- Page heights differ by at most 1px in Firefox (rounding), which nobody can see.
+- Firefox scrolls the plain view's section links a little less far, so the current one can be cut at the edge. The
+  heading it leads to is in view.
 
 ### Not site bugs
 

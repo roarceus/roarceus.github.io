@@ -18,6 +18,13 @@ const STREAK = 2;
 const UNANSWERED = 30;
 
 /**
+ * A frame the GPU works on for longer than this makes the next one wait (#411): Chrome let up to seven of software graphics'
+ * frames wait in line, and the page's next question to WebGL stood still behind all of them. A driver that doesn't answer
+ * holds nothing up for longer than `most`.
+ */
+const HOLD_MS = { over: 100, most: 5000 };
+
+/**
  * What each drawn frame took (#382), whoever was slow: the page, or the GPU, which draws apart from it. The
  * browser's own frames can't say: at rest the scene draws at most every second one, a slow GPU lets a few wait,
  * and the page gets quick, empty frames in between. So a fence goes in after each draw, and says when the GPU got there.
@@ -39,7 +46,17 @@ export function frameCosts(
   let last = 0;
   let free = 0;
   let total = 0;
+  /** The GPU took long for the last frame it finished, and when that was. */
+  let slow = false;
+  let finished = 0;
   return {
+    /** Whether the next frame should wait for the GPU, as of the last `tick`. */
+    holds(now: number): boolean {
+      const first = sent.find(({ done }) => done === undefined);
+      if (!first) return false;
+      const waited = now - first.at;
+      return waited < HOLD_MS.most && (slow || waited > HOLD_MS.over);
+    },
     /** After drawing the frame of `now`; `moved` when something still moves after it. */
     drawn(now: number, moved: boolean) {
       const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
@@ -57,6 +74,8 @@ export function frameCosts(
         if (gl.getSyncParameter(frame.sync, gl.SYNC_STATUS) !== gl.SIGNALED) break;
         // At some point since the browser's last frame: from then, or a fast GPU on a slow screen looks slow.
         frame.done = Math.max(frame.at, last);
+        slow = frame.done - Math.max(frame.at, finished) > HOLD_MS.over;
+        finished = frame.done;
       }
       // A frame that's half a second late counts as hidden, since a covered window gets none (`loop.ts`). A GPU
       // that still works on the last one isn't covered, it's slow.

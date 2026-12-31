@@ -170,14 +170,14 @@ export function unscheduledPods(projects: readonly Entry<ClusterProject>[]): Pod
 const liveNodes = (nodes: readonly ClusterNode[]) =>
   new Set(nodes.filter((node) => !node.cordoned).map((node) => node.name));
 
-/** Rows of `kubectl get experience`: roles on the map, newest first. */
+/** Rows of `kubectl get experience`: roles on the map, in the order given: the content's (#401). */
 export function experienceRows(
   experience: readonly Entry<ClusterExperience>[],
   nodes: readonly ClusterNode[],
   now: Date,
 ): ExperienceRow[] {
   const onMap = liveNodes(nodes);
-  return sortByRecency(experience)
+  return experience
     .filter(({ data }) => onMap.has(data.node))
     .map(({ id, data }) => ({
       name: id,

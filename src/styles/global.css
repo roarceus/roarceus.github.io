@@ -524,6 +524,21 @@
 :root[data-connection='back'] [data-signal-note] {
   animation: page-back calc(var(--duration-slow) * 3) var(--ease-standard) backwards;
 }
+/* On the way out it fades as the dark closes over the picture (`DARK.in` in `scene3d/signal.ts`, #410). */
+:root[data-connection='fading'] body:has(canvas) > :not(:has(canvas)),
+:root[data-connection='fading'] body :has(canvas) > :not(:has(canvas), canvas, [data-signal]),
+:root[data-connection='fading']
+  body
+  :has(canvas)
+  > :is(.contents, astro-island):not(:has(canvas), [data-signal])
+  > * {
+  animation: page-away calc(var(--duration-slow) * 5 / 3) var(--ease-standard) forwards;
+}
+@keyframes page-away {
+  to {
+    opacity: 0;
+  }
+}
 @keyframes page-back {
   from {
     opacity: 0;

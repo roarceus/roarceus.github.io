@@ -75,6 +75,15 @@ describe('inParts', () => {
     expect(log).toEqual(['pause', '6 ms', 'pause', '6 ms', 'pause']);
   });
 
+  it('waits after each part for what it is told to (#411)', async () => {
+    const { parts, log } = work([2, 2]);
+    await inParts(parts(), () => {
+      log.push('wait');
+      return Promise.resolve();
+    });
+    expect(log).toEqual(['pause', '2 ms', 'wait', '2 ms', 'wait']);
+  });
+
   it('fails with the part that failed', async () => {
     // eslint-disable-next-line require-yield -- it fails before its first part is done
     function* broken(): Generator<undefined, string> {

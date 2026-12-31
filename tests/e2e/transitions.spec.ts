@@ -127,23 +127,27 @@ test.describe('leaving / while the 3D scene moves @dashboard', () => {
     await landed(page);
     // WebKit reports the terminal's data file, cut off mid-load, as a page error (checks.ts).
     await finishLoading(page);
-    // Describing a pod glides the camera to it (a node keeps the camera where it is).
-    const input = page.getByRole('combobox', { name: 'Command' });
-    await input.fill('kubectl describe pod asktrace');
-    // A slow runner's frame can take longer than the whole 900 ms glide, which then has no middle to leave in (#339).
-    await steadyTime(page);
-    // The page leaves by itself the moment the camera is on its way: checks from here could miss it between two of
-    // them (#322), or leave once it had landed.
+    // The page picks the pod, which glides the camera to it (a node keeps the camera where it is), and leaves by itself
+    // the moment the camera is on its way. Checks from here could miss that between two of them (#322). They would also
+    // each wait for the frames in front of them: typing the command and three more questions took 20 s of the test's 30
+    // on a slow runner at 1920 (#411). So both of these go at once.
     const left = page.waitForURL(/\/plain\/$/);
-    await plainView(page).evaluate((link: HTMLElement) => {
-      const start = window.__scene3d?.camera?.().distance;
-      const timer = setInterval(() => {
-        if (!window.__scene3d?.gliding?.() || window.__scene3d.camera?.().distance === start) return;
-        clearInterval(timer);
-        link.click();
-      }, 10);
-    });
-    await input.press('Enter');
+    await Promise.all([
+      // Its frame can take longer than the whole 900 ms glide, which then has no middle to leave in (#339).
+      steadyTime(page),
+      page.evaluate(() => {
+        const link = document.querySelector<HTMLElement>('[data-scene-header] a[href$="plain/"]');
+        const pod = document.querySelector<HTMLElement>('[role="toolbar"] [data-object="pod:asktrace"]');
+        if (!link || !pod) throw new Error('no link or no pod');
+        const start = window.__scene3d?.camera?.().distance;
+        const timer = setInterval(() => {
+          if (!window.__scene3d?.gliding?.() || window.__scene3d.camera?.().distance === start) return;
+          clearInterval(timer);
+          link.click();
+        }, 10);
+        pod.click();
+      }),
+    ]);
     await left;
     await expectLeft(page);
   });

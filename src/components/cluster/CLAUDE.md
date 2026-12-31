@@ -47,6 +47,10 @@
   Anything new that takes longer than that gets a `yield`. What only shows up later (a gull, a packet) needs a hidden twin in the
   scene from the start (`primer`), or its shaders are made in the middle of a frame: 60 ms for the first gull. On phones 3D waits for
   the first paint, since a WebGL context asked for earlier blocks the page until then.
+- **Without a GPU (#411)** the page waits at the end of a frame, or at its next question to WebGL, until all it sent is drawn. So the loop
+  sends one frame at a time there (`holds` in `fps.ts`), and where the browser lacks `KHR_parallel_shader_compile`, what joins after the
+  first frame brings in four new shader programs a frame (`bring-in.ts`), then fades. Such a program is made when it's first drawn, about
+  0.1 s each. Every frame more delays each part after it: one too many per part cost 1.5 s in all. With a GPU nothing of this runs. A mesh that's still out has layer 0 off: `visible` is for everyone else.
 - **Shadows (#307)** are drawn again only when asked: a new thing that moves a caster must set `shadowsDue` or count in
   `casting`, or its shadow stays behind. Idle motion must never move one.
 - **Colors (#307):** ACES tone mapping changes every lit color, so compare with the concept on screen, not by hex. The
@@ -145,7 +149,8 @@
   so the cards take what they show from the scene's state. The helm asks `locked()` for every input itself, never only the
   button. `weather()` runs after everything else has placed itself in a frame. Whatever leaves midway goes through `skip`
   or `dispose`, which put back fog, lamps, sunset, names, the page, and lock: add what a new effect changes there and to `wellAgain` in `signal.test.ts`.
-  During an ending `data-connection='lost'` on the root hides all but the canvas and `[data-signal]` (`global.css`): what has to show then
+  For the first half second `data-connection` is `fading`: the page fades with the picture and is `inert` (#410). Then
+  `data-connection='lost'` on the root hides all but the canvas and `[data-signal]` (`global.css`): what has to show then
   goes in there. At the end it's `back` for a second, while the rest fades in: a new wrapper beside the canvas with no box of its own needs
   `contents`, or what's in it pops up. The sun is the first child of the bay's sky, and sets with `dusk`.
 - **Bottle (#341):** `bottleNote` (`lib/state/bottle.ts`) alone opens and closes it, and folds the other cards. `card-focus.ts` has

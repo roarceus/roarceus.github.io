@@ -52,6 +52,9 @@ const FOG = { near: 12, far: 105 };
 const SETS = 38;
 /** How long the page has to fade in again, a bit more than it takes (`data-connection` in `styles/global.css`). */
 const FADE_MS = 1000;
+/** All that stands beside the harbor, which fades out with it. */
+const BESIDE =
+  'body:has(canvas) > :not(:has(canvas)), body :has(canvas) > :not(:has(canvas), canvas, [data-signal])';
 /** How fast the weather clears once the ship is back, a second. */
 const CLEARS = 0.6;
 /** How long a message stays, in ms. */
@@ -222,17 +225,29 @@ export function raiseSignal(scene: SignalScene): LostSignal {
 
   /** What had the focus before the page went away. */
   let focused: Element | null = null;
-  let away = false;
-  /** Only the harbor and what this file shows stay on the page (`data-connection` in `styles/global.css`), until the ship is back. */
-  const hide = (on: boolean, fades = false) => {
-    if (on === away) return;
-    away = on;
+  let away: 'fading' | 'lost' | undefined;
+  /** What can't be reached while it fades, since it can still be seen. */
+  let unreachable: HTMLElement[] = [];
+  /**
+   * Only the harbor and what this file shows stay on the page (`data-connection` in `styles/global.css`), until the ship is
+   * back. The rest fades out with the picture (#410).
+   */
+  const hide = (to?: typeof away, fades = false) => {
+    if (to === away) return;
     const { documentElement: page } = document;
-    if (on) {
-      focused = document.activeElement;
-      page.dataset.connection = 'lost';
+    if (to) {
+      if (!away) {
+        focused = document.activeElement;
+        unreachable = [...document.querySelectorAll<HTMLElement>(BESIDE)].filter(({ inert }) => !inert);
+        for (const part of unreachable) part.inert = true;
+      }
+      away = to;
+      page.dataset.connection = to;
       return;
     }
+    away = undefined;
+    for (const part of unreachable) part.inert = false;
+    unreachable = [];
     delete page.dataset.connection;
     if (fades) {
       page.dataset.connection = 'back';
@@ -272,7 +287,7 @@ export function raiseSignal(scene: SignalScene): LostSignal {
     shine(0, 0);
     css('--dark', 0);
     css('--warm', 0);
-    hide(false, !reduced());
+    hide(undefined, !reduced());
     scene.lock(false);
     say(note);
   };
@@ -289,8 +304,8 @@ export function raiseSignal(scene: SignalScene): LostSignal {
     css('--left', phase === 'losing' ? state.left / SECONDS : 1);
     if (!ending) return;
     const still = ending === 'cut';
-    // Once the dark has closed over it.
-    if (still || phase !== 'lost' || state.time >= DARK.in) hide(true);
+    // Gone once the dark has closed over it.
+    hide(still || phase !== 'lost' || state.time >= DARK.in ? 'lost' : 'fading');
     css(
       '--dark',
       phase !== 'lost'
@@ -422,7 +437,7 @@ export function raiseSignal(scene: SignalScene): LostSignal {
       bay.plan.air?.hold(false);
       clearTimeout(hush);
       events.abort();
-      hide(false);
+      hide();
       storm = dusk = 0;
       sun.position.y = noon;
       if (base) {

@@ -341,12 +341,34 @@ describe('DetailPanel', () => {
       await run('kubectl get nodes');
       expect(screen.getByText('get nodes')).toBeTruthy();
       expect(screen.getByRole('heading', { name: 'Experience and education' })).toBeTruthy();
-      expect(screen.getByText('Jan 2024')).toBeTruthy();
+      // A heading per group, in one block with its first row, so no page of a phone ends with it (#401).
+      const groups = screen.getAllByRole('heading', { level: 3 });
+      expect(groups.map((heading) => heading.textContent)).toEqual(['Experience', 'Education']);
+      expect(groups.map((heading) => heading.parentElement?.querySelector('a')?.textContent)).toEqual([
+        'DevOps Engineer (Co-op)',
+        'Master of Science, Information Systems',
+      ]);
+      expect(screen.getByText('Jan 2024 - Apr 2026').parentElement?.textContent).toContain(
+        'Northeastern University',
+      );
       expect(screen.getAllByText('Northeastern University')).toHaveLength(2);
       await actAsync(() => {
         fireEvent.click(screen.getByRole('link', { name: 'DevOps Engineer (Co-op)' }));
       });
       expect(lastInput()).toBe('kubectl describe node mastercontrol');
+    });
+
+    it('keeps two roles with the same title apart', () => {
+      const [role] = SNAPSHOT.experience;
+      if (!role) throw new Error('fixture');
+      const again = { ...role, name: 'newer', org: 'Newer Co', node: 'northeastern' };
+      $snapshot.set({ status: 'ready', data: { ...SNAPSHOT, experience: [role, again] } });
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      setup();
+      show({ kind: 'experience' });
+      expect(screen.getByText('Newer Co')).toBeTruthy();
+      expect(error).not.toHaveBeenCalled();
+      error.mockRestore();
     });
 
     it("marks a cordoned node's entries", () => {
@@ -394,7 +416,7 @@ describe('DetailPanel', () => {
       expect(screen.getByText('get pods -l skill=kafka')).toBeTruthy();
       expect(screen.getByRole('heading', { name: 'kafka' })).toBeTruthy();
       const facts = document.querySelector('dl');
-      expect(facts?.textContent).toBe('Category-Levelnot ratedUsed in1 projects');
+      expect(facts?.textContent).toBe('Category-Levelnot ratedUsed in1 project');
       expect(screen.getByRole('link', { name: 'asktrace' })).toBeTruthy();
     });
 

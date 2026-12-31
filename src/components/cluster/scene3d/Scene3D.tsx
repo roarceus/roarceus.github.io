@@ -51,6 +51,7 @@ import { $selection } from '@/lib/state/selection';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 
 import { connectScene } from './adapter';
+import { bringIn } from './bring-in';
 import { buildScene, pickTier, type SceneObjects, type Tier } from './build';
 import {
   actView,
@@ -69,6 +70,7 @@ import {
 } from './camera';
 import { DockPrompt } from './DockPrompt';
 import { countsFrame, frameCosts, sharpness, watchFps } from './fps';
+import { afterQueue } from './gpu-queue';
 import { HelmButtons, HelmCorner } from './HelmButtons';
 import { Labels, type LabelsHandle } from './Labels';
 import { startLoop, type Motion } from './loop';
@@ -88,7 +90,6 @@ import {
   startPicking,
   targetBox,
 } from './pick';
-import { SCENE_BUTTON } from './scene-button';
 import { sceneScreen, watchScreen } from './screen';
 import { SoundButton } from './SoundButton';
 import { drawParts, partsOf } from './warm';
@@ -194,7 +195,7 @@ const BOTTLE_ROW: SceneObject = {
 let SignalWarning: typeof Signals.SignalWarning | undefined;
 
 /** The open object list and what we put over the scene: the labels stay off them, as they do off the crumbs and legend. */
-const OVERLAYS = '[role="toolbar"], [data-step-inside], [data-helm] > *, [data-mooring], [data-bottle]';
+const OVERLAYS = '[role="toolbar"], [data-helm] > *, [data-mooring], [data-bottle]';
 /**
  * What floats over the scene from outside it: the details, the row of buttons at the bottom with the open terminal, and
  * on the desk the header (#305), which is above a phone's scene.
@@ -260,8 +261,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
   /** How the harbor is now, for its sound (#350). */
   const harborRef = useRef<() => Harbor>(undefined);
   const readHarbor = useCallback(() => harborRef.current?.(), []);
-  /** Step inside pressed from the keyboard: once the room's list is in, focus goes to it. */
-  const focusRoomRef = useRef(false);
   const paused = useStore($motionPaused);
   const reduced = useStore($reducedMotion);
   const panelOpen = useStore($panelOpen);
@@ -269,13 +268,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
   const insidePod = useStore($insidePod);
   const game = useStore($game);
   const filtered = useStore($sceneFilter) !== undefined;
-  // Pods with a node, as the panel's Step inside; never from inside one.
-  const stepInto =
-    scene && insidePod === undefined && selection?.kind === 'pod'
-      ? scene.layout.pods.find(
-          (pod) => pod.slug === selection.name && pod.node !== undefined && pod.cloneOf === undefined,
-        )?.slug
-      : undefined;
   // A pod's label shows its live phase: the game's over the snapshot's (ADR 0011).
   const clusterLabels = useMemo(
     () =>
@@ -294,13 +286,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
   );
   const labels = roomLabels ?? clusterLabels;
   const onLabelsLayout = useCallback(() => invalidateRef.current?.(), []);
-
-  // The button goes as the room comes in; from the keyboard, focus moves on to the room's object list.
-  useEffect(() => {
-    if (!focusRoomRef.current || !objects[0]?.key.startsWith('room:')) return;
-    focusRoomRef.current = false;
-    topRef.current?.querySelector<HTMLElement>('[role="toolbar"] button')?.focus();
-  }, [objects]);
 
   // The labels stay off the object list, so a frame follows when it opens into a strip.
   const hasOverlays = objects.length > 0;
@@ -328,6 +313,20 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
     renderer.shadowMap.autoUpdate = false;
     renderer.toneMapping = ACESFilmicToneMapping;
     renderer.toneMappingExposure = EXPOSURE;
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    /** Where the browser can't say when a shader is ready, whatever has new ones waits until the graphics made them (#411). */
+    const settle = gl.getExtension('KHR_parallel_shader_compile') ? undefined : () => afterQueue(gl);
+    /** What joined after the first frame and is still to be drawn, where that takes long. */
+    let coming: ReturnType<typeof bringIn> | undefined;
+    if (settle) {
+      const compileAsync = renderer.compileAsync.bind(renderer);
+      renderer.compileAsync = async (...args) => {
+        const part = await compileAsync(...args);
+        await settle();
+        coming?.hold(args[0]);
+        return part;
+      };
+    }
     const hook = window.__scene3d;
     const baseline = { ...renderer.info.memory };
     const camera = new PerspectiveCamera();
@@ -579,8 +578,16 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       let bayLoads: Promise<BayScene | undefined> | undefined;
       /** Fades in what loads after the harbor. Behind the arrival's closed doors it's there whole at once (#388). */
       const appear = (fade: (share: number) => void) => {
-        if ($arrival.get() === 'loading') fade(1);
-        else clock.add({ duration: BAY_MS, apply: fade });
+        const whole = $arrival.get() === 'loading';
+        if (whole) fade(1);
+        const start = () => {
+          if (!whole) clock.add({ duration: BAY_MS, apply: fade });
+          // What waited had no shadow yet.
+          shadowsDue = true;
+          loop.invalidate();
+        };
+        if (coming) coming.after(start);
+        else start();
       };
       /** What each island was, and the lines around the kinds (#343). */
       let landmarks: Landmarks | undefined;
@@ -788,7 +795,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
       };
       // The low-fps check (design doc §10) counts only motion after the arrival, never reduced motion. It reads what
       // a frame took, not how many there are: idle motion draws 30 or 60 a second on the fastest computer (#307).
-      const costs = frameCosts(renderer.getContext() as WebGL2RenderingContext);
+      const costs = frameCosts(gl);
       // The test build leaves it off unless a test sets its limits: CI draws in software.
       const limits = hook ? window.__fpsWatch : {};
       const fps = limits && watchFps(onSlow, limits);
@@ -832,6 +839,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         signal?.weather();
         // The last frame of a move still changes where things are, so one more counts.
         const casting = working || turning || sailing;
+        if (coming?.next()) loop.invalidate();
         renderer.shadowMap.needsUpdate = shadowsDue || casting || castersMoving;
         shadowsDue = false;
         castersMoving = casting;
@@ -843,6 +851,14 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         if ((!idle || drifted) && !flight && !turn) placeLabels();
         if (!ready) {
           ready = true;
+          if (settle) {
+            coming = bringIn(
+              objects.scene,
+              (material) =>
+                (renderer.properties.get(material) as { currentProgram?: unknown }).currentProgram,
+            );
+            coming.know(objects.scene);
+          }
           drawn = { ...renderer.info.memory };
           onReady();
           const booths = loadLandmarks().then(loadBooth);
@@ -876,6 +892,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         return motion;
       };
       const loop = startLoop(draw, {
+        holds: (now) => costs.holds(now),
         onTick: (now, hidden) => {
           costs.tick(now, hidden, (at, moved) => {
             if (sharp.frame(at, moved) !== undefined) {
@@ -1747,7 +1764,12 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         const { scene, cluster } = objects;
         const parts = partsOf(scene, cluster);
         compileInParts(renderer, parts, camera, scene, () => live)
-          .then(() => inParts(drawParts(renderer, parts, camera, scene, () => live)))
+          .then(() =>
+            inParts(
+              drawParts(renderer, parts, camera, scene, () => live),
+              settle,
+            ),
+          )
           .then(begin, begin);
       };
       const stopArrival = $arrival.listen((phase) => {
@@ -1952,6 +1974,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
         // A turned phone starts away from the booth.
         if (atBooth) leaveBooth();
         live = false;
+        coming = undefined;
         fit = undefined;
         focusRef.current = undefined;
         invalidateRef.current = undefined;
@@ -2094,7 +2117,7 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
           className={`${CORNER} pointer-events-none *:pointer-events-auto in-data-[renderer=svg]:hidden ${panelOpen ? 'phone:hidden' : ''} ${counter || noteOpen ? 'phone:top-3 phone:bottom-auto' : ''} ${noteOpen ? 'phone:[@media(max-height:600px)]:hidden' : ''}`}
         >
           <HelmCorner
-            steering={steering && !locked}
+            steering={steering}
             dock={dock}
             boosting={boosting}
             onBoost={(on) => helmRef.current?.boost(on)}
@@ -2168,21 +2191,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
               else void runCommand(command, 'link');
             }}
           />
-          {stepInto !== undefined && (
-            <button
-              type="button"
-              data-step-inside
-              data-cursor="doors"
-              onClick={(event) => {
-                // A click with no pointer: the keyboard's.
-                focusRoomRef.current = event.detail === 0;
-                void runCommand(`kubectl exec -it ${stepInto} -- sh`, 'link');
-              }}
-              className={`absolute z-dock ${SCENE_BUTTON} pointer-events-auto top-0 right-0 phone:landscape:right-auto`}
-            >
-              Step inside {stepInto}
-            </button>
-          )}
         </div>
       )}
     </>

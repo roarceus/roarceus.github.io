@@ -60,18 +60,6 @@ export const SNAPSHOT: ClusterSnapshot = {
   },
   experience: [
     {
-      name: 'northeastern-ta',
-      org: 'Northeastern University',
-      role: 'Teaching Assistant, Network Structures & Cloud Computing (CSYE 6225)',
-      type: 'teaching',
-      node: 'northeastern',
-      start: '2026-01',
-      end: '2026-04',
-      summary: 'Helped students ship cloud apps.',
-      tech: ['AWS', 'Terraform'],
-      highlights: ['Ran labs.'],
-    },
-    {
       name: 'mastercontrol',
       org: 'MasterControl',
       role: 'DevOps Engineer (Co-op)',
@@ -82,6 +70,18 @@ export const SNAPSHOT: ClusterSnapshot = {
       summary: 'Platform work.',
       tech: ['Kubernetes', 'Probot'],
       highlights: ['Shipped a bot.', 'Cut deploy time.'],
+    },
+    {
+      name: 'northeastern-ta',
+      org: 'Northeastern University',
+      role: 'Teaching Assistant, Network Structures & Cloud Computing (CSYE 6225)',
+      type: 'teaching',
+      node: 'northeastern',
+      start: '2026-01',
+      end: '2026-04',
+      summary: 'Helped students ship cloud apps.',
+      tech: ['AWS', 'Terraform'],
+      highlights: ['Ran labs.'],
     },
   ],
   education: [

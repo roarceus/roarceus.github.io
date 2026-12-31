@@ -1490,6 +1490,54 @@ test.describe('detail panel @dashboard', () => {
     await expect(details.getByText(/^1 \/ \d+$/)).toBeVisible();
   });
 
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [844, 390],
+    [1280, 800],
+    [2560, 1440],
+  ] as const)
+    test(`groups experience and education, no heading alone on a page, at ${String(width)}x${String(height)} (#401)`, async ({
+      page,
+    }) => {
+      test.skip(!test.info().project.name.endsWith('-1280'), 'sets its own viewports');
+      await page.setViewportSize({ width, height });
+      const details = await open(page);
+      await run(page, 'kubectl get nodes');
+      await expect(details.locator('h3')).toHaveText(['Experience', 'Education']);
+      await expect(details.getByText('Jun 2025 - Dec 2025')).toHaveCount(1);
+      /** Which headings, and which parts of the row under each, can be seen on this page. */
+      const seen = () =>
+        details.evaluate((card) => {
+          const shows = (el: Element | null | undefined) => {
+            const box = el?.getBoundingClientRect();
+            if (!el || !box) return false;
+            return [box.top + 1, box.bottom - 1].every((y) => {
+              const at = document.elementFromPoint(box.left + 8, y);
+              return at !== null && el.contains(at);
+            });
+          };
+          return [...card.querySelectorAll('h3')].map((heading) => ({
+            title: heading.textContent,
+            heading: shows(heading),
+            row: shows(heading.parentElement?.querySelector('a')),
+            dates: shows(heading.parentElement?.querySelector('p')),
+          }));
+        });
+      const next = details.getByRole('button', { name: 'Next', exact: true });
+      const found = new Set<string>();
+      await expect(async () => {
+        for (const { title, heading, row, dates } of await seen()) {
+          if (!heading) continue;
+          expect([row, dates], `the first row under ${title}`).toEqual([true, true]);
+          found.add(title);
+        }
+        if (found.size < 2) await next.click({ timeout: 1000 });
+        expect([...found]).toEqual(['Experience', 'Education']);
+      }).toPass({ timeout: 15_000 });
+      await expectNoHorizontalOverflow(page);
+    });
+
   // P3b-2 (#163): the object views, field by field (inventory §3); each pages at 1024x700.
   test('shows each object view in the concept fields, paging at 1024x700', async ({ page }) => {
     test.skip(!test.info().project.name.endsWith('-1280'), 'runs in the 1280px project');

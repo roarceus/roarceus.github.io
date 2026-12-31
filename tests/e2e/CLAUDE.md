@@ -10,6 +10,8 @@
 - Game state (#241): `window.__game.set({ pods, replicas, waiting })` replaces the game's state (what it leaves
   out is empty) and `__game.state()` reads it, in the fixtures build only. Wait for the hook first: it
   comes with the island. Read phases from `data-phase`, the pill's `data-health`, and the terminal.
+- What loads late also makes a page without a GPU answer slowly: a 3D test that asks many questions or reads the pointer calls `allHere(page)`
+  first, with `LONG_MS`. One that needs motion only for a button turns it on last: the ship's coast took 29 s at 2560x1440 on CI (#411).
 - **Never press one of the harbor's buttons by name alone (#359):** most aren't on the page until something calls for them.
   `await chip(page, 'Break something')` shows the button first, wherever it is at this size, and `explore(page)` opens the sections.
   In the terminal, `Next` depends on the last result (#361), so `chip` runs `help` first when the button isn't in it.
@@ -144,6 +146,8 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
   reason (#335).
 - Asking for a WebGL context blocks the page until the graphics process answers, for seconds when another page keeps it busy (#400).
   In a trace it's a gap with no requests right after hydration. A second page that draws a heavy shader in the same browser shows it.
+- To measure a wait as CI has it, launch Chromium with no flags of your own, on 4 cores with two pages (#411): with `--use-angle=swiftshader`
+  the page waits at WebGL's questions instead of at the end of a frame, so it shows other stalls than CI's.
 - To see which tests a slow runner would fail, add an init script to `fixtures.ts` that blocks the first
   `requestAnimationFrame` callback of each frame for 250 ms, and run the file: it failed at the lines CI had (#335).
 - Reproduce a CI-only flake on CI: a temporary workflow that repeats the test with `--retries=0 --repeat-each=N` (#234).
@@ -171,7 +175,7 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
 - CI's first 3D page once took 8 s, when two WebKit tests opened it together; alone it takes 1.2 to 2.1 s. Shader
   compiling may be why, which is a guess. So the dashboard job draws the scene once before its first test
   (`WARM_UP`, `tests/support/warm-up.ts`, #307).
-- The Chromium dashboard specs run in seven CI jobs, WebKit's in six, and Firefox's in two (#322, #329, #341, #361, #315); `tests/static/ci-e2e.test.ts` checks that none is left out. `--shard` cuts by number of tests, not time:
+- The Chromium dashboard specs run in eight CI jobs, WebKit's in six, and Firefox's in two (#322, #329, #341, #361, #315); `tests/static/ci-e2e.test.ts` checks that none is left out. `--shard` cuts by number of tests, not time:
   after adding 3D tests, compare the jobs' times, and move files between parts before one nears its 15 minutes (#339).
 - CI's WebKit draws 3D in software: don't step fake time far at once (each fake frame is a real draw), and click
   "nothing" at a spot clear of every object right then (`emptySpot`), since the scene moves under a fixed spot.

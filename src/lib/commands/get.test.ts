@@ -122,7 +122,7 @@ describe('get experience', () => {
     expect(rows).toEqual(
       expected.map((row) => ({ ...row, name: { text: row.name, run: `kubectl describe node ${row.node}` } })),
     );
-    expect(rows[0]?.role).toBe('teaching-assistant');
+    expect(rows.map(({ role }) => role)).toEqual(['devops-engineer', 'teaching-assistant']);
   });
 
   it('keeps 120-character names and roles whole, never padding a cell', async () => {

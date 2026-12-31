@@ -101,9 +101,9 @@ describe('sceneObjects', () => {
 
   it("gives each object the map's accessible label", () => {
     expect(sceneObjects(layout).map((object) => object.label)).toEqual([
-      'node mastercontrol, 1 pods',
+      'node mastercontrol, 1 pod',
       'node oldjob, cordoned, 0 pods',
-      'node control-plane, 1 pods',
+      'node control-plane, 1 pod',
       'control plane component kube-apiserver',
       'certificate CKA issued',
       'pod asktrace, Running, on mastercontrol',
@@ -113,9 +113,9 @@ describe('sceneObjects', () => {
 
   it('gives each object the details its short name leaves out', () => {
     expect(sceneObjects(layout).map((object) => object.detail)).toEqual([
-      '1 pods',
+      '1 pod',
       'cordoned, 0 pods',
-      '1 pods',
+      '1 pod',
       'control plane component',
       undefined,
       'Running, on mastercontrol',

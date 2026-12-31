@@ -13,6 +13,7 @@ import { $game, $liveSnapshot } from '@/lib/state/game';
 import { $panel, pickedPart } from '@/lib/state/panel';
 import { $insidePod, $sceneFilter } from '@/lib/state/scene';
 import { $selection } from '@/lib/state/selection';
+import { counted } from '@/lib/utils/plural';
 
 /**
  * Keeps the 2D map in step with the stores (design doc stage-4 §5): marks the selected object, dims
@@ -200,7 +201,7 @@ function play(root: Element, live: ClusterSnapshot, places: ClonePlaces): boolea
     const node = root.querySelector(`[data-object="node:${name}"]`);
     const count = node?.querySelector('[data-pods]');
     if (!node || !count) continue;
-    count.textContent = `Ready, ${String(pods.length)} pods`;
+    count.textContent = `Ready, ${counted(pods.length, 'pod')}`;
     node.setAttribute('aria-label', `node ${name}, ${count.textContent}`);
   }
   const phases = new Map(live.projects.map((project) => [project.slug, project.phase]));

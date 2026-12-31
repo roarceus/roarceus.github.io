@@ -1,3 +1,5 @@
+import { counted } from '@/lib/utils/plural';
+
 import type { SceneLayout } from './layout';
 
 /**
@@ -58,15 +60,15 @@ export function sceneObjects(layout: SceneLayout): readonly SceneObject[] {
   return [
     ...layout.nodes.map((node) => {
       const pods = layout.pods.filter((pod) => pod.node === node.name).length;
-      const detail = `${node.cordoned ? 'cordoned, ' : ''}${String(pods)} pods`;
+      const detail = `${node.cordoned ? 'cordoned, ' : ''}${counted(pods, 'pod')}`;
       return object(`node:${node.name}`, `node ${node.name}, ${detail}`, `node/${node.name}`, detail);
     }),
     // The lighthouse island is a node too (#309): its pods are its components.
     object(
       'node:control-plane',
-      `node control-plane, ${String(layout.controlPlane.components.length)} pods`,
+      `node control-plane, ${counted(layout.controlPlane.components.length, 'pod')}`,
       'node/control-plane',
-      `${String(layout.controlPlane.components.length)} pods`,
+      counted(layout.controlPlane.components.length, 'pod'),
     ),
     ...layout.controlPlane.components.map(({ name }) =>
       object(

@@ -304,6 +304,27 @@ describe('leaving midway', () => {
     expect(page.connection).toBeUndefined();
   });
 
+  it('fades the page out with the picture first, where nothing can be reached any more (#410)', () => {
+    const { signal, run } = setup();
+    const page = document.documentElement.dataset;
+    const main = document.body.appendChild(document.createElement('main'));
+    const box = main.appendChild(document.createElement('div'));
+    const [, nav, says] = ['canvas', 'nav', 'p'].map((tag) => box.appendChild(document.createElement(tag)));
+    says?.setAttribute('data-signal', '');
+    const parts = [nav, main.appendChild(document.createElement('footer'))];
+    signal.test.next('beam');
+    signal.test.put(5);
+    for (let i = 0; i < 1000 && signal.test.state().phase !== 'lost'; i++) run(FRAME / 1000);
+    expect(page.connection).toBe('fading');
+    expect(parts.map((part) => part?.inert)).toEqual([true, true]);
+    expect(says?.inert).toBeFalsy();
+    run(0.6);
+    expect(page.connection).toBe('lost');
+    signal.skip();
+    expect(parts.map((part) => part?.inert)).toEqual([false, false]);
+    main.remove();
+  });
+
   it('shows the page at once with motion off', () => {
     const { signal, into, state } = setup();
     into('lost');

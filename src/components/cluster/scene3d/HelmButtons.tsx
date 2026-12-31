@@ -15,7 +15,7 @@ const Key = ({ children }: { children: string }) => (
 
 interface Props {
   steering: boolean;
-  /** The connection is lost (#341): until the ship is back nobody has the helm, and the button does nothing. */
+  /** The connection is lost (#341): until the ship is back the button does nothing, and says what it did while it fades (#410). */
   locked?: boolean;
   onHelm: () => void;
   /** The helm's button, which takes over the focus of a `Dock` that goes. */
@@ -26,8 +26,7 @@ interface Props {
  * The scene's part of the middle group (#359): `Take the helm`, which becomes `Leave the helm` (#329) with the keys beside
  * it. A finger has no keys, so it's told what to do instead. `HelmCorner` says all of it to a screen reader.
  */
-export function HelmButtons({ steering: atHelm, locked = false, onHelm, ref }: Props) {
-  const steering = atHelm && !locked;
+export function HelmButtons({ steering, locked = false, onHelm, ref }: Props) {
   return (
     <>
       {steering && (
@@ -62,7 +61,7 @@ export function HelmButtons({ steering: atHelm, locked = false, onHelm, ref }: P
           letGo(event);
           if (!locked) onHelm();
         }}
-        className={`${plateButton('main')} aria-disabled:text-text-muted`}
+        className={plateButton('main')}
       >
         {steering ? 'Leave the helm' : 'Take the helm'}
       </button>

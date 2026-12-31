@@ -15,12 +15,12 @@ The issues have the scope, the acceptance criteria, and the test approach.
 
 ## Tasks
 
-| Task | Issues                   | What                                                                      | After   |
-| ---- | ------------------------ | ------------------------------------------------------------------------- | ------- |
-| 1    | #399, #400, part of #402 | Security alerts, routine updates, config leftovers, a flake, TypeScript 7 |         |
-| 2    | #401, #404, #405         | Experience and education, fix or accept what is left, visual tests        | 1       |
-| 3    | #402                     | three.js 0.188, alone so it's easy to undo                                | 1       |
-| 4    | #406                     | Final read, sign-off, and 1.0.0                                           | 1, 2, 3 |
+| Task | Issues                             | What                                                                           | After   |
+| ---- | ---------------------------------- | ------------------------------------------------------------------------------ | ------- |
+| 1    | #399, #400, part of #402           | Security alerts, routine updates, config leftovers, a flake, TypeScript 7      |         |
+| 2    | #401, #404, #405, #409, #410, #411 | Experience and education, three bugs, fix or accept what is left, visual tests | 1       |
+| 3    | #402                               | three.js 0.188, alone so it's easy to undo                                     | 1       |
+| 4    | #406                               | Final read, sign-off, and 1.0.0                                                | 1, 2, 3 |
 
 I use the site and try real devices meanwhile (#403). It has no PR and doesn't hold up 1.0.0.
 
@@ -39,33 +39,53 @@ I use the site and try real devices meanwhile (#403). It has no PR and doesn't h
 - [x] TypeScript 7 (PR #123): tried and left out until after 1.0.0. ESLint still can't load its config (`ts-api-utils` 2.5.1), and
       `astro check` refuses to run with it. `typescript-eslint` 8.79 supports only versions under 6.1.
 - [x] Config leftovers, listed in the [Stage 7 plan](stage-7.md).
-- [ ] The whole suite, budgets, and the preview.
+- [x] The whole suite, budgets, and the preview. Merged on 2026-12-30 as PR #407, and all seven Dependabot alerts are closed.
 
 Renovate owns its branches: I make the changes on ours, and it closes its PRs once `main` has the versions.
 
-### Task 2: Site changes and visual tests (#401, #404, #405)
+### Task 2: Site changes and visual tests (#401, #404, #405, #409, #410, #411)
+
+**The page stands still after the arrival (#411),** first
+
+- [x] What holds it up: without a GPU a shader program is made when it's first drawn with, about 0.1 s each here and twice that on
+      CI, and the page waits at the end of that frame. The bay brought 11 or 12 new ones in one frame. With a GPU no call took
+      over 150 ms.
+- [x] The page fixed for visitors without a GPU: one frame at a time, and at most four new programs in each. The longest wait went
+      from about 1.1 s to 0.5 s with two pages, and the last parts come about 2 s later. The test passed 12 of 12 there. The first
+      version let in two and drew a frame too many per part, so they came 4 s later.
+
+**The scene's own Step inside button (#409)**
+
+- [x] A phone can enter a container by touch alone, through the details (390x844, 844x390, 320x568).
+- [x] The button is gone at every size, with what only it used.
+
+**The buttons fade with the picture (#410)**
+
+- [x] The header and the buttons go with the picture once the connection is lost, and none changes its words.
 
 **Experience and education (#401)**
 
 - [x] The look, picked from pictures on 2026-12-30: a heading and a thin line per group, no icons. The full dates stand on the
       right of the company line, so the title has the full width.
-- [ ] An `order` in `src/content/experience/*.yaml`, checked by the schema: MasterControl, Capgemini, teaching assistant,
-      Sparks. The plain view, the snapshot, and `experienceRows` use it. The islands keep their own order, by date.
-- [ ] `listView` in `lib/commands/panel.ts` returns the two groups with a full range (`formatRange`).
-- [ ] `listRows` in `DetailPanel.tsx` draws a heading per group. On phones, a heading stays with its first row.
-- [ ] Unit, component, and e2e tests, and the island budget (81 bytes left in our notes).
+- [x] An `order` in `src/content/experience/*.yaml`, checked by the schema and unique: MasterControl, Capgemini, teaching
+      assistant, Sparks. The plain view, the snapshot, and `kubectl get experience` use it. The islands keep their order, by date.
+- [x] `listView` in `lib/commands/panel.ts` returns the two groups with a full range (`formatRange`).
+- [x] `listRows` in `DetailPanel.tsx` draws a heading per group, in one block with its first row, so no page ends with it.
+- [x] Unit, component, and e2e tests, and the budgets.
 
 **Fix or accept (#404)**
 
-- [ ] Pictures for the arrival card's `Close`, which covers part of an island's name.
-- [ ] A decision on each known issue in STATUS and each "Listed, not fixed" item in the [audits](../audits/).
-- [ ] The fixes, each with a failing test first.
+- [x] The arrival card's `Close`, which covered part of an island's name: it's on the paper now, beside "PORT OF SOHAN PATIL" and
+      "ARRIVAL CARD" on two lines, which I picked from pictures on 2026-12-30. The names keep clear of the card by themselves.
+- [x] A decision on each known issue in STATUS and each "Listed, not fixed" item in the [audits](../audits/): each has its reason there.
+- [x] `1 pods` and `1 projects` say `1 pod` and `1 project`.
 - [ ] Whatever I've written in #403 by then.
 
 **Visual regression tests (#405),** last, so the pictures are taken once, after the looks have changed
 
-- [ ] The plain view, a project page, the 404 page, and the flat map, at a phone and a desk size.
-- [ ] Repeated runs without a flake before the check becomes required, and the runbook.
+- [x] The plain view, a project page, the 404 page, and the flat map, at a phone and a desk size. 80 of 80 repeats matched on my
+      computer, and a changed border color failed 6 of 8 (the flat map doesn't use it).
+- [x] Repeated runs without a flake before the check becomes required (80 of 80 on CI, without retries), and the runbook.
 
 ### Task 3: three.js (#402)
 
