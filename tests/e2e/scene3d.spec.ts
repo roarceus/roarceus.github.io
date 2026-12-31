@@ -1325,7 +1325,7 @@ test.describe('3D scene loader @dashboard', () => {
   });
 
   test('logs reads the updates through the control plane kubelet', async ({ page }) => {
-    // The bay, the command, and the pulses' fade are over 60 frames, and took CI's slow runner all of 30 s (#414).
+    // The bay, the command, and the pulses' fade wait for frames, and took CI's slow runner all of 30 s (#414).
     test.setTimeout(LONG_MS);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await drawn(page);

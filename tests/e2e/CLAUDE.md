@@ -146,6 +146,7 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
   reason (#335).
 - Asking for a WebGL context blocks the page until the graphics process answers, for seconds when another page keeps it busy (#400).
   In a trace it's a gap with no requests right after hydration. A second page that draws a heavy shader in the same browser shows it.
+  WebKit waits 15 s, then logs `WebGL: context lost.` and gives none: seen once here with two workers, at a test's own `getContext` (#414).
 - To measure a wait as CI has it, launch Chromium with no flags of your own, on 4 cores with two pages (#411): with `--use-angle=swiftshader`
   the page waits at WebGL's questions instead of at the end of a frame, so it shows other stalls than CI's.
 - To see which tests a slow runner would fail, add an init script to `fixtures.ts` that blocks the first
