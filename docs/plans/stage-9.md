@@ -92,9 +92,11 @@ Renovate owns its branches: I make the changes on ours, and it closes its PRs on
 Task 2 merged on 2026-12-31 as PR #412, and `main`'s CI failed after it on #413 alone.
 
 - [ ] Lighthouse (#413): `/` is loaded three times before it's measured, and those are thrown away. The same in the weekly check.
-      The limit of 90, the three measured runs, and the median stay.
-- [ ] The kubelet test (#414) has `LONG_MS` and `FRAMED`, shown with slowed frames, and its neighbors are checked for the same.
-- [ ] `scene3d.spec.ts` runs in four parts in Chromium: the middle one of three took 11.9 of its 15 minutes (#414).
+      The limit of 90, the three measured runs, and the median stay. To check on CI: the three loads in the `lighthouse` artifact.
+- [x] The kubelet test (#414) has `LONG_MS` and `FRAMED`. With 1.1 s blocked per drawn frame the old one ran out of its 30 s and the
+      new one took 37. Four neighbors had the same problem and got the same: clicks as 3D takes over, the interrupted glide, the
+      contact form's packet, and the dragged camera. The other eleven passed at 0.9 s a frame.
+- [x] `scene3d.spec.ts` runs in four parts in Chromium: the middle one of three took 11.9 of its 15 minutes (#414).
 - [ ] three.js and its types 0.188.0, in a commit of their own. Its hemisphere light now reflects in standard materials
       (three.js #35580, #35612), which changes the harbor: I pick the look from pictures of both.
 - [ ] Before and after pictures, sizes, and frame times. Then my decision if it crosses a budget.
