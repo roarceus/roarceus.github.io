@@ -1,7 +1,10 @@
 import type { Material, Object3D } from 'three';
 
-/** New programs a frame: each takes software graphics about 0.1 s here, and twice that on CI. */
-const A_FRAME = 2;
+/**
+ * New programs a frame: each takes software graphics about 0.1 s here, and twice that on CI. With two, the longest frame was
+ * hardly shorter, and the whole harbor came a second later.
+ */
+const A_FRAME = 4;
 
 /**
  * Brings in what joins the harbor a few shader programs a frame (#411). Software graphics make a program when something is
@@ -38,7 +41,7 @@ export function bringIn(scene: Object3D, programOf: (material: Material) => unkn
         waiting.set(program, [...(waiting.get(program) ?? []), thing]);
       });
     },
-    /** Before each frame; true when something is new in it, so another has to follow. */
+    /** Before each frame; true when more waits, so another has to follow. */
     next: (): boolean => {
       const programs = due();
       for (const program of programs.slice(0, A_FRAME)) {
@@ -46,13 +49,13 @@ export function bringIn(scene: Object3D, programOf: (material: Material) => unkn
         for (const thing of waiting.get(program) ?? []) thing.layers.enable(0);
         waiting.delete(program);
       }
-      if (programs.length > 0) return true;
+      if (programs.length > A_FRAME) return true;
       const now = then;
       then = [];
       for (const start of now) start();
       return false;
     },
-    /** Runs `start` once all that joined has been drawn. */
+    /** Runs `start` with the frame that has the last of what joined. What the clock gets then begins one frame later. */
     after: (start: () => void) => {
       if (due().length > 0) then.push(start);
       else start();

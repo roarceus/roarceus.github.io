@@ -49,8 +49,8 @@
   the first paint, since a WebGL context asked for earlier blocks the page until then.
 - **Without a GPU (#411)** the page waits at the end of a frame, or at its next question to WebGL, until all it sent is drawn. So the loop
   sends one frame at a time there (`holds` in `fps.ts`), and where the browser lacks `KHR_parallel_shader_compile`, what joins after the
-  first frame brings in two new shader programs a frame (`bring-in.ts`), then fades. Such a program is made when it's first drawn, about
-  0.1 s each. With a GPU nothing of this runs. A mesh that's still out has layer 0 off: `visible` is for everyone else.
+  first frame brings in four new shader programs a frame (`bring-in.ts`), then fades. Such a program is made when it's first drawn, about
+  0.1 s each. Every frame more delays each part after it: one too many per part cost 1.5 s in all. With a GPU nothing of this runs. A mesh that's still out has layer 0 off: `visible` is for everyone else.
 - **Shadows (#307)** are drawn again only when asked: a new thing that moves a caster must set `shadowsDue` or count in
   `casting`, or its shadow stays behind. Idle motion must never move one.
 - **Colors (#307):** ACES tone mapping changes every lit color, so compare with the concept on screen, not by hex. The

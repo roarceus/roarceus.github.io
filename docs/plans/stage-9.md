@@ -50,8 +50,9 @@ Renovate owns its branches: I make the changes on ours, and it closes its PRs on
 - [x] What holds it up: without a GPU a shader program is made when it's first drawn with, about 0.1 s each here and twice that on
       CI, and the page waits at the end of that frame. The bay brought 11 or 12 new ones in one frame. With a GPU no call took
       over 150 ms.
-- [x] The page fixed for visitors without a GPU: one frame at a time, and at most two new programs in each. The longest wait went
-      from about 1.1 s to 0.47 s on 4 cores with two pages, and the last parts come a few seconds later. The test passed 12 of 12 there.
+- [x] The page fixed for visitors without a GPU: one frame at a time, and at most four new programs in each. The longest wait went
+      from about 1.1 s to 0.5 s with two pages, and the last parts come about 2 s later. The test passed 12 of 12 there. The first
+      version let in two and drew a frame too many per part, so they came 4 s later.
 
 **The scene's own Step inside button (#409)**
 
