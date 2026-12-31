@@ -74,7 +74,8 @@ Renovate owns its branches: I make the changes on ours, and it closes its PRs on
 
 **Fix or accept (#404)**
 
-- [ ] The arrival card's `Close`, which covers part of an island's name: three pictures sent on 2026-12-30.
+- [x] The arrival card's `Close`, which covered part of an island's name: it's on the paper now, beside "PORT OF SOHAN PATIL" and
+      "ARRIVAL CARD" on two lines, which I picked from pictures on 2026-12-30. The names keep clear of the card by themselves.
 - [x] A decision on each known issue in STATUS and each "Listed, not fixed" item in the [audits](../audits/): each has its reason there.
 - [x] `1 pods` and `1 projects` say `1 pod` and `1 project`.
 - [ ] Whatever I've written in #403 by then.

@@ -76,24 +76,29 @@ function ArrivalCard({ data, picked, leaving, onPick, onClose }: Props) {
       data-group
       aria-label="Arrival card"
       inert={leaving}
-      className={`pointer-events-auto relative z-dock col-start-1 row-start-1 self-end rounded-md bg-(--scene-booth-paper) font-sans text-(--scene-booth-ink) shadow-2xl transition-[translate,rotate,opacity] duration-700 ease-out starting:translate-y-[130%] starting:rotate-3 starting:opacity-0 print:hidden desk:mb-7 desk:ml-6 desk:w-96 desk:justify-self-start phone:mx-3 phone:mt-14 phone:mb-4 phone:upright:max-w-96 short:mt-0 short:mr-21 short:mb-1 ${leaving ? 'translate-y-[130%] rotate-3 opacity-0' : '-rotate-[1.2deg] phone:-rotate-[0.6deg]'}`}
+      className={`pointer-events-auto relative z-dock col-start-1 row-start-1 self-end rounded-md bg-(--scene-booth-paper) font-sans text-(--scene-booth-ink) shadow-2xl transition-[translate,rotate,opacity] duration-700 ease-out starting:translate-y-[130%] starting:rotate-3 starting:opacity-0 print:hidden desk:mb-7 desk:ml-6 desk:w-96 desk:justify-self-start phone:mx-3 phone:mt-3 phone:mb-4 phone:upright:max-w-96 short:mt-0 short:mb-1 ${leaving ? 'translate-y-[130%] rotate-3 opacity-0' : '-rotate-[1.2deg] phone:-rotate-[0.6deg]'}`}
     >
-      <button
-        type="button"
-        data-cursor="shut"
-        onClick={onClose}
-        className="plate absolute -top-12.5 right-0.5 z-1 min-h-11 min-w-11 items-center justify-center px-3 text-sm font-semibold text-text transition-colors duration-ui hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-soft short:top-0 short:-right-18"
-      >
-        Close
-      </button>
       <div
         className={`relative px-4.5 pt-4 pb-4.5 before:pointer-events-none before:absolute before:inset-1.5 before:rounded-sm before:border-[1.5px] before:border-(--scene-booth-ink)/20 phone:px-3.5 phone:pt-3 phone:pb-3.5 short:grid short:grid-cols-2 short:gap-x-4`}
       >
         <div>
-          <p className="flex flex-wrap items-baseline justify-between gap-x-3 border-b-[1.5px] border-(--scene-booth-ink) pb-1.75 font-mono text-[0.6875rem] font-bold tracking-[0.08em]">
-            <span>{`PORT OF ${profile.name.toUpperCase()}`}</span>
-            <span>ARRIVAL CARD</span>
-          </p>
+          <div className="flex items-center justify-between gap-3 border-b-[1.5px] border-(--scene-booth-ink) pb-1.75">
+            <p className="font-mono text-[0.6875rem] leading-[1.35] font-bold tracking-[0.08em]">
+              <span className="block">{`PORT OF ${profile.name.toUpperCase()}`}</span>
+              <span className="block">ARRIVAL CARD</span>
+            </p>
+            {/* On the paper, where it covers nothing (#404): drawn small, with 44px to press. */}
+            <button
+              type="button"
+              data-cursor="shut"
+              onClick={onClose}
+              className="group relative z-1 -my-3 flex min-h-11 min-w-11 shrink-0 items-center justify-center focus-visible:outline-none"
+            >
+              <span className="rounded-xs border-[1.5px] border-(--scene-booth-ink) bg-(--scene-booth-field) px-2.5 py-0.5 text-[0.8125rem] leading-5 font-semibold group-hover:bg-(--scene-card-hover) group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-(--scene-booth-teal)">
+                Close
+              </span>
+            </button>
+          </div>
           <h2 className="mt-2.75 mb-1.25 text-[1.3125rem] leading-tight font-extrabold tracking-tight phone:mt-2 phone:mb-0.75 phone:text-lg">
             {intro.title}
           </h2>
