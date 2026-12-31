@@ -1,0 +1,86 @@
+# Stage 9: 1.0.0 readiness
+
+**Goal:** Release 1.0.0. No new features: I use the site, fix or accept what is left, and catch up on maintenance.
+
+**Spec:** SPEC §11, Stage 9. [Milestone](https://github.com/roarceus/roarceus.github.io/milestone/13). Approved 2026-12-30.
+The issues have the scope, the acceptance criteria, and the test approach.
+
+## Rules for this stage
+
+- Budgets aren't raised to make an update fit. The 3D scene has about 1,300 bytes left since Task 1: anything more is my decision.
+- No approved look changes without pictures and my yes.
+- Related issues share a PR: four PRs in all (regrouped on 2026-12-30). Each keeps separate commits, so it's easy to review.
+- No waiting period: 1.0.0 ships when Tasks 1 to 4 are done. What I find while using the site goes into the next open PR.
+- Rollback target: `v0.8.2` until a later 0.9.x is out, then `v0.9.0`.
+
+## Tasks
+
+| Task | Issues                   | What                                                                      | After   |
+| ---- | ------------------------ | ------------------------------------------------------------------------- | ------- |
+| 1    | #399, #400, part of #402 | Security alerts, routine updates, config leftovers, a flake, TypeScript 7 |         |
+| 2    | #401, #404, #405         | Experience and education, fix or accept what is left, visual tests        | 1       |
+| 3    | #402                     | three.js 0.188, alone so it's easy to undo                                | 1       |
+| 4    | #406                     | Final read, sign-off, and 1.0.0                                           | 1, 2, 3 |
+
+I use the site and try real devices meanwhile (#403). It has no PR and doesn't hold up 1.0.0.
+
+### Task 1: Security and updates (#399, #400, part of #402)
+
+- [x] **The flake first** (#400): on desk sizes the terminal asked for a WebGL context while it hydrated, and the page stands still
+      until the browser answers. With a second page keeping software graphics busy, that took 3.6 to 7.3 s here, and the command
+      line came after it. Now it's painted first (0.4 to 2.1 s, from 8.2 to 8.7 s). What kept CI's graphics busy isn't known.
+- [x] **A second flake** (#400), found in this PR's first run: the landmarks, the bottle, and a clone took the clicks of the
+      lighthouse island from the moment they joined the scene until the next frame. They are placed at once now, as the booth is.
+- [x] cross-spawn 7.1.2, and the lock file refreshed as PR #138 does, with a license exception for sharp's 14 binary packages by name.
+      Sentry's exception is gone: Lighthouse CI 0.18 no longer brings it in.
+- [x] css-what 8.1.0 and minimatch 11.0.25, both by overrides in `pnpm-workspace.yaml`. The built site was the same, byte for byte.
+- [x] Actions (PR #119), Node (PR #375), and the non-major updates (PR #122) without three.js and its types. `@lucide/astro` is at
+      1.96.0, since 1.97.0 was less than a day old. The 3D scene chunk lost about 1,300 bytes, which gives Task 3 some room.
+- [x] TypeScript 7 (PR #123): tried and left out until after 1.0.0. ESLint still can't load its config (`ts-api-utils` 2.5.1), and
+      `astro check` refuses to run with it. `typescript-eslint` 8.79 supports only versions under 6.1.
+- [x] Config leftovers, listed in the [Stage 7 plan](stage-7.md).
+- [ ] The whole suite, budgets, and the preview.
+
+Renovate owns its branches: I make the changes on ours, and it closes its PRs once `main` has the versions.
+
+### Task 2: Site changes and visual tests (#401, #404, #405)
+
+**Experience and education (#401)**
+
+- [x] The look, picked from pictures on 2026-12-30: a heading and a thin line per group, no icons. The full dates stand on the
+      right of the company line, so the title has the full width.
+- [ ] An `order` in `src/content/experience/*.yaml`, checked by the schema: MasterControl, Capgemini, teaching assistant,
+      Sparks. The plain view, the snapshot, and `experienceRows` use it. The islands keep their own order, by date.
+- [ ] `listView` in `lib/commands/panel.ts` returns the two groups with a full range (`formatRange`).
+- [ ] `listRows` in `DetailPanel.tsx` draws a heading per group. On phones, a heading stays with its first row.
+- [ ] Unit, component, and e2e tests, and the island budget (81 bytes left in our notes).
+
+**Fix or accept (#404)**
+
+- [ ] Pictures for the arrival card's `Close`, which covers part of an island's name.
+- [ ] A decision on each known issue in STATUS and each "Listed, not fixed" item in the [audits](../audits/).
+- [ ] The fixes, each with a failing test first.
+- [ ] Whatever I've written in #403 by then.
+
+**Visual regression tests (#405),** last, so the pictures are taken once, after the looks have changed
+
+- [ ] The plain view, a project page, the 404 page, and the flat map, at a phone and a desk size.
+- [ ] Repeated runs without a flake before the check becomes required, and the runbook.
+
+### Task 3: three.js (#402)
+
+- [ ] Before and after pictures, sizes, and frame times. Then my decision if it crosses a budget.
+
+### Task 4: Final read and 1.0.0 (#406)
+
+- [ ] I read all the text; docs and README are correct.
+- [ ] Sign-off and retrospective here.
+- [ ] The release, with `Release-As: 1.0.0` ([runbook](../runbooks/releasing.md)), and a check of the live site.
+
+### Using the site (#403)
+
+- [ ] My findings are comments in the issue.
+- [ ] The share card in LinkedIn and Slack.
+- [ ] What I couldn't try is listed as untested in the cross-browser audit.
+
+After 1.0.0: times of day (#370), Missions (Stage 10), Incidents (Stage 11).

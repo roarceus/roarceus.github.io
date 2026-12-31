@@ -256,6 +256,25 @@ describe('the landmarks (#343)', () => {
     expect(at && keys.get(at)).toBe(`node:${node.name}`);
   });
 
+  it('leaves the lighthouse island its clicks before the next frame is drawn (#400)', () => {
+    const { objects, landmarks } = setup();
+    objects.scene.updateMatrixWorld(true);
+    landmarks.show();
+    const keys = pickable(objects);
+    const camera = new PerspectiveCamera(45, 1, 1, 200);
+    camera.position.set(0, 100, 0);
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+    const pick = createPicker(camera, () => keys);
+    const page = { left: 0, top: 0, width: 400, height: 400 };
+    const picks = () =>
+      Array.from({ length: 41 * 41 }, (_, i) => pick((i % 41) * 10, Math.floor(i / 41) * 10, page));
+    const before = picks();
+    expect(before).toContain('node:control-plane');
+    objects.scene.updateMatrixWorld(true);
+    expect(before).toEqual(picks());
+  });
+
   it('moves at most one small thing an island, slowly, and nothing while no time passes', () => {
     for (const landmark of LANDMARKS) {
       const { objects, landmarks } = setup(landmark);

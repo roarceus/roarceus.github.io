@@ -40,6 +40,8 @@ function fakeWindow({
   const idle = new Set<() => void>();
   /** What waits for the first paint. */
   const unseen = new Set<() => void>();
+  /** What waits for the next frame, unless the page draws at once (`painted`). */
+  const frames = new Set<() => void>();
   const win = Object.assign(events, {
     matchMedia: (media: string) => ({ matches: desk && media === DESK_QUERY }),
     document: { createElement: () => ({ getContext }), readyState: loaded ? 'complete' : 'interactive' },
@@ -48,6 +50,12 @@ function fakeWindow({
       return go;
     },
     cancelIdleCallback: (go: () => void) => idle.delete(go),
+    requestAnimationFrame: (go: () => void) => {
+      if (painted) go();
+      else frames.add(go);
+      return go;
+    },
+    cancelAnimationFrame: (go: () => void) => frames.delete(go),
     PerformanceObserver: class {
       constructor(private readonly seen: () => void) {}
       observe() {
@@ -71,7 +79,8 @@ function fakeWindow({
     idle,
     rest,
     paint: () => {
-      for (const go of unseen) go();
+      for (const go of [...unseen, ...frames]) go();
+      frames.clear();
     },
     finishLoading: () => events.dispatchEvent(new Event('load')),
   };
@@ -296,16 +305,58 @@ describe('startScene3d switching and fallback', () => {
 
   const settle = () => new Promise((done) => setTimeout(done, 400));
 
-  it('loads at once on a desk-size screen', async () => {
+  it('loads on a desk-size screen without waiting for the rest of the page', async () => {
     const { root } = stage();
     const { load } = controllable();
     const stop = startScene3d(root, { load, win: fakeWindow({ loaded: false }).win });
-    expect(load).toHaveBeenCalledOnce();
     await vi.waitFor(() => {
       expect($sceneMode.get()).toEqual({ mode: '3d' });
     });
     stop();
     expect($sceneMode.get()).toEqual({ mode: '2d' });
+  });
+
+  it('touches WebGL on a desk-size screen only after the next paint, since it can hold the page up (#400)', () => {
+    vi.useFakeTimers();
+    try {
+      const { root } = stage();
+      const { load } = controllable();
+      const { win, getContext, paint } = fakeWindow({ painted: false });
+      const stop = startScene3d(root, { load, win });
+      expect(getContext).not.toHaveBeenCalled();
+      paint();
+      // The frame's own callback still runs before its paint.
+      expect(getContext).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(0);
+      expect(load).toHaveBeenCalledOnce();
+      vi.advanceTimersByTime(5000);
+      expect(load).toHaveBeenCalledOnce();
+      stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('loads in a desk-size tab that never paints (in the background), once, and not after a stop', () => {
+    vi.useFakeTimers();
+    try {
+      const { load } = controllable();
+      const [kept, gone] = [0, 1].map(() => {
+        const { win, paint } = fakeWindow({ painted: false });
+        return { stop: startScene3d(stage().root, { load, win }), paint };
+      });
+      gone?.stop();
+      vi.advanceTimersByTime(1000);
+      expect(load).toHaveBeenCalledOnce();
+      // Back in the tab, it paints: nothing starts again.
+      kept?.paint();
+      gone?.paint();
+      vi.advanceTimersByTime(1000);
+      expect(load).toHaveBeenCalledOnce();
+      kept?.stop();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('waits on phones until the page has loaded and gone quiet, and only then touches WebGL', () => {
@@ -570,11 +621,13 @@ describe('startScene3d switching and fallback', () => {
       stop();
     });
 
-    it('lets the map show at once without WebGL2', () => {
+    it('lets the map show without WebGL2, once it has checked', async () => {
       hold();
       const { root } = stage();
       const stop = startScene3d(root, { load: controllable().load, win: fakeWindow({ gl: false }).win });
-      expect(held()).toBe(false);
+      await vi.waitFor(() => {
+        expect(held()).toBe(false);
+      });
       stop();
     });
 
@@ -691,7 +744,9 @@ describe('the arrival (#312)', () => {
     let arrive: (module: SceneModule) => void = () => undefined;
     start(() => new Promise((done) => (arrive = done)));
     expect($arrival.get()).toBe('loading');
-    expect(events()).toEqual(['Normal Pulling image "harbor"']);
+    await vi.waitFor(() => {
+      expect(events()).toEqual(['Normal Pulling image "harbor"']);
+    });
     arrive(loaded);
     await vi.waitFor(() => {
       expect(events()[1]).toMatch(/^Normal Pulled image "harbor" in \d+ms$/);

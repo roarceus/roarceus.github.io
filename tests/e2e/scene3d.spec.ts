@@ -586,6 +586,26 @@ test.describe('3D scene loader @dashboard', () => {
     await drawn(page, { width: 375, height: 812 });
   });
 
+  // The browser can take seconds to give a WebGL context while something else keeps the graphics busy, and the page
+  // stands still meanwhile: on CI the command line came 5.5 s late (#400).
+  test('shows the command line before it asks for WebGL', async ({ page }) => {
+    test.skip(!test.info().project.name.endsWith('-1280'), 'sets its own size');
+    await page.addInitScript(() => {
+      type GetContext = (this: HTMLCanvasElement, ...args: unknown[]) => unknown;
+      const proto = HTMLCanvasElement.prototype;
+      const getContext = Reflect.get(proto, 'getContext') as GetContext;
+      Reflect.set(proto, 'getContext', function (this: HTMLCanvasElement, ...args: unknown[]) {
+        if (args[0] === 'webgl2' && !('promptFirst' in window))
+          Object.assign(window, { promptFirst: document.querySelector('[data-dock] input') !== null });
+        return getContext.apply(this, args);
+      });
+    });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('./');
+    await page.waitForFunction(() => 'promptFirst' in window);
+    expect(await page.evaluate(() => Reflect.get(window, 'promptFirst') as unknown)).toBe(true);
+  });
+
   // #189: a desk load that turns into a phone before 3D has drawn ends on 3D alone.
   for (const at of [0, 300, 800]) {
     test(`keeps 3D when the window becomes a phone ${String(at)} ms into the load`, async ({ page }) => {

@@ -24,8 +24,9 @@ import type { SceneModule } from './types';
 /** Where the browser has no idle callbacks (Safari), phones wait this long after the page has loaded. */
 const SETTLE_MS = 200;
 /**
- * The longest phones wait for an idle moment. Chromium can stop giving them when the window changes while the page
- * loads (about 1 load in 100), and 3D then waited 6 s or more, until something else repainted (#309).
+ * The longest a phone waits for an idle moment, and any page for a paint. Chromium can stop giving idle moments when
+ * the window changes while the page loads (about 1 load in 100), and 3D then waited 6 s or more, until something else
+ * repainted (#309).
  */
 const IDLE_LIMIT_MS = 1000;
 
@@ -74,17 +75,30 @@ export function canUse3d(win: Window, { software = false } = {}): boolean {
 }
 
 /**
- * Runs `go` at once on a desk-size screen. On phones it waits until the page has loaded, gone quiet, and painted, so
- * 3D never competes with the first paint for a slow processor: a WebGL context asked for earlier held the page up
- * until that paint, for up to 0.8 s (#383). Returns a cancel.
+ * Runs `go`, which asks for WebGL: the page stands still until the browser answers, for over 5 s when something else
+ * keeps the graphics busy (#400). So a desk-size screen first paints what hydration added, the command line among it. On
+ * phones it waits until the page has loaded, gone quiet, and painted, so 3D never competes with the first paint for a
+ * slow processor: asked for earlier, WebGL held the page up until that paint, for up to 0.8 s (#383). Returns a cancel.
  */
 function whenSettled(win: Window & typeof globalThis, go: () => void): () => void {
-  if (!sceneScreen(win).phone) {
-    go();
-    return () => undefined;
-  }
   let idle: number | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  if (!sceneScreen(win).phone) {
+    const frame = win.requestAnimationFrame(() => {
+      clearTimeout(timer);
+      // A frame's callbacks run before its paint, a timer after it.
+      timer = setTimeout(go);
+    });
+    // A tab in the background never paints.
+    timer = setTimeout(() => {
+      win.cancelAnimationFrame(frame);
+      go();
+    }, IDLE_LIMIT_MS);
+    return () => {
+      win.cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
+  }
   const start = () => {
     seen.disconnect();
     clearTimeout(timer);

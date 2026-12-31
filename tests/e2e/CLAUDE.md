@@ -80,6 +80,8 @@
 - Navigation timing entries came back empty under our fixtures: count loads in sessionStorage.
   With `page.clock` installed, `performance.getEntries` is always empty: use a `PerformanceObserver`.
 - Chromium also counts inline text sliding sideways, so a shift doesn't always mean a line was added.
+- Firefox 162 (Playwright 1.66) hides the leaving page on every page change and rejects its half of the transition: every page
+  catches that on `pageswap` (`view-transition.ts`), or each navigation with motion on would log an error.
 - Reading `pagereveal`'s `viewTransition` makes its promises observable: catch `ready` and `finished`.
 - The global reduced-motion rule sets transitions to 0s and clamps animations to 0.01ms. Never give transitions
   a token length again: every inherited change then lands frames late, and `focus()` on a link that
@@ -140,6 +142,8 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
 - Every call to a page this slow waits for a frame of its own, each `steps` of a mouse move and each key press too: do
   it in one `evaluate`, one move, or one held key. Long motion tests have `LONG_MS` for the same
   reason (#335).
+- Asking for a WebGL context blocks the page until the graphics process answers, for seconds when another page keeps it busy (#400).
+  In a trace it's a gap with no requests right after hydration. A second page that draws a heavy shader in the same browser shows it.
 - To see which tests a slow runner would fail, add an init script to `fixtures.ts` that blocks the first
   `requestAnimationFrame` callback of each frame for 250 ms, and run the file: it failed at the lines CI had (#335).
 - Reproduce a CI-only flake on CI: a temporary workflow that repeats the test with `--retries=0 --repeat-each=N` (#234).

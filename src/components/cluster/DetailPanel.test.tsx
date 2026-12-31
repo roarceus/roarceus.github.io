@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { actAsync } from '@/components/terminal/test-utils';
 import { SNAPSHOT } from '@/lib/commands/fixtures';
-import { panelView, type PanelView } from '@/lib/commands/panel';
+import { panelView } from '@/lib/commands/panel';
 import type { PanelTarget } from '@/lib/commands/types';
 import { chaosSteps } from '@/lib/game/steps';
 import { play, resetGame } from '@/lib/state/game';
@@ -24,7 +24,7 @@ const BASE = '/pr-preview/pr-9/';
 // The server renders the about view (#143): nothing is selected at first.
 const view = panelView(SNAPSHOT, undefined);
 if (!view) throw new Error('no about view');
-const INITIAL: PanelView = view;
+const INITIAL = view;
 
 /** The one-screen layout, or the phone page. */
 function media({ desk }: { desk: boolean }) {

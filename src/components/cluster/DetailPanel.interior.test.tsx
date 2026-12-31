@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SNAPSHOT } from '@/lib/commands/fixtures';
-import { panelView, type PanelView } from '@/lib/commands/panel';
+import { panelView } from '@/lib/commands/panel';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { $panel, $panelOpen } from '@/lib/state/panel';
 import { runCommand, setRunContext } from '@/lib/state/run';
@@ -25,7 +25,7 @@ const STORY: ClusterSnapshot = {
 };
 const about = panelView(STORY, undefined);
 if (!about) throw new Error('no about view');
-const INITIAL: PanelView = about;
+const INITIAL = about;
 
 function media({ desk }: { desk: boolean }) {
   vi.stubGlobal('matchMedia', (query: string) => ({

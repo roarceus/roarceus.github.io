@@ -474,7 +474,11 @@ export function* buildLandmarks(
     groups,
     parts: places.map(([, part]) => part),
     show: () => {
-      for (const [parent, part] of places) parent?.add(part);
+      for (const [parent, part] of places) {
+        parent?.add(part);
+        // Until a frame is drawn it would pick as if it stood in the middle of the scene, over the lighthouse island.
+        part.updateWorldMatrix(true, true);
+      }
     },
     fade: (share) => {
       kit.shown.value = share;

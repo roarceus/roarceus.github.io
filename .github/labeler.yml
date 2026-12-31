@@ -24,7 +24,13 @@
       - any-glob-to-any-file: ['src/styles/**', 'public/favicon.svg']
 'area: game':
   - changed-files:
-      - any-glob-to-any-file: ['src/components/game/**']
+      - any-glob-to-any-file:
+          [
+            'src/lib/game/**',
+            'src/lib/commands/game/**',
+            'src/lib/state/game*',
+            'src/components/terminal/game-*',
+          ]
 'area: seo':
   - changed-files:
       - any-glob-to-any-file: ['public/robots.txt', 'src/pages/rss.xml.*']

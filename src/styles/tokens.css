@@ -114,7 +114,7 @@
 
   /*
    * Cluster scene (ADR 0002, ADR 0014): the harbor at dusk, and the only place glow is allowed.
-   * Used only by src/components/cluster/ and src/components/game/ (tests/static/scene-scope.test.ts).
+   * Used only by src/components/cluster/ (tests/static/scene-scope.test.ts).
    */
   --scene-bg: #0b212b;
   --scene-platform: #1b3843;

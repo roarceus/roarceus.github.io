@@ -12,6 +12,12 @@ cli=node_modules/@playwright/test/cli.js
 # As root all the way, or `timeout` couldn't stop apt.
 if ! sudo timeout -k 10 120 "$node" "$cli" install-deps "$engine"; then
   echo "::warning::The packages for $engine didn't install in time; trying archive.ubuntu.com"
+  # The time can run out while dpkg unpacks. apt runs it in a session of its own, so it isn't stopped and still holds
+  # the lock: let it finish.
+  for _ in {1..60}; do
+    pgrep -x 'apt-get|dpkg' > /dev/null || break
+    sleep 1
+  done
   sudo dpkg --configure -a
   echo 'http://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt > /dev/null
   sudo "$node" "$cli" install-deps "$engine"

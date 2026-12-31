@@ -28,4 +28,4 @@ export function resolveBuildInfo(env: BuildEnv, fallbackVersion: string): BuildI
   return { version, commit, shortCommit: commit.slice(0, 7) };
 }
 
-export const buildInfo: BuildInfo = resolveBuildInfo(import.meta.env, pkg.version);
+export const buildInfo = resolveBuildInfo(import.meta.env, pkg.version);
