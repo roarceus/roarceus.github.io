@@ -83,7 +83,7 @@ Renovate owns its branches: I make the changes on ours, and it closes its PRs on
 
 - [x] The plain view, a project page, the 404 page, and the flat map, at a phone and a desk size. 80 of 80 repeats matched on my
       computer, and a changed border color failed 6 of 8 (the flat map doesn't use it).
-- [ ] Repeated runs without a flake before the check becomes required, and the runbook.
+- [x] Repeated runs without a flake before the check becomes required (80 of 80 on CI, without retries), and the runbook.
 
 ### Task 3: three.js (#402)
 

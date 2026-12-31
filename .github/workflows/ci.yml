@@ -367,8 +367,7 @@ jobs:
       - name: Install chromium
         run: bash .github/scripts/install-browser.sh chromium
       - name: Compare the pages with their pictures
-        # Temporary (#405): ten times each, before ci-ok needs this job.
-        run: pnpm test:visual --project=chromium-1280 --project=chromium-pixel-7 --repeat-each=10 --retries=0
+        run: pnpm test:visual --project=chromium-1280 --project=chromium-pixel-7
 
       - name: Draw the pictures as they are now
         if: failure()
@@ -481,7 +480,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [quality, build, e2e, e2e-dashboard, lighthouse, links, dependency-review]
+    needs: [quality, build, e2e, e2e-dashboard, visual, lighthouse, links, dependency-review]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions: {}
