@@ -19,7 +19,7 @@ The issues have the scope, the acceptance criteria, and the test approach.
 | ---- | ---------------------------------- | ------------------------------------------------------------------------------ | ------- |
 | 1    | #399, #400, part of #402           | Security alerts, routine updates, config leftovers, a flake, TypeScript 7      |         |
 | 2    | #401, #404, #405, #409, #410, #411 | Experience and education, three bugs, fix or accept what is left, visual tests | 1       |
-| 3    | #402                               | three.js 0.188, alone so it's easy to undo                                     | 1       |
+| 3    | #402, #413, #414                   | three.js 0.188, and two CI fixes that `main` needs to go green                 | 1       |
 | 4    | #406                               | Final read, sign-off, and 1.0.0                                                | 1, 2, 3 |
 
 I use the site and try real devices meanwhile (#403). It has no PR and doesn't hold up 1.0.0.
@@ -79,7 +79,7 @@ Renovate owns its branches: I make the changes on ours, and it closes its PRs on
       "ARRIVAL CARD" on two lines, which I picked from pictures on 2026-12-30. The names keep clear of the card by themselves.
 - [x] A decision on each known issue in STATUS and each "Listed, not fixed" item in the [audits](../audits/): each has its reason there.
 - [x] `1 pods` and `1 projects` say `1 pod` and `1 project`.
-- [ ] Whatever I've written in #403 by then.
+- [x] Whatever I've written in #403 by then: nothing yet, so what comes goes into the next open PR.
 
 **Visual regression tests (#405),** last, so the pictures are taken once, after the looks have changed
 
@@ -87,8 +87,16 @@ Renovate owns its branches: I make the changes on ours, and it closes its PRs on
       computer, and a changed border color failed 6 of 8 (the flat map doesn't use it).
 - [x] Repeated runs without a flake before the check becomes required (80 of 80 on CI, without retries), and the runbook.
 
-### Task 3: three.js (#402)
+### Task 3: three.js and two CI fixes (#402, #413, #414)
 
+Task 2 merged on 2026-12-31 as PR #412, and `main`'s CI failed after it on #413 alone.
+
+- [ ] Lighthouse (#413): `/` is loaded three times before it's measured, and those are thrown away. The same in the weekly check.
+      The limit of 90, the three measured runs, and the median stay.
+- [ ] The kubelet test (#414) has `LONG_MS` and `FRAMED`, shown with slowed frames, and its neighbors are checked for the same.
+- [ ] `scene3d.spec.ts` runs in four parts in Chromium: the middle one of three took 11.9 of its 15 minutes (#414).
+- [ ] three.js and its types 0.188.0, in a commit of their own. Its hemisphere light now reflects in standard materials
+      (three.js #35580, #35612), which changes the harbor: I pick the look from pictures of both.
 - [ ] Before and after pictures, sizes, and frame times. Then my decision if it crosses a budget.
 
 ### Task 4: Final read and 1.0.0 (#406)
