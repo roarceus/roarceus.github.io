@@ -398,6 +398,26 @@ test.describe('3D scene loader @dashboard', () => {
   });
 
   const details = (page: Page) => page.getByRole('region', { name: 'Details' });
+  /** Presses the details' `Step inside` as a finger or a mouse does, after turning to its page. */
+  const pressStepInside = async (page: Page) => {
+    const link = details(page).getByRole('link', { name: 'Step inside', exact: true });
+    /** Its middle, once it's the thing a finger would touch there: Playwright alone would scroll to a later page. */
+    const spot = () =>
+      link.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+        return element.contains(document.elementFromPoint(x, y)) ? { x, y } : undefined;
+      });
+    const next = details(page).getByRole('button', { name: 'Next', exact: true });
+    await expect(async () => {
+      if (await spot()) return;
+      await next.click({ timeout: 1000 });
+      expect(await spot()).toBeDefined();
+    }).toPass(FRAMED);
+    const at = await spot();
+    if (!at) throw new Error('Step inside is not on the page');
+    await page.mouse.click(at.x, at.y);
+  };
   /** Waits until the pod shows in the part of the scene the details window leaves free. */
   const expectClear = (page: Page, key: string) =>
     expect(async () => {
@@ -475,9 +495,7 @@ test.describe('3D scene loader @dashboard', () => {
           if (!label || getComputedStyle(label).visibility === 'hidden') return ['no name'];
           const at = label.getBoundingClientRect();
           return [
-            ...document.querySelectorAll(
-              '[data-step-inside], [data-helm] button, [data-group], [data-scene-overlay][data-on]',
-            ),
+            ...document.querySelectorAll('[data-helm] button, [data-group], [data-scene-overlay][data-on]'),
           ]
             .filter((button) => {
               const box = button.getBoundingClientRect();
@@ -498,8 +516,6 @@ test.describe('3D scene loader @dashboard', () => {
             row.click();
           });
         await expect(details(page)).toBeVisible();
-        if (key.startsWith('pod:'))
-          await expect(page.getByRole('button', { name: 'Step inside asktrace', exact: true })).toBeVisible();
         await still(page);
         await expect.poll(() => covering(key), { message: `${key}, details open` }).toEqual([]);
         await details(page).getByRole('button', { name: 'Close' }).click();
@@ -510,18 +526,27 @@ test.describe('3D scene loader @dashboard', () => {
     });
   }
 
-  test('keeps Step inside beside the details on a phone held sideways (#315)', async ({ page }) => {
-    await drawn(page, { width: 844, height: 390 });
-    await page
-      .locator('[role="toolbar"][aria-label="Scene objects"] [data-object="pod:asktrace"]')
-      .evaluate((row: HTMLElement) => {
-        row.click();
-      });
-    await expect(details(page)).toBeVisible();
-    await still(page);
-    await page.getByRole('button', { name: 'Step inside asktrace', exact: true }).click({ timeout: 5000 });
-    await inRoom(page, 'asktrace');
-  });
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+    [844, 390],
+  ] as const) {
+    test(`steps inside from the details alone, without typing, at ${String(width)}x${String(height)} (#409)`, async ({
+      page,
+    }) => {
+      const stage = await drawn(page, { width, height });
+      await page
+        .locator('[role="toolbar"][aria-label="Scene objects"] [data-object="pod:asktrace"]')
+        .evaluate((row: HTMLElement) => {
+          row.click();
+        });
+      await expect(details(page)).toBeVisible();
+      await still(page);
+      await expect(stage.getByRole('button', { name: /^Step inside/ })).toHaveCount(0);
+      await pressStepInside(page);
+      await inRoom(page, 'asktrace');
+    });
+  }
 
   test('tours the islands on a phone: closing the details keeps the ship and the view there', async ({
     page,
@@ -2845,22 +2870,20 @@ test.describe('3D scene loader @dashboard', () => {
       'room:events': 'kubectl get events --for pod/asktrace',
     };
 
-    test("steps inside from the scene's button, runs what each object runs, and leaves to the pod", async ({
+    test('steps inside from the details, runs what each object runs, and leaves to the pod', async ({
       page,
     }) => {
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       const stage = await drawn(page);
-      await expect(stage.getByRole('button', { name: /^Step inside/ })).toHaveCount(0);
       await run(page, 'kubectl describe pod asktrace');
-      await stage.getByRole('button', { name: 'Step inside asktrace' }).click();
+      await pressStepInside(page);
       await expect(echo(page, 'kubectl exec -it asktrace -- sh')).toHaveCount(1);
       await inRoom(page, 'asktrace');
       await arrived(page);
       const camera = await cameraOf(page);
       expect(camera.position.map((n) => Math.round(n * 10) / 10)).toEqual(await roomPosition(page));
       expect(camera.target.map((n) => Math.round(n * 10) / 10)).toEqual([0, 2.7, -1]);
-      // No button inside, every object labelled, and the keyboard list is the room's.
-      await expect(stage.getByRole('button', { name: /^Step inside/ })).toHaveCount(0);
+      // Every object labelled, and the keyboard list is the room's.
       await expect(labels(page)).toHaveText(
         [
           'container: main',
@@ -3287,7 +3310,7 @@ test.describe('3D scene loader @dashboard', () => {
       await drawn(page, { width: 375, height: 667 });
       const pod = await upClose(page, 'pod:asktrace', 'northeastern');
       await page.mouse.click(pod.x, pod.y);
-      const step = page.getByRole('button', { name: 'Step inside asktrace', exact: true });
+      const step = details(page).getByRole('link', { name: 'Step inside', exact: true });
       const box = await step.boundingBox();
       expect(box?.height).toBeGreaterThanOrEqual(36);
       // The button's hit area reaches 44px, as the skip button's does.
@@ -3298,10 +3321,8 @@ test.describe('3D scene loader @dashboard', () => {
       expect(hit).toBeGreaterThanOrEqual(MIN_TARGET);
       await step.press('Enter');
       await inRoom(page, 'asktrace');
-      // From the keyboard, focus goes on to the room's object list as the button goes.
-      await expect(
-        page.getByRole('toolbar', { name: 'Scene objects' }).getByRole('button').first(),
-      ).toBeFocused();
+      // From the keyboard, focus goes on to the details, which now say what's in the room.
+      await expect(details(page)).toBeFocused();
       await details(page).getByRole('button', { name: 'Close' }).click();
       await expect(details(page)).toBeHidden();
       await expect(labels(page)).toHaveText(['container: main', 'ConfigMap', 'Secret', 'Service', 'Events'], {

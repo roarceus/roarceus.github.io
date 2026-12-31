@@ -90,7 +90,6 @@ import {
   startPicking,
   targetBox,
 } from './pick';
-import { SCENE_BUTTON } from './scene-button';
 import { sceneScreen, watchScreen } from './screen';
 import { SoundButton } from './SoundButton';
 import { drawParts, partsOf } from './warm';
@@ -196,7 +195,7 @@ const BOTTLE_ROW: SceneObject = {
 let SignalWarning: typeof Signals.SignalWarning | undefined;
 
 /** The open object list and what we put over the scene: the labels stay off them, as they do off the crumbs and legend. */
-const OVERLAYS = '[role="toolbar"], [data-step-inside], [data-helm] > *, [data-mooring], [data-bottle]';
+const OVERLAYS = '[role="toolbar"], [data-helm] > *, [data-mooring], [data-bottle]';
 /**
  * What floats over the scene from outside it: the details, the row of buttons at the bottom with the open terminal, and
  * on the desk the header (#305), which is above a phone's scene.
@@ -262,8 +261,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
   /** How the harbor is now, for its sound (#350). */
   const harborRef = useRef<() => Harbor>(undefined);
   const readHarbor = useCallback(() => harborRef.current?.(), []);
-  /** Step inside pressed from the keyboard: once the room's list is in, focus goes to it. */
-  const focusRoomRef = useRef(false);
   const paused = useStore($motionPaused);
   const reduced = useStore($reducedMotion);
   const panelOpen = useStore($panelOpen);
@@ -271,13 +268,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
   const insidePod = useStore($insidePod);
   const game = useStore($game);
   const filtered = useStore($sceneFilter) !== undefined;
-  // Pods with a node, as the panel's Step inside; never from inside one.
-  const stepInto =
-    scene && insidePod === undefined && selection?.kind === 'pod'
-      ? scene.layout.pods.find(
-          (pod) => pod.slug === selection.name && pod.node !== undefined && pod.cloneOf === undefined,
-        )?.slug
-      : undefined;
   // A pod's label shows its live phase: the game's over the snapshot's (ADR 0011).
   const clusterLabels = useMemo(
     () =>
@@ -296,13 +286,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
   );
   const labels = roomLabels ?? clusterLabels;
   const onLabelsLayout = useCallback(() => invalidateRef.current?.(), []);
-
-  // The button goes as the room comes in; from the keyboard, focus moves on to the room's object list.
-  useEffect(() => {
-    if (!focusRoomRef.current || !objects[0]?.key.startsWith('room:')) return;
-    focusRoomRef.current = false;
-    topRef.current?.querySelector<HTMLElement>('[role="toolbar"] button')?.focus();
-  }, [objects]);
 
   // The labels stay off the object list, so a frame follows when it opens into a strip.
   const hasOverlays = objects.length > 0;
@@ -2208,21 +2191,6 @@ export default function Scene3D({ onReady, onLost, onError, onSlow }: SceneProps
               else void runCommand(command, 'link');
             }}
           />
-          {stepInto !== undefined && (
-            <button
-              type="button"
-              data-step-inside
-              data-cursor="doors"
-              onClick={(event) => {
-                // A click with no pointer: the keyboard's.
-                focusRoomRef.current = event.detail === 0;
-                void runCommand(`kubectl exec -it ${stepInto} -- sh`, 'link');
-              }}
-              className={`absolute z-dock ${SCENE_BUTTON} pointer-events-auto top-0 right-0 phone:landscape:right-auto`}
-            >
-              Step inside {stepInto}
-            </button>
-          )}
         </div>
       )}
     </>
