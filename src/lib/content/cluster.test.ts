@@ -250,15 +250,9 @@ describe('experienceRows', () => {
   const now = new Date('2026-11-25T00:00:00Z');
   const rows = experienceRows(EXPERIENCE, clusterNodes(EXPERIENCE, EDUCATION, PROJECTS), now);
 
-  it('lists roles on the map, newest first, as kubectl get experience', () => {
+  it('lists roles on the map in the order given, as kubectl get experience (#401)', () => {
     expect(rows).toEqual([
-      {
-        name: 'northeastern-ta',
-        role: 'teaching-assistant',
-        node: 'northeastern',
-        status: 'Completed',
-        age: '328d',
-      },
+      { name: 'capgemini', role: 'software-engineer', node: 'capgemini', status: 'Completed', age: '5y209d' },
       {
         name: 'mastercontrol',
         role: 'devops-engineer',
@@ -266,13 +260,19 @@ describe('experienceRows', () => {
         status: 'Completed',
         age: '542d',
       },
-      { name: 'capgemini', role: 'software-engineer', node: 'capgemini', status: 'Completed', age: '5y209d' },
+      {
+        name: 'northeastern-ta',
+        role: 'teaching-assistant',
+        node: 'northeastern',
+        status: 'Completed',
+        age: '328d',
+      },
     ]);
   });
 
   it('marks an ongoing role Active', () => {
     const ongoing = [...EXPERIENCE, work('newco', { node: 'newco', start: '2026-09', end: 'present' })];
-    const [first] = experienceRows(ongoing, clusterNodes(ongoing, EDUCATION, PROJECTS), now);
+    const first = experienceRows(ongoing, clusterNodes(ongoing, EDUCATION, PROJECTS), now).at(-1);
     expect(first).toMatchObject({ name: 'newco', status: 'Active', age: '85d' });
   });
 });

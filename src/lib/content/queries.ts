@@ -44,8 +44,9 @@ export async function getProfile(): Promise<CollectionEntry<'profile'>> {
   return entry;
 }
 
+/** Roles by `order`, the one order every list of them has (#401). */
 export async function getExperience(): Promise<CollectionEntry<'experience'>[]> {
-  return sortByRecency((await load()).experience);
+  return sortByOrder((await load()).experience);
 }
 
 export async function getEducation(): Promise<CollectionEntry<'education'>[]> {
@@ -88,7 +89,7 @@ export async function getCluster(now: Date = new Date()) {
   return {
     nodes,
     unscheduled: unscheduledPods(projects),
-    rows: experienceRows(experience, nodes, now),
+    rows: experienceRows(sortByOrder(experience), nodes, now),
   };
 }
 

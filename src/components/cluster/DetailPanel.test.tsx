@@ -341,7 +341,16 @@ describe('DetailPanel', () => {
       await run('kubectl get nodes');
       expect(screen.getByText('get nodes')).toBeTruthy();
       expect(screen.getByRole('heading', { name: 'Experience and education' })).toBeTruthy();
-      expect(screen.getByText('Jan 2024')).toBeTruthy();
+      // A heading per group, in one block with its first row, so no page of a phone ends with it (#401).
+      const groups = screen.getAllByRole('heading', { level: 3 });
+      expect(groups.map((heading) => heading.textContent)).toEqual(['Experience', 'Education']);
+      expect(groups.map((heading) => heading.parentElement?.querySelector('a')?.textContent)).toEqual([
+        'DevOps Engineer (Co-op)',
+        'Master of Science, Information Systems',
+      ]);
+      expect(screen.getByText('Jan 2024 - Apr 2026').parentElement?.textContent).toContain(
+        'Northeastern University',
+      );
       expect(screen.getAllByText('Northeastern University')).toHaveLength(2);
       await actAsync(() => {
         fireEvent.click(screen.getByRole('link', { name: 'DevOps Engineer (Co-op)' }));

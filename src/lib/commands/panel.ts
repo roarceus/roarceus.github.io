@@ -1,7 +1,7 @@
 import type { PodPhase } from '@/lib/content/cluster';
 import type { ClusterSnapshot } from '@/lib/content/snapshot';
 import { BADGES, explored, type Progress } from '@/lib/game/badges';
-import { formatYearMonth } from '@/lib/utils/dates';
+import { formatRange, formatYearMonth } from '@/lib/utils/dates';
 import { noResources } from '@/lib/utils/kubectl';
 
 import { countOrNone, newestFirst } from './format';
@@ -36,8 +36,11 @@ type ListView =
   | {
       kind: 'experience';
       run: string;
-      /** Per node in map order, its roles and degrees newest first. */
-      entries: { node: string; title: string; org: string; start: string; cordoned: boolean }[];
+      /** Roles in the content's order, then degrees, newest first (#401). A group with nothing in it is left out. */
+      groups: {
+        title: string;
+        entries: { node: string; title: string; org: string; dates: string; cordoned: boolean }[];
+      }[];
     }
   | { kind: 'projects'; run: string; pods: PanelPod[] }
   | {
@@ -324,7 +327,7 @@ function achievementView(snapshot: ClusterSnapshot, id: string): PanelView | und
 export function emptyListText(view: PanelView): string | undefined {
   switch (view.kind) {
     case 'experience':
-      return view.entries.length === 0 ? noResources() : undefined;
+      return view.groups.length === 0 ? noResources() : undefined;
     case 'projects':
     case 'skill':
       return view.pods.length === 0 ? noResources('projects') : undefined;
@@ -346,29 +349,22 @@ const pods = (projects: ClusterSnapshot['projects']): PanelPod[] =>
 function listView(snapshot: ClusterSnapshot, kind: PanelTarget['kind']): PanelView | undefined {
   switch (kind) {
     case 'experience': {
-      const entries = snapshot.nodes.flatMap((node) =>
-        [
-          ...snapshot.experience
-            .filter((role) => role.node === node.name)
-            .map((role) => ({ title: role.role, org: role.org, start: role.start })),
-          ...snapshot.education
-            .filter((school) => school.node === node.name)
-            .map((school) => ({
-              title: `${school.degree}, ${school.field}`,
-              org: school.school,
-              start: school.start,
-            })),
-        ]
-          .sort((a, b) => (a.start < b.start ? 1 : a.start > b.start ? -1 : 0))
-          .map((entry) => ({
-            node: node.name,
-            title: entry.title,
-            org: entry.org,
-            start: formatYearMonth(entry.start),
-            cordoned: node.cordoned,
-          })),
-      );
-      return { kind, run: 'kubectl get nodes', entries };
+      const cordoned = new Set(snapshot.nodes.filter((node) => node.cordoned).map(({ name }) => name));
+      const entry = (title: string, org: string, at: { node: string; start: string; end: string }) => ({
+        node: at.node,
+        title,
+        org,
+        dates: formatRange(at.start, at.end),
+        cordoned: cordoned.has(at.node),
+      });
+      const groups = [
+        { title: 'Experience', entries: snapshot.experience.map((role) => entry(role.role, role.org, role)) },
+        {
+          title: 'Education',
+          entries: snapshot.education.map((one) => entry(`${one.degree}, ${one.field}`, one.school, one)),
+        },
+      ].filter(({ entries }) => entries.length > 0);
+      return { kind, run: 'kubectl get nodes', groups };
     }
     case 'projects':
       return { kind, run: 'kubectl get pods -n projects', pods: pods(snapshot.projects) };

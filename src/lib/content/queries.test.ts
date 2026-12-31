@@ -30,8 +30,8 @@ beforeEach(() => {
   Object.assign(collections, {
     profile: [{ id: 'profile', data: { name: 'Test Person' } }],
     experience: [
-      { id: 'old-job', data: { node: 'old', org: 'Old Co', start: '2021-05', end: '2023-10' } },
-      { id: 'new-job', data: { node: 'new', start: '2025-06', end: 'present' } },
+      { id: 'old-job', data: { node: 'old', org: 'Old Co', start: '2021-05', end: '2023-10', order: 1 } },
+      { id: 'new-job', data: { node: 'new', start: '2025-06', end: 'present', order: 2 } },
     ],
     education: [
       { id: 'degree', data: { node: 'school', school: 'A School', start: '2016-08', end: '2020-10' } },
@@ -66,8 +66,8 @@ describe('content queries', () => {
     expect((await getProfile()).id).toBe('profile');
   });
 
-  it('returns experience and education newest first', async () => {
-    expect(ids(await getExperience())).toEqual(['new-job', 'old-job']);
+  it('returns experience by its order (#401) and education newest first', async () => {
+    expect(ids(await getExperience())).toEqual(['old-job', 'new-job']);
     expect(ids(await getEducation())).toEqual(['degree']);
   });
 

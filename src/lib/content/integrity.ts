@@ -6,7 +6,7 @@ import type { Entry } from './sort';
 /** Every collection, reduced to the fields the cross-entry checks need. */
 export interface ContentSnapshot {
   profile: Entry<unknown>[];
-  experience: Entry<{ node: string; org?: string; cluster?: boolean | undefined }>[];
+  experience: Entry<{ node: string; org?: string; order: number; cluster?: boolean | undefined }>[];
   education: Entry<{ node?: string | undefined; school?: string; cluster?: boolean | undefined }>[];
   projects: Entry<{
     node?: string | undefined;
@@ -21,7 +21,7 @@ export interface ContentSnapshot {
 
 /**
  * Checks that schemas can't express on a single entry: one profile, slug ids, projects on
- * declared nodes (or `personal`), no running or completed project without a node, featured projects
+ * declared nodes (or `personal`), roles with a place of their own in the order, no running or completed project without a node, featured projects
  * with a description, and updates and achievements that point at real nodes and projects. Returns
  * human-readable problems.
  */
@@ -69,6 +69,14 @@ export function checkIntegrity(content: ContentSnapshot): string[] {
     if (featured && !project.body?.trim()) {
       problems.push(`projects/${project.id}: featured projects need a description`);
     }
+  }
+
+  const places = new Map<number, string>();
+  for (const { id, data } of content.experience) {
+    const taken = places.get(data.order);
+    if (taken !== undefined)
+      problems.push(`experience/${id}: order ${String(data.order)} is already taken by ${taken}`);
+    else places.set(data.order, id);
   }
 
   const personalInUse = content.projects.some((project) => project.data.node === PERSONAL_NODE);

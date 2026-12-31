@@ -5,8 +5,8 @@ import { assertIntegrity, checkIntegrity, type ContentSnapshot } from './integri
 const valid = (): ContentSnapshot => ({
   profile: [{ id: 'profile', data: {} }],
   experience: [
-    { id: 'capgemini', data: { node: 'capgemini', org: 'Capgemini' } },
-    { id: 'northeastern-ta', data: { node: 'northeastern', org: 'Northeastern University' } },
+    { id: 'capgemini', data: { node: 'capgemini', org: 'Capgemini', order: 1 } },
+    { id: 'northeastern-ta', data: { node: 'northeastern', org: 'Northeastern University', order: 2 } },
   ],
   education: [
     { id: 'northeastern', data: { node: 'northeastern', school: 'Northeastern University' } },
@@ -31,6 +31,12 @@ const valid = (): ContentSnapshot => ({
 describe('checkIntegrity', () => {
   it('returns no problems for consistent content', () => {
     expect(checkIntegrity(valid())).toEqual([]);
+  });
+
+  it('gives each role a place of its own in the order (#401)', () => {
+    const content = valid();
+    content.experience.push({ id: 'new-job', data: { node: 'new-job', org: 'New Co', order: 1 } });
+    expect(checkIntegrity(content)).toEqual(['experience/new-job: order 1 is already taken by capgemini']);
   });
 
   it('requires exactly one profile', () => {
@@ -70,7 +76,7 @@ describe('checkIntegrity', () => {
 
   it('reserves the personal node name for side projects', () => {
     const content = valid();
-    content.experience.push({ id: 'side-gig', data: { node: 'personal', org: 'Side Co' } });
+    content.experience.push({ id: 'side-gig', data: { node: 'personal', org: 'Side Co', order: 3 } });
     expect(checkIntegrity(content)).toEqual([
       'experience/side-gig: node "personal" is reserved for side projects',
     ]);
@@ -91,7 +97,10 @@ describe('checkIntegrity', () => {
 
   it('reports an achievement whose org matches more than one node', () => {
     const content = valid();
-    content.experience.push({ id: 'capgemini-us', data: { node: 'capgemini-us', org: 'Capgemini' } });
+    content.experience.push({
+      id: 'capgemini-us',
+      data: { node: 'capgemini-us', org: 'Capgemini', order: 3 },
+    });
     content.achievements.push({ id: 'star', data: { org: 'Capgemini' } });
     expect(checkIntegrity(content)).toEqual([
       'achievements/star: org "Capgemini" matches nodes capgemini, capgemini-us; set node',

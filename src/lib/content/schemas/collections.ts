@@ -77,6 +77,8 @@ export const experienceSchema = z
     highlights: z.array(z.object({ text, metric: text.optional() })).default([]),
     tech: z.array(text).min(1),
     node: nodeName,
+    /** Its place in every list of roles, one each (#401). The islands go by date. */
+    order: z.int().min(0),
     /** false keeps an older era off the cluster map; it stays in the plain view (SPEC §7). */
     cluster: z.boolean().default(true),
     /** What stands on its island in the 3D harbor; without one, a harbor office (#343). */

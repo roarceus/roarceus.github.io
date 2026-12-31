@@ -40,6 +40,7 @@ const experience = {
   highlights: [{ text: 'Cut latency', metric: '~25%' }, { text: 'Wrote docs' }],
   tech: ['TypeScript'],
   node: 'example-corp',
+  order: 1,
 };
 
 const project = {
@@ -81,7 +82,7 @@ describe('experienceSchema', () => {
     expect(experienceSchema.safeParse({ ...experience, end: 'present' }).success).toBe(true);
   });
 
-  it.each(['org', 'role', 'type', 'start', 'end', 'summary', 'node'])('requires %s', (key) => {
+  it.each(['org', 'role', 'type', 'start', 'end', 'summary', 'node', 'order'])('requires %s', (key) => {
     expect(experienceSchema.safeParse(without(experience, key)).success).toBe(false);
   });
 

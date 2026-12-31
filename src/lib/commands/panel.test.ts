@@ -306,34 +306,50 @@ describe('panelView objects (inventory §3)', () => {
 });
 
 describe('panelView lists (inventory §3)', () => {
-  it('lists every role and degree per node, newest first, with its start and org', () => {
+  it('lists the roles in their order, then the degrees, each with its org and full dates (#401)', () => {
     expect(panelView(SNAPSHOT, { kind: 'experience' })).toEqual({
       kind: 'experience',
       run: 'kubectl get nodes',
-      entries: [
+      groups: [
         {
-          node: 'northeastern',
-          title: 'Teaching Assistant, Network Structures & Cloud Computing (CSYE 6225)',
-          org: 'Northeastern University',
-          start: 'Jan 2026',
-          cordoned: false,
+          title: 'Experience',
+          entries: [
+            {
+              node: 'mastercontrol',
+              title: 'DevOps Engineer (Co-op)',
+              org: 'MasterControl',
+              dates: 'Jun 2025 - Dec 2025',
+              cordoned: false,
+            },
+            {
+              node: 'northeastern',
+              title: 'Teaching Assistant, Network Structures & Cloud Computing (CSYE 6225)',
+              org: 'Northeastern University',
+              dates: 'Jan 2026 - Apr 2026',
+              cordoned: false,
+            },
+          ],
         },
         {
-          node: 'northeastern',
-          title: 'Master of Science, Information Systems',
-          org: 'Northeastern University',
-          start: 'Jan 2024',
-          cordoned: false,
-        },
-        {
-          node: 'mastercontrol',
-          title: 'DevOps Engineer (Co-op)',
-          org: 'MasterControl',
-          start: 'Jun 2025',
-          cordoned: false,
+          title: 'Education',
+          entries: [
+            {
+              node: 'northeastern',
+              title: 'Master of Science, Information Systems',
+              org: 'Northeastern University',
+              dates: 'Jan 2024 - Apr 2026',
+              cordoned: false,
+            },
+          ],
         },
       ],
     });
+  });
+
+  it('leaves out a group with nothing in it', () => {
+    const view = panelView({ ...SNAPSHOT, education: [] }, { kind: 'experience' });
+    if (view?.kind !== 'experience') throw new Error('experience');
+    expect(view.groups.map(({ title }) => title)).toEqual(['Experience']);
   });
 
   it('marks the entries of a cordoned node', () => {
@@ -343,7 +359,10 @@ describe('panelView lists (inventory §3)', () => {
     };
     const view = panelView(snapshot, { kind: 'experience' });
     if (view?.kind !== 'experience') throw new Error('experience');
-    expect(view.entries.map((entry) => entry.cordoned)).toEqual([false, false, true]);
+    expect(view.groups.map(({ entries }) => entries.map((entry) => entry.cordoned))).toEqual([
+      [true, false],
+      [false],
+    ]);
   });
 
   it('lists every project as a pod with its phase', () => {
