@@ -12,5 +12,4 @@ export const VIEW_TRANSITION_STYLE =
  * Inline beside it, allowed by hash too. Firefox 162 drops the leaving page's half of the transition once that page is
  * hidden, which is on every page change, and logs its unhandled promises as errors. The new page's half still runs.
  */
-export const VIEW_TRANSITION_SCRIPT = `addEventListener('pageswap',function(e){var v=e.viewTransition;
-if(v)[v.ready,v.finished,v.updateCallbackDone].forEach(function(p){p.catch(function(){})})})`;
+export const VIEW_TRANSITION_SCRIPT = `addEventListener('pageswap',({viewTransition:v})=>v&&Promise.allSettled([v.ready,v.finished,v.updateCallbackDone]))`;
