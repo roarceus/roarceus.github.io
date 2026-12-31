@@ -19,7 +19,7 @@ The issues have the scope, the acceptance criteria, and the test approach.
 | ---- | ---------------------------------- | ------------------------------------------------------------------------------ | ------- |
 | 1    | #399, #400, part of #402           | Security alerts, routine updates, config leftovers, a flake, TypeScript 7      |         |
 | 2    | #401, #404, #405, #409, #410, #411 | Experience and education, three bugs, fix or accept what is left, visual tests | 1       |
-| 3    | #402, #413, #414                   | three.js 0.188, and two CI fixes that `main` needs to go green                 | 1       |
+| 3    | #402, #413, #414                   | Two CI fixes that `main` needs to go green; three.js 0.188 tried and left out  | 1       |
 | 4    | #406                               | Final read, sign-off, and 1.0.0                                                | 1, 2, 3 |
 
 I use the site and try real devices meanwhile (#403). It has no PR and doesn't hold up 1.0.0.
@@ -87,7 +87,7 @@ Renovate owns its branches: I make the changes on ours, and it closes its PRs on
       computer, and a changed border color failed 6 of 8 (the flat map doesn't use it).
 - [x] Repeated runs without a flake before the check becomes required (80 of 80 on CI, without retries), and the runbook.
 
-### Task 3: three.js and two CI fixes (#402, #413, #414)
+### Task 3: Two CI fixes, and three.js tried (#402, #413, #414)
 
 Task 2 merged on 2026-12-31 as PR #412, and `main`'s CI failed after it on #413 alone.
 
@@ -95,11 +95,11 @@ Task 2 merged on 2026-12-31 as PR #412, and `main`'s CI failed after it on #413 
       The limit of 90, the three measured runs, and the median stay. To check on CI: the three loads in the `lighthouse` artifact.
 - [x] The kubelet test (#414) has `LONG_MS` and `FRAMED`. With 1.1 s blocked per drawn frame the old one ran out of its 30 s and the
       new one took 37. Four neighbors had the same problem and got the same: clicks as 3D takes over, the interrupted glide, the
-      contact form's packet, and the dragged camera. The other eleven passed at 0.9 s a frame.
+      contact form's packet, and the dragged camera. The other twelve I tried passed at 0.9 s a frame.
 - [x] `scene3d.spec.ts` runs in four parts in Chromium: the middle one of three took 11.9 of its 15 minutes (#414).
-- [ ] three.js and its types 0.188.0, in a commit of their own. Its hemisphere light now reflects in standard materials
-      (three.js #35580, #35612), which changes the harbor: I pick the look from pictures of both.
-- [ ] Before and after pictures, sizes, and frame times. Then my decision if it crosses a budget.
+- [x] three.js 0.188: tried on 2026-12-31 and left out until after 1.0.0 (#415), which I decided from pictures and sizes. The scene
+      would be 196,745 bytes of 195,000 with nothing new to see, and right before 1.0.0. Its hemisphere light also reflects in
+      standard materials now, which changes the harbor. The look is decided for then: today's, with a one-line fix.
 
 ### Task 4: Final read and 1.0.0 (#406)
 
@@ -113,4 +113,4 @@ Task 2 merged on 2026-12-31 as PR #412, and `main`'s CI failed after it on #413 
 - [ ] The share card in LinkedIn and Slack.
 - [ ] What I couldn't try is listed as untested in the cross-browser audit.
 
-After 1.0.0: times of day (#370), Missions (Stage 10), Incidents (Stage 11).
+After 1.0.0: three.js 0.188 and TypeScript 7 (#415), times of day (#370), Missions (Stage 10), Incidents (Stage 11).

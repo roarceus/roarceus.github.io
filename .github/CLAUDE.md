@@ -14,6 +14,8 @@
 - The license check lets sharp's binaries through by name (`ci.yml`), so a new sharp platform package fails until it's added there.
 - `lychee.toml` skips Web3Forms'
   endpoint (405) and my LeetCode profile (403): both work, but the weekly check no longer watches them.
+- **Lighthouse's cold start (#413):** Chrome's first two starts on a new runner are slow, so `pnpm lhci` and the weekly check load the page
+  three times first. `lhci autorun` deletes those reports as it begins.
 - **Lighthouse (#286):** Lighthouse keeps the best of three runs for layout shift, so one lucky run hides a real one.
 - CI's machines have no GPU, so Lighthouse there measures `/` with the 2D map, never the 3D scene. With a GPU,
   fresh profiles make some runs score under 90 (`docs/audits/performance.md`, #265).

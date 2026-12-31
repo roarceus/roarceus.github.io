@@ -151,6 +151,8 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
 - To see which tests a slow runner would fail, add an init script to `fixtures.ts` that blocks the first
   `requestAnimationFrame` callback of each frame for 250 ms, and run the file: it failed at the lines CI had (#335).
 - Reproduce a CI-only flake on CI: a temporary workflow that repeats the test with `--retries=0 --repeat-each=N` (#234).
+- Before a second local run, start one `astro preview` for all of them: a run that begins while the last one's server shuts down
+  reuses it and then finds nothing there (`ERR_CONNECTION_REFUSED` in every test).
 - CI keeps a trace of every failed first try, flaky tests included: download `playwright-report-<engine>` (or
   `playwright-report-dashboard-<part>`) from the run and open its `trace.zip` with
   `pnpm exec playwright show-trace`. Traces have page snapshots but no screenshots, which slowed WebKit's 3D

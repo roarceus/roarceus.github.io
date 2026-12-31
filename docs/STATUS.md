@@ -13,11 +13,11 @@ _Last updated: 2026-12-31_
 
 ## Next steps
 
-1. Task 3 (#402, #413, #414) on `build/stage-9-three-js`: three.js 0.188 and two CI fixes. `main`'s CI is red until it merges, only because of #413, which
-   also blocks the 0.10.0 release PR (#408). TypeScript 7 waits until after 1.0.0 (#402 has the reason).
+1. Task 3 (#402, #413, #414) on `ci/stage-9-lighthouse-and-packets`: two CI fixes, in review. `main`'s CI is red until it merges, only because of #413,
+   which also blocks the 0.10.0 release PR (#408). three.js 0.188 and TypeScript 7 wait until after 1.0.0 (#415 has the reasons, and the look I chose).
 2. Task 4 (#406): final read and 1.0.0, as soon as the others are done. My notes from using the site go in #403 and hold nothing up.
 
-After 1.0.0: night and a clear sunny day (#370), Missions (Stage 10, 1.1.0), and Incidents (Stage 11, 1.2.0). To discuss later: a longer tour, and extras.
+After 1.0.0: three.js and TypeScript (#415), night and a clear sunny day (#370), Missions (Stage 10, 1.1.0), and Incidents (Stage 11, 1.2.0). To discuss later: a longer tour, and extras.
 
 ## Open questions
 
