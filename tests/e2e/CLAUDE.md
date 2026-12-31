@@ -80,6 +80,8 @@
 - Navigation timing entries came back empty under our fixtures: count loads in sessionStorage.
   With `page.clock` installed, `performance.getEntries` is always empty: use a `PerformanceObserver`.
 - Chromium also counts inline text sliding sideways, so a shift doesn't always mean a line was added.
+- Firefox 162 (Playwright 1.66) hides the leaving page on every page change and rejects its half of the transition: every page
+  catches that on `pageswap` (`view-transition.ts`), or each navigation with motion on would log an error.
 - Reading `pagereveal`'s `viewTransition` makes its promises observable: catch `ready` and `finished`.
 - The global reduced-motion rule sets transitions to 0s and clamps animations to 0.01ms. Never give transitions
   a token length again: every inherited change then lands frames late, and `focus()` on a link that

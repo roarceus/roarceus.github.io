@@ -6,7 +6,7 @@ import SceneHeader from '@/components/layout/SceneHeader.astro';
 import SeoHead from '@/components/layout/SeoHead.astro';
 import SiteFooter from '@/components/layout/SiteFooter.astro';
 import TopBar from '@/components/layout/TopBar.astro';
-import { VIEW_TRANSITION_STYLE } from '@/components/layout/view-transition';
+import { VIEW_TRANSITION_SCRIPT, VIEW_TRANSITION_STYLE } from '@/components/layout/view-transition';
 import { site } from '@/config/site';
 import { url } from '@/lib/utils/url';
 
@@ -49,6 +49,7 @@ const {
     <meta name="theme-color" content={site.themeColor} />
     <!-- The page transition opt-in, inline so Chromium sees it in time (ADR 0010, allowed by hash). -->
     <style is:inline set:html={VIEW_TRANSITION_STYLE} />
+    <script is:inline set:html={VIEW_TRANSITION_SCRIPT} />
     <SeoHead
       title={title}
       description={description}
