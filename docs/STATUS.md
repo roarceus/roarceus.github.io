@@ -1,10 +1,10 @@
 # Status
 
-_Last updated: 2026-12-30_
+_Last updated: 2026-12-31_
 
 ## Current stage
 
-**Stage 9 (1.0.0 readiness): Task 1 is done (PR #407), and Task 2 is in progress.** [Plan](plans/stage-9.md). Stages 0 to 8 are done
+**Stage 9 (1.0.0 readiness): Tasks 1 (PR #407) and 2 (PR #412) are done, and Task 3 is in progress.** [Plan](plans/stage-9.md). Stages 0 to 8 are done
 ([Stage 8 sign-off](plans/stage-8.md#sign-off-2026-12-30)). Live: 0.9.0 (#319, 2026-12-30). Flags: `fixtures` only (off).
 
 - The look to match: [`harbor-concept.html`](concepts/harbor-concept.html),
@@ -13,10 +13,11 @@ _Last updated: 2026-12-30_
 
 ## Next steps
 
-1. Task 2 (#401, #404, #405, #409, #410, #411) on `feat/stage-9-site-changes`: done, in review as PR #412. Task 3 (#402) is next: three.js. TypeScript 7 waits until after 1.0.0 (#402 has the reason).
+1. Task 3 (#402, #413, #414, #416) on `ci/stage-9-lighthouse-and-packets`: two CI fixes, in review. `main`'s CI is red until it merges, only because of #413,
+   which also blocks the 0.10.0 release PR (#408). three.js 0.188 and TypeScript 7 wait until after 1.0.0 (#415 has the reasons, and the look I chose).
 2. Task 4 (#406): final read and 1.0.0, as soon as the others are done. My notes from using the site go in #403 and hold nothing up.
 
-After 1.0.0: night and a clear sunny day (#370), Missions (Stage 10, 1.1.0), and Incidents (Stage 11, 1.2.0). To discuss later: a longer tour, and extras.
+After 1.0.0: three.js and TypeScript (#415), night and a clear sunny day (#370), Missions (Stage 10, 1.1.0), and Incidents (Stage 11, 1.2.0). To discuss later: a longer tour, and extras.
 
 ## Open questions
 
@@ -71,13 +72,13 @@ only what applies everywhere goes below.
   room 2,402 of 2,462, sound 7,017 of 7,500, clouds and breeze 3,637 of 3,850, bay 9,728 of 9,877, helm 11,798 of 12,000, startup 113,218 of 113,600, island 42,996 of 43,300, suggestions 6,117 of 6,490, animals 11,291
   of 11,965, signal 5,287 of 5,314, booth card 5,879 of 5,959; at home up to about 84,300 triangles of 85,700 and 139 calls of 140 with the whale up and a breeze, 140 with a pod failing (a phone held sideways has its own limit, 155 and 87,000: it draws 151 and 86,346); from above, 97,635 of 98,000 and 165 of 175.
 - A desk-size machine with no GPU could show new terminal and panel content at opacity 0 for many seconds
-  (#233). The low-fps fallback was tried on a slowed GPU at 143 Hz (#382); at 60 Hz it's only simulated.
+  (#233, accepted). The low-fps fallback was tried on a slowed GPU at 143 Hz (#382); at 60 Hz it's only simulated.
 - Not tested: the harbor's sound in Safari on a computer (I heard it on my phone and computer), Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`),
   the 2D map on a phone without WebGL2, Task 12 on a real phone, the suggestions (PR #364) on a real phone or tablet and in a
   screen reader, and the share cards in LinkedIn and Slack (#403).
 - WebKit lost its WebGL context in two local runs on 2026-12-25 (`home`, `top-bar`, `transitions`). Never in CI or in 200
-  repeats. Windows had warned of too little memory that day, so that may be it, but it isn't proven.
-- Ubuntu's package mirror can be so slow that a browser install uses up a CI job (main's run for PR #327, two WebKit jobs): no fix yet.
+  repeats. Windows had warned of too little memory that day, so that may be it, but it isn't proven. Accepted (#404).
+- Ubuntu's package mirror can be so slow that a browser install uses up a CI job (main's run for PR #327, two WebKit jobs): accepted (#404).
   CI's `e2e (webkit)` job takes about 13 minutes of its 20, and the longest dashboard job 11 of its 15 (2026-12-30).
 - A visit that leaves `/` before the terminal island hydrates isn't counted as a page view (#231, accepted).
 - When something else keeps the graphics busy, the browser can take seconds to give the page a WebGL context, and the page stands still meanwhile (#400).

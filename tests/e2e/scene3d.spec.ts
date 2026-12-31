@@ -919,6 +919,7 @@ test.describe('3D scene loader @dashboard', () => {
     test(`takes clicks from the map the moment it takes over (motion: ${reducedMotion})`, async ({
       page,
     }) => {
+      test.setTimeout(LONG_MS);
       await page.emulateMedia({ reducedMotion });
       // What a click on a pod would hit, from the swap on (with motion, from the arrival's end) and for the next frames.
       await page.addInitScript(() => {
@@ -943,7 +944,7 @@ test.describe('3D scene loader @dashboard', () => {
       await drawn(page);
       const hits = () =>
         page.evaluate(() => (window as Window & { hitsAfterSwap?: string[] }).hitsAfterSwap ?? []);
-      await expect.poll(async () => (await hits()).length).toBe(10);
+      await expect.poll(async () => (await hits()).length, FRAMED).toBe(10);
       expect(new Set(await hits())).toEqual(new Set(['CANVAS']));
     });
   }
@@ -982,6 +983,7 @@ test.describe('3D scene loader @dashboard', () => {
   });
 
   test('finishes a glide that a click on nothing interrupts', async ({ page }) => {
+    test.setTimeout(LONG_MS);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await drawn(page);
     await run(page, 'kubectl describe node mastercontrol');
@@ -1323,6 +1325,8 @@ test.describe('3D scene loader @dashboard', () => {
   });
 
   test('logs reads the updates through the control plane kubelet', async ({ page }) => {
+    // The bay, the command, and the pulses' fade wait for frames, and took CI's slow runner all of 30 s (#414).
+    test.setTimeout(LONG_MS);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await drawn(page);
     await inTheBay(page);
@@ -1341,14 +1345,15 @@ test.describe('3D scene loader @dashboard', () => {
     const most = () =>
       page.evaluate(() => (window as unknown as { most: { flying: number; pulses: number } }).most);
     await run(page, 'kubectl logs updates');
-    await expect.poll(async () => (await most()).flying, OFTEN).toBe(1);
+    await expect.poll(async () => (await most()).flying, FRAMED).toBe(1);
     // Each update's node (or the control plane) pulses once the reply lands.
-    await expect.poll(async () => (await most()).pulses, OFTEN).toBeGreaterThan(0);
-    await expect.poll(async () => (await packetsOf(page)).flying, { timeout: 4000 }).toBe(0);
-    await expect.poll(async () => (await packetsOf(page)).pulses, { timeout: 8000 }).toBe(0);
+    await expect.poll(async () => (await most()).pulses, FRAMED).toBeGreaterThan(0);
+    await expect.poll(async () => (await packetsOf(page)).flying, FRAMED).toBe(0);
+    await expect.poll(async () => (await packetsOf(page)).pulses, FRAMED).toBe(0);
   });
 
   test('sends a packet when the contact form is submitted, not when it opens', async ({ page }) => {
+    test.setTimeout(LONG_MS);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     // Always mocked: tests must never send real messages.
     await page.route('https://api.web3forms.com/submit', (route) =>
@@ -1363,12 +1368,12 @@ test.describe('3D scene loader @dashboard', () => {
     // Refused: the packet turns back at the apiserver.
     await button.press('Enter');
     await expect(form.getByLabel('name:')).toBeFocused();
-    await expect.poll(async () => (await packetsOf(page)).sent).toBe(1);
+    await expect.poll(async () => (await packetsOf(page)).sent, FRAMED).toBe(1);
     await form.getByLabel('name:').fill('Ada Lovelace');
     await form.getByLabel('email:').fill('ada@example.com');
     await form.getByLabel('message:').fill('Hello there, nice cluster!');
     await button.press('Enter');
-    await expect.poll(async () => (await packetsOf(page)).sent).toBe(2);
+    await expect.poll(async () => (await packetsOf(page)).sent, FRAMED).toBe(2);
   });
 
   for (const viewport of [
@@ -1629,6 +1634,7 @@ test.describe('3D scene loader @dashboard', () => {
   });
 
   test('brings a dragged camera home from the About chip, with nothing selected', async ({ page }) => {
+    test.setTimeout(LONG_MS);
     const stage = await drawn(page);
     const about = await chip(page, 'About');
     // The first press opens the details: the lighthouse still fits beside them, so only the picture slides (#343).

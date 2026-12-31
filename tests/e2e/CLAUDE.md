@@ -146,11 +146,14 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
   reason (#335).
 - Asking for a WebGL context blocks the page until the graphics process answers, for seconds when another page keeps it busy (#400).
   In a trace it's a gap with no requests right after hydration. A second page that draws a heavy shader in the same browser shows it.
+  WebKit waits 15 s, then logs `WebGL: context lost.` and gives none: seen once here with two workers, at a test's own `getContext` (#414).
 - To measure a wait as CI has it, launch Chromium with no flags of your own, on 4 cores with two pages (#411): with `--use-angle=swiftshader`
   the page waits at WebGL's questions instead of at the end of a frame, so it shows other stalls than CI's.
 - To see which tests a slow runner would fail, add an init script to `fixtures.ts` that blocks the first
   `requestAnimationFrame` callback of each frame for 250 ms, and run the file: it failed at the lines CI had (#335).
 - Reproduce a CI-only flake on CI: a temporary workflow that repeats the test with `--retries=0 --repeat-each=N` (#234).
+- Before a second local run, start one `astro preview` for all of them: a run that begins while the last one's server shuts down
+  reuses it and then finds nothing there (`ERR_CONNECTION_REFUSED` in every test).
 - CI keeps a trace of every failed first try, flaky tests included: download `playwright-report-<engine>` (or
   `playwright-report-dashboard-<part>`) from the run and open its `trace.zip` with
   `pnpm exec playwright show-trace`. Traces have page snapshots but no screenshots, which slowed WebKit's 3D
@@ -175,7 +178,7 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
 - CI's first 3D page once took 8 s, when two WebKit tests opened it together; alone it takes 1.2 to 2.1 s. Shader
   compiling may be why, which is a guess. So the dashboard job draws the scene once before its first test
   (`WARM_UP`, `tests/support/warm-up.ts`, #307).
-- The Chromium dashboard specs run in eight CI jobs, WebKit's in six, and Firefox's in two (#322, #329, #341, #361, #315); `tests/static/ci-e2e.test.ts` checks that none is left out. `--shard` cuts by number of tests, not time:
+- The Chromium dashboard specs run in nine CI jobs, WebKit's in six, and Firefox's in two (#322, #329, #341, #361, #315, #414); `tests/static/ci-e2e.test.ts` checks that none is left out. `--shard` cuts by number of tests, not time:
   after adding 3D tests, compare the jobs' times, and move files between parts before one nears its 15 minutes (#339).
 - CI's WebKit draws 3D in software: don't step fake time far at once (each fake frame is a real draw), and click
   "nothing" at a spot clear of every object right then (`emptySpot`), since the scene moves under a fixed spot.

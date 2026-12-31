@@ -53,10 +53,10 @@ describe('the e2e dashboard job', () => {
   });
 
   it.each([
-    ['chromium', 3],
+    ['chromium', 4],
     ['webkit', 2],
   ])(
-    'runs the slow 3D tests in parts of their own at 1280 in %s, %i of them (#339, #341, #315)',
+    'runs the slow 3D tests in parts of their own at 1280 in %s, %i of them (#339, #341, #315, #414)',
     (engine, count) => {
       const three = parts.filter(
         ({ files, projects }) =>

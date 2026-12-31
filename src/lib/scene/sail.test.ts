@@ -270,6 +270,8 @@ describe('with one more island (#343)', () => {
       }
       expect([...touched]).toEqual([]);
     },
+    // Every trip in one test: 2 s with coverage on, and past the usual 5 on a busy computer.
+    30_000,
   );
 });
 
