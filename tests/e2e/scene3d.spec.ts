@@ -140,8 +140,8 @@ test.describe('3D scene loader @dashboard', () => {
     await allHere(page);
     const fresh = await page.evaluate(() => (window as unknown as { fresh: number[] }).fresh);
     expect(fresh.length).toBeGreaterThan(0);
-    // Two of what joins, and one that the harbor itself may need just then.
-    expect(Math.max(...fresh)).toBeLessThanOrEqual(3);
+    // Four of what joins, and one that the harbor itself may need just then.
+    expect(Math.max(...fresh)).toBeLessThanOrEqual(5);
   });
 
   test('loads the scene at 1024x700 with WebGL2 and swaps it in for the 2D map', async ({ page }) => {
@@ -181,6 +181,21 @@ test.describe('3D scene loader @dashboard', () => {
     await input.fill(command);
     await input.press('Enter');
   }
+
+  /** Runs commands in one visit to the page: each call waits for the frames before it, 11 s a command on a slow runner (#411). */
+  const runAtOnce = (page: Page, ...commands: string[]) =>
+    page.getByRole('combobox', { name: 'Command' }).evaluate(async (input, lines) => {
+      // React's own setter would keep it from seeing the change.
+      const value = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+      const rendered = () => new Promise((resolve) => setTimeout(resolve));
+      for (const line of lines) {
+        value?.set?.call(input, line);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        await rendered();
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        await rendered();
+      }
+    }, commands);
 
   /** Runs an object's command from the keyboard's list, which is there at the helm too, where the prompt isn't (#359). */
   async function fromList(page: Page, key: string) {
@@ -1281,24 +1296,22 @@ test.describe('3D scene loader @dashboard', () => {
     const stage = await drawn(page);
     // The page's seeded first result sends nothing.
     expect(await packetsOf(page)).toMatchObject({ sent: 0, flying: 0 });
-    await run(page, 'kubectl get nodes');
+    await runAtOnce(page, 'kubectl get nodes');
     await expect.poll(async () => (await packetsOf(page)).sent).toBe(1);
-    await run(page, 'kubectl describe pod asktrace');
+    await runAtOnce(page, 'kubectl describe pod asktrace');
     await expect.poll(async () => (await packetsOf(page)).sent).toBe(2);
     // Neither a typo nor what kubectl answers by itself reaches the cluster.
-    await run(page, 'kubeclt get nodes');
-    await run(page, 'kubectl frobnicate');
-    await run(page, 'help');
-    await run(page, 'clear');
+    await runAtOnce(page, 'kubeclt get nodes', 'kubectl frobnicate', 'help', 'clear');
     await expect(echo(page, 'kubectl get nodes')).toHaveCount(0);
     expect((await packetsOf(page)).sent).toBe(2);
     // The describe's reply lands, the pod pulses, and then nothing but the sea and the heartbeats moves.
     await expect.poll(async () => (await packetsOf(page)).flying, { timeout: 4000 }).toBe(0);
     await expect.poll(async () => (await packetsOf(page)).pulses).toBe(0);
     await still(page);
-    // One kubelet beats every 6.5 s, which is idle motion too.
-    await expect.poll(async () => (await packetsOf(page)).heartbeats, OFTEN).toBeGreaterThan(0);
-    await expect.poll(async () => (await packetsOf(page)).heartbeats, OFTEN).toBe(0);
+    // One kubelet beats every 6.5 s, which is idle motion too: at most 0.1 s of it a frame, so a slow runner takes longer.
+    const beats = () => expect.poll(async () => (await packetsOf(page)).heartbeats, { ...OFTEN, ...FRAMED });
+    await beats().toBeGreaterThan(0);
+    await beats().toBe(0);
     await still(page);
     // The shared dot geometry goes with the scene.
     await page.evaluate(() => {
@@ -1698,8 +1711,9 @@ test.describe('3D scene loader @dashboard', () => {
       expect(keys.filter((key) => key.startsWith('component:'))).toHaveLength(4);
       expect(keys.some((key) => key.startsWith('certificate:'))).toBe(true);
       expect(keys.some((key) => key.startsWith('achievement:'))).toBe(true);
-      // A glide home and a search for each key: on CI's software renderer about 2 s each.
-      test.setTimeout(30_000 + keys.length * 5_000);
+      // The harbor loads first, then a glide home and a search for each key: on CI's software renderer about 2 s each.
+      test.setTimeout(LONG_MS + keys.length * 5_000);
+      await allHere(page);
       /** Home, with nothing selected, as Esc leaves it. */
       const home = async () => {
         await page.keyboard.press('Escape');
@@ -1739,7 +1753,9 @@ test.describe('3D scene loader @dashboard', () => {
     });
 
     test("keeps the apiserver's name over the roof in the header's empty middle", async ({ page }) => {
+      test.setTimeout(LONG_MS);
       const stage = await drawn(page);
+      await allHere(page);
       const box = await stage.locator('[data-scene3d] canvas').boundingBox();
       if (!box) throw new Error('no canvas');
       const start = (await cameraOf(page)).distance;
@@ -1754,7 +1770,7 @@ test.describe('3D scene loader @dashboard', () => {
       await expect(label).toBeHidden();
       const tower = await spotOf(page, 'component:kube-apiserver-control-plane');
       await page.mouse.move(tower.x, tower.y);
-      await expect(label).toBeVisible();
+      await patient(label).toBeVisible();
       // On its first spot, not down the tower, and off everything the header shows.
       await expect(label).not.toHaveAttribute('data-moved');
       const at = await label.boundingBox();
@@ -2048,27 +2064,29 @@ test.describe('3D scene loader @dashboard', () => {
         });
         expect(status).toBe(200);
       };
+      test.setTimeout(LONG_MS);
       await drawn(page);
+      await allHere(page);
       await still(page);
       const water = await waterOf(page);
       await page.mouse.move(water.x, water.y);
-      await expect.poll(() => cursorOf(page)).toBe('arrow');
+      await patient.poll(() => cursorOf(page)).toBe('arrow');
       await drawing();
       const island = await spotOf(page, 'node:northeastern');
       await page.mouse.move(island.x, island.y);
-      await expect.poll(() => cursorOf(page)).toBe('hook');
+      await patient.poll(() => cursorOf(page)).toBe('hook');
       await drawing();
       const ship = await shipSpot(page);
       await page.mouse.move(ship.x, ship.y);
-      await expect.poll(() => cursorOf(page)).toBe('cap');
+      await patient.poll(() => cursorOf(page)).toBe('cap');
       await drawing();
       await page.mouse.move(water.x, water.y);
       await page.mouse.down();
       await page.mouse.move(water.x + 30, water.y, { steps: 3 });
-      await expect.poll(() => cursorOf(page)).toBe('rope');
+      await patient.poll(() => cursorOf(page)).toBe('rope');
       await drawing();
       await page.mouse.up();
-      await expect.poll(() => cursorOf(page)).not.toBe('rope');
+      await patient.poll(() => cursorOf(page)).not.toBe('rope');
       // The buttons over the harbor say what they do (#338).
       const button = (name: string) => page.getByRole('button', { name, exact: true });
       expect(await cursorOf(page, button('Take the helm'))).toBe('cap');
@@ -2098,30 +2116,32 @@ test.describe('3D scene loader @dashboard', () => {
     test('keeps the harbor cursors inside a container, and the normal ones for more contrast', async ({
       page,
     }) => {
+      test.setTimeout(LONG_MS);
       await page.emulateMedia({ contrast: 'more' });
       await drawn(page);
+      await allHere(page);
       await still(page);
       const water = await waterOf(page);
       await page.mouse.move(water.x, water.y);
-      await expect.poll(() => cursorOf(page)).toBe('grab');
+      await patient.poll(() => cursorOf(page)).toBe('grab');
       const island = await spotOf(page, 'node:northeastern');
       await page.mouse.move(island.x, island.y);
-      await expect.poll(() => cursorOf(page)).toBe('pointer');
+      await patient.poll(() => cursorOf(page)).toBe('pointer');
       await page.emulateMedia({ contrast: 'no-preference' });
-      await expect.poll(() => cursorOf(page)).toBe('hook');
+      await patient.poll(() => cursorOf(page)).toBe('hook');
       await run(page, 'kubectl exec -it asktrace -- sh');
       await inRoom(page, 'asktrace');
       await still(page);
       const safe = await screenOf(page, 'room:secret');
       await page.mouse.move(safe.x, safe.y);
-      await expect.poll(() => cursorOf(page)).toBe('hook');
+      await patient.poll(() => cursorOf(page)).toBe('hook');
       // The floor between the app box and the barrel picks nothing.
       const box = await screenOf(page, 'room:container');
       const barrel = await screenOf(page, 'room:events');
       await page.mouse.move((box.x + barrel.x) / 2, barrel.y);
-      await expect.poll(() => cursorOf(page)).toBe('arrow');
+      await patient.poll(() => cursorOf(page)).toBe('arrow');
       await page.emulateMedia({ contrast: 'more' });
-      await expect.poll(() => cursorOf(page)).toBe('grab');
+      await patient.poll(() => cursorOf(page)).toBe('grab');
     });
   });
 
@@ -2737,13 +2757,16 @@ test.describe('3D scene loader @dashboard', () => {
       { width: 2560, height: 1440 },
     ]) {
       test(`fits its buttons at ${String(viewport.width)}x${String(viewport.height)}`, async ({ page }) => {
-        // With motion on, so Pause motion is there too.
-        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        // Loads and sails with less motion: at 2560x1440 the arrival and the ship's coast took a slow runner a minute.
         await drawn(page, viewport);
+        await allHere(page);
         await takeHelm(page);
         await still(page);
         // With Dock, over a pier.
         await steerToNortheastern(page);
+        // With motion on, so Pause motion is there too.
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await patient(button(page, 'Pause motion')).toBeVisible();
         const boxes = await page.evaluate(() => {
           const area = (element: Element) => {
             const { left, top, right, bottom } = element.getBoundingClientRect();

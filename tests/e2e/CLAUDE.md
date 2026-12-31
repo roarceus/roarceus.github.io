@@ -10,6 +10,8 @@
 - Game state (#241): `window.__game.set({ pods, replicas, waiting })` replaces the game's state (what it leaves
   out is empty) and `__game.state()` reads it, in the fixtures build only. Wait for the hook first: it
   comes with the island. Read phases from `data-phase`, the pill's `data-health`, and the terminal.
+- What loads late also makes a page without a GPU answer slowly: a 3D test that asks many questions or reads the pointer calls `allHere(page)`
+  first, with `LONG_MS`. One that needs motion only for a button turns it on last: the ship's coast took 29 s at 2560x1440 on CI (#411).
 - **Never press one of the harbor's buttons by name alone (#359):** most aren't on the page until something calls for them.
   `await chip(page, 'Break something')` shows the button first, wherever it is at this size, and `explore(page)` opens the sections.
   In the terminal, `Next` depends on the last result (#361), so `chip` runs `help` first when the button isn't in it.
