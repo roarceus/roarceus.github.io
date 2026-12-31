@@ -27,7 +27,7 @@
     "test:e2e": "playwright test tests/e2e",
     "test:visual": "playwright test tests/visual",
     "test:smoke": "playwright test --config playwright.smoke.config.ts",
-    "lhci": "lhci autorun --collect.staticDistDir=./dist",
+    "lhci": "lhci collect --staticDistDir=./dist --url=http://localhost/index.html && lhci autorun --collect.staticDistDir=./dist",
     "harbor": "node .github/scripts/harbor-picture.mjs",
     "og": "node .github/scripts/og-cards.mjs",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm knip && pnpm depcruise && pnpm test:coverage && pnpm build",
