@@ -2167,8 +2167,9 @@ test.describe('3D scene loader @dashboard', () => {
         await page.keyboard.up(key);
       }
     };
+    // The ship and the camera move by the frame, so each wait for them has `FRAMED`: at 2560x1440 a slow runner took 16 s to the dock.
     const pastX = (page: Page, x: number) =>
-      expect.poll(async () => (await at(page)).x, { intervals: [50], timeout: 15_000 }).toBeLessThan(x);
+      expect.poll(async () => (await at(page)).x, { intervals: [50], ...FRAMED }).toBeLessThan(x);
     /**
      * Lets go of the key on the frame northeastern's dock is in reach, in the page: on a busy computer the ship had
      * sailed on past it by the time a second call came to do it. It goes by the button and not by how far the ship is:
@@ -2183,8 +2184,7 @@ test.describe('3D scene loader @dashboard', () => {
         };
         look();
       });
-    const inReach = (page: Page) =>
-      expect(button(page, 'Dock at northeastern')).toBeVisible({ timeout: 15_000 });
+    const inReach = (page: Page) => expect(button(page, 'Dock at northeastern')).toBeVisible(FRAMED);
     /** Sails ahead with a real key, from the berth to where northeastern's dock is in reach. */
     const steerToNortheastern = async (page: Page) => {
       // It coasts 10 units after the key, and a slow frame adds up to 9: it sailed right through the dock's reach.
@@ -2327,7 +2327,7 @@ test.describe('3D scene loader @dashboard', () => {
         const { x, z } = await at(page);
         return Math.hypot(x - dock.x, z - dock.z);
       };
-      await holdKey(page, 'w', () => expect.poll(off, { timeout: 15_000 }).toBeGreaterThan(5));
+      await holdKey(page, 'w', () => expect.poll(off, FRAMED).toBeGreaterThan(5));
     });
 
     test('coasts to rest after Esc, and the camera goes along (#387)', async ({ page }) => {
@@ -2453,7 +2453,7 @@ test.describe('3D scene loader @dashboard', () => {
       await drag('left', 250);
       await page.mouse.up();
       // Not until nothing moves: a drag dies out over a hundred frames, which take CI's slow WebKit over 10 s.
-      const view = () => expect.poll(() => offBow(page), { intervals: [50], timeout: 15_000 });
+      const view = () => expect.poll(() => offBow(page), { intervals: [50], ...FRAMED });
       await view().toBeGreaterThan(0.5);
       // By keyboard, which waits for fewer frames than a click.
       await button(page, 'Take the helm').press('Enter');
@@ -2486,7 +2486,7 @@ test.describe('3D scene loader @dashboard', () => {
                 const { x, z } = await at(page);
                 return (x - from.x) * Math.cos(heading) - (z - from.z) * Math.sin(heading);
               },
-              { intervals: [50], timeout: 15_000 },
+              { intervals: [50], ...FRAMED },
             )
             .toBeGreaterThan(2);
         };
@@ -2509,7 +2509,7 @@ test.describe('3D scene loader @dashboard', () => {
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         await drawn(page);
         await takeHelm(page);
-        const view = () => expect.poll(() => offBow(page), { intervals: [50], timeout: 15_000 });
+        const view = () => expect.poll(() => offBow(page), { intervals: [50], ...FRAMED });
         await view().toBeLessThan(0.05);
         // It sails on ahead all the while: on a slow runner it would be out of the bay before the end (#341).
         await steadyTime(page);
@@ -2696,7 +2696,7 @@ test.describe('3D scene loader @dashboard', () => {
           const now = await at(page);
           return Math.hypot(now.x - x, now.z - z);
         };
-        await holdKey(page, 'd', () => expect.poll(sailed, { timeout: 15_000 }).toBeGreaterThan(3));
+        await holdKey(page, 'd', () => expect.poll(sailed, FRAMED).toBeGreaterThan(3));
       });
     }
 
@@ -2758,6 +2758,8 @@ test.describe('3D scene loader @dashboard', () => {
     ]) {
       test(`fits its buttons at ${String(viewport.width)}x${String(viewport.height)}`, async ({ page }) => {
         // Loads and sails with less motion: at 2560x1440 the arrival and the ship's coast took a slow runner a minute.
+        // Even so, with frames as slow as on CI it came to 84 s here.
+        if (viewport.width > 1920) test.setTimeout(120_000);
         await drawn(page, viewport);
         await allHere(page);
         await takeHelm(page);
