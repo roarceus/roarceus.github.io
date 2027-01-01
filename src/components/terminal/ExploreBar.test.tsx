@@ -8,7 +8,7 @@ import type { PodPhase } from '@/lib/content/cluster';
 import { $controlsHidden, $exploreOpen, closeExplore, openExplore } from '@/lib/state/controls';
 import { play, resetGame } from '@/lib/state/game';
 import { $panel, $panelOpen } from '@/lib/state/panel';
-import { $steering } from '@/lib/state/scene';
+import { $sceneMode, $steering } from '@/lib/state/scene';
 import { $snapshot } from '@/lib/state/snapshot-loader';
 import { $terminalOpen } from '@/lib/state/terminal';
 
@@ -31,6 +31,7 @@ beforeEach(() => {
   $panelOpen.set(false);
   $panel.set(undefined);
   $steering.set(false);
+  $sceneMode.set({ mode: '2d' });
   $controlsHidden.set(false);
   closeExplore();
 });
@@ -128,6 +129,51 @@ describe('ExploreBar (#359)', () => {
     });
     expect(screen.queryByRole('link')).toBeNull();
     expect(document.activeElement).toBe(explore());
+  });
+
+  describe('when the harbor comes in (#420)', () => {
+    const waits = () =>
+      document.querySelector('[data-slot="helm"]')?.classList.contains('desk:hidden') ?? false;
+    const scene = (mode: '2d' | '3d') =>
+      actAsync(() => {
+        $sceneMode.set({ mode });
+      });
+
+    it('shows the helm at once while every pod is healthy', async () => {
+      show();
+      await scene('3d');
+      expect(waits()).toBe(false);
+    });
+
+    it('keeps the helm out of the row while a pod fails, so Self-heal stays where it is', async () => {
+      show();
+      await crash('asktrace');
+      await scene('3d');
+      expect(waits()).toBe(true);
+      await actAsync(resetGame);
+      expect(waits()).toBe(false);
+    });
+
+    it('leaves the helm where it was when a pod fails later', async () => {
+      show();
+      await scene('3d');
+      await crash('asktrace');
+      expect(waits()).toBe(false);
+    });
+
+    it('never hides the way to leave the helm', async () => {
+      show();
+      await crash('asktrace');
+      await scene('3d');
+      await actAsync(() => {
+        $steering.set(true);
+      });
+      expect(waits()).toBe(false);
+      await actAsync(() => {
+        $steering.set(false);
+      });
+      expect(waits()).toBe(false);
+    });
   });
 
   it("keeps the scene's slot in the page, and shows it alone at the helm", async () => {

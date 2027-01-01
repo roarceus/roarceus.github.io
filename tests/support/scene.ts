@@ -24,6 +24,23 @@ export const FRAMED = { timeout: 30_000 };
  */
 export const patient = expect.configure(FRAMED);
 
+/** The 3D scene's own code. */
+export const SCENE_CHUNK = /\/Scene3D\.[^/]*\.js$/;
+
+/** Keeps the 3D chunk from answering until the returned function lets it through. */
+export async function holdScene(page: Page): Promise<() => void> {
+  let open: () => void = () => undefined;
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  await page.route(SCENE_CHUNK, async (route) => {
+    await opened;
+    // The page may be gone by then.
+    await route.continue().catch(() => undefined);
+  });
+  return open;
+}
+
 /**
  * Waits for a step that takes a number of drawn frames, not seconds: `room` to be the pod we're inside, or, with
  * none, nothing to move or hang from a crane. It gives up after `ms`, or `frames` where those take longer: a slow CI

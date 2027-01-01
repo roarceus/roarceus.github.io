@@ -117,6 +117,19 @@ It hung once in the CI run of PR #417, and passed on its second try.
       and 5 of 200 without it.
 - [x] The Skip test passed 600 of 600 in WebKit on CI without retries. Without the fix it hung in 2 of 600.
 
+### Three flakes after PR #419 (#420, #421, #422)
+
+PR #419 is merged. The next CI runs, on main and on the release PR, had three flakes, which I found only by reading the logs.
+
+- [x] #420, a bug on the site: when the harbor came in while a pod failed, `Take the helm` pushed `Self-heal` about 60 px to the right and
+      took its place, so a click could take the helm. The trace has the click there. On desk the helm now waits until the pod is healed.
+      It can't happen after a whole arrival, only where the buttons come first: a reload, Skip, reduced motion, or a `?run=` link.
+      I chose this over a dimmed `Take the helm` from the start, which every visitor would have seen.
+- [x] #421: the reduced motion test now has the room the other 3D tests have. With the processor slowed down 20 times the old one ran out of
+      time (at a later step than on CI) and the new one passed.
+- [x] #422: the scene goes back to sharp once, for its last part or after 10 s. On a slow runner the 10 s were over before it ever drew fewer
+      pixels. The test now leaves those 10 s out. With frames that turn slow after 14 s the old test failed 2 of 2 and the new one passed 2 of 2.
+
 ### Task 4: Final read and 1.0.0 (#406)
 
 - [ ] I read all the text; docs and README are correct.

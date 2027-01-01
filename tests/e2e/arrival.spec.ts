@@ -7,7 +7,7 @@ import {
   MIN_TARGET,
 } from '../support/checks';
 import { expect, test } from '../support/fixtures';
-import { drawnUntil, FRAMED, landed } from '../support/scene';
+import { drawnUntil, FRAMED, holdScene, landed, SCENE_CHUNK } from '../support/scene';
 
 import type { Page, Request } from '@playwright/test';
 
@@ -16,7 +16,6 @@ import type { Page, Request } from '@playwright/test';
  * there keeps the 3D chunk waiting (`holdScene`), so nothing has to race the doors. Tests elsewhere wait for the end
  * (`landed`) or run with reduced motion, which has no arrival.
  */
-const SCENE_CHUNK = /\/Scene3D\.[^/]*\.js$/;
 const LANDMARKS_CHUNK = /\/landmarks\.[^/]*\.js$/;
 const FLIGHT_CHUNK = /\/flight\.[^/]*\.js$/;
 const DATA = '**/cluster.*.json';
@@ -73,20 +72,6 @@ async function expectPlate(page: Page) {
 function expectSame(at: number[], other: number[]) {
   expect(at.length).toBeGreaterThan(0);
   expect(Math.max(...at.map((n, i) => Math.abs(n - (other[i] ?? Infinity))))).toBeLessThan(1);
-}
-
-/** Keeps the 3D chunk from answering until the returned function lets it through. */
-async function holdScene(page: Page): Promise<() => void> {
-  let open: () => void = () => undefined;
-  const opened = new Promise<void>((resolve) => {
-    open = resolve;
-  });
-  await page.route(SCENE_CHUNK, async (route) => {
-    await opened;
-    // The page may be gone by then.
-    await route.continue().catch(() => undefined);
-  });
-  return open;
 }
 
 /**

@@ -1,5 +1,5 @@
 import { useStore } from '@nanostores/react';
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import { Icon } from '@/components/ui/Icon';
 import { letGo } from '@/components/ui/let-go';
@@ -11,7 +11,7 @@ import { panelView } from '@/lib/commands/panel';
 import { $breakable, $exploreOpen, $failing, closeExplore, openExplore } from '@/lib/state/controls';
 import { $liveSnapshot } from '@/lib/state/game';
 import { $panel, $panelOpen } from '@/lib/state/panel';
-import { $steering } from '@/lib/state/scene';
+import { $sceneMode, $steering } from '@/lib/state/scene';
 
 import { ChipLink } from './ChipLink';
 
@@ -45,6 +45,12 @@ export function ExploreBar({ base, chips, hidden = false }: Props) {
   // Before the data is here every pod counts as healthy.
   const failing = useStore($failing) && hydrated;
   const breakable = useStore($breakable) || !hydrated;
+  // The harbor can come in while a pod fails. Its helm would push `Self-heal` aside under the pointer and take its place,
+  // so on desk it waits until the pod is healed (#420). Phones have `Self-heal` over the row, where nothing moves it.
+  const in3d = useStore($sceneMode).mode === '3d';
+  const [helm, setHelm] = useState(in3d);
+  // A click on the ship takes the helm too, and from then on the button is there.
+  if (helm !== in3d && !(in3d && failing && !steering)) setHelm(in3d);
   const shown = live && panelOpen ? panelView(live, panel?.target)?.run : undefined;
 
   useLayoutEffect(() => {
@@ -126,7 +132,7 @@ export function ExploreBar({ base, chips, hidden = false }: Props) {
             </li>
           ))}
       </ul>
-      <div data-slot="helm" hidden={open} className="contents" />
+      <div data-slot="helm" hidden={open} className={`contents ${in3d && !helm ? 'desk:hidden' : ''}`} />
       {failing && !open && !steering && (
         // Phones: over the plate, where the window with the details leaves it free (DetailPanel). Sideways that's at the right.
         <div

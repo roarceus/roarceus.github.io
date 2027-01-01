@@ -8,6 +8,7 @@ import {
   MIN_TARGET,
 } from '../support/checks';
 import { expect, test } from '../support/fixtures';
+import { holdScene, LONG_MS, patient } from '../support/scene';
 
 import type { Locator, Page } from '@playwright/test';
 
@@ -205,6 +206,29 @@ test.describe('header on /', () => {
     await expect(pill).toHaveText('1 pod failing');
     await (await chip(page, 'Self-heal')).click();
     await expect(pill).toBeHidden();
+  });
+
+  test('keeps Self-heal where it is when the harbor comes in (#420)', async ({ page }) => {
+    test.skip(!isDesk(page), 'phones have Self-heal over the row');
+    test.setTimeout(LONG_MS);
+    const open = await holdScene(page);
+    await page.reload();
+    await expectHydrated(page);
+    const webgl2 = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
+    test.skip(!webgl2, 'this browser has no WebGL2 here');
+    await (await chip(page, 'Break something')).click();
+    const heal = await chip(page, 'Self-heal');
+    await expect(heal).toBeVisible();
+    const before = await heal.boundingBox();
+    open();
+    const helm = page.locator('[data-helm-button]');
+    await patient(helm).toBeAttached();
+    expect(await heal.boundingBox()).toEqual(before);
+    await expect(helm).toBeHidden();
+    // Healed, the row has the helm as always.
+    await heal.click();
+    await patient(helm).toBeVisible();
+    await expect(heal).toBeHidden();
   });
 
   test('has equal gaps between the buttons, in two short lines (#359)', async ({ page }) => {
