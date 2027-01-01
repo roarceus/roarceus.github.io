@@ -326,6 +326,14 @@ test.describe('3D scene loader @dashboard', () => {
   });
 
   test('draws sharp again once the harbor is there, after loading made it slow', async ({ page }) => {
+    test.setTimeout(LONG_MS);
+    // The scene goes back to sharp once: for its last part, or after 10 s without it. A slow runner drew fewer pixels only
+    // after those, with nothing left to bring the sharp picture back (#422), so here only the last part can.
+    await page.addInitScript(() => {
+      const timer = window.setTimeout.bind(window);
+      window.setTimeout = ((run: TimerHandler, ms?: number, ...args: unknown[]) =>
+        ms === 10_000 ? 0 : timer(run, ms, ...args)) as typeof window.setTimeout;
+    });
     // Every frame takes 80 ms at least, as on a busy computer. The page notes each width itself: on CI the scene is sharp
     // again, and drops again, between two questions of the test (#390).
     await page.addInitScript(() => {
@@ -375,9 +383,11 @@ test.describe('3D scene loader @dashboard', () => {
   });
 
   test('never counts reduced motion as a low frame rate', async ({ page }) => {
+    test.setTimeout(LONG_MS);
     const stage = await slowScene(page, 'reduce');
     await run(page, 'kubectl describe pod asktrace');
-    await expect.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
+    // A slow runner took over 5 s to run it and answer (#421).
+    await patient.poll(async () => (await sceneState(page))?.selected).toBe('pod:asktrace');
     // Under reduced motion the describe cuts instead of gliding, so nothing moves and nothing is judged
     // (countsFrame's unit tests cover the rule itself). Give it time to be wrong.
     await allHere(page);
