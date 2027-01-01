@@ -1,1 +1,0 @@
-import{t}from"./goatcounter.Dzhsuun4.js";var e=document.querySelector(`[data-count-path]`)?.dataset.countPath;t(e??location.pathname,{event:!1});
