@@ -1,5 +1,5 @@
 // TEMPORARY (#418): finds what stops the frames in WebKit on CI. Removed before the PR is ready.
-import { expect, test } from '../support/fixtures';
+import { test } from '../support/fixtures';
 
 import type { Page } from '@playwright/test';
 
@@ -79,8 +79,17 @@ async function diagnose(page: Page, where: string, release: () => void) {
   console.log(`HANG ${JSON.stringify(log)}`);
 }
 
-/** Nothing of ours: text, and one script that never comes. */
-const MINIMAL = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>t</title></head><body><p>${'plain words '.repeat(60)}</p><script>import('/assets/never.js')</script></body></html>`;
+/** The page with one attribute or tag more, as a fix would have it. */
+function changed(html: string) {
+  if (CASE === 'blocking')
+    return html.replaceAll('<link rel="stylesheet"', '<link rel="stylesheet" blocking="render"');
+  if (CASE === 'expect')
+    return html.replace(
+      '<meta name="viewport"',
+      '<link rel="expect" href="#cluster-heading" blocking="render"><meta name="viewport"',
+    );
+  return html;
+}
 
 test('probe', async ({ page }) => {
   let release: () => void = () => undefined;
@@ -91,23 +100,29 @@ test('probe', async ({ page }) => {
     await open;
     await route.continue().catch(() => undefined);
   });
-  if (CASE === 'minimal')
-    await page.route('http://localhost:4321/', (route) =>
-      route.fulfill({ contentType: 'text/html', body: MINIMAL }),
-    );
-  if (CASE === 'no-arrival') await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('http://localhost:4321/', async (route) => {
+    const response = await route.fetch();
+    const before = await response.text();
+    const body = changed(before);
+    if (CASE !== 'as-is' && body === before) throw new Error('nothing changed');
+    await route.fulfill({ response, body });
+  });
   await page.setViewportSize({ width: 1280, height: 800 });
-  for (const where of ['first visit', 'second visit', 'third visit']) {
+  const paints: number[] = [];
+  for (const where of ['first visit', 'second visit', 'third visit', 'fourth visit']) {
     await page.goto('./', { waitUntil: 'commit' });
-    await expect.poll(() => page.evaluate(() => document.readyState)).toBe('interactive');
-    if (CASE === 'asked') await expect(page.locator('h1')).toBeVisible();
-    const { count } = await frames(page);
+    await page.waitForFunction(() => document.readyState !== 'loading', undefined, { polling: 50 });
+    const { count } = await frames(page, 500);
     if (count === 0) {
       await diagnose(page, where, release);
       throw new Error(`no frames on the ${where}`);
     }
+    paints.push(
+      await page.evaluate(() => Math.round(performance.getEntriesByType('paint')[0]?.startTime ?? -1)),
+    );
     await page.evaluate(() => {
       sessionStorage.clear();
     });
   }
+  console.log(`PAINTS ${JSON.stringify(paints)}`);
 });
