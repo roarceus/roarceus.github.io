@@ -108,9 +108,13 @@ Merged on 2026-12-31 as PR #417, and `main`'s CI is green.
 
 It hung once in the CI run of PR #417, and passed on its second try.
 
-- [ ] The cause. The trace shows that the page kept running (its 15 s timer ended the arrival) and only its frames stopped.
-- [ ] The page fixed if a visitor in Safari could get it, else the test at its root.
-- [ ] At least 400 runs in a row in WebKit on CI without retries: it hung in about 1 of 40 CI runs, so 100 could be luck.
+- [x] The cause: frames stopped, and the page wasn't stuck. WebKit paints nothing and runs no frames until a page has 200 characters,
+      expects no more styles or fonts, or has loaded (its source, and adding text brought the frames back in 19 of 19 hangs). `/` has little
+      text, so with its scripts held back about 1 load in 200 stayed blank. None did in 1,800 loads of a page with more text.
+- [x] The page is fixed, since a visitor whose scripts are slow could get it: `<link rel="expect" blocking="render">` in `BaseLayout` says
+      what the first paint waits for. Not seen in Safari itself: this is Playwright's WebKit on Linux.
+- [x] A test that loads the page 12 times with its scripts held back, and wants it painted each time.
+- [ ] At least 400 runs of the Skip test in a row in WebKit on CI without retries: 100 could be luck.
 
 ### Task 4: Final read and 1.0.0 (#406)
 

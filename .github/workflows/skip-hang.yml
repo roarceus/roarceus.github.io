@@ -33,7 +33,7 @@ jobs:
           retention-days: 3
 
   repeat:
-    name: ${{ matrix.case }} ${{ matrix.copy }}
+    name: ${{ matrix.case }} ${{ matrix.fix }} ${{ matrix.copy }}
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -42,7 +42,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [painted, skip]
+        case: [drawn, look]
+        fix: [with, without]
         copy: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,11 +55,17 @@ jobs:
           name: dist-dashboard
           path: dist/
       - run: bash .github/scripts/install-browser.sh webkit
+      - name: Take the fix out
+        if: matrix.fix == 'without'
+        run: |
+          grep -q 'rel="expect"' dist/index.html
+          sed -i 's|<link rel="expect"[^>]*>||' dist/index.html
+          ! grep -q 'rel="expect"' dist/index.html
       - name: Repeat
         env:
           CASE: ${{ matrix.case }}
           WARM_UP: webkit
         run: |
-          if [ "$CASE" = skip ]; then grep='Skip and Esc work before'; each=150; else grep='painted before any script'; each=30; fi
-          pnpm exec playwright test tests/e2e/arrival --project=webkit-1280 --workers=2 --grep "$grep" \
-            --retries=0 --repeat-each="$each" --reporter=line --global-timeout=480000
+          if [ "$CASE" = look ]; then file=skip-hang grep=probe; else file=arrival grep='drawn before any script'; fi
+          pnpm exec playwright test "tests/e2e/$file" --project=webkit-1280 --workers=2 --grep "$grep" \
+            --retries=0 --repeat-each=50 --reporter=line --global-timeout=480000

@@ -505,25 +505,31 @@ test.describe('in the container @dashboard', () => {
   });
 
   // WebKit paints nothing and runs no frames until a page has enough text or has loaded, unless the page says what to
-  // wait for (BaseLayout's `rel="expect"`, #418). The whole HTML at once brought that up in 1 of 6 loads, not 1 of 200.
-  test('the page is painted before any script has come, every time', async ({ page }) => {
+  // wait for (BaseLayout's `rel="expect"`, #418). The whole HTML at once brings that up in 1 of 6 loads, not 1 of 200,
+  // but only if nothing asks for the layout first: so no locators before the frames.
+  test('the page is drawn before any script has come, every time', async ({ page }) => {
     await page.route(/\.js$/, () => new Promise<void>(() => undefined));
     await page.route(
       ({ pathname }) => pathname === '/',
       async (route) => {
         const response = await route.fetch();
-        await route.fulfill({ response, body: await response.body() });
+        await route.fulfill({ response, body: await response.text() });
       },
     );
     await page.setViewportSize(DESK);
     for (let load = 1; load <= 12; load++) {
       await page.goto('./', { waitUntil: 'commit' });
-      await expect(skip(page)).toBeVisible();
-      await expect
-        .poll(() => page.evaluate(() => performance.getEntriesByName('first-contentful-paint').length), {
-          message: `load ${String(load)} is painted`,
-        })
-        .toBe(1);
+      await page.waitForFunction(() => document.readyState !== 'loading', undefined, { polling: 50 });
+      const drawn = await page.evaluate(
+        () =>
+          new Promise<boolean>((resolve) => {
+            requestAnimationFrame(() => {
+              resolve(true);
+            });
+            setTimeout(resolve, 3000, false);
+          }),
+      );
+      expect(drawn, `load ${String(load)} got a frame within 3 s`).toBe(true);
       await page.evaluate(() => {
         sessionStorage.clear();
       });

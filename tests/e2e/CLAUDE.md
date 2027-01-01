@@ -117,6 +117,10 @@ Every flake and job timeout gets a fix at its root (#322): no "runner load", no 
 - `ResizeObserver loop completed with undelivered notifications` means a size really jumps: find what jumps. In
   #322 and #309 it was the 2D map (`src/components/cluster/CLAUDE.md`), and no error in most runs: log every box's
   height up from the observed element on each frame, and one jump shows in every run.
+- **WebKit paints nothing and runs no frames** until a page has 200 characters or a 32x32 image, expects no more styles or fonts, or has loaded (#418).
+  Timers go on, so a click waits at "visible, enabled and stable" while the page looks fine to every question. `/` has little text, so with its
+  scripts held back 1 load in 200 stayed like that, and 1 in 6 with the whole HTML at once (`route.fulfill`). `BaseLayout` says what to wait
+  for (`rel="expect"`), which ends it. To tell a page without frames from a stuck one, count `requestAnimationFrame` and `setInterval` together.
 - Something that took 6 s waited for the 3D hold's end: log what the page waits for (`requestIdleCallback`, #309).
 - A glide takes 900 ms, so catch it from inside the page, not by polling (`transitions.spec.ts`, mid-glide). The same goes
   for anything short-lived you count. `steadyTime` (`tests/support/scene.ts`) gives a glide its frames on a slow runner.
