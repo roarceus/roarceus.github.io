@@ -504,6 +504,32 @@ test.describe('in the container @dashboard', () => {
     await expect(html(page)).not.toHaveAttribute('data-arrival');
   });
 
+  // WebKit paints nothing and runs no frames until a page has enough text or has loaded, unless the page says what to
+  // wait for (BaseLayout's `rel="expect"`, #418). The whole HTML at once brought that up in 1 of 6 loads, not 1 of 200.
+  test('the page is painted before any script has come, every time', async ({ page }) => {
+    await page.route(/\.js$/, () => new Promise<void>(() => undefined));
+    await page.route(
+      ({ pathname }) => pathname === '/',
+      async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({ response, body: await response.body() });
+      },
+    );
+    await page.setViewportSize(DESK);
+    for (let load = 1; load <= 12; load++) {
+      await page.goto('./', { waitUntil: 'commit' });
+      await expect(skip(page)).toBeVisible();
+      await expect
+        .poll(() => page.evaluate(() => performance.getEntriesByName('first-contentful-paint').length), {
+          message: `load ${String(load)} is painted`,
+        })
+        .toBe(1);
+      await page.evaluate(() => {
+        sessionStorage.clear();
+      });
+    }
+  });
+
   test('Skip brings the header buttons, and Plain view leaves for the plain view', async ({ page }) => {
     await needsWebgl(page);
     await holdScene(page);
