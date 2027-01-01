@@ -45,6 +45,9 @@ const {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    {/* The page may be painted once its styles and its first element are here. Without this, WebKit holds back a page
+    with little text, as `/` is, until every script has come: 1 load in 200 showed nothing until then (#418). */}
+    <link rel="expect" href="#skip-link" blocking="render" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content={site.themeColor} />
     <!-- The page transition opt-in, inline so Chromium sees it in time (ADR 0010, allowed by hash). -->
@@ -63,7 +66,7 @@ const {
     <link rel="alternate" type="application/rss+xml" title={`${site.name}: updates`} href={url('rss.xml')} />
   </head>
   <body data-shell={fill ? 'fill' : undefined}>
-    <a href="#main" class="skip-link">
+    <a href="#main" id="skip-link" class="skip-link">
       Skip to content
     </a>
     {view === 'cluster' ? <SceneHeader /> : <TopBar view={view} />}
