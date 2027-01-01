@@ -505,7 +505,7 @@ test.describe('in the container @dashboard', () => {
   });
 
   // WebKit paints nothing and runs no frames until a page has enough text or has loaded, unless the page says what to
-  // wait for (BaseLayout's `rel="expect"`, #418). The whole HTML at once brings that up in 1 of 6 loads, not 1 of 200,
+  // wait for (BaseLayout's `rel="expect"`, #418). The whole HTML at once brings that up in 1 of 6 loads or more, not 1 of 200,
   // but only if nothing asks for the layout first: so no locators before the frames.
   test('the page is drawn before any script has come, every time', async ({ page }) => {
     await page.route(/\.js$/, () => new Promise<void>(() => undefined));
