@@ -4,7 +4,7 @@ _Last updated: 2026-12-31_
 
 ## Current stage
 
-**Stage 9 (1.0.0 readiness): Tasks 1 (PR #407), 2 (PR #412), and 3 (PR #417) are done. #418, a WebKit test that hangs, is in progress.** [Plan](plans/stage-9.md). Stages 0 to 8 are done
+**Stage 9 (1.0.0 readiness): Tasks 1 (PR #407), 2 (PR #412), and 3 (PR #417) are done. #418, a page that WebKit left blank, is in review.** [Plan](plans/stage-9.md). Stages 0 to 8 are done
 ([Stage 8 sign-off](plans/stage-8.md#sign-off-2026-12-30)). Live: 0.9.0 (#319, 2026-12-30). Flags: `fixtures` only (off).
 
 - The look to match: [`harbor-concept.html`](concepts/harbor-concept.html),
@@ -13,7 +13,7 @@ _Last updated: 2026-12-31_
 
 ## Next steps
 
-1. #418 on `test/stage-9-skip-button-hang`: the Skip button test hung once in WebKit on CI. `main`'s CI is green.
+1. #418 on `test/stage-9-skip-button-hang`, in review: until its scripts came, WebKit now and then left `/` blank, which is why the Skip test hung.
 2. The 0.10.0 release PR (#408) is mine to merge, once its CI is green.
 3. Task 4 (#406): final read and 1.0.0, as soon as the others are done. My notes from using the site go in #403 and hold nothing up.
 

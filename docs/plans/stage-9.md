@@ -113,8 +113,9 @@ It hung once in the CI run of PR #417, and passed on its second try.
       text, so with its scripts held back about 1 load in 200 stayed blank. None did in 1,800 loads of a page with more text.
 - [x] The page is fixed, since a visitor whose scripts are slow could get it: `<link rel="expect" blocking="render">` in `BaseLayout` says
       what the first paint waits for. Not seen in Safari itself: this is Playwright's WebKit on Linux.
-- [x] A test that loads the page 12 times with its scripts held back, and wants it painted each time.
-- [ ] At least 400 runs of the Skip test in a row in WebKit on CI without retries: 100 could be luck.
+- [x] A test that loads the page 12 times with its scripts held back, and wants a frame each time. On CI it passed 200 of 200 with the fix
+      and 5 of 200 without it.
+- [x] The Skip test passed 600 of 600 in WebKit on CI without retries. Without the fix it hung in 2 of 600.
 
 ### Task 4: Final read and 1.0.0 (#406)
 
