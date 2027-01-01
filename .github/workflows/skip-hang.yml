@@ -1,0 +1,63 @@
+# TEMPORARY (#418): repeats one test to find why it hangs. Removed before the PR is ready.
+name: Skip hang
+
+on:
+  push:
+    branches: [test/stage-9-skip-button-hang]
+
+permissions: {}
+
+concurrency:
+  group: skip-hang
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm exec astro build
+        env:
+          PUBLIC_ENABLED_FLAGS: fixtures
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-dashboard
+          path: dist/
+          include-hidden-files: true
+          retention-days: 3
+
+  repeat:
+    name: ${{ matrix.case }} ${{ matrix.copy }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [held-alone, held-beside, through-alone, through-beside]
+        copy: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist-dashboard
+          path: dist/
+      - run: bash .github/scripts/install-browser.sh webkit
+      - name: Repeat
+        env:
+          SKIP_CASE: ${{ matrix.case }}
+          WARM_UP: webkit
+        run: >-
+          pnpm exec playwright test tests/e2e/skip-hang --project=webkit-1280 --workers=2
+          --retries=0 --repeat-each=150 --reporter=line --global-timeout=480000

@@ -9,7 +9,7 @@ The issues have the scope, the acceptance criteria, and the test approach.
 
 - Budgets aren't raised to make an update fit. The 3D scene has about 1,300 bytes left since Task 1: anything more is my decision.
 - No approved look changes without pictures and my yes.
-- Related issues share a PR: four PRs in all (regrouped on 2026-12-30). Each keeps separate commits, so it's easy to review.
+- Related issues share a PR: four PRs in all (regrouped on 2026-12-30), and one more for #418. Each keeps separate commits, so it's easy to review.
 - No waiting period: 1.0.0 ships when Tasks 1 to 4 are done. What I find while using the site goes into the next open PR.
 - Rollback target: `v0.8.2` until a later 0.9.x is out, then `v0.9.0`.
 
@@ -91,8 +91,8 @@ Renovate owns its branches: I make the changes on ours, and it closes its PRs on
 
 Task 2 merged on 2026-12-31 as PR #412, and `main`'s CI failed after it on #413 alone.
 
-- [ ] Lighthouse (#413): `/` is loaded three times before it's measured, and those are thrown away. The same in the weekly check.
-      The limit of 90, the three measured runs, and the median stay. To check on CI: the three loads in the `lighthouse` artifact.
+- [x] Lighthouse (#413): `/` is loaded three times before it's measured, and those are thrown away. The same in the weekly check.
+      The limit of 90, the three measured runs, and the median stay. It measured 100, 100, and 100 on the PR and on `main`.
 - [x] The kubelet test (#414) has `LONG_MS` and `FRAMED`. With 1.1 s blocked per drawn frame the old one ran out of its 30 s and the
       new one took 37. Four neighbors had the same problem and got the same: clicks as 3D takes over, the interrupted glide, the
       contact form's packet, and the dragged camera. The other twelve I tried passed at 0.9 s a frame.
@@ -101,6 +101,16 @@ Task 2 merged on 2026-12-31 as PR #412, and `main`'s CI failed after it on #413 
 - [x] three.js 0.188: tried on 2026-12-31 and left out until after 1.0.0 (#415), which I decided from pictures and sizes. The scene
       would be 196,745 bytes of 195,000 with nothing new to see, and right before 1.0.0. Its hemisphere light also reflects in
       standard materials now, which changes the harbor. The look is decided for then: today's, with a one-line fix.
+
+Merged on 2026-12-31 as PR #417, and `main`'s CI is green.
+
+### The Skip button test that hangs in WebKit (#418)
+
+It hung once in the CI run of PR #417, and passed on its second try.
+
+- [ ] The cause. The trace shows that the page kept running (its 15 s timer ended the arrival) and only its frames stopped.
+- [ ] The page fixed if a visitor in Safari could get it, else the test at its root.
+- [ ] At least 400 runs in a row in WebKit on CI without retries: it hung in about 1 of 40 CI runs, so 100 could be luck.
 
 ### Task 4: Final read and 1.0.0 (#406)
 

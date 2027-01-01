@@ -4,7 +4,7 @@ _Last updated: 2026-12-31_
 
 ## Current stage
 
-**Stage 9 (1.0.0 readiness): Tasks 1 (PR #407) and 2 (PR #412) are done, and Task 3 is in progress.** [Plan](plans/stage-9.md). Stages 0 to 8 are done
+**Stage 9 (1.0.0 readiness): Tasks 1 (PR #407), 2 (PR #412), and 3 (PR #417) are done. #418, a WebKit test that hangs, is in progress.** [Plan](plans/stage-9.md). Stages 0 to 8 are done
 ([Stage 8 sign-off](plans/stage-8.md#sign-off-2026-12-30)). Live: 0.9.0 (#319, 2026-12-30). Flags: `fixtures` only (off).
 
 - The look to match: [`harbor-concept.html`](concepts/harbor-concept.html),
@@ -13,9 +13,9 @@ _Last updated: 2026-12-31_
 
 ## Next steps
 
-1. Task 3 (#402, #413, #414, #416) on `ci/stage-9-lighthouse-and-packets`: two CI fixes, in review. `main`'s CI is red until it merges, only because of #413,
-   which also blocks the 0.10.0 release PR (#408). three.js 0.188 and TypeScript 7 wait until after 1.0.0 (#415 has the reasons, and the look I chose).
-2. Task 4 (#406): final read and 1.0.0, as soon as the others are done. My notes from using the site go in #403 and hold nothing up.
+1. #418 on `test/stage-9-skip-button-hang`: the Skip button test hung once in WebKit on CI. `main`'s CI is green.
+2. The 0.10.0 release PR (#408) is mine to merge, once its CI is green.
+3. Task 4 (#406): final read and 1.0.0, as soon as the others are done. My notes from using the site go in #403 and hold nothing up.
 
 After 1.0.0: three.js and TypeScript (#415), night and a clear sunny day (#370), Missions (Stage 10, 1.1.0), and Incidents (Stage 11, 1.2.0). To discuss later: a longer tour, and extras.
 
