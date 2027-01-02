@@ -2,9 +2,9 @@
 
 ## Prerequisites
 
-- **Node 26.13.1** (`.nvmrc`). With fnm: `fnm install 26.13.1 && fnm default 26.13.1`, and load fnm in your
+- **Node**, in the version in `.nvmrc`. With fnm: `fnm install` in the repo's folder, and load fnm in your
   shell profile (PowerShell: `fnm env --use-on-cd --shell powershell | Out-String | Invoke-Expression`).
-- **pnpm 12.23.0**: `npm i -g pnpm@12.23.0` (Node 26 has no corepack).
+- **pnpm**, in the version in `package.json` (`packageManager`): `npm i -g pnpm@<version>` (Node 26 has no corepack).
 - Git with SSH access to the repo.
 
 `engine-strict` is on, so the wrong Node or pnpm version fails `pnpm install` on purpose.

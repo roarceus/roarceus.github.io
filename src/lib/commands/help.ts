@@ -2,8 +2,8 @@ import type { Command, Line, Part } from './types';
 
 /**
  * `help`, `kubectl help`, `kubectl --help`, and bare `kubectl`: the concept's five lines (L476). The
- * commands in them that run today are links; placeholders (`<name>`) and commands still to come (`exec`
- * in #106, the Stage 6 games) stay text until they exist.
+ * commands in them that run as written are links. The ones that need a name (`<name>`) or change the
+ * cluster (`delete pod`, `scale`, `chaos start`) stay text.
  */
 
 const LINES: [string, Line['tone']?][] = [
