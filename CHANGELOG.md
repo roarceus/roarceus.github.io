@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.10.0](https://github.com/roarceus/roarceus.github.io/compare/v0.9.0...v0.10.0) (2027-01-01)
+
+
+### Features
+
+* **ui:** order experience, fix three harbor bugs, and test the look ([#412](https://github.com/roarceus/roarceus.github.io/issues/412)) ([683531a](https://github.com/roarceus/roarceus.github.io/commit/683531a6e97a73e17ff888a1d6f01679705e5ebb))
+
+
+### Bug Fixes
+
+* **deps:** clear the security alerts and show the terminal sooner ([#407](https://github.com/roarceus/roarceus.github.io/issues/407)) ([1ac4ffd](https://github.com/roarceus/roarceus.github.io/commit/1ac4ffd24a2584fbc1548bd1ee4d56e981ad5030))
+* **terminal:** keep self-heal in place and settle two 3d tests ([#423](https://github.com/roarceus/roarceus.github.io/issues/423)) ([879f2a1](https://github.com/roarceus/roarceus.github.io/commit/879f2a163f648399053dfbdca0ee230b7cabd612))
+* **ui:** paint the page before its scripts come in webkit ([#419](https://github.com/roarceus/roarceus.github.io/issues/419)) ([ab45183](https://github.com/roarceus/roarceus.github.io/commit/ab451831767df843b2e6aa1b9b4dec7f55a1c538))
+
 ## [0.9.0](https://github.com/roarceus/roarceus.github.io/compare/v0.8.2...v0.9.0) (2026-12-30)
 
 
