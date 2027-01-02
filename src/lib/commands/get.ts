@@ -107,7 +107,7 @@ const experience: Resource = {
   columns: cols('NAME', 'ROLE', 'NODE', 'STATUS', 'AGE'),
   items: ({ snapshot, now }) => {
     const roles = snapshot.experience.map(({ name, ...data }) => ({ id: name, data }));
-    return experienceRows(roles, snapshot.nodes, now).map((row) => ({
+    return experienceRows(roles, now).map((row) => ({
       name: row.name,
       row: { ...row, name: { text: row.name, run: `kubectl describe node ${row.node}` } },
       manifest: manifest('Role', row.name, roles.find((role) => role.id === row.name)?.data ?? {}),

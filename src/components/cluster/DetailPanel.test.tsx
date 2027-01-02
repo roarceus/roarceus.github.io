@@ -268,7 +268,7 @@ describe('DetailPanel', () => {
     const verify = screen.getByRole('link', { name: 'Verify credential' });
     expect(verify.getAttribute('href')).toBe('https://example.com/badges/aws-saa');
     expect(verify.getAttribute('target')).toBe('_blank');
-    expect(screen.getByText(/the way cert-manager keeps them/)).toBeTruthy();
+    expect(screen.getByText(/cert-manager keeps them as Secrets/)).toBeTruthy();
     select('certificate', 'cka');
     expect(kv()).toContainEqual(['Ready', 'False (in progress)']);
   });

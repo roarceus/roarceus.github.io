@@ -232,7 +232,8 @@ describe('panelView objects (inventory §3)', () => {
   });
 
   it('describes a certificate with its issuer, readiness, status, and credential link', () => {
-    const prose = 'Certificates sit on the control plane, the way cert-manager keeps them in a real cluster.';
+    const prose =
+      'Certificates sit on the control plane here. In a real cluster, cert-manager keeps them as Secrets.';
     expect(panelView(SNAPSHOT, { kind: 'certificate', name: 'aws-saa' })).toEqual({
       kind: 'certificate',
       name: 'aws-saa',
