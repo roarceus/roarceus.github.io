@@ -89,7 +89,7 @@ export async function getCluster(now: Date = new Date()) {
   return {
     nodes,
     unscheduled: unscheduledPods(projects),
-    rows: experienceRows(sortByOrder(experience), nodes, now),
+    rows: experienceRows(sortByOrder(experience), now),
   };
 }
 

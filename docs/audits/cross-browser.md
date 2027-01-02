@@ -1,10 +1,22 @@
 # Cross-browser audit
 
-Two audits, the newest first. The bar in both: every break of a flow or layout is fixed with a test, and cosmetic
+Two audits, the newest first, and a list of what came after them. The bar in both: every break of a flow or layout is fixed with a test, and cosmetic
 differences are only listed.
 
+- [Stage 9](#stage-9-what-came-after), 2027-01-01: no new audit, only what is untested.
 - [Stage 8](#stage-8-the-harbor), 2026-12-29: the finished harbor.
 - [Stage 7](#stage-7-the-site-before-the-harbor), 2026-12-15: the site before it, with the checklist for my iPhone then.
+
+## Stage 9: what came after
+
+Stage 9 had no audit of its own. CI ran every change in Chromium, Firefox, and WebKit at all sizes, and its machines have no GPU.
+
+Not tested, besides what Stage 8 lists:
+
+- The blank first paint (#418) and `Self-heal` staying in place (#420) in Safari itself. Both were fixed and tested in Playwright's WebKit.
+- Anything since 0.9.0 on a real phone or tablet, or in a screen reader: the experience list in two groups, the arrival card's `Close`, and the
+  buttons that fade with the picture.
+- The share cards in LinkedIn and Slack (#403).
 
 ## Stage 8: the harbor
 

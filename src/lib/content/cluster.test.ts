@@ -145,7 +145,7 @@ describe('clusterNodes', () => {
   it('marks a node a degree declares as education, with the TA role still on it', () => {
     const northeastern = nodes.find((node) => node.name === 'northeastern');
     expect(northeastern?.role).toBe('education');
-    const rows = experienceRows(EXPERIENCE, nodes, new Date('2026-11-26T00:00:00Z'));
+    const rows = experienceRows(EXPERIENCE, new Date('2026-11-26T00:00:00Z'));
     expect(rows.find((row) => row.name === 'northeastern-ta')?.node).toBe('northeastern');
   });
 
@@ -248,9 +248,9 @@ describe('unscheduledPods', () => {
 
 describe('experienceRows', () => {
   const now = new Date('2026-11-25T00:00:00Z');
-  const rows = experienceRows(EXPERIENCE, clusterNodes(EXPERIENCE, EDUCATION, PROJECTS), now);
+  const rows = experienceRows(EXPERIENCE, now);
 
-  it('lists roles on the map in the order given, as kubectl get experience (#401)', () => {
+  it('lists every role in the order given, the older era too, as kubectl get experience (#401)', () => {
     expect(rows).toEqual([
       { name: 'capgemini', role: 'software-engineer', node: 'capgemini', status: 'Completed', age: '5y209d' },
       {
@@ -267,12 +267,19 @@ describe('experienceRows', () => {
         status: 'Completed',
         age: '328d',
       },
+      {
+        name: 'sparks-foundation',
+        role: 'software-engineer',
+        node: 'sparks-foundation',
+        status: 'Completed',
+        age: '6y117d',
+      },
     ]);
   });
 
   it('marks an ongoing role Active', () => {
     const ongoing = [...EXPERIENCE, work('newco', { node: 'newco', start: '2026-09', end: 'present' })];
-    const first = experienceRows(ongoing, clusterNodes(ongoing, EDUCATION, PROJECTS), now).at(-1);
+    const first = experienceRows(ongoing, now).at(-1);
     expect(first).toMatchObject({ name: 'newco', status: 'Active', age: '85d' });
   });
 });

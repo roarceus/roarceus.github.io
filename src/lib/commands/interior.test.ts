@@ -347,7 +347,8 @@ describe('get events --for', () => {
           message: 'Launched askTRACE',
         },
         {
-          seen: '604d',
+          // The end is only a month, so it counts from the month's last day: never before a post in it.
+          seen: '575d',
           type: 'Normal',
           reason: 'Completed',
           object: 'pod/asktrace',
@@ -368,6 +369,34 @@ describe('get events --for', () => {
     expect(table.rows.at(-1)).toMatchObject({ seen: '<unknown>', reason: 'Completed' });
     const panel = await inside('get events', 'asktrace', snapshot);
     expect(JSON.stringify(panel.view)).toContain('"when":"<unknown>","type":"Normal","reason":"Completed"');
+  });
+
+  it('puts a post from after the finish last, in the table and in the panel', async () => {
+    const snapshot: ClusterSnapshot = {
+      ...RICH,
+      projects: RICH.projects.map((project) =>
+        project.slug === 'asktrace' ? { ...project, end: '2025-03' } : project,
+      ),
+    };
+    const table = as(await exec('get events --for pod/asktrace', { snapshot }), 'table');
+    expect(table.rows.map((row) => row.reason)).toEqual(['Scheduled', 'Completed', 'Updated']);
+    const { view } = await inside('get events', 'asktrace', snapshot);
+    expect(view?.blocks.map((block) => 'reason' in block && block.reason)).toEqual([
+      'Scheduled',
+      'Completed',
+      'Updated',
+    ]);
+  });
+
+  it('lists a running pod as started before its posts, oldest first', async () => {
+    const snapshot: ClusterSnapshot = {
+      ...RICH,
+      projects: RICH.projects.map((project) =>
+        project.slug === 'asktrace' ? { ...project, phase: 'Running', end: undefined } : project,
+      ),
+    };
+    const table = as(await exec('get events --for pod/asktrace', { snapshot }), 'table');
+    expect(table.rows.map((row) => row.reason)).toEqual(['Scheduled', 'Started', 'Updated']);
   });
 
   it('ends with BackOff while the pod crashes, in the table and in the panel (#362)', async () => {

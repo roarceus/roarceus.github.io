@@ -1,21 +1,22 @@
 # Status
 
-_Last updated: 2026-12-31_
+_Last updated: 2027-01-01_
 
 ## Current stage
 
-**Stage 9 (1.0.0 readiness): Tasks 1 (PR #407), 2 (PR #412), and 3 (PR #417) are done. So is #418, a page that WebKit left blank (PR #419). Three flakes of its CI runs (#420, #421, #422) are in review.** [Plan](plans/stage-9.md). Stages 0 to 8 are done
-([Stage 8 sign-off](plans/stage-8.md#sign-off-2026-12-30)). Live: 0.9.0 (#319, 2026-12-30). Flags: `fixtures` only (off).
+**Stage 9 (1.0.0 readiness): Task 4 (#406), the final read and 1.0.0, is in review on `docs/stage-9-final-read`. Everything before it is done.**
+[Plan](plans/stage-9.md), with the [sign-off](plans/stage-9.md#sign-off-2027-01-01). Stages 0 to 8 are done. Live: 0.10.0 (#408, 2027-01-01).
+Flags: `fixtures` only (off).
 
 - The look to match: [`harbor-concept.html`](concepts/harbor-concept.html),
-  [ADR 0014](adr/0014-the-harbor-is-the-design.md). Tasks: [`plans/stage-8.md`](plans/stage-8.md), one per session.
-- If production breaks, roll back to `v0.8.2`.
+  [ADR 0014](adr/0014-the-harbor-is-the-design.md).
+- If production breaks, roll back to `v0.9.0`. Once 1.0.0 is live, to `v0.10.0`.
 
 ## Next steps
 
-1. #420, #421, and #422 on `fix/stage-9-self-heal-click`, in review: `Self-heal` moved away under the pointer when the harbor came in, and two 3D tests were too tight for a slow runner.
-2. The 0.10.0 release PR (#408) is mine to merge, once its CI is green.
-3. Task 4 (#406): final read and 1.0.0, as soon as the others are done. My notes from using the site go in #403 and hold nothing up.
+1. I merge Task 4's PR with `Release-As: 1.0.0` ([runbook](runbooks/releasing.md)), then the 1.0.0 release PR.
+2. A check of the live site at 375, 768, and 1280, and #406 is closed by hand.
+3. Using the site and real devices (#403), and the content review (#424): neither holds up 1.0.0.
 
 After 1.0.0: three.js and TypeScript (#415), night and a clear sunny day (#370), Missions (Stage 10, 1.1.0), and Incidents (Stage 11, 1.2.0). To discuss later: a longer tour, and extras.
 
@@ -75,7 +76,7 @@ only what applies everywhere goes below.
   (#233, accepted). The low-fps fallback was tried on a slowed GPU at 143 Hz (#382); at 60 Hz it's only simulated.
 - Not tested: the harbor's sound in Safari on a computer (I heard it on my phone and computer), Safari on macOS, the regular Firefox release, real Android phones (`audits/cross-browser.md`),
   the 2D map on a phone without WebGL2, Task 12 on a real phone, the suggestions (PR #364) on a real phone or tablet and in a
-  screen reader, and the share cards in LinkedIn and Slack (#403).
+  screen reader, the fixes for the blank page (#418) and `Self-heal` (#420) in Safari itself, and the share cards in LinkedIn and Slack (#403).
 - WebKit lost its WebGL context in two local runs on 2026-12-25 (`home`, `top-bar`, `transitions`). Never in CI or in 200
   repeats. Windows had warned of too little memory that day, so that may be it, but it isn't proven. Accepted (#404).
 - Ubuntu's package mirror can be so slow that a browser install uses up a CI job (main's run for PR #327, two WebKit jobs): accepted (#404).
@@ -85,5 +86,5 @@ only what applies everywhere goes below.
   The text and the command line now come first, but nothing answers until the browser does.
 - Pods under 24px on the 2D map at 320x568, 360x640, 844x390, and up to 1024x700 with the details open; the details list them too (WCAG 2.5.8 exception).
 - Software-WebGL phones keep the 2D map, and CI has no GPU: 3D speed on a real phone is unmeasured.
-- PR previews serve only the root `404.html`. Scorecard: 8 expected findings, and `License` makes nine
-  (ADR 0015).
+- PR previews serve only the root `404.html`. Scorecard has six open findings, all expected: license (ADR 0015), best
+  practices badge, project age, code review, fuzzing, and branch protection.

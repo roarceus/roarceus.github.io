@@ -244,7 +244,13 @@ describe('the Events view', () => {
             reason: 'Scheduled',
             message: 'assigned to northeastern',
           },
-          { kind: 'event', when: '2025-04', type: 'Normal', reason: 'Update', message: 'Launched askTRACE' },
+          {
+            kind: 'event',
+            when: 'Apr 2025',
+            type: 'Normal',
+            reason: 'Updated',
+            message: 'Launched askTRACE',
+          },
           {
             kind: 'event',
             when: 'Apr 2025',

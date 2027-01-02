@@ -299,7 +299,8 @@ function certificateView(snapshot: ClusterSnapshot, id: string): PanelView | und
       { key: 'Status', value: found.status },
       ...linksRow(found.link === undefined ? [] : [{ label: 'Verify credential', href: found.link }]),
     ],
-    prose: 'Certificates sit on the control plane, the way cert-manager keeps them in a real cluster.',
+    prose:
+      'Certificates sit on the control plane here. In a real cluster, cert-manager keeps them as Secrets.',
   };
 }
 

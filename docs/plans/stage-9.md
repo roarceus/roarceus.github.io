@@ -9,9 +9,9 @@ The issues have the scope, the acceptance criteria, and the test approach.
 
 - Budgets aren't raised to make an update fit. The 3D scene has about 1,300 bytes left since Task 1: anything more is my decision.
 - No approved look changes without pictures and my yes.
-- Related issues share a PR: four PRs in all (regrouped on 2026-12-30), and one more for #418. Each keeps separate commits, so it's easy to review.
+- Related issues share a PR: four PRs in all (regrouped on 2026-12-30), and one more each for #418 and for the three flakes after it. Each keeps separate commits, so it's easy to review.
 - No waiting period: 1.0.0 ships when Tasks 1 to 4 are done. What I find while using the site goes into the next open PR.
-- Rollback target: `v0.8.2` until a later 0.9.x is out, then `v0.9.0`.
+- Rollback target: `v0.9.0` since 0.10.0 is out (2027-01-01), then `v0.10.0` once 1.0.0 is live.
 
 ## Tasks
 
@@ -130,10 +130,18 @@ PR #419 is merged. The next CI runs, on main and on the release PR, had three fl
 - [x] #422: the scene goes back to sharp once, for its last part or after 10 s. On a slow runner the 10 s were over before it ever drew fewer
       pixels. The test now leaves those 10 s out. With frames that turn slow after 14 s the old test failed 2 of 2 and the new one passed 2 of 2.
 
+Merged on 2027-01-01 as PR #423, and 0.10.0 (#408) went live the same day.
+
 ### Task 4: Final read and 1.0.0 (#406)
 
-- [ ] I read all the text; docs and README are correct.
-- [ ] Sign-off and retrospective here.
+- [x] The docs and README are correct: three runbooks were behind, and the README needed nothing.
+- [ ] I read all the text. My notes from 2027-01-01 are in:
+  - The post about my first website is gone, and one about this site takes its place. This portfolio's page describes the harbor.
+  - Java is out of the profile text. It stays on the projects that used it, and stays out of the skills.
+  - A pod's events are in order, with one date format. `kubectl get experience` lists the internship too.
+  - The note on certificates says how cert-manager really keeps them.
+  - Kept as they were: the year I moved to Boston, and the resume, which has more numbers than the site.
+- [x] Sign-off and retrospective [below](#sign-off-2027-01-01).
 - [ ] The release, with `Release-As: 1.0.0` ([runbook](../runbooks/releasing.md)), and a check of the live site.
 
 ### Using the site (#403)
@@ -143,3 +151,29 @@ PR #419 is merged. The next CI runs, on main and on the release PR, had three fl
 - [ ] What I couldn't try is listed as untested in the cross-browser audit.
 
 After 1.0.0: three.js 0.188 and TypeScript 7 (#415), times of day (#370), Missions (Stage 10), Incidents (Stage 11).
+
+## Sign-off (2027-01-01)
+
+**What shipped:** no new features, as planned. Updates and seven security alerts (Task 1, PR #407). Experience and education in two groups in the order I
+want, three harbor bugs, and visual tests of four pages (Task 2, PR #412). Two CI fixes (Task 3, PR #417). A page WebKit could leave blank (#418,
+PR #419), and a `Self-heal` that moved away under the pointer (#420, PR #423). Then my notes on the text (Task 4). All but Task 4 is live with 0.10.0.
+
+| 375x812                                                    | 768x1024                                                       |
+| ---------------------------------------------------------- | -------------------------------------------------------------- |
+| ![The arrival card on a phone](../assets/stage-9/375.webp) | ![The harbor on an upright tablet](../assets/stage-9/768.webp) |
+
+![Experience and education at 1280x800](../assets/stage-9/1280.webp)
+
+**No feature is lost:** on 2027-01-01 I ran 94 commands on the live 0.10.0 and on this build, on the flat map's page at 1600x1000. 74 print the same.
+The other 20 differ by the version, by Task 4's changes, by the random pod that chaos picks, or by details still open from the command before.
+Four pages at 375, 768, and 1280 don't scroll sideways, in Chromium.
+
+**Not tested:** what [the audit lists](../audits/cross-browser.md#stage-9-what-came-after). I've written nothing in #403 yet, so real devices are still the biggest gap.
+
+**Retrospective:**
+
+- **Went well:** every flake got a cause, and two of them were bugs a visitor could meet (#418, #420). three.js 0.188 and TypeScript 7 were tried and then left
+  out with reasons, not squeezed in before 1.0.0. Reading all the text in one place found mistakes no test looks for.
+- **Didn't go well:** real devices were meant to come first and didn't happen. Three flakes passed on a second try, so CI was green and only the logs showed
+  them. The docs fell behind within a few weeks: a runbook named versions the repo had moved on from.
+- **Next stage:** Missions. The 3D scene still has little room, so #415 comes first, with its decision on the harbor's light.

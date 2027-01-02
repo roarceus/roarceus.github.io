@@ -115,7 +115,6 @@ describe('get experience', () => {
     expect(labels(result)).toEqual(['NAME', 'ROLE', 'NODE', 'STATUS', 'AGE']);
     const expected = experienceRows(
       SNAPSHOT.experience.map(({ name, ...data }) => ({ id: name, data })),
-      SNAPSHOT.nodes,
       NOW,
     );
     const { rows } = as(result, 'table');

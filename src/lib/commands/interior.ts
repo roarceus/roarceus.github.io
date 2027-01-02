@@ -150,8 +150,25 @@ function serviceView(project: Project, run: string): InteriorView {
 /** What a crashing pod's events end with (#362), as kubectl prints it, without the pod's id. */
 const BACK_OFF = 'Back-off restarting failed container main';
 
+/** The last day of a `YYYY-MM` month. */
+const monthEnd = (month: string): string =>
+  new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10);
+
+/**
+ * A pod's posts and its finish (the one with no `post`), oldest first. An end is only a month, so it
+ * counts from the month's last day: a post from that month comes before it. An unknown end goes last.
+ */
+function milestones({ slug, end, phase }: Project, ctx: DataContext): { date?: string; post?: string }[] {
+  const posts = ctx.snapshot.updates
+    .filter((update) => update.project === slug)
+    .map(({ date, title }) => ({ date, post: title }));
+  const finish = phase === 'Completed' ? [end === undefined ? {} : { date: monthEnd(end) }] : [];
+  const key = ({ date }: { date?: string }) => date ?? '9999';
+  return [...posts, ...finish].sort((a, b) => key(a).localeCompare(key(b)));
+}
+
 function eventsView(project: Project, ctx: DataContext): InteriorView {
-  const { slug, start, end, node, phase } = project;
+  const { slug, start, node, phase } = project;
   const event = (
     when: string,
     reason: string,
@@ -168,12 +185,12 @@ function eventsView(project: Project, ctx: DataContext): InteriorView {
     date === undefined ? '<unknown>' : formatYearMonth(date.slice(0, 7));
   return view('events', project, `get events --for pod/${slug}`, 'Events', [
     event(month(start), 'Scheduled', `assigned to ${node ?? 'no node'}`),
-    ...ctx.snapshot.updates
-      .filter((update) => update.project === slug)
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .map((update) => event(update.date.slice(0, 7), 'Update', update.title)),
+    ...milestones(project, ctx).map(({ date, post }) =>
+      post === undefined
+        ? event(month(date), 'Completed', 'project finished')
+        : event(month(date), 'Updated', post),
+    ),
     ...(phase === 'Running' ? [event('now', 'Started', 'still running')] : []),
-    ...(phase === 'Completed' ? [event(month(end), 'Completed', 'project finished')] : []),
     ...(phase === 'CrashLoopBackOff' ? [event('now', 'BackOff', BACK_OFF, 'Warning')] : []),
   ]);
 }
@@ -350,7 +367,7 @@ function events(target: string, cmd: ParsedCommand, ctx: DataContext): CommandRe
     object: `pod/${slug}`,
     message,
   });
-  const { node, start, end, phase } = project;
+  const { node, start, phase } = project;
   const rows = [
     node === undefined
       ? row(
@@ -360,12 +377,12 @@ function events(target: string, cmd: ParsedCommand, ctx: DataContext): CommandRe
           `0/${String(ctx.snapshot.nodes.length)} nodes are available: no node matches this pod`,
         )
       : row(start, 'Normal', 'Scheduled', `Successfully assigned projects/${slug} to ${node}`),
-    ...ctx.snapshot.updates
-      .filter((update) => update.project === slug)
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .map((update) => row(update.date, 'Normal', 'Updated', update.title)),
     ...(phase === 'Running' ? [row(start, 'Normal', 'Started', 'Started container main')] : []),
-    ...(phase === 'Completed' ? [row(end, 'Normal', 'Completed', 'Container main completed')] : []),
+    ...milestones(project, ctx).map(({ date, post }) =>
+      post === undefined
+        ? row(date, 'Normal', 'Completed', 'Container main completed')
+        : row(date, 'Normal', 'Updated', post),
+    ),
     ...(phase === 'CrashLoopBackOff'
       ? [{ ...row(undefined, 'Warning', 'BackOff', BACK_OFF), seen: '0s' }]
       : []),
