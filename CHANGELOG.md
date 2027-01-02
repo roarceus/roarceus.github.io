@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.0](https://github.com/roarceus/roarceus.github.io/compare/v0.10.0...v1.0.0) (2027-01-02)
+
+
+### Features
+
+* **content:** finish the site's text and sign off for 1.0.0 ([#425](https://github.com/roarceus/roarceus.github.io/issues/425)) ([93ca84e](https://github.com/roarceus/roarceus.github.io/commit/93ca84ea4bf111828c302af48172419ab5953079))
+
 ## [0.10.0](https://github.com/roarceus/roarceus.github.io/compare/v0.9.0...v0.10.0) (2027-01-01)
 
 
