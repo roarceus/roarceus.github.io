@@ -338,7 +338,7 @@ Collections (adjust fields as needed, but keep this shape):
    so I can fill gaps. Use clearly marked `TODO(sohan)` placeholders, never invented facts.
 
 ### Current facts (source of truth)
-- ~3 years of software engineering experience across the stack. Main languages TypeScript and Python, some Java; React.
+- ~3 years of software engineering experience across the stack. Main languages TypeScript and Python, some Java; React. Java stays out of the profile text and the skills list; projects that used it still show it.
 - **Capgemini** (joined 2021, India): software engineer on web applications for an OCT (optical coherence tomography) medical imaging system used in heart procedures. Built Node.js APIs and React dashboards showing patient and physician data, heart imaging data, and DICOM images with filtering, including a real-time monitoring dashboard. Large images lived in object storage; the database held metadata and pointers. Results: ~40% faster data retrieval (Redis caching + PostgreSQL indexing) and ~25% lower API latency (sending only new readings and smaller per-update payloads).
 - **Northeastern University**: Master's (focus on DevOps and application development). Graduated spring 2026.
 - **MasterControl**: DevOps Engineer co-op. Projects there include an AI agent framework for Gradle rollouts (LangGraph + Claude Code) and a GitOps deployment bot (GitHub App / Probot).

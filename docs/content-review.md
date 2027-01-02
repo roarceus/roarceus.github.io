@@ -73,7 +73,7 @@ The MasterControl names stay generic (answered 2026-11-26).
 
 ## Conflicts resolved by current facts (FYI)
 
-- Old bio said "TypeScript, Python and Go"; now "TypeScript and Python, some Java".
+- Old bio said "TypeScript, Python and Go"; now "TypeScript and Python", with Java only on the projects that used it.
 - Old location Boston, MA, is now the San Francisco Bay Area. Old "currently pursuing a Master's" is now graduated.
 - MasterControl "DevOps Intern" (old update) is now "DevOps Engineer (Co-op)".
 - Old capabilities blurbs, "fun facts", spoken languages, testimonials, phone, Instagram, and the 2020

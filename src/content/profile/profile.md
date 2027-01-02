@@ -11,8 +11,8 @@ resume: resume.pdf
 openToWork: true
 ---
 
-I'm a software engineer with about three years of experience. I mostly write TypeScript and Python, some
-Java, and React on the front end.
+I'm a software engineer with about three years of experience. I mostly write TypeScript and
+Python, with React on the front end.
 
 I started at Capgemini in Mumbai, building Node.js APIs and React dashboards for a medical imaging system
 used in heart procedures. In 2024 I moved to Boston for a Master's in Information Systems at Northeastern,
